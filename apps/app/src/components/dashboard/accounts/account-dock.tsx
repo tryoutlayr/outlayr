@@ -23,15 +23,24 @@ import { RollingMoney } from "../transactions/rolling-money";
 import { EntryTile } from "./entry-tile";
 import { useAccountFlows } from "./flows";
 import { Glyph } from "./glyph";
-import { accountEntries, accountSeries, isCard, openCycle, plansOn, rangeDays, statementOf } from "./model";
-import type { AccountRow, WorthRange } from "./model";
+import {
+    accountEntryPage,
+    accountSeries,
+    earlierEntries,
+    RECENT_ROWS,
+    isCard,
+    openCycle,
+    plansOn,
+    rangeDays,
+    statementOf,
+} from "./model";
+import type { AccountEntry, AccountRow, WorthRange } from "./model";
 import { Meter, RowMenu, Segments, Trend } from "./parts";
 import { WorthChart } from "./worth-chart";
 
 type DockRange = "30d" | "90d" | "1y";
 
 const DOCK_CHART = 778 / 232;
-const RECENT_ROWS = 5;
 // Keeps the close caption clear of the opened and due captions at either end of the bar.
 const CAPTION_MIN = 0.3;
 const CAPTION_MAX = 0.7;
@@ -68,7 +77,7 @@ function StepButtons({ index, onStep, total }: { index: number; onStep: (by: 1 |
     );
 }
 
-function EntryRows({ currency, rows }: { currency: string; rows: ReturnType<typeof accountEntries> }) {
+function EntryRows({ currency, rows }: { currency: string; rows: AccountEntry[] }) {
     const { ledger } = useDashboard();
     const { detail, list } = useIntlayer("dashboard-accounts");
     const { money } = useDisplayFormat();
@@ -291,10 +300,16 @@ export function AccountDock({
     const checkedLabel = checkedDay === null ? null : dock.checked({ date: date.day(checkedDay) });
     const statement = row.statementDay === null || row.paymentDay === null ? null : statementOf(ledger, row);
     const chart = cardAccount ? { data: [], marked: -1 } : chartOf(ledger, row, range, checkedDay);
-    const recent = cardAccount ? [] : accountEntries(ledger, row.id, row.openedDay, ledger.today);
-    const thisCycle = statement
-        ? accountEntries(ledger, row.id, addDays(statement.cycle.closedOn, 1), ledger.today)
-        : [];
+    const recent =
+        cardAccount && !statement
+            ? { rows: [], total: 0 }
+            : accountEntryPage(
+                  ledger,
+                  row.id,
+                  cardAccount && statement ? addDays(statement.cycle.closedOn, 1) : row.openedDay,
+                  ledger.today,
+                  RECENT_ROWS
+              );
     const kindOf = () => {
         if (cardAccount) {
             return detail.card;
@@ -400,16 +415,16 @@ export function AccountDock({
                                     <h2 className="text-app-label font-semibold">{dock.thisCycle}</h2>
                                     <span className="text-app-label text-muted-foreground ms-auto font-mono tabular-nums">
                                         {dock.position({
-                                            at: String(Math.min(thisCycle.length, RECENT_ROWS)),
-                                            total: String(thisCycle.length),
+                                            at: String(recent.rows.length),
+                                            total: String(recent.total),
                                         })}
                                     </span>
                                 </header>
                                 <div className="mt-1">
-                                    {thisCycle.length === 0 ? (
+                                    {recent.total === 0 ? (
                                         <p className="text-muted-foreground text-app-label py-2">{dock.none}</p>
                                     ) : (
-                                        <EntryRows currency={row.currency} rows={thisCycle.slice(0, RECENT_ROWS)} />
+                                        <EntryRows currency={row.currency} rows={recent.rows} />
                                     )}
                                 </div>
                             </section>
@@ -443,16 +458,16 @@ export function AccountDock({
                                 <h2 className="text-app-label font-semibold">{dock.recent}</h2>
                                 <span className="text-app-label text-muted-foreground ms-auto font-mono tabular-nums">
                                     {dock.position({
-                                        at: String(Math.min(recent.length, RECENT_ROWS)),
-                                        total: String(recent.length),
+                                        at: String(recent.rows.length),
+                                        total: String(recent.total + earlierEntries(ledger, row.id)),
                                     })}
                                 </span>
                             </header>
                             <div className="mt-1">
-                                {recent.length === 0 ? (
+                                {recent.total === 0 ? (
                                     <p className="text-muted-foreground text-app-label py-2">{dock.none}</p>
                                 ) : (
-                                    <EntryRows currency={row.currency} rows={recent.slice(0, RECENT_ROWS)} />
+                                    <EntryRows currency={row.currency} rows={recent.rows} />
                                 )}
                             </div>
                         </section>

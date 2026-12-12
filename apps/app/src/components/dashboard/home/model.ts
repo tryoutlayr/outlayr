@@ -1,4 +1,5 @@
-import { wallNoon } from "@outlayr/money/ledger-zone";
+import { decimalsFor } from "@outlayr/money/currency";
+import { isoDay, wallNoon } from "@outlayr/money/ledger-zone";
 import type { DayLevel } from "panelui-web/day-grid";
 
 import { categoryBudgets, change, spendSeries } from "../../../lib/dashboard-series";
@@ -7,6 +8,7 @@ import {
     endOfDay,
     foldParts,
     partsBetween,
+    periodTotal,
     rowsBetween,
     round,
     startOfDay,
@@ -18,6 +20,7 @@ import {
     daysFrom,
     isCustomKey,
     lastMonthIn,
+    periodKeyOf,
     periodOf,
     priorSlice,
     rangeKindOf,
@@ -211,11 +214,9 @@ export function spendSplit(ledger: Ledger, period: Period, scope: Scope, categor
 
 export function sparks(ledger: Ledger, period: Period, scope: Scope) {
     const periods = sparkPeriods(ledger, period);
-    const figure = (each: Period, income: boolean) =>
-        total(ledger, rowsBetween(ledger, scope, each.from, each.to, income));
     const finished = periods.filter((each) => each.to < ledger.today);
-    const income = finished.map((each) => figure(each, true));
-    const spent = finished.map((each) => figure(each, false));
+    const income = finished.map((each) => periodTotal(ledger, scope, each, true));
+    const spent = finished.map((each) => periodTotal(ledger, scope, each, false));
     const instants = periods.map((each) => Math.min(ledger.now, endOfDay(ledger, each.to)));
     return {
         income,
@@ -377,6 +378,41 @@ export function setupState(ledger: Ledger): SetupState | null {
     return { done, firstSpendTopId: spending[0]?.topId ?? null, spent: total(ledger, spending), step };
 }
 
+function historyCovered(ledger: Ledger, period: Period, opening: NonNullable<Ledger["opening"]>) {
+    const { history } = opening;
+    if (!history) {
+        return true;
+    }
+    if (
+        history.currency !== ledger.currency ||
+        history.until !== opening.cutoff ||
+        period.key !== periodKeyOf(ledger.today, ledger.firstDayOfMonth) ||
+        startOfDay(ledger, priorSlice(period, ledger.today, ledger.firstDayOfMonth).from) < opening.cutoff
+    ) {
+        return false;
+    }
+    const monthOf = (at: number) => periodKeyOf(isoDay(at, ledger.offsetAt(at)), ledger.firstDayOfMonth);
+    if (history.flows.some((flow) => monthOf(flow.first) !== monthOf(flow.last))) {
+        return false;
+    }
+    // Reordering additions must not change a half-even rounding decision, including the existing opening.
+    const scale = 10 ** decimalsFor(ledger.currency);
+    let magnitude = 0;
+    const known = (amount: number, currency: string | null) => {
+        const units = amount * scale;
+        magnitude += Math.abs(units);
+        return currency === ledger.currency && Math.abs(units - Math.round(units)) < 0.00001 && magnitude <= 1e10;
+    };
+    return (
+        ledger.books.accounts.every((row) => row.deletedAt !== null || known(row.initialBalance, row.currency)) &&
+        opening.cells.every((cell) => known(cell.amount, cell.currencyCode)) &&
+        ledger.books.transactions.every((row) => row.date < opening.cutoff || known(row.amount, row.currency)) &&
+        ledger.books.transfers.length === 0 &&
+        ledger.books.outsideMoves.length === 0 &&
+        ledger.books.outsidePayments.length === 0
+    );
+}
+
 export function homeCovered(ledger: Ledger, period: Period) {
     const { opening } = ledger;
     if (opening === null) {
@@ -388,7 +424,8 @@ export function homeCovered(ledger: Ledger, period: Period) {
     const carries = ledger.books.budgets.some((row) => row.deletedAt === null && row.rollover);
     return (
         earliest !== undefined &&
-        reaches(earliest.from) &&
+        startOfDay(ledger, earliest.from) >= (opening.history?.since ?? opening.cutoff) &&
+        historyCovered(ledger, period, opening) &&
         reaches(period.from) &&
         recent >= SETUP_ENTRY_LIMIT &&
         !carries &&

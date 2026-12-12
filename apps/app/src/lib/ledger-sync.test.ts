@@ -63,7 +63,8 @@ function openTab({
     restored,
     seeded,
 }: { held?: boolean; restored?: readonly (number | undefined)[]; seeded?: Seeded } = {}) {
-    const pulls: (ReturnType<typeof asked<PulledPage | null>> & { cursor: number; seeded?: Seeded })[] = [];
+    const pulls: (ReturnType<typeof asked<PulledPage | null>> & { cursor: number; seeded?: Seeded; limit?: number })[] =
+        [];
     const head = asked<number>();
     const taken: number[] = [];
     const failures: unknown[] = [];
@@ -75,9 +76,9 @@ function openTab({
         onStale,
         source: {
             head: () => head.watch,
-            pull: (cursor, sent) => {
+            pull: (cursor, sent, limit) => {
                 const before = pulls.findLast((each) => each.cursor === cursor);
-                const pull = { ...asked<PulledPage | null>(before?.kept()), cursor, seeded: sent };
+                const pull = { ...asked<PulledPage | null>(before?.kept()), cursor, seeded: sent, limit };
                 pulls.push(pull);
                 return pull.watch;
             },
@@ -234,6 +235,21 @@ describe("ledger sync", () => {
         expect(tab.failures).toHaveLength(TABLES.length);
         await expect(tab.sync.synced()).rejects.toBeInstanceOf(ConvexError);
         await expect(reached).resolves.toBeUndefined();
+    });
+
+    it("can finish a seeded pull when the server refuses the larger page", async () => {
+        const seeded = { since: 1, tables: [...TABLES], through: 2100 };
+        const tab = openTab({ restored: [0, 0], seeded });
+        const first = tab.pull();
+        expect(first.limit).toBeGreaterThan(seeded.through);
+        first.fail(new Error("Read limit exceeded"));
+        await tab.waitEnds();
+        expect(tab.pull().limit).toBeUndefined();
+        tab.pull().answer(page(1000, [], true));
+        tab.pull().answer(page(2100, [entry("old", 1400)]));
+        await tab.sync.synced();
+        expect(tab.taken).toStrictEqual([1400]);
+        expect(tab.sync.saved()).toStrictEqual({ cursor: 2100 });
     });
 
     it("asks a busy server again, and reads the answer instead of the failure it kept", async () => {

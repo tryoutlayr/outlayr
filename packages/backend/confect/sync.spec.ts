@@ -1,6 +1,8 @@
 import { FunctionSpec, GroupSpec } from "@confect/core";
 import * as Schema from "effect/Schema";
 
+import exchangeRates from "./_generated/tables/exchangeRates";
+import { HomeHistory } from "./lib/openingCell";
 import { OpeningCell, ProfileId, PulledRow, PushRow, SyncedTableName } from "./sync";
 
 const PushResult = Schema.Struct({ accepted: Schema.Number, nextSeq: Schema.Number, skipped: Schema.Number });
@@ -11,7 +13,45 @@ const PullSinceResult = Schema.Struct({
     rows: Schema.Array(PulledRow),
 });
 
-export default GroupSpec.make()
+const RecentResult = Schema.NullOr(
+    Schema.Struct({
+        history: Schema.optional(HomeHistory),
+        noEarlierTransfers: Schema.optional(Schema.Boolean),
+        opening: Schema.Array(OpeningCell),
+        packed: Schema.optional(Schema.String),
+        prepareWindow: Schema.optional(Schema.Boolean),
+        rows: Schema.Array(PulledRow),
+        since: Schema.Number,
+        // Optional because a web build deployed ahead of Convex must see none.
+        through: Schema.optional(Schema.Number),
+    })
+);
+const PackedPage = Schema.Struct({ ...PullSinceResult.fields, packed: Schema.optional(Schema.String) });
+
+export default GroupSpec.make({ experimental_reuseContext: true })
+    .addFunction(
+        FunctionSpec.publicQuery({
+            name: "bootstrap",
+            args: () => ({
+                accounts: Schema.optional(Schema.Boolean),
+                fallbackTables: Schema.optional(Schema.Array(SyncedTableName)),
+                home: Schema.optional(Schema.Boolean),
+                ifThrough: Schema.optional(Schema.Number),
+                since: Schema.optional(Schema.Number),
+                tables: Schema.Array(SyncedTableName),
+            }),
+            returns: () =>
+                Schema.NullOr(
+                    Schema.Struct({
+                        profiles: PullSinceResult,
+                        rates: Schema.Array(exchangeRates.Doc),
+                        recent: Schema.optional(RecentResult),
+                        through: Schema.Number,
+                        whole: Schema.optional(PackedPage),
+                    })
+                ),
+        })
+    )
     .addFunction(
         FunctionSpec.publicMutation({
             name: "push",
@@ -52,6 +92,7 @@ export default GroupSpec.make()
             // Null means signed out, never an empty page that would look like the end of the log.
             name: "pullSinceV2",
             args: () => ({
+                compact: Schema.optional(Schema.Boolean),
                 cursor: Schema.Number,
                 limit: Schema.optional(Schema.Number),
                 profileId: Schema.optional(ProfileId),
@@ -65,27 +106,20 @@ export default GroupSpec.make()
                 ),
                 tables: Schema.optional(Schema.Array(SyncedTableName)),
             }),
-            returns: () => Schema.NullOr(PullSinceResult),
+            returns: () => Schema.NullOr(PackedPage),
         })
     )
     .addFunction(
         FunctionSpec.publicQuery({
             name: "pullRecent",
             args: () => ({
+                accounts: Schema.optional(Schema.Boolean),
+                compact: Schema.optional(Schema.Boolean),
                 profileId: Schema.optional(ProfileId),
                 since: Schema.Number,
                 tables: Schema.Array(SyncedTableName),
             }),
-            returns: () =>
-                Schema.NullOr(
-                    Schema.Struct({
-                        opening: Schema.Array(OpeningCell),
-                        rows: Schema.Array(PulledRow),
-                        since: Schema.Number,
-                        // Optional because a web build deployed ahead of Convex must see none.
-                        through: Schema.optional(Schema.Number),
-                    })
-                ),
+            returns: () => RecentResult,
         })
     )
     .addFunction(

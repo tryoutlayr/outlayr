@@ -1,7 +1,16 @@
+import { decimalsFor } from "./currency";
 import { toCells } from "./currency-totals";
 import type { CurrencyCell, CurrencyEntry } from "./currency-totals";
+import { DAY_MS } from "./ledger-zone";
 
 export const LEDGER_CELLS_VERSION = 1;
+
+export function ledgerCutoff(asOf: number, months: number) {
+    const now = new Date(asOf);
+    return Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - months, 1);
+}
+
+export const accountCutoff = (asOf: number) => ledgerCutoff(asOf, 12);
 
 export type LedgerCellLeg = "flow" | "inbound" | "outbound" | "outsideMove" | "outsidePayment";
 
@@ -166,4 +175,79 @@ export function openingCells(
         }
     }
     return [...folded.values()];
+}
+
+export interface HomeFlow {
+    accountId: string | null;
+    first: number;
+    last: number;
+    income: number;
+    spent: number;
+}
+
+export interface HomeHistory {
+    currency: string;
+    flows: readonly HomeFlow[];
+    since: number;
+    until: number;
+}
+
+interface HomeEntry {
+    accountId: string | null;
+    amount: number;
+    currency: string | null;
+    date: number;
+    income: boolean;
+}
+
+// Keep the boundary days separate. The reader checks both ends of every group against the ledger's local calendar.
+export function homeHistoryOf(entries: readonly HomeEntry[], since: number, until: number): HomeHistory | null {
+    const currency = entries[0]?.currency;
+    if (!currency) {
+        return null;
+    }
+    const scale = 10 ** decimalsFor(currency);
+    const flows = new Map<string, HomeFlow>();
+    let magnitude = 0;
+    for (const row of entries) {
+        const units = Math.round(row.amount * scale);
+        magnitude += Math.abs(units);
+        if (row.currency !== currency || units / scale !== row.amount || magnitude > 1e10) {
+            return null;
+        }
+        const day = new Date(row.date);
+        const month = day.getUTCMonth();
+        const edge = day.getUTCDate() === 1 || new Date(row.date + DAY_MS).getUTCMonth() !== month;
+        const key = JSON.stringify([row.accountId, day.getUTCFullYear(), month, edge ? day.getUTCDate() : 0]);
+        const flow = flows.get(key) ?? {
+            accountId: row.accountId,
+            first: row.date,
+            last: row.date,
+            income: 0,
+            spent: 0,
+        };
+        flow.first = Math.min(flow.first, row.date);
+        flow.last = Math.max(flow.last, row.date);
+        flow[row.income ? "income" : "spent"] += units;
+        flows.set(key, flow);
+    }
+    if (flows.size > 160 || flows.size * 3 >= entries.length) {
+        return null;
+    }
+    return {
+        currency,
+        since,
+        until,
+        flows: [...flows.values()].map((flow) => ({ ...flow, income: flow.income / scale, spent: flow.spent / scale })),
+    };
+}
+
+export function homeBalances(history: HomeHistory, through: number) {
+    const amounts = new Map<string, number>();
+    for (const { accountId, income, last, spent } of history.flows) {
+        if (accountId && last <= through) {
+            amounts.set(accountId, (amounts.get(accountId) ?? 0) + income - spent);
+        }
+    }
+    return amounts;
 }

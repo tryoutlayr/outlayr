@@ -1,6 +1,8 @@
 import { redirect } from "@tanstack/react-router";
 import { createMiddleware, createStart } from "@tanstack/react-start";
 
+import { transactionSeed } from "./lib/transaction-seed";
+
 const WWW = /^www\./u;
 const LEGACY_PREFIX = /^\/app(?=\/|$)/u;
 const LEADING_SLASHES = /^[/\\]+/u;
@@ -17,4 +19,7 @@ const canonicalUrl = createMiddleware().server(({ next, request }) => {
     throw redirect({ href: `${origin}${path}${url.search}`, statusCode: 301 });
 });
 
-export const startInstance = createStart(() => ({ requestMiddleware: [canonicalUrl] }));
+export const startInstance = createStart(() => ({
+    requestMiddleware: [canonicalUrl],
+    serializationAdapters: [transactionSeed],
+}));

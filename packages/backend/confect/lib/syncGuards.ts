@@ -1,6 +1,8 @@
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 
-import { DatabaseReader, DatabaseWriter } from "../_generated/services";
+import refs from "../_generated/refs";
+import { DatabaseReader, DatabaseWriter, Scheduler } from "../_generated/services";
 import accountDeletionJobsTable from "../_generated/tables/accountDeletionJobs";
 import syncStateTable from "../_generated/tables/syncState";
 import { AccountDeleting } from "../sync";
@@ -29,13 +31,30 @@ export const seqCounter = Effect.fn("Sync.seqCounter")(function* seqCounter(user
     // Starts at 1 so a cursor of 0 means "nothing read yet".
     const nextSeq = state?.nextSeq ?? 1;
     return {
-        advanceTo: Effect.fn("Sync.advanceTo")(function* advanceTo(next: number) {
+        advanceTo: Effect.fn("Sync.advanceTo")(function* advanceTo(next: number, moved?: readonly number[]) {
             if (next <= nextSeq) {
                 return;
             }
-            yield* state
-                ? writer.table(syncStateTable).patch(state._id, { nextSeq: next })
-                : writer.table(syncStateTable).insert({ nextSeq: next, userId });
+            if (!state) {
+                yield* writer.table(syncStateTable).insert({ nextSeq: next, userId });
+                return;
+            }
+            const projection = state.accountProjection;
+            // A write wholly inside the live window cannot change the opening behind it.
+            const unchanged =
+                projection &&
+                projection.through === nextSeq - 1 &&
+                moved?.every(
+                    (at) =>
+                        at >= projection.since && projection.openings?.some((opening) => at < opening.since) !== true
+                );
+            yield* writer.table(syncStateTable).patch(state._id, {
+                nextSeq: next,
+                ...(unchanged && { accountProjection: { ...projection, through: next - 1 } }),
+            });
+            if (state.cells && !state.cells.building && !moved?.length) {
+                yield* (yield* Scheduler).runAfter(Duration.zero, refs.internal.ledgerCells.project, { userId });
+            }
         }),
         cells: state?.cells,
         nextSeq,

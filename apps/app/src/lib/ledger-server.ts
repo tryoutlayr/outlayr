@@ -1,3 +1,4 @@
+import { expandPage } from "@outlayr/backend/confect/lib/compactSync";
 import { PULL_PAGE_MAX } from "@outlayr/backend/confect/sync";
 import { api } from "@outlayr/backend/convex/_generated/api";
 import type { LedgerOpening } from "@outlayr/money/ledger-view";
@@ -6,6 +7,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { createIsomorphicFn } from "@tanstack/react-start";
 import { deleteCookie, getCookie, getRequestHeaders } from "@tanstack/react-start/server";
 import { ConvexHttpClient } from "convex/browser";
+import type { FunctionReturnType } from "convex/server";
 import { ConvexError } from "convex/values";
 import * as Schema from "effect/Schema";
 
@@ -27,12 +29,17 @@ import {
     webhooksQuery,
 } from "./account-state";
 import type { Profile } from "./account-state";
+import { accountFigures, advanceAccounts } from "./account-view";
+import type { AccountView } from "./account-view";
+import { accountSlot, historyKey } from "./account-view.server";
 import { convexUrls, serverConvexUrl } from "./convex";
 import type { RateRow } from "./ledger-books";
 import { ledgerSeed, pulledBooks, syncedTableNames } from "./ledger-db";
 import type { ExchangeRate } from "./ledger-db";
-import type { PulledPage, PulledRow } from "./ledger-sync";
-import { lightSince, opensLight } from "./light-views";
+import { HISTORY_COOKIE, transactionDigest } from "./ledger-history";
+import { isSavedCursor } from "./ledger-sync";
+import type { PulledPage, PulledRow, Seeded } from "./ledger-sync";
+import { coveredLedger, lightSince } from "./light-views";
 import type { LightPath } from "./light-views";
 import { currentProfileId, PROFILE_COOKIE, parseProfileId, profileArgs } from "./profile";
 import { profileAccess } from "./profile-access";
@@ -42,9 +49,10 @@ import type { JoinedProfile, ProfileMembersView } from "./profile-sharing";
 import { keepRateRow, publicRateRow, quotedCurrencies, rateCursors, rateWindowAt } from "./public-rates";
 import { timed } from "./server-timing";
 import { tokenProfile } from "./session";
-import { answerOrThrow, signedOut } from "./sync-answer";
+import { answerOrThrow } from "./sync-answer";
 
 export interface ServerLedger {
+    accountView?: AccountView;
     collections: DehydratedDbState["collections"];
     joined: readonly JoinedProfile[] | null;
     lostProfileId: string | null;
@@ -78,17 +86,28 @@ const SessionAnswer = Schema.Struct({
     }),
 });
 
-async function pullLedger(client: ConvexHttpClient, profileId: string | null) {
+type Bootstrap = NonNullable<FunctionReturnType<typeof api.sync.bootstrap>>;
+
+async function pullLedger(client: ConvexHttpClient, profileId: string | null, from = 0, first?: PulledPage) {
     const tables = [...syncedTableNames()];
     const scope = profileArgs(profileId);
-    const rows: PulledRow[] = [];
-    let cursor = 0;
+    if (first && !first.hasMore) {
+        return { cursor: first.cursor, opening: null, rows: expandPage(first).rows, seeded: null };
+    }
+    const rows: PulledRow[] = first ? [...expandPage(first).rows] : [];
+    let cursor = first?.cursor ?? from;
     let limit: number | undefined = PULL_PAGE_MAX;
     for (;;) {
         let answer: PulledPage | null;
         try {
             // oxlint-disable-next-line no-await-in-loop -- each page starts at the cursor the last one reached.
-            answer = await client.query(api.sync.pullSinceV2, { cursor, limit, tables, ...scope });
+            answer = await client.query(api.sync.pullSinceV2, {
+                cursor,
+                limit,
+                tables,
+                ...scope,
+                ...(limit !== undefined && { compact: true }),
+            });
         } catch (error) {
             if (limit === undefined) {
                 throw error;
@@ -97,7 +116,7 @@ async function pullLedger(client: ConvexHttpClient, profileId: string | null) {
             limit = undefined;
             continue;
         }
-        const page = answerOrThrow(answer);
+        const page = expandPage(answerOrThrow(answer));
         rows.push(...page.rows);
         ({ cursor } = page);
         if (!page.hasMore) {
@@ -111,26 +130,49 @@ interface LightLoad {
     path: LightPath;
 }
 
+const lightTables = () => syncedTableNames().filter((table) => table !== "transactionTags");
+
 async function pullLight(
     client: ConvexHttpClient,
     rates: Promise<readonly ExchangeRate[]>,
     profileId: string | null,
-    { asOf, path }: LightLoad
+    { asOf, path }: LightLoad,
+    initial?: Bootstrap["recent"]
 ) {
-    const tables = syncedTableNames().filter((table) => table !== "transactionTags");
-    const page = await client
-        .query(api.sync.pullRecent, { since: lightSince(path, asOf), tables, ...profileArgs(profileId) })
-        .catch(() => undefined);
-    if (page === undefined) {
+    const tables = lightTables();
+    const answer =
+        initial === undefined
+            ? await client
+                  .query(api.sync.pullRecent, {
+                      compact: true,
+                      since: lightSince(path, asOf),
+                      tables,
+                      ...profileArgs(profileId),
+                      ...(path === "/accounts" && profileId === null && { accounts: true }),
+                  })
+                  .catch(() => undefined)
+            : initial;
+    if (answer === undefined) {
         return null;
     }
-    if (page === null) {
+    if (answer === null) {
         client.mutation(api.ledgerCells.build, profileArgs(profileId)).catch(() => undefined);
         return null;
     }
-    const opening = { cells: page.opening, cutoff: page.since };
-    return opensLight(path, pulledBooks(page.rows, await rates), asOf, opening)
+    if (answer.prepareWindow) {
+        client.mutation(api.ledgerCells.build, profileArgs(profileId)).catch(() => undefined);
+    }
+    const page = expandPage(answer);
+    const opening = {
+        ...(page.history && { history: page.history }),
+        cells: page.opening,
+        cutoff: page.since,
+        noEarlierTransfers: page.noEarlierTransfers,
+    };
+    const ledger = coveredLedger(path, pulledBooks(page.rows, await rates), asOf, opening);
+    return ledger
         ? {
+              ledger,
               cursor: 0,
               opening,
               rows: page.rows,
@@ -203,6 +245,139 @@ async function readProfile(convexSiteUrl: string): Promise<Profile | undefined> 
     );
 }
 
+async function accountReader(
+    client: ConvexHttpClient,
+    token: string,
+    light: LightLoad | null,
+    requestedProfileId: string | null
+) {
+    const slot = requestedProfileId === null ? accountSlot(token, light?.path ?? "whole") : null;
+    const previous = slot?.current;
+    const result = slot
+        ? await timed(
+              "bootstrap",
+              () =>
+                  client.query(api.sync.bootstrap, {
+                      ...(previous && { ifThrough: previous.cursor }),
+                      ...(light && !previous && { fallbackTables: [...syncedTableNames()] }),
+                      ...(light?.path === "/" && { home: true }),
+                      ...(light && { since: lightSince(light.path, light.asOf), accounts: light.path === "/accounts" }),
+                      tables: light ? lightTables() : [...syncedTableNames()],
+                  }),
+              (answer) => {
+                  if (!answer) {
+                      return "signed out";
+                  }
+                  if (answer.whole || answer.recent) {
+                      return answer.whole ? "whole" : "recent";
+                  }
+                  return answer.through === previous?.cursor ? "unchanged" : "unavailable";
+              }
+          ).catch(() => undefined)
+        : undefined;
+    const bootstrap = result === undefined ? undefined : answerOrThrow(result);
+    const head = async () =>
+        bootstrap?.through ??
+        (previous ? (await timed("account-head", () => client.query(api.sync.currentSeq, {})).catch(() => 0)) - 1 : -1);
+    let accountView: AccountView | undefined;
+    const recent = async (scope: string | null, rates: Promise<readonly ExchangeRate[]>, load: LightLoad) => {
+        if (!slot || scope !== null) {
+            return pullLight(client, rates, scope, load);
+        }
+        if (previous && (await head()) === previous.cursor) {
+            if (!previous.recent) {
+                return null;
+            }
+            const { opening, seeded } = previous.recent;
+            const { figures } = previous;
+            // Coverage depends on row dates, card cycles and today. Quotes affect values but never which rows exist.
+            const covered = figures && figures.asOf <= load.asOf && load.asOf < figures.overview.nextChangeAt;
+            if (
+                (opening.history?.since ?? opening.cutoff) === lightSince(load.path, load.asOf) &&
+                (covered || coveredLedger(load.path, pulledBooks(previous.rows, await rates), load.asOf, opening))
+            ) {
+                accountView = previous;
+                return { cursor: 0, opening, rows: previous.rows, seeded };
+            }
+        }
+        let page = await pullLight(client, rates, scope, load, bootstrap?.recent);
+        if (!page && bootstrap?.recent?.history) {
+            page = await pullLight(client, rates, scope, load);
+        }
+        if (page?.seeded) {
+            accountView = {
+                cursor: page.seeded.through,
+                rows: page.rows,
+                recent: { opening: page.opening, seeded: page.seeded },
+            };
+            // Coverage already prepared these rows at the render clock. Reuse them for the first frame.
+            accountFigures(accountView, page.ledger);
+            slot.save(accountView);
+        }
+        return page;
+    };
+    const whole = async (scope: string | null) => {
+        if (!slot || scope !== null || previous?.recent) {
+            return pullLedger(client, scope);
+        }
+        const through = await head();
+        if (previous && through === previous.cursor) {
+            accountView = previous;
+        } else {
+            if (previous && through > previous.cursor) {
+                const delta = await pullLedger(client, scope, previous.cursor, bootstrap?.whole);
+                accountView =
+                    delta.cursor < through ? await pullLedger(client, scope) : advanceAccounts(previous, delta.rows);
+            } else {
+                accountView = await pullLedger(client, scope, 0, bootstrap?.whole);
+            }
+            slot.save(accountView);
+        }
+        return { cursor: accountView.cursor, opening: null, rows: accountView.rows, seeded: null };
+    };
+    return {
+        bootstrap,
+        rates: bootstrap ? Promise.resolve(bootstrap.rates) : null,
+        recent,
+        whole,
+        view: () => accountView,
+    };
+}
+
+async function seedForBrowser(
+    token: string,
+    personal: boolean,
+    light: LightLoad | null,
+    loaded: {
+        cursor: number;
+        opening: LedgerOpening | null;
+        rows: readonly PulledRow[];
+        seeded: Seeded | null;
+    },
+    rateRows: readonly ExchangeRate[]
+) {
+    const copyKey = personal
+        ? historyKey(serverConvexUrl(), new Headers(getRequestHeaders()), token, tokenProfile(token))
+        : undefined;
+    const collections = ledgerSeed(loaded.rows, loaded.cursor, rateRows, loaded.seeded ?? undefined, copyKey);
+    const matchable =
+        loaded.opening === null ||
+        loaded.opening.noEarlierTransfers === true ||
+        (light?.path === "/transactions" && loaded.seeded !== null);
+    const hint = copyKey && matchable && getCookie(HISTORY_COOKIE);
+    if (copyKey && hint) {
+        const transactions = collections.find((chunk) => chunk.collectionId === "ledger.transactions");
+        const digest = transactions?.rows.length
+            ? await transactionDigest(copyKey, transactions.rows).catch(() => null)
+            : null;
+        if (transactions && isSavedCursor(transactions.syncMeta) && digest && hint.split(".").includes(digest)) {
+            deleteCookie(HISTORY_COOKIE, { path: "/" });
+            transactions.syncMeta = { ...transactions.syncMeta, historyDigest: digest };
+        }
+    }
+    return collections;
+}
+
 // Everything the first frame of a signed-in page shows, read with the visitor's token before the server renders.
 export const serverLedger = createIsomorphicFn()
     .server(
@@ -212,21 +387,21 @@ export const serverLedger = createIsomorphicFn()
             const profile = tokenProfile(token) ?? timed("profile", () => readProfile(convexSiteUrl));
             let registryFailed = false;
             let registryError: Error | null = null;
-            const registry = timed(
-                "profiles",
-                () => pullProfiles(client, requestedProfileId !== null),
-                (page) => `${page?.rows.length ?? 0} rows`
-            ).catch((error) => {
-                registryFailed = true;
-                registryError = error instanceof Error ? error : new Error(String(error));
-                return EMPTY_PAGE;
-            });
-            const profilesPage = await registry;
-            // Null is signed out or unknown, so it never says the requested profile is gone.
-            if (profilesPage === null) {
-                throw signedOut();
-            }
-            const own = !registryFailed && profilesOf(profilesPage).some((row) => row.id === requestedProfileId);
+            const accounts = await accountReader(client, token, light, requestedProfileId);
+            const registry = accounts.bootstrap
+                ? Promise.resolve(accounts.bootstrap.profiles)
+                : timed(
+                      "profiles",
+                      () => pullProfiles(client, requestedProfileId !== null),
+                      (page) => `${page?.rows.length ?? 0} rows`
+                  ).catch((error) => {
+                      registryFailed = true;
+                      registryError = error instanceof Error ? error : new Error(String(error));
+                      return EMPTY_PAGE;
+                  });
+            // Personal reads authenticate independently. Only named profiles must wait for the registry.
+            const selected = requestedProfileId === null ? EMPTY_PAGE : answerOrThrow(await registry);
+            const own = !registryFailed && profilesOf(selected).some((row) => row.id === requestedProfileId);
             let joined: readonly JoinedProfile[] | null = null;
             let joinedKnown = false;
             let joinedError: Error | null = null;
@@ -270,7 +445,7 @@ export const serverLedger = createIsomorphicFn()
             }
             let profileRates = profileId !== null;
             let rateFailure: Error | null = null;
-            let viewerRates: Promise<readonly ExchangeRate[]> | null = null;
+            let viewerRates: Promise<readonly ExchangeRate[]> | null = accounts.rates;
             const loadRates = async (): Promise<readonly ExchangeRate[]> => {
                 try {
                     return await client.query(api.ledger.exchangeRates, {});
@@ -287,14 +462,14 @@ export const serverLedger = createIsomorphicFn()
                     (rates !== null && light !== null
                         ? await timed(
                               "recent",
-                              () => pullLight(client, rates, scope, light),
+                              () => accounts.recent(scope, rates, light),
                               (pulled) =>
                                   pulled ? `${pulled.rows.length} rows, ${pulled.opening.cells.length} cells` : "none"
                           )
                         : null) ??
                     (await timed(
                         "pull",
-                        () => pullLedger(client, scope),
+                        () => accounts.whole(scope),
                         (pulled) => `${pulled.rows.length} rows`
                     ))
                 );
@@ -350,6 +525,7 @@ export const serverLedger = createIsomorphicFn()
             } else {
                 loaded = await readPersonal();
             }
+            const profilesPage = answerOrThrow(await registry);
             let rateRows: readonly ExchangeRate[];
             if (paywalled) {
                 rateRows = [];
@@ -361,8 +537,17 @@ export const serverLedger = createIsomorphicFn()
                     throw rateFailure;
                 }
             }
+            const collections = await seedForBrowser(
+                token,
+                requestedProfileId === null && !paywalled,
+                light,
+                loaded,
+                rateRows
+            );
+            const accountView = accounts.view();
             return {
-                collections: ledgerSeed(loaded.rows, loaded.cursor, rateRows, loaded.seeded ?? undefined),
+                ...(accountView && { accountView }),
+                collections,
                 joined,
                 lostProfileId,
                 members: loaded.memberRows,

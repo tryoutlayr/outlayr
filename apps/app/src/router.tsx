@@ -1,5 +1,6 @@
 import { ConvexQueryClient } from "@convex-dev/react-query";
 import { DbClient } from "@tanstack/react-db";
+import type { DehydratedDbState } from "@tanstack/react-db";
 import { QueryClient } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
 import type { AnyRoute, AnyRouter } from "@tanstack/react-router";
@@ -11,8 +12,9 @@ import { CrashPage } from "@/components/error-page";
 import { guardProfiles } from "@/lib/account-state";
 import { guardChunkLoads } from "@/lib/chunk-reload";
 import { convexClient, convexConfigured, serverConvexUrl } from "@/lib/convex";
-import { ledgerDependencies, serverDependencies } from "@/lib/db";
+import { ledgerDependencies, serverDependencies, serverSeeds } from "@/lib/db";
 import { shieldError } from "@/lib/error-ref";
+import { restoreTransactions } from "@/lib/ledger-history";
 import { currentProfileId } from "@/lib/profile";
 import type { Session } from "@/lib/session";
 
@@ -74,7 +76,31 @@ export function getRouter() {
         guardChunkLoads(router);
     }
     setupRouterSsrQueryIntegration({ queryClient, router });
-    return routerWithDbClient(router, dbClient);
+    if (!import.meta.env.SSR) {
+        const { hydrate } = router.options;
+        router.options.hydrate = async (state) => {
+            if (state.dehydratedDbClient) {
+                await restoreTransactions(dbClient, state.dehydratedDbClient);
+            }
+            await hydrate?.(state);
+        };
+    }
+    routerWithDbClient(router, dbClient);
+    if (import.meta.env.SSR) {
+        const { dehydrate } = router.options;
+        router.options.dehydrate = async () => {
+            const state = await dehydrate?.();
+            const seed = serverSeeds.get(dbClient);
+            if (state?.dehydratedDbClient && seed) {
+                const ids = new Set(seed.map(({ collectionId }) => collectionId));
+                const db: DehydratedDbState = state.dehydratedDbClient;
+                const other = db.collections.filter((chunk) => !ids.has(chunk.collectionId));
+                db.collections = [...seed, ...other];
+            }
+            return state;
+        };
+    }
+    return router;
 }
 
 declare module "@tanstack/react-router" {

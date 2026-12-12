@@ -1,14 +1,16 @@
+import { expandPage } from "@outlayr/backend/confect/lib/compactSync";
 import { api } from "@outlayr/backend/convex/_generated/api";
+import type { FunctionReturnType } from "convex/server";
 import { ConvexError } from "convex/values";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
-import type { PullFn, PushFn } from "@/data/sync-engine-core";
+import type { PullFn, PulledRow, PushFn } from "@/data/sync-engine-core";
 import { profileArgs } from "@/domain/profiles";
 
 import { activeProfileId } from "./active-profile";
-import type { CloudError } from "./cloud-error";
+import { CloudError } from "./cloud-error";
 import { cloudRuntime } from "./cloud-runtime";
 import { cloudMutation, cloudQuery, isCloudAccount } from "./convex";
 import { activeLedgerIsJoined, requestJoinedReconcile } from "./joined-profiles";
@@ -47,9 +49,37 @@ const watched = <A>(call: Effect.Effect<A | null, CloudError>) =>
         Effect.tapError(noteMembershipLost)
     );
 
+const PULL_PATH = "sync:pullSinceV2";
+
+type PulledPage = NonNullable<FunctionReturnType<typeof api.sync.pullSinceV2>>;
+
+type PullAnswer = { cursor: number; hasMore: boolean; rows: PulledRow[] } | null;
+
+// A page that cannot be unpacked must fail the pull: an empty answer would look caught up and adopt nothing.
+const expandPulledPage = (answer: PulledPage | null): Effect.Effect<PullAnswer, CloudError> =>
+    answer === null
+        ? Effect.succeed(null)
+        : Effect.try({
+              catch: (cause) => new CloudError({ cause, kind: "query", path: PULL_PATH }),
+              // The generated page's rows are readonly; the engine's PullFn takes a mutable one.
+              try: () => {
+                  const page = expandPage(answer);
+                  return { ...page, rows: [...page.rows] };
+              },
+          });
+
 export function syncTransport(): SyncTransport {
     return {
-        pull: (args) => watched(cloudQuery("sync:pullSinceV2", { ...args, ...profileArgs(activeProfileId()) })),
+        pull: (args) =>
+            watched(
+                cloudQuery(api.sync.pullSinceV2, {
+                    compact: true,
+                    cursor: args.cursor,
+                    limit: args.limit,
+                    ...(args.tables && { tables: [...args.tables] }),
+                    ...profileArgs(activeProfileId()),
+                })
+            ).pipe(Effect.flatMap(expandPulledPage)),
         push: (args) => watched(cloudMutation("sync:pushV2", { ...args, ...profileArgs(activeProfileId()) })),
     };
 }

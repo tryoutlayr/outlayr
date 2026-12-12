@@ -28,6 +28,7 @@ import installmentAllocationsTable from "./tables/installmentAllocations";
 import installmentPlansTable from "./tables/installmentPlans";
 import installmentsTable from "./tables/installments";
 import ledgerCellsTable from "./tables/ledgerCells";
+import ledgerWindowsTable from "./tables/ledgerWindows";
 import mailStateTable from "./tables/mailState";
 import mainBudgetTable from "./tables/mainBudget";
 import mcpCreateRequestsTable from "./tables/mcpCreateRequests";
@@ -104,6 +105,7 @@ export default defineSchema_({
   installmentPlans: Table_.tableDefinition(installmentPlansTable),
   installments: Table_.tableDefinition(installmentsTable),
   ledgerCells: Table_.tableDefinition(ledgerCellsTable),
+  ledgerWindows: Table_.tableDefinition(ledgerWindowsTable),
   mailState: Table_.tableDefinition(mailStateTable),
   mainBudget: Table_.tableDefinition(mainBudgetTable),
   mcpCreateRequests: Table_.tableDefinition(mcpCreateRequestsTable),

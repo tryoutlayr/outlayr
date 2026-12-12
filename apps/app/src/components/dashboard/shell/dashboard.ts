@@ -2,6 +2,7 @@ import { isoDay } from "@outlayr/money/ledger-zone";
 import { createContext, useContext } from "react";
 
 import type { Overview } from "@/components/ledger/overview";
+import type { accountFigures } from "@/lib/account-view";
 import type { Ledger } from "@/lib/dashboard-series-ledger";
 import {
     isCustomKey,
@@ -30,6 +31,7 @@ export interface DashboardFilters {
 }
 
 export interface Dashboard {
+    accountWorth?: ReturnType<typeof accountFigures>["worth"];
     filters: DashboardFilters;
     ledger: Ledger;
     overview: Overview;

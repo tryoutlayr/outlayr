@@ -27,6 +27,7 @@ import installmentAllocationsTable from "./tables/installmentAllocations";
 import installmentPlansTable from "./tables/installmentPlans";
 import installmentsTable from "./tables/installments";
 import ledgerCellsTable from "./tables/ledgerCells";
+import ledgerWindowsTable from "./tables/ledgerWindows";
 import mailStateTable from "./tables/mailState";
 import mainBudgetTable from "./tables/mainBudget";
 import mcpCreateRequestsTable from "./tables/mcpCreateRequests";
@@ -103,6 +104,7 @@ const databaseSchema: DatabaseSchema_.DatabaseSchema<{
   readonly installmentPlans: typeof installmentPlansTable;
   readonly installments: typeof installmentsTable;
   readonly ledgerCells: typeof ledgerCellsTable;
+  readonly ledgerWindows: typeof ledgerWindowsTable;
   readonly mailState: typeof mailStateTable;
   readonly mainBudget: typeof mainBudgetTable;
   readonly mcpCreateRequests: typeof mcpCreateRequestsTable;
@@ -167,6 +169,7 @@ const databaseSchema: DatabaseSchema_.DatabaseSchema<{
   installmentPlans: installmentPlansTable,
   installments: installmentsTable,
   ledgerCells: ledgerCellsTable,
+  ledgerWindows: ledgerWindowsTable,
   mailState: mailStateTable,
   mainBudget: mainBudgetTable,
   mcpCreateRequests: mcpCreateRequestsTable,

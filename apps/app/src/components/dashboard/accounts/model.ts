@@ -17,7 +17,7 @@ import { deletedAccount } from "../../../lib/account-writes";
 import { endOfDay, openAccounts, startOfDay, UNCATEGORIZED_ID } from "../../../lib/dashboard-series-ledger";
 import type { Ledger } from "../../../lib/dashboard-series-ledger";
 import { accountFlows, netWorthPoints, ownBalanceAt } from "../../../lib/dashboard-series-net-worth";
-import type { AccountFlow } from "../../../lib/dashboard-series-net-worth";
+import type { AccountFlow, NetWorthPoint } from "../../../lib/dashboard-series-net-worth";
 import { effectiveAllocations } from "../../../lib/installment-allocations";
 import { addDays, daysBetween } from "../../../lib/ledger";
 import type { Overview } from "../../ledger/overview";
@@ -664,7 +664,16 @@ export function planRows(ledger: Ledger): PlanRow[] {
 export const plansOn = (ledger: Ledger, accountId: string) =>
     planRows(ledger).filter((plan) => plan.accountId === accountId);
 
-export const TRANSFER_ROWS = 7;
+export const RECENT_ROWS = 5;
+const TRANSFER_ROWS = 7;
+
+export function earlierEntries(ledger: Ledger, accountId: string) {
+    const { opening } = ledger;
+    if (!opening?.noEarlierTransfers) {
+        return 0;
+    }
+    return opening.cells.reduce((count, cell) => (cell.accountId === accountId ? count + cell.count : count), 0);
+}
 
 export function accountsCovered(ledger: Ledger) {
     const { opening } = ledger;
@@ -674,6 +683,18 @@ export function accountsCovered(ledger: Ledger) {
     const reaches = (day: string) => endOfDay(ledger, day) + 1 >= opening.cutoff;
     const open = openAccounts(ledger.books);
     const openIds = new Set(open.map((row) => row.localId));
+    // A balance and a count cannot supply the actual rows in the recent activity list.
+    if (opening.noEarlierTransfers && opening.cells.length) {
+        const counts = new Map<string, number>();
+        for (const row of ledger.books.transactions) {
+            if (row.accountId && row.deletedAt === null && row.date >= opening.cutoff && row.date <= ledger.now) {
+                counts.set(row.accountId, (counts.get(row.accountId) ?? 0) + 1);
+            }
+        }
+        if (opening.cells.some((cell) => (counts.get(cell.accountId) ?? 0) < RECENT_ROWS)) {
+            return false;
+        }
+    }
     const bought = new Map(ledger.books.transactions.map((row) => [row.localId, row]));
     const [oldestWorth] = rangeDays(ledger, "year");
     return (
@@ -692,7 +713,7 @@ export function accountsCovered(ledger: Ledger) {
                 (purchase !== undefined && purchase.deletedAt === null && purchase.date >= opening.cutoff)
             );
         }) &&
-        ledger.transfers.length >= TRANSFER_ROWS
+        (ledger.transfers.length >= TRANSFER_ROWS || opening.noEarlierTransfers === true)
     );
 }
 
@@ -818,24 +839,23 @@ export function creditLine(ledger: Ledger, cards: readonly AccountRow[]): Credit
     return { available: roundMoney(available, decimals), exact, limit: roundMoney(limit, decimals) };
 }
 
-/** Balances in each account's own currency at the start of `from` and now, for the period column. */
-export function changeSince(ledger: Ledger, from: string) {
-    const [start, now] = netWorthPoints(ledger, { accounts: [] }, [startOfDay(ledger, from) - 1, ledger.now]);
+function changesFrom(ledger: Ledger, start: NetWorthPoint | undefined, end: NetWorthPoint | undefined) {
     const before = new Map(start?.accounts.map((each) => [each.id, each.own]));
     return new Map(
-        now?.accounts.map((each) => {
+        end?.accounts.map((each) => {
             const currency = ledger.accounts.get(each.id)?.currency ?? ledger.currency;
             return [each.id, roundMoney(each.own - (before.get(each.id) ?? 0), decimalsFor(currency))];
         })
     );
 }
 
-/** Daily balances in each account's own currency over the last `days`, oldest first. */
-export function recentBalances(ledger: Ledger, days: number) {
-    const instants = Array.from({ length: days + 1 }, (_, index) =>
-        Math.min(ledger.now, endOfDay(ledger, addDays(ledger.today, index - days)))
-    );
-    const points = netWorthPoints(ledger, { accounts: [] }, instants);
+/** Balances in each account's own currency at the start of `from` and now, for the period column. */
+export function changeSince(ledger: Ledger, from: string) {
+    const [start, now] = netWorthPoints(ledger, { accounts: [] }, [startOfDay(ledger, from) - 1, ledger.now]);
+    return changesFrom(ledger, start, now);
+}
+
+function linesFrom(points: readonly NetWorthPoint[]) {
     const lines = new Map<string, number[]>();
     for (const point of points) {
         for (const each of point.accounts) {
@@ -848,6 +868,23 @@ export function recentBalances(ledger: Ledger, days: number) {
         }
     }
     return lines;
+}
+
+export function accountsWorth(ledger: Ledger, days: number) {
+    const from = addDays(ledger.today, -days);
+    const daily = Array.from({ length: days + 1 }, (_, index) =>
+        Math.min(ledger.now, endOfDay(ledger, addDays(ledger.today, index - days)))
+    );
+    // The change includes the first day's flows, while the chart opens at that day's close.
+    const [start, ...line] = netWorthPoints(ledger, { accounts: [] }, [startOfDay(ledger, from) - 1, ...daily]);
+    const [before] = line;
+    const now = line.at(-1);
+    return {
+        before: before && { ...before, day: from },
+        changes: changesFrom(ledger, start, now),
+        now: now && { ...now, day: ledger.today },
+        recent: linesFrom(line),
+    };
 }
 
 export type WorthRange = "all" | "month" | "quarter" | "sixMonths" | "year";
@@ -924,9 +961,10 @@ export function ratesFor(ledger: Ledger, codes: readonly string[]): Rate[] {
 
 /** Daily or monthly balances of one account in its own currency, aligned with `days`. */
 export function accountSeries(ledger: Ledger, accountId: string, days: readonly string[]) {
-    return worthSeries(ledger, days).map((point) => ({
-        day: point.day,
-        value: point.accounts.find((each) => each.id === accountId)?.own ?? 0,
+    const instants = days.map((day) => Math.min(ledger.now, endOfDay(ledger, day)));
+    return netWorthPoints(ledger, { accounts: [accountId] }, instants).map((point, index) => ({
+        day: days[index] ?? ledger.today,
+        value: point.accounts[0]?.own ?? 0,
     }));
 }
 
@@ -990,58 +1028,76 @@ function lookupsOf(ledger: Ledger) {
     };
 }
 
-const entriesMemo = new WeakMap<Ledger, Map<string, AccountEntry[]>>();
+interface EntryPage {
+    rows: AccountEntry[];
+    total: number;
+}
+
+const entriesMemo = new WeakMap<Ledger, Map<string, EntryPage>>();
 
 // Compiled callers can't give this its own cache slot (it shares a scope with menus and range tabs), so a
 // ledger keeps its answers: reopening a row menu or switching the chart range must not rescan every row.
 /** What moved this account between two days, newest first; transfers name the other side. */
 export function accountEntries(ledger: Ledger, accountId: string, from: string, to: string): AccountEntry[] {
-    const key = `${accountId}|${from}|${to}`;
-    const known = entriesMemo.get(ledger) ?? new Map<string, AccountEntry[]>();
+    return accountEntryPage(ledger, accountId, from, to).rows;
+}
+
+export function accountEntryPage(
+    ledger: Ledger,
+    accountId: string,
+    from: string,
+    to: string,
+    limit?: number
+): EntryPage {
+    const key = JSON.stringify([accountId, from, to, limit]);
+    const known = entriesMemo.get(ledger) ?? new Map<string, EntryPage>();
     entriesMemo.set(ledger, known);
     const kept = known.get(key);
     if (kept) {
         return kept;
     }
-    const entries = scanEntries(ledger, accountId, from, to);
+    const flows = flowsOf(ledger, accountId)
+        .filter((flow) => flow.day >= from && flow.day <= to)
+        .sort((a, b) => b.at - a.at);
+    const entries = {
+        rows: entryRows(ledger, limit === undefined ? flows : flows.slice(0, limit)),
+        total: flows.length,
+    };
     known.set(key, entries);
     return entries;
 }
 
-function scanEntries(ledger: Ledger, accountId: string, from: string, to: string): AccountEntry[] {
+function entryRows(ledger: Ledger, flows: AccountFlow[]): AccountEntry[] {
     const lookups = lookupsMemo.get(ledger) ?? lookupsOf(ledger);
     lookupsMemo.set(ledger, lookups);
     const { adjustments, images, outside, rows, transfers } = lookups;
-    return flowsOf(ledger, accountId)
-        .filter((flow) => flow.day >= from && flow.day <= to)
-        .map((flow): AccountEntry => {
-            const row = rows.get(flow.id);
-            const transfer = transfers.get(flow.id);
-            const booked = row?.amount ?? (flow.leg === "inbound" ? receivedOf(ledger).get(flow.id) : transfer?.amount);
-            let other: string | null = null;
-            if (transfer) {
-                other = flow.leg === "outbound" ? transfer.toId : transfer.fromId;
-            }
-            return {
-                adjustment: adjustments.has(flow.id),
-                at: flow.at,
-                categoryId: row?.topId ?? null,
-                day: flow.day,
-                id: `${flow.leg}-${flow.id}`,
-                imageKey: images.get(flow.id) ?? null,
-                kind: flow.leg === "flow" ? "entry" : flow.leg,
-                main:
-                    booked === undefined
-                        ? null
-                        : roundMoney(Math.sign(flow.value) * Math.abs(booked), decimalsFor(ledger.currency)),
-                other,
-                outside: outside.has(flow.id),
-                rowId: flow.id,
-                title: row?.note ?? "",
-                value: flow.value,
-            };
-        })
-        .toSorted((a, b) => b.at - a.at);
+    return flows.map((flow): AccountEntry => {
+        const row = rows.get(flow.id);
+        const transfer = transfers.get(flow.id);
+        const booked = row?.amount ?? (flow.leg === "inbound" ? receivedOf(ledger).get(flow.id) : transfer?.amount);
+        let other: string | null = null;
+        if (transfer) {
+            other = flow.leg === "outbound" ? transfer.toId : transfer.fromId;
+        }
+        return {
+            adjustment: adjustments.has(flow.id),
+            at: flow.at,
+            categoryId: row?.topId ?? null,
+            day: flow.day,
+            id: `${flow.leg}-${flow.id}`,
+            imageKey: images.get(flow.id) ?? null,
+            kind: flow.leg === "flow" ? "entry" : flow.leg,
+            main:
+                booked === undefined
+                    ? null
+                    : roundMoney(Math.sign(flow.value) * Math.abs(booked), decimalsFor(ledger.currency)),
+            other,
+            outside: outside.has(flow.id),
+            rowId: flow.id,
+            title: row?.note ?? "",
+            value: flow.value,
+        };
+    });
 }
 
 export interface CategoryShare {

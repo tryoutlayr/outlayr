@@ -1,33 +1,29 @@
 import type { PushRow } from "@outlayr/backend/confect/sync";
 
 import { accountsCovered } from "@/components/dashboard/accounts/model";
+import { LOOKBACK } from "@/components/dashboard/budgets/model";
 import { homeCovered } from "@/components/dashboard/home/model";
 import { listCovered, rangeOf } from "@/components/dashboard/transactions/model";
 import { pageQueryOf } from "@/components/dashboard/transactions/search";
 import type { PageSearch } from "@/components/dashboard/transactions/search";
 
-import { prepareLedger } from "./dashboard-series-ledger";
+import { standingAt } from "./dashboard-series";
+import { prepareLedger, startOfDay } from "./dashboard-series-ledger";
 import type { Ledger } from "./dashboard-series-ledger";
-import { periodKeyOf, periodOf } from "./dashboard-series-period";
+import { periodKeyOf, periodOf, shiftPeriodKey } from "./dashboard-series-period";
 import type { Period } from "./dashboard-series-period";
+import type { LightPath } from "./ledger-window";
 
-const LIGHT_MONTHS = { "/": 13, "/accounts": 12, "/transactions": 1 } as const;
-
-export type LightPath = keyof typeof LIGHT_MONTHS;
-
-const isLightPath = (pathname: string): pathname is LightPath => Object.hasOwn(LIGHT_MONTHS, pathname);
-
-export const lightPathOf = (pathname: string, searchStr: string) =>
-    searchStr === "" && isLightPath(pathname) ? pathname : null;
-
-export function lightSince(path: LightPath, asOf: number) {
-    const today = new Date(asOf);
-    return Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - LIGHT_MONTHS[path], 1);
-}
+export { lightPathOf, lightSince } from "./ledger-window";
+export type { LightPath } from "./ledger-window";
 
 export function viewCovered(ledger: Ledger, period: Period, pathname: string, search: PageSearch) {
     if (ledger.opening === null) {
         return true;
+    }
+    // The historical totals have no category breakdown or individual rows for drilldowns.
+    if (ledger.opening.history && pathname !== "/transactions" && (pathname !== "/" || Object.keys(search).length)) {
+        return false;
     }
     switch (pathname) {
         case "/": {
@@ -35,6 +31,20 @@ export function viewCovered(ledger: Ledger, period: Period, pathname: string, se
         }
         case "/accounts": {
             return accountsCovered(ledger);
+        }
+        case "/budgets": {
+            // Details and edits can read arbitrarily old windows. Only the unfiltered overview has a fixed lookback.
+            if (Object.keys(search).length || !homeCovered(ledger, period)) {
+                return false;
+            }
+            const first = periodOf(shiftPeriodKey(period.key, -LOOKBACK), ledger.firstDayOfMonth);
+            const main = ledger.books.mainBudget.find((row) => row.deletedAt === null);
+            return (
+                ledger.rows.some((row) => row.day <= first.from) &&
+                (!main ||
+                    (!main.rollover &&
+                        startOfDay(ledger, standingAt(ledger, main, null, ledger.now).from) >= ledger.opening.cutoff))
+            );
         }
         case "/transactions": {
             const { custom, span } = pageQueryOf(search);
@@ -66,8 +76,8 @@ export function reachesOpening({ books, opening }: Pick<Ledger, "books" | "openi
     });
 }
 
-export function opensLight(path: LightPath, books: Ledger["books"], now: number, opening: Ledger["opening"]) {
+export function coveredLedger(path: LightPath, books: Ledger["books"], now: number, opening: Ledger["opening"]) {
     const ledger = prepareLedger(books, now, opening);
     const period = periodOf(periodKeyOf(ledger.today, ledger.firstDayOfMonth), ledger.firstDayOfMonth);
-    return viewCovered(ledger, period, path, {});
+    return viewCovered(ledger, period, path, {}) ? ledger : null;
 }

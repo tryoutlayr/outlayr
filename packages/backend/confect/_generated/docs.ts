@@ -191,6 +191,13 @@ export type InstallmentsDoc = Document.Document<typeof schemaDefinition, "instal
  */
 export type LedgerCellsDoc = Document.Document<typeof schemaDefinition, "ledgerCells">;
 /**
+ * Decoded document from `ledgerWindows`, including the system fields `_id` and
+ * `_creationTime`.
+ *
+ * @category models
+ */
+export type LedgerWindowsDoc = Document.Document<typeof schemaDefinition, "ledgerWindows">;
+/**
  * Decoded document from `mailState`, including the system fields `_id` and
  * `_creationTime`.
  *
@@ -477,6 +484,7 @@ export interface Docs {
   installmentPlans: InstallmentPlansDoc;
   installments: InstallmentsDoc;
   ledgerCells: LedgerCellsDoc;
+  ledgerWindows: LedgerWindowsDoc;
   mailState: MailStateDoc;
   mainBudget: MainBudgetDoc;
   mcpCreateRequests: McpCreateRequestsDoc;

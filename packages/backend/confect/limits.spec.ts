@@ -10,7 +10,7 @@ const Bucket = Schema.Struct({
     value: Schema.Number,
 });
 
-export default GroupSpec.make().addFunction(
+export default GroupSpec.make({ experimental_reuseContext: true }).addFunction(
     FunctionSpec.publicQuery({
         name: "mine",
         args: () => ({}),

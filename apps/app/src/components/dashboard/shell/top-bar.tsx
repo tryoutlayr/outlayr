@@ -19,7 +19,7 @@ import { LazyPeriodPicker, warmPeriodPicker } from "@/components/dashboard/shell
 import { periodKeysOf } from "@/components/dashboard/shell/period-keys";
 import { MenuContent } from "@/components/ui/menu-content";
 import { SheetContent } from "@/components/ui/sheet-content";
-import { rowsBetween, total } from "@/lib/dashboard-series-ledger";
+import { periodTotal } from "@/lib/dashboard-series-ledger";
 import { isCustomKey, periodOf, rangeKindOf } from "@/lib/dashboard-series-period";
 import type { RangeKind } from "@/lib/dashboard-series-period";
 import { useDisplayFormat } from "@/lib/ledger-settings";
@@ -89,7 +89,7 @@ function PeriodRows({ onPick }: { onPick: (key: string) => void }) {
     const keys = periodKeysOf(ledger, filters.currentKey);
     const periods = keys.map((key) => {
         const period = periodOf(key, ledger.firstDayOfMonth);
-        const spent = total(ledger, rowsBetween(ledger, filters, period.from, period.to, false));
+        const spent = periodTotal(ledger, filters, period, false);
         return { period, spent };
     });
     return (

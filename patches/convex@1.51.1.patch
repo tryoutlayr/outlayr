@@ -86,3 +86,155 @@ index 14a000b..2cd34ea 100644
        }
        this.setSocketState({
          state: "ready",
+diff --git a/dist/esm/values/value.js b/dist/esm/values/value.js
+--- a/dist/esm/values/value.js
++++ b/dist/esm/values/value.js
+@@ -121,9 +121,9 @@
+   if (typeof value !== "object") {
+     throw new Error(`Unexpected type of ${value}`);
+   }
+-  const entries = Object.entries(value);
+-  if (entries.length === 1) {
+-    const key = entries[0][0];
++  const keys = Object.keys(value);
++  if (keys.length === 1) {
++    const key = keys[0];
+     if (key === "$bytes") {
+       if (typeof value.$bytes !== "string") {
+         throw new Error(`Malformed $bytes field on ${value}`);
+@@ -170,10 +170,15 @@
+       );
+     }
+   }
+-  const out = {};
+-  for (const [k, v] of Object.entries(value)) {
++  // Clone flat JSON records in one pass. Keep assignment semantics for __proto__.
++  const assignAll = keys.includes("__proto__") || Object.getOwnPropertySymbols(value).length > 0;
++  const out = assignAll ? {} : { ...value };
++  for (const k of keys) {
+     validateObjectField(k);
+-    out[k] = jsonToConvex(v);
++    const v = value[k];
++    if (assignAll || (v !== null && typeof v !== "string" && typeof v !== "number" && typeof v !== "boolean")) {
++      out[k] = jsonToConvex(v);
++    }
+   }
+   return out;
+ }
+diff --git a/dist/cjs/values/value.js b/dist/cjs/values/value.js
+--- a/dist/cjs/values/value.js
++++ b/dist/cjs/values/value.js
+@@ -166,9 +166,9 @@
+   if (typeof value !== "object") {
+     throw new Error(`Unexpected type of ${value}`);
+   }
+-  const entries = Object.entries(value);
+-  if (entries.length === 1) {
+-    const key = entries[0][0];
++  const keys = Object.keys(value);
++  if (keys.length === 1) {
++    const key = keys[0];
+     if (key === "$bytes") {
+       if (typeof value.$bytes !== "string") {
+         throw new Error(`Malformed $bytes field on ${value}`);
+@@ -215,10 +215,15 @@
+       );
+     }
+   }
+-  const out = {};
+-  for (const [k, v] of Object.entries(value)) {
++  // Clone flat JSON records in one pass. Keep assignment semantics for __proto__.
++  const assignAll = keys.includes("__proto__") || Object.getOwnPropertySymbols(value).length > 0;
++  const out = assignAll ? {} : { ...value };
++  for (const k of keys) {
+     validateObjectField(k);
+-    out[k] = jsonToConvex(v);
++    const v = value[k];
++    if (assignAll || (v !== null && typeof v !== "string" && typeof v !== "number" && typeof v !== "boolean")) {
++      out[k] = jsonToConvex(v);
++    }
+   }
+   return out;
+ }
+diff --git a/dist/esm/browser/http_client.js b/dist/esm/browser/http_client.js
+--- a/dist/esm/browser/http_client.js
++++ b/dist/esm/browser/http_client.js
+@@ -20,6 +20,26 @@
+ export const STATUS_CODE_OK = 200;
+ export const STATUS_CODE_BAD_REQUEST = 400;
+ export const STATUS_CODE_UDF_FAILED = 560;
++// Native Response.json() already owns a fresh tree. Only plain JSON with
++// ordinary field names can skip Convex's recursive copy and tagged decoding.
++function plainQueryResult(value, fields) {
++  if (value === null || typeof value !== "object") return true;
++  if (Array.isArray(value)) {
++    for (const item of value) {
++      if (!plainQueryResult(item, fields)) return false;
++    }
++    return true;
++  }
++  for (const key of Object.keys(value)) {
++    if (!fields.has(key)) {
++      if (key.length > 1024 || key === "__proto__" || /[^a-zA-Z0-9_]/.test(key)) return false;
++      if (fields.size < 256) fields.add(key);
++    }
++    const item = value[key];
++    if (item !== null && typeof item === "object" && !plainQueryResult(item, fields)) return false;
++  }
++  return true;
++}
+ let specifiedFetch = void 0;
+ export function setFetch(f) {
+   specifiedFetch = f;
+@@ -239,6 +259,10 @@
+     }
+     switch (respJSON.status) {
+       case "success":
++        if (typeof Response !== "undefined" && response instanceof Response &&
++            response.json === Response.prototype.json && plainQueryResult(respJSON.value, new Set())) {
++          return respJSON.value;
++        }
+         return jsonToConvex(respJSON.value);
+       case "error":
+         if (respJSON.errorData !== void 0) {
+diff --git a/dist/cjs/browser/http_client.js b/dist/cjs/browser/http_client.js
+--- a/dist/cjs/browser/http_client.js
++++ b/dist/cjs/browser/http_client.js
+@@ -35,6 +35,26 @@
+ const STATUS_CODE_OK = 200;
+ const STATUS_CODE_BAD_REQUEST = 400;
+ const STATUS_CODE_UDF_FAILED = 560;
++// Native Response.json() already owns a fresh tree. Only plain JSON with
++// ordinary field names can skip Convex's recursive copy and tagged decoding.
++function plainQueryResult(value, fields) {
++  if (value === null || typeof value !== "object") return true;
++  if (Array.isArray(value)) {
++    for (const item of value) {
++      if (!plainQueryResult(item, fields)) return false;
++    }
++    return true;
++  }
++  for (const key of Object.keys(value)) {
++    if (!fields.has(key)) {
++      if (key.length > 1024 || key === "__proto__" || /[^a-zA-Z0-9_]/.test(key)) return false;
++      if (fields.size < 256) fields.add(key);
++    }
++    const item = value[key];
++    if (item !== null && typeof item === "object" && !plainQueryResult(item, fields)) return false;
++  }
++  return true;
++}
+ let specifiedFetch = void 0;
+ function setFetch(f) {
+   specifiedFetch = f;
+@@ -254,6 +274,10 @@
+     }
+     switch (respJSON.status) {
+       case "success":
++        if (typeof Response !== "undefined" && response instanceof Response &&
++            response.json === Response.prototype.json && plainQueryResult(respJSON.value, new Set())) {
++          return respJSON.value;
++        }
+         return (0, import_values.jsonToConvex)(respJSON.value);
+       case "error":
+         if (respJSON.errorData !== void 0) {

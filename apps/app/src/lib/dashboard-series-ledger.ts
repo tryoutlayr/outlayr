@@ -10,6 +10,7 @@ import { partsByEntry, rowsByPart } from "@outlayr/money/split";
 import { valueDatedRowsIn } from "@outlayr/money/valuation";
 import type { RateTable } from "@outlayr/money/valuation";
 
+import type { Period } from "./dashboard-series-period";
 import type { LedgerBooks } from "./ledger-books";
 
 export const UNCATEGORIZED_ID = "uncategorized";
@@ -121,16 +122,16 @@ const valuedEntries = lastBy(
         const later = live
             .filter((row) => row.date > now && (row.transferId ?? null) === null)
             .toSorted((a, b) => a.date - b.date || a.seq - b.seq);
-        const values = valueDatedRowsIn(
-            happened.map((row) => ({ ...row, date: new Date(row.date) })),
-            currency,
-            rates
-        );
-        const laterValues = valueDatedRowsIn(
-            later.map((row) => ({ ...row, date: new Date(row.date) })),
-            currency,
-            rates
-        );
+        const valuesIn = (rows: Entry[]) =>
+            rows.every((row) => row.currency === currency)
+                ? rows.map((row) => row.amount)
+                : valueDatedRowsIn(
+                      rows.map((row) => ({ ...row, date: new Date(row.date) })),
+                      currency,
+                      rates
+                  );
+        const values = valuesIn(happened);
+        const laterValues = valuesIn(later);
         return {
             offsetAt,
             rows: happened.map((row, index) => unfiled(row, values[index] ?? 0, offsetAt)),
@@ -177,8 +178,8 @@ const filedEntries = lastBy(
                 ...categoryFields(row.categoryId),
                 original: amountUsd,
             }));
-        const parts = expandParts(rows);
-        const upcomingParts = expandParts(upcoming);
+        const parts = splits.size ? expandParts(rows) : rows;
+        const upcomingParts = splits.size ? expandParts(upcoming) : upcoming;
         const expensesByCategory = new Map<string, Expense[]>();
         for (const row of parts) {
             if (row.income) {
@@ -364,3 +365,26 @@ export const total = (ledger: Pick<Ledger, "currency">, rows: readonly Pick<Ledg
         ledger,
         rows.reduce((sum, row) => sum + row.amount, 0)
     );
+
+export function periodTotal(ledger: Ledger, scope: Scope, period: Period, income: boolean) {
+    const history = ledger.opening?.history;
+    const accounts = new Set(scope.accounts);
+    const rows = rowsBetween(ledger, scope, period.from, period.to, income);
+    if (!history) {
+        return total(ledger, rows);
+    }
+    const from = startOfDay(ledger, period.from);
+    const to = endOfDay(ledger, period.to);
+    const past = history.flows.filter(
+        (flow) =>
+            flow.first >= from &&
+            flow.last <= to &&
+            (!accounts.size || (flow.accountId !== null && accounts.has(flow.accountId)))
+    );
+    // History pages can enter the collections before the opening is retired.
+    const recent = rows.reduce((sum, row) => (row.at >= history.until ? sum + row.amount : sum), 0);
+    return round(
+        ledger,
+        past.reduce((sum, flow) => sum + (income ? flow.income : flow.spent), recent)
+    );
+}
