@@ -3,7 +3,6 @@ import MoreHorizontalIcon from "@hugeicons-pro/core-stroke-rounded/MoreHorizonta
 import Tick02Icon from "@hugeicons-pro/core-stroke-rounded/Tick02Icon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
 import { Image } from "expo-image";
-import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Alert, Platform, Pressable, StyleSheet, View } from "react-native";
 
@@ -31,7 +30,7 @@ import { withAlpha } from "@/theme/shade";
 import { useColors } from "@/theme/use-colors";
 import { useMaterialColors } from "@/theme/use-material-colors";
 
-import { personalize, dismissSuggestion, setPins, usePins, useRecordVisit } from "./preferences";
+import { personalize, dismissSuggestion, setPins, usePins } from "./preferences";
 import { ToolIcon } from "./tool-icon";
 import type { Tool } from "./tools";
 import { useSuggestions } from "./use-suggestions";
@@ -146,7 +145,7 @@ function Pins({ tools, columns }: Props) {
                             accessibilityRole="button"
                             accessibilityLabel={tool.title}
                             testID={`explore-pin-${tool.id}`}
-                            onPress={tool.onPress}
+                            onPress={() => tool.open("pin")}
                             style={({ pressed }) => [
                                 styles.pin,
                                 { width: `${100 / columns}%` },
@@ -277,9 +276,7 @@ function StarterCards(props: Props) {
 }
 
 function Cards({ tools, columns, ids, signals }: Props & { ids: readonly ToolId[]; signals?: Signals }) {
-    const router = useRouter();
     const db = useDatabase();
-    const recordVisit = useRecordVisit();
     const dismiss = useAtomAction(dismissSuggestion);
     const colors = useColors();
     const t = useTranslation();
@@ -293,14 +290,6 @@ function Cards({ tools, columns, ids, signals }: Props & { ids: readonly ToolId[
                 const { id } = tool;
                 const title = id === "wallet" ? t("explore.wallet") : tool.title;
                 const reason = details(id, signals, t);
-                const open = () => {
-                    if (id === "subscriptions") {
-                        recordVisit(id);
-                        router.push("/subscriptions/suggested");
-                    } else {
-                        tool.onPress();
-                    }
-                };
                 return (
                     <View
                         key={id}
@@ -317,7 +306,7 @@ function Cards({ tools, columns, ids, signals }: Props & { ids: readonly ToolId[
                             accessibilityRole="button"
                             accessibilityLabel={`${title}. ${reason}`}
                             testID={`explore-suggestion-${id}`}
-                            onPress={open}
+                            onPress={() => tool.open("for_you")}
                             style={({ pressed }) => [styles.body, pressed && styles.faded]}
                         >
                             <Text
