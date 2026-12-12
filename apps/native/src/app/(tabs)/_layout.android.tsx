@@ -5,6 +5,7 @@ import { useOverBudgetCount } from "@/data/budgets";
 import { useReviewCount } from "@/data/review-queue";
 import { useNow } from "@/data/use-now";
 import { useTranslation } from "@/i18n/context";
+import { tabListeners } from "@/navigation/analytics";
 import { NAV_LABEL_FONT, NAV_LABEL_SIZE } from "@/navigation/material-chrome";
 import { useResumedImport } from "@/screens/import/use-resumed-import";
 import { withAlpha } from "@/theme/shade";
@@ -41,6 +42,7 @@ export default function TabLayout() {
                 labelStyle={labelStyle}
                 labelVisibilityMode="labeled"
                 rippleColor={withAlpha(m3.onSurface, PRESSED_ALPHA)}
+                screenListeners={tabListeners}
             >
                 <NativeTabs.Trigger name="(transactions)">
                     <NativeTabs.Trigger.Icon drawable={{ default: "nano_log", selected: "nano_log_selected" }} />
@@ -61,11 +63,11 @@ export default function TabLayout() {
 
                     {overBudget > 0 ? <NativeTabs.Trigger.Badge>{String(overBudget)}</NativeTabs.Trigger.Badge> : null}
                 </NativeTabs.Trigger>
-                <NativeTabs.Trigger name="settings">
+                <NativeTabs.Trigger name="(explore)">
                     <NativeTabs.Trigger.Icon
-                        drawable={{ default: "nano_settings", selected: "nano_settings_selected" }}
+                        drawable={{ default: "nano_explore", selected: "nano_explore_selected" }}
                     />
-                    <NativeTabs.Trigger.Label>{t("nav.tab.settings")}</NativeTabs.Trigger.Label>
+                    <NativeTabs.Trigger.Label>{t("nav.tab.explore")}</NativeTabs.Trigger.Label>
                 </NativeTabs.Trigger>
             </NativeTabs>
         </TourProvider>

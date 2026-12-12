@@ -51,7 +51,6 @@ import { setCloudSession } from "@/lib/convex";
 import { LedgerAdoptionProvider, useLedgerAdoption } from "@/lib/ledger-adoption";
 import { useMirror, useWhen } from "@/lib/lifecycle";
 import { isBudgetPush } from "@/lib/notification-taps";
-import { useScreenTracking } from "@/lib/posthog";
 import { useAnalyticsConsent } from "@/lib/posthog-consent";
 import { usePostHogIdentity } from "@/lib/posthog-identity";
 import { GROUP_ENTRY, ROOT_STACK, SUGGEST_SCREEN } from "@/lib/root-stack";
@@ -60,6 +59,7 @@ import { heightDetent, identityPickerDetent, LARGE_ONLY } from "@/lib/sheet-dete
 import { useAccountOffer } from "@/lib/use-account-offer";
 import { useSubscriptionReminderTaps } from "@/lib/use-subscription-reminder-taps";
 import { useWalletPushTaps } from "@/lib/use-wallet-push-taps";
+import { useScreenTracking } from "@/navigation/analytics";
 import { screenFrameLayout } from "@/navigation/screen-frame";
 import { useStackChrome } from "@/navigation/stack-chrome";
 import { appAtomRegistry } from "@/state/atom-registry";
