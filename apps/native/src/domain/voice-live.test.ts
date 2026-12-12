@@ -668,15 +668,18 @@ describe("Japanese and Korean", () => {
     it("ends a Korean name only where its particles end", () => {
         expect(parseCjk("국민의힘 후원금 5만 원 냈어", { final: true }).accountId).toBeNull();
         expect(parseCjk("국민카드로 5만 원 냈어", { final: true }).accountId?.value).toBe("kb");
+        expect(parseCjk("국민한테서 5만 원 받았어", { final: true }).accountId?.value).toBe("kb");
     });
 
     it("prefers a digit amount over a place spelled like a number", () => {
         expect(parseCjk("이천 카페에서 5000 썼어", { final: true }).amount?.value).toBe(5000);
+        expect(parseCjk("커피에 오천 썼어 2층 카페에서", { final: true }).amount?.value).toBe(5000);
     });
 
     it("does not misread a compound count before the repeat unit", () => {
         expect(parseCjk("十二週間ごとに5000円").recurrence).toBeNull();
         expect(parseCjk("열두 달마다 5000원").recurrence).toBeNull();
+        expect(parseCjk("百十日ごとに5000円").recurrence).toBeNull();
     });
 
     it.each(["3 時間後に5000払った", "3 일은 5000 썼어요"])("does not take the duration in %s", (text) => {
@@ -692,6 +695,7 @@ describe("Japanese and Korean", () => {
         expect(fee.kind?.value).toBe("entry");
         expect(fee.income?.value).toBe(false);
         expect(parseCjk("楽天から振替手数料に500円払った", { final: true }).kind?.value).toBe("entry");
+        expect(parseCjk("楽天から送金手数料を500円払った", { final: true }).kind?.value).toBe("entry");
     });
 
     it("reads a spaced Korean amount with no currency word", () => {

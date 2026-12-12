@@ -359,7 +359,7 @@ const JA = {
     ],
     decimal: ".",
     // The lookbehind leaves 十二週間 unset rather than reading every 2 weeks.
-    every: /(?<![一二三四五六七八九十])(\d+|[一二三四五六七八九十])\s*(日|週間?|か月|ヶ月|カ月|年)(?:ごと|おき)/u,
+    every: /(?<![一二三四五六七八九十百千])(\d+|[一二三四五六七八九十])\s*(日|週間?|か月|ヶ月|カ月|年)(?:ごと|おき)/u,
     expense: cjkPhrase("払った", "払いました", "支払", "買った", "買いました", "使った", "使いました"),
     from: new Set<string>(),
     fromAfter: ["から"],
@@ -384,12 +384,12 @@ const JA = {
     transferStrong: cjkPhrase("移し(?:た|ま)", "移動し", "振り替え"),
     // Nouns like 移動 and 振替 also name fees ("移動費"), so they need an account role first.
     transferWeak: cjkPhrase(
-        "送金",
+        "送金(?!\\s*手数料)",
         "振り込ん",
-        "振り込み(?!手数料)",
-        "振込(?!ま|手数料)",
+        "振り込み(?!\\s*手数料)",
+        "振込(?!ま|\\s*手数料)",
         "移動(?!費)",
-        "振替(?!手数料)"
+        "振替(?!\\s*手数料)"
     ),
     weekdays: ["日曜日?", "月曜日?", "火曜日?", "水曜日?", "木曜日?", "金曜日?", "土曜日?"].map((day) =>
         cjkPhrase(day)
@@ -599,6 +599,8 @@ const NOT_MONEY_AFTER: ReadonlySet<string> = new Set([
     "명",
     "개",
     "번",
+    "층",
+    "階",
 ]);
 
 const ORDINAL_SUFFIX: ReadonlySet<string> = new Set(["th", "st", "nd", "rd", "er", "eme", "o", "a"]);
@@ -1252,6 +1254,7 @@ const overlaps = (a: { end: number; start: number }, b: { end: number; start: nu
 // Longest first, so 에서 and 에게 win over 에.
 const KOREAN_PARTICLES: readonly string[] = [
     "에게서",
+    "한테서",
     "에서",
     "으로",
     "로",
