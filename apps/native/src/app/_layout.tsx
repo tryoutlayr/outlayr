@@ -209,7 +209,6 @@ function RootNavigator({ fontsLoaded }: { fontsLoaded: boolean }) {
         return (
             <LedgerAdoptionProvider>
                 <RouteGate hideSplash={hideSplash} splashHidden={splashHidden}>
-                    <BackgroundWork />
                     <StatusBar style={isDark ? "light" : "dark"} />
 
                     <ThemeProvider
@@ -228,6 +227,7 @@ function RootNavigator({ fontsLoaded }: { fontsLoaded: boolean }) {
                         }}
                     >
                         <UpdateRequiredGate>
+                            <BackgroundWork />
                             <AuthCover>
                                 <AppLockGate>
                                     <RootStack />
