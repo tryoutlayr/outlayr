@@ -39,8 +39,7 @@ export const DECEMBER_7_NOTICE_AT_MS = Date.UTC(2026, 11, 7);
 const DECEMBER_11_NOTICE_AT_MS = Date.UTC(2026, 11, 11);
 
 // The free allowance drops to 10 on deploy, and the feature requests change rides in the same email.
-// Placeholder day: confirm it before merging.
-export const FREE_ALLOWANCE_NOTICE_AT_MS = Date.UTC(2026, 11, 13);
+export const FREE_ALLOWANCE_NOTICE_AT_MS = Date.UTC(2026, 11, 12);
 
 export const REMINDER_ANALYTICS_AT_MS = LATE_NOVEMBER_NOTICE_AT_MS;
 

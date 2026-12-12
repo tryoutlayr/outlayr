@@ -122,7 +122,7 @@
     "title": "App para controlar gastos y presupuesto · Outlayr"
   },
   "plansCopy": {
-    "footnote": "Las notificaciones de pago, las notas de voz, los recibos y las importaciones de planes de cuotas comparten 10 al mes en el plan gratis, y requieren una cuenta o Pro. Pro se cobra al mes o al año, al precio que muestra tu tienda de apps en tu país. Vincular bancos viene con Pro + Banking, para bancos de EE. UU. y Canadá.",
+    "footnote": "Las notificaciones de pago, las notas de voz, los escaneos de recibos y las importaciones de planes de cuotas comparten un límite de 10 al mes en el plan gratis, y requieren una cuenta o Pro. Pro se cobra al mes o al año, al precio que muestra tu tienda de apps en tu país. Vincular bancos viene con Pro + Banking, para bancos de EE. UU. y Canadá.",
     "lead": "La app es gratis, con sincronización incluida. Pro quita los límites."
   },
   "proOnly": [
