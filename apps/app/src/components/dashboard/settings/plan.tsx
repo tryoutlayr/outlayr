@@ -1,17 +1,20 @@
 import ArrowLeft01Icon from "@hugeicons/core-free-icons/ArrowLeft01Icon";
 import BankIcon from "@hugeicons/core-free-icons/BankIcon";
-import CalendarCheckIn01Icon from "@hugeicons/core-free-icons/CalendarCheckIn01Icon";
-import FlashIcon from "@hugeicons/core-free-icons/FlashIcon";
+import Coins01Icon from "@hugeicons/core-free-icons/Coins01Icon";
+import Infinity01Icon from "@hugeicons/core-free-icons/Infinity01Icon";
+import Invoice01Icon from "@hugeicons/core-free-icons/Invoice01Icon";
 import LinkSquare02Icon from "@hugeicons/core-free-icons/LinkSquare02Icon";
-import MoneyExchange01Icon from "@hugeicons/core-free-icons/MoneyExchange01Icon";
-import RefreshIcon from "@hugeicons/core-free-icons/RefreshIcon";
+import PieChart01Icon from "@hugeicons/core-free-icons/PieChart01Icon";
 import ReloadIcon from "@hugeicons/core-free-icons/ReloadIcon";
+import Target01Icon from "@hugeicons/core-free-icons/Target01Icon";
+import Wallet01Icon from "@hugeicons/core-free-icons/Wallet01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { api } from "@outlayr/backend/convex/_generated/api";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLoaderData, useMatch, useSearch } from "@tanstack/react-router";
 import { Badge } from "panelui-web/badge";
 import { Button } from "panelui-web/button";
+import { Frame } from "panelui-web/frame";
 import { useToast } from "panelui-web/toast";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
@@ -19,16 +22,19 @@ import { Skeleton } from "skullet/react";
 
 import { BuyPanel } from "@/components/dashboard/paywall/buy-panel";
 import { StatusBars } from "@/components/dashboard/shell/status-bars";
+import { LogoMark } from "@/components/logo-mark";
 import { IconButton } from "@/components/ui/icon-button";
 import { planQuery, useFreePlan } from "@/lib/account-state";
 import { HELD_STATES } from "@/lib/billing";
 import { convexClient } from "@/lib/convex";
-import { FREE_LIMITS } from "@/lib/free-limits";
+import { useLedgerBooks } from "@/lib/ledger-db";
+import { cn } from "@/lib/utils";
 
 import { SettingsCard } from "./parts";
 import { STORE_URL, Fact, Figure, Footer, isManagedStore, useFormat, usePortal } from "./plan-parts";
 import type { Held } from "./plan-parts";
 import { Term } from "./plan-term";
+import { planUsage } from "./plan-usage";
 import { UsageTable } from "./plan-usage-table";
 
 export const usePlan = () => useQuery(planQuery);
@@ -45,44 +51,61 @@ const SAMPLE_PLAN: Held = {
     tier: "pro_banking",
 };
 
-function AlsoGives() {
-    const { also } = useIntlayer("plan");
+function PersonalUsage() {
+    const copy = useIntlayer("plan");
+    const paywallCopy = useIntlayer("paywall");
+    const counts = planUsage(useLedgerBooks());
+    const rows = [
+        { count: counts.accounts, icon: Wallet01Icon, label: copy.use.accounts },
+        { count: counts.currencies, icon: Coins01Icon, label: copy.use.currencies },
+        { count: counts.installmentApps, icon: Invoice01Icon, label: copy.use.installmentApps },
+        { count: counts.budgets, icon: PieChart01Icon, label: copy.use.budgets },
+        { count: counts.payoffPlans, icon: Target01Icon, label: copy.use.payoffPlans },
+    ];
     return (
-        <SettingsCard title={also.title}>
-            {[
-                { hint: also.logsHint, icon: FlashIcon, label: also.logs },
-                {
-                    hint: also.currenciesHint({ count: FREE_LIMITS.currencies }),
-                    icon: MoneyExchange01Icon,
-                    label: also.currencies,
-                },
-                { hint: also.installmentsHint, icon: CalendarCheckIn01Icon, label: also.installments },
-                { hint: also.syncHint, icon: RefreshIcon, label: also.sync },
-            ].map(({ hint, icon, label }) => (
-                <div className="flex items-center gap-3 px-4 py-3" key={label.value}>
-                    <span className="bg-app-fill text-app-muted rounded-app-md flex size-7.5 shrink-0 items-center justify-center">
-                        <HugeiconsIcon icon={icon} size={15} />
+        <SettingsCard
+            action={
+                <span className="text-app-muted text-app-label inline-flex items-center gap-1.5 font-medium">
+                    <HugeiconsIcon icon={Infinity01Icon} size={16} strokeWidth={1.8} />
+                    {paywallCopy.compare.unlimited}
+                </span>
+            }
+            title={copy.use.personal}
+        >
+            {rows.map(({ count, icon, label }) => (
+                <Frame.Row className="text-app-body min-h-app-row gap-3 px-4 py-3" key={label.value}>
+                    <span className="text-app-muted flex shrink-0 items-center">
+                        <HugeiconsIcon icon={icon} size={18} strokeWidth={1.8} />
                     </span>
-                    <div className="min-w-0">
-                        <p className="text-app-label font-medium">{label}</p>
-                        <p className="text-app-muted text-app-caption">{hint}</p>
-                    </div>
-                </div>
+                    <Frame.Content>{label}</Frame.Content>
+                    <Frame.Actions>
+                        <span className="font-mono font-medium tabular-nums">{count}</span>
+                    </Frame.Actions>
+                </Frame.Row>
             ))}
         </SettingsCard>
     );
 }
 
-function StoreManaged({ lifetime, store }: { lifetime: boolean; store: keyof typeof STORE_URL }) {
+function LifetimeBrand({ store }: { store: Held["store"] }) {
+    const copy = useIntlayer("plan");
+    const purchase = copy.lifetime.purchase[isManagedStore(store) ? store : "other"];
+    return (
+        <div className="app-row-in flex items-center gap-3 pt-3 pb-2 max-lg:pt-1 max-lg:pb-1">
+            <LogoMark className="text-app-tint size-10.5 shrink-0 max-lg:size-8" />
+            <div className="min-w-0">
+                <h2 className="text-app-hero max-lg:text-app-heading font-semibold tracking-tight">
+                    {copy.pro} <span className="font-normal">{copy.names.lifetime}</span>
+                </h2>
+                <p className="text-app-muted text-app-label mt-0.5">{purchase}</p>
+            </div>
+        </div>
+    );
+}
+
+function StoreManaged({ store }: { store: keyof typeof STORE_URL }) {
     const { store: stores } = useIntlayer("plan");
     const copy = stores[store];
-    if (lifetime) {
-        return (
-            <SettingsCard title={copy.lifetime.title}>
-                <p className="text-app-muted text-app-label px-4 py-3">{copy.lifetime.body}</p>
-            </SettingsCard>
-        );
-    }
     return (
         <SettingsCard
             footer={
@@ -300,25 +323,19 @@ function Aside({ plan }: { plan: Held }) {
         return null;
     }
     if (plan.state === "granted") {
-        return (
-            <>
-                <BankSync plan={plan} />
-                <AlsoGives />
-            </>
-        );
+        return <BankSync plan={plan} />;
     }
     if (isManagedStore(plan.store)) {
         return (
             <>
                 <BankSync plan={plan} />
-                <StoreManaged lifetime={plan.state === "lifetime"} store={plan.store} />
+                <StoreManaged store={plan.store} />
             </>
         );
     }
     return (
         <>
             <BankSync plan={plan} />
-            <AlsoGives />
             <Payments plan={plan} />
         </>
     );
@@ -333,9 +350,18 @@ export function Plan() {
     const plan = useQuery({ ...planQuery, refetchOnMount: "always" });
     const free = useFreePlan();
     const loaded = useMatch({ from: "/_account/_app", select: (match) => match.loaderData, shouldThrow: false });
-    // A profile's counts are not the person's, so the usage table only speaks for Personal.
+    // A profile's counts are not the person's, so usage only speaks for Personal.
     const personal = (loaded?.profileId ?? null) === null;
     const held = plan.data ?? (plan.isPending ? SAMPLE_PLAN : null);
+    const lifetime = !free && held?.state === "lifetime";
+    let usage: ReactNode = null;
+    if (personal && held) {
+        if (held.state === "ends") {
+            usage = <UsageTable endsSoon />;
+        } else if (held.state === "granted" || HELD_STATES.has(held.state)) {
+            usage = <PersonalUsage />;
+        }
+    }
     let status: ReactNode = null;
     if (reason === "profiles") {
         status = profiles.proReason;
@@ -343,7 +369,7 @@ export function Plan() {
         status = copy.importOver;
     }
     return (
-        <div className="flex flex-col">
+        <div className={cn("flex flex-col", lifetime && "mx-auto w-full max-w-145")}>
             <div className="flex h-16 items-center gap-2 max-lg:h-12">
                 <IconButton
                     className="text-app-muted -ml-2"
@@ -388,15 +414,24 @@ export function Plan() {
                     ) : null}
                     {held ? (
                         <Skeleton loading={!plan.data}>
-                            <div className="grid items-start gap-4 @4xl:grid-cols-[minmax(0,1fr)_360px]">
-                                <div className="flex flex-col gap-4">
-                                    <Term plan={held} />
-                                    <UsageTable endsSoon={held.state === "ends"} />
+                            {held.state === "lifetime" ? (
+                                <div className="flex flex-col gap-4 pb-8">
+                                    <LifetimeBrand store={held.store} />
+                                    {usage}
+                                    <BankSync plan={held} />
+                                    {held.payments.length > 0 ? <Payments plan={held} /> : null}
                                 </div>
-                                <div className="flex flex-col gap-4">
-                                    <Aside plan={held} />
+                            ) : (
+                                <div className="grid items-start gap-4 @4xl:grid-cols-[minmax(0,1fr)_360px]">
+                                    <div className="flex flex-col gap-4">
+                                        <Term plan={held} />
+                                        {usage}
+                                    </div>
+                                    <div className="flex flex-col gap-4">
+                                        <Aside plan={held} />
+                                    </div>
                                 </div>
-                            </div>
+                            )}
                         </Skeleton>
                     ) : null}
                 </>
