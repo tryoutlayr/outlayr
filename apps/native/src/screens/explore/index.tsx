@@ -13,6 +13,7 @@ import { Ori } from "@/components/ori";
 import { Text, TextInput } from "@/components/text";
 import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useTranslation } from "@/i18n/context";
+import { trackExploreItem } from "@/navigation/analytics";
 import { useReadableGutter, useScreenSize } from "@/navigation/screen-frame";
 import { matchingSettings } from "@/screens/settings/search-index";
 import { withAlpha } from "@/theme/shade";
@@ -105,7 +106,7 @@ function ToolCell({
         <Pressable
             accessibilityLabel={tool.title}
             accessibilityRole="button"
-            onPress={tool.onPress}
+            onPress={() => tool.open()}
             style={({ pressed }) => [cell, pressed && styles.pressed]}
         >
             {!android && !list && (index + 1) % columns !== 0 ? (
@@ -191,7 +192,10 @@ function ExploreHeader({
             accessibilityLabel={settings}
             accessibilityRole="button"
             hitSlop={4}
-            onPress={() => router.push("/settings")}
+            onPress={() => {
+                trackExploreItem("settings", "gear");
+                router.push("/settings");
+            }}
             style={({ pressed }) => [android ? styles.gearAndroid : styles.gearIos, pressed && styles.pressed]}
             testID="explore-settings"
         >
@@ -343,11 +347,12 @@ export function Explore() {
                             detail={trail?.map((key) => t(key)).join(" › ")}
                             icon={icon}
                             key={id}
-                            onPress={() =>
+                            onPress={() => {
+                                trackExploreItem("settings", "search");
                                 router.push(
                                     target === "row" ? { pathname: "/settings", params: { focus: id } } : target.page
-                                )
-                            }
+                                );
+                            }}
                             title={t(title)}
                         />
                     ))}

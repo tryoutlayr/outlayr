@@ -1,5 +1,4 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useSegments } from "expo-router";
 import PostHog, { PostHogPersistedProperty } from "posthog-react-native";
 import type { PostHogCustomStorage } from "posthog-react-native";
 import { Platform } from "react-native";
@@ -9,7 +8,6 @@ import { groupStacklessExceptions } from "@/domain/exception-grouping";
 import { scrubQueryParams } from "@/domain/exception-scrub";
 import { dropLaunchUrl } from "@/domain/launch-url-scrub";
 import { ENV } from "@/env";
-import { useMirror } from "@/lib/lifecycle";
 import { purchaseListener } from "@/lib/purchase-listener";
 
 const CRASH_STORAGE_PREFIX = "outlayr.crash.";
@@ -68,13 +66,4 @@ export function resetAnalyticsIdentity(): void {
         PostHogPersistedProperty.DeviceId,
         PostHogPersistedProperty.OptedOut,
     ]);
-}
-
-export function useScreenTracking() {
-    const screen = useSegments().join("/");
-    useMirror([screen], () => {
-        if (screen) {
-            posthog?.screen(screen);
-        }
-    });
 }

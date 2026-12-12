@@ -11,6 +11,7 @@ import { useNow } from "@/data/use-now";
 import { balancesViewFor, storedBalancesView } from "@/domain/balances";
 import type { BalancesView } from "@/domain/balances";
 import { useTranslation } from "@/i18n/context";
+import { useBalancesTracking } from "@/navigation/analytics";
 import { Accounts } from "@/screens/accounts";
 import { useAddMenu } from "@/screens/accounts/add-menu";
 import { SILENT } from "@/state/atom-command";
@@ -41,6 +42,7 @@ export function Balances() {
     const mainRow = useMainBudget(db, nowMs, contributions);
     const allBudgets = usePerCategoryBudgets(db, nowMs, contributions);
     const view = balancesViewFor({ hasLimit: mainRow !== null || allBudgets.length > 0, param, stored });
+    useBalancesTracking(view);
     const limits = useLimitFlow({ allBudgets, contributions, currency, nowMs });
     const goals = useGoalFlow();
     const holdTour = useTourAutoStart("balances", true);

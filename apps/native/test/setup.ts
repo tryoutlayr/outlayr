@@ -19,7 +19,7 @@ vi.mock("@react-native-async-storage/async-storage", async () => {
     return import("@react-native-async-storage/async-storage/jest/async-storage-mock");
 });
 
-vi.mock("@/lib/posthog", () => ({ posthog: null, useScreenTracking: () => undefined }));
+vi.mock("@/lib/posthog", () => ({ posthog: null }));
 
 Object.assign(globalThis, { __DEV__: true });
 

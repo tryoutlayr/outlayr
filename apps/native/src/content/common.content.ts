@@ -600,13 +600,13 @@ const common = {
             pt: "Desativar",
         }),
         "explore.optIn": t({
-            en: "Suggest tools using your ledger and the tools you open in Explore? Outlayr saves the last visit to each tool only on this device. You can turn this off here anytime.",
-            de: "Tools anhand deiner Einträge und der in Entdecken geöffneten Tools vorschlagen? Outlayr speichert den letzten Besuch pro Tool nur auf diesem Gerät. Du kannst das hier jederzeit deaktivieren.",
-            es: "¿Quieres sugerencias según tus registros y las herramientas que abres en Explorar? Outlayr guarda la última visita a cada herramienta solo en este dispositivo. Puedes desactivarlo aquí cuando quieras.",
-            fr: "Recevoir des suggestions selon tes écritures et les outils ouverts dans Explorer ? Outlayr garde ta dernière visite par outil sur cet appareil uniquement. Tu peux désactiver cette option ici à tout moment.",
-            pt: "Quer sugestões com base nos lançamentos e nas ferramentas que abre em Explorar? O Outlayr salva a última visita a cada ferramenta só neste dispositivo. Você pode desativar isso aqui a qualquer momento.",
+            en: "Suggest tools using your ledger and the tools you open in Explore? Suggestions are calculated on this device. Sharing analytics is a separate setting. You can turn this off here anytime.",
+            de: "Tools anhand deiner Einträge und der in Entdecken geöffneten Tools vorschlagen? Die Vorschläge entstehen auf diesem Gerät. Das Teilen von Analysedaten stellst du separat ein. Du kannst das hier jederzeit deaktivieren.",
+            es: "¿Quieres sugerencias según tus registros y las herramientas que abres en Explorar? Las sugerencias se generan en este dispositivo. El envío de estadísticas se configura por separado. Puedes desactivarlo aquí cuando quieras.",
+            fr: "Recevoir des suggestions selon tes écritures et les outils ouverts dans Explorer ? Les suggestions sont calculées sur cet appareil. Le partage des données d’analyse se règle séparément. Tu peux désactiver cette option ici à tout moment.",
+            pt: "Quer sugestões com base nos lançamentos e nas ferramentas que abre em Explorar? As sugestões são geradas neste dispositivo. O compartilhamento de dados de uso é configurado à parte. Você pode desativar isso aqui a qualquer momento.",
             "pt-PT":
-                "Queres sugestões com base nos movimentos e nas ferramentas que abres em Explorar? O Outlayr guarda a última visita a cada ferramenta apenas neste dispositivo. Podes desativar esta opção aqui quando quiseres.",
+                "Queres sugestões com base nos movimentos e nas ferramentas que abres em Explorar? As sugestões são geradas neste dispositivo. A partilha de dados de utilização é configurada à parte. Podes desativar esta opção aqui quando quiseres.",
         }),
         "explore.offDetail": t({
             en: "Turn off personalized suggestions and clear tool visits on this device? Your pins won’t change.",

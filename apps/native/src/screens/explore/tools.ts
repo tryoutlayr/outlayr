@@ -32,6 +32,7 @@ import { useTranslation } from "@/i18n/context";
 import { emailSupport } from "@/lib/support-link";
 import { usePurchaseListener } from "@/lib/use-purchase-listener";
 import { TRIGGERS_IN_SHORTCUTS } from "@/lib/wallet-shortcut";
+import { trackExploreItem } from "@/navigation/analytics";
 
 import { useRecordVisit } from "./preferences";
 
@@ -39,7 +40,7 @@ export interface Tool {
     id: ToolId;
     title: string;
     icon: IconSvgElement;
-    onPress: () => void;
+    open: (source?: "pin" | "for_you") => void;
     keywords?: string;
 }
 
@@ -57,9 +58,12 @@ export function useExploreSections(query: string) {
             title,
             icon,
             keywords,
-            onPress: () => {
+            open: (source) => {
+                trackExploreItem(id, source ?? (query.trim() ? "search" : "directory"));
                 recordVisit(id);
-                if (target === "support") {
+                if (source === "for_you" && id === "subscriptions") {
+                    router.push("/subscriptions/suggested");
+                } else if (target === "support") {
                     emailSupport(t("settings.support.subject"));
                 } else {
                     router.navigate(target);
