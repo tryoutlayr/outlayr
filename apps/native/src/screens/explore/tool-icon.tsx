@@ -1,60 +1,68 @@
-import { HugeiconsIcon } from "@hugeicons/react-native";
-import { Platform, View } from "react-native";
+import { Image } from "expo-image";
+import { StyleSheet, View } from "react-native";
 
+import accountsArt from "@/assets/images/explore/ios/accounts.png";
+import banksArt from "@/assets/images/explore/ios/banks.png";
+import budgetsArt from "@/assets/images/explore/ios/budgets.png";
+import categoriesArt from "@/assets/images/explore/ios/categories.png";
+import debtsArt from "@/assets/images/explore/ios/debts.png";
+import deletedArt from "@/assets/images/explore/ios/deleted.png";
+import exportArt from "@/assets/images/explore/ios/export.png";
+import goalsArt from "@/assets/images/explore/ios/goals.png";
+import helpArt from "@/assets/images/explore/ios/help.png";
+import importArt from "@/assets/images/explore/ios/import.png";
+import installmentsArt from "@/assets/images/explore/ios/installments.png";
+import labArt from "@/assets/images/explore/ios/lab.png";
+import messagesArt from "@/assets/images/explore/ios/messages.png";
+import settingsArt from "@/assets/images/explore/ios/settings.png";
+import subscriptionsArt from "@/assets/images/explore/ios/subscriptions.png";
+import suggestArt from "@/assets/images/explore/ios/suggest.png";
+import upcomingArt from "@/assets/images/explore/ios/upcoming.png";
+import walletArt from "@/assets/images/explore/ios/wallet.png";
+import webhooksArt from "@/assets/images/explore/ios/webhooks.png";
+import yearArt from "@/assets/images/explore/ios/year.png";
 import type { ToolId } from "@/domain/explore";
-import { glyphShade, withAlpha } from "@/theme/shade";
-import { useIsDark } from "@/theme/use-is-dark";
 
 import type { Tool } from "./tools";
 
-const tones = {
-    accounts: "#2476D6",
-    categories: "#7952CC",
-    budgets: "#DF7309",
-    goals: "#179052",
-    debts: "#D13F5B",
-    installments: "#008886",
-    upcoming: "#D9562A",
-    subscriptions: "#008886",
-    year: "#7952CC",
-    banks: "#2476D6",
-    wallet: "#2476D6",
-    messages: "#179052",
-    webhooks: "#686875",
-    import: "#008886",
-    export: "#2476D6",
-    deleted: "#D13F5B",
-    lab: "#7952CC",
-    suggest: "#DF7309",
-    help: "#2476D6",
-    settings: "#686875",
-} satisfies Record<ToolId, string>;
+const ART: Record<ToolId, number> = {
+    accounts: accountsArt,
+    banks: banksArt,
+    budgets: budgetsArt,
+    categories: categoriesArt,
+    debts: debtsArt,
+    deleted: deletedArt,
+    export: exportArt,
+    goals: goalsArt,
+    help: helpArt,
+    import: importArt,
+    installments: installmentsArt,
+    lab: labArt,
+    messages: messagesArt,
+    settings: settingsArt,
+    subscriptions: subscriptionsArt,
+    suggest: suggestArt,
+    upcoming: upcomingArt,
+    wallet: walletArt,
+    webhooks: webhooksArt,
+    year: yearArt,
+};
 
-export function ToolIcon({ tool, compact = false }: { tool: Tool; compact?: boolean }) {
-    const dark = useIsDark();
-    const android = Platform.OS === "android";
-    const tone = tones[tool.id];
-    const circle = compact ? 42 : 50;
-    const glyph = compact ? 23 : 26;
-    const size = android ? circle : 28;
+export function ToolIcon({ tool }: { tool: Tool; compact?: boolean }) {
     return (
-        <View
-            style={{
-                width: size,
-                height: size,
-                borderCurve: "continuous",
-                borderRadius: android ? size / 2 : 7,
-                alignItems: "center",
-                justifyContent: "center",
-                backgroundColor: android ? withAlpha(tone, dark ? 0.22 : 0.12) : tone,
-            }}
-        >
-            <HugeiconsIcon
-                icon={tool.icon}
-                color={android ? glyphShade(tone, dark) : "#FFFFFF"}
-                size={android ? glyph : 19}
-                strokeWidth={android ? 1.7 : 2}
-            />
+        <View style={styles.tile}>
+            <Image accessible={false} contentFit="contain" source={ART[tool.id]} style={styles.art} transition={0} />
         </View>
     );
 }
+
+const styles = StyleSheet.create({
+    art: { height: 28, width: 28 },
+    tile: {
+        borderCurve: "continuous",
+        borderRadius: 7,
+        boxShadow: "0 0.73px 1.26px -0.31px #2816002e, 0 0.34px 0.45px -0.22px #1c0f001c",
+        height: 28,
+        width: 28,
+    },
+});
