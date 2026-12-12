@@ -262,11 +262,11 @@ const settingsIntegrations = {
             pt: "No Claude Code, digite /mcp, escolha outlayr e selecione Authenticate.",
         }),
         "settings.assistants.chatgpt.connectors": t({
-            en: "On chatgpt.com, open Settings, then Apps & Connectors, and create a connector.",
-            de: "Öffne auf chatgpt.com die Einstellungen, dann Apps & Connectoren, und erstelle einen Connector.",
-            es: "En chatgpt.com, abre Configuración, luego Aplicaciones y conectores, y crea un conector.",
-            fr: "Sur chatgpt.com, ouvrez les Paramètres, puis Apps et connecteurs, et créez un connecteur.",
-            pt: "No chatgpt.com, abra Configurações, depois Apps e conectores, e crie um conector.",
+            en: "On chatgpt.com, open Plugins, tap +, and choose Add custom MCP server. It needs a Business, Enterprise or Edu workspace that lets you create plugins.",
+            de: "Öffne auf chatgpt.com Plugins, tippe auf + und wähle „Add custom MCP server“. Dafür brauchst du einen Business-, Enterprise- oder Edu-Workspace, in dem du Plugins erstellen darfst.",
+            es: "En chatgpt.com, abre Plugins, toca + y elige Add custom MCP server. Necesitas un espacio de trabajo Business, Enterprise o Edu que te permita crear plugins.",
+            fr: "Sur chatgpt.com, ouvrez Plugins, touchez + et choisissez Add custom MCP server. Il faut un espace de travail Business, Enterprise ou Edu qui vous autorise à créer des plugins.",
+            pt: "No chatgpt.com, abra Plugins, toque em + e escolha Add custom MCP server. É preciso um espaço de trabalho Business, Enterprise ou Edu que permita criar plugins.",
         }),
         "settings.assistants.gemini.signIn": t({
             en: "In Gemini CLI, run /mcp auth outlayr to sign in.",

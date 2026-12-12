@@ -6,14 +6,12 @@ export const MCP_SERVER_URL = "https://edge.tryoutlayr.com/mcp";
 /** `chat` opens the assistant's own settings; `cli` hands the user a setup prompt and a command to paste. */
 export type AssistantSurface =
     | {
-          readonly id: string;
           readonly kind: "chat";
           readonly label: string;
           readonly openUrl?: string;
           readonly steps: readonly AssistantStep[];
       }
     | {
-          readonly id: string;
           readonly kind: "cli";
           readonly label: string;
           /** Translated label, for a surface that isn't a product name. */
@@ -50,7 +48,6 @@ const ASSISTANT_LIST = [
         name: "Claude",
         surfaces: [
             {
-                id: "app",
                 kind: "chat",
                 label: "Claude",
                 openUrl: "https://claude.ai/settings/connectors",
@@ -62,7 +59,6 @@ const ASSISTANT_LIST = [
             },
             {
                 command: `claude mcp add --transport http outlayr ${MCP_SERVER_URL}`,
-                id: "code",
                 kind: "cli",
                 label: "Claude Code",
                 signIn: "settings.assistants.claudeCode.signIn",
@@ -76,10 +72,9 @@ const ASSISTANT_LIST = [
         name: "ChatGPT",
         surfaces: [
             {
-                id: "app",
                 kind: "chat",
                 label: "ChatGPT",
-                openUrl: "https://chatgpt.com/#settings/Connectors",
+                openUrl: "https://chatgpt.com/plugins",
                 steps: [
                     { text: "settings.assistants.chatgpt.connectors" },
                     { text: "settings.assistants.step.nameAndPaste", url: true },
@@ -96,7 +91,6 @@ const ASSISTANT_LIST = [
         surfaces: [
             {
                 command: `gemini mcp add --transport http outlayr ${MCP_SERVER_URL}`,
-                id: "cli",
                 kind: "cli",
                 label: "Gemini CLI",
                 signIn: "settings.assistants.gemini.signIn",
@@ -111,7 +105,6 @@ const ASSISTANT_LIST = [
         name: "Grok",
         surfaces: [
             {
-                id: "app",
                 kind: "chat",
                 label: "Grok",
                 openUrl: "https://grok.com",
@@ -122,7 +115,6 @@ const ASSISTANT_LIST = [
                 ],
             },
             {
-                id: "build",
                 kind: "chat",
                 label: "Grok Build",
                 steps: [
@@ -133,7 +125,6 @@ const ASSISTANT_LIST = [
             },
             {
                 command: `grok mcp add --transport http outlayr ${MCP_SERVER_URL}`,
-                id: "cli",
                 kind: "cli",
                 label: "Grok Build CLI",
                 signIn: "settings.assistants.grokCli.signIn",
@@ -148,7 +139,6 @@ const ASSISTANT_LIST = [
         surfaces: [
             {
                 command: `codex mcp add outlayr --url ${MCP_SERVER_URL}`,
-                id: "cli",
                 kind: "cli",
                 label: "Codex",
                 signIn: "settings.assistants.codex.signIn",
@@ -163,7 +153,6 @@ const ASSISTANT_LIST = [
         nameKey: "settings.hub.others",
         surfaces: [
             {
-                id: "vscode",
                 kind: "chat",
                 label: "VS Code",
                 steps: [
@@ -173,7 +162,6 @@ const ASSISTANT_LIST = [
                 ],
             },
             {
-                id: "other",
                 kind: "cli",
                 label: "Other",
                 labelKey: "settings.assistants.other.label",
