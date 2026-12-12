@@ -3,7 +3,7 @@ import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
 import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { placed } from "@outlayr/money/ledger-log";
-import { useEventListener } from "@outlayr/shared/lifecycle";
+import { useEventListener, useOnChange } from "@outlayr/shared/lifecycle";
 import { useMatch } from "@tanstack/react-router";
 import { Button } from "panelui-web/button";
 import { Chip } from "panelui-web/chip";
@@ -15,6 +15,7 @@ import { useAccountFlows } from "@/components/dashboard/accounts/flows";
 import { download } from "@/components/dashboard/download";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useRowsEnter } from "@/components/dashboard/use-rows-enter";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { IconButton } from "@/components/ui/icon-button";
 import type { Ledger } from "@/lib/dashboard-series-ledger";
 import { useDisplayFormat } from "@/lib/ledger-settings";
@@ -23,7 +24,6 @@ import { authorBucket, FORMER_AUTHORS } from "@/lib/profile-authors";
 import { useProfileMembers } from "@/lib/profile-sharing";
 
 import type { EmptyContent } from "../home/empty";
-import { useDateFormat } from "../home/format";
 import { figureOf } from "../home/rows";
 import type { FoldedRow } from "../home/rows";
 import { useDocked } from "../insights/use-wide";
@@ -38,18 +38,21 @@ import { useInlineWrites } from "./inline-edit";
 import type { Editing, InlineField } from "./inline-edit";
 import { LedgerTable } from "./ledger-table";
 import { MerchantDialog } from "./merchant-dialog";
+import { MerchantGroups, useMerchantView } from "./merchant-groups";
+import type { MerchantView } from "./merchant-groups";
 import { csvOf, exportLines, inTab, pageOf, queryRows, rowOf, tabCounts, tally } from "./model";
 import { NO_TAG } from "./options";
 import type { Sort, Tab } from "./options";
 import { TransactionsBar } from "./page-bar";
 import { usePeriodChoice } from "./period-chip";
+import { ReviewDesk } from "./review-desk";
 import { RollingMoney } from "./rolling-money";
 import { useRowWrites } from "./row-actions";
 import { appliedPatch, useSavedViews, viewParams } from "./saved-views";
 import type { SavedView } from "./saved-views";
 import { merchantParam, pageQueryOf, patched } from "./search";
 import type { PageQuery, PageSearch, SearchPatch } from "./search";
-import { useDeleteEntries } from "./use-delete";
+import { deleteToasts, useDeleteEntries } from "./use-delete";
 import { useEntryAuthors } from "./use-entry-authors";
 import type { EntryAuthors } from "./use-entry-authors";
 import { useHandler } from "./use-handler";
@@ -62,10 +65,12 @@ import { ViewTabs, useTabNames } from "./view-tabs";
 const PAGE_SIZE = 15;
 const TYPING =
     "input, textarea, select, [contenteditable=true], [role=listbox], [role=menu], [role=dialog], [role=alertdialog]";
-const DAY_MS = 86_400_000;
 const NO_ROWS: readonly FoldedRow[] = [];
 
 const CLEARED: SearchPatch = {
+    batch: null,
+    entry: null,
+    group: null,
     accounts: null,
     by: null,
     category: null,
@@ -81,11 +86,23 @@ const CLEARED: SearchPatch = {
     view: null,
 };
 
-const daysIn = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / DAY_MS) + 1;
+function browseOrder(
+    merchants: MerchantView | null,
+    rows: readonly FoldedRow[],
+    upcoming: readonly FoldedRow[],
+    expanded: boolean
+) {
+    if (merchants) {
+        return merchants.order;
+    }
+    return expanded ? [...upcoming, ...rows] : rows;
+}
+
 const groupsByDay = (sort: Sort, transfers: boolean) => !transfers && (sort === "newest" || sort === "oldest");
 
 const listParamsOf = (query: PageQuery, accounts: readonly string[], categories: readonly string[]): ListParams => ({
     accounts,
+    batch: query.batch,
     categories,
     custom: query.custom,
     max: query.max,
@@ -137,19 +154,25 @@ const selectedOf = (
     return listed ?? rowOf({ rows: ledger.upcoming, transfers: [] }, entry);
 };
 
+const byAuthor = (rows: readonly FoldedRow[], query: PageQuery, authors: EntryAuthors) => {
+    if (query.loggedBy.length === 0) {
+        return rows;
+    }
+    return rows.filter((row) => {
+        const author = authors.authorOf(row);
+        return author !== null && query.loggedBy.includes(author);
+    });
+};
+
 const upcomingRowsOf = (query: PageQuery, params: ListParams, list: LedgerList, authors: EntryAuthors) => {
+    if (query.batch !== undefined) {
+        return [];
+    }
     const { tab } = query;
     if (tab !== "all" && tab !== "expenses" && tab !== "income") {
         return [];
     }
-    const listed = list.upcoming(params);
-    const matched =
-        query.loggedBy.length === 0
-            ? listed
-            : listed.filter((row) => {
-                  const author = authors.authorOf(row);
-                  return author !== null && query.loggedBy.includes(author);
-              });
+    const matched = byAuthor(list.upcoming(params), query, authors);
     return matched.filter((row) => inTab(tab, row, list.review));
 };
 
@@ -169,17 +192,31 @@ const tagOptionsOf = (rows: readonly FoldedRow[], list: LedgerList, noTag: strin
     ];
 };
 
+// Keep alternatives available after the first pick so a second choice can widen the result.
+function otherMerchantRows(
+    query: PageQuery,
+    params: ListParams,
+    list: LedgerList,
+    authors: EntryAuthors,
+    byMerchant: boolean
+) {
+    const scope = { ...params, merchants: [] };
+    const rows = byAuthor(list.rows(scope), query, authors).filter((row) => inTab(query.tab, row, list.review));
+    return byMerchant ? rows : [...rows, ...upcomingRowsOf(query, scope, list, authors)];
+}
+
 const merchantOptionsOf = (rows: readonly FoldedRow[], list: LedgerList): PickOption[] => {
     const seen = new Map<string, PickOption>();
     for (const row of rows) {
-        if (!("fromId" in row) && row.feeFor === null) {
-            const name = list.names.merchant(row);
-            const known = seen.get(name);
-            seen.set(name, {
+        if (!("fromId" in row) && row.feeFor === null && row.note.trim()) {
+            const name = row.note.trim();
+            const key = name.toLocaleLowerCase();
+            const known = seen.get(key);
+            seen.set(key, {
                 count: (known?.count ?? 0) + 1,
-                id: name,
+                id: known?.id ?? name,
                 imageUrl: known?.imageUrl ?? photoSrc(list.catalog.transaction(row.id)?.imageKey),
-                name,
+                name: known?.name ?? name,
             });
         }
     }
@@ -212,16 +249,8 @@ const viewCountsOf = (views: readonly SavedView[], list: LedgerList, authors: En
             const scoped = pageQueryOf(patched({}, appliedPatch(each)));
             const accounts = each.params.accounts?.split(",") ?? [];
             const categories = each.params.category?.split(",") ?? [];
-            const matched = list
-                .rows(listParamsOf(scoped, accounts, categories))
-                .filter((row) => inTab(scoped.tab, row, list.review))
-                .filter((row) => {
-                    if (scoped.loggedBy.length === 0) {
-                        return true;
-                    }
-                    const author = authors.authorOf(row);
-                    return author !== null && scoped.loggedBy.includes(author);
-                });
+            const rows = list.rows(listParamsOf(scoped, accounts, categories));
+            const matched = byAuthor(rows, scoped, authors).filter((row) => inTab(scoped.tab, row, list.review));
             return [each.id, matched.length];
         })
     );
@@ -238,6 +267,13 @@ interface AppliedInput {
 
 const appliedOf = ({ amountLabel, authors, filters, list, query, sharing, words }: AppliedInput) => {
     const chips: { key: string; label: string; patch: SearchPatch }[] = [];
+    if (query.batch !== undefined) {
+        chips.push({
+            key: "batch",
+            label: list.batchOf(query.batch)?.name || words.page.import.value,
+            patch: { batch: null },
+        });
+    }
     for (const id of filters.accounts) {
         const rest = filters.accounts.filter((each) => each !== id);
         chips.push({ key: `a${id}`, label: list.names.account(id), patch: { accounts: rest.join(",") || null } });
@@ -384,22 +420,22 @@ function positionOf<Label>(index: number, total: number, label: (values: { at: s
 export function TransactionsScreen({ search, setSearch }: TransactionsScreenProps) {
     const { filters, ledger } = useDashboard();
     const words = useIntlayer("dashboard-ledger");
+    const actions = useIntlayer("dashboard-transaction-actions");
     const legacy = useIntlayer("dashboard-transactions");
     const sharing = useIntlayer("profile-sharing");
     const { add } = useIntlayer("dashboard");
     const { open } = useAccountFlows();
     const { locale } = useLocale();
     const { money } = useDisplayFormat();
-    const date = useDateFormat();
     const amountLabel = useAmountLabel();
     const searchField = useRef<HTMLInputElement>(null);
-    const list = useLedgerList();
     const loaded = useMatch({ from: "/_account/_app", select: (match) => match.loaderData, shouldThrow: false });
+    const saved = useSavedViews();
+    const list = useLedgerList(loaded?.userId, search.batch, saved.views);
     const members = useProfileMembers(loaded?.profileId ?? null);
     const authors = useEntryAuthors(list, members, loaded?.userId ?? null);
     const layout = useLayout();
     const docked = useDocked();
-    const saved = useSavedViews();
     const writes = useRowWrites();
     const inline = useInlineWrites();
     const tabNames = useTabNames();
@@ -414,7 +450,10 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
     const [editingAt, setEditing] = useState<(Editing & { pin?: true }) | null>(null);
     const [stepDir, setStepDir] = useState<"next" | "prev" | undefined>(undefined);
     const [tagFocus, setTagFocus] = useState<string | null>(null);
-    const [exporting, setExporting] = useState(false);
+    const [exporting, setExporting] = useState<"all" | "selected" | null>(null);
+    const [upcomingExpanded, setUpcomingExpanded] = useState(false);
+    const [reviewDirty, setReviewDirty] = useState(false);
+    const [reviewBatch, setReviewBatch] = useState<readonly string[] | null>(null);
     const [pickedIds, setPickedIds] = useState<ReadonlySet<string>>(new Set());
     const [dialog, setDialog] = useState<ViewDialog | null>(null);
 
@@ -442,20 +481,42 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
     const removeRow = useHandler((id: string) => deleteEntries([id]));
     const editMerchant = useHandler((id: string) => setMerchantFor(id));
 
-    // Every derivation waits until the last hook has run: one made between two hooks never gets a cache slot.
     const { query } = period;
+    const reviewing = query.tab === "review";
+    const byMerchant = search.group === "merchant" && query.tab === "expenses";
+    const filterKey = JSON.stringify([filters.period.key, query, filters.accounts, filters.categories, byMerchant]);
+    const [scope, setScope] = useState(filterKey);
+    if (scope !== filterKey) {
+        setScope(filterKey);
+        setEditing(null);
+        setPinned(null);
+        setTagFocus(null);
+        setPickedIds(new Set());
+        setUpcomingExpanded(false);
+        setReviewDirty(false);
+        setReviewBatch(null);
+        setExporting(null);
+    }
+    const selectReview = (id: string) => setSearch({ entry: id }, { replace: true });
+    const resumeReview = useHandler((id: string) => {
+        if (reviewing) {
+            selectReview(id);
+        }
+    });
+
+    useOnChange([filterKey, pickedIds.size], ([key], [previous, count]) => {
+        if (key !== previous && count > 0) {
+            deleteToasts.add({ title: actions.selectChanged.value });
+        }
+    });
+
+    // Keep large derivations below the last hook so the compiler can cache them.
     const params = listParamsOf(query, filters.accounts, filters.categories);
     const queried = list.rows(params);
-    const all =
-        query.loggedBy.length === 0
-            ? queried
-            : queried.filter((row) => {
-                  const author = authors.authorOf(row);
-                  return author !== null && query.loggedBy.includes(author);
-              });
+    const all = byAuthor(queried, query, authors);
     const rows = all.filter((row) => inTab(query.tab, row, list.review));
-    const upcomingRows = upcomingRowsOf(query, params, list, authors);
-    const filterKey = JSON.stringify([query, filters.accounts, filters.categories]);
+    const merchants = useMerchantView(byMerchant, rows, list, filterKey, search.entry);
+    const upcomingRows = byMerchant ? NO_ROWS : upcomingRowsOf(query, params, list, authors);
     const page = pageOf(rows.length, paging.key === filterKey ? paging.page : 0, PAGE_SIZE);
     // An edit can move a row out of this page under the active sort, so the page keeps its rows until it changes.
     const pinKey = `${filterKey}#${page.page}#${ledger.rows.length + ledger.transfers.length}`;
@@ -488,16 +549,21 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
         setPinned(null);
         setPaging({ key: filterKey, page: next });
     };
-    const browsed = [...upcomingRows, ...rows];
+    const visibleUpcoming = upcomingExpanded || upcomingRows.some((row) => row.id === search.entry);
+    const browsed = browseOrder(merchants, rows, upcomingRows, visibleUpcoming);
     const selectedIndex = search.entry === undefined ? -1 : browsed.findIndex((row) => row.id === search.entry);
     const position = positionOf(selectedIndex, browsed.length, legacy.detail.position);
-    const selected = selectedOf(search.entry, browsed, selectedIndex, ledger, list.text);
+    const selected = reviewing ? null : selectedOf(search.entry, browsed, selectedIndex, ledger, list.text);
     const step = (by: 1 | -1) => {
+        if (pickedIds.size > 0) {
+            return;
+        }
         // Nothing open: J starts at the first row the table shows, K at its first overall row.
         let index = selectedIndex + by;
         if (selectedIndex === -1) {
-            const shownFirst = browsed.findIndex((row) => row.id === shown[0]?.id);
-            const first = upcomingRows.length > 0 && page.page === 0 ? 0 : shownFirst;
+            const firstId = merchants?.shown[0]?.rows[0]?.id ?? shown[0]?.id;
+            const shownFirst = browsed.findIndex((row) => row.id === firstId);
+            const first = visibleUpcoming && upcomingRows.length > 0 && page.page === 0 ? 0 : shownFirst;
             index = by === 1 ? first : 0;
         }
         const next = browsed[index];
@@ -508,7 +574,7 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
         const at = rows.findIndex((row) => row.id === next.id);
         // Upcoming entries only render on the first page.
         const onScreen = at === -1 ? page.page === 0 : shown.some((row) => row.id === next.id);
-        if (!onScreen) {
+        if (!merchants && !onScreen) {
             const target = at === -1 ? 0 : Math.floor(at / PAGE_SIZE);
             if (target === page.page) {
                 // A page held still after an inline edit hides the target; stepping releases it.
@@ -521,14 +587,21 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
         setSearch({ entry: next.id }, { replace: true });
     };
 
-    const filtering = (patch: SearchPatch, options?: { replace?: boolean }) =>
-        setSearch({ ...patch, view: null }, options);
-    const onTab = (tab: Tab) => setSearch({ type: tab === "all" ? null : tab, view: null });
+    const filtering = (patch: SearchPatch, options?: { replace?: boolean }) => {
+        const next: SearchPatch = { ...patch, entry: null, view: null };
+        if ("type" in patch && !("group" in patch)) {
+            next.group = null;
+        }
+        setSearch(next, options);
+    };
+    const onTab = (tab: Tab) => filtering({ type: tab === "all" ? null : tab });
+    const allReview = () => setSearch({ ...CLEARED, span: "all", type: "review" });
+    const exitReview = () => onTab("all");
     const onView = (each: SavedView) => {
         if (each.layout) {
             layout.apply(each.layout);
         }
-        setSearch(appliedPatch(each));
+        setSearch({ ...appliedPatch(each), entry: null });
     };
 
     const view = saved.views.find((each) => each.id === search.view) ?? null;
@@ -538,7 +611,12 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
     const viewCounts = viewCountsOf(saved.views, list, authors);
 
     const tagOptions = tagOptionsOf(all, list, words.filters.noTag.value);
-    const merchantOptions = merchantOptionsOf([...all, ...upcomingRows], list);
+    const merchantOptions = merchantOptionsOf(
+        query.merchants.length === 0
+            ? [...rows, ...upcomingRows]
+            : otherMerchantRows(query, params, list, authors, byMerchant),
+        list
+    );
     const personOptions = personOptionsOf(queried, authors, sharing.you.value, sharing.memberUnknown.value);
 
     const applied = appliedOf({ amountLabel, authors, filters, list, query, sharing, words });
@@ -605,12 +683,7 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
     const moves = rows.flatMap((row) => ("fromId" in row ? [row] : []));
     const moved = moves.reduce((sum, move) => sum + move.amount, 0);
     const fees = moves.reduce((sum, move) => sum + move.fees.reduce((each, fee) => each + fee.amount, 0), 0);
-    const spanDays = () => {
-        const days = rows.map((row) => row.day).toSorted();
-        const from = days[0] ?? ledger.today;
-        return daysIn(from, ledger.today);
-    };
-    const footerFigures = (): ReactNode => {
+    const footerFigures = () => {
         if (transfers) {
             return (
                 <>
@@ -619,61 +692,39 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
                 </>
             );
         }
-        if (view !== null || narrowedByFilter) {
-            const net = totals.in - totals.out;
+        if (query.tab === "expenses") {
+            return <Figure label={words.footer.spent}>{roll(totals.out)}</Figure>;
+        }
+        if (query.tab === "income") {
             return (
-                <>
-                    <Figure label={words.footer.average}>{roll(Math.abs(net) / Math.max(1, totals.count))}</Figure>
-                    <Figure label={words.footer.total}>{roll(net, "always")}</Figure>
-                </>
+                <Figure label={words.footer.in} tone="text-app-income">
+                    {roll(totals.in, "always")}
+                </Figure>
             );
         }
-        switch (query.tab) {
-            case "expenses": {
-                return (
-                    <>
-                        <span className="text-muted-foreground font-mono tabular-nums">
-                            {words.footer.perDay({ amount: roll(totals.out / Math.max(1, spanDays())) })}
-                        </span>
-                        <Figure label={words.footer.spent}>{roll(totals.out)}</Figure>
-                    </>
-                );
-            }
-            case "income": {
-                return (
-                    <Figure label={words.footer.in} tone="text-app-income">
-                        {roll(totals.in, "always")}
-                    </Figure>
-                );
-            }
-            case "review": {
-                const days = rows.map((row) => row.day).toSorted();
-                return (
-                    <>
-                        {days.length > 0 ? (
-                            <span className="text-muted-foreground font-mono tabular-nums">
-                                {words.transferName({ from: date.day(days[0] ?? ""), to: date.day(days.at(-1) ?? "") })}
-                            </span>
-                        ) : null}
-                        <Figure label={words.footer.total}>{roll(totals.in - totals.out, "always")}</Figure>
-                    </>
-                );
-            }
-            case "uncategorized": {
-                return <Figure label={words.footer.total}>{roll(totals.in - totals.out, "always")}</Figure>;
-            }
-            default: {
-                return (
-                    <>
-                        <Figure label={words.footer.in} tone="text-app-income">
-                            {roll(totals.in, "always")}
-                        </Figure>
-                        <Figure label={words.footer.out}>{roll(-totals.out, "always")}</Figure>
-                        <Figure label={words.footer.net}>{roll(totals.in - totals.out, "always")}</Figure>
-                    </>
-                );
-            }
-        }
+        const net = <Figure label={words.footer.net}>{roll(totals.in - totals.out, "always")}</Figure>;
+        const breakdown = (
+            <>
+                <Figure label={words.footer.in} tone="text-app-income">
+                    {roll(totals.in, "always")}
+                </Figure>
+                <Figure label={words.footer.out} tone="text-app-spend">
+                    {roll(-totals.out, "always")}
+                </Figure>
+            </>
+        );
+        return (
+            <>
+                <details className="@xl:hidden">
+                    <summary className="cursor-pointer py-1">{net}</summary>
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 py-1">{breakdown}</div>
+                </details>
+                <div className="hidden flex-wrap gap-x-4 gap-y-1 @xl:flex">
+                    {breakdown}
+                    {net}
+                </div>
+            </>
+        );
     };
 
     const kpis = () => {
@@ -719,7 +770,40 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
         );
     };
 
+    const showAllDates = () => filtering({ from: null, period: null, span: "all", to: null });
+    const recovery = () => {
+        if (narrowedByFilter) {
+            return (
+                <Button onClick={() => setSearch({ ...CLEARED, type: null })} size="sm" variant="outline">
+                    {words.empty.clearAll}
+                </Button>
+            );
+        }
+        if (query.span !== "all") {
+            return (
+                <Button onClick={showAllDates} size="sm" variant="outline">
+                    {words.filters.allTime}
+                </Button>
+            );
+        }
+        return (
+            <Button onClick={() => onTab("all")} size="sm" variant="outline">
+                {words.tabs.all}
+            </Button>
+        );
+    };
     const empty = (): EmptyContent => {
+        if (query.batch !== undefined && !list.batchOf(query.batch)) {
+            return {
+                action: (
+                    <Button onClick={() => setSearch({ ...CLEARED, type: null })} size="sm">
+                        {words.tabs.all}
+                    </Button>
+                ),
+                body: actions.batchMissing,
+                title: words.empty.noResults,
+            };
+        }
         if (fresh && !narrowedByFilter) {
             return {
                 action: (
@@ -731,21 +815,35 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
                 title: legacy.empty.title,
             };
         }
-        if (query.tab === "review" && !narrowedByFilter) {
-            return { body: words.empty.reviewLine, title: words.empty.reviewTitle };
+        if (reviewing) {
+            const scoped = narrowedByFilter || query.span !== "all";
+            return {
+                action: (
+                    <div className="flex flex-wrap justify-center gap-2">
+                        <Button onClick={exitReview} size="sm" variant="outline">
+                            {words.tabs.all}
+                        </Button>
+                        {scoped ? (
+                            <Button onClick={allReview} size="sm">
+                                {actions.allReview}
+                            </Button>
+                        ) : null}
+                    </div>
+                ),
+                body: scoped ? words.empty.noResultsLine : words.empty.reviewLine,
+                title: scoped ? words.empty.noResults : words.empty.reviewTitle,
+            };
         }
         return {
-            action: narrowedByFilter ? (
-                <Button onClick={() => setSearch(CLEARED)} size="sm" variant="outline">
-                    {words.empty.clearAll}
-                </Button>
-            ) : undefined,
+            action: recovery(),
             body: words.empty.noResultsLine,
             title: words.empty.noResults,
         };
     };
 
     const picked = rows.filter((row) => pickedIds.has(row.id));
+    const exportRows = exporting === "selected" ? picked : rows;
+    const exportTotals = exporting === "selected" ? tally(ledger, picked) : totals;
     const pageAll = shown.length > 0 && shown.every((row) => pickedIds.has(row.id));
     const picking = {
         all: pageAll,
@@ -753,160 +851,312 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
         onPickAll: pickAll,
         some: shown.some((row) => pickedIds.has(row.id)),
     };
-    const reviewIds = rows.flatMap((row) => (list.review.has(row.id) ? [row.id] : []));
+    const reviewIds = reviewing ? rows.map((row) => row.id) : [];
     const count = (value: number) => value.toLocaleString(locale);
+
+    const results = () => {
+        if (reviewing && (rows.length > 0 || (!narrowedByFilter && !fresh))) {
+            return (
+                <ReviewDesk
+                    activeId={search.entry}
+                    key={filterKey}
+                    list={list}
+                    onExit={exitReview}
+                    dirty={reviewDirty}
+                    onDirtyChange={setReviewDirty}
+                    onReview={(id, draft) => writes.reviewed([id], () => resumeReview(id), draft)}
+                    onSelect={selectReview}
+                    rows={rows}
+                />
+            );
+        }
+        if (merchants && rows.length > 0) {
+            return (
+                <MerchantGroups
+                    data={merchants}
+                    onDismiss={() => setSearch({ entry: null }, { replace: true })}
+                    key={filterKey}
+                    list={list}
+                    onOpen={openRow}
+                    onShowEntries={(name) => filtering({ group: null, merchant: merchantParam([name]) })}
+                    selected={selected?.id ?? null}
+                />
+            );
+        }
+        return (
+            <LedgerTable
+                authors={authors}
+                editing={editing}
+                empty={empty()}
+                grouped={grouped}
+                inline={inline}
+                label={words.page.title.value}
+                layout={layout}
+                list={list}
+                listed={rows}
+                onDelete={removeRow}
+                onEditMerchant={editMerchant}
+                onEndEdit={endEdit}
+                onOpen={openRow}
+                onStartEdit={startEdit}
+                onTagEscape={tagEscape}
+                onTagFocus={clearTagFocus}
+                picked={pickedIds}
+                picking={picking}
+                rows={shown}
+                selected={selected?.id ?? null}
+                tagFocus={tagFocus}
+                transfers={transfers}
+                upcoming={page.page === 0 ? upcomingRows : NO_ROWS}
+                upcomingExpanded={visibleUpcoming}
+                onUpcomingChange={setUpcomingExpanded}
+                writes={writes}
+            />
+        );
+    };
+    const saveView = () => {
+        const followsMonth = !query.span && !query.custom.from && !query.custom.to;
+        const labels = [tabNames[query.tab], followsMonth ? actions.currentPeriod.value : period.label];
+        if (query.q.trim() !== "") {
+            labels.push(`“${query.q.trim()}”`);
+        }
+        setDialog({ filters: [...new Set([...labels, ...applied.map((chip) => chip.label)])], kind: "save" });
+    };
+    const controls = () => (
+        <>
+            <div className="grid min-w-0 @6xl:grid-cols-[minmax(0,1fr)_auto]">
+                <ViewTabs
+                    counts={counts}
+                    onSave={saveView}
+                    onTab={onTab}
+                    onView={onView}
+                    onViewAction={(each, action) => {
+                        if (action === "duplicate") {
+                            void saved.duplicate(each, words.views.copyName({ name: each.name }).value);
+                        } else if (action === "left") {
+                            void saved.move(each.id, -1);
+                        } else {
+                            setDialog({ kind: action, view: each });
+                        }
+                    }}
+                    tab={query.tab}
+                    view={view}
+                    viewCounts={viewCounts}
+                    views={saved.views}
+                />
+                <FilterRow
+                    by={query.loggedBy}
+                    byMerchant={merchants}
+                    onByMerchantChange={(enabled) =>
+                        filtering(enabled ? { group: "merchant", type: "expenses" } : { group: null })
+                    }
+                    layout={layout}
+                    matches={rows.length}
+                    merchants={merchantOptions}
+                    onMarkAll={!reviewDirty && reviewIds.length > 0 ? () => setReviewBatch(reviewIds) : null}
+                    people={personOptions}
+                    query={query}
+                    searchField={searchField}
+                    setSearch={filtering}
+                    tags={tagOptions}
+                    transfers={transfers}
+                />
+            </div>
+            {reviewing && ledger.opening === null && list.review.size > rows.length ? (
+                <div className="px-3 pb-2">
+                    <Button onClick={allReview} size="sm" variant="link">
+                        {actions.allReview} <span className="font-mono tabular-nums">{count(list.review.size)}</span>
+                    </Button>
+                </div>
+            ) : null}
+            {applied.length > 0 ? (
+                <div className="flex flex-wrap items-center gap-2 px-3 pb-2.5">
+                    {applied.map((chip) => (
+                        <Chip key={chip.key} onRemove={() => filtering(chip.patch)} removeLabel={chip.label} size="lg">
+                            {chip.label}
+                        </Chip>
+                    ))}
+                    <Button
+                        onClick={() =>
+                            filtering({
+                                batch: null,
+                                accounts: null,
+                                by: null,
+                                category: null,
+                                max: null,
+                                merchant: null,
+                                min: null,
+                                tags: null,
+                            })
+                        }
+                        size="sm"
+                        variant="ghost"
+                    >
+                        <HugeiconsIcon icon={Cancel01Icon} strokeWidth={2} />
+                        {words.filters.clearAll}
+                    </Button>
+                </div>
+            ) : null}
+            {selected && selectedIndex < 0 ? (
+                <div className="text-app-label flex items-center justify-between gap-2 border-t px-3 py-1">
+                    {actions.outside}
+                    <Button
+                        onClick={() =>
+                            setSearch({
+                                ...CLEARED,
+                                entry: selected.id,
+                                from: selected.day,
+                                to: selected.day,
+                                type: null,
+                            })
+                        }
+                        size="sm"
+                        variant="ghost"
+                    >
+                        {actions.showDay}
+                    </Button>
+                </div>
+            ) : null}
+            {picked.length > 0 ? (
+                <BulkBar
+                    list={list}
+                    onClear={clearPicked}
+                    onDelete={() => {
+                        deleteEntries(picked.map((row) => row.id));
+                        clearPicked();
+                    }}
+                    picked={picked}
+                >
+                    {pageAll ? actions.onPage({ count: count(shown.length) }) : null}
+                    {pageAll && picked.length < rows.length ? (
+                        <Button
+                            onClick={() => setPickedIds(new Set(rows.map((row) => row.id)))}
+                            size="sm"
+                            variant="ghost"
+                        >
+                            {actions.selectMatches({ count: count(rows.length) })}
+                        </Button>
+                    ) : null}
+                    <Button className="ms-auto" onClick={() => setExporting("selected")} size="sm" variant="outline">
+                        {words.page.export}
+                    </Button>
+                </BulkBar>
+            ) : null}
+        </>
+    );
+    const footer = () => {
+        if (rows.length === 0 || reviewing || byMerchant) {
+            return null;
+        }
+        return (
+            <footer className="text-app-label flex min-h-12 flex-wrap items-center gap-x-4 gap-y-1 border-t px-3 py-2">
+                <span className="text-muted-foreground font-mono tabular-nums">
+                    {words.footer.range({
+                        first: count(page.first + 1),
+                        last: count(page.last),
+                        total: count(rows.length),
+                    })}
+                </span>
+                {page.pages > 1 ? (
+                    <span className="flex items-center gap-1">
+                        <IconButton
+                            disabled={page.page === 0}
+                            icon={ArrowLeft01Icon}
+                            label={words.footer.previous.value}
+                            onClick={() => goTo(page.page - 1)}
+                            size="sm"
+                            variant="ghost"
+                        />
+                        <IconButton
+                            disabled={page.page === page.pages - 1}
+                            icon={ArrowRight01Icon}
+                            label={words.footer.next.value}
+                            onClick={() => goTo(page.page + 1)}
+                            size="sm"
+                            variant="ghost"
+                        />
+                    </span>
+                ) : null}
+                <div className="ms-auto flex flex-wrap items-center gap-x-4 gap-y-1">
+                    {footerFigures()}
+                    {perPerson
+                        ? splits.map((split) => (
+                              <Figure key={split.id} label={split.label}>
+                                  {roll(split.total, "always")}
+                              </Figure>
+                          ))
+                        : null}
+                </div>
+            </footer>
+        );
+    };
+    const actionDialogs = () => (
+        <>
+            <ConfirmDialog
+                action={words.review.mark}
+                body={`${actions.allMatches.value} · ${period.label}`}
+                cancel={words.bulk.cancel}
+                onAction={() => {
+                    if (reviewBatch) {
+                        writes.reviewed(reviewBatch);
+                    }
+                    setReviewBatch(null);
+                }}
+                onOpenChange={(isOpen) => {
+                    if (!isOpen) {
+                        setReviewBatch(null);
+                    }
+                }}
+                open={reviewBatch !== null}
+                title={`${words.review.markAll.value} (${count(reviewBatch?.length ?? 0)})`}
+            />
+            <ExportDialog
+                onClose={() => setExporting(null)}
+                onExport={(options) => exportCsv(exportRows, options)}
+                open={exporting !== null}
+                summary={{
+                    entries: exportRows.length,
+                    lines: exporting === null ? 0 : exportRows.reduce((n, row) => n + 1 + row.fees.length, 0),
+                    filters: [
+                        ...applied.map((chip) => chip.label),
+                        ...(query.q.trim() === "" ? [] : [`"${query.q.trim()}"`]),
+                    ],
+                    net: cash(exportTotals.in - exportTotals.out, "always"),
+                    view: [
+                        exporting === "selected" ? actions.selectedOnly.value : actions.allMatches.value,
+                        view?.name ?? tabNames[query.tab],
+                        period.label,
+                    ].join(" · "),
+                }}
+            />
+        </>
+    );
 
     return (
         <main className="flex min-h-dvh min-w-0 items-start gap-4 px-4 pb-6 sm:px-6">
-            <Keys onClear={clearPicked} onStep={step} open={selected !== null} searchField={searchField} />
-            <div className="@container flex min-h-dvh min-w-0 flex-1 flex-col gap-4">
+            <Keys onClear={clearPicked} onStep={step} open={reviewing || selected !== null} searchField={searchField} />
+            <div className="@container flex min-h-dvh min-w-0 flex-1 flex-col gap-2">
                 <TransactionsBar
-                    count={rows.length}
-                    onExport={() => setExporting(true)}
-                    period={period.label}
+                    search={search}
+                    setSearch={filtering}
+                    reviewing={reviewing}
+                    onExport={() => setExporting("all")}
                     setup={fresh}
                     transfers={transfers}
                 />
-                {transfers ? kpis() : null}
-                <section className="rounded-app-xl bg-card flex min-w-0 flex-1 flex-col overflow-hidden border">
-                    <ViewTabs
-                        counts={counts}
-                        onSave={() => setDialog({ filters: applied.map((chip) => chip.label), kind: "save" })}
-                        onTab={onTab}
-                        onView={onView}
-                        onViewAction={(each, action) => {
-                            if (action === "duplicate") {
-                                void saved.duplicate(each, words.views.copyName({ name: each.name }).value);
-                            } else if (action === "left") {
-                                void saved.move(each.id, -1);
-                            } else {
-                                setDialog({ kind: action, view: each });
-                            }
-                        }}
-                        tab={query.tab}
-                        view={view}
-                        viewCounts={viewCounts}
-                        views={saved.views}
-                    />
-                    <FilterRow
-                        by={query.loggedBy}
-                        layout={layout}
-                        merchants={merchantOptions}
-                        onMarkAll={
-                            query.tab === "review" && reviewIds.length > 0 ? () => writes.reviewed(reviewIds) : null
-                        }
-                        people={personOptions}
-                        query={query}
-                        search={search}
-                        searchField={searchField}
-                        setSearch={filtering}
-                        tags={tagOptions}
-                        transfers={transfers}
-                    />
-                    {applied.length > 0 ? (
-                        <div className="flex flex-wrap items-center gap-2 px-3 pb-2.5">
-                            {applied.map((chip) => (
-                                <Chip
-                                    key={chip.key}
-                                    onRemove={() => filtering(chip.patch)}
-                                    removeLabel={chip.label}
-                                    size="lg"
-                                >
-                                    {chip.label}
-                                </Chip>
-                            ))}
-                            <Button onClick={() => filtering(CLEARED)} size="sm" variant="ghost">
-                                <HugeiconsIcon icon={Cancel01Icon} strokeWidth={2} />
-                                {words.filters.clearAll}
-                            </Button>
-                        </div>
-                    ) : null}
+                {transfers && moves.length > 0 ? kpis() : null}
+                <section className="rounded-app-xl bg-card flex min-w-0 flex-1 flex-col overflow-clip border">
+                    {controls()}
                     <div
                         className="@container flex-1 border-t"
                         {...rowsEnter}
                         data-motion="dissolve"
-                        key={view?.id ?? query.tab}
+                        key={byMerchant ? "merchant" : (view?.id ?? query.tab)}
                     >
-                        <LedgerTable
-                            authors={authors}
-                            editing={editing}
-                            empty={empty()}
-                            grouped={grouped}
-                            inline={inline}
-                            label={words.page.title.value}
-                            layout={layout}
-                            list={list}
-                            listed={rows}
-                            onDelete={removeRow}
-                            onEditMerchant={editMerchant}
-                            onEndEdit={endEdit}
-                            onOpen={openRow}
-                            onStartEdit={startEdit}
-                            onTagEscape={tagEscape}
-                            onTagFocus={clearTagFocus}
-                            picked={pickedIds}
-                            picking={picking}
-                            rows={shown}
-                            selected={selected?.id ?? null}
-                            tagFocus={tagFocus}
-                            transfers={transfers}
-                            upcoming={page.page === 0 ? upcomingRows : NO_ROWS}
-                            writes={writes}
-                        />
+                        {results()}
                     </div>
-                    {rows.length === 0 ? null : (
-                        <footer className="text-app-label flex min-h-12 flex-wrap items-center gap-x-4 gap-y-1 border-t px-3 py-2">
-                            <span className="text-muted-foreground font-mono tabular-nums">
-                                {words.footer.range({
-                                    first: count(page.first + 1),
-                                    last: count(page.last),
-                                    total: count(rows.length),
-                                })}
-                            </span>
-                            {page.pages > 1 ? (
-                                <span className="flex items-center gap-1">
-                                    <IconButton
-                                        disabled={page.page === 0}
-                                        icon={ArrowLeft01Icon}
-                                        label={words.footer.previous.value}
-                                        onClick={() => goTo(page.page - 1)}
-                                        size="sm"
-                                        variant="ghost"
-                                    />
-                                    <IconButton
-                                        disabled={page.page === page.pages - 1}
-                                        icon={ArrowRight01Icon}
-                                        label={words.footer.next.value}
-                                        onClick={() => goTo(page.page + 1)}
-                                        size="sm"
-                                        variant="ghost"
-                                    />
-                                </span>
-                            ) : null}
-                            <span className="ms-auto flex flex-wrap items-center gap-x-4 gap-y-1">
-                                {footerFigures()}
-                                {perPerson
-                                    ? splits.map((split) => (
-                                          <Figure key={split.id} label={split.label}>
-                                              {roll(split.total, "always")}
-                                          </Figure>
-                                      ))
-                                    : null}
-                            </span>
-                        </footer>
-                    )}
+                    {footer()}
                 </section>
-                {picked.length > 0 ? (
-                    <BulkBar
-                        list={list}
-                        onClear={clearPicked}
-                        onDelete={() => {
-                            deleteEntries(picked.map((row) => row.id));
-                            clearPicked();
-                        }}
-                        picked={picked}
-                    />
-                ) : null}
                 <ViewDialogs
                     dialog={dialog}
                     entries={(each) => viewCounts.get(each.id) ?? 0}
@@ -939,20 +1189,7 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
                     }}
                     views={saved.views}
                 />
-                <ExportDialog
-                    onClose={() => setExporting(false)}
-                    onExport={(options) => exportCsv(rows, options)}
-                    open={exporting}
-                    summary={{
-                        entries: rows.length,
-                        filters: [
-                            ...applied.map((chip) => chip.label),
-                            ...(query.q.trim() === "" ? [] : [`"${query.q.trim()}"`]),
-                        ],
-                        net: cash(totals.in - totals.out, "always"),
-                        view: `${view?.name ?? tabNames[query.tab]}, ${period.label}`,
-                    }}
-                />
+                {actionDialogs()}
                 <MerchantDialog
                     entryId={merchantFor}
                     onClose={() => setMerchantFor(null)}

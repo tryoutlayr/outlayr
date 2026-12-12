@@ -115,6 +115,7 @@ export function Sidebar() {
     const { nav } = useIntlayer("dashboard");
     const { collapsed, mobile, setMobileOpen } = useSidebar();
     const toReview = useReviewCount();
+    const { review } = useIntlayer("dashboard-ledger");
     const { feed } = useNotices();
     const due = feed ? feed.notices.filter((notice) => notice.kind === "recurring").length : 0;
     const close = () => setMobileOpen(false);
@@ -134,12 +135,22 @@ export function Sidebar() {
                 <Search onOpen={close} />
                 <NavSidebar.Group label={nav.label.value}>
                     <Destination icon={DashboardSquare01Icon} label={nav.dashboard.value} to="/" />
-                    <Destination
-                        badge={toReview ? String(toReview) : null}
-                        icon={TransactionHistoryIcon}
-                        label={nav.transactions.value}
-                        to="/transactions"
-                    />
+                    <div className="relative">
+                        <Destination icon={TransactionHistoryIcon} label={nav.transactions.value} to="/transactions" />
+                        {toReview && (!collapsed || mobile) ? (
+                            <Link
+                                aria-label={`${review.dot.value} · ${toReview}`}
+                                className="rounded-app-sm hover:bg-app-fill absolute end-1 top-1/2 flex min-h-7 min-w-7 -translate-y-1/2 items-center justify-center"
+                                onClick={close}
+                                search={{ span: "all", type: "review" }}
+                                to="/transactions"
+                            >
+                                <span className={`${BADGE} flex items-center justify-center px-1`} key={toReview}>
+                                    {toReview}
+                                </span>
+                            </Link>
+                        ) : null}
+                    </div>
                     <Destination icon={BankIcon} label={nav.accounts.value} to="/accounts" />
                     <Destination icon={Analytics01Icon} label={nav.insights.value} to="/insights" />
                 </NavSidebar.Group>

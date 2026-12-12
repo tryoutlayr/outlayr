@@ -12,6 +12,7 @@ import {
     feeTextOf,
     previewUsd,
     readFee,
+    reviewedEntry,
     wallInstant,
     wallText,
 } from "./entry-writes";
@@ -156,10 +157,27 @@ describe("createdEntry", () => {
     });
 });
 
+it("reviews a correction and its fee together without reapplying edits on a plain review", () => {
+    const original = doc("a", { unreviewed: true, note: "Before" });
+    const ledger = ledgerWith([original]);
+    const [live] = ledger.books.transactions;
+    if (!live) {
+        throw new Error("missing entry");
+    }
+    const corrected = reviewedEntry(ledger, live, NOW, entryDraft({ note: "After", fee: { amount: 2, rate: null } }));
+    expect(corrected).toMatchObject([
+        { localId: "a", fields: { note: "After", unreviewed: false } },
+        { fields: { feeForId: "a", amount: 2 } },
+    ]);
+    expect(reviewedEntry(ledger, live, NOW)).toMatchObject([
+        { localId: "a", fields: { note: "Before", unreviewed: false } },
+    ]);
+});
+
 describe("editedEntry", () => {
     it("keeps the frozen USD and the phone's fields when only the note changes", () => {
         // The stored rate differs from today's table, so a re-freeze would be caught.
-        const entry = doc("a", { amountUsd: 1.9, exchangeRate: 52.6, paidVia: "card" });
+        const entry = doc("a", { amountUsd: 1.9, exchangeRate: 52.6, paidVia: "card", unreviewed: true });
         const [row] = editedEntry(ledgerWith([entry]), entry as never, entryDraft({ note: "Locatel" }), NOW);
         expect(row).toMatchObject({ deletedAt: null, localId: "a", updatedAt: NOW });
         expect(row?.fields).toMatchObject({
@@ -168,6 +186,7 @@ describe("editedEntry", () => {
             imageKey: "logo-key",
             note: "Locatel",
             paidVia: "card",
+            unreviewed: true,
         });
     });
 

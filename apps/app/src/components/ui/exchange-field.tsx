@@ -428,7 +428,7 @@ function Leg({ className, leg }: { className?: string; leg: ExchangeLeg }) {
             </span>
             <Pick
                 align="start"
-                className="w-full min-w-0"
+                className="w-auto min-w-0 self-stretch"
                 countUnit={leg.countUnit}
                 disabled={leg.disabled}
                 invalid={Boolean(leg.error)}

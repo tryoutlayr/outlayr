@@ -47,6 +47,7 @@ import {
 import type { NewTransferProblem, NewTransferValues } from "@/lib/transfer-create";
 
 import { DateRow, KindTabs, Slot } from "./entry-form";
+import { TransferImpact } from "./transfer-impact";
 
 type CardCopy = ReturnType<typeof useIntlayer<"dashboard-transactions">>["detail"]["card"];
 
@@ -442,6 +443,7 @@ export function TransferDialog({
                             />
                         </Slot>
                     </div>
+                    <TransferImpact currency={fromCurrency} fee={fee} />
                     <Slot label={form.note} quiet={false}>
                         <Input
                             onChange={(event) => change({ ...values, note: event.target.value })}

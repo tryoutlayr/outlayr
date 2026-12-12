@@ -1,69 +1,99 @@
 import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
 import Download01Icon from "@hugeicons/core-free-icons/Download01Icon";
 import Mic01Icon from "@hugeicons/core-free-icons/Mic01Icon";
+import MoreHorizontalIcon from "@hugeicons/core-free-icons/MoreHorizontalIcon";
 import Upload01Icon from "@hugeicons/core-free-icons/Upload01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Link } from "@tanstack/react-router";
 import { Button } from "panelui-web/button";
-import { RollingNumber } from "panelui-web/rolling-number";
+import { Menu } from "panelui-web/menu";
 import { useState } from "react";
-import { useIntlayer, useLocale } from "react-intlayer";
+import { useIntlayer } from "react-intlayer";
 
 import { useAccountFlows } from "@/components/dashboard/accounts/flows";
+import { useWide } from "@/components/dashboard/insights/use-wide";
 import { PageBar } from "@/components/dashboard/shell/page-bar";
+import { MenuContent } from "@/components/ui/menu-content";
 
+import { PeriodChip } from "./period-chip";
+import type { PageSearch, SearchPatch } from "./search";
 import { VoiceSheet } from "./voice-sheet";
 
 interface TransactionsBarProps {
-    count: number;
     onExport: () => void;
-    period: string;
+    search: PageSearch;
+    setSearch: (patch: SearchPatch) => void;
+    reviewing: boolean;
     setup: boolean;
     transfers: boolean;
 }
 
-/** Intlayer gives an inserted element an empty children array, which would wipe the rolling digits. */
-function RollingCount({ locales, value }: { locales: string; value: number }) {
-    return <RollingNumber className="relative" locales={locales} value={value} />;
-}
-
-export function TransactionsBar({ count, onExport, period, setup, transfers }: TransactionsBarProps) {
-    const { page } = useIntlayer("dashboard-ledger");
+export function TransactionsBar({ onExport, setup, transfers, search, setSearch, reviewing }: TransactionsBarProps) {
+    const { page, filters } = useIntlayer("dashboard-ledger");
+    const { detail } = useIntlayer("dashboard-transactions");
     const { add } = useIntlayer("dashboard");
     const voice = useIntlayer("dashboard-voice");
-    const { locale } = useLocale();
     const { open } = useAccountFlows();
     const [speaking, setSpeaking] = useState(false);
-    const entries =
-        count === 1
-            ? page.entryIn({ period })
-            : page.entriesIn({ count: <RollingCount locales={locale} value={count} />, period });
-    return (
-        <>
-            <PageBar subline={entries} title={page.title}>
-                <div className="flex flex-wrap items-center justify-end gap-2">
-                    {setup ? null : (
-                        <Button className="max-md:hidden" onClick={onExport} variant="outline">
-                            <HugeiconsIcon icon={Download01Icon} strokeWidth={2} />
-                            {page.export}
-                        </Button>
-                    )}
-                    <Button className="max-md:hidden" render={<Link to="/import" />} variant="outline">
+    const wide = useWide();
+    const actions = (
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5 max-lg:pt-2">
+            <div className="me-auto min-w-0 lg:me-1">
+                <PeriodChip search={search} setSearch={setSearch} />
+            </div>
+            <Menu>
+                <Menu.Trigger
+                    aria-label={page.more.value}
+                    render={<Button className="max-sm:size-11" size="icon" variant="ghost" />}
+                >
+                    <HugeiconsIcon icon={MoreHorizontalIcon} strokeWidth={2} />
+                </Menu.Trigger>
+                <MenuContent align="end" className="w-48" sideOffset={8}>
+                    <Menu.Item render={<Link to="/import" />}>
                         <HugeiconsIcon icon={Upload01Icon} strokeWidth={2} />
                         {page.import}
-                    </Button>
-                    <Button aria-label={voice.button.value} onClick={() => setSpeaking(true)} variant="outline">
-                        <HugeiconsIcon icon={Mic01Icon} strokeWidth={2} />
-                        <span className="max-md:hidden">{voice.button}</span>
-                    </Button>
+                    </Menu.Item>
                     {setup ? null : (
-                        <Button onClick={() => open({ kind: transfers ? "transfer" : "entry" })}>
-                            <HugeiconsIcon icon={Add01Icon} strokeWidth={2} />
-                            {transfers ? page.newTransfer : add.entry}
-                        </Button>
+                        <Menu.Item onClick={onExport}>
+                            <HugeiconsIcon icon={Download01Icon} strokeWidth={2} />
+                            {page.export}
+                        </Menu.Item>
                     )}
-                </div>
-            </PageBar>
+                    {wide && !reviewing && !setup ? (
+                        <>
+                            <Menu.Separator />
+                            <div className="text-app-caption text-muted-foreground grid grid-cols-[1fr_auto] gap-x-2 gap-y-1 px-2 py-1.5">
+                                <span>{filters.find}</span>
+                                <kbd>/</kbd>
+                                <span>{detail.hints.move}</span>
+                                <kbd>J K</kbd>
+                                <span>{detail.hints.close}</span>
+                                <kbd>Esc</kbd>
+                            </div>
+                        </>
+                    ) : null}
+                </MenuContent>
+            </Menu>
+            <Button
+                aria-label={voice.button.value}
+                className="max-sm:size-11"
+                onClick={() => setSpeaking(true)}
+                size="icon"
+                variant="ghost"
+            >
+                <HugeiconsIcon icon={Mic01Icon} strokeWidth={2} />
+            </Button>
+            {setup || !wide || reviewing ? null : (
+                <Button onClick={() => open({ kind: transfers ? "transfer" : "entry" })}>
+                    <HugeiconsIcon icon={Add01Icon} strokeWidth={2} />
+                    {transfers ? page.newTransfer : add.entry}
+                </Button>
+            )}
+        </div>
+    );
+    return (
+        <>
+            {wide ? <PageBar title={page.title}>{actions}</PageBar> : actions}
             <VoiceSheet onClose={() => setSpeaking(false)} open={speaking} />
         </>
     );

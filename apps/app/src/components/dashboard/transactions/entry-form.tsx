@@ -8,7 +8,7 @@ import { accountLook } from "@outlayr/money/ledger-log";
 import type { EntryRateType } from "@outlayr/money/rates";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { roundMoney } from "@outlayr/money/round";
-import { useOnChange, useOnMount, useOnUnmount } from "@outlayr/shared/lifecycle";
+import { useLayoutMirror, useOnChange, useOnMount, useOnUnmount } from "@outlayr/shared/lifecycle";
 import { Button } from "panelui-web/button";
 import { Dialog } from "panelui-web/dialog";
 import { Field } from "panelui-web/field";
@@ -614,6 +614,42 @@ export function KindTabs({
     );
 }
 
+function ExtraFields({
+    children,
+    problem,
+    quiet,
+    values,
+}: {
+    children: ReactNode;
+    problem: EntryProblem | null;
+    quiet: boolean;
+    values: EntryValues;
+}) {
+    const { form } = useIntlayer("dashboard-transactions");
+    const { moreFields } = useIntlayer("dashboard-transaction-actions");
+    const [expanded, setExpanded] = useState(
+        () => values.details !== "" || values.feeText !== "" || values.recurringType !== RECURRING_TYPE.none
+    );
+    if (quiet) {
+        return children;
+    }
+    return (
+        <details
+            className="col-span-full border-t"
+            onToggle={(event) => setExpanded(event.currentTarget.open)}
+            open={expanded || problem === "fee"}
+        >
+            <summary className="text-app-label cursor-pointer py-3 font-medium">
+                {moreFields}
+                <span className="text-muted-foreground ms-2 font-normal">
+                    {form.repeat} · {form.note}
+                </span>
+            </summary>
+            <div className="grid grid-cols-1 gap-x-3 gap-y-4 pb-2 sm:grid-cols-2">{children}</div>
+        </details>
+    );
+}
+
 function EntryFields({
     accountTrigger,
     amountKey,
@@ -751,7 +787,7 @@ function EntryFields({
                             name={values.note || (category?.name ?? "")}
                             onEdit={onEditMerchant}
                         />
-                        <Field.Label className="sr-only">{form.name}</Field.Label>
+                        <Field.Label className="sr-only!">{form.name}</Field.Label>
                         <div className="min-w-0 flex-1">{name}</div>
                     </Field>
                     {kinds}
@@ -806,54 +842,56 @@ function EntryFields({
                         text={values.dateText}
                     />
                 </Slot>
-                {values.income || values.accountId === null ? null : (
-                    <Slot label={form.fee} quiet={quiet}>
-                        <div className="flex min-w-0 items-center justify-end">
-                            {quiet && feeShown ? (
-                                <span className="font-mono font-medium tabular-nums">+{feeShown}</span>
-                            ) : null}
-                            <FeeInput
-                                className={`font-mono tabular-nums ${quiet ? `${QUIET_INPUT} text-muted-foreground w-14 px-1.5!` : ""}`}
-                                currency={account?.currency ?? values.currency}
-                                invalid={problem === "fee"}
-                                onChange={(text) => onChange({ feeText: text })}
-                                onDraft={onFeeDraft}
-                                onWarn={onFeeWarn}
-                                placeholder={form.feePlaceholder.value}
-                                value={values.feeText}
-                            />
-                            {quiet && values.feeText.trim() !== "" ? (
-                                <Button
-                                    aria-label={form.removeFee.value}
-                                    className="text-muted-foreground"
-                                    onClick={() => {
-                                        onFeeDraft?.(false);
-                                        onPick({ feeText: "" });
-                                    }}
-                                    size="icon-sm"
-                                    type="button"
-                                    variant="ghost"
-                                >
-                                    <HugeiconsIcon icon={Cancel01Icon} size={15} />
-                                </Button>
-                            ) : null}
-                        </div>
+                <ExtraFields key={amountKey} problem={problem} quiet={quiet} values={values}>
+                    {values.income || values.accountId === null ? null : (
+                        <Slot label={form.fee} quiet={quiet}>
+                            <div className="flex min-w-0 items-center justify-end">
+                                {quiet && feeShown ? (
+                                    <span className="font-mono font-medium tabular-nums">+{feeShown}</span>
+                                ) : null}
+                                <FeeInput
+                                    className={`font-mono tabular-nums ${quiet ? `${QUIET_INPUT} text-muted-foreground w-14 px-1.5!` : ""}`}
+                                    currency={account?.currency ?? values.currency}
+                                    invalid={problem === "fee"}
+                                    onChange={(text) => onChange({ feeText: text })}
+                                    onDraft={onFeeDraft}
+                                    onWarn={onFeeWarn}
+                                    placeholder={form.feePlaceholder.value}
+                                    value={values.feeText}
+                                />
+                                {quiet && values.feeText.trim() !== "" ? (
+                                    <Button
+                                        aria-label={form.removeFee.value}
+                                        className="text-muted-foreground"
+                                        onClick={() => {
+                                            onFeeDraft?.(false);
+                                            onPick({ feeText: "" });
+                                        }}
+                                        size="icon-sm"
+                                        type="button"
+                                        variant="ghost"
+                                    >
+                                        <HugeiconsIcon icon={Cancel01Icon} size={15} />
+                                    </Button>
+                                ) : null}
+                            </div>
+                        </Slot>
+                    )}
+                    <Slot label={form.repeat} quiet={quiet}>
+                        <Pick
+                            onPick={(next) => {
+                                const recurringType = REPEATS.find((type) => String(type) === next);
+                                if (recurringType !== undefined) {
+                                    onPick({ recurringType });
+                                }
+                            }}
+                            options={REPEATS.map((type) => ({ label: repeatNames[type], value: String(type) }))}
+                            quiet={quiet}
+                            value={String(values.recurringType)}
+                        />
                     </Slot>
-                )}
-                <Slot label={form.repeat} quiet={quiet}>
-                    <Pick
-                        onPick={(next) => {
-                            const recurringType = REPEATS.find((type) => String(type) === next);
-                            if (recurringType !== undefined) {
-                                onPick({ recurringType });
-                            }
-                        }}
-                        options={REPEATS.map((type) => ({ label: repeatNames[type], value: String(type) }))}
-                        quiet={quiet}
-                        value={String(values.recurringType)}
-                    />
-                </Slot>
-                <NoteSlot onChange={(details) => onChange({ details })} quiet={quiet} text={values.details} />
+                    <NoteSlot onChange={(details) => onChange({ details })} quiet={quiet} text={values.details} />
+                </ExtraFields>
             </div>
         </>
     );
@@ -997,7 +1035,7 @@ export function EntryDialog({
             return;
         }
         if (another) {
-            change({ amountText: "", details: "", feeText: "", note: "" });
+            change({ amountText: "", details: "", feeText: "", note: "", recurringType: RECURRING_TYPE.none });
             setScan(null);
             setRound((count) => count + 1);
         } else {
@@ -1046,7 +1084,7 @@ export function EntryDialog({
                         problem={problem}
                         values={filled}
                     />
-                    <section className="mt-5 flex flex-col gap-2">
+                    <section className="mt-2 flex flex-col gap-2">
                         <FilesLabel />
                         {scan ? (
                             <DraftReceipt
@@ -1081,15 +1119,21 @@ export function EntryDialog({
     );
 }
 
-/** The drawer's editor. There is no Save: a choice saves at once, typing on blur, and whatever is left on close. */
+export interface ReviewEditor {
+    prepare: () => { draft?: ReturnType<typeof draftOf> } | null;
+}
+
+/** The inspector autosaves. The review desk holds the draft until the user reviews it. */
 export function EntryEditor({
     accountTrigger,
     autoAmountFocus = true,
     categoryTrigger,
     children,
     doc,
+    handleRef,
     imageUrl,
     onDelete,
+    onDirtyChange,
     onEditMerchant,
     onLogAgain,
     total,
@@ -1099,11 +1143,13 @@ export function EntryEditor({
     categoryTrigger?: RefObject<HTMLButtonElement | null>;
     children?: ReactNode;
     doc: Doc;
+    handleRef?: RefObject<ReviewEditor | null>;
     imageUrl?: string;
-    onDelete: () => void;
+    onDelete?: () => void;
+    onDirtyChange?: (dirty: boolean) => void;
     onEditMerchant?: () => void;
-    onLogAgain: () => void;
-    total: ReactNode;
+    onLogAgain?: () => void;
+    total?: ReactNode;
 }) {
     const { ledger } = useDashboard();
     const db = useLedgerDb();
@@ -1122,33 +1168,33 @@ export function EntryEditor({
     const saved = useRef(JSON.stringify(draftOf(ledger, base.start, base, "", numberLocale)));
     // A sync can move the draft key while nothing was typed, so closing checks the typed values before writing.
     const typed = useRef(JSON.stringify(base.start));
-    const save = (next: EntryValues, closing = false) => {
+    const prepare = (next: EntryValues, closing = false) => {
         if (amountDraft.held.current) {
             if (!closing) {
                 setProblem("amount");
             }
-            return;
+            return null;
         }
         if (rateDraft.held.current) {
             if (!closing) {
                 setProblem("rate");
             }
-            return;
+            return null;
         }
         if (feeDraft.held.current) {
             if (!closing) {
                 setProblem("fee");
             }
-            return;
+            return null;
         }
         const nextText = JSON.stringify(next);
         if (closing && nextText === typed.current) {
-            return;
+            return null;
         }
         const current = committer.current();
         const live = current.books.transactions.find((row) => row.localId === doc.localId);
         if (!live || live.deletedAt !== null) {
-            return;
+            return null;
         }
         const at = Date.now();
         const draft = draftOf(current, next, base, "", numberLocale);
@@ -1179,15 +1225,26 @@ export function EntryEditor({
             committer.notify({ failed: true, text: messages[found].value });
         }
         if (found !== null) {
+            return null;
+        }
+        const feeNote = form.feeNote({ merchant: merchantOf(current, next) }).value;
+        return { at, current, draft: { ...draft, feeNote }, key, live, nextText };
+    };
+    const save = (next: EntryValues, closing = false) => {
+        if (handleRef) {
             return;
         }
+        const prepared = prepare(next, closing);
+        if (!prepared) {
+            return;
+        }
+        const { at, current, draft, key, live, nextText } = prepared;
         typed.current = nextText;
         if (key === saved.current) {
             return;
         }
         saved.current = key;
-        const feeNote = form.feeNote({ merchant: merchantOf(ledger, next) }).value;
-        const rows = editedEntry(current, live, { ...draft, feeNote }, at);
+        const rows = editedEntry(current, live, draft, at);
         void committer.commit(rows, { failed: form.saveFailed.value }).then((kept) => {
             // Cleared, not restored: the save before this one may have failed too. A repeat send changes nothing.
             if (!kept && saved.current === key) {
@@ -1196,6 +1253,33 @@ export function EntryEditor({
             }
         });
     };
+    const dirty =
+        Boolean(handleRef) &&
+        (amountDraft.pending ||
+            feeDraft.pending ||
+            rateDraft.pending ||
+            JSON.stringify(values) !== JSON.stringify(base.start));
+    useLayoutMirror([handleRef, prepare, dirty], ([handle, read, changed]) => {
+        if (!handle) {
+            return undefined;
+        }
+        handle.current = {
+            prepare: () => {
+                if (!changed && !dateInvalid.current && !timeInvalid.current) {
+                    return {};
+                }
+                const prepared = read(latest.current);
+                return prepared ? { draft: prepared.draft } : null;
+            },
+        };
+        return () => {
+            handle.current = null;
+        };
+    });
+    useOnChange([dirty], ([changed]) => {
+        onDirtyChange?.(changed);
+        return undefined;
+    });
     // Esc and J K unmount this with no blur to save on.
     useOnUnmount(() => save(latest.current, true));
     return (
@@ -1240,19 +1324,21 @@ export function EntryEditor({
                 />
             </div>
             {children}
-            <div className="flex flex-wrap items-center gap-2 py-4">
-                <Button onClick={onLogAgain} size="sm" variant="outline">
-                    <HugeiconsIcon icon={Copy01Icon} size={14} />
-                    {form.logAgain}
-                </Button>
-                <Button onClick={onDelete} size="sm" variant="outline">
-                    <HugeiconsIcon icon={Delete02Icon} size={14} />
-                    {bulk.delete}
-                </Button>
-                <span className="text-muted-foreground text-app-label ml-auto">
-                    {form.total} <span className="text-foreground font-mono tabular-nums">{total}</span>
-                </span>
-            </div>
+            {handleRef ? null : (
+                <div className="flex flex-wrap items-center gap-2 py-4">
+                    <Button onClick={onLogAgain} size="sm" variant="outline">
+                        <HugeiconsIcon icon={Copy01Icon} size={14} />
+                        {form.logAgain}
+                    </Button>
+                    <Button onClick={onDelete} size="sm" variant="outline">
+                        <HugeiconsIcon icon={Delete02Icon} size={14} />
+                        {bulk.delete}
+                    </Button>
+                    <span className="text-muted-foreground text-app-label ml-auto">
+                        {form.total} <span className="text-foreground font-mono tabular-nums">{total}</span>
+                    </span>
+                </div>
+            )}
         </>
     );
 }

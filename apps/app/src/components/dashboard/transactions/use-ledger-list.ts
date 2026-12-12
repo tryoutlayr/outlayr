@@ -1,6 +1,7 @@
 import { useIntlayer, useLocale } from "react-intlayer";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
+import { reviewIdsOf } from "@/components/dashboard/shell/review-count";
 import { UNCATEGORIZED_ID } from "@/lib/dashboard-series-ledger";
 import { useTagBooks } from "@/lib/ledger-db";
 import type { Tag } from "@/lib/ledger-db";
@@ -9,11 +10,14 @@ import { liveTags } from "@/lib/rule-writes";
 import { catalogOf } from "../home/catalog";
 import { titled } from "../home/format";
 import type { FoldedRow, TableRow } from "../home/rows";
+import { importStore, useImportHistory } from "../import/store";
 import { narrowed, querySort, queryRows, rangeOf, sortedRows, taggedIds } from "./model";
 import type { Range, Sort, Span } from "./options";
+import type { SavedView } from "./saved-views";
 
 export interface ListParams {
     accounts: readonly string[];
+    batch?: string;
     categories: readonly string[];
     custom: Partial<Range>;
     max: number | null;
@@ -27,7 +31,9 @@ export interface ListParams {
 
 const NO_TAGS: readonly Tag[] = [];
 
-export function useLedgerList() {
+export function useLedgerList(userId: string | undefined, batchId: string | undefined, views: readonly SavedView[]) {
+    const needsHistory = batchId !== undefined || views.some((each) => each.params.batch !== undefined);
+    const history = useImportHistory(needsHistory && userId ? importStore(userId) : null);
     const { filters, ledger } = useDashboard();
     const { uncategorized } = useIntlayer("dashboard-home");
     const { transferName } = useIntlayer("dashboard-ledger");
@@ -44,11 +50,7 @@ export function useLedgerList() {
         }
     }
     const tagsOf = (id: string) => linked.get(id) ?? NO_TAGS;
-    const review = new Set(
-        ledger.books.transactions
-            .filter((row) => row.unreviewed === true && row.deletedAt === null)
-            .map((row) => row.localId)
-    );
+    const review = reviewIdsOf(ledger);
     const books = new Map(ledger.books.categories.map((row) => [row.localId, row]));
     const account = (id: string | null) => (id === null ? "" : (ledger.accounts.get(id)?.name ?? ""));
     const category = (id: string | null) => {
@@ -81,7 +83,6 @@ export function useLedgerList() {
     const liveTagIds = new Set(tags.map((tag) => tag.localId));
     const refine = (params: ListParams, found: readonly FoldedRow[], sort: Sort) => {
         const kept = narrowed(found, {
-            merchantOf: names.merchant,
             merchants: params.merchants,
             tagged: taggedIds(
                 tagBooks.links,
@@ -98,7 +99,12 @@ export function useLedgerList() {
             locale
         );
     };
+    const batchOf = (id: string) => history.find((record) => record.id === id && record.undoneAt === null);
     const rows = (params: ListParams) => {
+        const batch = params.batch === undefined ? null : batchOf(params.batch);
+        if (batch === undefined) {
+            return [];
+        }
         const range = rangeOf(
             { custom: params.custom, key: filters.period.key, span: params.span },
             ledger.firstDayOfMonth
@@ -107,6 +113,7 @@ export function useLedgerList() {
             ledger,
             {
                 accounts: params.accounts,
+                importedIds: batch ? new Set([...batch.entryIds, ...batch.transferIds]) : undefined,
                 categories: params.categories,
                 max: params.max,
                 min: params.min,
@@ -139,7 +146,7 @@ export function useLedgerList() {
             "oldest"
         );
     const transferNote = (id: string) => transferNotes.get(id) ?? "";
-    return { catalog, names, review, rows, tags, tagsOf, text, transferNote, upcoming };
+    return { batchOf, catalog, names, review, rows, tags, tagsOf, text, transferNote, upcoming };
 }
 
 export type LedgerList = ReturnType<typeof useLedgerList>;

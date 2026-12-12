@@ -1,15 +1,20 @@
-import { useMatch } from "@tanstack/react-router";
+import { useContext } from "react";
 
-import { ledgerCollections, useLanded, useRows } from "@/lib/ledger-db";
+import type { Ledger } from "@/lib/dashboard-series-ledger";
+
+import { DashboardContext } from "./dashboard";
+
+export function reviewIdsOf(ledger: Ledger) {
+    const ids = new Set<string>();
+    for (const row of ledger.books.transactions) {
+        if (row.unreviewed && row.deletedAt === null && row.date <= ledger.now && !row.feeForId && !row.transferId) {
+            ids.add(row.localId);
+        }
+    }
+    return ids;
+}
 
 export function useReviewCount() {
-    const transactions = useRows(ledgerCollections.transactions);
-    const landed = useLanded();
-    const seededWhole = useMatch({
-        from: "/_account/_app",
-        select: ({ loaderData }) => (loaderData === undefined ? undefined : loaderData.opening === null),
-        shouldThrow: false,
-    });
-    const count = transactions.filter((row) => row.unreviewed === true && row.deletedAt === null).length;
-    return seededWhole === true || (seededWhole === false && landed) ? count : null;
+    const ledger = useContext(DashboardContext)?.ledger;
+    return ledger?.opening === null ? reviewIdsOf(ledger).size : null;
 }

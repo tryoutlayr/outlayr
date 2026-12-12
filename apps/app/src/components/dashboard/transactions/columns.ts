@@ -22,7 +22,10 @@ export const Layout = Schema.Struct({
 });
 export type Layout = typeof Layout.Type;
 
-export const DEFAULT_LAYOUT: Layout = { density: "comfortable", hidden: ["notes", "paidVia"] };
+export const DEFAULT_LAYOUT: Layout = {
+    density: "comfortable",
+    hidden: ["tags", "loggedBy", "notes", "paidVia"],
+};
 
 const KEY = "outlayr:transactions-layout";
 const decode = Schema.decodeUnknownOption(Schema.fromJsonString(Layout));

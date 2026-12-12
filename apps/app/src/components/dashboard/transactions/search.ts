@@ -8,9 +8,11 @@ import { SORTS, SPANS, TABS } from "./options";
 import type { Range, Sort, Span, Tab } from "./options";
 
 const Search = Schema.Struct({
+    batch: Schema.optional(Param),
     by: Schema.optional(Param),
     entry: Schema.optional(Param),
     from: Schema.optional(Param),
+    group: Schema.optional(Param),
     max: Schema.optional(Param),
     min: Schema.optional(Param),
     merchant: Schema.optional(Param),
@@ -40,7 +42,11 @@ const amountOf = (value: string | undefined) => {
     return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
 };
 
-export interface PageQuery extends Omit<LedgerQuery, "accounts" | "categories" | "range" | "sort" | "type"> {
+export interface PageQuery extends Omit<
+    LedgerQuery,
+    "importedIds" | "accounts" | "categories" | "range" | "sort" | "type"
+> {
+    batch?: string;
     custom: Partial<Range>;
     loggedBy: readonly string[];
     merchants: readonly string[];
@@ -73,6 +79,7 @@ export function pageQueryOf(search: PageSearch): PageQuery {
     const from = dayOf(search.from);
     const to = dayOf(search.to);
     return {
+        batch: search.batch,
         custom: { ...(from !== undefined && { from }), ...(to !== undefined && { to }) },
         loggedBy: listOf(search.by),
         max: amountOf(search.max),

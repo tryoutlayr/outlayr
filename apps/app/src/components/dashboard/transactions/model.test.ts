@@ -5,7 +5,19 @@ import type { LedgerBooks } from "@/lib/ledger-books";
 import { prepareLedger } from "../../../lib/dashboard-series-ledger";
 import type { LedgerRow } from "../../../lib/dashboard-series-ledger";
 import type { FoldedRow } from "../home/rows";
-import { csvOf, dayRunsOf, exportLines, linesOf, queryRows, rangeOf, tally, transferMoves } from "./model";
+import { reviewIdsOf } from "../shell/review-count";
+import {
+    csvOf,
+    dayRunsOf,
+    exportLines,
+    inTab,
+    linesOf,
+    narrowed,
+    queryRows,
+    rangeOf,
+    tally,
+    transferMoves,
+} from "./model";
 import type { LedgerQuery } from "./model";
 
 const NOW = Date.parse("2026-11-08T15:00:00Z");
@@ -118,6 +130,38 @@ const query = (patch: Partial<LedgerQuery> = {}): LedgerQuery => ({
 const textOf = (row: FoldedRow) => ("fromId" in row ? `${row.fromId} ${row.toId}` : row.note);
 const ids = (patch: Partial<LedgerQuery>) => queryRows(ledger, query(patch), textOf).map((row) => row.id);
 
+it("matches merchant choices together without picking up an unnamed expense with that category", () => {
+    const rows = queryRows(ledger, query({ range: null }), textOf);
+    const breakfast = rows.find((row) => row.id === "breakfast");
+    if (!breakfast || !("income" in breakfast)) {
+        throw new Error("missing breakfast");
+    }
+    const matches = narrowed(
+        [...rows, { ...breakfast, id: "no-name", note: "" }, { ...breakfast, id: "named", note: "  Food  " }],
+        { merchants: ["food", "AMAZON"], tagged: null }
+    );
+    expect(matches.map((row) => row.id)).toStrictEqual(["amazon", "named"]);
+});
+
+it("keeps the all-dates review count reachable when a future entry and attached fees carry flags", () => {
+    const flagged = prepareLedger(
+        {
+            ...ledger.books,
+            transactions: ledger.books.transactions.map((row) => ({
+                ...row,
+                date: row.localId === "pay" ? NOW + 1 : row.date,
+                deletedAt: row.localId === "breakfast" ? NOW : null,
+                unreviewed: true,
+            })),
+        },
+        NOW
+    );
+    const flaggedIds = reviewIdsOf(flagged);
+    const posted = queryRows(flagged, query({ range: null }), () => "");
+    expect(flaggedIds).toStrictEqual(new Set(["late dinner", "amazon", "october"]));
+    expect(posted.filter((row) => inTab("review", row, flaggedIds))).toHaveLength(flaggedIds.size);
+});
+
 describe("linesOf", () => {
     it("groups by the day in the ledger's time zone, not UTC", () => {
         const lines = linesOf(ledger, queryRows(ledger, query(), textOf), true);
@@ -205,6 +249,14 @@ describe("tally", () => {
 });
 
 describe("queryRows", () => {
+    it("keeps fees with imported purchases and transfers without exporting unrelated activity on those accounts", () => {
+        const importedIds = new Set(["amazon", "move"]);
+        const rows = queryRows(ledger, query({ importedIds }), textOf);
+        expect(rows.map((row) => row.id)).toStrictEqual(["amazon", "move"]);
+        expect(tally(ledger, rows)).toStrictEqual({ count: 2, in: 0, out: 128 });
+        expect(ids({ importedIds: new Set() })).toStrictEqual([]);
+    });
+
     it("lists transfers with their fees folded in", () => {
         const [move] = queryRows(ledger, query({ type: "transfers" }), textOf);
         expect(move?.id).toBe("move");

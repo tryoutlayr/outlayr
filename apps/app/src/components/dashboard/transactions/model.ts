@@ -57,6 +57,7 @@ export function listCovered(ledger: Pick<Ledger, "now" | "offsetAt" | "opening" 
 }
 
 export interface LedgerQuery {
+    importedIds?: ReadonlySet<string>;
     accounts: readonly string[];
     categories: readonly string[];
     max: number | null;
@@ -97,6 +98,9 @@ export function queryRows(
     );
     const transferIds = new Set(ledger.transfers.map((row) => row.id));
     const typed = listed.filter((row) => {
+        if (query.importedIds && !query.importedIds.has(row.id)) {
+            return false;
+        }
         switch (query.type) {
             case "expenses": {
                 return "income" in row && !row.income;
@@ -342,7 +346,6 @@ export function transferMoves(
 }
 
 export interface Narrowing {
-    merchantOf: (row: FoldedRow) => string;
     merchants: readonly string[];
     tagged: ReadonlySet<string> | null;
 }
@@ -370,12 +373,13 @@ export function inTab(tab: Tab, row: FoldedRow, review: ReadonlySet<string>) {
     }
 }
 
-export function narrowed(rows: readonly FoldedRow[], { merchantOf, merchants, tagged }: Narrowing) {
+export function narrowed(rows: readonly FoldedRow[], { merchants, tagged }: Narrowing) {
     const names = new Set(merchants.map((name) => name.toLocaleLowerCase()));
     return rows.filter(
         (row) =>
             (tagged === null || tagged.has(row.id)) &&
-            (names.size === 0 || names.has(merchantOf(row).toLocaleLowerCase()))
+            (names.size === 0 ||
+                ("income" in row && row.feeFor === null && names.has(row.note.trim().toLocaleLowerCase())))
     );
 }
 

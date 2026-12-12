@@ -4,8 +4,10 @@ import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
 import Copy01Icon from "@hugeicons/core-free-icons/Copy01Icon";
 import Delete02Icon from "@hugeicons/core-free-icons/Delete02Icon";
 import Link01Icon from "@hugeicons/core-free-icons/Link01Icon";
+import MagicWand01Icon from "@hugeicons/core-free-icons/MagicWand01Icon";
 import MoreVerticalIcon from "@hugeicons/core-free-icons/MoreVerticalIcon";
 import Store01Icon from "@hugeicons/core-free-icons/Store01Icon";
+import TickDouble02Icon from "@hugeicons/core-free-icons/TickDouble02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { accountLook } from "@outlayr/money/ledger-log";
 import { useEventListener, useOnMount, useTimers } from "@outlayr/shared/lifecycle";
@@ -37,9 +39,12 @@ import { useWide } from "../insights/use-wide";
 import { PanelAside } from "../panel-aside";
 import { EntryEditor, useRepeatNames } from "./entry-form";
 import { EntryRecord } from "./entry-record";
-import { installmentTags, transferMoves } from "./model";
+import { installmentTags, tally, transferMoves } from "./model";
+import { useRowWrites } from "./row-actions";
+import { RuleDialog } from "./rule-dialog";
 import { IME_KEY_CODE } from "./tag-picker";
 import { TransferEditor } from "./transfer-editor";
+import { TransferImpact } from "./transfer-impact";
 import { useWeekday } from "./use-day-title";
 
 const ISO_CURRENCY = /^[A-Z]{3,4}$/u;
@@ -180,13 +185,21 @@ function Chrome({
 }
 
 interface MoreMenuProps {
-    id: string;
+    row: FoldedRow;
+    onClose: () => void;
     onDelete: () => void;
     onEditMerchant?: () => void;
     onLogAgain?: () => void;
 }
 
-function MoreMenu({ id, onDelete, onEditMerchant, onLogAgain }: MoreMenuProps) {
+function MoreMenu({ row, onClose, onDelete, onEditMerchant, onLogAgain }: MoreMenuProps) {
+    const { id } = row;
+    const { ledger } = useDashboard();
+    const { review } = useIntlayer("dashboard-ledger");
+    const { reviewed } = useRowWrites();
+    const [ruling, setRuling] = useState(false);
+    const needsReview =
+        "income" in row && row.feeFor === null && row.at <= ledger.now && catalogOf(ledger).transaction(id)?.unreviewed;
     const { bulk, detail, form } = useIntlayer("dashboard-transactions");
     const merchant = useIntlayer("dashboard-merchant");
     const { toast } = useAccountFlows();
@@ -195,34 +208,49 @@ function MoreMenu({ id, onDelete, onEditMerchant, onLogAgain }: MoreMenuProps) {
         toast({ text: detail.copied.value });
     };
     return (
-        <Menu>
-            <Menu.Trigger aria-label={detail.more.value} render={<Button size="icon-sm" variant="ghost" />}>
-                <HugeiconsIcon icon={MoreVerticalIcon} size={18} />
-            </Menu.Trigger>
-            <MenuContent sideOffset={6}>
-                <Menu.Item onClick={copyLink}>
-                    <HugeiconsIcon icon={Link01Icon} size={15} />
-                    {detail.copyLink}
-                </Menu.Item>
-                {onLogAgain ? (
-                    <Menu.Item onClick={onLogAgain}>
-                        <HugeiconsIcon icon={Copy01Icon} size={15} />
-                        {form.logAgain}
+        <>
+            <Menu>
+                <Menu.Trigger aria-label={detail.more.value} render={<Button size="icon-sm" variant="ghost" />}>
+                    <HugeiconsIcon icon={MoreVerticalIcon} size={18} />
+                </Menu.Trigger>
+                <MenuContent sideOffset={6}>
+                    {needsReview ? (
+                        <Menu.Item onClick={() => reviewed([id])}>
+                            <HugeiconsIcon icon={TickDouble02Icon} size={15} />
+                            {review.mark}
+                        </Menu.Item>
+                    ) : null}
+                    <Menu.Item onClick={copyLink}>
+                        <HugeiconsIcon icon={Link01Icon} size={15} />
+                        {detail.copyLink}
                     </Menu.Item>
-                ) : null}
-                {onEditMerchant ? (
-                    <Menu.Item onClick={onEditMerchant}>
-                        <HugeiconsIcon icon={Store01Icon} size={15} />
-                        {merchant.edit}
+                    {onLogAgain ? (
+                        <Menu.Item onClick={onLogAgain}>
+                            <HugeiconsIcon icon={Copy01Icon} size={15} />
+                            {form.logAgain}
+                        </Menu.Item>
+                    ) : null}
+                    {onLogAgain ? (
+                        <Menu.Item onClick={() => setRuling(true)}>
+                            <HugeiconsIcon icon={MagicWand01Icon} size={15} />
+                            {bulk.createRule}
+                        </Menu.Item>
+                    ) : null}
+                    {onEditMerchant ? (
+                        <Menu.Item onClick={onEditMerchant}>
+                            <HugeiconsIcon icon={Store01Icon} size={15} />
+                            {merchant.edit}
+                        </Menu.Item>
+                    ) : null}
+                    <Menu.Separator />
+                    <Menu.Item onClick={onDelete} variant="destructive">
+                        <HugeiconsIcon icon={Delete02Icon} size={15} />
+                        {bulk.delete}
                     </Menu.Item>
-                ) : null}
-                <Menu.Separator />
-                <Menu.Item onClick={onDelete} variant="destructive">
-                    <HugeiconsIcon icon={Delete02Icon} size={15} />
-                    {bulk.delete}
-                </Menu.Item>
-            </MenuContent>
-        </Menu>
+                </MenuContent>
+            </Menu>
+            {ruling ? <RuleDialog onCreated={onClose} onOpenChange={setRuling} open picked={[row]} /> : null}
+        </>
     );
 }
 
@@ -289,7 +317,7 @@ export function EntrySheet({
         }
         const remove = () => setDoomed(row);
         if ("fromId" in row) {
-            return <MoreMenu id={row.id} onDelete={remove} />;
+            return <MoreMenu row={row} onClose={onClose} onDelete={remove} />;
         }
         const doc = editableDoc(ledger.books, row.id);
         const logAgain = doc
@@ -299,7 +327,15 @@ export function EntrySheet({
               }
             : undefined;
         const editMerchant = row.feeFor === null && onEditMerchant ? () => onEditMerchant(row.id) : undefined;
-        return <MoreMenu id={row.id} onDelete={remove} onEditMerchant={editMerchant} onLogAgain={logAgain} />;
+        return (
+            <MoreMenu
+                row={row}
+                onClose={onClose}
+                onDelete={remove}
+                onEditMerchant={editMerchant}
+                onLogAgain={logAgain}
+            />
+        );
     })();
     const body = shown ? (
         <EntryBody
@@ -773,7 +809,7 @@ function EntryBody({
                 body={<TransferBody onDelete={remove} row={row} />}
                 categoryHint={false}
                 frame={frame}
-                more={<MoreMenu id={row.id} onDelete={remove} />}
+                more={<MoreMenu row={row} onClose={onClose} onDelete={remove} />}
                 onStep={onStep}
                 step={step}
             />
@@ -791,7 +827,9 @@ function EntryBody({
           }
         : undefined;
     const editMerchant = row.feeFor === null && onEditMerchant ? () => onEditMerchant(row.id) : undefined;
-    const more = <MoreMenu id={row.id} onDelete={remove} onEditMerchant={editMerchant} onLogAgain={logAgain} />;
+    const more = (
+        <MoreMenu row={row} onClose={onClose} onDelete={remove} onEditMerchant={editMerchant} onLogAgain={logAgain} />
+    );
     // Wide screens open straight into the editor, so only an explicit Edit should grab the keyboard.
     const asked = start === "edit" || (start === undefined && !wide);
     if (doc && (wide || editing)) {
@@ -889,6 +927,7 @@ function TransferBody({ onDelete, row }: { onDelete: () => void; row: Extract<Fo
                         <span className="font-mono tabular-nums">{money(-fee.amount, ledger.currency, "always")}</span>
                     </Line>
                 ))}
+                <TransferImpact currency={ledger.currency} fee={tally(ledger, [row]).out} />
             </div>
         </TransferEditor>
     );

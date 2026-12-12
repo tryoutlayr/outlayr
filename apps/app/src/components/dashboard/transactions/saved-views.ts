@@ -9,9 +9,11 @@ import type { SearchPatch } from "./search";
 
 export const VIEW_PARAMS = [
     "accounts",
+    "batch",
     "by",
     "category",
     "from",
+    "group",
     "max",
     "merchant",
     "min",

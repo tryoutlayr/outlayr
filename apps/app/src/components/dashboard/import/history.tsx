@@ -148,28 +148,11 @@ export function StatusText({ undone }: { undone: boolean }) {
     );
 }
 
-/** The ledger's own copy of what an import added, for "See entries" to open the right days and accounts. */
 export function useSeeEntries() {
-    const { ledger } = useDashboard();
     const navigate = useNavigate();
-    return (record: Pick<ImportRecord, "accountIds" | "entryIds" | "transferIds">, uncategorized = false) => {
-        const entryIds = new Set(record.entryIds);
-        const transferIds = new Set(record.transferIds);
-        const dates = [
-            ...ledger.books.transactions.filter((row) => entryIds.has(row.localId)).map((row) => row.date),
-            ...ledger.books.transfers.filter((row) => transferIds.has(row.localId)).map((row) => row.date),
-        ];
-        const first = dates.reduce((low, date) => Math.min(low, date), Number.POSITIVE_INFINITY);
-        const last = dates.reduce((high, date) => Math.max(high, date), Number.NEGATIVE_INFINITY);
+    return (record: Pick<ImportRecord, "id">, uncategorized = false) => {
         void navigate({
-            search: {
-                ...(dates.length > 0 && {
-                    from: isoDay(first, ledger.offsetAt(first)),
-                    to: isoDay(last, ledger.offsetAt(last)),
-                }),
-                ...(record.accountIds.length > 0 && { accounts: record.accountIds.join(",") }),
-                ...(uncategorized && { category: "uncategorized" }),
-            },
+            search: { batch: record.id, span: "all", type: uncategorized ? "uncategorized" : undefined },
             to: "/transactions",
         });
     };

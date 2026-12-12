@@ -1,7 +1,10 @@
 import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
+import ArrowLeft01Icon from "@hugeicons/core-free-icons/ArrowLeft01Icon";
+import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
 import Calendar03Icon from "@hugeicons/core-free-icons/Calendar03Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useWhen } from "@outlayr/shared/lifecycle";
+import { Button } from "panelui-web/button";
 import { Chip } from "panelui-web/chip";
 import { Menu } from "panelui-web/menu";
 import { Sheet } from "panelui-web/sheet";
@@ -16,7 +19,7 @@ import { LazyPeriodPicker, warmPeriodPicker } from "@/components/dashboard/shell
 import { CHIP } from "@/components/dashboard/shell/top-bar";
 import { MenuContent } from "@/components/ui/menu-content";
 import { SheetContent } from "@/components/ui/sheet-content";
-import { customKeyOf, isCustomKey, periodOf, presetKeyOf } from "@/lib/dashboard-series-period";
+import { customKeyOf, isCustomKey, periodOf, presetKeyOf, shiftPeriodKey } from "@/lib/dashboard-series-period";
 import type { RangeChoice } from "@/lib/dashboard-series-period";
 
 import { usePeriodTitle, useRangeTitle } from "../home/format";
@@ -98,6 +101,7 @@ export function PeriodChip({ search, setSearch }: PeriodChipProps) {
     const dashboard = useDashboard();
     const { filters, ledger } = dashboard;
     const { choice, label, range } = usePeriodChoice(search);
+    const { next, previous } = useIntlayer("dashboard-insights-bar");
     const { filters: copy } = useIntlayer("dashboard");
     const wide = useWide();
     const [open, setOpen] = useState(false);
@@ -140,7 +144,7 @@ export function PeriodChip({ search, setSearch }: PeriodChipProps) {
             </Sheet>
         );
     }
-    return (
+    const picker = (
         <Menu onOpenChange={setOpen} open={open}>
             <Menu.Trigger onFocus={warmPeriodPicker} onPointerEnter={warmPeriodPicker} render={trigger}>
                 {face}
@@ -151,5 +155,30 @@ export function PeriodChip({ search, setSearch }: PeriodChipProps) {
                 </DashboardContext>
             </MenuContent>
         </Menu>
+    );
+    if (!range || (choice !== null && choice !== "quarter" && choice !== "year")) {
+        return picker;
+    }
+    const step = { month: 1, quarter: 3, year: 12 }[choice ?? "month"];
+    const move = (months: number) => {
+        const period = shiftPeriodKey(filters.period.key, months);
+        setSearch({ period: period >= filters.currentKey ? null : period });
+    };
+    return (
+        <div className="flex items-center gap-1">
+            <Button aria-label={previous.value} onClick={() => move(-step)} size="icon-sm" variant="ghost">
+                <HugeiconsIcon icon={ArrowLeft01Icon} size={16} />
+            </Button>
+            {picker}
+            <Button
+                aria-label={next.value}
+                disabled={range.to >= ledger.today}
+                onClick={() => move(step)}
+                size="icon-sm"
+                variant="ghost"
+            >
+                <HugeiconsIcon icon={ArrowRight01Icon} size={16} />
+            </Button>
+        </div>
     );
 }

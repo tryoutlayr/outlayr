@@ -1,3 +1,4 @@
+import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
 import Copy01Icon from "@hugeicons/core-free-icons/Copy01Icon";
 import Delete02Icon from "@hugeicons/core-free-icons/Delete02Icon";
 import MoreHorizontalIcon from "@hugeicons/core-free-icons/MoreHorizontalIcon";
@@ -6,7 +7,6 @@ import SquareArrowUpRightIcon from "@hugeicons/core-free-icons/SquareArrowUpRigh
 import Store01Icon from "@hugeicons/core-free-icons/Store01Icon";
 import TickDouble02Icon from "@hugeicons/core-free-icons/TickDouble02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Badge } from "panelui-web/badge";
 import { Button } from "panelui-web/button";
 import { Input } from "panelui-web/input";
 import { Menu } from "panelui-web/menu";
@@ -20,6 +20,8 @@ import { MenuContent } from "@/components/ui/menu-content";
 import { nextRow } from "@/lib/account-writes";
 import { entryEdit, toCategory } from "@/lib/bulk-writes";
 import type { LedgerRow } from "@/lib/dashboard-series-ledger";
+import { reviewedEntry } from "@/lib/entry-writes";
+import type { EntryDraft } from "@/lib/entry-writes";
 import { recordBooks } from "@/lib/ledger-db";
 
 import type { FoldedRow } from "../home/rows";
@@ -28,27 +30,32 @@ import { entryNotices } from "./use-delete";
 import { useHandler } from "./use-handler";
 
 export function useRowWrites() {
-    const { ledger } = useDashboard();
     const committer = useLedgerCommitter(entryNotices);
     const db = useLedgerDb();
     const { form } = useIntlayer("dashboard-transactions");
     const { review, row: words } = useIntlayer("dashboard-ledger");
-    const docs = new Map(ledger.books.transactions.map((doc) => [doc.localId, doc]));
-    const reviewed = useHandler((ids: readonly string[]) => {
+    const reviewed = useHandler((ids: readonly string[], onUndone?: () => void, draft?: EntryDraft) => {
+        const current = committer.current();
+        const selected = new Set(ids);
         const at = Date.now();
-        const rows = ids.flatMap((id) => {
-            const doc = docs.get(id);
-            return doc ? [nextRow("transactions", doc, { unreviewed: false }, at)] : [];
-        });
-        if (rows.length > 0) {
-            void committer.commit(rows, {
-                failed: form.saveFailed.value,
-                saved: review.marked({ count: String(rows.length) }).value,
-            });
+        const entries = current.books.transactions.filter(
+            (doc) => selected.has(doc.localId) && doc.deletedAt === null && doc.unreviewed
+        );
+        if (entries.length === 0 || (draft && ids.length !== 1)) {
+            return false;
         }
+        const rows = entries.flatMap((doc) => reviewedEntry(current, doc, at, draft));
+        committer.commitWithUndo(rows, {
+            failed: form.saveFailed.value,
+            onUndone,
+            text: review.marked({ count: String(entries.length) }).value,
+        });
+        return true;
     });
     const duplicate = useHandler((id: string) => {
-        const doc = docs.get(id);
+        const doc = committer
+            .current()
+            .books.transactions.find((each) => each.localId === id && each.deletedAt === null);
         if (doc) {
             const copy = nextRow("transactions", doc, { unreviewed: false }, Date.now());
             void committer.commit([{ ...copy, localId: crypto.randomUUID(), restoredAt: null }], {
@@ -151,7 +158,6 @@ interface CategoryPickerProps {
     color?: string;
     label: string;
     row: LedgerRow;
-    /** Shows the pick-category hint instead of the badge a category draws. */
     uncategorized: boolean;
     writes: RowWrites;
 }
@@ -164,15 +170,21 @@ export function CategoryPicker({ color, label, row, uncategorized, writes }: Cat
     const query = needle.trim().toLocaleLowerCase();
     return (
         <Menu onOpenChange={(open) => (open ? null : setNeedle(""))}>
-            <Menu.Trigger className="rounded-app-sm focus-visible:ring-ring/30 relative z-1 flex max-w-full min-w-0 outline-none focus-visible:ring-3">
+            <Menu.Trigger className="rounded-app-sm focus-visible:ring-ring/30 text-app-label relative z-1 flex min-h-8 max-w-full min-w-0 items-center gap-1.5 outline-none focus-visible:ring-3">
                 {uncategorized ? (
                     <span className="text-app-tint font-medium">{pickCategory}</span>
                 ) : (
-                    <Badge className="max-w-full" variant="outline">
+                    <>
                         <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-current" style={{ color }} />
                         <span className="truncate">{label}</span>
-                    </Badge>
+                    </>
                 )}
+                <HugeiconsIcon
+                    icon={ArrowDown01Icon}
+                    size={13}
+                    aria-hidden
+                    className="text-muted-foreground shrink-0"
+                />
             </Menu.Trigger>
             <MenuContent align="start" className="w-64" sideOffset={4}>
                 <Input.Group className="mb-1.5">

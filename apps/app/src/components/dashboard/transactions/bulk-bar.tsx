@@ -10,6 +10,7 @@ import { Input } from "panelui-web/input";
 import { Menu } from "panelui-web/menu";
 import { Toolbar } from "panelui-web/toolbar";
 import { useState } from "react";
+import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { useLedgerDb } from "@/components/dashboard/accounts/flows";
@@ -35,7 +36,7 @@ import type { LedgerList } from "./use-ledger-list";
 const ACTION = "text-foreground text-app-label gap-1.5 px-2.5 font-medium whitespace-nowrap";
 const LIST = "max-h-80 overflow-y-auto";
 // The column narrows beside the rail and the dock; icons alone keep the bar inside it, labels stay for screen readers.
-const LABEL = "@max-4xl:sr-only";
+const LABEL = "@max-5xl:sr-only";
 const nowMs = () => Date.now();
 
 function TagAction({ ids, list }: { ids: readonly string[]; list: LedgerList }) {
@@ -66,7 +67,7 @@ function TagAction({ ids, list }: { ids: readonly string[]; list: LedgerList }) 
                 <HugeiconsIcon icon={HashtagIcon} size={14} strokeWidth={2} />
                 <span className={LABEL}>{bulk.addTag}</span>
             </Menu.Trigger>
-            <MenuContent className="w-60" side="top" sideOffset={8}>
+            <MenuContent className="w-60" side="bottom" sideOffset={8}>
                 <Input
                     aria-label={bulk.searchTags.value}
                     autoFocus
@@ -103,18 +104,20 @@ function TagAction({ ids, list }: { ids: readonly string[]; list: LedgerList }) 
 }
 
 interface BulkBarProps {
+    children: ReactNode;
     list: LedgerList;
     onClear: () => void;
     onDelete: () => void;
     picked: readonly FoldedRow[];
 }
 
-export function BulkBar({ list, onClear, onDelete, picked }: BulkBarProps) {
+export function BulkBar({ children, list, onClear, onDelete, picked }: BulkBarProps) {
     const { ledger } = useDashboard();
     const db = useLedgerDb();
     const committer = useLedgerCommitter(entryNotices);
     const words = useIntlayer("dashboard-ledger");
     const { bulk, form } = useIntlayer("dashboard-transactions");
+    const { changePreview } = useIntlayer("dashboard-transaction-actions");
     const { money } = useDisplayFormat();
     const expense = useCategoryOptions(ledger, false);
     const income = useCategoryOptions(ledger, true);
@@ -125,92 +128,135 @@ export function BulkBar({ list, onClear, onDelete, picked }: BulkBarProps) {
     const kinds = new Set(entries.map((row) => row.income));
     const totals = tally(ledger, picked);
     const count = String(picked.length);
-    const apply = (change: BulkChange) => {
+    const [pending, setPending] = useState<{ change: BulkChange; label: ReactNode } | null>(null);
+    const prepare = (change: BulkChange) => {
         const current = committer.current();
         const edited = bulkEdited(
             current,
             recordBooks(db),
-            ids,
+            picked.map((row) => row.id),
             change,
             (values) => form.feeNote({ merchant: merchantOf(current, values) }).value
         );
-        const counts = { count: String(edited.count), skipped: String(edited.skipped) };
-        void committer.commit(edited.rows, {
+        return { ...edited, counts: { count: String(edited.count), skipped: String(edited.skipped) } };
+    };
+    const preview = pending && prepare(pending.change);
+    const apply = () => {
+        if (!pending || !preview) {
+            return;
+        }
+        const edit = prepare(pending.change);
+        setPending(null);
+        if (edit.count === 0 || edit.count !== preview.count) {
+            committer.notify({ failed: true, text: form.saveFailed.value });
+            return;
+        }
+        committer.commitWithUndo(edit.rows, {
             failed: form.saveFailed.value,
-            saved: edited.skipped === 0 ? bulk.updated(counts).value : bulk.updatedSkipped(counts).value,
+            text: edit.skipped === 0 ? bulk.updated(edit.counts).value : bulk.updatedSkipped(edit.counts).value,
         });
+        onClear();
     };
     const categories = [
         ...(kinds.has(false) ? expense.map((option) => ({ ...option, income: false })) : []),
         ...(kinds.has(true) ? income.map((option) => ({ ...option, income: true })) : []),
     ];
     return (
-        // Sticky in the table column, not fixed to the viewport, so it centres on the table beside the rail and dock.
-        <div className="app-bulk-in pointer-events-none sticky bottom-21 z-20 -mt-4 h-0">
-            <div className="absolute inset-x-0 bottom-0 flex justify-center px-4">
-                <Toolbar
-                    hidden={confirming || ruling}
-                    aria-label={bulk.selected({ count }).value}
-                    className="pointer-events-auto shadow-(--shadow-app-popover)"
-                >
-                    <span className="text-app-label ps-2.5 pe-1 font-medium whitespace-nowrap">
-                        {bulk.selected({ count })}
-                    </span>
-                    <span className="text-muted-foreground text-app-label pe-1 font-mono whitespace-nowrap tabular-nums">
-                        {money(totals.in - totals.out, ledger.currency, "always")}
-                    </span>
-                    <Toolbar.Separator />
-                    {ids.length > 0 ? (
-                        <>
-                            <Menu>
-                                <Menu.Trigger render={<Toolbar.Button className={ACTION} />}>
-                                    <HugeiconsIcon icon={Tag01Icon} size={14} strokeWidth={2} />
-                                    <span className={LABEL}>{words.bulk.setCategory}</span>
-                                </Menu.Trigger>
-                                <MenuContent className={LIST} side="top" sideOffset={8}>
-                                    {categories.map((option) => (
-                                        <Menu.Item
-                                            className={option.parent ? SUB_OPTION : undefined}
-                                            key={option.value}
-                                            onClick={() => apply(toCategory(option.value, option.income))}
-                                        >
-                                            {option.icon}
-                                            {option.label}
-                                        </Menu.Item>
-                                    ))}
-                                </MenuContent>
-                            </Menu>
-                            <Menu>
-                                <Menu.Trigger render={<Toolbar.Button className={ACTION} />}>
-                                    <HugeiconsIcon icon={CreditCardIcon} size={14} strokeWidth={2} />
-                                    <span className={LABEL}>{words.bulk.setAccount}</span>
-                                </Menu.Trigger>
-                                <MenuContent className={LIST} side="top" sideOffset={8}>
-                                    {openAccounts(ledger.books).map((row) => (
-                                        <Menu.Item key={row.localId} onClick={() => apply(toAccount(row.localId))}>
-                                            <AccountTile account={accountLook(row)} size="sm" />
-                                            {row.name}
-                                        </Menu.Item>
-                                    ))}
-                                </MenuContent>
-                            </Menu>
-                            <TagAction ids={ids} list={list} />
-                            <Toolbar.Button className={ACTION} onClick={() => setRuling(true)}>
-                                <HugeiconsIcon icon={MagicWand01Icon} size={14} strokeWidth={2} />
-                                <span className={LABEL}>{bulk.createRule}</span>
-                            </Toolbar.Button>
-                        </>
-                    ) : null}
-                    <Toolbar.Button className={ACTION} onClick={() => setConfirming(true)}>
-                        <HugeiconsIcon icon={Delete02Icon} size={14} strokeWidth={2} />
-                        <span className={LABEL}>{words.bulk.delete}</span>
-                    </Toolbar.Button>
-                    <Toolbar.Separator />
-                    <Toolbar.Button label={bulk.clear.value} onClick={onClear}>
-                        <HugeiconsIcon icon={Cancel01Icon} size={16} strokeWidth={2} />
-                    </Toolbar.Button>
-                </Toolbar>
-            </div>
+        <div className="app-bulk-in bg-card text-app-label sticky top-[calc(var(--spacing-app-header)+env(safe-area-inset-top))] z-10 flex flex-wrap items-center gap-x-3 gap-y-1 border-t px-3 py-1.5 lg:top-0">
+            <output className="flex flex-wrap gap-x-2 font-mono tabular-nums">
+                <span className="font-medium">{bulk.selected({ count })}</span>
+                <span className="text-muted-foreground">
+                    {money(totals.in - totals.out, ledger.currency, "always")}
+                </span>
+            </output>
+            {children}
+            <Toolbar aria-label={bulk.selected({ count }).value} className="max-w-full flex-wrap" variant="inline">
+                {ids.length > 0 ? (
+                    <>
+                        <Menu>
+                            <Menu.Trigger render={<Toolbar.Button className={ACTION} />}>
+                                <HugeiconsIcon icon={Tag01Icon} size={14} strokeWidth={2} />
+                                <span className={LABEL}>{words.bulk.setCategory}</span>
+                            </Menu.Trigger>
+                            <MenuContent className={LIST} side="bottom" sideOffset={8}>
+                                {categories.map((option) => (
+                                    <Menu.Item
+                                        className={option.parent ? SUB_OPTION : undefined}
+                                        key={option.value}
+                                        onClick={() =>
+                                            setPending({
+                                                change: toCategory(option.value, option.income),
+                                                label: (
+                                                    <>
+                                                        {words.bulk.setCategory} · {option.label}
+                                                    </>
+                                                ),
+                                            })
+                                        }
+                                    >
+                                        {option.icon}
+                                        {option.label}
+                                    </Menu.Item>
+                                ))}
+                            </MenuContent>
+                        </Menu>
+                        <Menu>
+                            <Menu.Trigger render={<Toolbar.Button className={ACTION} />}>
+                                <HugeiconsIcon icon={CreditCardIcon} size={14} strokeWidth={2} />
+                                <span className={LABEL}>{words.bulk.setAccount}</span>
+                            </Menu.Trigger>
+                            <MenuContent className={LIST} side="bottom" sideOffset={8}>
+                                {openAccounts(ledger.books).map((row) => (
+                                    <Menu.Item
+                                        key={row.localId}
+                                        onClick={() =>
+                                            setPending({
+                                                change: toAccount(row.localId),
+                                                label: (
+                                                    <>
+                                                        {words.bulk.setAccount} · {row.name}
+                                                    </>
+                                                ),
+                                            })
+                                        }
+                                    >
+                                        <AccountTile account={accountLook(row)} size="sm" />
+                                        {row.name}
+                                    </Menu.Item>
+                                ))}
+                            </MenuContent>
+                        </Menu>
+                        <TagAction ids={ids} list={list} />
+                        <Toolbar.Button className={ACTION} onClick={() => setRuling(true)}>
+                            <HugeiconsIcon icon={MagicWand01Icon} size={14} strokeWidth={2} />
+                            <span className={LABEL}>{bulk.createRule}</span>
+                        </Toolbar.Button>
+                    </>
+                ) : null}
+                <Toolbar.Button className={ACTION} onClick={() => setConfirming(true)}>
+                    <HugeiconsIcon icon={Delete02Icon} size={14} strokeWidth={2} />
+                    <span className={LABEL}>{words.bulk.delete}</span>
+                </Toolbar.Button>
+                <Toolbar.Separator />
+                <Toolbar.Button label={bulk.clear.value} onClick={onClear}>
+                    <HugeiconsIcon icon={Cancel01Icon} size={16} strokeWidth={2} />
+                </Toolbar.Button>
+            </Toolbar>
+            {pending && preview ? (
+                <ConfirmDialog
+                    action={preview.count > 0 ? words.filters.apply : bulk.clear}
+                    body={changePreview(preview.counts)}
+                    cancel={words.bulk.cancel}
+                    onAction={preview.count > 0 ? apply : onClear}
+                    onOpenChange={(open) => {
+                        if (!open) {
+                            setPending(null);
+                        }
+                    }}
+                    open
+                    title={pending.label}
+                />
+            ) : null}
             <RuleDialog onCreated={onClear} onOpenChange={setRuling} open={ruling} picked={picked} />
             <ConfirmDialog
                 action={words.bulk.delete}

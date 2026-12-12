@@ -452,7 +452,6 @@ export function editedEntry(ledger: Ledger, doc: Doc, draft: EntryDraft, at: num
             recurringCoefficient: row.recurringCoefficient,
             recurringEndDate: row.recurringEndDate?.getTime() ?? null,
             recurringType: row.recurringType,
-            unreviewed: false,
         },
         at
     );
@@ -490,4 +489,11 @@ export function editedEntry(ledger: Ledger, doc: Doc, draft: EntryDraft, at: num
             at
         ),
     ];
+}
+
+// Keep the correction, its fees and the review flag in one undoable write.
+export function reviewedEntry(ledger: Ledger, doc: Doc, at: number, draft?: EntryDraft): CommitRow[] {
+    return draft
+        ? editedEntry(ledger, { ...doc, unreviewed: false }, draft, at)
+        : [nextRow("transactions", doc, { unreviewed: false }, at)];
 }
