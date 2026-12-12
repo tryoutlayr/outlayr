@@ -35,6 +35,11 @@ const LISTINGS = [
     { href: "https://www.uneed.best/tool/outlayr", key: "uneed", logo: "/listings/uneed.webp" },
     { href: "https://todays.tools/p/outlayr", key: "todaysTools", logo: "/listings/todays-tools.svg" },
     { href: "https://debutyard.com/p/outlayr?ref=badge", key: "debutYard", logo: "/listings/debutyard.svg" },
+    {
+        href: "https://builtbyindies.com/products/outlayr?utm_source=badge&utm_medium=embed&utm_campaign=live",
+        key: "builtByIndies",
+        logo: "/listings/builtbyindies.webp",
+    },
 ] as const;
 
 const SOCIALS = [
