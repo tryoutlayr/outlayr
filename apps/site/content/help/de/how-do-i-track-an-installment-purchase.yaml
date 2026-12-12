@@ -23,6 +23,6 @@ steps:
       title: Auf iPhone und Android-Geräten
 more:
     - body:
-          - Eine Bestellung, die du vor Outlayr begonnen hast, kann aus Screenshots ihres Zahlungsplans gelesen werden, bis zu 5 auf einmal. Jeder Import verbraucht einen der 30 Einträge im Monat des Gratis-Plans.
+          - Eine Bestellung, die du vor Outlayr begonnen hast, kann aus Screenshots ihres Zahlungsplans gelesen werden, bis zu 5 auf einmal. Jeder Import verbraucht einen der 10 Einträge im Monat des Gratis-Plans.
       id: existing-orders
       title: Eine Bestellung, die schon läuft

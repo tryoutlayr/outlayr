@@ -296,8 +296,8 @@ export const features = {
         proves: "A free month five short of the cap shows how many auto-log entries are left, and the nudge opens Pro.",
         says: ["auto-log entries left this month", "the free auto-log heads-up", "almost out of automatic entries"],
         steps: [
-            { see: "5 of 30 automatic entries left this month" },
-            { press: 'label="5 of 30 automatic entries left this month. See Pro"' },
+            { see: "5 of 10 automatic entries left this month" },
+            { press: 'label="5 of 10 automatic entries left this month. See Pro"' },
             { see: "Pick your Pro." },
         ],
     },

@@ -1,7 +1,7 @@
 title: Como funciona o registro com Apple Pay?
-lead: Uma automação do app Atalhos registra cada compra com Apple Pay no Outlayr com valor, estabelecimento e cartão no momento em que você paga. No plano grátis, notificações de pagamento, lançamentos por voz e leituras de recibos compartilham 30 lançamentos por mês; o Pro não tem limite.
+lead: Uma automação do app Atalhos registra cada compra com Apple Pay no Outlayr com valor, estabelecimento e cartão no momento em que você paga. No plano grátis, notificações de pagamento, lançamentos por voz e leituras de recibos compartilham 10 lançamentos por mês; o Pro não tem limite.
 meta:
-    description: Como o Outlayr registra compras com Apple Pay usando uma automação do app Atalhos, como configurá-la e os 30 lançamentos por mês do plano grátis.
+    description: Como o Outlayr registra compras com Apple Pay usando uma automação do app Atalhos, como configurá-la e os 10 lançamentos por mês do plano grátis.
     title: Como funciona o registro com Apple Pay no Outlayr?
 faq:
     - answer: Não. O registro com Apple Pay vem de uma automação do app Atalhos, então precisa de um iPhone. No Android, o Outlayr lê o Google Wallet e as notificações de pagamento.
@@ -10,10 +10,10 @@ faq:
       question: O Outlayr vê a minha conta no banco?
 more:
     - body:
-          - Compras com Apple Pay, notificações de pagamento no iPhone e notificações e mensagens no Android contam para os mesmos 30 lançamentos por mês do plano grátis, junto com lançamentos por voz e leituras de recibos. O mês segue o calendário do seu celular.
-          - Receitas não contam, e uma notificação que corresponde a um lançamento já registrado também não. Depois de 30, o Outlayr segura os novos em vez de registrá-los. O Outlayr Pro não tem limite.
+          - Compras com Apple Pay, notificações de pagamento no iPhone e notificações e mensagens no Android contam para os mesmos 10 lançamentos por mês do plano grátis, junto com lançamentos por voz e leituras de recibos. O mês segue o calendário do seu celular.
+          - Receitas não contam, e uma notificação que corresponde a um lançamento já registrado também não. Depois de 10, o Outlayr segura os novos em vez de registrá-los. O Outlayr Pro não tem limite.
       id: free-plan
-      title: O que conta para os 30
+      title: O que conta para os 10
 related:
     - /guides/apple-pay-expense-tracker
     - /guides/budget-app-without-bank-account

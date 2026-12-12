@@ -23,6 +23,6 @@ steps:
       title: En iPhone y Android
 more:
     - body:
-          - Una orden que empezaste antes de Outlayr se puede leer desde capturas de su plan de pagos, hasta 5 a la vez. Cada importación usa uno de los 30 registros al mes del plan gratis.
+          - Una orden que empezaste antes de Outlayr se puede leer desde capturas de su plan de pagos, hasta 5 a la vez. Cada importación usa uno de los 10 registros al mes del plan gratis.
       id: existing-orders
       title: Una orden que ya va por la mitad

@@ -11,15 +11,15 @@ facts:
     - label: Revisión
       text: El registro vuelve lleno para que lo revises y lo guardes
     - label: Plan gratis
-      text: 30 notificaciones de pago, notas de voz y recibos al mes
+      text: 10 notificaciones de pago, notas de voz y recibos al mes
     - label: Pro
       text: Capturas sin límite y 2 GB de respaldo de las fotos de tus recibos
     - label: Requiere
       text: Una cuenta o Pro, y conexión
 faq:
-    - answer: Toma una foto del recibo o elige una de tu galería. Outlayr lee la tienda, la fecha, el total y cada línea, y llena el registro para que lo guardes. Para escanear necesitas una cuenta o Pro, y cada escaneo cuenta para las 30 al mes del plan gratis.
+    - answer: Toma una foto del recibo o elige una de tu galería. Outlayr lee la tienda, la fecha, el total y cada línea, y llena el registro para que lo guardes. Para escanear necesitas una cuenta o Pro, y cada escaneo cuenta para las 10 al mes del plan gratis.
       question: ¿Cómo funciona el escaneo de recibos?
-    - answer: Sí, hasta un límite. El plan gratis incluye 30 notificaciones de pago, notas de voz y recibos al mes. Outlayr Pro no tiene límite mensual.
+    - answer: Sí, hasta un límite. El plan gratis incluye 10 notificaciones de pago, notas de voz y recibos al mes. Outlayr Pro no tiene límite mensual.
       question: ¿Escanear recibos es gratis?
     - answer: No. Para escanear un recibo necesitas conexión. Escribir un registro funciona sin señal.
       question: ¿El escaneo de recibos funciona sin conexión?
@@ -39,7 +39,7 @@ more:
       id: review
       title: Revísalo antes de guardar
     - body:
-          - "Para escanear necesitas una cuenta o Pro, conexión y aceptar que la foto se envíe a un proveedor de IA. La foto la lee Claude, de Anthropic, y no se guarda después del escaneo. Cada escaneo cuenta como una captura: 30 cada 30 días en el plan gratis, compartidas con el registro por voz, y sin límite mensual con Outlayr Pro. Si inicias sesión y activas la sincronización, el respaldo de fotos guarda la foto del recibo junto a su registro: 500 MB en el plan gratis y 2 GB con Pro."
+          - "Para escanear necesitas una cuenta o Pro, conexión y aceptar que la foto se envíe a un proveedor de IA. La foto la lee Claude, de Anthropic, y no se guarda después del escaneo. Cada escaneo cuenta como una captura: 10 cada 30 días en el plan gratis, compartidas con el registro por voz, y sin límite mensual con Outlayr Pro. Si inicias sesión y activas la sincronización, el respaldo de fotos guarda la foto del recibo junto a su registro: 500 MB en el plan gratis y 2 GB con Pro."
           - Escribir funciona sin señal, así que cuando estés sin conexión puedes escribir la compra en una frase y escanear el siguiente recibo después.
       id: needs
       title: Qué necesita un escaneo
@@ -63,5 +63,5 @@ steps:
 takeaways:
     - Toma una foto de un recibo y Outlayr lee la tienda, la fecha, el total y cada línea, y llena el registro para que lo guardes.
     - Lee hasta 60 líneas con su cantidad y su precio, y deja los nombres de la tienda y de los productos como están impresos.
-    - El plan gratis incluye 30 notificaciones de pago, notas de voz y recibos al mes. Outlayr Pro no tiene límite mensual.
+    - El plan gratis incluye 10 notificaciones de pago, notas de voz y recibos al mes. Outlayr Pro no tiene límite mensual.
     - "Escanear requiere una cuenta o Pro, y conexión. La foto la lee Claude, de Anthropic, y no la guarda. Con la sincronización activa, el respaldo de fotos la guarda junto a su registro: 500 MB en el plan gratis y 2 GB con Pro."

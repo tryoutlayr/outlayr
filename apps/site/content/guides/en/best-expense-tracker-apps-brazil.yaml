@@ -126,7 +126,7 @@ apps:
           - label: Adding entries
             text: "{{fintonicRows.2.outlayr}}"
           - label: Bank connection
-            text: None. It does not connect to Brazilian banks. On Android it can log purchases from the notifications of apps you turn on, such as your bank's, up to 30 a month on the free plan
+            text: None. It does not connect to Brazilian banks. On Android it can log purchases from the notifications of apps you turn on, such as your bank's, up to 10 a month on the free plan
           - label: Installments
             text: "Splits a purchase into installments: what you pay now, then each payment on its own date, with a reminder the day before it is due"
           - label: Currencies
@@ -184,7 +184,7 @@ faq:
       question: What is the best financial control app in Brazil?
     - answer: Organizze connects through Open Finance from its Conectado plan, R$ 49 a month, with up to 3 accounts or cards. Minhas Economias and Meu Dinheiro also sync through Open Finance. Mobills has automatic integrations with the main banks in Premium. Wallet by BudgetBakers syncs in Premium, but its listing does not say which Brazilian banks. Monefy and Outlayr do not connect to Brazilian banks.
       question: Which app connects to my bank through Open Finance?
-    - answer: Monefy is free at its core. Wallet by BudgetBakers has a free tier for tracking by hand. Meu Dinheiro's Básico is free for 12 months, up to 100 entries a month. Minhas Economias and Mobills are free to download, with paid plans inside. Outlayr has a free plan with 4 accounts and people and 30 payment notifications, voice entries and receipt scans a month. Organizze's plans page has no free plan, only 7 days free on Manual.
+    - answer: Monefy is free at its core. Wallet by BudgetBakers has a free tier for tracking by hand. Meu Dinheiro's Básico is free for 12 months, up to 100 entries a month. Minhas Economias and Mobills are free to download, with paid plans inside. Outlayr has a free plan with 4 accounts and people and 10 payment notifications, voice entries and receipt scans a month. Organizze's plans page has no free plan, only 7 days free on Manual.
       question: Which expense control app is free?
     - answer: "Organizze records fixed, installment, and recurring expenses. Outlayr splits a purchase into installments: what you pay now, then each payment on its own date, with a reminder the day before it is due. The pages we read for the other five do not describe installment purchases."
       question: Which app handles purchases in installments?
@@ -204,5 +204,5 @@ sources: "{{listSources}}"
 takeaways:
     - Seven financial control apps for Brazil. Five connect to your bank, some only on a paid plan; Monefy and Outlayr do not.
     - Organizze connects through Open Finance from its Conectado plan, R$ 49 a month, with up to 3 accounts or cards.
-    - Outlayr's free plan has 4 accounts and people and 30 payment notifications, voice entries and receipt scans a month.
+    - Outlayr's free plan has 4 accounts and people and 10 payment notifications, voice entries and receipt scans a month.
     - "Pick by how entries get in: Organizze, Minhas Economias, Meu Dinheiro, or Mobills from your bank, Monefy in two taps, Outlayr by sentence, voice, or receipt."

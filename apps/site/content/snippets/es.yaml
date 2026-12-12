@@ -12,7 +12,7 @@ copilotFacts.1.text: US$95 al año, después de una prueba de 1 mes. Sin plan gr
 copilotFacts.2.text: Sincronizados desde cuentas vinculadas de EE. UU., o a mano
 copilotFacts.3.text: Solo dólares estadounidenses, sin conversión
 copilotFacts.4.text: iPhone, iPad, Mac, web. Sin Android
-costFaq.answer: El control de gastos es gratis, con presupuestos, metas, suscripciones y widgets. El plan gratis incluye 30 notificaciones de pago, notas de voz y recibos al mes, 4 cuentas y personas, 2 presupuestos por categoría y cuentas en 2 monedas. La sincronización entre dispositivos es gratis con una cuenta, y Outlayr Pro sube esos límites. En Estados Unidos cuesta US$4.99 al mes, US$29.99 al año. Pro + Banking cuesta US$9.99 al mes o US$59.99 al año en EE. UU., y CAD 11.99 al mes o CAD 69.99 al año en Canadá. Tu tienda de apps muestra el precio de tu país.
+costFaq.answer: El control de gastos es gratis, con presupuestos, metas, suscripciones y widgets. El plan gratis incluye 10 notificaciones de pago, notas de voz y recibos al mes, 4 cuentas y personas, 2 presupuestos por categoría y cuentas en 2 monedas. La sincronización entre dispositivos es gratis con una cuenta, y Outlayr Pro sube esos límites. En Estados Unidos cuesta US$4.99 al mes, US$29.99 al año. Pro + Banking cuesta US$9.99 al mes o US$59.99 al año en EE. UU., y CAD 11.99 al mes o CAD 69.99 al año en Canadá. Tu tienda de apps muestra el precio de tu país.
 csvIntoOutlayr: Impórtalo en Configuración, en Importar datos, como archivo CSV. Outlayr necesita una columna de fecha, una de monto y una de categoría o descripción, con comas entre columnas, así que guarda antes como CSV con comas un archivo que use punto y coma o tabulaciones. Encuentra la categoría por un encabezado que diga Category.
 dayRate: Quieres cada compra convertida con la tasa de su día
 everydollarFacts.1.text: Versión gratis. Premium cuesta US$17.99 al mes o US$79.99 al año, después de una prueba de 14 días
@@ -41,10 +41,10 @@ monarch.facts.5.text: "Las cuentas en monedas distintas se suman como si fueran 
 monarch.summary: Monarch es un panel de finanzas de pago que sincroniza cuentas vinculadas en Estados Unidos y Canadá.
 outlayr.budgets: Un límite por categoría o por mes, y a dónde te lleva el ritmo
 outlayr.currencies: 165, convertidas con la tasa del día
-outlayrFacts.6.text: 4 cuentas y personas, 2 presupuestos por categoría más uno para el mes, 30 notificaciones de pago, notas de voz y recibos al mes y cuentas en 2 monedas
+outlayrFacts.6.text: 4 cuentas y personas, 2 presupuestos por categoría más uno para el mes, 10 notificaciones de pago, notas de voz y recibos al mes y cuentas en 2 monedas
 outlayrLead: Outlayr es una app de código abierto para controlar tus gastos que llenas con una frase, con tu voz o con un recibo, gratis para empezar.
 outlayrSubscriptions: Se registran solas en su día, con un costo mensual y un aviso antes de cada cobro
-outlayrWatch: Dictar y escanear recibos requiere una cuenta o Pro, y conexión. Las notificaciones de pago, las notas de voz y los recibos comparten 30 al mes en el plan gratis.
+outlayrWatch: Dictar y escanear recibos requiere una cuenta o Pro, y conexión. Las notificaciones de pago, las notas de voz y los recibos comparten 10 al mes en el plan gratis.
 outsideUs: Vives fuera de Estados Unidos
 pocketguard.facts.1.text: US$12.99 al mes, US$74.99 al año o US$149.99 en un solo pago, después de una prueba de 7 días
 pocketguard.facts.2.text: Base cero, sobres o por categoría

@@ -13,7 +13,7 @@ facts:
     - label: Languages
       text: English, Spanish, Portuguese, French, and German, following the app's language
     - label: Free plan
-      text: 30 payment notifications, voice entries and receipt scans a month. Each clip is one
+      text: 10 payment notifications, voice entries and receipt scans a month. Each clip is one
     - label: Pro
       text: Unlimited captures
     - label: Needs
@@ -21,7 +21,7 @@ facts:
 faq:
     - answer: Yes. Say a purchase in one sentence and Outlayr fills in the entry for you to check and save. If something is off, say what changed, like that it was yesterday.
       question: Can I log expenses by voice in Outlayr?
-    - answer: Yes, up to a limit. The free plan includes 30 payment notifications, voice entries and receipt scans a month, and each clip you say is one. Outlayr Pro has no monthly limit.
+    - answer: Yes, up to a limit. The free plan includes 10 payment notifications, voice entries and receipt scans a month, and each clip you say is one. Outlayr Pro has no monthly limit.
       question: Is voice entry free?
     - answer: English, Spanish, Portuguese, French, and German. Speak in any of them, whatever language the app is set to.
       question: Which languages does voice entry understand?
@@ -42,5 +42,5 @@ steps:
 takeaways:
     - Say a purchase in one sentence and Outlayr fills in the amount, the merchant, the category, the date, and the account you name.
     - Speak in English, Spanish, Portuguese, French, or German, whatever language the app is set to.
-    - The free plan includes 30 payment notifications, voice entries and receipt scans a month. Outlayr Pro has no monthly limit.
+    - The free plan includes 10 payment notifications, voice entries and receipt scans a month. Outlayr Pro has no monthly limit.
     - Speaking an entry needs an account or Pro, and a connection. Typing works with no signal.

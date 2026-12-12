@@ -10,7 +10,7 @@ export const FREE_INSTALLMENT_APPS = 2;
 /** Live payoff plans: one paid off has ended and no longer counts. */
 export const FREE_PAYOFF_PLANS = 2;
 /** Bank alerts, wallet, voice and receipt entries share this monthly pool. */
-export const FREE_FILLED_PER_MONTH = 30;
+export const FREE_FILLED_PER_MONTH = 10;
 /** Profiles and sharing are Pro only, so a free ledger holds none. */
 export const FREE_PROFILES = 0;
 

@@ -23,6 +23,6 @@ steps:
       title: On iPhone and Android
 more:
     - body:
-          - An order you started before Outlayr can be read from screenshots of its payment plan, up to 5 at a time. Each import uses one of the free plan's 30 entries a month.
+          - An order you started before Outlayr can be read from screenshots of its payment plan, up to 5 at a time. Each import uses one of the free plan's 10 entries a month.
       id: existing-orders
       title: An order already in progress

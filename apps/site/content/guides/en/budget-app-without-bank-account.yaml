@@ -29,7 +29,7 @@ faq:
       question: Where is my data stored?
     - answer: Yes. Export a CSV from your bank's website or another app and import it. You are handing Outlayr a file, not a login. Duplicates are skipped, and on the free plan a row with no matching category is listed as skipped.
       question: Can I bring my history in without linking the bank?
-    - answer: Yes. Logging, budgets, goals, insights, and subscriptions are free. The free plan includes 30 payment notifications, voice entries and receipt scans a month, 4 accounts and people, and 2 category budgets. Outlayr Pro raises those limits.
+    - answer: Yes. Logging, budgets, goals, insights, and subscriptions are free. The free plan includes 10 payment notifications, voice entries and receipt scans a month, 4 accounts and people, and 2 category budgets. Outlayr Pro raises those limits.
       question: Is it free?
 more:
     - body:
@@ -67,5 +67,5 @@ steps:
 takeaways:
     - "Outlayr is the expense tracker that doesn't need your bank: log by sentence, voice, receipt or Apple Pay on iPhone, in any of 165 currencies."
     - Without an account or Pro, your entries, amounts, and notes never leave your phone.
-    - The free plan includes 4 accounts and people, 2 category budgets, and 30 payment notifications, voice entries and receipt scans a month.
+    - The free plan includes 4 accounts and people, 2 category budgets, and 10 payment notifications, voice entries and receipt scans a month.
     - "Pick by how you enter purchases: Goodbudget for envelopes, Monefy for two taps, Outlayr for a sentence, your voice, or a receipt."

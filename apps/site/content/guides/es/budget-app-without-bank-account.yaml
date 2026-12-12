@@ -29,7 +29,7 @@ faq:
       question: ¿Dónde se guardan mis datos?
     - answer: Sí. Exporta un CSV desde la web de tu banco u otra app e impórtalo. Le entregas un archivo a Outlayr, no tus claves. Los duplicados se omiten, y en el plan gratis una fila sin categoría que coincida aparece como omitida.
       question: ¿Puedo traer mi historial sin conectar el banco?
-    - answer: Sí. Registrar, los presupuestos, las metas, las estadísticas y las suscripciones son gratis. El plan gratis incluye 30 notificaciones de pago, notas de voz y recibos al mes, 4 cuentas y personas y 2 presupuestos por categoría. Outlayr Pro sube esos límites.
+    - answer: Sí. Registrar, los presupuestos, las metas, las estadísticas y las suscripciones son gratis. El plan gratis incluye 10 notificaciones de pago, notas de voz y recibos al mes, 4 cuentas y personas y 2 presupuestos por categoría. Outlayr Pro sube esos límites.
       question: ¿Es gratis?
 more:
     - body:
@@ -67,5 +67,5 @@ steps:
 takeaways:
     - "Outlayr es la app para controlar gastos que no necesita tu banco: registra con una frase, tu voz, un recibo o Apple Pay en iPhone, en cualquiera de 165 monedas."
     - Sin una cuenta ni Pro, tus registros, montos y notas nunca salen de tu celular.
-    - El plan gratis incluye 4 cuentas y personas, 2 presupuestos por categoría y 30 notificaciones de pago, notas de voz y recibos al mes.
+    - El plan gratis incluye 4 cuentas y personas, 2 presupuestos por categoría y 10 notificaciones de pago, notas de voz y recibos al mes.
     - "Elige según cómo anotas las compras: Goodbudget para sobres, Monefy para dos toques y Outlayr para una frase, tu voz o un recibo."

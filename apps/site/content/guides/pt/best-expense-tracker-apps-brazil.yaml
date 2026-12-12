@@ -126,7 +126,7 @@ apps:
           - label: Como você registra
             text: Uma frase, voz, escaneamento de recibos, importação de CSV
           - label: Conexão com o banco
-            text: Não tem. Ele não se conecta a bancos brasileiros. No Android, pode lançar compras a partir das notificações dos apps que você ativar, como o do seu banco, até 30 por mês no plano grátis
+            text: Não tem. Ele não se conecta a bancos brasileiros. No Android, pode lançar compras a partir das notificações dos apps que você ativar, como o do seu banco, até 10 por mês no plano grátis
           - label: Parcelas
             text: "Divide uma compra em parcelas: o que você paga agora e cada parcela na sua data, com um aviso no dia anterior ao vencimento"
           - label: Moedas
@@ -138,7 +138,7 @@ apps:
           - label: Funciona em
             text: iPhone e Android
           - label: Fique atento a
-            text: Não sincroniza com bancos brasileiros, então cada lançamento começa por você. Lançar por voz e escanear recibos exige uma conta ou o Pro, e conexão. Notificações de pagamento, notas de voz e recibos compartilham 30 por mês no plano grátis
+            text: Não sincroniza com bancos brasileiros, então cada lançamento começa por você. Lançar por voz e escanear recibos exige uma conta ou o Pro, e conexão. Notificações de pagamento, notas de voz e recibos compartilham 10 por mês no plano grátis
       name: Outlayr
       slug: outlayr
       summary: O Outlayr é um app de código aberto para controlar seus gastos, que você preenche com uma frase, com a voz ou com um recibo, grátis para começar.
@@ -184,11 +184,11 @@ faq:
       question: Qual é o melhor app de controle financeiro?
     - answer: O Organizze conecta pelo Open Finance a partir do plano Conectado, R$ 49 por mês, com até 3 contas ou cartões. Minhas Economias e Meu Dinheiro também sincronizam pelo Open Finance. O Mobills tem integrações automáticas com os principais bancos no Premium. O Wallet by BudgetBakers sincroniza no Premium, mas a página da loja não diz quais bancos brasileiros. Monefy e Outlayr não se conectam a bancos brasileiros.
       question: Qual app se conecta ao meu banco pelo Open Finance?
-    - answer: O Monefy é grátis no básico. O Wallet by BudgetBakers tem um plano grátis para lançar à mão. O Básico do Meu Dinheiro é grátis por 12 meses, com até 100 lançamentos por mês. Minhas Economias e Mobills são grátis para baixar, com planos pagos dentro do app. O Outlayr tem um plano grátis com 4 contas e pessoas e 30 notificações de pagamento, notas de voz e recibos por mês. A página de planos do Organizze não tem plano grátis, só 7 dias grátis no Manual.
+    - answer: O Monefy é grátis no básico. O Wallet by BudgetBakers tem um plano grátis para lançar à mão. O Básico do Meu Dinheiro é grátis por 12 meses, com até 100 lançamentos por mês. Minhas Economias e Mobills são grátis para baixar, com planos pagos dentro do app. O Outlayr tem um plano grátis com 4 contas e pessoas e 10 notificações de pagamento, notas de voz e recibos por mês. A página de planos do Organizze não tem plano grátis, só 7 dias grátis no Manual.
       question: Qual app de controle de gastos é grátis?
     - answer: "O Organizze registra despesas fixas, parceladas e recorrentes. O Outlayr divide uma compra em parcelas: o que você paga agora e cada parcela na sua data, com um aviso no dia anterior ao vencimento. As páginas dos outros cinco apps que lemos não descrevem compras parceladas."
       question: Qual app controla compras parceladas?
-    - answer: Registrar gastos é grátis, assim como orçamentos, metas, assinaturas e widgets. O plano grátis inclui 30 notificações de pagamento, notas de voz e recibos por mês, 4 contas e pessoas, 2 orçamentos por categoria e contas em 2 moedas. O Outlayr Pro aumenta esses limites, e a sincronização é grátis com uma conta. Nos Estados Unidos, custa US$ 4,99 por mês, US$ 29,99 por ano. O Pro + Banking custa US$ 9,99 por mês ou US$ 59,99 por ano nos EUA, e CAD 11,99 por mês ou CAD 69,99 por ano no Canadá. Sua loja de apps mostra o preço do seu país.
+    - answer: Registrar gastos é grátis, assim como orçamentos, metas, assinaturas e widgets. O plano grátis inclui 10 notificações de pagamento, notas de voz e recibos por mês, 4 contas e pessoas, 2 orçamentos por categoria e contas em 2 moedas. O Outlayr Pro aumenta esses limites, e a sincronização é grátis com uma conta. Nos Estados Unidos, custa US$ 4,99 por mês, US$ 29,99 por ano. O Pro + Banking custa US$ 9,99 por mês ou US$ 59,99 por ano nos EUA, e CAD 11,99 por mês ou CAD 69,99 por ano no Canadá. Sua loja de apps mostra o preço do seu país.
       question: Quanto custa o Outlayr?
     - answer: Sim. O Outlayr é oferecido em 175 países e regiões, e o app está em português, inglês, espanhol, francês e alemão. Sua loja de apps mostra o preço do seu país.
       question: O Outlayr está disponível no Brasil?
@@ -204,5 +204,5 @@ sources: Os dados dos outros apps têm link para a página onde foram lidos
 takeaways:
     - Sete apps de controle financeiro para o Brasil. Cinco se conectam ao seu banco, alguns só em plano pago; Monefy e Outlayr não.
     - O Organizze se conecta pelo Open Finance a partir do plano Conectado, R$ 49 por mês, com até 3 contas ou cartões.
-    - O plano grátis do Outlayr tem 4 contas e pessoas e 30 notificações de pagamento, notas de voz e recibos por mês.
+    - O plano grátis do Outlayr tem 4 contas e pessoas e 10 notificações de pagamento, notas de voz e recibos por mês.
     - "Escolha pelo jeito como os lançamentos entram: Organizze, Minhas Economias, Meu Dinheiro ou Mobills pelo seu banco, Monefy em dois toques e Outlayr por frase, voz ou recibo."

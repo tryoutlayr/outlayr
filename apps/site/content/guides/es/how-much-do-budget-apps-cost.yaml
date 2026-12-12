@@ -8,7 +8,7 @@ apps:
           - label: Ideal para
             text: Controlar tus gastos sin vincular un banco, con un plan gratis
           - label: Plan gratis
-            text: Sí, sin anuncios. 30 notificaciones de pago, notas de voz y recibos al mes
+            text: Sí, sin anuncios. 10 notificaciones de pago, notas de voz y recibos al mes
           - label: Al mes
             text: US$4.99
           - label: Al año
@@ -16,7 +16,7 @@ apps:
           - label: Conexión al banco
             text: "{{bestOf.outlayrBank}}"
           - label: Ten en cuenta
-            text: El plan gratis comparte 30 registros al mes con las notas de voz y los recibos, y los precios de Pro cambian según el país
+            text: El plan gratis comparte 10 registros al mes con las notas de voz y los recibos, y los precios de Pro cambian según el país
       name: Outlayr
       slug: outlayr
       summary: "{{bestOf.outlayr}}"
@@ -234,7 +234,7 @@ faq:
       question: ¿Cuánto cuesta Outlayr?
 more:
     - body:
-          - "Lo que más pagas es la conexión al banco. Monarch, Copilot Money, YNAB y Lunch Money la incluyen en su único plan de pago, y EveryDollar, Goodbudget y Spendee la agregan en un plan de pago. Los planes gratis limitan otra cosa: Goodbudget a 1 cuenta y 1 año de historial, Spendee a una billetera, y Outlayr a 4 cuentas y personas y 30 notificaciones de pago, notas de voz y recibos al mes."
+          - "Lo que más pagas es la conexión al banco. Monarch, Copilot Money, YNAB y Lunch Money la incluyen en su único plan de pago, y EveryDollar, Goodbudget y Spendee la agregan en un plan de pago. Los planes gratis limitan otra cosa: Goodbudget a 1 cuenta y 1 año de historial, Spendee a una billetera, y Outlayr a 4 cuentas y personas y 10 notificaciones de pago, notas de voz y recibos al mes."
           - "Los precios de esta lista son los que cada app muestra para EE. UU. Las tiendas de apps ponen precios locales en otros países, así que revisa el tuyo antes de comprar. Una prueba que se convierte en un cobro anual es fácil de olvidar: ponte un aviso para el día antes de que termine."
       id: que-pagas
       title: Qué pagas con el precio

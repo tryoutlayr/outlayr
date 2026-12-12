@@ -50,7 +50,7 @@ export default {
             question: "Does Outlayr need my bank login?",
         },
         {
-            answer: "Yes. Logging, budgets, goals, insights, subscriptions, and widgets are free. The free plan includes 30 payment notifications, voice entries and receipt scans a month, 4 accounts and people, and 2 category budgets. Outlayr Pro raises those limits. Sync across devices is free with an account.",
+            answer: `Yes. Logging, budgets, goals, insights, subscriptions, and widgets are free. The free plan includes ${FREE_CAPTURES} payment notifications, voice entries and receipt scans a month, 4 accounts and people, and 2 category budgets. Outlayr Pro raises those limits. Sync across devices is free with an account.`,
             question: "Is Outlayr free?",
         },
         {
@@ -62,7 +62,7 @@ export default {
             question: "Is Outlayr on iPhone, Android and the web?",
         },
         {
-            answer: "Outlayr reads the store, the date, the total, and every line from a photo of the receipt, then fills in the entry for you to save. Take the photo or pick one from your library. Scanning needs an account or Pro, and each scan counts as one of the 30 a month on the free plan.",
+            answer: `Outlayr reads the store, the date, the total, and every line from a photo of the receipt, then fills in the entry for you to save. Take the photo or pick one from your library. Scanning needs an account or Pro, and each scan counts as one of the ${FREE_CAPTURES} a month on the free plan.`,
             question: "How does receipt scanning work?",
         },
         {
@@ -119,8 +119,7 @@ export default {
         title: "Outlayr: Expense Tracker, Budget App & Subscription Tracker",
     },
     plansCopy: {
-        footnote:
-            "Payment notifications, voice entries, receipt scans and installment plan imports share 30 a month on the free plan, and need an account or Pro. Pro is billed monthly or yearly, at the price your app store shows in your country. Bank linking comes with Pro + Banking, for banks in the US and Canada.",
+        footnote: `Payment notifications, voice entries, receipt scans and installment plan imports share ${FREE_CAPTURES} a month on the free plan, and need an account or Pro. Pro is billed monthly or yearly, at the price your app store shows in your country. Bank linking comes with Pro + Banking, for banks in the US and Canada.`,
         lead: "The tracker is free, sync included. Pro lifts the limits.",
     },
     proOnly: [

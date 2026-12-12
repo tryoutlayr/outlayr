@@ -110,7 +110,7 @@ function HeldAutologFixture() {
     return null;
 }
 
-// A free month five short of the cap, or full with captures held; staging either for real takes 30 bank alerts.
+// A free month five short of the cap, or full with captures held; staging either for real takes a month of alerts.
 function FreeAutologFixture({ state }: { state: "nudge" | "paused" }) {
     const db = useDatabase();
     const router = useRouter();
