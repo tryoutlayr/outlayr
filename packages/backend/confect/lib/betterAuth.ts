@@ -351,6 +351,9 @@ function createAuth(ctx: GenericCtx<DataModel>) {
         ],
         session: {
             expiresIn: LONGEST_COOKIE_MAX_AGE_SECONDS,
+            // Freshness counts from sign-in and the app has no re-sign-in step, so any freshAge breaks
+            // listing sessions and unlinking.
+            freshAge: 0,
         },
         socialProviders: {
             // Better Auth drops a provider whole on `enabled: false`, so the configured branch must never return it.

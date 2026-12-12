@@ -188,9 +188,9 @@ function emailAuth() {
             method: "POST",
         });
         const json: { code?: string; token?: string | null } = await response.json();
-        return { ...json, status: response.status };
+        return { ...json, cookie: response.headers.get("set-cookie"), status: response.status };
     };
-    return { drain, post };
+    return { drain, post, t };
 }
 
 const codeIn = (email: SentEmail | undefined) => email?.text.match(/\d{6}/)?.[0] ?? "";
@@ -300,6 +300,24 @@ describe("email sign-in", () => {
         expect(again).toMatchObject({ status: 200, token: null });
         await drain();
         expect(sent.at(-1)?.subject).toBe("Ya tienes una cuenta de Outlayr");
+    });
+
+    it("still lists sessions days after signing in", async () => {
+        const sent = stubEmail();
+        const { drain, post, t } = emailAuth();
+        await post("/sign-up/email", credentials);
+        const { cookie } = await post("/email-otp/verify-email", {
+            email: credentials.email,
+            otp: await nthCode(drain, sent, 1),
+        });
+
+        vi.advanceTimersByTime(2 * 24 * 60 * 60 * 1000);
+        const response = await t.fetch("/api/auth/list-sessions", {
+            headers: { cookie: cookie ?? "", origin: "http://localhost:3000" },
+        });
+
+        expect(response.status).toBe(200);
+        await expect(response.json()).resolves.toHaveLength(1);
     });
 
     it("stops trying passwords for one address after ten attempts", async () => {
