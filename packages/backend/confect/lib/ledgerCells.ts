@@ -7,7 +7,7 @@ import {
     ledgerCutoff,
     openingCells,
 } from "@outlayr/money/ledger-cells";
-import type { LedgerCell } from "@outlayr/money/ledger-cells";
+import type { LedgerCell, OpeningCell } from "@outlayr/money/ledger-cells";
 import { DAY_MS, utcDayStart } from "@outlayr/money/ledger-zone";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import * as Clock from "effect/Clock";
@@ -35,6 +35,7 @@ export type MoneyTable = (typeof MONEY_TABLES)[number];
 const moneyTables = new Set<string>(MONEY_TABLES);
 
 const REFRESH_DAYS = 64;
+const REFRESH_TIMEOUT_MS = 5 * 60_000;
 
 // A cell weighs about 250 bytes and a document holds 1 MiB.
 const MONTH_CELLS_MAX = 2500;
@@ -163,8 +164,8 @@ const setCells = Effect.fn("LedgerCells.setCells")(function* setCells(
     { building, run }: { building: boolean; run: number }
 ) {
     const rows = (yield* DatabaseWriter).table(syncStateTable);
-    const pending = state?.cells?.run === run ? state.cells.pending : undefined;
-    const cells = { building, run, version: LEDGER_CELLS_VERSION, ...(pending && { pending }) };
+    const current = state?.cells?.run === run ? state.cells : undefined;
+    const cells = { ...current, building, run, version: LEDGER_CELLS_VERSION };
     yield* state
         ? rows.patch(state._id, { cells, ...(building && { accountProjection: null }) })
         : rows.insert({ cells, nextSeq: 1, userId });
@@ -187,7 +188,10 @@ export const scheduleCellRefresh = Effect.fn("LedgerCells.scheduleCellRefresh")(
         return;
     }
     const pending = (state.cells?.pending ?? 0) + Math.ceil(days.length / REFRESH_DAYS);
-    yield* (yield* DatabaseWriter).table(syncStateTable).patch(state._id, { cells: { ...cells, pending } });
+    const pendingSince = state.cells?.pendingSince ?? (yield* Clock.currentTimeMillis);
+    yield* (yield* DatabaseWriter)
+        .table(syncStateTable)
+        .patch(state._id, { cells: { ...cells, pending, pendingSince } });
     for (let index = 0; index < days.length; index += REFRESH_DAYS) {
         yield* scheduler.runAfter(Duration.zero, refs.internal.ledgerCells.refresh, {
             days: days.slice(index, index + REFRESH_DAYS),
@@ -234,9 +238,9 @@ export const refreshDays = Effect.fn("LedgerCells.refreshDays")(function* refres
         }
     }
     if (generation !== undefined && state.cells.pending) {
-        const { pending, ...cells } = state.cells;
+        const { pending, pendingSince: _pendingSince, ...cells } = state.cells;
         yield* (yield* DatabaseWriter).table(syncStateTable).patch(state._id, {
-            cells: pending > 1 ? { ...cells, pending: pending - 1 } : cells,
+            cells: pending > 1 ? { ...state.cells, pending: pending - 1 } : cells,
         });
         if (pending === 1 && !cells.building) {
             yield* scheduleProjection(userId);
@@ -298,10 +302,13 @@ export const rebuildCells = Effect.fn("LedgerCells.rebuildCells")(function* rebu
 
 export const startCells = Effect.fn("LedgerCells.startCells")(function* startCells(userId: string) {
     const state = yield* syncStateOf(userId);
-    if (state?.cells?.version !== LEDGER_CELLS_VERSION) {
+    const now = yield* Clock.currentTimeMillis;
+    // A failed batch cannot decrement its count. A new generation ignores late jobs from the old one.
+    const stalled = state?.cells?.pending && now - (state.cells.pendingSince ?? 0) >= REFRESH_TIMEOUT_MS;
+    if (state?.cells?.version !== LEDGER_CELLS_VERSION || stalled) {
         yield* rebuildCells(userId, null);
     } else if (!state.cells.building && !state.cells.pending) {
-        const since = accountCutoff(yield* Clock.currentTimeMillis);
+        const since = accountCutoff(now);
         const stale =
             !state.accountProjection?.openings ||
             state.accountProjection.since !== since ||
@@ -370,6 +377,8 @@ const scheduleProjection = Effect.fn("LedgerCells.scheduleProjection")(function*
 });
 
 const MAX_PROJECTION_BYTES = 32 * 1024;
+const projectionFits = (cells: readonly OpeningCell[]) =>
+    new TextEncoder().encode(JSON.stringify(cells)).byteLength <= MAX_PROJECTION_BYTES;
 
 export const projectAccounts = Effect.fn("LedgerCells.projectAccounts")(function* projectAccounts(userId: string) {
     const state = yield* syncStateOf(userId);
@@ -393,9 +402,7 @@ export const projectAccounts = Effect.fn("LedgerCells.projectAccounts")(function
     const { cells, history } = before(since);
     const openings = [home, transactions].flatMap((cutoff) => {
         const opening = before(cutoff).cells;
-        return new TextEncoder().encode(JSON.stringify(opening)).byteLength <= MAX_PROJECTION_BYTES
-            ? [{ since: cutoff, cells: opening }]
-            : [];
+        return projectionFits(opening) ? [{ since: cutoff, cells: opening }] : [];
     });
     const noEarlierTransfers = !history.some((cell) => cell.leg === "inbound" || cell.leg === "outbound");
     // The dock counts entries starting at the account's opening day. Foreign conversions may also need the local day.
@@ -414,7 +421,7 @@ export const projectAccounts = Effect.fn("LedgerCells.projectAccounts")(function
                         (account.initialBalance !== 0 && account.initialBalanceDate > Date.parse(firstDay)))
             ));
     // Remember unsupported views, so every visit does not schedule the same unbounded fold.
-    const fallback = incomplete || new TextEncoder().encode(JSON.stringify(cells)).byteLength > MAX_PROJECTION_BYTES;
+    const fallback = incomplete || !projectionFits(cells);
     yield* (yield* DatabaseWriter).table(syncStateTable).patch(state._id, {
         accountProjection: { openings, cells: fallback ? [] : cells, noEarlierTransfers, fallback, since, through },
     });

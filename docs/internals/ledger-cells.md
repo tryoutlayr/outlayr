@@ -14,7 +14,7 @@ A day's cells are recomputed from that day's live rows. They are never adjusted 
 
 Every server-side write to `transactions`, `transfers`, `outsidePayments` or `outsideMoves` must call `scheduleCellRefresh` with the row's date, and with its old date when it moved. A writer that skips it leaves a wrong balance on the web that nothing will correct.
 
-The write increments the pending batch count and schedules the refresh. The refresh reads and folds the affected days after the write. Each batch decrements the count within its rebuild generation. Readers use the rows while any batch is pending. If a refresh fails permanently, a rebuild starts a new generation.
+The write increments the pending batch count and schedules the refresh. The refresh reads and folds the affected days after the write. Each batch decrements the count within its rebuild generation. Readers use the rows while any batch is pending. If the count stays positive for five minutes, the next build request starts a new generation. Jobs from the old generation can no longer decrement the count. Older pending counts without a timestamp qualify immediately.
 
 ## State
 
@@ -31,6 +31,8 @@ An Accounts read needs a matching cutoff and sequence, a completed build and no 
 ## Personal transaction window
 
 After the opening refresh, `ledgerCells.projectWindow` maintains one server-side `ledgerWindows` document per personal ledger. When the sequence bounds the whole ledger to 5,000 entries, a rebuild attempts to include every transaction, even tombstones. A complete snapshot stays complete through incremental updates while it fits. Otherwise the projection covers live transactions starting thirteen months back. A refresh replaces changed IDs, including date moves, from the sequence index. More than 256 changes trigger a bounded rebuild. A partial bulk read, unsupported values, a small ledger or a window above 768 KiB leaves a fallback marker. Deleting the account removes the document and blocks queued writers.
+
+Bump `WINDOW_VERSION` when the transaction wire format changes or a backfill rewrites rows without advancing their sequence. Both readers and incremental refreshes ignore windows with an older or missing version.
 
 A sync pull can only use a complete snapshot at the authenticated ledger's current sequence. Absence of the complete flag means older history might be missing. A compact page that fits the entire log can filter packed columns directly. Even transactions skipped because the browser already holds them count toward the scanned cursor. Small deltas still read the sequence index.
 

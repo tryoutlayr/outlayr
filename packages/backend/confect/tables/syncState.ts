@@ -30,6 +30,7 @@ export default Table.make(() =>
                 run: Schema.Number,
                 version: Schema.Number,
                 pending: Schema.optional(Schema.Number),
+                pendingSince: Schema.optional(Schema.Number),
             })
         ),
         nextSeq: Schema.Number,

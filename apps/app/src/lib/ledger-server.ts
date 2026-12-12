@@ -252,14 +252,14 @@ async function accountReader(
     requestedProfileId: string | null
 ) {
     const slot = requestedProfileId === null ? accountSlot(token, light?.path ?? "whole") : null;
-    const previous = slot?.current;
+    const candidate = slot?.current;
     const result = slot
         ? await timed(
               "bootstrap",
               () =>
                   client.query(api.sync.bootstrap, {
-                      ...(previous && { ifThrough: previous.cursor }),
-                      ...(light && !previous && { fallbackTables: [...syncedTableNames()] }),
+                      ...(candidate && { ifThrough: candidate.cursor }),
+                      ...(light && !candidate && { fallbackTables: [...syncedTableNames()] }),
                       ...(light?.path === "/" && { home: true }),
                       ...(light && { since: lightSince(light.path, light.asOf), accounts: light.path === "/accounts" }),
                       tables: light ? lightTables() : [...syncedTableNames()],
@@ -271,20 +271,18 @@ async function accountReader(
                   if (answer.whole || answer.recent) {
                       return answer.whole ? "whole" : "recent";
                   }
-                  return answer.through === previous?.cursor ? "unchanged" : "unavailable";
+                  return answer.through === candidate?.cursor ? "unchanged" : "unavailable";
               }
           ).catch(() => undefined)
         : undefined;
     const bootstrap = result === undefined ? undefined : answerOrThrow(result);
-    const head = async () =>
-        bootstrap?.through ??
-        (previous ? (await timed("account-head", () => client.query(api.sync.currentSeq, {})).catch(() => 0)) - 1 : -1);
+    const previous = bootstrap && candidate;
     let accountView: AccountView | undefined;
     const recent = async (scope: string | null, rates: Promise<readonly ExchangeRate[]>, load: LightLoad) => {
         if (!slot || scope !== null) {
             return pullLight(client, rates, scope, load);
         }
-        if (previous && (await head()) === previous.cursor) {
+        if (previous && bootstrap?.through === previous.cursor) {
             if (!previous.recent) {
                 return null;
             }
@@ -320,7 +318,7 @@ async function accountReader(
         if (!slot || scope !== null || previous?.recent) {
             return pullLedger(client, scope);
         }
-        const through = await head();
+        const through = bootstrap?.through ?? -1;
         if (previous && through === previous.cursor) {
             accountView = previous;
         } else {

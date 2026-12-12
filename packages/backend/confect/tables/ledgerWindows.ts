@@ -9,5 +9,6 @@ export default Table.make(() =>
         since: Schema.Number,
         through: Schema.Number,
         userId: Schema.String,
+        version: Schema.optional(Schema.Number),
     })
 ).index("by_userId", ["userId"]);

@@ -15,12 +15,18 @@ import { refuseWhileDeleting } from "./syncGuards";
 
 const MAX_BYTES = 768 * 1024;
 const MAX_DELTA = 256;
+const WINDOW_VERSION = 1;
 
 const savedWindow = (ctx: QueryCtx, userId: string) =>
     ctx.db
         .query("ledgerWindows")
         .withIndex("by_userId", (q) => q.eq("userId", userId))
         .unique();
+
+async function currentWindow(ctx: QueryCtx, userId: string) {
+    const saved = await savedWindow(ctx, userId);
+    return saved?.version === WINDOW_VERSION ? saved : null;
+}
 
 const inWindow = (row: ReturnType<typeof toWire>, since: number) =>
     row.deletedAt === null &&
@@ -44,7 +50,7 @@ export async function completeTransactions(ctx: QueryCtx, userId: string, cursor
     if (!state || (cursor > 0 && state.nextSeq - 1 - cursor <= MAX_DELTA)) {
         return null;
     }
-    const saved = await savedWindow(ctx, userId);
+    const saved = await currentWindow(ctx, userId);
     return saved?.complete && saved.packed && saved.through === state.nextSeq - 1
         ? { packed: saved.packed, through: saved.through }
         : null;
@@ -126,7 +132,7 @@ export async function windowTransactions(
     compact: boolean,
     home = false
 ) {
-    const saved = personal ? await savedWindow(ctx, userId) : null;
+    const saved = personal ? await currentWindow(ctx, userId) : null;
     const current = saved && saved.through === through && (saved.complete || saved.since <= since);
     if (current && saved.packed) {
         const { packed } = saved;
@@ -206,7 +212,7 @@ function packWindow(rows: ReturnType<typeof toWire>[], complete: boolean, since:
 }
 
 async function nextWindow(ctx: MutationCtx, userId: string, since: number, through: number) {
-    const saved = await savedWindow(ctx, userId);
+    const saved = await currentWindow(ctx, userId);
     if (
         saved?.complete !== undefined &&
         saved.home !== undefined &&
@@ -270,7 +276,7 @@ export const projectTransactions = Effect.fn("LedgerWindow.projectTransactions")
             return;
         }
         const saved = await savedWindow(ctx, userId);
-        const window = { ...projection, since, through, userId };
+        const window = { ...projection, since, through, userId, version: WINDOW_VERSION };
         await (saved ? ctx.db.replace(saved._id, window) : ctx.db.insert("ledgerWindows", window));
     });
 });

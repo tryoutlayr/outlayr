@@ -355,6 +355,37 @@ describe("ledger cells", () => {
         expect(following?.since).toBe(next);
     });
 
+    it("rebuilds a stalled refresh without interrupting batches that are still in flight", async () => {
+        const t = harness();
+        const owner = await seedProUser(t);
+        const client = authenticatedAs(t, owner);
+        const build = () => client.mutation(api.ledgerCells.build, {});
+        const read = () => client.query(api.sync.pullRecent, { since: FIRST_DAY, tables: ["transactions"] });
+        await build();
+        await settle(t);
+        await push(t, owner, ledgerWriter(3)(12));
+        // Simulate a failed batch that will never decrement its share of the pending count.
+        await t.run(async (ctx) => {
+            const state = await ctx.db
+                .query("syncState")
+                .withIndex("by_user", (q) => q.eq("userId", owner.userId))
+                .unique();
+            if (!state?.cells?.pending) {
+                throw new Error("Expected an outstanding refresh");
+            }
+            await ctx.db.patch(state._id, { cells: { ...state.cells, pending: state.cells.pending + 1 } });
+        });
+        await settle(t);
+        await build();
+        await settle(t);
+        await expect(read()).resolves.toBeNull();
+        vi.setSystemTime(Date.now() + 10 * 60_000);
+        await build();
+        await settle(t);
+        await expect(read()).resolves.not.toBeNull();
+        await expectCellsToMatchRows(t, owner.userId);
+    });
+
     it("are not kept for a ledger that was never built", async () => {
         const t = harness();
         const owner = await seedProUser(t);
@@ -859,6 +890,17 @@ describe("ledger cells", () => {
             return expected;
         };
         const rows = await verify();
+        // An obsolete wire format is unusable even when its clock still matches.
+        await t.run((ctx) => ctx.db.patch(window._id, { version: 0, packed: "[]" }));
+        await verify();
+        const recent = await client.query(api.sync.pullRecent, { compact: true, since, tables });
+        if (!recent) {
+            throw new Error("Missing recent rows");
+        }
+        expect(expandPage(recent).rows.filter((row) => row.table === "transactions")).toHaveLength(30);
+        await client.mutation(api.ledgerCells.build, {});
+        await settle(t);
+        await verify();
         const legacy = compactRows(
             rows.filter((row) => row.deletedAt === null && Number(row.fields.date) >= since),
             true
