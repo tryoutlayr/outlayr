@@ -50,21 +50,35 @@ interface Lexicon {
     every: RegExp;
     expense: RegExp;
     from: ReadonlySet<string>;
+    /** Particles that follow a name, since Japanese and Korean put the role after it. */
+    fromAfter: readonly string[];
     future: { after: RegExp; before: RegExp };
     income: RegExp;
     skip: ReadonlySet<string>;
+    skipAfter: readonly string[];
     to: ReadonlySet<string>;
+    toAfter: readonly string[];
     transferStrong: RegExp;
     transferWeak: RegExp;
     /** Sunday first, like `Date#getDay`. */
     weekdays: readonly RegExp[];
 }
 
+// CJK scripts run together without spaces, so a word boundary next to one of these always counts.
+const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}ー]/u;
+
 // Cues are matched on folded text, so they carry no accents; a space stands for any run of spaces.
 const phrase = (...alternatives: string[]) =>
-    new RegExp(`(?<![\\p{L}\\p{N}])(?:${alternatives.join("|").replaceAll(" ", "\\s+")})(?![\\p{L}\\p{N}])`, "u");
+    new RegExp(
+        `(?<!(?!${CJK.source})[\\p{L}\\p{N}])(?:${alternatives.join("|").replaceAll(" ", "\\s+")})(?!(?!${CJK.source})[\\p{L}\\p{N}])`,
+        "u"
+    );
 
 const NEVER = /(?!)/u;
+
+// CJK writes the amount right after the cue ("給料30万円"), so only a non-CJK letter ends a CJK cue.
+const cjkPhrase = (...alternatives: string[]) =>
+    new RegExp(`(?<!(?!${CJK.source})[\\p{L}\\p{N}])(?:${alternatives.join("|")})(?!(?!${CJK.source})[\\p{L}])`, "u");
 
 const EN = {
     cadences: [
@@ -82,6 +96,7 @@ const EN = {
     every: phrase("(?:every|each) (?:(\\d+|other) )?(day|week|month|year)s?"),
     expense: phrase("paid(?! me)", "spent", "bought", "purchased"),
     from: new Set(["from"]),
+    fromAfter: [],
     future: { after: NEVER, before: /(?:next|this\s+coming)\s*$/u },
     income: phrase(
         "got paid",
@@ -101,7 +116,9 @@ const EN = {
         "sold"
     ),
     skip: new Set(["my", "the", "account", "card", "wallet"]),
+    skipAfter: [],
     to: new Set(["to", "into"]),
+    toAfter: [],
     transferStrong: phrase("mov(?:e|ed|ing)", "transfer(?:red|ring)?"),
     transferWeak: phrase("sent", "send(?:ing)?"),
     weekdays: ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"].map((day) => phrase(day)),
@@ -123,6 +140,7 @@ const ES = {
     every: phrase("(?:cada|todos los|todas las) (?:(\\d+) )?(dia|semana|mes|ano)(?:s|es)?"),
     expense: phrase("gaste", "gastamos", "pague", "pagamos", "compre", "compramos", "me cobraron"),
     from: new Set(["de", "del", "desde"]),
+    fromAfter: [],
     future: { after: /^\s*(?:que\s+viene|proximo|siguiente)/u, before: /(?:proximo|proxima)\s*$/u },
     income: phrase(
         "me pag(?:aron|o|an|aban)",
@@ -146,7 +164,9 @@ const ES = {
         "gane"
     ),
     skip: new Set(["mi", "la", "el", "cuenta", "tarjeta", "billetera", "cartera"]),
+    skipAfter: [],
     to: new Set(["a", "al", "para", "hacia"]),
+    toAfter: [],
     transferStrong: phrase(
         "transferi",
         "transferir",
@@ -177,6 +197,7 @@ const PT = {
     every: phrase("(?:cada|todo|toda|todos os|todas as) (?:(\\d+) )?(dia|semana|mes|ano)(?:s|es)?"),
     expense: phrase("gastei", "paguei", "comprei", "gastamos", "pagamos", "compramos", "me cobraram"),
     from: new Set(["de", "da", "do", "das", "dos", "desde"]),
+    fromAfter: [],
     future: { after: /^\s*(?:que\s+vem|proxima|proximo|seguinte)/u, before: /(?:proximo|proxima)\s*$/u },
     income: phrase(
         "recebi",
@@ -195,7 +216,9 @@ const PT = {
         "rendimento"
     ),
     skip: new Set(["minha", "meu", "o", "conta", "cartao", "carteira"]),
+    skipAfter: [],
     to: new Set(["para", "pra", "a", "ao"]),
+    toAfter: [],
     transferStrong: phrase("transferi", "transferir", "transferimos", "movi", "mover", "movemos"),
     transferWeak: phrase("passei", "passar", "mandei", "mandar", "enviei", "enviar"),
     weekdays: [
@@ -225,6 +248,7 @@ const FR = {
     every: phrase("(?:chaque|tous les|toutes les) (?:(\\d+) )?(jour|semaine|mois|annee|an)s?"),
     expense: phrase("depense", "achete", "paye(?! par)"),
     from: new Set(["de", "du", "des", "depuis"]),
+    fromAfter: [],
     future: { after: /^\s*(?:prochain|prochaine)/u, before: NEVER },
     income: phrase(
         "j['’]ai recu",
@@ -238,7 +262,9 @@ const FR = {
         "recu"
     ),
     skip: new Set(["mon", "ma", "le", "la", "l", "compte", "carte", "portefeuille"]),
+    skipAfter: [],
     to: new Set(["a", "au", "aux", "vers", "dans", "sur", "pour"]),
+    toAfter: [],
     transferStrong: phrase("transfer(?:e|er)", "vire", "virer", "deplace", "deplacer"),
     transferWeak: phrase("envoye", "envoyer"),
     weekdays: ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"].map((day) => phrase(day)),
@@ -260,6 +286,7 @@ const DE = {
     every: phrase("(?:jede[nsmr]?|alle) (?:(\\d+|zwei|zweite[nsmr]?) )?(tag|woche|monat|jahr)(?:e|en|n|s)?"),
     expense: phrase("ausgegeben", "gekauft", "eingekauft", "bezahlt", "bezahlte", "gezahlt", "kaufte", "zahlte"),
     from: new Set(["von", "vom", "aus"]),
+    fromAfter: [],
     future: {
         after: /^\s*(?:(?:nachste|kommende)[nsmr]?\s+woche|in\s+einer\s+woche)/u,
         before: /(?:nachste|kommende)[nsmr]?\s*$/u,
@@ -300,7 +327,9 @@ const DE = {
         "karte",
         "wallet",
     ]),
+    skipAfter: [],
     to: new Set(["an", "auf", "nach", "zu", "zum", "zur", "in", "ins"]),
+    toAfter: [],
     transferStrong: phrase(
         "(?<!\\bmir (?:\\S+ ){0,6})uberweis(?:e|en|t)",
         "(?<!\\bmir (?:\\S+ ){0,6})uberwiesen",
@@ -316,6 +345,77 @@ const DE = {
     ),
 } as const satisfies Lexicon;
 
+// JA and KO have no app `Language` yet, so they stay out of `LEXICONS`; adding the language later forces the mapping.
+const JA = {
+    cadences: [
+        { re: cjkPhrase("毎日"), type: RECURRING_TYPE.daily },
+        { re: cjkPhrase("毎週"), type: RECURRING_TYPE.weekly },
+        { re: cjkPhrase("毎月", "月額"), type: RECURRING_TYPE.monthly },
+        { re: cjkPhrase("毎年", "年額"), type: RECURRING_TYPE.yearly },
+    ],
+    days: [
+        { ago: 0, re: cjkPhrase("今日", "きょう") },
+        { ago: 1, re: cjkPhrase("昨日", "きのう") },
+        { ago: 2, re: cjkPhrase("一昨日", "おととい") },
+    ],
+    decimal: ".",
+    every: /(\d+)\s*(日|週間?|か月|ヶ月|カ月|年)(?:ごと|おき)/u,
+    expense: cjkPhrase("払った", "払いました", "支払", "買った", "買いました", "使った", "使いました"),
+    from: new Set<string>(),
+    fromAfter: ["から"],
+    future: { after: NEVER, before: /(?:来週の?|次の)\s*$/u },
+    income: cjkPhrase(
+        "給料",
+        "給与",
+        "収入",
+        "入金",
+        "もらった",
+        "もらいました",
+        "受け取",
+        "振り込まれ",
+        "売った",
+        "ボーナス",
+        "返金"
+    ),
+    skip: new Set<string>(),
+    skipAfter: ["の", "カード", "口座"],
+    to: new Set<string>(),
+    toAfter: ["に", "へ"],
+    transferStrong: cjkPhrase("移した", "移動", "振替", "振り替え"),
+    transferWeak: cjkPhrase("送金", "振り込ん", "振込(?!ま)"),
+    weekdays: ["日曜日?", "月曜日?", "火曜日?", "水曜日?", "木曜日?", "金曜日?", "土曜日?"].map((day) =>
+        cjkPhrase(day)
+    ),
+} as const satisfies Lexicon;
+
+const KO = {
+    cadences: [
+        { re: cjkPhrase("매일"), type: RECURRING_TYPE.daily },
+        { re: cjkPhrase("매주"), type: RECURRING_TYPE.weekly },
+        { re: cjkPhrase("매달", "매월"), type: RECURRING_TYPE.monthly },
+        { re: cjkPhrase("매년", "매해"), type: RECURRING_TYPE.yearly },
+    ],
+    days: [
+        { ago: 0, re: cjkPhrase("오늘") },
+        { ago: 1, re: cjkPhrase("어제") },
+        { ago: 2, re: cjkPhrase("그저께", "그제") },
+    ],
+    decimal: ".",
+    every: /(\d+)\s*(일|주|개월|달|년)\s*마다/u,
+    expense: cjkPhrase("썼", "샀", "냈", "결제", "지불"),
+    from: new Set<string>(),
+    fromAfter: ["에서", "부터"],
+    future: { after: NEVER, before: /(?:다음\s*주|담주)\s*$/u },
+    income: cjkPhrase("월급", "급여", "수입", "입금됐", "입금되었", "들어왔", "받았", "환불", "팔았", "보너스"),
+    skip: new Set<string>(),
+    skipAfter: ["카드", "계좌", "통장"],
+    to: new Set<string>(),
+    toAfter: ["으로", "에게", "한테", "에", "로"],
+    transferStrong: cjkPhrase("이체", "옮겼", "옮겨"),
+    transferWeak: cjkPhrase("송금", "보냈"),
+    weekdays: ["일요일", "월요일", "화요일", "수요일", "목요일", "금요일", "토요일"].map((day) => cjkPhrase(day)),
+} as const satisfies Lexicon;
+
 const LEXICONS = {
     en: EN,
     de: DE,
@@ -326,7 +426,7 @@ const LEXICONS = {
     "pt-PT": PT,
 } as const satisfies Record<Language, Lexicon>;
 
-const ALL_LEXICONS: readonly Lexicon[] = [...new Set(Object.values(LEXICONS))];
+const ALL_LEXICONS: readonly Lexicon[] = [...new Set([...Object.values(LEXICONS), JA, KO])];
 
 // A symbol or ISO code also reads before the number ("$20", "usd 20"); a word only after it ("20 dolares").
 const SYMBOL_CURRENCY: ReadonlyMap<string, string> = new Map([
@@ -345,6 +445,11 @@ const SYMBOL_CURRENCY: ReadonlyMap<string, string> = new Map([
     ["cad", "CAD"],
     ["usdt", "USDT"],
     ["usdc", "USDC"],
+    ["¥", "JPY"],
+    ["￥", "JPY"],
+    ["₩", "KRW"],
+    ["jpy", "JPY"],
+    ["krw", "KRW"],
 ]);
 
 const WORD_CURRENCY: ReadonlyMap<string, string> = new Map([
@@ -364,6 +469,14 @@ const WORD_CURRENCY: ReadonlyMap<string, string> = new Map([
     ["bolivares", "VES"],
     ["bolivars", "VES"],
     ["tether", "USDT"],
+    ["円", "JPY"],
+    ["엔", "JPY"],
+    ["ウォン", "KRW"],
+    ["원", "KRW"],
+    ["ドル", "USD"],
+    ["달러", "USD"],
+    ["ユーロ", "EUR"],
+    ["유로", "EUR"],
 ]);
 
 const MULTIPLIER: ReadonlyMap<string, number> = new Map([
@@ -380,6 +493,13 @@ const MULTIPLIER: ReadonlyMap<string, number> = new Map([
     ["millionen", 1_000_000],
     ["milhao", 1_000_000],
     ["milhoes", 1_000_000],
+    ["千", 1000],
+    ["천", 1000],
+    ["万", 10_000],
+    ["萬", 10_000],
+    ["만", 10_000],
+    ["億", 100_000_000],
+    ["억", 100_000_000],
 ]);
 
 // A number followed by one of these is a clock time or a duration, never money.
@@ -442,6 +562,34 @@ const NOT_MONEY_AFTER: ReadonlySet<string> = new Set([
     "jahr",
     "jahre",
     "jahren",
+    "時",
+    "時間",
+    "分",
+    "日",
+    "週",
+    "週間",
+    "月",
+    "ヶ月",
+    "か月",
+    "カ月",
+    "年",
+    "歳",
+    "人",
+    "個",
+    "回",
+    "시",
+    "시간",
+    "분",
+    "일",
+    "주",
+    "개월",
+    "달",
+    "월",
+    "년",
+    "살",
+    "명",
+    "개",
+    "번",
 ]);
 
 const ORDINAL_SUFFIX: ReadonlySet<string> = new Set(["th", "st", "nd", "rd", "er", "eme", "o", "a"]);
@@ -517,15 +665,96 @@ const GROUP_SPACES = /[   ]/g;
 const WORD_CHAR = /[\p{L}\p{N}]/u;
 const DIGIT = /\d/;
 const ASCII_ONLY = /^\p{ASCII}*$/u;
-const COMBINING_MARKS = /\p{M}/gu;
-const WORD_AFTER = /([  ]?)(\p{L}+|[$€£])/uy;
+const COMBINING_MARKS = /(?![゙゚])\p{M}/gu;
+const WORD_AFTER = /([  ]?)(\p{L}+|[$€£¥￥₩])/uy;
 const WORD_BEFORE = /(\p{L}+)[  ]?$/u;
-const SYMBOL_BEFORE = /(r\$|us\$|[$€£]|\p{L}+)\.?[  ]?$/u;
+const SYMBOL_BEFORE = /(r\$|us\$|[$€£¥￥₩]|\p{L}+)\.?[  ]?$/u;
 const WORDS_BEFORE = /(?:\p{L}+\s+){1,3}$/u;
 const WHITESPACE = /\s+/;
 const LETTER_RUN = /\p{L}+/gu;
 const GROUP_HEAD = /^\d{1,3}$/;
 const GROUP_REST = /^\d{3}$/;
+
+const CJK_NUMERALS: ReadonlyMap<string, number> = new Map([
+    ["〇", 0],
+    ["零", 0],
+    ["一", 1],
+    ["二", 2],
+    ["三", 3],
+    ["四", 4],
+    ["五", 5],
+    ["六", 6],
+    ["七", 7],
+    ["八", 8],
+    ["九", 9],
+    ["일", 1],
+    ["이", 2],
+    ["삼", 3],
+    ["사", 4],
+    ["오", 5],
+    ["육", 6],
+    ["칠", 7],
+    ["팔", 8],
+    ["구", 9],
+]);
+
+const CJK_SMALL_UNITS: ReadonlyMap<string, number> = new Map([
+    ["十", 10],
+    ["百", 100],
+    ["千", 1000],
+    ["십", 10],
+    ["백", 100],
+    ["천", 1000],
+]);
+
+const CJK_BIG_UNITS: ReadonlyMap<string, number> = new Map([
+    ["万", 10_000],
+    ["萬", 10_000],
+    ["億", 100_000_000],
+    ["兆", 1_000_000_000_000],
+    ["만", 10_000],
+    ["억", 100_000_000],
+    ["조", 1_000_000_000_000],
+]);
+
+const CJK_NUMERAL_CHARS = "〇零一二三四五六七八九일이삼사오육칠팔구";
+const CJK_SMALL_CHARS = "十百千십백천";
+const CJK_BIG_CHARS = "万萬億兆만억조";
+const CJK_NUMBER_CHARS = `${CJK_NUMERAL_CHARS}${CJK_SMALL_CHARS}${CJK_BIG_CHARS}`;
+const CJK_TOKEN_START = new RegExp(`\\d+(?:[.,]\\d+)*|[${CJK_NUMBER_CHARS}]`, "gu");
+const CJK_TOKEN_AT = new RegExp(`([ \u00A0]?)(\\d+(?:[.,]\\d+)*|[${CJK_NUMBER_CHARS}])`, "uy");
+const SPACE_CHAR = /\s/u;
+
+type CjkKind = "big" | "digit" | "numeral" | "small";
+
+// A digit only takes a unit after it, so "3일" is a date and not 31.
+const CJK_FOLLOWS: Record<CjkKind, ReadonlySet<CjkKind>> = {
+    big: new Set(["digit", "numeral", "small"]),
+    digit: new Set(["big", "small"]),
+    numeral: new Set(["big", "numeral", "small"]),
+    small: new Set(["big", "digit", "numeral"]),
+};
+
+interface CjkToken {
+    end: number;
+    kind: CjkKind;
+    text: string;
+}
+
+function cjkKind(text: string): CjkKind {
+    if (DIGIT.test(text)) {
+        return "digit";
+    }
+    if (CJK_NUMERALS.has(text)) {
+        return "numeral";
+    }
+    return CJK_SMALL_UNITS.has(text) ? "small" : "big";
+}
+
+// 円です reads as one word after a number, so the longest token the word starts with wins.
+const CJK_TOKENS: readonly string[] = [...new Set([...WORD_CURRENCY.keys(), ...MULTIPLIER.keys(), ...NOT_MONEY_AFTER])]
+    .filter((token) => CJK.test(token.charAt(0)))
+    .sort((a, b) => b.length - a.length);
 
 /** Same length as `text`, so spans found in the folded copy index the original. */
 function fold(text: string): string {
@@ -545,7 +774,8 @@ function fold(text: string): string {
     return folded;
 }
 
-const isWordChar = (char: string | undefined) => char !== undefined && WORD_CHAR.test(char);
+// CJK letters join the word they sit in, so only a non-CJK letter or number ends a word.
+const isWordChar = (char: string | undefined) => char !== undefined && WORD_CHAR.test(char) && !CJK.test(char);
 
 const found = <T>(value: T, start: number, end: number): Found<T> => ({ end, start, value });
 
@@ -590,8 +820,11 @@ function wordAfter(folded: string, at: number): AfterWord | null {
         return null;
     }
     const space = match[1] ?? "";
-    const word = match[2] ?? "";
     const start = at + space.length;
+    // "500円です" would be one word, so a CJK word is cut back to the longest token it starts with.
+    const run = match[2] ?? "";
+    const token = CJK.test(run.charAt(0)) ? CJK_TOKENS.find((known) => run.startsWith(known)) : undefined;
+    const word = token ?? run;
     return { attached: space === "", end: start + word.length, start, word };
 }
 
@@ -646,12 +879,112 @@ function looksLikeDate(folded: string, start: number, end: number, value: number
     return value <= 31 ? DAY_BEFORE.has(previous) : value >= 1900 && value <= 2100 && YEAR_BEFORE.has(previous);
 }
 
+/** Chinese and Korean write "三千五百" for 3500: digits and small units add up, a big unit closes a section. */
+function cjkValue(tokens: readonly CjkToken[], decimal: DecimalMark): number | null {
+    let current: number | null = null;
+    let section = 0;
+    let total = 0;
+    for (const { kind, text } of tokens) {
+        if (kind === "digit") {
+            current = parseNumber(text, decimal);
+            if (current === null) {
+                return null;
+            }
+        } else if (kind === "numeral") {
+            current = (current ?? 0) * 10 + (CJK_NUMERALS.get(text) ?? 0);
+        } else if (kind === "small") {
+            section += (current ?? 1) * (CJK_SMALL_UNITS.get(text) ?? 0);
+            current = null;
+        } else {
+            total += (section + (current ?? 0) || 1) * (CJK_BIG_UNITS.get(text) ?? 0);
+            section = 0;
+            current = null;
+        }
+    }
+    return total + section + (current ?? 0);
+}
+
+/** Spaces may sit between parts ("5만 3천 5백"), never after a bare numeral. */
+function cjkTokensFrom(folded: string, first: CjkToken): CjkToken[] {
+    const tokens = [first];
+    for (let previous = first; ;) {
+        CJK_TOKEN_AT.lastIndex = previous.end;
+        const match = CJK_TOKEN_AT.exec(folded);
+        const space = match?.[1] ?? "";
+        const text = match?.[2] ?? "";
+        const kind = cjkKind(text);
+        if (match === null || !CJK_FOLLOWS[previous.kind].has(kind) || (space !== "" && previous.kind === "numeral")) {
+            return tokens;
+        }
+        previous = { end: CJK_TOKEN_AT.lastIndex, kind, text };
+        tokens.push(previous);
+    }
+}
+
+/** A run of CJK numerals owns the digits it spans even when it is not used as an amount. */
+interface CjkRunAmount {
+    candidate: AmountCandidate | null;
+    span: Occurrence;
+}
+
+function cjkRunAmounts(folded: string, decimal: DecimalMark, final: boolean): CjkRunAmount[] {
+    const amounts: CjkRunAmount[] = [];
+    let scanned = 0;
+    for (const match of folded.matchAll(CJK_TOKEN_START)) {
+        const start = match.index;
+        if (start < scanned) {
+            continue;
+        }
+        const [text] = match;
+        const tokens = cjkTokensFrom(folded, { end: start + text.length, kind: cjkKind(text), text });
+        scanned = tokens.at(-1)?.end ?? scanned;
+        // "5万三井住友" ends on the account's first letter, so a trailing numeral needs its currency right after.
+        if (currencyAfter(wordAfter(folded, scanned)) === null) {
+            while (tokens.at(-1)?.kind === "numeral") {
+                tokens.pop();
+            }
+        }
+        const [head] = tokens;
+        const end = tokens.at(-1)?.end;
+        if (head === undefined || end === undefined || tokens.every((token) => token.kind === "digit")) {
+            continue;
+        }
+        const before = folded[start - 1];
+        // Inside a word ("회사", "오늘") a numeral letter is only a number when a unit follows it.
+        const attached = head.kind !== "digit" && before !== undefined && CJK.test(before);
+        const hasUnit = tokens.some((token) => token.kind === "small" || token.kind === "big");
+        const value = cjkValue(tokens, decimal);
+        if (isWordChar(before) || (attached && !hasUnit) || value === null || !(value > 0)) {
+            continue;
+        }
+        const after = wordAfter(folded, end);
+        const currency = currencyAfter(after) ?? currencyBefore(folded, start);
+        const rejected = after !== null && NOT_MONEY_AFTER.has(after.word);
+        // "5万" may still become "5万円", so a bare run at the tail waits for the next word.
+        const waiting = currency === null && !final && folded.slice(end).trim() === "";
+        // A run that starts with a numeral needs its currency, or 一緒, 十分 and 千葉 would become amounts.
+        const usable = !rejected && !waiting && (head.kind === "digit" || currency !== null);
+        amounts.push({ candidate: usable ? { currency, end, start, value } : null, span: { end, start } });
+    }
+    return amounts;
+}
+
 function amountCandidates(folded: string, decimal: DecimalMark, final: boolean): AmountCandidate[] {
     const candidates: AmountCandidate[] = [];
+    const runs: Occurrence[] = [];
+    for (const { candidate, span } of cjkRunAmounts(folded, decimal, final)) {
+        runs.push(span);
+        if (candidate !== null) {
+            candidates.push(candidate);
+        }
+    }
     for (const match of folded.matchAll(NUMBER)) {
         const [literal] = match;
         const start = match.index;
         let end = start + literal.length;
+        if (runs.some((run) => start >= run.start && start < run.end)) {
+            continue;
+        }
         const before = folded[start - 1];
         const next = folded[end];
         if (isWordChar(before) || before === ":" || before === "/" || next === "/" || next === "%") {
@@ -689,7 +1022,7 @@ function amountCandidates(folded: string, decimal: DecimalMark, final: boolean):
         }
         candidates.push({ currency, end, start, value });
     }
-    return candidates;
+    return candidates.sort((a, b) => a.start - b.start);
 }
 
 interface NameEntry {
@@ -724,6 +1057,11 @@ interface Squashed {
 const foldName = (name: string) => fold(name).trim().split(WHITESPACE).join(" ");
 
 const LETTER = /\p{L}/u;
+const VOICED_MARK = /[\u3099\u309A]/u;
+
+// CJK runs straight into digits ("カフェ500円"), so a digit beside a CJK letter still ends the word.
+const endsWord = (outside: string | undefined, inside: string | undefined) =>
+    !isWordChar(outside) || (outside !== undefined && DIGIT.test(outside) && inside !== undefined && CJK.test(inside));
 
 /** Spaces and doubled letters drop out, so "Banca Amiga" and "BancaAmiga" become one key. */
 function squash(text: string): Squashed {
@@ -732,7 +1070,21 @@ function squash(text: string): Squashed {
     for (let at = 0; at < text.length;) {
         const char = String.fromCodePoint(text.codePointAt(at) ?? 0);
         const end = at + char.length;
-        for (const letter of char.normalize("NFD").replaceAll(COMBINING_MARKS, "").toLowerCase()) {
+        const voicedFrom = runs.at(-1)?.at(-1);
+        // A decomposed dakuten joins the kana before it, or ガスト would squash to カスト.
+        if (VOICED_MARK.test(char) && voicedFrom !== undefined) {
+            const voiced = `${letters.at(-1) ?? ""}${char}`.normalize("NFC");
+            runs.at(-1)?.pop();
+            if (runs.at(-1)?.length === 0) {
+                runs.pop();
+                letters.pop();
+            }
+            letters.push(voiced);
+            runs.push([{ end, start: voicedFrom.start }]);
+            at = end;
+            continue;
+        }
+        for (const letter of char.normalize("NFD").replaceAll(COMBINING_MARKS, "").normalize("NFC").toLowerCase()) {
             if (!WORD_CHAR.test(letter)) {
                 continue;
             }
@@ -801,7 +1153,9 @@ function findMentions(
     const haystack = squash(folded);
     const kept: Mention[] = [];
     const keep = (entry: NameEntry, mention: Mention) => {
-        const wholeWord = !isWordChar(folded[mention.start - 1]) && !isWordChar(folded[mention.end]);
+        const wholeWord =
+            endsWord(folded[mention.start - 1], folded[mention.start]) &&
+            endsWord(folded[mention.end], folded[mention.end - 1]);
         const waiting = !final && entry.extended && mention.end === folded.length;
         const taken = [...kept, ...blocked].some((other) => overlaps(mention, other));
         if (wholeWord && !waiting && !taken) {
@@ -825,8 +1179,9 @@ function findMentions(
                 continue;
             }
             // A run that spans a space must start after it and end before the next word.
-            const first = starts.toReversed().find((run) => !isWordChar(folded[run.start - 1])) ?? starts.at(-1);
-            const last = ends.find((run) => !isWordChar(folded[run.end])) ?? ends.at(-1);
+            const first =
+                starts.toReversed().find((run) => endsWord(folded[run.start - 1], folded[run.start])) ?? starts.at(-1);
+            const last = ends.find((run) => endsWord(folded[run.end], folded[run.end - 1])) ?? ends.at(-1);
             if (first === undefined || last === undefined) {
                 continue;
             }
@@ -844,7 +1199,35 @@ function onlyMention(mentions: readonly Mention[]): Found<string> | null {
     return first !== undefined && mentions.every((mention) => mention.id === first.id) ? mentionFound(first) : null;
 }
 
-function roleOf(folded: string, start: number, lexicon: Lexicon): "from" | "to" | null {
+const longestFirst = (words: readonly string[]) => [...words].sort((a, b) => b.length - a.length);
+
+const startsWithAt = (text: string, at: number, words: readonly string[]) =>
+    longestFirst(words).find((word) => text.startsWith(word, at));
+
+/** Japanese and Korean mark the role after the name, so a particle right after it wins over a word before it. */
+function roleAfter(folded: string, end: number, lexicon: Lexicon): "from" | "to" | null {
+    let at = end;
+    for (;;) {
+        while (folded[at] !== undefined && SPACE_CHAR.test(folded[at] ?? "")) {
+            at += 1;
+        }
+        const skip = startsWithAt(folded, at, lexicon.skipAfter);
+        if (skip === undefined) {
+            break;
+        }
+        at += skip.length;
+    }
+    if (startsWithAt(folded, at, lexicon.fromAfter) !== undefined) {
+        return "from";
+    }
+    return startsWithAt(folded, at, lexicon.toAfter) === undefined ? null : "to";
+}
+
+function roleOf(folded: string, start: number, end: number, lexicon: Lexicon): "from" | "to" | null {
+    const after = roleAfter(folded, end, lexicon);
+    if (after !== null) {
+        return after;
+    }
     const words = WORDS_BEFORE.exec(folded.slice(0, start))?.[0].trim().split(WHITESPACE) ?? [];
     for (const word of words.toReversed()) {
         if (lexicon.from.has(word)) {
@@ -905,9 +1288,27 @@ function dateOf(lexicon: Lexicon, folded: string, now: Date, final: boolean): Fo
     return found(spokenDateToLocal(localIsoDate(day), now), first.start, first.end);
 }
 
+const CJK_UNITS: ReadonlyMap<string, RecurringType> = new Map([
+    ["日", RECURRING_TYPE.daily],
+    ["일", RECURRING_TYPE.daily],
+    ["週", RECURRING_TYPE.weekly],
+    ["주", RECURRING_TYPE.weekly],
+    ["か", RECURRING_TYPE.monthly],
+    ["ヶ", RECURRING_TYPE.monthly],
+    ["カ", RECURRING_TYPE.monthly],
+    ["개", RECURRING_TYPE.monthly],
+    ["달", RECURRING_TYPE.monthly],
+    ["年", RECURRING_TYPE.yearly],
+    ["년", RECURRING_TYPE.yearly],
+]);
+
 function typeOfUnit(unit: string): RecurringType {
     if (unit.startsWith("jahr")) {
         return RECURRING_TYPE.yearly;
+    }
+    const cjk = CJK_UNITS.get(unit.charAt(0));
+    if (cjk !== undefined) {
+        return cjk;
     }
     switch (unit.charAt(0)) {
         case "d":
@@ -994,10 +1395,18 @@ function cueCount(lexicon: Lexicon, folded: string, words: readonly string[]): n
     return cueWords.length + phrases.filter((re) => re.test(folded)).length;
 }
 
+const HANGUL = /\p{Script=Hangul}/gu;
+const KANA_OR_HAN = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}ー]/gu;
+const LATIN = /\p{Script=Latin}/gu;
+
 function spokenLexicon(preferred: Lexicon, folded: string): Lexicon {
+    const hangul = folded.match(HANGUL)?.length ?? 0;
+    const kanaOrHan = folded.match(KANA_OR_HAN)?.length ?? 0;
+    const cjkFirst = hangul >= kanaOrHan ? KO : JA;
+    // Mostly CJK text with no cue yet still reads "1,200円" the CJK way; any cue then outvotes the script.
+    let best = hangul + kanaOrHan > (folded.match(LATIN)?.length ?? 0) ? cjkFirst : preferred;
     const words = folded.match(LETTER_RUN) ?? [];
-    let best = preferred;
-    let bestCount = cueCount(preferred, folded, words);
+    let bestCount = cueCount(best, folded, words);
     for (const lexicon of ALL_LEXICONS) {
         const count = cueCount(lexicon, folded, words);
         if (count > bestCount) {
@@ -1046,7 +1455,7 @@ export function createLiveParser(context: LiveContext): (text: string, options?:
         const strong = lexicon.transferStrong.exec(folded);
         const weak = strong === null ? lexicon.transferWeak.exec(folded) : null;
         const mentions = findMentions(spoken(folded), accounts, final);
-        const roles = mentions.map((mention) => roleOf(folded, mention.start, lexicon));
+        const roles = mentions.map((mention) => roleOf(folded, mention.start, mention.end, lexicon));
         const settledWeak = weak !== null && (roles.includes("from") || new Set(mentions.map((m) => m.id)).size > 1);
         const cue = strong ?? (settledWeak ? weak : null);
 
