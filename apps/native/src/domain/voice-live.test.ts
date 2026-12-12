@@ -507,7 +507,15 @@ describe("Japanese and Korean", () => {
         ["2.5万円", 25_000, "JPY"],
         ["5만 3천 5백 원", 53_500, "KRW"],
         ["5 万 3千円", 53_000, "JPY"],
-        ["커피오천원", 5000, "KRW"],
+        ["커피 오천원", 5000, "KRW"],
+        ["千百円", 1100, "JPY"],
+        ["천백원", 1100, "KRW"],
+        ["百十一円", 111, "JPY"],
+        ["¥五百五十六", 556, "JPY"],
+        ["¥五", 5, "JPY"],
+        ["어제 인천 5만원 결제", 50_000, "KRW"],
+        ["5천원 만두 샀어", 5000, "KRW"],
+        ["사원증 재발급에 5000원 썼어", 5000, "KRW"],
         ["¥5万", 50_000, "JPY"],
         ["₩5천", 5000, "KRW"],
         ["¥五百", 500, "JPY"],
@@ -524,7 +532,7 @@ describe("Japanese and Korean", () => {
         expect(spanOf(text, draft.currency)).toBe("円");
     });
 
-    it.each(["一緒に", "十分", "千葉で", "오늘", "3日", "5월", "3시", "5万人", "3일마다", "회사"])(
+    it.each(["一緒に", "十分", "千葉で", "오늘", "3日", "5월", "3시", "5万人", "3일마다", "회사", "사원증", "백화점"])(
         "does not read %s as money",
         (text) => {
             expect(parseCjk(text, { final: true }).amount).toBeNull();
@@ -543,6 +551,8 @@ describe("Japanese and Korean", () => {
         expect(parseLiveDraft("カストで500円", context, { final: true }).accountId).toBeNull();
         const both = { ...context, accounts: [...context.accounts, { currency: "JPY", id: "kasuto", name: "カスト" }] };
         expect(parseLiveDraft("カ\u3099ストで500円", both, { final: true }).accountId?.value).toBe("gusto");
+        const fuel = { ...context, accounts: [], categories: [{ id: "fuel", income: false, name: "ガソリン" }] };
+        expect(parseLiveDraft("カ\u3099ソリン500円", fuel, { final: true }).categoryId?.value).toBe("fuel");
     });
 
     it("finds a category written without spaces", () => {
@@ -592,6 +602,25 @@ describe("Japanese and Korean", () => {
         expect(spanOf(korean, ko.fromAccountId)).toBe("신한");
         expect(spanOf(korean, ko.toAccountId)).toBe("국민");
         expect(ko.amount?.value).toBe(100_000);
+        const kakao = parseLiveDraft(
+            "카카오에서 신한으로 5만원 이체",
+            {
+                categories: [],
+                currency: "USD",
+                language: "en" as const,
+                now: NOW,
+                accounts: [
+                    ...ACCOUNTS,
+                    {
+                        currency: "KRW",
+                        id: "kakao",
+                        name: "카카오",
+                    },
+                ],
+            },
+            { final: true }
+        );
+        expect(spanOf("카카오에서 신한으로 5만원 이체", kakao.fromAccountId)).toBe("카카오");
         expect(ko.currency?.value).toBe("KRW");
     });
 
@@ -603,7 +632,16 @@ describe("Japanese and Korean", () => {
         const ja = parseCjk("楽天から5万三井住友に移した", { final: true });
         expect(ja.amount?.value).toBe(50_000);
         expect(ja.toAccountId?.value).toBe("mitsui");
-        expect(parseCjk("신한에서국민으로삼만원이체", { final: true }).amount?.value).toBe(30_000);
+        expect(parseCjk("신한에서 국민으로 삼만원 이체", { final: true }).amount?.value).toBe(30_000);
+        expect(parseCjk("5천 만두 샀어", { final: true }).amount?.value).toBe(5000);
+        expect(parseCjk("5만 3일마다", { final: true }).amount?.value).toBe(50_000);
+        expect(parseCjk("5万 2週間ごとに", { final: true }).amount?.value).toBe(50_000);
+        expect(parseCjk("5만 주유했어", { final: true }).amount?.value).toBe(50_000);
+        expect(parseCjk("5만 월요일에 결제", { final: true }).amount?.value).toBe(50_000);
+        expect(parseCjk("5만큼", { final: true }).amount?.value).toBe(5);
+        const daily = parseCjk("매일 오천원", { final: true });
+        expect(daily.amount?.value).toBe(5000);
+        expect(daily.recurrence?.value.type).toBe(RECURRING_TYPE.daily);
     });
 
     it("reads Latin account names in a Japanese sentence by its cue, not its script", () => {
@@ -615,6 +653,16 @@ describe("Japanese and Korean", () => {
         expect(netflix.amount?.value).toBe(1200);
         expect(netflix.recurrence?.value.type).toBe(RECURRING_TYPE.monthly);
         expect(parse("I got paid 20 at 三井住友銀行新宿駅前支店", "en", { final: true }).income?.value).toBe(true);
+        const flush = parse("Netflix毎月1,200円", "es", { final: true });
+        expect(flush.amount?.value).toBe(1200);
+        expect(flush.recurrence?.value.type).toBe(RECURRING_TYPE.monthly);
+        expect(parse("Netflix 1,200円", "es", { final: true }).amount?.value).toBe(1200);
+    });
+
+    it("reads a cue written flush against the amount", () => {
+        expect(parseCjk("신한에서 국민으로 5000이체", { final: true }).kind?.value).toBe("transfer");
+        expect(parseCjk("楽天から三井住友に5000移した", { final: true }).kind?.value).toBe("transfer");
+        expect(parseCjk("5000받았어", { final: true }).income?.value).toBe(true);
     });
 
     it("treats a weak transfer cue as a transfer only once a source says so", () => {
@@ -647,5 +695,9 @@ describe("Japanese and Korean", () => {
         expect(parseCjk("5万").amount).toBeNull();
         expect(parseCjk("5万", { final: true }).amount?.value).toBe(50_000);
         expect(parseCjk("3일마다 2만").amount).toBeNull();
+        // The compound is still being said, so nothing shows until its currency or the next word.
+        expect(parseCjk("5만 오").amount).toBeNull();
+        expect(parseCjk("5만 오천").amount).toBeNull();
+        expect(parseCjk("5만 오천원").amount?.value).toBe(55_000);
     });
 });

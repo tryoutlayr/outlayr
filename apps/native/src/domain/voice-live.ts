@@ -76,9 +76,8 @@ const phrase = (...alternatives: string[]) =>
 
 const NEVER = /(?!)/u;
 
-// CJK writes the amount right after the cue ("給料30万円"), so only a non-CJK letter ends a CJK cue.
-const cjkPhrase = (...alternatives: string[]) =>
-    new RegExp(`(?<!(?!${CJK.source})[\\p{L}\\p{N}])(?:${alternatives.join("|")})(?!(?!${CJK.source})[\\p{L}])`, "u");
+// CJK cues sit flush against digits, names and particles ("5000移した", "Netflix毎月"), so they match anywhere.
+const cjkPhrase = (...alternatives: string[]) => new RegExp(alternatives.join("|"), "u");
 
 const EN = {
     cadences: [
@@ -732,12 +731,13 @@ const CJK_FOLLOWS: Record<CjkKind, ReadonlySet<CjkKind>> = {
     big: new Set(["digit", "numeral", "small"]),
     digit: new Set(["big", "small"]),
     numeral: new Set(["big", "numeral", "small"]),
-    small: new Set(["big", "digit", "numeral"]),
+    small: new Set(["big", "digit", "numeral", "small"]),
 };
 
 interface CjkToken {
     end: number;
     kind: CjkKind;
+    spaced: boolean;
     text: string;
 }
 
@@ -750,6 +750,12 @@ function cjkKind(text: string): CjkKind {
     }
     return CJK_SMALL_UNITS.has(text) ? "small" : "big";
 }
+
+const HANGUL_LETTER = /\p{Script=Hangul}/u;
+const YEN_OR_WON = /^[¥￥₩]$/u;
+const HANGUL_CURRENCIES: readonly string[] = [...WORD_CURRENCY.keys()].filter((word) =>
+    HANGUL_LETTER.test(word.charAt(0))
+);
 
 // 円です reads as one word after a number, so the longest token the word starts with wins.
 const CJK_TOKENS: readonly string[] = [...new Set([...WORD_CURRENCY.keys(), ...MULTIPLIER.keys(), ...NOT_MONEY_AFTER])]
@@ -824,9 +830,16 @@ function wordAfter(folded: string, at: number): AfterWord | null {
     // "500円です" would be one word, so a CJK word is cut back to the longest token it starts with.
     const run = match[2] ?? "";
     const token = CJK.test(run.charAt(0)) ? CJK_TOKENS.find((known) => run.startsWith(known)) : undefined;
-    const word = token ?? run;
+    // "5만큼" is "as much as 5", not 50,000.
+    const multiplied =
+        token !== undefined && MULTIPLIER.has(token) && hangulWordGoesOn(folded, start + token.length, token);
+    const word = multiplied ? run : (token ?? run);
     return { attached: space === "", end: start + word.length, start, word };
 }
+
+// "3일" and "5月" are dates, but "5만 주유" and "5万 2週間" put a new word after the amount.
+const notMoney = (after: AfterWord) =>
+    NOT_MONEY_AFTER.has(after.word) && (after.attached || !CJK.test(after.word.charAt(0)));
 
 const lastWord = (before: string) => WORD_BEFORE.exec(before)?.[1] ?? "";
 
@@ -880,13 +893,14 @@ function looksLikeDate(folded: string, start: number, end: number, value: number
 }
 
 /** Chinese and Korean write "三千五百" for 3500: digits and small units add up, a big unit closes a section. */
-function cjkValue(tokens: readonly CjkToken[], decimal: DecimalMark): number | null {
+function cjkValue(tokens: readonly CjkToken[]): number | null {
     let current: number | null = null;
     let section = 0;
     let total = 0;
     for (const { kind, text } of tokens) {
         if (kind === "digit") {
-            current = parseNumber(text, decimal);
+            // A run with CJK units is written the CJK way, where "." is the decimal mark.
+            current = parseNumber(text, ".");
             if (current === null) {
                 return null;
             }
@@ -904,21 +918,51 @@ function cjkValue(tokens: readonly CjkToken[], decimal: DecimalMark): number | n
     return total + section + (current ?? 0);
 }
 
+// "만두", "백화점" and "오늘" start with a numeral letter, so one running into more Hangul is that word.
+function hangulWordGoesOn(folded: string, at: number, text: string): boolean {
+    const next = folded[at];
+    return (
+        HANGUL_LETTER.test(text) &&
+        next !== undefined &&
+        HANGUL_LETTER.test(next) &&
+        !CJK_NUMBER_CHARS.includes(next) &&
+        !HANGUL_CURRENCIES.some((word) => folded.startsWith(word, at))
+    );
+}
+
 /** Spaces may sit between parts ("5만 3천 5백"), never after a bare numeral. */
 function cjkTokensFrom(folded: string, first: CjkToken): CjkToken[] {
     const tokens = [first];
     for (let previous = first; ;) {
         CJK_TOKEN_AT.lastIndex = previous.end;
         const match = CJK_TOKEN_AT.exec(folded);
-        const space = match?.[1] ?? "";
+        const spaced = (match?.[1] ?? "") !== "";
         const text = match?.[2] ?? "";
         const kind = cjkKind(text);
-        if (match === null || !CJK_FOLLOWS[previous.kind].has(kind) || (space !== "" && previous.kind === "numeral")) {
+        const end = CJK_TOKEN_AT.lastIndex;
+        // 千百 is 1100, but a small unit after a smaller one starts a new number.
+        const ascending =
+            kind === "small" &&
+            previous.kind === "small" &&
+            (CJK_SMALL_UNITS.get(text) ?? 0) >= (CJK_SMALL_UNITS.get(previous.text) ?? 0);
+        if (
+            match === null ||
+            !CJK_FOLLOWS[previous.kind].has(kind) ||
+            (spaced && previous.kind === "numeral") ||
+            ascending ||
+            hangulWordGoesOn(folded, end, text)
+        ) {
             return tokens;
         }
-        previous = { end: CJK_TOKEN_AT.lastIndex, kind, text };
+        previous = { end, kind, spaced, text };
         tokens.push(previous);
     }
+}
+
+// A trailing numeral or spaced digit stays only with a currency in front and no letter right after it.
+function endsLoose(last: CjkToken | undefined, unpriced: boolean, folded: string): boolean {
+    const loose = last !== undefined && (last.kind === "numeral" || (last.kind === "digit" && last.spaced));
+    return loose && (unpriced || LETTER.test(folded[last.end] ?? ""));
 }
 
 /** A run of CJK numerals owns the digits it spans even when it is not used as an amount. */
@@ -927,7 +971,7 @@ interface CjkRunAmount {
     span: Occurrence;
 }
 
-function cjkRunAmounts(folded: string, decimal: DecimalMark, final: boolean): CjkRunAmount[] {
+function cjkRunAmounts(folded: string, final: boolean): CjkRunAmount[] {
     const amounts: CjkRunAmount[] = [];
     let scanned = 0;
     for (const match of folded.matchAll(CJK_TOKEN_START)) {
@@ -936,11 +980,18 @@ function cjkRunAmounts(folded: string, decimal: DecimalMark, final: boolean): Cj
             continue;
         }
         const [text] = match;
-        const tokens = cjkTokensFrom(folded, { end: start + text.length, kind: cjkKind(text), text });
+        const firstEnd = start + text.length;
+        if (hangulWordGoesOn(folded, firstEnd, text)) {
+            scanned = firstEnd;
+            continue;
+        }
+        const tokens = cjkTokensFrom(folded, { end: firstEnd, kind: cjkKind(text), spaced: false, text });
         scanned = tokens.at(-1)?.end ?? scanned;
-        // "5万三井住友" ends on the account's first letter, so a trailing numeral needs its currency right after.
-        if (currencyAfter(wordAfter(folded, scanned)) === null) {
-            while (tokens.at(-1)?.kind === "numeral") {
+        const prefix = currencyBefore(folded, start);
+        const suffix = currencyAfter(wordAfter(folded, scanned));
+        // "5만 이체", "5万三井住友" and "5万 2週間" end on the start of the next word, not on part of the amount.
+        if (suffix === null) {
+            while (endsLoose(tokens.at(-1), prefix === null, folded)) {
                 tokens.pop();
             }
         }
@@ -950,18 +1001,18 @@ function cjkRunAmounts(folded: string, decimal: DecimalMark, final: boolean): Cj
             continue;
         }
         const before = folded[start - 1];
-        // Inside a word ("회사", "오늘") a numeral letter is only a number when a unit follows it.
-        const attached = head.kind !== "digit" && before !== undefined && CJK.test(before);
         const hasUnit = tokens.some((token) => token.kind === "small" || token.kind === "big");
-        const value = cjkValue(tokens, decimal);
-        if (isWordChar(before) || (attached && !hasUnit) || value === null || !(value > 0)) {
+        // Korean spaces its words, so a numeral inside one ("인천", "매일") or a lone 사 or 오 ("사원") is no number.
+        const hangulWord = HANGUL_LETTER.test(head.text) && ((before !== undefined && LETTER.test(before)) || !hasUnit);
+        const value = cjkValue(tokens);
+        if (isWordChar(before) || hangulWord || value === null || !(value > 0)) {
             continue;
         }
         const after = wordAfter(folded, end);
-        const currency = currencyAfter(after) ?? currencyBefore(folded, start);
-        const rejected = after !== null && NOT_MONEY_AFTER.has(after.word);
-        // "5万" may still become "5万円", so a bare run at the tail waits for the next word.
-        const waiting = currency === null && !final && folded.slice(end).trim() === "";
+        const currency = currencyAfter(after) ?? prefix;
+        const rejected = after !== null && notMoney(after);
+        // "5万" may still become "5万円" and "5만 오" become "5만 오천", so a bare run at the tail waits.
+        const waiting = currency === null && !final && folded.slice(scanned).trim() === "";
         // A run that starts with a numeral needs its currency, or 一緒, 十分 and 千葉 would become amounts.
         const usable = !rejected && !waiting && (head.kind === "digit" || currency !== null);
         amounts.push({ candidate: usable ? { currency, end, start, value } : null, span: { end, start } });
@@ -969,10 +1020,16 @@ function cjkRunAmounts(folded: string, decimal: DecimalMark, final: boolean): Cj
     return amounts;
 }
 
+// "1,200円" is written the Japanese way whatever the app language, so "." is its decimal mark.
+function writtenDecimal(folded: string, currency: Found<string> | null, decimal: DecimalMark): DecimalMark {
+    const text = currency === null ? "" : folded.slice(currency.start, currency.end);
+    return CJK.test(text) || YEN_OR_WON.test(text) ? "." : decimal;
+}
+
 function amountCandidates(folded: string, decimal: DecimalMark, final: boolean): AmountCandidate[] {
     const candidates: AmountCandidate[] = [];
     const runs: Occurrence[] = [];
-    for (const { candidate, span } of cjkRunAmounts(folded, decimal, final)) {
+    for (const { candidate, span } of cjkRunAmounts(folded, final)) {
         runs.push(span);
         if (candidate !== null) {
             candidates.push(candidate);
@@ -997,21 +1054,21 @@ function amountCandidates(folded: string, decimal: DecimalMark, final: boolean):
         if (dangling && !final) {
             continue;
         }
-        let value = parseNumber(literal, decimal);
-        if (value === null || !(value > 0)) {
-            continue;
-        }
         let after = wordAfter(folded, end);
-        if (after !== null && (NOT_MONEY_AFTER.has(after.word) || (after.attached && ORDINAL_SUFFIX.has(after.word)))) {
+        if (after !== null && (notMoney(after) || (after.attached && ORDINAL_SUFFIX.has(after.word)))) {
             continue;
         }
         const multiplier = after === null ? undefined : MULTIPLIER.get(after.word);
         if (after !== null && multiplier !== undefined) {
-            value *= multiplier;
             ({ end } = after);
             after = wordAfter(folded, end);
         }
         const currency = currencyAfter(after) ?? currencyBefore(folded, start);
+        const value =
+            (parseNumber(literal, writtenDecimal(folded, currency, decimal)) ?? Number.NaN) * (multiplier ?? 1);
+        if (!(value > 0)) {
+            continue;
+        }
         const bare = multiplier === undefined && currency === null;
         // A bare tail may still become "20 mil" or "1.500", so it waits for the next word.
         if (bare && !final && folded.slice(end).trim() === "") {
@@ -1058,6 +1115,7 @@ const foldName = (name: string) => fold(name).trim().split(WHITESPACE).join(" ")
 
 const LETTER = /\p{L}/u;
 const VOICED_MARK = /[\u3099\u309A]/u;
+const KANA = /[\p{Script=Hiragana}\p{Script=Katakana}]/gu;
 
 // CJK runs straight into digits ("カフェ500円"), so a digit beside a CJK letter still ends the word.
 const endsWord = (outside: string | undefined, inside: string | undefined) =>
@@ -1164,8 +1222,11 @@ function findMentions(
     };
     for (const entry of entries) {
         if (!entry.loose) {
-            for (let at = folded.indexOf(entry.name); at !== -1; at = folded.indexOf(entry.name, at + 1)) {
-                keep(entry, { end: at + entry.name.length, id: entry.id, start: at });
+            // A transcript may spell ガ as カ plus a separate dakuten, so the decomposed spelling matches too.
+            for (const name of new Set([entry.name, entry.name.replaceAll(KANA, (kana) => kana.normalize("NFD"))])) {
+                for (let at = folded.indexOf(name); at !== -1; at = folded.indexOf(name, at + 1)) {
+                    keep(entry, { end: at + name.length, id: entry.id, start: at });
+                }
             }
             continue;
         }
@@ -1180,8 +1241,8 @@ function findMentions(
             }
             // A run that spans a space must start after it and end before the next word.
             const first =
-                starts.toReversed().find((run) => endsWord(folded[run.start - 1], folded[run.start])) ?? starts.at(-1);
-            const last = ends.find((run) => endsWord(folded[run.end], folded[run.end - 1])) ?? ends.at(-1);
+                starts.toReversed().find((run) => !WORD_CHAR.test(folded[run.start - 1] ?? "")) ?? starts.at(-1);
+            const last = ends.find((run) => !WORD_CHAR.test(folded[run.end] ?? "")) ?? ends.at(-1);
             if (first === undefined || last === undefined) {
                 continue;
             }
