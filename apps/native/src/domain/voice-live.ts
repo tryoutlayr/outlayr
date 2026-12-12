@@ -358,7 +358,8 @@ const JA = {
         { ago: 2, re: cjkPhrase("一昨日", "おととい") },
     ],
     decimal: ".",
-    every: /(\d+|[一二三四五六七八九十])\s*(日|週間?|か月|ヶ月|カ月|年)(?:ごと|おき)/u,
+    // The lookbehind leaves 十二週間 unset rather than reading every 2 weeks.
+    every: /(?<![一二三四五六七八九十])(\d+|[一二三四五六七八九十])\s*(日|週間?|か月|ヶ月|カ月|年)(?:ごと|おき)/u,
     expense: cjkPhrase("払った", "払いました", "支払", "買った", "買いました", "使った", "使いました"),
     from: new Set<string>(),
     fromAfter: ["から"],
@@ -382,7 +383,14 @@ const JA = {
     toAfter: ["に", "へ"],
     transferStrong: cjkPhrase("移し(?:た|ま)", "移動し", "振り替え"),
     // Nouns like 移動 and 振替 also name fees ("移動費"), so they need an account role first.
-    transferWeak: cjkPhrase("送金", "振り込ん", "振り込み", "振込(?!ま)", "移動", "振替"),
+    transferWeak: cjkPhrase(
+        "送金",
+        "振り込ん",
+        "振り込み(?!手数料)",
+        "振込(?!ま|手数料)",
+        "移動(?!費)",
+        "振替(?!手数料)"
+    ),
     weekdays: ["日曜日?", "月曜日?", "火曜日?", "水曜日?", "木曜日?", "金曜日?", "土曜日?"].map((day) =>
         cjkPhrase(day)
     ),
@@ -401,7 +409,7 @@ const KO = {
         { ago: 2, re: cjkPhrase("그저께", "그제") },
     ],
     decimal: ".",
-    every: /(\d+|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열)\s*(일|주|개월|달|년)\s*마다/u,
+    every: /(?<!\p{L})(\d+|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열)\s*(일|주|개월|달|년)\s*마다/u,
     expense: cjkPhrase("썼", "샀", "냈", "결제", "지불"),
     from: new Set<string>(),
     fromAfter: ["에서", "부터"],
@@ -413,7 +421,7 @@ const KO = {
     toAfter: ["으로", "에게", "한테", "에", "로"],
     transferStrong: cjkPhrase("이체했", "이체해", "이체할", "옮겼", "옮겨"),
     // A bare 이체 also names a fee ("이체 수수료"), so it needs an account role first.
-    transferWeak: cjkPhrase("이체", "송금", "보냈"),
+    transferWeak: cjkPhrase("이체(?!\\s*수수료)", "송금(?!\\s*수수료)", "보냈"),
     weekdays: ["일요일", "월요일", "화요일", "수요일", "목요일", "금요일", "토요일"].map((day) => cjkPhrase(day)),
 } as const satisfies Lexicon;
 
@@ -849,7 +857,23 @@ function wordAfter(folded: string, at: number): AfterWord | null {
 
 const WON_FOLLOWERS: ReadonlySet<string> = new Set("에을이은도씩짜정으어만입");
 const KANA_LETTER = /[\p{Script=Hiragana}\p{Script=Katakana}]/u;
-const COUNTER_SUFFIXES: readonly string[] = ["마다", "에", "동안", "간", "째", "후", "전", "부터", "까지"];
+const COUNTER_SUFFIXES: readonly string[] = [
+    "마다",
+    "에",
+    "동안",
+    "간",
+    "째",
+    "후",
+    "전",
+    "부터",
+    "까지",
+    "은",
+    "는",
+    "이",
+    "도",
+    "後",
+    "前",
+];
 
 // "3일" and "3 일마다" are dates, but "5만 주유" and "5만 월요일" put a new word after the amount.
 const notMoney = (folded: string, after: AfterWord) =>
@@ -1225,7 +1249,9 @@ function prepareNames(
 const overlaps = (a: { end: number; start: number }, b: { end: number; start: number }) =>
     a.start < b.end && b.start < a.end;
 
+// Longest first, so 에서 and 에게 win over 에.
 const KOREAN_PARTICLES: readonly string[] = [
+    "에게서",
     "에서",
     "으로",
     "로",
@@ -1253,17 +1279,21 @@ const KOREAN_PARTICLES: readonly string[] = [
     "만",
 ];
 
+const particleAt = (folded: string, at: number) => KOREAN_PARTICLES.find((word) => folded.startsWith(word, at));
+
 // Korean spaces its words, so a Hangul name ends only where a particle starts ("국민으로", not "국민연금").
 function insideKoreanWord(folded: string, mention: Occurrence): boolean {
     const last = folded[mention.end - 1] ?? "";
-    const next = folded[mention.end] ?? "";
     if (!HANGUL_LETTER.test(last)) {
         return false;
     }
     const joinedBefore = HANGUL_LETTER.test(folded[mention.start - 1] ?? "");
-    const joinedAfter =
-        HANGUL_LETTER.test(next) && !KOREAN_PARTICLES.some((word) => folded.startsWith(word, mention.end));
-    return joinedBefore || joinedAfter;
+    let at = mention.end;
+    // Particles may stack ("국민은행에서"), but the word must end there: "국민의힘" is a party, not the bank.
+    for (let word = particleAt(folded, at); word !== undefined; word = particleAt(folded, at)) {
+        at += word.length;
+    }
+    return joinedBefore || HANGUL_LETTER.test(folded[at] ?? "");
 }
 
 function findMentions(
@@ -1567,6 +1597,12 @@ function prepareReading(context: LiveContext, spoken: (folded: string) => string
     };
 }
 
+// A bare spelled-out Hangul number may be a place ("이천"), so a digit amount wins over it.
+function pickAmount(folded: string, chosen: readonly AmountCandidate[]): AmountCandidate | undefined {
+    const spelled = (item: AmountCandidate) => item.currency === null && HANGUL_LETTER.test(folded[item.start] ?? "");
+    return chosen.find((item) => item.currency !== null) ?? chosen.find((item) => !spelled(item)) ?? chosen[0];
+}
+
 /** Folds the user's names once; the returned function is cheap enough to run on every partial transcript. */
 export function createLiveParser(context: LiveContext): (text: string, options?: LiveParseOptions) => LiveDraft {
     const preferred: Lexicon = LEXICONS[context.language];
@@ -1579,7 +1615,7 @@ export function createLiveParser(context: LiveContext): (text: string, options?:
         const lexicon = spokenLexicon(preferred, folded);
         const { accounts, expenseCategories, incomeCategories, spoken } = readingOf(lexicon);
         const chosen = amountCandidates(folded, lexicon.decimal, final);
-        const candidate = chosen.find((item) => item.currency !== null) ?? chosen[0];
+        const candidate = pickAmount(folded, chosen);
         const currency = candidate?.currency ?? null;
         const amount = amountIn(candidate, currency?.value ?? context.currency);
         const date = dateOf(lexicon, folded, context.now, final);
