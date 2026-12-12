@@ -34,6 +34,7 @@ const LISTINGS = [
     { href: "https://launched.tools/tools/outlayr", key: "launchedTools", logo: "/listings/launched-tools.svg" },
     { href: "https://www.uneed.best/tool/outlayr", key: "uneed", logo: "/listings/uneed.webp" },
     { href: "https://todays.tools/p/outlayr", key: "todaysTools", logo: "/listings/todays-tools.svg" },
+    { href: "https://debutyard.com/p/outlayr?ref=badge", key: "debutYard", logo: "/listings/debutyard.svg" },
 ] as const;
 
 const SOCIALS = [

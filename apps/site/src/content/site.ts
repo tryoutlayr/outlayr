@@ -86,6 +86,7 @@ export default {
         language: "Language",
         listings: {
             alternativeTo: "Listed on AlternativeTo",
+            debutYard: "Featured on DebutYard",
             launchedTools: "Featured on launched.tools · Reviewed",
             peerPush: "Trending on PeerPush",
             productHunt: "On Product Hunt",
