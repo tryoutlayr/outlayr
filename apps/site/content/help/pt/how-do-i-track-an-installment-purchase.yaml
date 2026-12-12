@@ -23,6 +23,6 @@ steps:
       title: No iPhone e no Android
 more:
     - body:
-          - Um pedido que você começou antes do Outlayr pode ser lido a partir de capturas de tela do plano de pagamento, até 5 por vez. Cada importação usa um dos 30 lançamentos por mês do plano grátis.
+          - Um pedido que você começou antes do Outlayr pode ser lido a partir de capturas de tela do plano de pagamento, até 5 por vez. Cada importação usa um dos 10 lançamentos por mês do plano grátis.
       id: existing-orders
       title: Um pedido já em andamento

@@ -95,7 +95,7 @@ apps:
           - label: Cómo registras
             text: "{{fintonicRows.2.outlayr}}"
           - label: Sincronización bancaria
-            text: Ninguna en Francia ni Bélgica. Con Pro, vincula bancos canadienses a través de Stripe. En Android puede registrar compras desde las notificaciones de las apps que actives, como la de tu banco, hasta 30 al mes en el plan gratis
+            text: Ninguna en Francia ni Bélgica. Con Pro, vincula bancos canadienses a través de Stripe. En Android puede registrar compras desde las notificaciones de las apps que actives, como la de tu banco, hasta 10 al mes en el plan gratis
           - label: Monedas
             text: "{{outlayr.currencies}}"
           - label: En Quebec
@@ -176,7 +176,7 @@ facts:
 faq:
     - answer: "Depende de dónde esté tu banco y de cómo quieras que entren los registros. En Francia, Bankin' y Linxo sincronizan tus cuentas y clasifican el gasto, las dos gratis con opciones de pago. Finary sirve más para el patrimonio que para el presupuesto. Monefy y Outlayr no se conectan a bancos franceses: Monefy registra una compra en dos toques, y Outlayr con una frase, tu voz o un recibo. Wallet by BudgetBakers tiene un plan gratis a mano. YNAB es un método de pago en inglés."
       question: ¿Cuál es la mejor app de presupuesto?
-    - answer: Linxo y Bankin' son gratis, con Premium a 5,99 € al mes en Linxo y Plus a 4,99 € al mes en Bankin'. Monefy es gratis en lo básico. Wallet by BudgetBakers tiene un plan gratis a mano. Finary es gratis, pero la gestión del presupuesto requiere Plus. Outlayr tiene un plan gratis con 4 cuentas y personas y 30 notificaciones de pago, notas de voz y recibos al mes. YNAB es gratis 30 días y luego de pago.
+    - answer: Linxo y Bankin' son gratis, con Premium a 5,99 € al mes en Linxo y Plus a 4,99 € al mes en Bankin'. Monefy es gratis en lo básico. Wallet by BudgetBakers tiene un plan gratis a mano. Finary es gratis, pero la gestión del presupuesto requiere Plus. Outlayr tiene un plan gratis con 4 cuentas y personas y 10 notificaciones de pago, notas de voz y recibos al mes. YNAB es gratis 30 días y luego de pago.
       question: ¿Qué app de presupuesto es gratis?
     - answer: Bankin' se conecta a bancos de Francia, Reino Unido, España y Alemania, y su desarrollador dice que no admite bancos canadienses. La ficha de Linxo nombra bancos como Crédit Agricole, BNP Paribas, Revolut y N26, y ningún banco canadiense. La importación directa de YNAB cubre algunos bancos canadienses, en inglés. Wallet by BudgetBakers y Finary dan cifras de bancos en todo el mundo sin nombrar Canadá. Monefy y Outlayr no se conectan a ningún banco, así que funcionan igual en Quebec, las dos en francés.
       question: ¿Qué app de presupuesto funciona en Quebec?

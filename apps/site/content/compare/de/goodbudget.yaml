@@ -43,7 +43,7 @@ rows:
       outlayr: "{{fintonicRows.1.outlayr}}"
       rival: Gratis-Plan. Premium kostet 10 $ im Monat oder 80 $ im Jahr
     - label: Gratis-Plan
-      outlayr: 4 Konten und Personen, 2 Kategorie-Budgets plus eines für den Monat, 30 Zahlungsbenachrichtigungen, Spracheingaben und Belegscans im Monat und Konten in 2 Währungen
+      outlayr: 4 Konten und Personen, 2 Kategorie-Budgets plus eines für den Monat, 10 Zahlungsbenachrichtigungen, Spracheingaben und Belegscans im Monat und Konten in 2 Währungen
       rival: 10 Umschläge plus 10 Jahres- oder Ziel-Umschläge, 1 Konto, 2 Geräte und 1 Jahr Verlauf
     - label: Budgets
       outlayr: "{{outlayr.budgets}}"

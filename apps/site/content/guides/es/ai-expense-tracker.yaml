@@ -13,7 +13,7 @@ facts:
     - label: Correcciones
       text: Di lo que cambió y solo esa parte se actualiza
     - label: Plan gratis
-      text: Escribir no tiene límite. 30 notificaciones de pago, notas de voz y recibos al mes, y Pro no tiene límite mensual
+      text: Escribir no tiene límite. 10 notificaciones de pago, notas de voz y recibos al mes, y Pro no tiene límite mensual
     - label: Requiere
       text: La voz y los recibos requieren una cuenta o Pro, y conexión. Escribir no requiere nada de eso
 faq:
@@ -23,7 +23,7 @@ faq:
       question: ¿Puedo escribir una compra con mis propias palabras?
     - answer: Inglés, español, portugués, francés y alemán. Puedes hablar en cualquiera, sin importar el idioma de la app.
       question: ¿Qué idiomas entiende?
-    - answer: 30 notificaciones de pago, notas de voz y recibos al mes, y cada grabación es una. Outlayr Pro no tiene límite mensual. Escribir no tiene límite.
+    - answer: 10 notificaciones de pago, notas de voz y recibos al mes, y cada grabación es una. Outlayr Pro no tiene límite mensual. Escribir no tiene límite.
       question: ¿Cuántos registros por voz son gratis?
     - answer: Di lo que cambió, como “no, fue ayer” o “ponlo en supermercado”, y solo ese campo se actualiza. O toca Terminar en el formulario y edítalo a mano.
       question: ¿Y si se equivoca en un campo?
@@ -100,5 +100,5 @@ table:
 takeaways:
     - Una app de gastos con IA convierte una compra que describes con tus palabras en un registro guardado.
     - En Outlayr, la IA lee lo que dices o el recibo que fotografías y llena el monto, el comercio, la categoría, la cuenta, la fecha y la moneda para que los revises.
-    - Escribir no tiene límite y funciona sin conexión. Las notificaciones de pago, la voz y los recibos comparten 30 al mes en el plan gratis; Pro no tiene límite mensual.
+    - Escribir no tiene límite y funciona sin conexión. Las notificaciones de pago, la voz y los recibos comparten 10 al mes en el plan gratis; Pro no tiene límite mensual.
     - Habla en inglés, español, portugués, francés o alemán, hasta 45 segundos por clip, y di lo que cambió para corregir solo esa parte.

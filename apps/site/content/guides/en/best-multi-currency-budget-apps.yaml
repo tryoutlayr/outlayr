@@ -18,7 +18,7 @@ apps:
           - label: Runs on
             text: "{{fintonicRows.5.outlayr}}"
           - label: Watch out for
-            text: The free plan holds accounts in 2 currencies and shares 30 entries a month with voice entries and receipt scans. Nothing comes from your bank
+            text: The free plan holds accounts in 2 currencies and shares 10 entries a month with voice entries and receipt scans. Nothing comes from your bank
       name: Outlayr
       slug: outlayr
       summary: "Outlayr fits when you live, earn, or travel between currencies: each purchase keeps the currency you paid in and the rate from that day, or one you type, in any of 165 currencies and with no bank to link."

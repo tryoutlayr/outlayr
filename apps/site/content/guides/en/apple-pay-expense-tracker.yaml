@@ -62,5 +62,5 @@ steps:
 takeaways:
     - On iPhone, Outlayr logs each Apple Pay purchase when you tap your card, through a Wallet automation in the Shortcuts app.
     - Each tap sends the amount, the merchant, and the card, and each card files under the account you choose.
-    - The free plan shares 30 a month with your voice entries and receipt scans. Outlayr Pro has no cap.
+    - The free plan shares 10 a month with your voice entries and receipt scans. Outlayr Pro has no cap.
     - For cards outside Apple Pay, a second automation logs the purchase notifications your bank's app sends.

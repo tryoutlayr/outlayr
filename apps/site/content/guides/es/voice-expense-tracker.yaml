@@ -13,7 +13,7 @@ facts:
     - label: Idiomas
       text: Inglés, español, portugués, francés y alemán, según el idioma de la app
     - label: Plan gratis
-      text: 30 notificaciones de pago, notas de voz y recibos al mes. Cada grabación es una
+      text: 10 notificaciones de pago, notas de voz y recibos al mes. Cada grabación es una
     - label: Pro
       text: Capturas sin límite
     - label: Requiere
@@ -21,7 +21,7 @@ facts:
 faq:
     - answer: Sí. Dicta una compra en una frase y Outlayr llena el registro para que lo revises y lo guardes. Si algo no está bien, di lo que cambió, por ejemplo que fue ayer.
       question: ¿Puedo registrar gastos por voz en Outlayr?
-    - answer: Sí, hasta un límite. El plan gratis incluye 30 notificaciones de pago, notas de voz y recibos al mes, y cada grabación que dictas es una. Outlayr Pro no tiene límite mensual.
+    - answer: Sí, hasta un límite. El plan gratis incluye 10 notificaciones de pago, notas de voz y recibos al mes, y cada grabación que dictas es una. Outlayr Pro no tiene límite mensual.
       question: ¿Registrar por voz es gratis?
     - answer: Inglés, español, portugués, francés y alemán. Puedes hablar en cualquiera, sin importar el idioma de la app.
       question: ¿Qué idiomas entiende el registro por voz?
@@ -42,5 +42,5 @@ steps:
 takeaways:
     - Di una compra en una frase y Outlayr llena el monto, el comercio, la categoría, la fecha y la cuenta que nombres.
     - Habla en inglés, español, portugués, francés o alemán, sin importar el idioma de la app.
-    - El plan gratis incluye 30 notificaciones de pago, notas de voz y recibos al mes. Outlayr Pro no tiene límite mensual.
+    - El plan gratis incluye 10 notificaciones de pago, notas de voz y recibos al mes. Outlayr Pro no tiene límite mensual.
     - Dictar un registro requiere una cuenta o Pro, y conexión. Escribir funciona sin señal.

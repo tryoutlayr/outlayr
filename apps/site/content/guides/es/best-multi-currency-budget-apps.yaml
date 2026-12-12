@@ -18,7 +18,7 @@ apps:
           - label: Funciona en
             text: "{{fintonicRows.5.outlayr}}"
           - label: Ten en cuenta
-            text: El plan gratis admite cuentas en 2 monedas y comparte 30 registros al mes con las notas de voz y los recibos. Nada llega desde tu banco
+            text: El plan gratis admite cuentas en 2 monedas y comparte 10 registros al mes con las notas de voz y los recibos. Nada llega desde tu banco
       name: Outlayr
       slug: outlayr
       summary: "Outlayr encaja cuando vives, cobras o viajas entre monedas: cada compra guarda la moneda en que pagaste y la tasa de ese día, o la que escribas, en cualquiera de 165 monedas y sin vincular un banco."

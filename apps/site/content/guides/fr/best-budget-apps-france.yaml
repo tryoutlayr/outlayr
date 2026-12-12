@@ -95,7 +95,7 @@ apps:
           - label: Saisie des opérations
             text: Une phrase, la voix, le scan de tickets, l'import CSV
           - label: Synchronisation bancaire
-            text: Aucune en France ni en Belgique. Avec Pro, Outlayr lie les banques canadiennes via Stripe. Sur Android, il peut enregistrer les achats à partir des notifications des apps que vous activez, comme celle de votre banque, jusqu'à 30 par mois en formule gratuite
+            text: Aucune en France ni en Belgique. Avec Pro, Outlayr lie les banques canadiennes via Stripe. Sur Android, il peut enregistrer les achats à partir des notifications des apps que vous activez, comme celle de votre banque, jusqu'à 10 par mois en formule gratuite
           - label: Devises
             text: "{{outlayr.currencies}}"
           - label: Au Québec
@@ -107,7 +107,7 @@ apps:
           - label: Fonctionne sur
             text: iPhone et Android
           - label: Points d'attention
-            text: Pas de synchronisation avec les banques françaises ou belges, donc chaque opération part de vous. La saisie vocale et le scan de tickets demandent un compte ou Pro, et une connexion. Les notifications de paiement, les saisies vocales et les scans de tickets partagent 30 par mois dans la formule gratuite
+            text: Pas de synchronisation avec les banques françaises ou belges, donc chaque opération part de vous. La saisie vocale et le scan de tickets demandent un compte ou Pro, et une connexion. Les notifications de paiement, les saisies vocales et les scans de tickets partagent 10 par mois dans la formule gratuite
       name: Outlayr
       slug: outlayr
       summary: Outlayr est une app open source de suivi des dépenses que vous remplissez par une phrase, à la voix ou avec un ticket, gratuite pour commencer.
@@ -176,13 +176,13 @@ facts:
 faq:
     - answer: "Tout dépend de l'endroit où se trouve votre banque et de la façon dont vous voulez saisir. En France, Bankin' et Linxo synchronisent vos comptes et classent vos dépenses, tous deux gratuits avec des options payantes. Finary convient mieux au patrimoine qu'au budget. Monefy et Outlayr ne se connectent pas aux banques françaises : Monefy enregistre un achat en deux touches, Outlayr par une phrase, à la voix ou avec un ticket. Wallet by BudgetBakers a une offre gratuite à la main. YNAB est une méthode payante en anglais."
       question: Quelle est la meilleure application de gestion de budget ?
-    - answer: Linxo et Bankin' sont gratuits, avec Premium à 5,99 € par mois chez Linxo et Plus à 4,99 € par mois chez Bankin'. Monefy est gratuit pour l'essentiel. Wallet by BudgetBakers a une offre gratuite à la main. Finary est gratuit, mais la gestion du budget demande Plus. Outlayr a une formule gratuite avec 4 comptes et personnes et 30 notifications de paiement, saisies vocales et scans de tickets par mois. YNAB est gratuit 30 jours, puis payant.
+    - answer: Linxo et Bankin' sont gratuits, avec Premium à 5,99 € par mois chez Linxo et Plus à 4,99 € par mois chez Bankin'. Monefy est gratuit pour l'essentiel. Wallet by BudgetBakers a une offre gratuite à la main. Finary est gratuit, mais la gestion du budget demande Plus. Outlayr a une formule gratuite avec 4 comptes et personnes et 10 notifications de paiement, saisies vocales et scans de tickets par mois. YNAB est gratuit 30 jours, puis payant.
       question: Quelle appli budget gratuite choisir ?
     - answer: Bankin' se connecte aux banques de France, du Royaume-Uni, d'Espagne et d'Allemagne, et son éditeur indique ne pas prendre en charge les banques canadiennes. La fiche de Linxo cite des banques comme Crédit Agricole, BNP Paribas, Revolut et N26, et aucune banque canadienne. L'import direct de YNAB couvre certaines banques canadiennes, en anglais. Wallet by BudgetBakers et Finary annoncent des banques dans le monde entier sans citer le Canada. Monefy et Outlayr ne se connectent à aucune banque et fonctionnent donc de la même façon au Québec, tous deux en français.
       question: Quelle application budget utiliser au Québec ?
     - answer: Bankin' annonce plus de 350 banques en France, au Royaume-Uni, en Espagne et en Allemagne ; la Belgique ne fait pas partie de ses 4 pays. Linxo annonce près de 320 banques et types de comptes. Finary synchronise 2 comptes gratuitement et sans limite dans ses offres payantes. Wallet by BudgetBakers synchronise en Premium. YNAB importe directement depuis certaines banques de l'UE. Outlayr ne lie que des banques américaines et canadiennes, avec Pro + Banking ; sur Android, il peut enregistrer les achats à partir des notifications de l'app de votre banque.
       question: Quelle application budget se connecte à ma banque ?
-    - answer: La saisie, les budgets, les objectifs, les abonnements et les widgets sont gratuits. La formule gratuite comprend 30 notifications de paiement, saisies vocales et scans de tickets par mois, 4 comptes et personnes, 2 budgets par catégorie et des comptes dans 2 devises. Outlayr Pro relève ces limites ; la synchronisation entre appareils est gratuite avec un compte. Aux États-Unis, il coûte 4,99 $US par mois, 29,99 $US par an. Votre boutique d'apps affiche le prix de votre pays.
+    - answer: La saisie, les budgets, les objectifs, les abonnements et les widgets sont gratuits. La formule gratuite comprend 10 notifications de paiement, saisies vocales et scans de tickets par mois, 4 comptes et personnes, 2 budgets par catégorie et des comptes dans 2 devises. Outlayr Pro relève ces limites ; la synchronisation entre appareils est gratuite avec un compte. Aux États-Unis, il coûte 4,99 $US par mois, 29,99 $US par an. Votre boutique d'apps affiche le prix de votre pays.
       question: Combien coûte Outlayr ?
     - answer: Oui. Outlayr est proposé dans 175 pays et régions, dont le Canada, et l'app est en français, anglais, espagnol, portugais et allemand. Votre boutique d'apps affiche le prix de votre pays.
       question: Outlayr est-il disponible en France, au Québec et en Belgique ?

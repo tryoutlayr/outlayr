@@ -38,6 +38,10 @@ export const DECEMBER_7_NOTICE_AT_MS = Date.UTC(2026, 11, 7);
 // Everything in it was live from the December 10 deploy, so it takes effect the day its email went out.
 const DECEMBER_11_NOTICE_AT_MS = Date.UTC(2026, 11, 11);
 
+// The free allowance drops to 10 on deploy, and the feature requests change rides in the same email.
+// Placeholder day: confirm it before merging.
+export const FREE_ALLOWANCE_NOTICE_AT_MS = Date.UTC(2026, 11, 13);
+
 export const REMINDER_ANALYTICS_AT_MS = LATE_NOVEMBER_NOTICE_AT_MS;
 
 export const VOICE_KEYTERMS_AT_MS = LATE_NOVEMBER_NOTICE_AT_MS;
@@ -2058,6 +2062,80 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
         document: "privacy",
         effectiveAtMs: DECEMBER_11_NOTICE_AT_MS,
         postedAtMs: Date.UTC(2026, 11, 11),
+    },
+    {
+        changes: {
+            de: [
+                {
+                    detail: "Im kostenlosen Plan teilen sich Zahlungsbenachrichtigungen, Spracheingaben und Belegscans jetzt 10 pro Monat statt 30. Außerdem erlaubt unser Server 10 Sprachclips, Belegfotos und Importe von Ratenplänen alle 30 Tage statt 30. Pro bleibt unverändert und hat kein Limit.",
+                    label: "Das kostenlose Kontingent sinkt von 30 auf 10",
+                },
+            ],
+            en: [
+                {
+                    detail: "On the free plan, payment notifications, voice entries and receipt scans now share 10 a month instead of 30. Our server also allows 10 voice clips, receipt photos and installment imports every 30 days instead of 30. Pro is unchanged, with no cap.",
+                    label: "The free allowance drops from 30 to 10",
+                },
+            ],
+            es: [
+                {
+                    detail: "En el plan gratis, las notificaciones de pago, las entradas por voz y los escaneos de recibos ahora comparten 10 al mes en vez de 30. Además, nuestro servidor permite 10 clips de voz, fotos de recibos e importaciones de planes de cuotas cada 30 días en vez de 30. Pro no cambia y no tiene límite.",
+                    label: "El cupo del plan gratis baja de 30 a 10",
+                },
+            ],
+            fr: [
+                {
+                    detail: "Avec la formule gratuite, les notifications de paiement, les saisies vocales et les scans de tickets se partagent désormais 10 par mois au lieu de 30. Notre serveur autorise aussi 10 extraits vocaux, photos de tickets et imports d’échéanciers tous les 30 jours au lieu de 30. Pro ne change pas et n’a aucune limite.",
+                    label: "L’allocation de la formule gratuite passe de 30 à 10",
+                },
+            ],
+            pt: [
+                {
+                    detail: "No plano grátis, as notificações de pagamento, os lançamentos por voz e as leituras de recibos agora compartilham 10 por mês em vez de 30. Além disso, nosso servidor permite 10 áudios de voz, fotos de recibos e importações de parcelamentos a cada 30 dias em vez de 30. O Pro não muda e não tem limite.",
+                    label: "A cota do plano grátis cai de 30 para 10",
+                },
+            ],
+        },
+        document: "terms",
+        effectiveAtMs: FREE_ALLOWANCE_NOTICE_AT_MS,
+        postedAtMs: FREE_ALLOWANCE_NOTICE_AT_MS,
+    },
+    {
+        changes: {
+            de: [
+                {
+                    detail: "Was du in Einstellungen › Funktion vorschlagen schreibst, geht mit der App-Version, dem Betriebssystem deines Geräts und deiner Sprache an unseren Server, der es behält und uns über Cloudflare per E-Mail sendet. Wenn du angemeldet bist, wird es mit deinem Konto verknüpft, damit wir sehen, wer gefragt hat. Vorschläge, die vor dem 11. Dezember 2026 gesendet wurden, gingen stattdessen als Umfrageantworten an PostHog.",
+                    label: "Funktionsvorschläge speichert jetzt Outlayr",
+                },
+            ],
+            en: [
+                {
+                    detail: "What you write in Settings › Suggest a feature goes to our server with the app version, your device’s operating system, and language, and our server keeps it and emails it to us through Cloudflare. If you’re signed in, it’s linked to your account, so we can see who asked. Requests sent before December 11, 2026 went to PostHog as survey responses instead.",
+                    label: "Feature requests are now kept by Outlayr",
+                },
+            ],
+            es: [
+                {
+                    detail: "Lo que escribes en Configuración › Sugerir una función va a nuestro servidor con la versión de la app, el sistema operativo de tu dispositivo y el idioma, y nuestro servidor lo guarda y nos lo envía por correo a través de Cloudflare. Si tienes la sesión iniciada, queda vinculado a tu cuenta, para que podamos ver quién lo pidió. Las solicitudes enviadas antes del 11 de diciembre de 2026 iban a PostHog como respuestas de encuesta.",
+                    label: "Outlayr ahora guarda las solicitudes de funciones",
+                },
+            ],
+            fr: [
+                {
+                    detail: "Ce que vous écrivez dans Réglages › Suggérer une fonction est envoyé à notre serveur avec la version de l’app, le système d’exploitation de votre appareil et votre langue, et notre serveur le conserve et nous l’envoie par e-mail via Cloudflare. Si vous êtes connecté, c’est lié à votre compte, pour que nous puissions voir qui l’a demandé. Les demandes envoyées avant le 11 décembre 2026 allaient à PostHog sous forme de réponses à un questionnaire.",
+                    label: "Outlayr conserve désormais les demandes de fonctionnalités",
+                },
+            ],
+            pt: [
+                {
+                    detail: "O que você escreve em Ajustes › Sugerir um recurso vai para o nosso servidor com a versão do app, o sistema operacional do seu dispositivo e o idioma, e nosso servidor guarda e envia para nós por e-mail pela Cloudflare. Se você tiver iniciado sessão, fica vinculado à sua conta, para que possamos ver quem pediu. Pedidos enviados antes de 11 de dezembro de 2026 iam para o PostHog como respostas de pesquisa.",
+                    label: "O Outlayr agora guarda os pedidos de recursos",
+                },
+            ],
+        },
+        document: "privacy",
+        effectiveAtMs: FREE_ALLOWANCE_NOTICE_AT_MS,
+        postedAtMs: FREE_ALLOWANCE_NOTICE_AT_MS,
     },
 ];
 

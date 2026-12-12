@@ -1,7 +1,7 @@
 title: Wie funktioniert die Apple-Pay-Erfassung?
-lead: Eine Automation in Kurzbefehle erfasst jede Apple-Pay-Zahlung in Outlayr mit Betrag, Händler und Karte, sobald du bezahlst. Im Gratis-Plan teilen sich Zahlungsbenachrichtigungen, Spracheingaben und Belegscans 30 Einträge im Monat; Pro hat kein Limit.
+lead: Eine Automation in Kurzbefehle erfasst jede Apple-Pay-Zahlung in Outlayr mit Betrag, Händler und Karte, sobald du bezahlst. Im Gratis-Plan teilen sich Zahlungsbenachrichtigungen, Spracheingaben und Belegscans 10 Einträge im Monat; Pro hat kein Limit.
 meta:
-    description: Wie Outlayr Apple-Pay-Käufe mit einer Automation in Kurzbefehle erfasst, wie du sie einrichtest und was die 30 Einträge im Monat im Gratis-Plan bedeuten.
+    description: Wie Outlayr Apple-Pay-Käufe mit einer Automation in Kurzbefehle erfasst, wie du sie einrichtest und was die 10 Einträge im Monat im Gratis-Plan bedeuten.
     title: Wie funktioniert die Apple-Pay-Erfassung in Outlayr?
 faq:
     - answer: Nein. Die Apple-Pay-Erfassung kommt von einer Automation in Kurzbefehle und braucht deshalb ein iPhone. Auf Android liest Outlayr stattdessen Google Wallet und Zahlungsbenachrichtigungen.
@@ -10,10 +10,10 @@ faq:
       question: Sieht Outlayr mein Bankkonto?
 more:
     - body:
-          - Apple-Pay-Käufe, Zahlungsbenachrichtigungen auf dem iPhone sowie Benachrichtigungen und Nachrichten auf Android zählen alle auf dieselben 30 Einträge im Monat des Gratis-Plans, zusammen mit Spracheingaben und Belegscans. Der Monat folgt dem Kalender deines Handys.
-          - Einnahmen zählen nicht, und eine Benachrichtigung, die zu einem bereits erfassten Eintrag passt, auch nicht. Ab 30 hält Outlayr neue zurück, statt sie zu erfassen. Outlayr Pro hat kein Limit.
+          - Apple-Pay-Käufe, Zahlungsbenachrichtigungen auf dem iPhone sowie Benachrichtigungen und Nachrichten auf Android zählen alle auf dieselben 10 Einträge im Monat des Gratis-Plans, zusammen mit Spracheingaben und Belegscans. Der Monat folgt dem Kalender deines Handys.
+          - Einnahmen zählen nicht, und eine Benachrichtigung, die zu einem bereits erfassten Eintrag passt, auch nicht. Ab 10 hält Outlayr neue zurück, statt sie zu erfassen. Outlayr Pro hat kein Limit.
       id: free-plan
-      title: Was auf die 30 zählt
+      title: Was auf die 10 zählt
 related:
     - /guides/apple-pay-expense-tracker
     - /guides/budget-app-without-bank-account

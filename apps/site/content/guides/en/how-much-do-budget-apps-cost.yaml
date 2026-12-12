@@ -8,7 +8,7 @@ apps:
           - label: Best for
             text: Tracking spending without linking a bank, on a free plan
           - label: Free plan
-            text: Yes, with no ads. 30 payment notifications, voice entries and receipt scans a month
+            text: Yes, with no ads. 10 payment notifications, voice entries and receipt scans a month
           - label: Monthly
             text: $4.99
           - label: Yearly
@@ -16,7 +16,7 @@ apps:
           - label: Bank link
             text: "{{bestOf.outlayrBank}}"
           - label: Watch out for
-            text: The free plan shares 30 entries a month with voice entries and receipt scans, and Pro prices vary by country
+            text: The free plan shares 10 entries a month with voice entries and receipt scans, and Pro prices vary by country
       name: Outlayr
       slug: outlayr
       summary: "{{bestOf.outlayr}}"
@@ -234,7 +234,7 @@ faq:
       question: How much does Outlayr cost?
 more:
     - body:
-          - "The price mostly buys the bank link. Monarch, Copilot Money, YNAB, and Lunch Money include it in their one paid plan, and EveryDollar, Goodbudget, and Spendee add it on a paid tier. Free plans cap something else: Goodbudget at 1 account and 1 year of history, Spendee at one wallet, and Outlayr at 4 accounts and people and 30 payment notifications, voice entries and receipt scans a month."
+          - "The price mostly buys the bank link. Monarch, Copilot Money, YNAB, and Lunch Money include it in their one paid plan, and EveryDollar, Goodbudget, and Spendee add it on a paid tier. Free plans cap something else: Goodbudget at 1 account and 1 year of history, Spendee at one wallet, and Outlayr at 4 accounts and people and 10 payment notifications, voice entries and receipt scans a month."
           - "Prices here are what each app shows for the US. App stores set local prices in other countries, so check yours before you buy. A trial that turns into a yearly charge is easy to forget: set a reminder for the day before it ends."
       id: what-you-pay-for
       title: What the price pays for

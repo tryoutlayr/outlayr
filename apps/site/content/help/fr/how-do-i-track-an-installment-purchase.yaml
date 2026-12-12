@@ -23,6 +23,6 @@ steps:
       title: Sur iPhone et Android
 more:
     - body:
-          - Une commande commencée avant Outlayr peut être lue à partir de captures d'écran de son échéancier, jusqu'à 5 à la fois. Chaque import utilise une des 30 opérations par mois de la formule gratuite.
+          - Une commande commencée avant Outlayr peut être lue à partir de captures d'écran de son échéancier, jusqu'à 5 à la fois. Chaque import utilise une des 10 opérations par mois de la formule gratuite.
       id: existing-orders
       title: Une commande déjà en cours

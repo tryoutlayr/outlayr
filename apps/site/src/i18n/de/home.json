@@ -51,7 +51,7 @@
       "question": "Braucht Outlayr meinen Bank-Login?"
     },
     {
-      "answer": "Ja. Erfassen, Budgets, Ziele, Auswertungen, Abos und Widgets sind kostenlos. Der Gratis-Plan enthält 30 Zahlungsbenachrichtigungen, Spracheingaben und Belegscans im Monat, 4 Konten und Personen und 2 Kategorie-Budgets. Outlayr Pro hebt diese Grenzen an. Die Synchronisierung zwischen Geräten ist mit einem Benutzerkonto kostenlos.",
+      "answer": "Ja. Erfassen, Budgets, Ziele, Auswertungen, Abos und Widgets sind kostenlos. Der Gratis-Plan enthält 10 Zahlungsbenachrichtigungen, Spracheingaben und Belegscans im Monat, 4 Konten und Personen und 2 Kategorie-Budgets. Outlayr Pro hebt diese Grenzen an. Die Synchronisierung zwischen Geräten ist mit einem Benutzerkonto kostenlos.",
       "question": "Ist Outlayr kostenlos?"
     },
     {
@@ -63,7 +63,7 @@
       "question": "Gibt es Outlayr für iPhone, Android und das Web?"
     },
     {
-      "answer": "Outlayr liest Geschäft, Datum, Summe und jede Zeile aus einem Foto des Belegs und füllt den Eintrag aus, damit du ihn speicherst. Mach das Foto oder wähle eines aus deiner Fotomediathek. Fürs Scannen brauchst du ein Konto oder Pro, und jeder Scan zählt zu den 30 im Monat im Gratis-Plan.",
+      "answer": "Outlayr liest Geschäft, Datum, Summe und jede Zeile aus einem Foto des Belegs und füllt den Eintrag aus, damit du ihn speicherst. Mach das Foto oder wähle eines aus deiner Fotomediathek. Fürs Scannen brauchst du ein Konto oder Pro, und jeder Scan zählt zu den 10 im Monat im Gratis-Plan.",
       "question": "Wie funktioniert das Scannen von Belegen?"
     },
     {
@@ -92,7 +92,7 @@
   },
   "limits": [
     {
-      "free": "30",
+      "free": "10",
       "label": "Zahlungsbenachrichtigungen, Spracheingaben und Belegscans im Monat",
       "pro": "unbegrenzt"
     },
@@ -122,7 +122,7 @@
     "title": "Outlayr: Ausgaben-Tracker, Budget-App und Abo-Tracker"
   },
   "plansCopy": {
-    "footnote": "Zahlungsbenachrichtigungen, Spracheingaben, Belegscans und Importe von Ratenplänen teilen sich 30 im Monat im Gratis-Plan und setzen ein Konto oder Pro voraus. Pro wird monatlich oder jährlich abgerechnet, zum Preis, den dein App Store in deinem Land zeigt. Banken verknüpfen gehört zu Pro + Banking, für Banken in den USA und Kanada.",
+    "footnote": "Zahlungsbenachrichtigungen, Spracheingaben, Belegscans und Importe von Ratenplänen teilen sich 10 im Monat im Gratis-Plan und setzen ein Konto oder Pro voraus. Pro wird monatlich oder jährlich abgerechnet, zum Preis, den dein App Store in deinem Land zeigt. Banken verknüpfen gehört zu Pro + Banking, für Banken in den USA und Kanada.",
     "lead": "Der Tracker ist kostenlos, Synchronisierung inklusive. Pro hebt die Grenzen an."
   },
   "proOnly": [

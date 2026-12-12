@@ -62,5 +62,5 @@ steps:
 takeaways:
     - En iPhone, Outlayr registra cada compra con Apple Pay al pasar tu tarjeta, con una automatización de Wallet en la app Atajos.
     - Cada pago envía el monto, el comercio y la tarjeta, y cada tarjeta se guarda en la cuenta que elijas.
-    - El plan gratis comparte 30 al mes con tus notas de voz y recibos. Outlayr Pro no tiene límite.
+    - El plan gratis comparte 10 al mes con tus notas de voz y recibos. Outlayr Pro no tiene límite.
     - Para tarjetas fuera de Apple Pay, una segunda automatización registra las notificaciones de compra que envía la app de tu banco.

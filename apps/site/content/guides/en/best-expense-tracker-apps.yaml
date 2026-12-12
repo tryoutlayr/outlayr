@@ -61,7 +61,7 @@ apps:
             text: 4 accounts and people, 2 category budgets, and accounts in 2 currencies
           - label: Payment notifications
             source: https://tryoutlayr.com/blog/reading-bank-notifications-with-ai
-            text: Logged through a Shortcuts automation on iPhone or notification access on Android, 30 a month for free. A regex parser once filed a $22.99 SiteGround charge under Groceries, so with Smart fill on, notifications that show an amount now go to Anthropic
+            text: Logged through a Shortcuts automation on iPhone or notification access on Android, 10 a month for free. A regex parser once filed a $22.99 SiteGround charge under Groceries, so with Smart fill on, notifications that show an amount now go to Anthropic
           - label: Moving in
             source: https://github.com/tryoutlayr/outlayr/blob/main/packages/importer/src/sources/money-manager/archive.ts
             text: CSV files and .mmbackup files from Orange Dog's Money Manager, both read on the phone. Backups from Realbyte's Money Manager, the one on this page, are not supported. Free plan limits still apply
@@ -70,7 +70,7 @@ apps:
             text: Without an account or Pro, your entries, amounts, and notes stay on the phone. Usage analytics go to PostHog, on by default outside the EEA and UK, and you can turn them off
           - label: Watch out for
             source: https://github.com/tryoutlayr/outlayr/blob/main/packages/backend/confect/lib/captures.ts
-            text: Bank linking needs Pro and a bank in the US or Canada. Voice entry and receipt scans need an account or Pro, and a connection. Payment notifications, voice entries and receipt scans share 30 entries a month on the free plan
+            text: Bank linking needs Pro and a bank in the US or Canada. Voice entry and receipt scans need an account or Pro, and a connection. Payment notifications, voice entries and receipt scans share 10 entries a month on the free plan
       name: Outlayr
       slug: outlayr
       summary: Outlayr fits when you would rather type "coffee 5", say it, or scan the receipt than fill in a form or connect a bank. It is open source and free to start.

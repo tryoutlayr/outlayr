@@ -51,7 +51,7 @@
       "question": "¿Outlayr necesita el usuario de mi banco?"
     },
     {
-      "answer": "Sí. Registrar gastos es gratis, igual que los presupuestos, las metas, las estadísticas, las suscripciones y los widgets. El plan gratis incluye 30 notificaciones de pago, notas de voz y escaneos de recibos al mes, 4 cuentas y personas y 2 presupuestos por categoría. Outlayr Pro sube esos límites. La sincronización entre dispositivos es gratis con una cuenta de usuario.",
+      "answer": "Sí. Registrar gastos es gratis, igual que los presupuestos, las metas, las estadísticas, las suscripciones y los widgets. El plan gratis incluye 10 notificaciones de pago, notas de voz y escaneos de recibos al mes, 4 cuentas y personas y 2 presupuestos por categoría. Outlayr Pro sube esos límites. La sincronización entre dispositivos es gratis con una cuenta de usuario.",
       "question": "¿Outlayr es gratis?"
     },
     {
@@ -63,7 +63,7 @@
       "question": "¿Outlayr está en iPhone, Android y la web?"
     },
     {
-      "answer": "Outlayr lee la tienda, la fecha, el total y cada línea de una foto del recibo, y llena el registro para que lo guardes. Toma la foto o elige una de tu galería. Para escanear necesitas una cuenta o Pro, y cada escaneo cuenta para las 30 al mes del plan gratis.",
+      "answer": "Outlayr lee la tienda, la fecha, el total y cada línea de una foto del recibo, y llena el registro para que lo guardes. Toma la foto o elige una de tu galería. Para escanear necesitas una cuenta o Pro, y cada escaneo cuenta para las 10 al mes del plan gratis.",
       "question": "¿Cómo funciona el escaneo de recibos?"
     },
     {
@@ -92,7 +92,7 @@
   },
   "limits": [
     {
-      "free": "30",
+      "free": "10",
       "label": "Notificaciones de pago, notas de voz y recibos al mes",
       "pro": "sin límite"
     },
@@ -122,7 +122,7 @@
     "title": "App para controlar gastos y presupuesto · Outlayr"
   },
   "plansCopy": {
-    "footnote": "Las notificaciones de pago, las notas de voz, los recibos y las importaciones de planes de cuotas comparten 30 al mes en el plan gratis, y requieren una cuenta o Pro. Pro se cobra al mes o al año, al precio que muestra tu tienda de apps en tu país. Vincular bancos viene con Pro + Banking, para bancos de EE. UU. y Canadá.",
+    "footnote": "Las notificaciones de pago, las notas de voz, los recibos y las importaciones de planes de cuotas comparten 10 al mes en el plan gratis, y requieren una cuenta o Pro. Pro se cobra al mes o al año, al precio que muestra tu tienda de apps en tu país. Vincular bancos viene con Pro + Banking, para bancos de EE. UU. y Canadá.",
     "lead": "La app es gratis, con sincronización incluida. Pro quita los límites."
   },
   "proOnly": [

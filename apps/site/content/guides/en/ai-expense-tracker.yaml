@@ -13,7 +13,7 @@ facts:
     - label: Fixes
       text: Say what changed, and only that part updates
     - label: Free plan
-      text: Typing has no limit. 30 payment notifications, voice entries and receipt scans a month, and Pro has no monthly limit
+      text: Typing has no limit. 10 payment notifications, voice entries and receipt scans a month, and Pro has no monthly limit
     - label: Needs
       text: Voice and receipts need an account or Pro, and a connection. Typing needs none of that
 faq:
@@ -23,7 +23,7 @@ faq:
       question: Can I type a purchase in my own words?
     - answer: English, Spanish, Portuguese, French, and German. Speak in any of them, whatever language the app is set to.
       question: Which languages does it understand?
-    - answer: 30 payment notifications, voice entries and receipt scans a month, and each clip is one. Outlayr Pro has no monthly limit. Typing has no limit.
+    - answer: 10 payment notifications, voice entries and receipt scans a month, and each clip is one. Outlayr Pro has no monthly limit. Typing has no limit.
       question: How many voice entries are free?
     - answer: Say what changed, like “no, that was yesterday” or “make it groceries”, and only that field updates. Or tap Finish in the form and edit it by hand.
       question: What if it gets a field wrong?
@@ -100,5 +100,5 @@ table:
 takeaways:
     - An AI expense tracker turns a purchase you describe in your own words into a saved entry.
     - In Outlayr, AI reads what you say or the receipt you photograph and fills in the amount, merchant, category, account, date, and currency for you to check.
-    - Typing has no limit and works offline. Payment notifications, voice entries and receipts share 30 a month on the free plan; Pro has no monthly limit.
+    - Typing has no limit and works offline. Payment notifications, voice entries and receipts share 10 a month on the free plan; Pro has no monthly limit.
     - Speak in English, Spanish, Portuguese, French, or German, up to 45 seconds a clip, and say what changed to fix only that part.

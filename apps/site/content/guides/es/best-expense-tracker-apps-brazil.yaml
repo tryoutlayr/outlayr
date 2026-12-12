@@ -126,7 +126,7 @@ apps:
           - label: Cómo registras
             text: "{{fintonicRows.2.outlayr}}"
           - label: Conexión bancaria
-            text: No tiene. No se conecta a bancos brasileños. En Android puede registrar compras desde las notificaciones de las apps que actives, como la de tu banco, hasta 30 al mes en el plan gratis
+            text: No tiene. No se conecta a bancos brasileños. En Android puede registrar compras desde las notificaciones de las apps que actives, como la de tu banco, hasta 10 al mes en el plan gratis
           - label: Cuotas
             text: "Divide una compra en cuotas: lo que pagas hoy y cada pago con su fecha, con un aviso el día antes de cada uno"
           - label: Monedas
@@ -184,7 +184,7 @@ faq:
       question: ¿Cuál es la mejor app de control financiero en Brasil?
     - answer: Organizze se conecta por Open Finance desde su plan Conectado, R$ 49 al mes, con hasta 3 cuentas o tarjetas. Minhas Economias y Meu Dinheiro también sincronizan por Open Finance. Mobills tiene integraciones automáticas con los principales bancos en Premium. Wallet by BudgetBakers sincroniza en Premium, pero su ficha no dice qué bancos de Brasil. Monefy y Outlayr no se conectan a bancos brasileños.
       question: ¿Qué app se conecta a mi banco por Open Finance?
-    - answer: Monefy es gratis en lo básico. Wallet by BudgetBakers tiene un plan gratis para registrar a mano. Básico de Meu Dinheiro es gratis por 12 meses, hasta 100 registros al mes. Minhas Economias y Mobills son gratis para descargar, con planes de pago dentro. Outlayr tiene un plan gratis con 4 cuentas y personas y 30 notificaciones de pago, notas de voz y recibos al mes. La página de planes de Organizze no tiene plan gratis, solo 7 días gratis en Manual.
+    - answer: Monefy es gratis en lo básico. Wallet by BudgetBakers tiene un plan gratis para registrar a mano. Básico de Meu Dinheiro es gratis por 12 meses, hasta 100 registros al mes. Minhas Economias y Mobills son gratis para descargar, con planes de pago dentro. Outlayr tiene un plan gratis con 4 cuentas y personas y 10 notificaciones de pago, notas de voz y recibos al mes. La página de planes de Organizze no tiene plan gratis, solo 7 días gratis en Manual.
       question: ¿Qué app de control de gastos es gratis?
     - answer: "Organizze registra gastos fijos, en cuotas y recurrentes. Outlayr divide una compra en cuotas: lo que pagas hoy y cada pago con su fecha, con un aviso el día antes. Las páginas de las otras cinco apps que revisamos no describen compras en cuotas."
       question: ¿Qué app maneja compras en cuotas?
@@ -204,5 +204,5 @@ sources: "{{listSources}}"
 takeaways:
     - Siete apps de control financiero para Brasil. Cinco se conectan a tu banco, algunas solo en un plan de pago; Monefy y Outlayr no.
     - Organizze se conecta por Open Finance desde su plan Conectado, R$ 49 al mes, con hasta 3 cuentas o tarjetas.
-    - El plan gratis de Outlayr tiene 4 cuentas y personas y 30 notificaciones de pago, notas de voz y recibos al mes.
+    - El plan gratis de Outlayr tiene 4 cuentas y personas y 10 notificaciones de pago, notas de voz y recibos al mes.
     - "Elige según cómo entran los registros: Organizze, Minhas Economias, Meu Dinheiro o Mobills desde tu banco, Monefy en dos toques y Outlayr con una frase, tu voz o un recibo."
