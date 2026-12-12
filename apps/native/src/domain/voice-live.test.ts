@@ -659,6 +659,48 @@ describe("Japanese and Korean", () => {
         expect(parse("Netflix 1,200円", "es", { final: true }).amount?.value).toBe(1200);
     });
 
+    it("does not find a Korean name inside a longer word", () => {
+        expect(parseCjk("국민연금 5만 원 냈어", { final: true }).accountId).toBeNull();
+        expect(parse("I paid $20 for 국민연금", "en", { final: true }).accountId).toBeNull();
+        expect(parseCjk("국민은행에서 5만 원 냈어", { final: true }).accountId?.value).toBe("kb");
+    });
+
+    it("reads polite transfer verbs and keeps transfer nouns for fees", () => {
+        expect(parseCjk("楽天から三井住友に5万円移しました", { final: true }).fromAccountId?.value).toBe("rakuten");
+        expect(parseCjk("楽天から三井住友に5万円振り込みました", { final: true }).kind?.value).toBe("transfer");
+        expect(parseCjk("移動費に500円使った", { final: true }).kind?.value).not.toBe("transfer");
+        expect(parseCjk("이체 수수료로 500원 냈어요", { final: true }).kind?.value).not.toBe("transfer");
+    });
+
+    it("reads a spaced Korean amount with no currency word", () => {
+        const draft = parseCjk("신한에서 국민으로 오천 이체했어", { final: true });
+        expect(draft.amount?.value).toBe(5000);
+        expect(draft.currency?.value).toBe("KRW");
+    });
+
+    it.each(["3 일마다 5000 식비", "3 日ごとに5000使った", "3 시에 5000 썼어요"])(
+        "does not take the count in %s",
+        (text) => {
+            expect(parseCjk(text, { final: true }).amount?.value).toBe(5000);
+        }
+    );
+
+    it("reads neither 0万 as 10,000 nor 원래 as won", () => {
+        expect(parseCjk("0万円", { final: true }).amount).toBeNull();
+        expect(parseCjk("5000 원래 가격", { final: true }).currency).toBeNull();
+    });
+
+    it("reads a spoken count before the repeat unit", () => {
+        expect(parseCjk("二週間ごとに5000円").recurrence?.value).toStrictEqual({
+            coefficient: 2,
+            type: RECURRING_TYPE.weekly,
+        });
+        expect(parseCjk("두 달마다 5000원").recurrence?.value).toStrictEqual({
+            coefficient: 2,
+            type: RECURRING_TYPE.monthly,
+        });
+    });
+
     it("reads a cue written flush against the amount", () => {
         expect(parseCjk("신한에서 국민으로 5000이체", { final: true }).kind?.value).toBe("transfer");
         expect(parseCjk("楽天から三井住友に5000移した", { final: true }).kind?.value).toBe("transfer");

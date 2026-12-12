@@ -358,7 +358,7 @@ const JA = {
         { ago: 2, re: cjkPhrase("一昨日", "おととい") },
     ],
     decimal: ".",
-    every: /(\d+)\s*(日|週間?|か月|ヶ月|カ月|年)(?:ごと|おき)/u,
+    every: /(\d+|[一二三四五六七八九十])\s*(日|週間?|か月|ヶ月|カ月|年)(?:ごと|おき)/u,
     expense: cjkPhrase("払った", "払いました", "支払", "買った", "買いました", "使った", "使いました"),
     from: new Set<string>(),
     fromAfter: ["から"],
@@ -380,8 +380,9 @@ const JA = {
     skipAfter: ["の", "カード", "口座"],
     to: new Set<string>(),
     toAfter: ["に", "へ"],
-    transferStrong: cjkPhrase("移した", "移動", "振替", "振り替え"),
-    transferWeak: cjkPhrase("送金", "振り込ん", "振込(?!ま)"),
+    transferStrong: cjkPhrase("移し(?:た|ま)", "移動し", "振り替え"),
+    // Nouns like 移動 and 振替 also name fees ("移動費"), so they need an account role first.
+    transferWeak: cjkPhrase("送金", "振り込ん", "振り込み", "振込(?!ま)", "移動", "振替"),
     weekdays: ["日曜日?", "月曜日?", "火曜日?", "水曜日?", "木曜日?", "金曜日?", "土曜日?"].map((day) =>
         cjkPhrase(day)
     ),
@@ -400,7 +401,7 @@ const KO = {
         { ago: 2, re: cjkPhrase("그저께", "그제") },
     ],
     decimal: ".",
-    every: /(\d+)\s*(일|주|개월|달|년)\s*마다/u,
+    every: /(\d+|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열)\s*(일|주|개월|달|년)\s*마다/u,
     expense: cjkPhrase("썼", "샀", "냈", "결제", "지불"),
     from: new Set<string>(),
     fromAfter: ["에서", "부터"],
@@ -410,8 +411,9 @@ const KO = {
     skipAfter: ["카드", "계좌", "통장"],
     to: new Set<string>(),
     toAfter: ["으로", "에게", "한테", "에", "로"],
-    transferStrong: cjkPhrase("이체", "옮겼", "옮겨"),
-    transferWeak: cjkPhrase("송금", "보냈"),
+    transferStrong: cjkPhrase("이체했", "이체해", "이체할", "옮겼", "옮겨"),
+    // A bare 이체 also names a fee ("이체 수수료"), so it needs an account role first.
+    transferWeak: cjkPhrase("이체", "송금", "보냈"),
     weekdays: ["일요일", "월요일", "화요일", "수요일", "목요일", "금요일", "토요일"].map((day) => cjkPhrase(day)),
 } as const satisfies Lexicon;
 
@@ -833,13 +835,30 @@ function wordAfter(folded: string, at: number): AfterWord | null {
     // "5만큼" is "as much as 5", not 50,000.
     const multiplied =
         token !== undefined && MULTIPLIER.has(token) && hangulWordGoesOn(folded, start + token.length, token);
-    const word = multiplied ? run : (token ?? run);
+    const tokenEnd = start + (token?.length ?? 0);
+    // "5000 원래" is "originally 5000"; a spaced 원 is the currency only before a particle.
+    const notWon =
+        space !== "" &&
+        token !== undefined &&
+        HANGUL_CURRENCIES.includes(token) &&
+        HANGUL_LETTER.test(folded[tokenEnd] ?? "") &&
+        !WON_FOLLOWERS.has(folded[tokenEnd] ?? "");
+    const word = multiplied || notWon ? run : (token ?? run);
     return { attached: space === "", end: start + word.length, start, word };
 }
 
-// "3일" and "5月" are dates, but "5만 주유" and "5万 2週間" put a new word after the amount.
-const notMoney = (after: AfterWord) =>
-    NOT_MONEY_AFTER.has(after.word) && (after.attached || !CJK.test(after.word.charAt(0)));
+const WON_FOLLOWERS: ReadonlySet<string> = new Set("에을이은도씩짜정으어만입");
+const KANA_LETTER = /[\p{Script=Hiragana}\p{Script=Katakana}]/u;
+const COUNTER_SUFFIXES: readonly string[] = ["마다", "에", "동안", "간", "째", "후", "전", "부터", "까지"];
+
+// "3일" and "3 일마다" are dates, but "5만 주유" and "5만 월요일" put a new word after the amount.
+const notMoney = (folded: string, after: AfterWord) =>
+    NOT_MONEY_AFTER.has(after.word) &&
+    (after.attached ||
+        !CJK.test(after.word.charAt(0)) ||
+        !LETTER.test(folded[after.end] ?? "") ||
+        KANA_LETTER.test(folded[after.end] ?? "") ||
+        COUNTER_SUFFIXES.some((suffix) => folded.startsWith(suffix, after.end)));
 
 const lastWord = (before: string) => WORD_BEFORE.exec(before)?.[1] ?? "";
 
@@ -910,7 +929,9 @@ function cjkValue(tokens: readonly CjkToken[]): number | null {
             section += (current ?? 1) * (CJK_SMALL_UNITS.get(text) ?? 0);
             current = null;
         } else {
-            total += (section + (current ?? 0) || 1) * (CJK_BIG_UNITS.get(text) ?? 0);
+            // 万 alone is 10,000, but 0万 stays 0.
+            const coefficient = current === null && section === 0 ? 1 : section + (current ?? 0);
+            total += coefficient * (CJK_BIG_UNITS.get(text) ?? 0);
             section = 0;
             current = null;
         }
@@ -1010,11 +1031,13 @@ function cjkRunAmounts(folded: string, final: boolean): CjkRunAmount[] {
         }
         const after = wordAfter(folded, end);
         const currency = currencyAfter(after) ?? prefix;
-        const rejected = after !== null && notMoney(after);
+        const rejected = after !== null && notMoney(folded, after);
         // "5万" may still become "5万円" and "5만 오" become "5만 오천", so a bare run at the tail waits.
         const waiting = currency === null && !final && folded.slice(scanned).trim() === "";
         // A run that starts with a numeral needs its currency, or 一緒, 十分 and 千葉 would become amounts.
-        const usable = !rejected && !waiting && (head.kind === "digit" || currency !== null);
+        // A spaced Korean word like "오천" is a number on its own, as "5000" would be.
+        const standalone = HANGUL_LETTER.test(head.text) && !LETTER.test(folded[end] ?? "");
+        const usable = !rejected && !waiting && (head.kind === "digit" || currency !== null || standalone);
         amounts.push({ candidate: usable ? { currency, end, start, value } : null, span: { end, start } });
     }
     return amounts;
@@ -1055,7 +1078,7 @@ function amountCandidates(folded: string, decimal: DecimalMark, final: boolean):
             continue;
         }
         let after = wordAfter(folded, end);
-        if (after !== null && (notMoney(after) || (after.attached && ORDINAL_SUFFIX.has(after.word)))) {
+        if (after !== null && (notMoney(folded, after) || (after.attached && ORDINAL_SUFFIX.has(after.word)))) {
             continue;
         }
         const multiplier = after === null ? undefined : MULTIPLIER.get(after.word);
@@ -1202,6 +1225,47 @@ function prepareNames(
 const overlaps = (a: { end: number; start: number }, b: { end: number; start: number }) =>
     a.start < b.end && b.start < a.end;
 
+const KOREAN_PARTICLES: readonly string[] = [
+    "에서",
+    "으로",
+    "로",
+    "에게",
+    "한테",
+    "에",
+    "부터",
+    "까지",
+    "카드",
+    "계좌",
+    "통장",
+    "은행",
+    "이",
+    "가",
+    "은",
+    "는",
+    "을",
+    "를",
+    "의",
+    "도",
+    "랑",
+    "하고",
+    "와",
+    "과",
+    "만",
+];
+
+// Korean spaces its words, so a Hangul name ends only where a particle starts ("국민으로", not "국민연금").
+function insideKoreanWord(folded: string, mention: Occurrence): boolean {
+    const last = folded[mention.end - 1] ?? "";
+    const next = folded[mention.end] ?? "";
+    if (!HANGUL_LETTER.test(last)) {
+        return false;
+    }
+    const joinedBefore = HANGUL_LETTER.test(folded[mention.start - 1] ?? "");
+    const joinedAfter =
+        HANGUL_LETTER.test(next) && !KOREAN_PARTICLES.some((word) => folded.startsWith(word, mention.end));
+    return joinedBefore || joinedAfter;
+}
+
 function findMentions(
     folded: string,
     entries: readonly NameEntry[],
@@ -1215,8 +1279,9 @@ function findMentions(
             endsWord(folded[mention.start - 1], folded[mention.start]) &&
             endsWord(folded[mention.end], folded[mention.end - 1]);
         const waiting = !final && entry.extended && mention.end === folded.length;
+        const koreanWord = insideKoreanWord(folded, mention);
         const taken = [...kept, ...blocked].some((other) => overlaps(mention, other));
-        if (wholeWord && !waiting && !taken) {
+        if (wholeWord && !koreanWord && !waiting && !taken) {
             kept.push(mention);
         }
     };
@@ -1390,11 +1455,18 @@ function typeOfUnit(unit: string): RecurringType {
     }
 }
 
+const SPOKEN_COUNTS: ReadonlyMap<string, number> = new Map([
+    ...[..."一二三四五六七八九十"].map((numeral, at) => [numeral, at + 1] as const),
+    ...["한", "두", "세", "네", "다섯", "여섯", "일곱", "여덟", "아홉", "열"].map(
+        (count, at) => [count, at + 1] as const
+    ),
+]);
+
 function countOf(count: string | undefined): number {
     if (count === undefined) {
         return 1;
     }
-    return count === "other" || count.startsWith("zwei") ? 2 : Number(count);
+    return count === "other" || count.startsWith("zwei") ? 2 : (SPOKEN_COUNTS.get(count) ?? Number(count));
 }
 
 function recurrenceOf(lexicon: Lexicon, folded: string): Found<ResolvedRecurrence> | null {
