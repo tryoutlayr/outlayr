@@ -1108,6 +1108,16 @@ describe("pullSince", () => {
 describe("signed-out answers", () => {
     const revoked = (identity: SeededIdentity) => ({ ...identity, sessionId: "session-that-was-revoked" });
 
+    it("refuses a dashboard or compact sync when the live session belongs to another user", async () => {
+        const t = harness();
+        const owner = await seedProUser(t);
+        const other = await seedAuthUser(t);
+        await pushAs(t, owner, DEVICE_A, [transactionRow("private", 100)]);
+        const mismatched = authenticatedAs(t, { ...owner, sessionId: other.sessionId });
+        await expect(mismatched.query(api.sync.bootstrap, { tables: ["transactions"] })).resolves.toBeNull();
+        await expect(mismatched.query(api.sync.pullSinceV2, { compact: true, cursor: 0 })).resolves.toBeNull();
+    });
+
     it("answers pushV2 with null and writes nothing, while push keeps throwing", async () => {
         const t = harness();
         const owner = await seedProUser(t);
