@@ -2103,31 +2103,31 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
         changes: {
             de: [
                 {
-                    detail: "Was du in Einstellungen › Funktion vorschlagen schreibst, geht mit der App-Version, dem Betriebssystem deines Geräts und deiner Sprache an unseren Server, der es behält und uns über Cloudflare per E-Mail sendet. Wenn du angemeldet bist, wird es mit deinem Konto verknüpft, damit wir sehen, wer gefragt hat. Vorschläge, die vor dem 11. Dezember 2026 gesendet wurden, gingen stattdessen als Umfrageantworten an PostHog.",
+                    detail: "Was du in Einstellungen › Funktion vorschlagen schreibst, geht mit der App-Version, dem Betriebssystem deines Geräts und deiner Sprache an unseren Server, der es behält und uns über Cloudflare per E-Mail sendet. Wenn du angemeldet bist, wird es normalerweise mit deinem Konto verknüpft, damit wir sehen, wer gefragt hat. Vorschläge, die vor dem 11. Dezember 2026 gesendet wurden, gingen stattdessen als Umfrageantworten an PostHog. Wir behalten Vorschläge, bis wir sie löschen. Verknüpfte werden mit deinem Konto gelöscht, bis auf die Kopie in unserem Posteingang. Wenn du Bescheid bekommen möchtest, schreiben wir dir einmal, sobald die Funktion erscheint.",
                     label: "Funktionsvorschläge speichert jetzt Outlayr",
                 },
             ],
             en: [
                 {
-                    detail: "What you write in Settings › Suggest a feature goes to our server with the app version, your device’s operating system, and language, and our server keeps it and emails it to us through Cloudflare. If you’re signed in, it’s linked to your account, so we can see who asked. Requests sent before December 11, 2026 went to PostHog as survey responses instead.",
+                    detail: "What you write in Settings › Suggest a feature goes to our server with the app version, your device’s operating system, and language, and our server keeps it and emails it to us through Cloudflare. If you’re signed in, it’s usually linked to your account, so we can see who asked. Requests sent before December 11, 2026 went to PostHog as survey responses instead. We keep requests until we delete them. Linked ones are deleted with your account, apart from the copy in our inbox. If you ask to hear back, we email you once when the feature ships.",
                     label: "Feature requests are now kept by Outlayr",
                 },
             ],
             es: [
                 {
-                    detail: "Lo que escribes en Configuración › Sugerir una función va a nuestro servidor con la versión de la app, el sistema operativo de tu dispositivo y el idioma, y nuestro servidor lo guarda y nos lo envía por correo a través de Cloudflare. Si tienes la sesión iniciada, queda vinculado a tu cuenta, para que podamos ver quién lo pidió. Las solicitudes enviadas antes del 11 de diciembre de 2026 iban a PostHog como respuestas de encuesta.",
+                    detail: "Lo que escribes en Configuración › Sugerir una función va a nuestro servidor con la versión de la app, el sistema operativo de tu dispositivo y el idioma, y nuestro servidor lo guarda y nos lo envía por correo a través de Cloudflare. Si tienes la sesión iniciada, normalmente queda vinculado a tu cuenta, para que podamos ver quién lo pidió. Las solicitudes enviadas antes del 11 de diciembre de 2026 iban a PostHog como respuestas de encuesta. Guardamos las solicitudes hasta que las borremos. Las vinculadas se borran con tu cuenta, salvo la copia en nuestro buzón. Si pides que te avisemos, te escribimos una vez cuando la función salga.",
                     label: "Outlayr ahora guarda las solicitudes de funciones",
                 },
             ],
             fr: [
                 {
-                    detail: "Ce que vous écrivez dans Réglages › Suggérer une fonction est envoyé à notre serveur avec la version de l’app, le système d’exploitation de votre appareil et votre langue, et notre serveur le conserve et nous l’envoie par e-mail via Cloudflare. Si vous êtes connecté, c’est lié à votre compte, pour que nous puissions voir qui l’a demandé. Les demandes envoyées avant le 11 décembre 2026 allaient à PostHog sous forme de réponses à un questionnaire.",
+                    detail: "Ce que vous écrivez dans Réglages › Suggérer une fonction est envoyé à notre serveur avec la version de l’app, le système d’exploitation de votre appareil et votre langue, et notre serveur le conserve et nous l’envoie par e-mail via Cloudflare. Si vous êtes connecté, c’est en général lié à votre compte, pour que nous puissions voir qui l’a demandé. Les demandes envoyées avant le 11 décembre 2026 allaient à PostHog sous forme de réponses à un questionnaire. Nous gardons les demandes jusqu’à ce que nous les supprimions. Celles liées à votre compte sont supprimées avec lui, sauf la copie dans notre boîte de réception. Si vous demandez à être prévenu, nous vous écrivons une fois quand la fonctionnalité sort.",
                     label: "Outlayr conserve désormais les demandes de fonctionnalités",
                 },
             ],
             pt: [
                 {
-                    detail: "O que você escreve em Ajustes › Sugerir um recurso vai para o nosso servidor com a versão do app, o sistema operacional do seu dispositivo e o idioma, e nosso servidor guarda e envia para nós por e-mail pela Cloudflare. Se você tiver iniciado sessão, fica vinculado à sua conta, para que possamos ver quem pediu. Pedidos enviados antes de 11 de dezembro de 2026 iam para o PostHog como respostas de pesquisa.",
+                    detail: "O que você escreve em Ajustes › Sugerir um recurso vai para o nosso servidor com a versão do app, o sistema operacional do seu dispositivo e o idioma, e nosso servidor guarda e envia para nós por e-mail pela Cloudflare. Se você tiver iniciado sessão, normalmente fica vinculado à sua conta, para que possamos ver quem pediu. Pedidos enviados antes de 11 de dezembro de 2026 iam para o PostHog como respostas de pesquisa. Guardamos os pedidos até excluí-los. Os vinculados são excluídos com a sua conta, exceto a cópia na nossa caixa de entrada. Se você pedir para ser avisado, enviamos um e-mail uma vez quando o recurso for lançado.",
                     label: "O Outlayr agora guarda os pedidos de recursos",
                 },
             ],
