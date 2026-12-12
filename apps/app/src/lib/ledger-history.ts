@@ -52,7 +52,8 @@ function lossless<Value>(_key: string, value: Value) {
 
 export async function transactionDigest(key: string, rows: readonly { key: string | number; value: object }[]) {
     const bytes = new TextEncoder().encode(JSON.stringify([key, rows], lossless));
-    return new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)).toHex();
+    const digest = await crypto.subtle.digest("SHA-256", bytes);
+    return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 function recentTransactions<Row extends { value: object }>(rows: readonly Row[], since: number) {
