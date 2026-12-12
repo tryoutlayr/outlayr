@@ -2,14 +2,35 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
 import { FunctionImpl, GroupImpl } from "./_generated/server";
-import { MutationCtx } from "./_generated/services";
+import { MutationCtx, QueryCtx } from "./_generated/services";
 import spec from "./ledgerCells.spec";
 import { requireUserId } from "./lib/auth";
 import { dieAsConvexError } from "./lib/convexError";
-import { rebuildCells, refreshDays, startCells } from "./lib/ledgerCells";
+import {
+    projectAccounts,
+    rebuildCells,
+    refreshDays,
+    scheduleWindow,
+    startCells,
+    transferCoverage,
+} from "./lib/ledgerCells";
+import { projectTransactions } from "./lib/ledgerWindow";
 import { dieNotProfileMember, resolveLedger } from "./lib/profileLedger";
 import { refuseWhileDeleting } from "./lib/syncGuards";
 import { requirePro } from "./revenuecat";
+
+const coverage = FunctionImpl.make(
+    spec,
+    "transferCoverage",
+    Effect.fn("LedgerCells.transferCoverageQuery")(
+        function* coverage({ minimum, since }) {
+            const userId = yield* requireUserId(yield* QueryCtx);
+            return yield* transferCoverage(userId, since, minimum);
+        },
+        Effect.catchTags({ Unauthenticated: dieAsConvexError }),
+        Effect.orDie
+    )
+);
 
 const build = FunctionImpl.make(
     spec,
@@ -43,8 +64,29 @@ const build = FunctionImpl.make(
 const refresh = FunctionImpl.make(
     spec,
     "refresh",
-    Effect.fn("LedgerCells.refresh")(function* refresh({ days, userId }) {
-        yield* refreshDays(userId, days);
+    Effect.fn("LedgerCells.refresh")(function* refresh({ days, run, userId }) {
+        yield* refreshDays(userId, days, run);
+        return null;
+    }, Effect.orDie)
+);
+
+const project = FunctionImpl.make(
+    spec,
+    "project",
+    Effect.fn("LedgerCells.project")(function* project({ userId }) {
+        yield* projectAccounts(userId);
+        yield* scheduleWindow(userId);
+        return null;
+    }, Effect.orDie)
+);
+
+const projectWindow = FunctionImpl.make(
+    spec,
+    "projectWindow",
+    Effect.fn("LedgerCells.projectWindow")(function* projectWindow({ userId }) {
+        yield* projectTransactions(yield* MutationCtx, userId).pipe(
+            Effect.catchTags({ AccountDeleting: () => Effect.void })
+        );
         return null;
     }, Effect.orDie)
 );
@@ -59,8 +101,11 @@ const rebuild = FunctionImpl.make(
 );
 
 export default GroupImpl.make(spec).pipe(
+    Layer.provide(coverage),
     Layer.provide(build),
     Layer.provide(refresh),
+    Layer.provide(project),
+    Layer.provide(projectWindow),
     Layer.provide(rebuild),
     GroupImpl.finalize
 );

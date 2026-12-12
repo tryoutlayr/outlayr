@@ -1,3 +1,5 @@
+import { isoDay } from "@outlayr/money/ledger-zone";
+
 import { startOfDay } from "@/lib/dashboard-series-ledger";
 import { periodKeyOf, periodOf, shiftPeriodKey } from "@/lib/dashboard-series-period";
 
@@ -29,11 +31,20 @@ export function periodKeysOf(ledger: Ledger, currentKey: string) {
 }
 
 function listPeriodKeys(ledger: Ledger, currentKey: string) {
-    const earliest = ledger.rows.reduce((first, row) => (row.day < first ? row.day : first), ledger.today);
+    const firstEntry = ledger.rows.reduce((first, row) => (row.day < first ? row.day : first), ledger.today);
+    const earliest =
+        ledger.opening?.history?.flows.reduce((day, flow) => {
+            const date = isoDay(flow.first, ledger.offsetAt(flow.first));
+            return date < day ? date : day;
+        }, firstEntry) ?? firstEntry;
     const count = Math.min(monthsBetween(periodKeyOf(earliest, ledger.firstDayOfMonth), currentKey) + 1, MONTHS_LISTED);
     const keys = Array.from({ length: count }, (_, index) => shiftPeriodKey(currentKey, -index));
     const { opening } = ledger;
     return opening === null
         ? keys
-        : keys.filter((key) => startOfDay(ledger, periodOf(key, ledger.firstDayOfMonth).from) >= opening.cutoff);
+        : keys.filter(
+              (key) =>
+                  startOfDay(ledger, periodOf(key, ledger.firstDayOfMonth).from) >=
+                  (opening.history?.since ?? opening.cutoff)
+          );
 }

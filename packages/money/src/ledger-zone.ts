@@ -1,4 +1,5 @@
 import type { LedgerCalendar } from "./calendar";
+import { utcDateString } from "./dates";
 
 export const DAY_MS = 86_400_000;
 const FARTHEST_WEST_MS = 10 * 3_600_000;
@@ -125,7 +126,7 @@ export function monthWindow(now: number, offsetAt: OffsetAt, firstDayOfMonth: nu
 }
 
 export const wall = (instant: number, offsetMs: number) => new Date(instant + offsetMs);
-export const isoDay = (instant: number, offsetMs: number) => wallDay(wall(instant, offsetMs));
+export const isoDay = (instant: number, offsetMs: number) => utcDateString(instant + offsetMs);
 export const wallMidnight = (day: string) => Date.parse(`${day}T00:00:00Z`);
 export const wallNoon = (day: string) => Date.parse(`${day}T12:00:00Z`);
 

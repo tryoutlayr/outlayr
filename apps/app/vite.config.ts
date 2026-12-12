@@ -38,6 +38,26 @@ const PUBLIC_FILE_RULES = {
 };
 
 export default defineConfig({
+    environments: {
+        client: {
+            build: {
+                rolldownOptions: {
+                    output: {
+                        codeSplitting: {
+                            groups: [
+                                {
+                                    name: "boot",
+                                    test: /\/apps\/app\/src\/(?:client|router)\.tsx$/u,
+                                    includeDependenciesRecursively: true,
+                                },
+                                { name: "shared", minShareCount: 12, maxModuleSize: 15_000 },
+                            ],
+                        },
+                    },
+                },
+            },
+        },
+    },
     plugins: [
         varlockVitePlugin({ ssrInjectMode: "resolved-env" }),
         tailwindcss(),

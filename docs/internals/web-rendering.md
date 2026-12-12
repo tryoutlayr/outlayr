@@ -4,14 +4,14 @@ The web app (`apps/app`, at app.tryoutlayr.com) sends a finished page on every l
 
 ## How a load works
 
-The `_account` route gets the token in `beforeLoad`, the `_app` loader pulls the ledger on the server (`serverLedger`), and the rows go into the HTML with their cursor. The browser fills the same collections before React hydrates and its sync subscribes from that cursor, so it downloads only rows written after the render. A client navigation into `_app` (after sign-in) runs the loader in the browser under the pending skeleton.
+The `_account` route gets the token in `beforeLoad`, the `_app` loader pulls the ledger on the server (`serverLedger`), and the rows go into the HTML with their cursor. The server reads the immutable rows directly from the request's seed. The router passes those same chunks to the browser during dehydration. The browser fills its live collections before React hydrates and subscribes from the supplied cursor. A complete seed only needs later writes. A client navigation into `_app` (after sign-in) runs the loader in the browser under the pending skeleton.
 
 - With neither a live `convex_jwt` cookie nor the session cookie, the server skips the round trip and sends a real 307 to `/login`.
 - The profile comes from the token's claims, so a load makes no session request. The token carries no avatar, and its name or email can be one load behind a change made on another device. Settings paints the avatar and the verified flag, so `serverAccountState` reads the real session there, and that answer wins.
 
-## Home, Accounts and Transactions open on recent rows
+## Home, Accounts, Budgets and Transactions open on recent rows
 
-A load of `/`, `/accounts` or `/transactions` with no search params does not pull the whole ledger. `pullLight` asks `sync.pullRecent` for the money rows since a cutoff, the repeating entries, and an opening balance per account for everything older (`docs/internals/ledger-cells.md`). `lib/light-views.ts` holds the routes and how many months each reads.
+A load of `/`, `/accounts`, `/budgets` or `/transactions` without search params first requests the money rows since a cutoff, the repeating entries, and an opening balance per account for everything older (`docs/internals/ledger-cells.md`). `lib/ledger-window.ts` holds the routes and cutoffs. Budgets uses the Home window only when it covers every relevant spending period, including the start of the sparkline. Drilldowns and rollover still require full history.
 
 - On Accounts, a card statement starts from the balance at its close (`ownBalanceAt`), which counts the opening, and an account's opened day is the day before the cutoff when the opening holds any of its flows.
 - The rows are seeded at cursor 0: what the seed leaves out (older money rows, their tombstones, tags) is picked by date, so no later cursor is true. The browser's sync downloads the whole ledger behind the painted page, but its first run sends `seeded` (the `through` seq `pullRecent` read at, its `since` and tables), and the server leaves out every row at or below that seq that `pullRecent` returned (`heldBySeed`). Every write takes a new seq, so a row edited or deleted after the seed still arrives. A restarted run drops `seeded`. When the last page is in the tables (`ledgerSync(db).landed()`), `LiveDashboard` drops the opening and every screen reads the rows.
@@ -24,6 +24,12 @@ A load of `/`, `/accounts` or `/transactions` with no search params does not pul
 - Until the history lands the period picker lists only the periods that start on or after the cutoff (`periodKeysOf`). An older month could hold a repeating entry and nothing else, and its total would be wrong.
 - If the sync gives up before the history lands, Home stays as painted and any other route shows the not synced screen, whose retry reloads the page into the whole pull.
 
+### Home history
+
+Personal Home can receive a summary of the older months and rows from two months back. The server checks the ledger's currency, precision, budget windows, current and previous periods, and the local month of both endpoints of each group. If any check fails, it requests the ordinary thirteen-month page. A summary never authorizes a cursor. The browser sends the shorter row cutoff in `seeded` so every summarized transaction still arrives.
+
+The monthly charts and period picker share `periodTotal`. While the opening is active, they ignore individual rows in the summarized interval even if a background page has already added them. Account balances include the movements through the requested instant. A filter or drilldown that needs the individual entries waits for landing. Changes that reach into the summary invalidate it just like the opening.
+
 ## Rules for new work
 
 - Read ledger data from the collections in `lib/ledger-db.ts`, through the dashboard context. `LedgerBooks` extends the rows the read model in `@outlayr/money/ledger-view` reads, so a schema change that breaks a read fails the build there. Tags (`tagBooks`) and an entry's attachments and split parts (`recordBooks`) are separate groups, read by the few screens that need them, so a tag change does not rebuild every screen's ledger.
@@ -34,7 +40,7 @@ A load of `/`, `/accounts` or `/transactions` with no search params does not pul
 - Render nothing on the server that differs in the browser. The server has no window and runs in UTC: read widths through `useSyncExternalStore` with a server answer (see `_app.settings.index.tsx`), and format ledger dates with the zone the ledger math uses, never the machine's.
 - Set `pendingMs: 0` and `pendingMinMs: 0` on a route with a pending component: the router's default holds it on screen for 500 ms, whatever the data does.
 - One cursor serves every table, so the tables start, fail and restart together, and none is read from Convex on its own. The pull starts only once every table is open, which `preloadLedger` does: a pull started earlier would begin at cursor 0 and download the whole ledger again. Exchange rates are not the user's rows and stay a plain query collection in the browser, except on a profile: its rates belong to that ledger, so the server reads them from the public rate catalog and carries them in the page.
-- The cursor sent with the page is the one whose rows every table holds, read in the same `dehydrate` as the rows (`exportSyncMeta`). A cursor ahead of its rows would lose them for good; one behind only downloads them again.
+- The cursor sent with the page is the one whose rows every table holds. Keep each server seed chunk and its sync metadata together. Live collections export theirs through `exportSyncMeta`. A cursor ahead of its rows would lose them for good; one behind only downloads them again.
 - The same watch that reloads a page behind the server's seq lets a write end: a push answers with the seq of every table, the pull leaves the tables no screen reads out, and only the server's seq can carry the cursor past their rows.
 - A deleted entry or transfer leaves its table, as the server's queries used to leave it out. Every other table keeps the tombstone, which the read model filters.
 - A tile's image is `photoSrc(imageKey)`. The `/photos/<key>` route resets the `/**` header rule in `vite.config.ts`, because a route rule's headers overwrite the ones a handler sets. Nothing signs photos during a render, so a page costs the same however many photos the ledger holds.
@@ -86,10 +92,34 @@ Under the hook:
 
 ## The page is the user's financial data
 
-The HTML of every `_app` page holds the visitor's whole ledger and account state, so it is never cached: not by a CDN, not by a service worker. Nothing of the ledger is kept in the browser between loads. Unsent rows sit in `localStorage`, tagged with the user, cleared on sign-out and dropped on a load by anyone else. Signing out, or signing in by email, tells other tabs (`announceSessionChange`), and they reload, so none keeps showing the previous account's rows. An Apple or Google sign-in returns through a redirect and does not announce.
+Signed-in HTML contains private ledger and account data. Keep it out of CDNs and service worker caches. By default the browser keeps no confirmed ledger rows between loads. Unsent rows sit in `localStorage`, tagged with the user, cleared on sign-out and dropped on a load by anyone else. Signing out, or signing in by email, tells other tabs (`announceSessionChange`), and they reload, so none keeps showing the previous account's rows. An Apple or Google sign-in returns through a redirect and does not announce.
+
+Personal Accounts reads a durable opening from Convex and hydrates the recent window, including older repeating entries. If the opening proves there were no older transfers, even a short transfer list is complete. The dock adds earlier activity counts from the opening. If an account needs older rows to fill its recent list, the server loads the whole ledger.
+
+The server can reuse a personal ledger for up to a minute. Each entry belongs to one token and one window. Routes that require the entire ledger share a complete snapshot. Only a successful authenticated bootstrap can reuse those rows. If it fails, the server reads the ledger again without using the cached view. A newer sequence triggers a new recent read or a delta against a complete view. The figures also expire at the next scheduled movement or day boundary and on a rate change. The process holds up to eight views and skips ledgers over 4 MiB of serialized rows. A restart, a new token or an eviction leaves the durable opening intact.
+
+On Personal, `sync.bootstrap` authenticates once and reads the registry, rates, ledger clock and initial page in one snapshot. A matching `ifThrough` skips only the ledger page. Quotes and membership can change independently. A signed-out result stops the render. A failed query falls back to the separate reads. A named profile still waits for registry and membership resolution.
+
+On a first visit the server sends `fallbackTables` alongside the smaller recent table set. If the opening is unavailable, the same response includes the first full page and `recent: null` still triggers a background build. The full pull must include transaction tags before the browser can trust its cursor.
+
+The `bootstrap` timer includes the backend read. With a bootstrap response, `recent` measures expansion and coverage, and `pull` includes any additional pages. Compare the whole request across versions because the earlier `recent` timing included the network.
+
+The web server, browser and native client ask for `compact: true` on bulk sync. Update the Convex functions before shipping either client. Native expands the page before adoption checks for an empty ledger. A malformed block must fail the pull. Older clients keep the original response. Expand packed pages before applying a cursor or deciding which saved rows a delta supersedes. Each block describes one table and one set of present fields. Constant columns use a scalar. Expansion restores sequence order across blocks. The original endpoint benchmark intentionally requests the default format, so measure the encoded body and expansion time separately for the web client.
+
+A recent seed that contains every sequence from 1 through the authenticated head can start the live subscription at that head. Any gap could be an older entry, an edit or an omitted table. In that case the first subscription asks for one extra slot beyond the seed’s head, subject to the backend cap. That avoids a second scan solely to determine whether more rows exist. A failed bulk read retries with ordinary pages.
+
+### Local browser persistence experiment
+
+With `OUTLAYR_LOCAL_LEDGER=1` and a Convex host of `127.0.0.1`, a personal ledger can keep one encrypted IndexedDB copy. Keep this local until the privacy update has been approved, emailed and taken effect. The copy contains confirmed transactions, transfers, outside moves and payments, and transaction tag links. Its key depends on the backend, user and session. Sign-out requests deletion and stops pending writes.
+
+The encrypted copy keeps separate digests for all transactions, the Accounts window and the Transactions window. A successful restore renews the whole set so switching pages keeps working. The server can omit transactions from the hydration payload only when the browser's one-hour hint matches the exact ordered rows for this session and window. The browser decrypts the copy once and verifies those rows again before hydration. If the slot was replaced or cleared in the meantime, it reloads with a complete seed.
+
+When the saved cursor also matches the authenticated Accounts or Transactions snapshot, the browser combines the saved history and server tables in one hydration pass. The live subscription starts at that cursor. A matching set of recent transactions alone cannot prove that older rows are current. If the clock differs, the browser waits for an authenticated delta before using older rows. Changes and tombstones take precedence. An incomplete delta restarts at zero.
 
 ## Measuring
 
+The Convex HTTP client patch skips a second recursive copy of native JSON query responses when all fields are ordinary identifiers. Reserved fields, unusual keys and tagged values go through the SDK decoder. The set of checked names lives for one response. No query result or authentication decision is cached by this path.
+
 Measure a production build against a backend with real latency, not `vp dev` on localhost: a local Convex hides the round trips the server pull pays. Each extra serial call on the load path costs a round trip, so fetch beside the pull, never after it.
 
-Every server render reports its steps in the `Server-Timing` header (`timed` in `lib/server-timing.ts`, `total` in `src/server.ts`), so the browser's Network panel shows where a slow load went. Wrap a new server step on the load path in `timed`. Cloudflare replays the HTML's `Link` header as 103 Early Hints; it only reads `preload` and `preconnect`, so `src/server.ts` rewrites `modulepreload`.
+Every server render reports its steps in the `Server-Timing` header (`timed` in `lib/server-timing.ts`, `total` in `src/server.ts`), so the browser's Network panel shows where a slow load went. Wrap a new server step on the load path in `timed`. Reserve the response Link header for styles, fonts and other non-module hints. The HTML carries `modulepreload` for the JavaScript graph. Rewriting the header to a classic script preload for CDN Early Hints can make Firefox request the same modules twice.

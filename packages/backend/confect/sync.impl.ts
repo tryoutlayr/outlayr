@@ -14,6 +14,7 @@ import { ConvexError } from "convex/values";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import { isNumber } from "effect/Predicate";
 
 import type { MutationCtx as ConvexMutationCtx, QueryCtx as ConvexQueryCtx } from "../convex/_generated/server";
 import type { Docs, TransactionsDoc } from "./_generated/docs";
@@ -29,9 +30,12 @@ import syncStateTable from "./_generated/tables/syncState";
 import transactionsTable from "./_generated/tables/transactions";
 import { optionalUserId, requireUserId } from "./lib/auth";
 import { scheduleBudgetAlertCheck } from "./lib/budgetAlerts";
+import { compactRows, expandRows } from "./lib/compactSync";
 import { dieAsConvexError } from "./lib/convexError";
 import { heldBySeed, liveRows, MONEY_TABLES, openingBefore, scheduleCellRefresh } from "./lib/ledgerCells";
 import type { MoneyTable, SeedHold } from "./lib/ledgerCells";
+import { exchangeRatesFor } from "./lib/ledgerRates";
+import { completeTransactions, snapshotPage, windowTransactions } from "./lib/ledgerWindow";
 import { ownsPhotoKey, photoNameFromKey } from "./lib/photoKeys";
 import { dieNotProfileMember, endSharing, isReferenced, resolveLedger } from "./lib/profileLedger";
 import { refuseWhileDeleting, seqCounter } from "./lib/syncGuards";
@@ -467,7 +471,8 @@ const pushFor = Effect.fn("Sync.pushFor")(function* pushFor(ctx: ConvexMutationC
 
     yield* guardFreeLimits(userId, before);
 
-    yield* counter.advanceTo(nextSeq);
+    const changesMapping = args.rows.some((row) => row.table === "accounts" || row.table === "installmentPlans");
+    yield* counter.advanceTo(nextSeq, changesMapping ? undefined : movedCells);
     yield* scheduleCellRefresh(userId, counter.cells, movedCells);
     if (loggedEntry) {
         yield* noteLoggedDay(accountId);
@@ -536,14 +541,44 @@ const readSeqRange = Effect.fn("Sync.readSeqRange")(function* readSeqRange(
     table: SyncedTable,
     userId: string,
     range: { after: number; through: number | null; take: number },
-    seeded: SeedHold | undefined
+    seeded: SeedHold | undefined,
+    bulk: boolean,
+    projected: ReturnType<typeof toWire>[] | null
 ) {
-    const docs = yield* (yield* readUnion(SYNCED_TABLE_HANDLES[table]))
-        .index("by_user_and_seq", (q) => {
+    if (projected && table === "transactions") {
+        return projected
+            .filter((row) => row.seq > range.after && (range.through === null || row.seq <= range.through))
+            .slice(0, range.take)
+            .map((row) => {
+                const { date, recurringType } = row.fields;
+                const held =
+                    seeded !== undefined &&
+                    heldBySeed(seeded, table, {
+                        seq: row.seq,
+                        deletedAt: row.deletedAt,
+                        ...(isNumber(date) && { date }),
+                        ...(isNumber(recurringType) && { recurringType }),
+                    });
+                return { held, row };
+            });
+    }
+    // Replicated columns already use their stored representation. toWire still selects the public fields.
+    const { db } = yield* QueryCtx;
+    const between = () =>
+        db.query(table).withIndex("by_user_and_seq", (q) => {
             const from = q.eq("userId", userId).gt("seq", range.after);
             return range.through === null ? from : from.lte("seq", range.through);
-        })
-        .take(range.take);
+        });
+    const docs = yield* Effect.promise(async () => {
+        // Convex allows one paginate call per query. A partial page must never advance past unseen rows.
+        if (bulk) {
+            const page = await between().paginate({ cursor: null, numItems: range.take });
+            if (page.pageStatus !== "SplitRequired" && (page.isDone || page.page.length === range.take)) {
+                return page.page;
+            }
+        }
+        return between().take(range.take);
+    });
     // The predicate needs the stored doc's date, so it is decided here rather than on the wire row.
     return docs.map((doc) => ({
         held: seeded !== undefined && heldBySeed(seeded, table, doc),
@@ -552,6 +587,7 @@ const readSeqRange = Effect.fn("Sync.readSeqRange")(function* readSeqRange(
 });
 
 interface PullSinceArgs {
+    readonly compact?: boolean;
     readonly cursor: number;
     readonly limit?: number;
     readonly profileId?: string;
@@ -562,7 +598,8 @@ interface PullSinceArgs {
 const pullSinceFor = Effect.fn("Sync.pullSinceFor")(function* pullSinceFor(
     ctx: ConvexQueryCtx,
     accountId: string,
-    args: PullSinceArgs
+    args: PullSinceArgs,
+    knownHead?: number
 ) {
     const ledger = yield* resolveLedger(accountId, args.profileId);
     // Only a profile is Pro; the personal ledger pulls on every plan.
@@ -576,16 +613,37 @@ const pullSinceFor = Effect.fn("Sync.pullSinceFor")(function* pullSinceFor(
     // One counter stamps every table, so a range `need` wide costs about `need` reads; capping each table at `need`
     // keeps truncation safe. Pages are in seq order, not foreign-key order, so the applier runs with foreign keys off.
     // A `tables` walk's cursor cannot vouch for the tables it omits.
+    const transactions = tables.indexOf("transactions");
+    const snapshot =
+        args.profileId === undefined && transactions !== -1
+            ? yield* Effect.promise(() => completeTransactions(ctx, userId, args.cursor))
+            : null;
+    // One sequence stamps every table. When the whole log fits, keep transactions packed through to the client.
+    const direct =
+        snapshot &&
+        args.compact &&
+        args.cursor === 0 &&
+        snapshot.through < limit &&
+        new Set(tables).size === tables.length
+            ? snapshotPage(snapshot.packed, args.seeded)
+            : null;
+    const projected = snapshot && !direct ? expandRows(snapshot.packed) : null;
     const rows: { held: boolean; row: ReturnType<typeof toWire> }[] = [];
     let after = args.cursor;
     let span = limit;
-    let bounded = tables.length > 1;
+    // The verified head bounds every table, even when returning ordinary rows.
+    const head = knownHead ?? snapshot?.through;
+    let bounded = tables.length > 1 && (head === undefined || head - args.cursor > limit);
     for (let step = 0; ; step += 1) {
         const need = limit - rows.length;
         const through = bounded && step < PULL_SEQ_SPANS ? after + span : null;
         const range = { after, take: need, through };
         const pages = yield* Effect.all(
-            tables.map((table) => readSeqRange(table, userId, range, args.seeded)),
+            tables.map((table, index) =>
+                direct && index === transactions
+                    ? Effect.succeed([])
+                    : readSeqRange(table, userId, range, args.seeded, step === 0 && index === transactions, projected)
+            ),
             { concurrency: "unbounded" }
         );
         const merged = pages.flat().sort((a, b) => a.row.seq - b.row.seq);
@@ -595,7 +653,8 @@ const pullSinceFor = Effect.fn("Sync.pullSinceFor")(function* pullSinceFor(
             return {
                 // The cursor is the last scanned row's seq even when every scanned row was dropped; otherwise a
                 // page that skips everything never advances and the client loops.
-                cursor: last ? last.seq : args.cursor,
+                cursor: Math.max(last?.seq ?? args.cursor, direct?.cursor ?? args.cursor),
+                ...(direct && { blocks: direct.blocks }),
                 hasMore: merged.length >= need,
                 rows: rows.flatMap((entry) => (entry.held ? [] : [entry.row])),
             };
@@ -637,7 +696,8 @@ const pullSinceV2 = FunctionImpl.make(
             if (accountId === null) {
                 return null;
             }
-            return yield* pullSinceFor(ctx, accountId, args);
+            const page = yield* pullSinceFor(ctx, accountId, args);
+            return { cursor: page.cursor, hasMore: page.hasMore, ...compactRows(page.rows, args.compact, page.blocks) };
         },
         Effect.catchTags({
             NotProfileMember: dieNotProfileMember,
@@ -645,6 +705,160 @@ const pullSinceV2 = FunctionImpl.make(
         }),
         Effect.orDie
     )
+);
+
+const recentFor = Effect.fn("Sync.recentFor")(function* recentFor(
+    ctx: ConvexQueryCtx,
+    userId: string,
+    state: Docs["syncState"] | null,
+    args: { accounts?: boolean; compact?: boolean; home?: boolean; since: number; tables: readonly SyncedTable[] },
+    personal: boolean
+) {
+    const reader = yield* DatabaseReader;
+    const since = utcDayStart(args.since);
+    const opening = yield* openingBefore(userId, since, state, args.accounts);
+    if (opening === null) {
+        return null;
+    }
+    const recent = yield* liveRows(userId, since, Number.POSITIVE_INFINITY);
+    const [whole, outsideMoves, outsidePayments, transactions, transfers, recurring] = yield* Effect.all(
+        [
+            Effect.all(
+                args.tables
+                    .filter((table) => !moneyTables.has(table))
+                    .map((table) =>
+                        readUnion(SYNCED_TABLE_HANDLES[table]).pipe(
+                            Effect.flatMap((rows) =>
+                                rows.index("by_user_and_seq", (q) => q.eq("userId", userId)).collect()
+                            ),
+                            Effect.map((docs) => docs.map((doc) => toWire(table, doc)))
+                        )
+                    ),
+                { concurrency: "unbounded" }
+            ),
+            recent.outsideMoves.collect(),
+            recent.outsidePayments.collect(),
+            Effect.promise(() =>
+                windowTransactions(
+                    ctx,
+                    userId,
+                    since,
+                    (state?.nextSeq ?? 1) - 1,
+                    personal,
+                    args.compact === true,
+                    args.home && !args.accounts
+                )
+            ),
+            recent.transfers.collect(),
+            reader
+                .table(transactionsTable)
+                .index("by_user_and_deletedAt_and_recurringType", (q) =>
+                    q.eq("userId", userId).eq("deletedAt", null).gt("recurringType", RECURRING_TYPE.none)
+                )
+                .collect(),
+        ],
+        { concurrency: "unbounded" }
+    );
+    const entries = new Map(
+        [...recurring.map((doc) => toWire("transactions", doc)), ...transactions.rows].map((row) => [row.localId, row])
+    );
+    const tables = whole.flat();
+    const summary = transactions.history;
+    // Use one cutoff across all money tables. A second leg or a different display currency needs the normal page.
+    const history =
+        summary &&
+        outsideMoves.length === 0 &&
+        outsidePayments.length === 0 &&
+        transfers.length === 0 &&
+        opening.cells.every((cell) => cell.currencyCode === summary.currency) &&
+        tables.every((row) => {
+            if (row.table === "appMeta" && row.localId === "currency") {
+                return (row.fields.value ?? "USD") === summary.currency;
+            }
+            if (row.table === "accounts" && row.deletedAt === null) {
+                return row.fields.currency === summary.currency;
+            }
+            return row.table !== "budgets" || row.deletedAt !== null || !row.fields.rollover;
+        })
+            ? summary
+            : undefined;
+    const from = history?.until ?? since;
+    return {
+        ...(history && { history }),
+        opening: opening.cells,
+        ...(transactions.prepare && { prepareWindow: true }),
+        ...(args.accounts && { noEarlierTransfers: opening.noEarlierTransfers }),
+        ...compactRows(
+            [
+                ...tables,
+                ...outsideMoves.map((doc) => toWire("outsideMoves", doc)),
+                ...outsidePayments.map((doc) => toWire("outsidePayments", doc)),
+                ...entries.values(),
+                ...transfers.map((doc) => toWire("transfers", doc)),
+            ].sort((a, b) => a.seq - b.seq),
+            args.compact,
+            transactions.blocks?.(from)
+        ),
+        since: from,
+        through: (state?.nextSeq ?? 1) - 1,
+    };
+});
+
+// One authenticated read snapshot for the personal dashboard. Shared ledgers still resolve membership separately.
+const bootstrap = FunctionImpl.make(
+    spec,
+    "bootstrap",
+    Effect.fn("Sync.bootstrap")(function* bootstrap(args) {
+        const ctx = yield* QueryCtx;
+        const userId = yield* optionalUserId(ctx);
+        if (userId === null) {
+            return null;
+        }
+        const reader = yield* DatabaseReader;
+        const state = yield* reader
+            .table(syncStateTable)
+            .get("by_user", userId)
+            .pipe(Effect.catchTags({ GetByIndexFailure: () => Effect.succeed(null) }));
+        const through = (state?.nextSeq ?? 1) - 1;
+        const [profiles, rates] = yield* Effect.all(
+            [
+                pullSinceFor(ctx, userId, { cursor: 0, tables: ["profiles"], limit: PULL_PAGE_MAX }),
+                exchangeRatesFor(userId),
+            ],
+            { concurrency: "unbounded" }
+        );
+        const answer = {
+            profiles: { cursor: profiles.cursor, hasMore: profiles.hasMore, rows: profiles.rows },
+            rates,
+            through,
+        };
+        if (state && args.ifThrough === through) {
+            return answer;
+        }
+        if (args.since !== undefined) {
+            const recent = yield* recentFor(ctx, userId, state, { ...args, since: args.since, compact: true }, true);
+            if (recent || !args.fallbackTables || args.ifThrough !== undefined) {
+                return { ...answer, recent };
+            }
+        }
+        // A first visit may need a complete page while the opening builds. Its table set includes transaction tags.
+        const page = yield* pullSinceFor(
+            ctx,
+            userId,
+            {
+                cursor: args.ifThrough !== undefined && args.ifThrough < through ? args.ifThrough : 0,
+                tables: args.since === undefined ? args.tables : args.fallbackTables,
+                limit: PULL_PAGE_MAX,
+                compact: true,
+            },
+            state ? through : undefined
+        );
+        return {
+            ...answer,
+            ...(args.since !== undefined && { recent: null }),
+            whole: { cursor: page.cursor, hasMore: page.hasMore, ...compactRows(page.rows, true, page.blocks) },
+        };
+    }, Effect.orDie)
 );
 
 const pullRecent = FunctionImpl.make(
@@ -661,58 +875,12 @@ const pullRecent = FunctionImpl.make(
                 yield* requirePro(ctx, ledger.ownerId);
             }
             const userId = ledger.key;
-            const since = utcDayStart(args.since);
-            const opening = yield* openingBefore(userId, since);
-            if (opening === null) {
-                return null;
-            }
-            const recent = yield* liveRows(userId, since, Number.POSITIVE_INFINITY);
             // Same snapshot as the rows below, so every seq up to `through` is already in this answer.
             const state = yield* reader
                 .table(syncStateTable)
                 .get("by_user", userId)
                 .pipe(Effect.catchTags({ GetByIndexFailure: () => Effect.succeed(null) }));
-            const [whole, outsideMoves, outsidePayments, transactions, transfers, recurring] = yield* Effect.all(
-                [
-                    Effect.all(
-                        args.tables
-                            .filter((table) => !moneyTables.has(table))
-                            .map((table) =>
-                                readUnion(SYNCED_TABLE_HANDLES[table]).pipe(
-                                    Effect.flatMap((rows) =>
-                                        rows.index("by_user_and_seq", (q) => q.eq("userId", userId)).collect()
-                                    ),
-                                    Effect.map((docs) => docs.map((doc) => toWire(table, doc)))
-                                )
-                            ),
-                        { concurrency: "unbounded" }
-                    ),
-                    recent.outsideMoves.collect(),
-                    recent.outsidePayments.collect(),
-                    recent.transactions.collect(),
-                    recent.transfers.collect(),
-                    reader
-                        .table(transactionsTable)
-                        .index("by_user_and_deletedAt_and_recurringType", (q) =>
-                            q.eq("userId", userId).eq("deletedAt", null).gt("recurringType", RECURRING_TYPE.none)
-                        )
-                        .collect(),
-                ],
-                { concurrency: "unbounded" }
-            );
-            const entries = new Map([...recurring, ...transactions].map((doc) => [doc._id, doc]));
-            return {
-                opening,
-                rows: [
-                    ...whole.flat(),
-                    ...outsideMoves.map((doc) => toWire("outsideMoves", doc)),
-                    ...outsidePayments.map((doc) => toWire("outsidePayments", doc)),
-                    ...[...entries.values()].map((doc) => toWire("transactions", doc)),
-                    ...transfers.map((doc) => toWire("transfers", doc)),
-                ].sort((a, b) => a.seq - b.seq),
-                since,
-                through: (state?.nextSeq ?? 1) - 1,
-            };
+            return yield* recentFor(ctx, userId, state, args, args.profileId === undefined);
         },
         Effect.catchTags({
             NotProfileMember: dieNotProfileMember,
@@ -753,6 +921,7 @@ export default GroupImpl.make(spec).pipe(
     Layer.provide(pullSince),
     Layer.provide(pullSinceV2),
     Layer.provide(pullRecent),
+    Layer.provide(bootstrap),
     Layer.provide(currentSeq),
     GroupImpl.finalize
 );

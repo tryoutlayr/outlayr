@@ -2,10 +2,11 @@ import { DbClient } from "@tanstack/react-db";
 import { ConvexError } from "convex/values";
 import { describe, expect, it } from "vite-plus/test";
 
-import { ledgerDependencies } from "./db";
+import { ledgerDependencies, serverDependencies, serverSeeds } from "./db";
 import { ledgerBooks, ledgerCollections, ledgerSeed, preloadLedger, rowStore } from "./ledger-db";
 import type { PulledRow } from "./ledger-sync";
 import { fakeConvex, pulled } from "./test-convex";
+import { transactionSeed } from "./transaction-seed";
 
 const ROWS = 2500;
 
@@ -67,6 +68,79 @@ describe("ledger sync", () => {
 });
 
 describe("server seed", () => {
+    it("keeps concurrent requests with the same transaction IDs isolated through hydration", () => {
+        const load = (name: string) => {
+            const db = new DbClient(serverDependencies());
+            const seed = seedOf([
+                entry("first", 1, { fields: { note: name }, updatedAt: 12 }),
+                entry("second", 2, { fields: { note: name, unreviewed: true }, updatedAt: 15 }),
+                entry("third", 3, { fields: { note: name }, updatedAt: 19 }),
+            ]);
+            serverSeeds.set(db, seed.collections);
+            return db;
+        };
+        const left = load("Alice");
+        const right = load("Bob");
+        for (const [db, name] of [
+            [right, "Bob"],
+            [left, "Alice"],
+        ] as const) {
+            expect(entries(db)).toStrictEqual({ first: name, second: name, third: name });
+            const chunk = serverSeeds.get(db)?.find((item) => item.collectionId === "ledger.transactions");
+            if (!transactionSeed.test(chunk)) {
+                throw new Error("Missing server transactions");
+            }
+            const restored = transactionSeed.fromSerializable(transactionSeed.toSerializable(chunk));
+            expect(restored).toStrictEqual(chunk);
+            const browser = open({ rows: [] });
+            browser.db.hydrate({ collections: [restored] });
+            expect(entries(browser.db)).toStrictEqual(entries(db));
+        }
+    });
+
+    it.each([12.34, -0, Number.NaN])("keeps optional fields and the sync window when hydrating %s", (amount) => {
+        const rows = [
+            entry("a", 1, { fields: { amount, note: "</script>\n💵" } }),
+            entry("b", 2, { fields: { note: null, amount: 4, income: true } }),
+            entry("c", 3, { fields: { amount: 0 } }),
+        ];
+        const chunks = ledgerSeed(rows, 3, [], { since: 1, tables: ["transactions"], through: 3 });
+        const chunk = chunks.find((item) => item.collectionId === "ledger.transactions");
+        if (!transactionSeed.test(chunk)) {
+            throw new Error("Missing transaction seed");
+        }
+        const restored = transactionSeed.fromSerializable(transactionSeed.toSerializable(chunk));
+        expect(restored).toStrictEqual(chunk);
+        const browser = open({ rows });
+        browser.db.hydrate({ collections: [restored] });
+        expect(entries(browser.db)).toStrictEqual({ a: "</script>\n💵", b: null, c: undefined });
+    });
+
+    it("only skips a history pull when the recent rows account for every sequence", async () => {
+        const rows = [entry("first", 1), entry("older", 2), entry("latest", 3)];
+        const seed = { since: 10, tables: ["transactions"], through: 3 };
+        const full = open({ rows });
+        full.db.hydrate({ collections: ledgerSeed(rows, 0, [], seed) });
+        await preloadLedger(full.db);
+        expect(full.convex.pulls[0]).toBe(3);
+
+        const partial = open({ rows });
+        partial.db.hydrate({
+            collections: ledgerSeed(
+                rows.filter((row) => row.seq !== 2),
+                0,
+                [],
+                seed
+            ),
+        });
+        await preloadLedger(partial.db);
+        expect(entries(partial.db)).toStrictEqual({
+            first: "entry first",
+            older: "entry older",
+            latest: "entry latest",
+        });
+    });
+
     it("shows every seeded row before the browser's own pull answers", async () => {
         const rows = Array.from({ length: ROWS }, (_, index) => entry(`t${index}`, index + 1));
         const browser = open({ rows });

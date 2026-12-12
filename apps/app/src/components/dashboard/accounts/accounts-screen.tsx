@@ -18,6 +18,7 @@ import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { PageBar } from "@/components/dashboard/shell/page-bar";
 import { LookTile } from "@/components/ledger/tiles";
 import { MenuContent } from "@/components/ui/menu-content";
+import { RECENT_DAYS } from "@/lib/account-view";
 import { addDays } from "@/lib/ledger";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { viewTransition } from "@/lib/motion";
@@ -32,41 +33,37 @@ import { useAccountFlows } from "./flows";
 import { Glyph } from "./glyph";
 import {
     accountRows,
+    accountsWorth,
     archivedRows,
-    changeSince,
     creditLine,
     groupRows,
-    recentBalances,
     sortRows,
     storedSort,
     upcomingRows,
-    worthSeries,
 } from "./model";
 import type { AccountRow, AccountsModel, AccountSort, UpcomingRow } from "./model";
 import { SortMenu, Trend } from "./parts";
 import type { AccountsSearch, AccountsTab } from "./search";
 
-const RECENT_DAYS = 30;
 const UPCOMING_DAYS = 30;
 const UPCOMING_ROWS = 5;
 const TYPING =
     "input, textarea, select, [contenteditable=true], [role=listbox], [role=menu], [role=dialog], [role=alertdialog]";
 
 function useAccountsModel(): AccountsModel {
-    const { ledger, overview } = useDashboard();
+    const { ledger, overview, accountWorth } = useDashboard();
     const rows = accountRows(ledger, overview);
     const { assets, cards } = groupRows(rows);
-    const [now] = worthSeries(ledger, [ledger.today]);
-    const [before] = worthSeries(ledger, [addDays(ledger.today, -RECENT_DAYS)]);
+    const { before, changes, now, recent } = accountWorth ?? accountsWorth(ledger, RECENT_DAYS);
     return {
         archived: archivedRows(ledger),
         assets,
         before,
         cards,
-        changes: changeSince(ledger, addDays(ledger.today, -RECENT_DAYS)),
+        changes,
         multi: rows.some((row) => row.currency !== ledger.currency),
         now,
-        recent: recentBalances(ledger, RECENT_DAYS),
+        recent,
         rows,
     };
 }

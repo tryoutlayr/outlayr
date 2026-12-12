@@ -1,8 +1,16 @@
 import { utcDateString } from "@outlayr/money/dates";
-import { compareLedgerCells, LEDGER_CELLS_VERSION, ledgerCellsOf, openingCells } from "@outlayr/money/ledger-cells";
-import type { LedgerCell } from "@outlayr/money/ledger-cells";
+import {
+    accountCutoff,
+    compareLedgerCells,
+    LEDGER_CELLS_VERSION,
+    ledgerCellsOf,
+    ledgerCutoff,
+    openingCells,
+} from "@outlayr/money/ledger-cells";
+import type { LedgerCell, OpeningCell } from "@outlayr/money/ledger-cells";
 import { DAY_MS, utcDayStart } from "@outlayr/money/ledger-zone";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
+import * as Clock from "effect/Clock";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -27,6 +35,7 @@ export type MoneyTable = (typeof MONEY_TABLES)[number];
 const moneyTables = new Set<string>(MONEY_TABLES);
 
 const REFRESH_DAYS = 64;
+const REFRESH_TIMEOUT_MS = 5 * 60_000;
 
 // A cell weighs about 250 bytes and a document holds 1 MiB.
 const MONTH_CELLS_MAX = 2500;
@@ -155,8 +164,11 @@ const setCells = Effect.fn("LedgerCells.setCells")(function* setCells(
     { building, run }: { building: boolean; run: number }
 ) {
     const rows = (yield* DatabaseWriter).table(syncStateTable);
-    const cells = { building, run, version: LEDGER_CELLS_VERSION };
-    yield* state ? rows.patch(state._id, { cells }) : rows.insert({ cells, nextSeq: 1, userId });
+    const current = state?.cells?.run === run ? state.cells : undefined;
+    const cells = { ...current, building, run, version: LEDGER_CELLS_VERSION };
+    yield* state
+        ? rows.patch(state._id, { cells, ...(building && { accountProjection: null }) })
+        : rows.insert({ cells, nextSeq: 1, userId });
 });
 
 // After the write, not inside it: the cells are a cache, and no cost or limit of theirs may fail a push.
@@ -170,9 +182,20 @@ export const scheduleCellRefresh = Effect.fn("LedgerCells.scheduleCellRefresh")(
     }
     const scheduler = yield* Scheduler;
     const days = [...new Set(instants.map(utcDayStart))].sort((a, b) => a - b);
+    // A later batch can finish first. No opening may vouch for the new clock until every batch has landed.
+    const state = yield* syncStateOf(userId);
+    if (!state) {
+        return;
+    }
+    const pending = (state.cells?.pending ?? 0) + Math.ceil(days.length / REFRESH_DAYS);
+    const pendingSince = state.cells?.pendingSince ?? (yield* Clock.currentTimeMillis);
+    yield* (yield* DatabaseWriter)
+        .table(syncStateTable)
+        .patch(state._id, { cells: { ...cells, pending, pendingSince } });
     for (let index = 0; index < days.length; index += REFRESH_DAYS) {
         yield* scheduler.runAfter(Duration.zero, refs.internal.ledgerCells.refresh, {
             days: days.slice(index, index + REFRESH_DAYS),
+            run: cells.run,
             userId,
         });
     }
@@ -180,13 +203,17 @@ export const scheduleCellRefresh = Effect.fn("LedgerCells.scheduleCellRefresh")(
 
 export const refreshDays = Effect.fn("LedgerCells.refreshDays")(function* refreshDays(
     userId: string,
-    days: readonly number[]
+    days: readonly number[],
+    generation?: number
 ) {
     const state = yield* syncStateOf(userId);
     if (state?.cells?.version !== LEDGER_CELLS_VERSION) {
         return;
     }
     const { run } = state.cells;
+    if (generation !== undefined && generation !== run) {
+        return;
+    }
     const byMonth = new Map<string, number[]>();
     for (const day of days) {
         const month = monthKey(day);
@@ -208,6 +235,15 @@ export const refreshDays = Effect.fn("LedgerCells.refreshDays")(function* refres
         const stored = yield* writeMonth(userId, month, existing, [...kept, ...fresh.flat()].sort(compareLedgerCells));
         if (!stored) {
             return yield* setCells(userId, state, { building: true, run: run + 1 });
+        }
+    }
+    if (generation !== undefined && state.cells.pending) {
+        const { pending, pendingSince: _pendingSince, ...cells } = state.cells;
+        yield* (yield* DatabaseWriter).table(syncStateTable).patch(state._id, {
+            cells: pending > 1 ? { ...state.cells, pending: pending - 1 } : cells,
+        });
+        if (pending === 1 && !cells.building) {
+            yield* scheduleProjection(userId);
         }
     }
 });
@@ -258,27 +294,53 @@ export const rebuildCells = Effect.fn("LedgerCells.rebuildCells")(function* rebu
     }
     const month = yield* firstLiveMonth(userId, after);
     if (month === null) {
-        return yield* setCells(userId, yield* syncStateOf(userId), { building: false, run });
+        yield* setCells(userId, yield* syncStateOf(userId), { building: false, run });
+        return yield* scheduleProjection(userId);
     }
     yield* scheduler.runAfter(Duration.zero, refs.internal.ledgerCells.rebuild, { step: { month, run }, userId });
 });
 
 export const startCells = Effect.fn("LedgerCells.startCells")(function* startCells(userId: string) {
     const state = yield* syncStateOf(userId);
-    if (state?.cells?.version !== LEDGER_CELLS_VERSION) {
+    const now = yield* Clock.currentTimeMillis;
+    // A failed batch cannot decrement its count. A new generation ignores late jobs from the old one.
+    const stalled = state?.cells?.pending && now - (state.cells.pendingSince ?? 0) >= REFRESH_TIMEOUT_MS;
+    if (state?.cells?.version !== LEDGER_CELLS_VERSION || stalled) {
         yield* rebuildCells(userId, null);
+    } else if (!state.cells.building && !state.cells.pending) {
+        const since = accountCutoff(now);
+        const stale =
+            !state.accountProjection?.openings ||
+            state.accountProjection.since !== since ||
+            state.accountProjection.through !== state.nextSeq - 1;
+        yield* stale ? scheduleProjection(userId) : scheduleWindow(userId);
     }
 });
 
-export const openingBefore = Effect.fn("LedgerCells.openingBefore")(function* openingBefore(
-    userId: string,
-    cutoff: number
-) {
-    const reader = yield* DatabaseReader;
+const cellsReady = Effect.fn("LedgerCells.cellsReady")(function* cellsReady(userId: string) {
     const state = yield* syncStateOf(userId);
-    if (state?.cells?.version !== LEDGER_CELLS_VERSION || state.cells.building) {
+    return state?.cells?.version === LEDGER_CELLS_VERSION && !state.cells.building && !state.cells.pending;
+});
+
+export const transferCoverage = Effect.fn("LedgerCells.transferCoverage")(function* transferCoverage(
+    userId: string,
+    since: number,
+    minimum: number
+) {
+    // A missing opening must still trigger the normal first-load build.
+    if (!(yield* cellsReady(userId))) {
         return null;
     }
+    if (!Number.isSafeInteger(minimum) || minimum < 1 || minimum > 50) {
+        return null;
+    }
+    const recent = yield* liveRows(userId, utcDayStart(since), Number.POSITIVE_INFINITY);
+    const rows = yield* recent.transfers.take(minimum);
+    return rows.length === minimum;
+});
+
+const foldBefore = Effect.fn("LedgerCells.foldBefore")(function* foldBefore(userId: string, cutoff: number) {
+    const reader = yield* DatabaseReader;
     const [months, accounts, plans] = yield* Effect.all(
         [
             reader
@@ -296,10 +358,95 @@ export const openingBefore = Effect.fn("LedgerCells.openingBefore")(function* op
         ],
         { concurrency: "unbounded" }
     );
-    const day = utcDateString(cutoff);
-    return openingCells(
-        months.flatMap((month) => month.cells.filter((cell) => cell.dateKey < day)),
-        accounts,
-        plans
+    const before = (since: number) => {
+        const day = utcDateString(since);
+        const history = months.flatMap((month) => month.cells.filter((cell) => cell.dateKey < day));
+        return { history, cells: openingCells(history, accounts, plans) };
+    };
+    return { accounts, before };
+});
+
+export const scheduleWindow = Effect.fn("LedgerCells.scheduleWindow")(function* scheduleWindow(userId: string) {
+    if (!userId.includes(":")) {
+        yield* (yield* Scheduler).runAfter(Duration.zero, refs.internal.ledgerCells.projectWindow, { userId });
+    }
+});
+
+const scheduleProjection = Effect.fn("LedgerCells.scheduleProjection")(function* scheduleProjection(userId: string) {
+    yield* (yield* Scheduler).runAfter(Duration.zero, refs.internal.ledgerCells.project, { userId });
+});
+
+const MAX_PROJECTION_BYTES = 32 * 1024;
+const projectionFits = (cells: readonly OpeningCell[]) =>
+    new TextEncoder().encode(JSON.stringify(cells)).byteLength <= MAX_PROJECTION_BYTES;
+
+export const projectAccounts = Effect.fn("LedgerCells.projectAccounts")(function* projectAccounts(userId: string) {
+    const state = yield* syncStateOf(userId);
+    if (!state?.cells || state.cells.version !== LEDGER_CELLS_VERSION || state.cells.building || state.cells.pending) {
+        return;
+    }
+    const now = yield* Clock.currentTimeMillis;
+    const since = accountCutoff(now);
+    const through = state.nextSeq - 1;
+    if (
+        state.accountProjection?.openings &&
+        state.accountProjection.since === since &&
+        state.accountProjection.through === through
+    ) {
+        return;
+    }
+    // Read the months once for all three cutoffs. A month rollover or an oversized opening uses the live fold.
+    const home = ledgerCutoff(now, 13);
+    const transactions = ledgerCutoff(now, 1);
+    const { accounts, before } = yield* foldBefore(userId, transactions);
+    const { cells, history } = before(since);
+    const openings = [home, transactions].flatMap((cutoff) => {
+        const opening = before(cutoff).cells;
+        return projectionFits(opening) ? [{ since: cutoff, cells: opening }] : [];
+    });
+    const noEarlierTransfers = !history.some((cell) => cell.leg === "inbound" || cell.leg === "outbound");
+    // The dock counts entries starting at the account's opening day. Foreign conversions may also need the local day.
+    const firstDay = history.reduce(
+        (first, cell) => (cell.dateKey < first ? cell.dateKey : first),
+        utcDateString(since)
     );
+    const incomplete =
+        noEarlierTransfers &&
+        history.length > 0 &&
+        (cells.some((cell) => cell.dateKey !== "") ||
+            accounts.some(
+                (account) =>
+                    account.deletedAt === null &&
+                    (account.archivedAt != null ||
+                        (account.initialBalance !== 0 && account.initialBalanceDate > Date.parse(firstDay)))
+            ));
+    // Remember unsupported views, so every visit does not schedule the same unbounded fold.
+    const fallback = incomplete || !projectionFits(cells);
+    yield* (yield* DatabaseWriter).table(syncStateTable).patch(state._id, {
+        accountProjection: { openings, cells: fallback ? [] : cells, noEarlierTransfers, fallback, since, through },
+    });
+});
+
+export const openingBefore = Effect.fn("LedgerCells.openingBefore")(function* openingBefore(
+    userId: string,
+    cutoff: number,
+    state: Docs["syncState"] | null,
+    accounts = false
+) {
+    if (!state?.cells || state.cells.version !== LEDGER_CELLS_VERSION || state.cells.building || state.cells.pending) {
+        return null;
+    }
+    if (accounts) {
+        const projection = state.accountProjection;
+        return projection?.since === cutoff && !projection.fallback && projection.through === state.nextSeq - 1
+            ? projection
+            : null;
+    }
+    const saved = state.accountProjection;
+    const opening = saved?.through === state.nextSeq - 1 && saved.openings?.find((item) => item.since === cutoff);
+    if (opening) {
+        return { cells: opening.cells, noEarlierTransfers: false };
+    }
+    const { before } = yield* foldBefore(userId, cutoff);
+    return { cells: before(cutoff).cells, noEarlierTransfers: false };
 });

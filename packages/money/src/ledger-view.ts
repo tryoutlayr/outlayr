@@ -12,7 +12,8 @@ import { decimalsFor } from "./currency";
 import { toCells } from "./currency-totals";
 import type { CurrencyCell, CurrencyEntry } from "./currency-totals";
 import { utcDateString } from "./dates";
-import type { OpeningCell } from "./ledger-cells";
+import { homeBalances } from "./ledger-cells";
+import type { HomeHistory, OpeningCell } from "./ledger-cells";
 import { accountLook, buildLog, entryLook, placed } from "./ledger-log";
 import type { AccountSource, CategorySource, EntrySource, TransferSource } from "./ledger-log";
 import {
@@ -144,6 +145,8 @@ function groupCells(entries: readonly LegEntry[], key: (entry: LegEntry) => stri
 const customName = (name: string | null) => (name?.trim() ? name.trim() : null);
 
 export interface LedgerOpening {
+    history?: HomeHistory;
+    noEarlierTransfers?: boolean;
     cells: readonly OpeningCell[];
     cutoff: number;
 }
@@ -353,9 +356,13 @@ export function accountBalances(
     { now, offsetAt }: LedgerClock,
     opening: LedgerOpening | null = null
 ) {
+    const prior = opening?.history && homeBalances(opening.history, now);
     const accounts = live(books.accounts)
         .filter((account) => (account.archivedAt ?? null) === null)
-        .sort((a, b) => a.sortOrder - b.sortOrder);
+        .sort((a, b) => a.sortOrder - b.sortOrder)
+        .map((account) =>
+            prior ? { ...account, initialBalance: account.initialBalance + (prior.get(account.localId) ?? 0) } : account
+        );
     const since = opening?.cutoff ?? Number.NEGATIVE_INFINITY;
     const carried = new Map<string, OpeningCell[]>();
     for (const cell of opening?.cells ?? []) {

@@ -35,15 +35,24 @@ import { DashboardShell } from "@/components/dashboard/shell/shell";
 import { StatusBarsProvider, SyncCard, leaveSession } from "@/components/dashboard/shell/status";
 import { LoadError, StaleLine } from "@/components/ui/load-error";
 import { offerProfile, joinedProfilesQuery, limitsQuery, profileMembersQuery } from "@/lib/account-state";
+import { accountFigures, accountViews, currentFigures } from "@/lib/account-view";
 import { useBankBalanceRefresh } from "@/lib/bank-balance-refresh";
 import { CHECKOUT_CONFIRMED, HELD_STATES } from "@/lib/billing";
 import { convexClient } from "@/lib/convex";
 import { prepareLedger } from "@/lib/dashboard-series-ledger";
 import type { Ledger } from "@/lib/dashboard-series-ledger";
+import { serverSeeds } from "@/lib/db";
 import { watchKeyboardInset } from "@/lib/keyboard-inset";
 import type { LedgerBooks } from "@/lib/ledger-books";
 import { ledgerCommitter } from "@/lib/ledger-committer";
-import { ledgerSync, markLanded, preloadLedger, useLedgerBooks, useMissingRates } from "@/lib/ledger-db";
+import {
+    keepLedgerHistory,
+    ledgerSync,
+    markLanded,
+    preloadLedger,
+    useLedgerBooks,
+    useMissingRates,
+} from "@/lib/ledger-db";
 import { serverLedger } from "@/lib/ledger-server";
 import { lightPathOf, viewCovered } from "@/lib/light-views";
 import { viewTransition } from "@/lib/motion";
@@ -120,7 +129,10 @@ export const Route = createFileRoute("/_account/_app")({
                         userId,
                     };
                 }
-                context.dbClient.hydrate({ collections: seed.collections });
+                if (seed.accountView) {
+                    accountViews.set(context.dbClient, seed.accountView);
+                }
+                serverSeeds.set(context.dbClient, seed.collections);
                 offerProfile(context.queryClient, seed.profile);
                 context.queryClient.setQueryData(profilesQuery.queryKey, seed.profiles);
                 if (seed.joined !== null) {
@@ -129,8 +141,9 @@ export const Route = createFileRoute("/_account/_app")({
                 if (seed.profileId !== null && seed.members !== null) {
                     context.queryClient.setQueryData(profileMembersQuery(seed.profileId).queryKey, seed.members);
                 }
+            } else {
+                await preloadLedger(context.dbClient);
             }
-            await preloadLedger(context.dbClient);
         } catch (error) {
             if (error instanceof Error && proRequired(error)) {
                 return {
@@ -335,6 +348,7 @@ function useLiveLedger(userId: string | undefined, onLanded: (outcome: "landed" 
                 leaveSession();
                 return forgetLedger().finally(() => window.location.reload());
             }),
+            keepLedgerHistory(dbClient),
             watchSync(convexClient()),
             watchKeyboardInset(),
         ];
@@ -457,9 +471,15 @@ function LiveDashboard({ bare, books, children }: { bare: boolean; books: Ledger
     // The opening defers with the rows: dropping it before the history arrives would paint balances without it.
     const live = { books, opening };
     const settled = useDeferredValue(live);
-    const overview = ledgerGlance(settled.books, asOf, settled.opening);
+    const { dbClient } = Route.useRouteContext();
+    const view = accountViews.get(dbClient);
+    const saved = view && currentFigures(view, settled.books, asOf);
+    const ledger = saved
+        ? { ...saved.ledger, books: settled.books, now: asOf }
+        : ledgerAt(settled.books, asOf, settled.opening);
+    const figures = saved ?? (view && accountFigures(view, ledger));
+    const overview = figures?.overview ?? ledgerGlance(settled.books, asOf, settled.opening);
     useTurnover(overview.nextChangeAt, setAsOf);
-    const ledger = ledgerAt(settled.books, asOf, settled.opening);
     const retryLanding = useLiveLedger(loaded.userId, setLanding);
     const [retrying, setRetrying] = useState(false);
     const retryStale = () => {
@@ -482,6 +502,7 @@ function LiveDashboard({ bare, books, children }: { bare: boolean; books: Ledger
     }
     const staleLanding = !waiting && landing instanceof Error ? landing : null;
     const dashboard = {
+        ...(figures && pathname === "/accounts" && { accountWorth: figures.worth }),
         filters,
         ledger,
         overview,

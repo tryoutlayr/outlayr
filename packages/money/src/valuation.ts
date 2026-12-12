@@ -148,6 +148,11 @@ const MICRO_SCALE = 6;
 /** Read from the shortest decimal, so a value already at six places never moves. A finer one rounds the way the
  * native SQLite `ROUND(x * 1e6)` does, on the double product with halves away from zero, so both read it alike. */
 export function microsOf(value: number): bigint {
+    // Below this bound the double product is within a fraction of one micro of a six-place decimal.
+    const scaled = value * MICROS;
+    if (Math.abs(scaled) < 2 ** 50 && Number.isInteger(scaled)) {
+        return BigInt(scaled);
+    }
     const { amount, scale } = exactDecimalOf(value);
     if (scale <= MICRO_SCALE) {
         return amount * 10n ** BigInt(MICRO_SCALE - scale);
@@ -155,7 +160,10 @@ export function microsOf(value: number): bigint {
     return BigInt(Math.sign(value) * Math.round(Math.abs(value) * MICROS));
 }
 
-export const numberOfMicros = (micros: bigint): number => numberOfExact({ amount: micros, scale: MICRO_SCALE });
+export function numberOfMicros(micros: bigint): number {
+    const integer = Number(micros);
+    return Number.isSafeInteger(integer) ? integer / MICROS : numberOfExact({ amount: micros, scale: MICRO_SCALE });
+}
 
 function canonicalOf(row: Valuable): number | null {
     const usd = isUsdValued(row.currency) ? row.amount : row.amountUsd;

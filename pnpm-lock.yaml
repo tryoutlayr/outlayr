@@ -88,11 +88,11 @@ overrides:
 packageExtensionsChecksum: sha256-Mzgsy9W1tBfTO7O/tdfjFXlz3DgjAvuYb2hRcjZ6/oo=
 
 patchedDependencies:
-  '@convex-dev/better-auth@0.13.1': 645c02484feceec96b269f5abc4c44a73be26797a69ab848285a3a0d56530307
+  '@convex-dev/better-auth@0.13.1': 8c5ceda0ddc243e1aec7892b89eb54d2532420f2c0f9557d5ec79baa6725085e
   '@expo/ui@58.1.0': e455cdaa6779eb83763cbf17fe77efceccbb8813719d2abf1a31a4327c2da0b4
   '@intlayer/engine@9.11.0': c2c41860f46b1b690a81c1f199120c3cbf08f27eea8a99af1cb3da6986630235
   '@tanstack/ai-mcp@1.0.0': e5fa7bd1f3aa01b044a3bf9e6201d44bd03017dbd27760ea872acee006d3c5cc
-  convex@1.51.1: 59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c
+  convex@1.51.1: 9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc
   expo-router@58.0.34: f800049d8b393f24d729a6644c92d03194cf809fe208596a8114d1c24925d2fb
   expo-widgets@58.0.31: 1871ab86894cf0f1dc1af187e65a44e3098351da8993903727f323e09e374a30
   lru-cache@11.5.3: e8e3c1f1fe60a81e844dadb33f38e643021f6b544737936de71c1a8ad3d36347
@@ -148,10 +148,10 @@ importers:
         version: 1.9.0(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@convex-dev/better-auth':
         specifier: 'catalog:'
-        version: 0.13.1(patch_hash=645c02484feceec96b269f5abc4c44a73be26797a69ab848285a3a0d56530307)(@standard-schema/spec@1.1.0)(better-auth@1.7.25(5da2611c7e002208945ddfc998842791))(convex@1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1))(hono@4.13.19)(react@19.3.1)(typescript@6.0.3)
+        version: 0.13.1(patch_hash=8c5ceda0ddc243e1aec7892b89eb54d2532420f2c0f9557d5ec79baa6725085e)(@standard-schema/spec@1.1.0)(better-auth@1.7.25(5da2611c7e002208945ddfc998842791))(convex@1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1))(hono@4.13.19)(react@19.3.1)(typescript@6.0.3)
       '@convex-dev/react-query':
         specifier: 0.1.0
-        version: 0.1.0(@tanstack/react-query@5.105.3(@types/react@19.3.0)(react@19.3.1))(convex@1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1))
+        version: 0.1.0(@tanstack/react-query@5.105.3(@types/react@19.3.0)(react@19.3.1))(convex@1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1))
       '@fontsource-variable/geist':
         specifier: ^5.3.0
         version: 5.3.0
@@ -187,7 +187,7 @@ importers:
         version: 4.3.3(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.6.5)(@volar/typescript@2.4.33(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(typescript@6.0.3)(yaml@2.9.1))
       '@tanstack/convex-db-collection':
         specifier: 1.0.0-rc.1.5
-        version: 1.0.0-rc.1.5(convex@1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1))(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.1)(supports-color@8.1.1))(typescript@6.0.3)
+        version: 1.0.0-rc.1.5(convex@1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1))(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.1)(supports-color@8.1.1))(typescript@6.0.3)
       '@tanstack/react-db':
         specifier: 1.0.0-rc.1.5
         version: 1.0.0-rc.1.5(react@19.3.1)(typescript@6.0.3)
@@ -217,7 +217,7 @@ importers:
         version: 2.1.1
       convex:
         specifier: 'catalog:'
-        version: 1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1)
+        version: 1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1)
       effect:
         specifier: 'catalog:'
         version: 4.2.1
@@ -373,7 +373,7 @@ importers:
         version: 1.7.25(@better-auth/core@1.7.25(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.5(zod@4.6.7))(jose@6.2.13)(kysely@0.29.4)(nanostores@1.4.1))(better-auth@1.7.25(afbb96caa5410c0caeb8ab9e390679e8))(better-call@1.4.5(zod@4.6.7))(expo-constants@58.0.16)(expo-linking@58.0.17)(expo-network@58.0.6(expo@58.1.1)(react@19.3.0))(expo-secure-store@58.0.3(expo@58.1.1))(expo-web-browser@58.1.0(expo@58.1.1)(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1)))
       '@convex-dev/better-auth':
         specifier: 'catalog:'
-        version: 0.13.1(patch_hash=645c02484feceec96b269f5abc4c44a73be26797a69ab848285a3a0d56530307)(@standard-schema/spec@1.1.0)(better-auth@1.7.25(afbb96caa5410c0caeb8ab9e390679e8))(convex@1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.0))(hono@4.13.19)(react@19.3.0)(typescript@6.0.3)
+        version: 0.13.1(patch_hash=8c5ceda0ddc243e1aec7892b89eb54d2532420f2c0f9557d5ec79baa6725085e)(@standard-schema/spec@1.1.0)(better-auth@1.7.25(afbb96caa5410c0caeb8ab9e390679e8))(convex@1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.0))(hono@4.13.19)(react@19.3.0)(typescript@6.0.3)
       '@effect/atom-react':
         specifier: 'catalog:'
         version: 4.2.1(effect@4.2.1)(react@19.3.0)(scheduler@0.28.0)
@@ -433,7 +433,7 @@ importers:
         version: 1.7.25(afbb96caa5410c0caeb8ab9e390679e8)
       convex:
         specifier: 'catalog:'
-        version: 1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.0)
+        version: 1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.0)
       dotenv:
         specifier: 'catalog:'
         version: 18.0.10
@@ -859,7 +859,7 @@ importers:
         version: 7.4.13(@types/node@26.6.5)(@volar/typescript@2.4.33(typescript@6.0.3))(aws4fetch@1.0.20)(db0@0.4.1)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(typescript@6.0.3)(yaml@2.9.1)
       convex:
         specifier: 'catalog:'
-        version: 1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1)
+        version: 1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1)
       effect:
         specifier: 'catalog:'
         version: 4.2.1
@@ -997,22 +997,22 @@ importers:
         version: 1.7.25(@better-auth/core@1.7.25(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.5(zod@4.6.7))(jose@6.2.13)(kysely@0.29.4)(nanostores@1.4.1))(better-auth@1.7.25(0a8db2de09ff45a0725e6fddc1f173c9))(better-call@1.4.5(zod@4.6.7))(expo-constants@58.0.16)(expo-linking@58.0.17)(expo-network@58.0.6(expo@58.1.1)(react@19.3.1))(expo-secure-store@58.0.3(expo@58.1.1))(expo-web-browser@58.1.0(expo@58.1.1)(react-native@0.88.1(@babel/core@8.1.3)(@react-native/metro-config@0.88.1(@babel/core@8.1.3)(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.1)(supports-color@8.1.1)))
       '@confect/core':
         specifier: 'catalog:'
-        version: 11.1.0(convex@1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1))(effect@4.2.1)
+        version: 11.1.0(convex@1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1))(effect@4.2.1)
       '@confect/server':
         specifier: 'catalog:'
-        version: 11.1.0(@confect/core@11.1.0(convex@1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1))(effect@4.2.1))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.0(@opentelemetry/api@1.9.1)))(convex@1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1))(effect@4.2.1)
+        version: 11.1.0(@confect/core@11.1.0(convex@1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1))(effect@4.2.1))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.0(@opentelemetry/api@1.9.1)))(convex@1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1))(effect@4.2.1)
       '@convex-dev/better-auth':
         specifier: 'catalog:'
-        version: 0.13.1(patch_hash=645c02484feceec96b269f5abc4c44a73be26797a69ab848285a3a0d56530307)(@standard-schema/spec@1.1.0)(better-auth@1.7.25(0a8db2de09ff45a0725e6fddc1f173c9))(convex@1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1))(hono@4.13.19)(react@19.3.1)(typescript@6.0.3)
+        version: 0.13.1(patch_hash=8c5ceda0ddc243e1aec7892b89eb54d2532420f2c0f9557d5ec79baa6725085e)(@standard-schema/spec@1.1.0)(better-auth@1.7.25(0a8db2de09ff45a0725e6fddc1f173c9))(convex@1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1))(hono@4.13.19)(react@19.3.1)(typescript@6.0.3)
       '@convex-dev/mcp':
         specifier: 0.1.0-alpha.7
-        version: 0.1.0-alpha.7(@standard-schema/spec@1.1.0)(convex@1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1))(hono@4.13.19)(react@19.3.1)(typescript@6.0.3)(zod@4.6.7)
+        version: 0.1.0-alpha.7(@standard-schema/spec@1.1.0)(convex@1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1))(hono@4.13.19)(react@19.3.1)(typescript@6.0.3)(zod@4.6.7)
       '@convex-dev/rate-limiter':
         specifier: ^0.4.3
-        version: 0.4.3(@standard-schema/spec@1.1.0)(convex@1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1))(hono@4.13.19)(react@19.3.1)(typescript@6.0.3)(zod@4.6.7)
+        version: 0.4.3(@standard-schema/spec@1.1.0)(convex@1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1))(hono@4.13.19)(react@19.3.1)(typescript@6.0.3)(zod@4.6.7)
       '@convex-dev/workpool':
         specifier: ^0.4.16
-        version: 0.4.16(@standard-schema/spec@1.1.0)(convex-helpers@0.1.129(@standard-schema/spec@1.1.0)(convex@1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1))(hono@4.13.19)(react@19.3.1)(typescript@6.0.3)(zod@4.6.7))(convex@1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1))(hono@4.13.19)(react@19.3.1)(typescript@6.0.3)(zod@4.6.7)
+        version: 0.4.16(@standard-schema/spec@1.1.0)(convex-helpers@0.1.129(@standard-schema/spec@1.1.0)(convex@1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1))(hono@4.13.19)(react@19.3.1)(typescript@6.0.3)(zod@4.6.7))(convex@1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1))(hono@4.13.19)(react@19.3.1)(typescript@6.0.3)(zod@4.6.7)
       '@opencoredev/email-sdk':
         specifier: 3.0.1
         version: 3.0.1(@react-email/render@2.2.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -1042,10 +1042,10 @@ importers:
         version: 1.7.25(0a8db2de09ff45a0725e6fddc1f173c9)
       convex:
         specifier: 'catalog:'
-        version: 1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1)
+        version: 1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1)
       convex-revenuecat:
         specifier: ^0.3.2
-        version: 0.3.2(@standard-schema/spec@1.1.0)(convex@1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1))(hono@4.13.19)(react@19.3.1)(typescript@6.0.3)(zod@4.6.7)
+        version: 0.3.2(@standard-schema/spec@1.1.0)(convex@1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1))(hono@4.13.19)(react@19.3.1)(typescript@6.0.3)(zod@4.6.7)
       effect:
         specifier: 'catalog:'
         version: 4.2.1
@@ -1061,7 +1061,7 @@ importers:
     devDependencies:
       '@confect/cli':
         specifier: 'catalog:'
-        version: 11.1.0(@confect/core@11.1.0(convex@1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1))(effect@4.2.1))(@confect/server@11.1.0(@confect/core@11.1.0(convex@1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1))(effect@4.2.1))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.0(@opentelemetry/api@1.9.1)))(convex@1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1))(effect@4.2.1))(effect@4.2.1)(redis@6.3.0(@opentelemetry/api@1.9.1))
+        version: 11.1.0(@confect/core@11.1.0(convex@1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1))(effect@4.2.1))(@confect/server@11.1.0(@confect/core@11.1.0(convex@1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1))(effect@4.2.1))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.0(@opentelemetry/api@1.9.1)))(convex@1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1))(effect@4.2.1))(effect@4.2.1)(redis@6.3.0(@opentelemetry/api@1.9.1))
       '@edge-runtime/vm':
         specifier: ^5.0.0
         version: 5.0.0
@@ -1070,7 +1070,7 @@ importers:
         version: 26.6.5
       convex-test:
         specifier: ^0.0.71
-        version: 0.0.71(convex@1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1))
+        version: 0.0.71(convex@1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1))
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -1237,10 +1237,10 @@ importers:
     dependencies:
       convex:
         specifier: 'catalog:'
-        version: 1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1)
+        version: 1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1)
       files-sdk:
         specifier: 3.2.0
-        version: 3.2.0(b925aad576d6f8b09fd6e3c225cb53b0)
+        version: 3.2.0(29e50ab6d0b9b18665f5658ffbd9e2b7)
     devDependencies:
       typescript:
         specifier: 'catalog:'
@@ -15907,10 +15907,10 @@ snapshots:
     dependencies:
       zod: 4.6.7
 
-  '@confect/cli@11.1.0(@confect/core@11.1.0(convex@1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1))(effect@4.2.1))(@confect/server@11.1.0(@confect/core@11.1.0(convex@1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1))(effect@4.2.1))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.0(@opentelemetry/api@1.9.1)))(convex@1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1))(effect@4.2.1))(effect@4.2.1)(redis@6.3.0(@opentelemetry/api@1.9.1))':
+  '@confect/cli@11.1.0(@confect/core@11.1.0(convex@1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1))(effect@4.2.1))(@confect/server@11.1.0(@confect/core@11.1.0(convex@1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1))(effect@4.2.1))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.0(@opentelemetry/api@1.9.1)))(convex@1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1))(effect@4.2.1))(effect@4.2.1)(redis@6.3.0(@opentelemetry/api@1.9.1))':
     dependencies:
-      '@confect/core': 11.1.0(convex@1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1))(effect@4.2.1)
-      '@confect/server': 11.1.0(@confect/core@11.1.0(convex@1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1))(effect@4.2.1))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.0(@opentelemetry/api@1.9.1)))(convex@1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1))(effect@4.2.1)
+      '@confect/core': 11.1.0(convex@1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1))(effect@4.2.1)
+      '@confect/server': 11.1.0(@confect/core@11.1.0(convex@1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1))(effect@4.2.1))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.0(@opentelemetry/api@1.9.1)))(convex@1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1))(effect@4.2.1)
       '@effect/platform-node': 4.2.1(effect@4.2.1)(redis@6.3.0(@opentelemetry/api@1.9.1))
       code-block-writer: 13.0.3
       effect: 4.2.1
@@ -15922,25 +15922,25 @@ snapshots:
       - redis
       - utf-8-validate
 
-  '@confect/core@11.1.0(convex@1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1))(effect@4.2.1)':
+  '@confect/core@11.1.0(convex@1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1))(effect@4.2.1)':
     dependencies:
-      convex: 1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1)
+      convex: 1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1)
       effect: 4.2.1
 
-  '@confect/server@11.1.0(@confect/core@11.1.0(convex@1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1))(effect@4.2.1))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.0(@opentelemetry/api@1.9.1)))(convex@1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1))(effect@4.2.1)':
+  '@confect/server@11.1.0(@confect/core@11.1.0(convex@1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1))(effect@4.2.1))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.0(@opentelemetry/api@1.9.1)))(convex@1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1))(effect@4.2.1)':
     dependencies:
-      '@confect/core': 11.1.0(convex@1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1))(effect@4.2.1)
+      '@confect/core': 11.1.0(convex@1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1))(effect@4.2.1)
       '@effect/ai-openai-compat': 4.2.0(effect@4.2.1)
       '@effect/ai-openrouter': 4.2.0(effect@4.2.1)
-      convex: 1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1)
+      convex: 1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1)
       effect: 4.2.1
     optionalDependencies:
       '@effect/platform-node': 4.2.1(effect@4.2.1)(redis@6.3.0(@opentelemetry/api@1.9.1))
 
-  '@convex-dev/batch-worker@0.3.5(@standard-schema/spec@1.1.0)(convex@1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1))(hono@4.13.19)(react@19.3.1)(typescript@6.0.3)(zod@4.6.7)':
+  '@convex-dev/batch-worker@0.3.5(@standard-schema/spec@1.1.0)(convex@1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1))(hono@4.13.19)(react@19.3.1)(typescript@6.0.3)(zod@4.6.7)':
     dependencies:
-      convex: 1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1)
-      convex-helpers: 0.1.129(@standard-schema/spec@1.1.0)(convex@1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1))(hono@4.13.19)(react@19.3.1)(typescript@6.0.3)(zod@4.6.7)
+      convex: 1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1)
+      convex-helpers: 0.1.129(@standard-schema/spec@1.1.0)(convex@1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1))(hono@4.13.19)(react@19.3.1)(typescript@6.0.3)(zod@4.6.7)
     transitivePeerDependencies:
       - '@standard-schema/spec'
       - hono
@@ -15948,10 +15948,10 @@ snapshots:
       - typescript
       - zod
 
-  '@convex-dev/batch-worker@0.3.6(@standard-schema/spec@1.1.0)(convex@1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1))(hono@4.13.19)(react@19.3.1)(typescript@6.0.3)(zod@4.6.7)':
+  '@convex-dev/batch-worker@0.3.6(@standard-schema/spec@1.1.0)(convex@1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1))(hono@4.13.19)(react@19.3.1)(typescript@6.0.3)(zod@4.6.7)':
     dependencies:
-      convex: 1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1)
-      convex-helpers: 0.1.129(@standard-schema/spec@1.1.0)(convex@1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1))(hono@4.13.19)(react@19.3.1)(typescript@6.0.3)(zod@4.6.7)
+      convex: 1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1)
+      convex-helpers: 0.1.129(@standard-schema/spec@1.1.0)(convex@1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1))(hono@4.13.19)(react@19.3.1)(typescript@6.0.3)(zod@4.6.7)
     transitivePeerDependencies:
       - '@standard-schema/spec'
       - hono
@@ -15959,13 +15959,13 @@ snapshots:
       - typescript
       - zod
 
-  '@convex-dev/better-auth@0.13.1(patch_hash=645c02484feceec96b269f5abc4c44a73be26797a69ab848285a3a0d56530307)(@standard-schema/spec@1.1.0)(better-auth@1.7.25(0a8db2de09ff45a0725e6fddc1f173c9))(convex@1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1))(hono@4.13.19)(react@19.3.1)(typescript@6.0.3)':
+  '@convex-dev/better-auth@0.13.1(patch_hash=8c5ceda0ddc243e1aec7892b89eb54d2532420f2c0f9557d5ec79baa6725085e)(@standard-schema/spec@1.1.0)(better-auth@1.7.25(0a8db2de09ff45a0725e6fddc1f173c9))(convex@1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1))(hono@4.13.19)(react@19.3.1)(typescript@6.0.3)':
     dependencies:
       '@better-fetch/fetch': 1.3.3
       better-auth: 1.7.25(0a8db2de09ff45a0725e6fddc1f173c9)
       common-tags: 1.8.2
-      convex: 1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1)
-      convex-helpers: 0.1.129(@standard-schema/spec@1.1.0)(convex@1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1))(hono@4.13.19)(react@19.3.1)(typescript@6.0.3)(zod@4.6.7)
+      convex: 1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1)
+      convex-helpers: 0.1.129(@standard-schema/spec@1.1.0)(convex@1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1))(hono@4.13.19)(react@19.3.1)(typescript@6.0.3)(zod@4.6.7)
       jose: 6.2.13
       react: 19.3.1
       semver: 7.8.6
@@ -15976,13 +15976,13 @@ snapshots:
       - hono
       - typescript
 
-  '@convex-dev/better-auth@0.13.1(patch_hash=645c02484feceec96b269f5abc4c44a73be26797a69ab848285a3a0d56530307)(@standard-schema/spec@1.1.0)(better-auth@1.7.25(5da2611c7e002208945ddfc998842791))(convex@1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1))(hono@4.13.19)(react@19.3.1)(typescript@6.0.3)':
+  '@convex-dev/better-auth@0.13.1(patch_hash=8c5ceda0ddc243e1aec7892b89eb54d2532420f2c0f9557d5ec79baa6725085e)(@standard-schema/spec@1.1.0)(better-auth@1.7.25(5da2611c7e002208945ddfc998842791))(convex@1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1))(hono@4.13.19)(react@19.3.1)(typescript@6.0.3)':
     dependencies:
       '@better-fetch/fetch': 1.3.3
       better-auth: 1.7.25(5da2611c7e002208945ddfc998842791)
       common-tags: 1.8.2
-      convex: 1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1)
-      convex-helpers: 0.1.129(@standard-schema/spec@1.1.0)(convex@1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1))(hono@4.13.19)(react@19.3.1)(typescript@6.0.3)(zod@4.6.7)
+      convex: 1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1)
+      convex-helpers: 0.1.129(@standard-schema/spec@1.1.0)(convex@1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1))(hono@4.13.19)(react@19.3.1)(typescript@6.0.3)(zod@4.6.7)
       jose: 6.2.13
       react: 19.3.1
       semver: 7.8.6
@@ -15993,13 +15993,13 @@ snapshots:
       - hono
       - typescript
 
-  '@convex-dev/better-auth@0.13.1(patch_hash=645c02484feceec96b269f5abc4c44a73be26797a69ab848285a3a0d56530307)(@standard-schema/spec@1.1.0)(better-auth@1.7.25(afbb96caa5410c0caeb8ab9e390679e8))(convex@1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.0))(hono@4.13.19)(react@19.3.0)(typescript@6.0.3)':
+  '@convex-dev/better-auth@0.13.1(patch_hash=8c5ceda0ddc243e1aec7892b89eb54d2532420f2c0f9557d5ec79baa6725085e)(@standard-schema/spec@1.1.0)(better-auth@1.7.25(afbb96caa5410c0caeb8ab9e390679e8))(convex@1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.0))(hono@4.13.19)(react@19.3.0)(typescript@6.0.3)':
     dependencies:
       '@better-fetch/fetch': 1.3.3
       better-auth: 1.7.25(afbb96caa5410c0caeb8ab9e390679e8)
       common-tags: 1.8.2
-      convex: 1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.0)
-      convex-helpers: 0.1.129(@standard-schema/spec@1.1.0)(convex@1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.0))(hono@4.13.19)(react@19.3.0)(typescript@6.0.3)(zod@4.6.7)
+      convex: 1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.0)
+      convex-helpers: 0.1.129(@standard-schema/spec@1.1.0)(convex@1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.0))(hono@4.13.19)(react@19.3.0)(typescript@6.0.3)(zod@4.6.7)
       jose: 6.2.13
       react: 19.3.0
       semver: 7.8.6
@@ -16010,10 +16010,10 @@ snapshots:
       - hono
       - typescript
 
-  '@convex-dev/mcp@0.1.0-alpha.7(@standard-schema/spec@1.1.0)(convex@1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1))(hono@4.13.19)(react@19.3.1)(typescript@6.0.3)(zod@4.6.7)':
+  '@convex-dev/mcp@0.1.0-alpha.7(@standard-schema/spec@1.1.0)(convex@1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1))(hono@4.13.19)(react@19.3.1)(typescript@6.0.3)(zod@4.6.7)':
     dependencies:
-      '@convex-dev/rate-limiter': 0.4.3(@standard-schema/spec@1.1.0)(convex@1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1))(hono@4.13.19)(react@19.3.1)(typescript@6.0.3)(zod@4.6.7)
-      convex: 1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1)
+      '@convex-dev/rate-limiter': 0.4.3(@standard-schema/spec@1.1.0)(convex@1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1))(hono@4.13.19)(react@19.3.1)(typescript@6.0.3)(zod@4.6.7)
+      convex: 1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1)
     transitivePeerDependencies:
       - '@standard-schema/spec'
       - hono
@@ -16021,10 +16021,10 @@ snapshots:
       - typescript
       - zod
 
-  '@convex-dev/rate-limiter@0.4.3(@standard-schema/spec@1.1.0)(convex@1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1))(hono@4.13.19)(react@19.3.1)(typescript@6.0.3)(zod@4.6.7)':
+  '@convex-dev/rate-limiter@0.4.3(@standard-schema/spec@1.1.0)(convex@1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1))(hono@4.13.19)(react@19.3.1)(typescript@6.0.3)(zod@4.6.7)':
     dependencies:
-      '@convex-dev/batch-worker': 0.3.5(@standard-schema/spec@1.1.0)(convex@1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1))(hono@4.13.19)(react@19.3.1)(typescript@6.0.3)(zod@4.6.7)
-      convex: 1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1)
+      '@convex-dev/batch-worker': 0.3.5(@standard-schema/spec@1.1.0)(convex@1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1))(hono@4.13.19)(react@19.3.1)(typescript@6.0.3)(zod@4.6.7)
+      convex: 1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1)
     optionalDependencies:
       react: 19.3.1
     transitivePeerDependencies:
@@ -16033,16 +16033,16 @@ snapshots:
       - typescript
       - zod
 
-  '@convex-dev/react-query@0.1.0(@tanstack/react-query@5.105.3(@types/react@19.3.0)(react@19.3.1))(convex@1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1))':
+  '@convex-dev/react-query@0.1.0(@tanstack/react-query@5.105.3(@types/react@19.3.0)(react@19.3.1))(convex@1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1))':
     dependencies:
       '@tanstack/react-query': 5.105.3(@types/react@19.3.0)(react@19.3.1)
-      convex: 1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1)
+      convex: 1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1)
 
-  '@convex-dev/workpool@0.4.16(@standard-schema/spec@1.1.0)(convex-helpers@0.1.129(@standard-schema/spec@1.1.0)(convex@1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1))(hono@4.13.19)(react@19.3.1)(typescript@6.0.3)(zod@4.6.7))(convex@1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1))(hono@4.13.19)(react@19.3.1)(typescript@6.0.3)(zod@4.6.7)':
+  '@convex-dev/workpool@0.4.16(@standard-schema/spec@1.1.0)(convex-helpers@0.1.129(@standard-schema/spec@1.1.0)(convex@1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1))(hono@4.13.19)(react@19.3.1)(typescript@6.0.3)(zod@4.6.7))(convex@1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1))(hono@4.13.19)(react@19.3.1)(typescript@6.0.3)(zod@4.6.7)':
     dependencies:
-      '@convex-dev/batch-worker': 0.3.6(@standard-schema/spec@1.1.0)(convex@1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1))(hono@4.13.19)(react@19.3.1)(typescript@6.0.3)(zod@4.6.7)
-      convex: 1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1)
-      convex-helpers: 0.1.129(@standard-schema/spec@1.1.0)(convex@1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1))(hono@4.13.19)(react@19.3.1)(typescript@6.0.3)(zod@4.6.7)
+      '@convex-dev/batch-worker': 0.3.6(@standard-schema/spec@1.1.0)(convex@1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1))(hono@4.13.19)(react@19.3.1)(typescript@6.0.3)(zod@4.6.7)
+      convex: 1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1)
+      convex-helpers: 0.1.129(@standard-schema/spec@1.1.0)(convex@1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1))(hono@4.13.19)(react@19.3.1)(typescript@6.0.3)(zod@4.6.7)
     transitivePeerDependencies:
       - '@standard-schema/spec'
       - hono
@@ -20636,12 +20636,12 @@ snapshots:
       react-native: 0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.1)(supports-color@8.1.1)
       react-native-svg: 15.16.0(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.1)(supports-color@8.1.1))(react@19.3.1)
 
-  '@tanstack/convex-db-collection@1.0.0-rc.1.5(convex@1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1))(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.1)(supports-color@8.1.1))(typescript@6.0.3)':
+  '@tanstack/convex-db-collection@1.0.0-rc.1.5(convex@1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1))(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.1)(supports-color@8.1.1))(typescript@6.0.3)':
     dependencies:
       '@standard-schema/spec': 1.1.0
       '@tanstack/db': 1.0.0-rc.1.5(typescript@6.0.3)
       '@tanstack/offline-transactions': 1.2.1(@tanstack/db@1.0.0-rc.1.5(typescript@6.0.3))(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.1)(supports-color@8.1.1))
-      convex: 1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1)
+      convex: 1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1)
       typescript: 6.0.3
     transitivePeerDependencies:
       - '@react-native-community/netinfo'
@@ -22880,9 +22880,9 @@ snapshots:
 
   convert-source-map@2.0.0: {}
 
-  convex-helpers@0.1.129(@standard-schema/spec@1.1.0)(convex@1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.0))(hono@4.13.19)(react@19.3.0)(typescript@6.0.3)(zod@4.6.7):
+  convex-helpers@0.1.129(@standard-schema/spec@1.1.0)(convex@1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.0))(hono@4.13.19)(react@19.3.0)(typescript@6.0.3)(zod@4.6.7):
     dependencies:
-      convex: 1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.0)
+      convex: 1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.0)
     optionalDependencies:
       '@standard-schema/spec': 1.1.0
       hono: 4.13.19
@@ -22890,9 +22890,9 @@ snapshots:
       typescript: 6.0.3
       zod: 4.6.7
 
-  convex-helpers@0.1.129(@standard-schema/spec@1.1.0)(convex@1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1))(hono@4.13.19)(react@19.3.1)(typescript@6.0.3)(zod@4.6.7):
+  convex-helpers@0.1.129(@standard-schema/spec@1.1.0)(convex@1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1))(hono@4.13.19)(react@19.3.1)(typescript@6.0.3)(zod@4.6.7):
     dependencies:
-      convex: 1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1)
+      convex: 1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1)
     optionalDependencies:
       '@standard-schema/spec': 1.1.0
       hono: 4.13.19
@@ -22900,10 +22900,10 @@ snapshots:
       typescript: 6.0.3
       zod: 4.6.7
 
-  convex-revenuecat@0.3.2(@standard-schema/spec@1.1.0)(convex@1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1))(hono@4.13.19)(react@19.3.1)(typescript@6.0.3)(zod@4.6.7):
+  convex-revenuecat@0.3.2(@standard-schema/spec@1.1.0)(convex@1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1))(hono@4.13.19)(react@19.3.1)(typescript@6.0.3)(zod@4.6.7):
     dependencies:
-      convex: 1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1)
-      convex-helpers: 0.1.129(@standard-schema/spec@1.1.0)(convex@1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1))(hono@4.13.19)(react@19.3.1)(typescript@6.0.3)(zod@4.6.7)
+      convex: 1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1)
+      convex-helpers: 0.1.129(@standard-schema/spec@1.1.0)(convex@1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1))(hono@4.13.19)(react@19.3.1)(typescript@6.0.3)(zod@4.6.7)
     transitivePeerDependencies:
       - '@standard-schema/spec'
       - hono
@@ -22911,11 +22911,11 @@ snapshots:
       - typescript
       - zod
 
-  convex-test@0.0.71(convex@1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1)):
+  convex-test@0.0.71(convex@1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1)):
     dependencies:
-      convex: 1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1)
+      convex: 1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1)
 
-  convex@1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.0):
+  convex@1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.0):
     dependencies:
       esbuild: 0.27.0
       prettier: 3.9.10
@@ -22926,7 +22926,7 @@ snapshots:
       - bufferutil
       - utf-8-validate
 
-  convex@1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1):
+  convex@1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1):
     dependencies:
       esbuild: 0.27.0
       prettier: 3.9.10
@@ -24715,7 +24715,7 @@ snapshots:
     dependencies:
       is-unicode-supported: 2.1.0
 
-  files-sdk@3.2.0(b925aad576d6f8b09fd6e3c225cb53b0):
+  files-sdk@3.2.0(29e50ab6d0b9b18665f5658ffbd9e2b7):
     dependencies:
       aws4fetch: 1.0.20
       commander: 15.0.0
@@ -24731,7 +24731,7 @@ snapshots:
       '@opentelemetry/api': 1.9.1
       '@tanstack/react-start': 1.169.4(@types/react@19.3.0)(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.6.5)(@volar/typescript@2.4.33(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(typescript@6.0.3)(yaml@2.9.1))(esbuild@0.28.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rolldown@1.3.4)(supports-color@8.1.1)(webpack@5.105.0(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.32))
       astro: 7.4.13(@types/node@26.6.5)(@volar/typescript@2.4.33(typescript@6.0.3))(aws4fetch@1.0.20)(db0@0.4.1)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(typescript@6.0.3)(yaml@2.9.1)
-      convex: 1.51.1(patch_hash=59eac3e20db904bff975d3a3e05da6063b83a82ba02a4b960ec8fe3e1176175c)(react@19.3.1)
+      convex: 1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1)
       effect: 4.2.1
       google-auth-library: 10.9.1(supports-color@8.1.1)
       h3: 1.15.11
@@ -28882,7 +28882,7 @@ snapshots:
   rolldown@1.3.4:
     dependencies:
       '@oxc-project/types': 0.160.0
-      '@rolldown/pluginutils': 1.0.1
+      '@rolldown/pluginutils': 1.1.2
     optionalDependencies:
       '@rolldown/binding-android-arm-eabi': 1.3.4
       '@rolldown/binding-android-arm64': 1.3.4

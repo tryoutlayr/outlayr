@@ -5,9 +5,16 @@ import type { LedgerOpening } from "@outlayr/money/ledger-view";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { describe, expect, it } from "vite-plus/test";
 
-import { accountEntries, rangeDays, spentByCategory } from "../components/dashboard/accounts/model";
+import {
+    accountEntries,
+    accountEntryPage,
+    accountsWorth,
+    rangeDays,
+    spentByCategory,
+} from "../components/dashboard/accounts/model";
 import { everyDay } from "../components/dashboard/home/model";
 import { heatOf } from "../components/dashboard/insights/breakdown/model";
+import { accountFigures, advanceAccounts } from "./account-view";
 import { categoryBudget, categoryBudgets, categoryDetail, kpis, spendSeries } from "./dashboard-series";
 import { cashFlow, categorySpend, monthlyTotals, netWorthHistory } from "./dashboard-series-insights";
 import { endOfDay, prepareLedger } from "./dashboard-series-ledger";
@@ -15,6 +22,7 @@ import type { Ledger } from "./dashboard-series-ledger";
 import { netWorthPoints } from "./dashboard-series-net-worth";
 import { periodOf } from "./dashboard-series-period";
 import type { LedgerBooks } from "./ledger-books";
+import { pulled } from "./test-convex";
 
 const at = (iso: string) => Date.parse(iso);
 const NOW = at("2026-10-20T15:00:00Z");
@@ -519,6 +527,33 @@ describe("net worth over time", () => {
             rateType: "official",
             source: "openexchangerates",
         });
+    it("revalues an unchanged account at a new quote and when a scheduled entry lands", () => {
+        const view = { cursor: 2, rows: [] };
+        const shelf = books({
+            accounts: [account("euro", "Euro", { currency: "EUR", initialBalance: 100 })],
+            exchangeRates: [rate("EUR", "2026-10-20", 2)],
+            transactions: [entry("due", "2026-10-20T15:00:01Z", 20, { accountId: "euro", currency: "EUR" })],
+        });
+        const first = accountFigures(view, prepareLedger(shelf, NOW));
+        const quoted = { ...shelf, exchangeRates: [rate("EUR", "2026-10-20", 4)] };
+        const second = accountFigures(view, prepareLedger(quoted, NOW));
+        const landed = accountFigures(view, prepareLedger(quoted, NOW + 1000));
+        expect(second.overview.balances.net).not.toBe(first.overview.balances.net);
+        expect(second.worth.now?.net).toBe(second.overview.balances.net);
+        expect(landed.overview.balances.net).not.toBe(second.overview.balances.net);
+        expect(landed.worth.now?.net).toBe(landed.overview.balances.net);
+    });
+
+    it("keeps a same-id account when an entry moves and a transfer is deleted", () => {
+        const same = pulled("accounts", "shared", 1);
+        const view = { cursor: 3, rows: [same, pulled("transactions", "shared", 2), pulled("transfers", "old", 3)] };
+        const edited = pulled("transactions", "shared", 4, { fields: { accountId: "other" } });
+        const removed = pulled("transfers", "old", 5, { deletedAt: 1 });
+        const next = advanceAccounts(view, [edited, removed]);
+        expect(next.rows).toStrictEqual([same, edited, removed]);
+        expect(next.cursor).toBe(5);
+    });
+
     const replayed = (ledger: Ledger, accounts: readonly string[], instant: number) =>
         accountBalances(
             accounts.length === 0
@@ -528,6 +563,24 @@ describe("net worth over time", () => {
             ledger.rates,
             { now: instant, offsetAt: ledger.offsetAt }
         );
+    it("includes the first day's income in the change but opens the chart at that day's close", () => {
+        const ledger = prepareLedger(
+            books({
+                transactions: [
+                    entry("first", "2026-09-20T16:00:00Z", 100, { income: true }),
+                    entry("later", "2026-10-01T16:00:00Z", 50, { income: true }),
+                ],
+            }),
+            NOW
+        );
+        const worth = accountsWorth(ledger, 30);
+        expect(worth.changes.get("chase")).toBe(150);
+        expect(worth.before?.net).toBe(100);
+        expect(worth.now?.net).toBe(150);
+        const line = worth.recent.get("chase");
+        expect([line?.length, line?.[0], line?.[10], line?.[11], line?.at(-1)]).toStrictEqual([31, 100, 100, 150, 150]);
+    });
+
     it("keeps a row with no currency apart from one with an empty code", () => {
         const on = "2026-10-03T16:00:00Z";
         const ledger = prepareLedger(
@@ -669,6 +722,25 @@ describe("net worth over time", () => {
             );
         }
     );
+});
+
+it("counts the whole period without truncating account details after the dock shows its newest entries", () => {
+    const ledger = prepareLedger(
+        books({
+            accounts: [account("chase", "Chase")],
+            transactions: [
+                entry("old", "2026-10-02T16:00:00Z", 12),
+                entry("new", "2026-10-10T16:00:00Z", 24),
+                entry("excluded", "2026-09-30T16:00:00Z", 36),
+            ],
+        }),
+        NOW
+    );
+    const range = [ledger, "chase", "2026-10-01", "2026-10-31"] as const;
+    const page = accountEntryPage(...range, 1);
+    expect(page.total).toBe(2);
+    expect(page.rows.map((row) => row.rowId)).toStrictEqual(["new"]);
+    expect(accountEntries(...range).map((row) => row.rowId)).toStrictEqual(["new", "old"]);
 });
 
 describe("a transfer between currencies on an account's entries", () => {

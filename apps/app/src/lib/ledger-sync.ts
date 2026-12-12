@@ -1,3 +1,4 @@
+import { expandPage } from "@outlayr/backend/confect/lib/compactSync";
 import type { api } from "@outlayr/backend/convex/_generated/api";
 import type { FunctionReturnType } from "convex/server";
 import { ConvexError } from "convex/values";
@@ -15,7 +16,7 @@ export interface Watch<Value> {
 
 export interface SyncSource {
     head: () => Watch<number>;
-    pull: (cursor: number, seeded?: Seeded) => Watch<PulledPage | null>;
+    pull: (cursor: number, seeded?: Seeded, limit?: number) => Watch<PulledPage | null>;
 }
 
 export interface SyncSink {
@@ -24,7 +25,13 @@ export interface SyncSink {
     ready: () => void;
 }
 
+interface History {
+    apply: (page: PulledPage) => void;
+    cursor: number;
+}
+
 interface SyncOptions<Table extends string> {
+    history?: (seed: Seeded) => Promise<History | null>;
     onStale: () => void;
     onStopped?: (error: Error) => void;
     source: SyncSource;
@@ -54,7 +61,11 @@ const Seeded = Schema.Struct({
 
 export type Seeded = typeof Seeded.Type;
 
-const SavedCursor = Schema.Struct({ cursor: Schema.Number, seeded: Schema.optional(Seeded) });
+const SavedCursor = Schema.Struct({
+    copyKey: Schema.optional(Schema.String),
+    cursor: Schema.Number,
+    seeded: Schema.optional(Seeded),
+});
 export const isSavedCursor = Schema.is(SavedCursor);
 
 const sleep = (ms: number) =>
@@ -65,6 +76,7 @@ const sleep = (ms: number) =>
 export type LedgerSync<Table extends string> = ReturnType<typeof createLedgerSync<Table>>;
 
 export function createLedgerSync<Table extends string>({
+    history,
     onStale,
     onStopped,
     source,
@@ -89,6 +101,7 @@ export function createLedgerSync<Table extends string>({
     let answered = false;
     let refusal: Error | undefined;
     let pull: Pulling | undefined;
+    let local: History | null = null;
     let head: Watching<number> | undefined;
     // Only the first run can vouch for the seed, and only until it has answered.
     let seeded: Seeded | undefined;
@@ -125,6 +138,7 @@ export function createLedgerSync<Table extends string>({
         pull?.stop?.();
         head?.stop?.();
         pull = undefined;
+        local = null;
         head = undefined;
         phase = next;
         run += 1;
@@ -196,8 +210,12 @@ export function createLedgerSync<Table extends string>({
     const follow = () => {
         pull?.stop?.();
         // While the cursor is below the seed's counter, what the seed held is still exactly what this copy holds.
-        const watch = source.pull(cursor, seeded !== undefined && cursor < seeded.through ? seeded : undefined);
-        const next: Pulling = { from: cursor, heard: false, seen: undefined, watch };
+        const from = local?.cursor ?? cursor;
+        const seed = seeded && from < seeded.through ? seeded : undefined;
+        // The seed bounds the first scan. Retry a refused bulk read at the regular page size.
+        const limit = from === 0 && seed && attempt === 0 ? seed.through + 1 : undefined;
+        const watch = source.pull(from, seed, limit);
+        const next: Pulling = { from, heard: false, seen: undefined, watch };
         pull = next;
         // Convex keeps an unsubscribed query's last result until its next message, so a watch is read only once heard.
         next.stop = watch.onUpdate(() => {
@@ -272,6 +290,12 @@ export function createLedgerSync<Table extends string>({
             return;
         }
         const nextSeq = serverSeq();
+        // Authenticate the delta before applying local rows. A partial delta could leave an old deletion visible.
+        if (local && (page.hasMore || (nextSeq !== undefined && local.cursor >= nextSeq))) {
+            local = null;
+            follow();
+            return;
+        }
         if (nextSeq !== undefined && cursor > 0 && cursor >= nextSeq) {
             startOver();
             return;
@@ -280,7 +304,12 @@ export function createLedgerSync<Table extends string>({
         if (page !== current.seen) {
             current.seen = page;
             try {
-                take(page);
+                const decoded = expandPage(page);
+                if (local) {
+                    local.apply(decoded);
+                    local = null;
+                }
+                take(decoded);
             } catch (error) {
                 stop(
                     error instanceof Error ? error : new Error("The ledger could not take its rows", { cause: error })
@@ -335,7 +364,19 @@ export function createLedgerSync<Table extends string>({
                 pump();
             }
         });
-        follow();
+        if (history && seeded && cursor === 0) {
+            const mine = run;
+            void history(seeded)
+                .catch(() => null)
+                .then((copy) => {
+                    if (mine === run) {
+                        local = copy;
+                        follow();
+                    }
+                });
+        } else {
+            follow();
+        }
     };
 
     const synced = () => {

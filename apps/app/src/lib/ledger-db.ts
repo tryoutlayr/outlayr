@@ -17,9 +17,10 @@ import { ConvexError } from "convex/values";
 import { useSyncExternalStore } from "react";
 
 import { convexClient } from "./convex";
-import { CONVEX, SERVER } from "./db";
+import { CONVEX, SERVER, serverSeeds } from "./db";
 import type { LedgerConvex } from "./db";
 import type { LedgerBooks, RateRow } from "./ledger-books";
+import { keepHistory, readHistory } from "./ledger-history";
 import { createLedgerSync, isSavedCursor } from "./ledger-sync";
 import type { LedgerSync, PulledRow, Seeded as SeedMeta } from "./ledger-sync";
 import { profileOf, pushRows } from "./ledger-write";
@@ -114,6 +115,8 @@ const ledgerTable = <Row extends object, Key extends string | number, Utils exte
     return options;
 };
 
+const copyKeys = new WeakMap<DbClient, string>();
+
 const engines = new WeakMap<DbClient, LedgerSync<SyncedTable>>();
 
 export function ledgerSync(db: DbClient) {
@@ -125,6 +128,14 @@ export function ledgerSync(db: DbClient) {
     const profileId = profileOf(db);
     const scope = profileId === null ? {} : { profileId };
     const engine = createLedgerSync({
+        history: async (seed) => {
+            const key = copyKeys.get(db);
+            return key &&
+                profileId === null &&
+                syncedTables.every((table) => table === "transactionTags" || seed.tables.includes(table))
+                ? readHistory(db, key, seed)
+                : null;
+        },
         onStale: () => window.location.reload(),
         onStopped: (error) => {
             if (profileId !== null && profileLossCode(error) !== null) {
@@ -134,9 +145,11 @@ export function ledgerSync(db: DbClient) {
         },
         source: {
             head: () => convex.watchQuery(api.sync.currentSeq, scope),
-            pull: (cursor, seeded) =>
+            pull: (cursor, seeded, limit) =>
                 convex.watchQuery(api.sync.pullSinceV2, {
+                    compact: true,
                     cursor,
+                    ...(limit !== undefined && { limit }),
                     ...(seeded && { seeded: { ...seeded, tables: syncedSeededTables(seeded.tables) } }),
                     tables: syncedTables,
                     ...scope,
@@ -217,6 +230,9 @@ const syncedConfig = <Row extends object>(db: DbClient, table: SyncedTable, stor
         exportSyncMeta: () => ledgerSync(db).saved(),
         importSyncMeta: (meta) => {
             if (isSavedCursor(meta)) {
+                if (table === "accounts" && meta.copyKey && profileOf(db) === null) {
+                    copyKeys.set(db, meta.copyKey);
+                }
                 ledgerSync(db).restore(table, meta);
             }
         },
@@ -357,11 +373,14 @@ export function useMissingRates(books: LedgerBooks) {
 export const syncedTableNames = (): readonly SyncedTable[] => syncedTables;
 
 export function pulledBooks(rows: readonly PulledRow[], exchangeRates: readonly ExchangeRate[]): LedgerBooks {
-    const byTable = Map.groupBy(rows, (row) => row.table);
-    const docsIn = <Table extends DocTable>(table: Table) => (byTable.get(table) ?? []).map(docOf<Table>);
+    const byTable = seedTables(rows);
+    type SeedRows = Stored & { appMeta: MetaRow };
+    // SAFETY: docs() and settings() register each typed collection and its seeder together under the same table.
+    const docsIn = <Table extends SyncedTable>(table: Table) =>
+        (byTable.get(table) ?? []).map(({ value }) => value as SeedRows[Table]);
     return {
         accounts: docsIn("accounts"),
-        appMeta: (byTable.get("appMeta") ?? []).map(metaOf),
+        appMeta: docsIn("appMeta"),
         budgetPlans: docsIn("budgetPlans"),
         budgets: docsIn("budgets"),
         categories: docsIn("categories"),
@@ -379,18 +398,46 @@ export function pulledBooks(rows: readonly PulledRow[], exchangeRates: readonly 
     };
 }
 
+// The server holds immutable row arrays until the authenticated clock changes. Rates and sync metadata are per request.
+const seededRows = new WeakMap<readonly PulledRow[], Map<SyncedTable, Seeded[]>>();
+
+function seedTables(rows: readonly PulledRow[]) {
+    const existing = seededRows.get(rows);
+    if (existing) {
+        return existing;
+    }
+    const byTable = Map.groupBy(rows, (row) => row.table);
+    const result = new Map<SyncedTable, Seeded[]>();
+    for (const table of syncedTables) {
+        const group = byTable.get(table);
+        const seed = seeders.get(table);
+        if (group && seed) {
+            result.set(table, seed(group));
+        }
+    }
+    seededRows.set(rows, result);
+    return result;
+}
+
 // The same chunks a client sync would have written, with the cursor their rows reach.
 export function ledgerSeed(
     rows: readonly PulledRow[],
     cursor: number,
     rates: readonly ExchangeRate[],
-    seeded?: SeedMeta
+    seeded?: SeedMeta,
+    copyKey?: string
 ): DehydratedDbState["collections"] {
-    const byTable = Map.groupBy(rows, (row) => row.table);
+    // Every write consumes a unique sequence across all tables. Any gap might hide an older row or tombstone.
+    const complete = seeded && rows.length === seeded.through && rows.every((row, index) => row.seq === index + 1);
+    const byTable = seedTables(rows);
     const synced = syncedTables.map((table) => ({
         collectionId: `ledger.${table}`,
-        rows: seeders.get(table)?.(byTable.get(table) ?? []) ?? [],
-        syncMeta: { cursor, ...(seeded && { seeded }) },
+        rows: byTable.get(table) ?? [],
+        syncMeta: {
+            cursor: complete ? rows.length : cursor,
+            ...(seeded && { seeded }),
+            ...(table === "accounts" && copyKey && { copyKey }),
+        },
     }));
     return [
         ...synced,
@@ -403,6 +450,40 @@ export function ledgerSeed(
 
 const landedClients = new WeakSet<DbClient>();
 const landingListeners = new Set<() => void>();
+
+export function keepLedgerHistory(db: DbClient) {
+    const key = copyKeys.get(db);
+    if (!key || profileOf(db) !== null) {
+        return;
+    }
+    const engine = ledgerSync(db);
+    let pending: ReturnType<typeof setTimeout> | undefined;
+    const save = () => {
+        clearTimeout(pending);
+        pending = setTimeout(() => {
+            void keepHistory(db, key, engine.syncedThrough()).catch(() => undefined);
+        }, 100);
+    };
+    let stopped = false;
+    const unsubscribe = engine.subscribe(() => {
+        if (landedClients.has(db)) {
+            save();
+        }
+    });
+    void engine
+        .landed()
+        .then(() => {
+            if (!stopped) {
+                save();
+            }
+        })
+        .catch(() => undefined);
+    return () => {
+        stopped = true;
+        clearTimeout(pending);
+        unsubscribe();
+    };
+}
 
 export function markLanded(db: DbClient) {
     landedClients.add(db);
@@ -428,10 +509,23 @@ export function useLanded() {
 export const preloadLedger = (db: DbClient) =>
     Promise.all([load(db.collection(ledgerCollections.exchangeRates)), ...openers.map((open) => start(open(db)))]);
 
+const seedValues = new WeakMap<Seeded[], object[]>();
+
+function serverRows<Row extends object>(db: DbClient, id: string) {
+    const chunk = serverSeeds.get(db)?.find((each) => each.collectionId === id);
+    if (!chunk) {
+        return undefined;
+    }
+    const rows = seedValues.get(chunk.rows) ?? chunk.rows.map(({ value }) => value);
+    seedValues.set(chunk.rows, rows);
+    // SAFETY: ledgerSeed and the typed collection use the same registered table and row decoder.
+    return rows as Row[];
+}
+
 const rowsOf = <Row extends object, Key extends string | number, Utils extends UtilsRecord>(
     db: DbClient,
     options: CollectionOptions<Row, Key, never, Utils> & NonSingleResult
-) => db.collection(options).toArray;
+) => serverRows<Row>(db, options.id) ?? db.collection(options).toArray;
 
 interface Watched<Rows extends readonly unknown[]> {
     readonly toArray: Rows;
@@ -470,8 +564,9 @@ export function rowStore<Rows extends readonly unknown[]>(collection: Watched<Ro
 export function useRows<Row extends object, Key extends string | number, Utils extends UtilsRecord>(
     options: CollectionOptions<Row, Key, never, Utils> & NonSingleResult
 ) {
-    const collection = useDbClient().collection(options);
-    const store = rowStore(collection);
+    const db = useDbClient();
+    const rows = serverRows<Row>(db, options.id);
+    const store = rows ? { read: () => rows, subscribe: noChanges } : rowStore(db.collection(options));
     return useSyncExternalStore(store.subscribe, store.read, store.read);
 }
 

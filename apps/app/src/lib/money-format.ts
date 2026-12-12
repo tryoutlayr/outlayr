@@ -8,6 +8,9 @@ export interface MoneyFormatter {
     native: boolean;
 }
 
+const formatters = new Map<string, MoneyFormatter>();
+const MAX_FORMATTERS = 128;
+
 const NBSP = "\u00A0";
 
 /**
@@ -15,6 +18,20 @@ const NBSP = "\u00A0";
  * decimals. Every other currency formats exactly as Intl does.
  */
 export function moneyFormatter(locale: string, options: Intl.NumberFormatOptions): MoneyFormatter {
+    const key = JSON.stringify([locale, options]);
+    const saved = formatters.get(key);
+    if (saved) {
+        return saved;
+    }
+    const formatter = buildFormatter(locale, options);
+    if (formatters.size >= MAX_FORMATTERS) {
+        formatters.clear();
+    }
+    formatters.set(key, formatter);
+    return formatter;
+}
+
+function buildFormatter(locale: string, options: Intl.NumberFormatOptions): MoneyFormatter {
     try {
         const native = new Intl.NumberFormat(locale, options);
         return {

@@ -1,8 +1,4 @@
-import { isUsdValued } from "@outlayr/money/currency";
-import { parseFavourites } from "@outlayr/money/favourite-currencies";
 import { LEDGER_SETTING_KEYS } from "@outlayr/money/ledger-view";
-import { P2P_QUOTE, P2P_RATE_TYPES } from "@outlayr/money/rates";
-import type { MarketRateType } from "@outlayr/money/rates";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
@@ -13,7 +9,6 @@ import appMetaTable from "./_generated/tables/appMeta";
 import budgetPlansTable from "./_generated/tables/budgetPlans";
 import budgetsTable from "./_generated/tables/budgets";
 import categoriesTable from "./_generated/tables/categories";
-import exchangeRatesTable from "./_generated/tables/exchangeRates";
 import installmentAllocationsTable from "./_generated/tables/installmentAllocations";
 import installmentPlansTable from "./_generated/tables/installmentPlans";
 import installmentsTable from "./_generated/tables/installments";
@@ -28,6 +23,7 @@ import transfersTable from "./_generated/tables/transfers";
 import spec from "./ledger.spec";
 import { requireUserId } from "./lib/auth";
 import { dieAsConvexError } from "./lib/convexError";
+import { exchangeRatesFor } from "./lib/ledgerRates";
 
 // These read only the caller's personal ledger, which is free on every plan like sync.
 const syncedUser = Effect.fn("Ledger.syncedUser")(
@@ -221,50 +217,7 @@ const appMetaQuery = FunctionImpl.make(spec, "appMeta", () =>
 );
 
 const exchangeRatesQuery = FunctionImpl.make(spec, "exchangeRates", () =>
-    Effect.gen(function* exchangeRates() {
-        const userId = yield* syncedUser();
-        const reader = yield* DatabaseReader;
-        const setting = (key: string) =>
-            reader
-                .table(appMetaTable)
-                .get("by_user_and_key", userId, key)
-                .pipe(Effect.catchTags({ GetByIndexFailure: () => Effect.succeed(null) }));
-        const [currency, favourites, accounts] = yield* Effect.all(
-            [
-                setting("currency"),
-                setting("favouriteCurrencies"),
-                reader
-                    .table(accountsTable)
-                    .index("by_user_and_seq", (q) => q.eq("userId", userId))
-                    .collect(),
-            ],
-            { concurrency: "unbounded" }
-        );
-        const quoted = new Set([
-            currency?.value ?? "USD",
-            ...parseFavourites(favourites?.value ?? null),
-            ...accounts.filter((row) => row.deletedAt === null).map((row) => row.currency),
-        ]);
-        const pairs: { quote: string; rateType: MarketRateType }[] = [...quoted]
-            .filter((quote) => !isUsdValued(quote))
-            .map((quote) => ({ quote, rateType: "official" as const }));
-        // Any entry can be in a pegged coin, whatever the accounts hold, so VES always brings its P2P rows.
-        if (quoted.has(P2P_QUOTE)) {
-            for (const rateType of Object.values(P2P_RATE_TYPES)) {
-                pairs.push({ quote: P2P_QUOTE, rateType });
-            }
-        }
-        const rows = yield* Effect.all(
-            pairs.map(({ quote, rateType }) =>
-                reader
-                    .table(exchangeRatesTable)
-                    .index("by_quote_and_rateType_and_date", (q) => q.eq("quote", quote).eq("rateType", rateType))
-                    .collect()
-            ),
-            { concurrency: "unbounded" }
-        );
-        return rows.flat();
-    }).pipe(Effect.orDie)
+    syncedUser().pipe(Effect.flatMap(exchangeRatesFor), Effect.orDie)
 );
 
 export default GroupImpl.make(spec).pipe(

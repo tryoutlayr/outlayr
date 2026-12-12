@@ -1,7 +1,7 @@
 import type { Doc, TableNames } from "@outlayr/backend/convex/_generated/dataModel";
 import { BUDGET_TYPE } from "@outlayr/money/budget-window";
 import { utcDateString } from "@outlayr/money/dates";
-import { ledgerCellsOf, openingCells } from "@outlayr/money/ledger-cells";
+import { homeHistoryOf, ledgerCellsOf, openingCells } from "@outlayr/money/ledger-cells";
 import { ledgerGlance } from "@outlayr/money/ledger-view";
 import { DAY_MS } from "@outlayr/money/ledger-zone";
 import { describe, expect, it } from "vite-plus/test";
@@ -9,10 +9,11 @@ import { describe, expect, it } from "vite-plus/test";
 import type { LedgerBooks } from "@/lib/ledger-books";
 
 import { categoryBudgets, kpis } from "../../../lib/dashboard-series";
-import { prepareLedger, rowsBetween, total } from "../../../lib/dashboard-series-ledger";
+import { periodTotal, prepareLedger, rowsBetween, total } from "../../../lib/dashboard-series-ledger";
 import { periodOf } from "../../../lib/dashboard-series-period";
-import { lightSince, reachesOpening } from "../../../lib/light-views";
-import { accountRows, accountsCovered, statementOf } from "../accounts/model";
+import { lightSince, reachesOpening, viewCovered } from "../../../lib/light-views";
+import { accountEntries, accountRows, accountsCovered, earlierEntries, statementOf } from "../accounts/model";
+import { budgetsOverview } from "../budgets/model";
 import { periodKeysOf } from "../shell/period-keys";
 import { listCovered, queryRows, tally } from "../transactions/model";
 import { accountBalances, budgetRows, everyDay, homeCovered, sparks } from "./model";
@@ -197,6 +198,72 @@ describe("Home on the rows since thirteen months back", () => {
         expect(spent(light)).toStrictEqual(spent(whole));
     });
 
+    it("keeps monthly totals, picker, balances and charts through the last page of history", () => {
+        const source = books();
+        const all: LedgerBooks = {
+            ...source,
+            accounts: source.accounts.map((row) => ({ ...row, currency: "USD" })),
+            appMeta: [{ key: "timeZone", value: "America/Caracas" }],
+            outsideMoves: [],
+            outsidePayments: [],
+            transfers: [],
+            transactions: source.transactions.map((row) => ({
+                ...row,
+                currency: "USD",
+                recurringType: 0,
+                date: Math.floor(row.date / DAY_MS) * DAY_MS + 12 * 3_600_000,
+            })),
+        };
+        const { opening, recent } = opened(all);
+        const until = Date.UTC(2026, 7, 1);
+        const earlier = recent.transactions
+            .filter((row) => row.date < until)
+            .map((row) => ({ ...row, accountId: row.accountId ?? null }));
+        const history = homeHistoryOf(earlier, opening.cutoff, until);
+        if (!history) {
+            throw new Error("Expected a single-currency history");
+        }
+        const projected = { ...opening, history, cutoff: until };
+        const short = { ...recent, transactions: recent.transactions.filter((row) => row.date >= until) };
+        const complete = prepareLedger(all, NOW);
+        const expected = home(complete, ledgerGlance(all, NOW));
+        const keys = periodKeysOf(prepareLedger(recent, NOW, opening), october.key);
+        for (const seed of [short, recent]) {
+            const light = prepareLedger(seed, NOW, projected);
+            expect(viewCovered(light, october, "/", {})).toBe(true);
+            expect(viewCovered(light, october, "/", { q: "food" })).toBe(false);
+            expect(viewCovered(light, october, "/budgets", {})).toBe(false);
+            expect(home(light, ledgerGlance(seed, NOW, projected))).toStrictEqual(expected);
+            expect(periodKeysOf(light, october.key)).toStrictEqual(keys);
+            for (const key of keys) {
+                const month = periodOf(key, 1);
+                expect(periodTotal(light, SCOPE, month, false)).toBe(
+                    total(complete, rowsBetween(complete, SCOPE, month.from, month.to, false))
+                );
+            }
+        }
+        const shifted = { ...short, appMeta: [...short.appMeta, { key: "firstDayOfMonth", value: "15" }] };
+        expect(homeCovered(prepareLedger(shifted, NOW, projected), periodOf("2026-09", 15))).toBe(false);
+        expect(
+            homeHistoryOf(
+                earlier.map((row) => ({ ...row, amount: 0.005 })),
+                opening.cutoff,
+                until
+            )
+        ).toBeNull();
+    });
+
+    it("keeps budget spending and history intact and waits for rollover or drilldown", () => {
+        const all = books();
+        const { opening, recent } = opened(all, lightSince("/budgets", NOW));
+        const ledger = prepareLedger(recent, NOW, opening);
+        expect(viewCovered(ledger, october, "/budgets", {})).toBe(true);
+        expect(budgetsOverview(ledger, october)).toStrictEqual(budgetsOverview(prepareLedger(all, NOW), october));
+        expect(viewCovered(ledger, october, "/budgets", { q: "food" })).toBe(false);
+        const carrying = opened(books({ rollover: true }));
+        expect(viewCovered(prepareLedger(carrying.recent, NOW, carrying.opening), october, "/budgets", {})).toBe(false);
+    });
+
     it("waits for the whole ledger when a figure reaches further back", () => {
         const { opening, recent } = opened(books());
         const carrying = opened(books({ rollover: true }));
@@ -319,5 +386,36 @@ describe("Accounts on the rows since twelve months back", () => {
         const { opening, recent } = opened(books(), lightSince("/accounts", NOW));
 
         expect(accountsCovered(prepareLedger(recent, NOW, opening))).toBe(false);
+    });
+
+    it("trusts an opening that had no earlier transfers once it says so", () => {
+        const cutoff = lightSince("/accounts", NOW);
+        const { opening, recent } = opened({ ...carded(), transfers: [] }, cutoff);
+        const flagged = { ...opening, noEarlierTransfers: true };
+
+        expect(accountsCovered(prepareLedger(recent, NOW, opening))).toBe(false);
+        const projected = prepareLedger(recent, NOW, flagged);
+        expect(accountsCovered(projected)).toBe(true);
+        const whole = prepareLedger({ ...carded(), transfers: [] }, NOW);
+        const entries = (ledger: typeof whole) => accountEntries(ledger, "cash", "2024-03-01", ledger.today);
+        expect(entries(projected).length + earlierEntries(projected, "cash")).toBe(entries(whole).length);
+        expect(entries(projected).slice(0, 5)).toStrictEqual(entries(whole).slice(0, 5));
+    });
+
+    it("still waits when an open plan was bought before the cutoff, even with no earlier transfers", () => {
+        const cutoff = lightSince("/accounts", NOW);
+        const all = carded();
+        const { opening, recent } = opened(
+            {
+                ...all,
+                transactions: all.transactions.map((row) =>
+                    row.localId === "purchase" ? { ...row, date: cutoff - DAY_MS, day: cutoff - DAY_MS } : row
+                ),
+                transfers: [],
+            },
+            cutoff
+        );
+
+        expect(accountsCovered(prepareLedger(recent, NOW, { ...opening, noEarlierTransfers: true }))).toBe(false);
     });
 });

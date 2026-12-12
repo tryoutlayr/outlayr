@@ -1,3 +1,5 @@
+import { HISTORY_COOKIE } from "./ledger-history";
+import { clearLedgerCopy } from "./ledger-vault";
 import { profileKeyOf } from "./profile";
 import { forgetPush } from "./web-push";
 
@@ -91,5 +93,6 @@ export async function forgetLedger() {
     forgotten = true;
     forgetUnsent();
     dropOldCopy();
-    await forgetPush();
+    void window.cookieStore?.delete({ name: HISTORY_COOKIE, path: "/" }).catch(() => undefined);
+    await Promise.all([forgetPush(), clearLedgerCopy()]);
 }

@@ -15,6 +15,7 @@ const definitions = ConvexFunctionDefinitions.buildForGroup<typeof import("../..
  * @internal
  */
 export default {
+["bootstrap"]: RegisteredConvexFunction.register({ ...definitions["bootstrap"], handler: forward(definitions["bootstrap"].handler) }),
 ["push"]: RegisteredConvexFunction.register({ ...definitions["push"], handler: forward(definitions["push"].handler) }),
 ["pushV2"]: RegisteredConvexFunction.register({ ...definitions["pushV2"], handler: forward(definitions["pushV2"].handler) }),
 ["pullSince"]: RegisteredConvexFunction.register({ ...definitions["pullSince"], handler: forward(definitions["pullSince"].handler) }),

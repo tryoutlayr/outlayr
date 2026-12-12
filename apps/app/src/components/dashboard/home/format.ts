@@ -1,4 +1,5 @@
 import { wallNoon } from "@outlayr/money/ledger-zone";
+import { lastBy } from "@outlayr/money/memo";
 import { LANGUAGES } from "@outlayr/shared/i18n";
 import type { CSSProperties } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
@@ -16,9 +17,7 @@ const SUNDAY_NOON = Date.UTC(2023, 11, 31, 12);
 const DAY_MS = 86_400_000;
 const WEEK = 7;
 
-export function useDateFormat() {
-    const { locale } = useLocale();
-    const { date } = LANGUAGES[locale];
+const dateFormats = lastBy(({ date }: { date: string }) => {
     // The redesign reads "Oct 28" in English; the site's en-GB date locale would flip it.
     const dated = date === "en-GB" ? "en-US" : date;
     const short = new Intl.DateTimeFormat(dated, {
@@ -60,6 +59,11 @@ export function useDateFormat() {
         weekdayLong: (day: string) => withLongWeekday.format(wallNoon(day)).replace(WEEKDAY_LEAD, "$1, "),
         weekdayShort: (day: string) => weekdayShort.format(wallNoon(day)),
     };
+});
+
+export function useDateFormat() {
+    const { locale } = useLocale();
+    return dateFormats(LANGUAGES[locale]);
 }
 
 /** `firstWeekday` is 1 for Sunday and 2 for Monday, as the ledger stores it. */

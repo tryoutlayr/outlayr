@@ -21,6 +21,7 @@ export const purgeUserBatch = Effect.fn("Account.purgeUserBatch")(function* purg
 ) {
     for (const table of [
         "analyticsChoices",
+        "ledgerWindows",
         "webhookDeliveries",
         "webhookEvents",
         "inboundWrites",

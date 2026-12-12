@@ -1,5 +1,8 @@
 import registeredFunctions from "../confect/_generated/registeredFunctions/sync";
 
+export const experimental_reuseContext = true;
+
+export const bootstrap = registeredFunctions.bootstrap;
 export const currentSeq = registeredFunctions.currentSeq;
 export const pullRecent = registeredFunctions.pullRecent;
 export const pullSince = registeredFunctions.pullSince;

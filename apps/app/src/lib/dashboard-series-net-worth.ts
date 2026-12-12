@@ -5,6 +5,7 @@ import { decimalsFor } from "@outlayr/money/currency";
 import { toCells, valueCell } from "@outlayr/money/currency-totals";
 import type { CurrencyEntry } from "@outlayr/money/currency-totals";
 import { utcDateString } from "@outlayr/money/dates";
+import { homeBalances } from "@outlayr/money/ledger-cells";
 import { isoDay } from "@outlayr/money/ledger-zone";
 import { roundMoney } from "@outlayr/money/round";
 
@@ -142,6 +143,17 @@ interface Pile {
     value: number;
 }
 
+// A movement key already groups one currency, UTC day and direction. Face amounts sum in entry order.
+function pileValue(entries: readonly CurrencyEntry[], currency: string, rates: Ledger["rates"]) {
+    const [first] = entries;
+    if (first?.currency === currency) {
+        const amount = entries.reduce((total, entry) => total + entry.amount, 0);
+        return first.income ? amount : -amount;
+    }
+    const [cell] = toCells(entries);
+    return cell ? (cell.income ? 1 : -1) * valueCell(cell, currency, rates) : 0;
+}
+
 export function netWorthPoints(ledger: Ledger, scope: Scope, instants: readonly number[]): NetWorthPoint[] {
     const { holders, list } = movementsOf(ledger);
     const chosen = new Set(scope.accounts);
@@ -176,19 +188,17 @@ export function netWorthPoints(ledger: Ledger, scope: Scope, instants: readonly 
             }
         }
         for (const pile of touched) {
-            const [cell] = toCells(pile.entries);
-            if (cell) {
-                pile.value = (cell.income ? 1 : -1) * valueCell(cell, pile.currency, ledger.rates);
-            }
+            pile.value = pileValue(pile.entries, pile.currency, ledger.rates);
         }
         touched.clear();
         const rateDay = utcDateString(instant);
         const day = isoDay(instant, ledger.offsetAt(instant));
+        const prior = ledger.opening?.history && homeBalances(ledger.opening.history, instant);
         const balances = [...accounts.values()].flatMap(({ holder, piles }) => {
             if (holder.opened !== null && holder.opened > day && instant < ledger.now) {
                 return [];
             }
-            let total = holder.initialBalance + holder.carried;
+            let total = holder.initialBalance + holder.carried + (prior?.get(holder.id) ?? 0);
             for (const pile of piles.values()) {
                 total += pile.value;
             }
@@ -245,10 +255,7 @@ export function ownBalanceAt(ledger: Ledger, accountId: string, instant: number)
     }
     let total = holder.initialBalance + holder.carried;
     for (const entries of piles.values()) {
-        const [cell] = toCells(entries);
-        if (cell) {
-            total += (cell.income ? 1 : -1) * valueCell(cell, holder.currency, ledger.rates);
-        }
+        total += pileValue(entries, holder.currency, ledger.rates);
     }
     return roundMoney(total, decimalsFor(holder.currency));
 }
@@ -260,18 +267,17 @@ export function accountFlows(ledger: Ledger, accountId: string): AccountFlow[] {
         return [];
     }
     return list.flatMap((movement) => {
-        const [cell] = movement.accountId === accountId ? toCells([movement.entry]) : [];
-        if (!cell || movement.at > ledger.now) {
+        if (movement.accountId !== accountId || movement.at > ledger.now) {
             return [];
         }
-        const value = valueCell(cell, holder.currency, ledger.rates);
+        const value = pileValue([movement.entry], holder.currency, ledger.rates);
         return [
             {
                 at: movement.at,
                 id: movement.id,
                 day: isoDay(movement.at, ledger.offsetAt(movement.at)),
                 leg: legOf(movement.key),
-                value: roundMoney(cell.income ? value : -value, decimalsFor(holder.currency)),
+                value: roundMoney(value, decimalsFor(holder.currency)),
             },
         ];
     });
