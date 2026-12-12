@@ -29,7 +29,6 @@ export function Term({ plan }: { plan: Held }) {
     const stripe = plan.store === "stripe";
     const trial = plan.state === "trial";
     const store = isManagedStore(plan.store) ? plan.store : null;
-    const [lastPayment] = plan.payments;
     const shownPrice = plan.price ? money(plan.price.amount, plan.price.currency) : null;
     const period = plan.plan === "monthly" ? copy.perMonth : copy.perYear;
     const title = copy.pro;
@@ -68,33 +67,6 @@ export function Term({ plan }: { plan: Held }) {
             >
                 <Fact label={copy.plan}>{copy.none}</Fact>
                 <Fact label={copy.unbilled.billing}>{copy.unbilled.off}</Fact>
-            </SettingsCard>
-        );
-    }
-    if (plan.state === "lifetime") {
-        return (
-            <SettingsCard
-                action={
-                    <Badge dot variant="success">
-                        {copy.badge.lifetime}
-                    </Badge>
-                }
-                title={title}
-            >
-                {nameRow}
-                {lastPayment && plan.addOn === null ? (
-                    <>
-                        <Fact label={copy.paid}>
-                            <Figure>
-                                {money(lastPayment.amount, lastPayment.currency)} {copy.once}
-                            </Figure>
-                        </Fact>
-                        <Fact label={copy.bought}>
-                            <Figure>{date(lastPayment.atMs)}</Figure>
-                        </Fact>
-                    </>
-                ) : null}
-                {noCharge}
             </SettingsCard>
         );
     }
