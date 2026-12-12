@@ -89,7 +89,7 @@ function PersonalUsage() {
 
 function LifetimeBrand({ store }: { store: Held["store"] }) {
     const copy = useIntlayer("plan");
-    const purchase = copy.lifetime.purchase[isManagedStore(store) ? store : "other"];
+    const source = store === "stripe" || isManagedStore(store) ? store : "other";
     return (
         <div className="app-row-in flex items-center gap-3 pt-3 pb-2 max-lg:pt-1 max-lg:pb-1">
             <LogoMark className="text-app-tint size-10.5 shrink-0 max-lg:size-8" />
@@ -97,7 +97,7 @@ function LifetimeBrand({ store }: { store: Held["store"] }) {
                 <h2 className="text-app-hero max-lg:text-app-heading font-semibold tracking-tight">
                     {copy.pro} <span className="font-normal">{copy.names.lifetime}</span>
                 </h2>
-                <p className="text-app-muted text-app-label mt-0.5">{purchase}</p>
+                <p className="text-app-muted text-app-label mt-0.5">{copy.lifetime.purchase[source]}</p>
             </div>
         </div>
     );
