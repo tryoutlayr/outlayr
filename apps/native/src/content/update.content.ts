@@ -31,6 +31,45 @@ const update = {
             fr: "Mettre à jour",
             pt: "Atualizar agora",
         }),
+        "update.required.body": t({
+            en: "This version can no longer sync. Your entries are safe on this phone and sync once you update.",
+            de: "Diese Version kann nicht mehr synchronisieren. Deine Einträge sind auf diesem Handy sicher und werden nach dem Update synchronisiert.",
+            es: "Esta versión ya no puede sincronizar. Tus registros están a salvo en este teléfono y se sincronizan cuando actualices.",
+            "es-ES":
+                "Esta versión ya no puede sincronizar. Tus registros están a salvo en este móvil y se sincronizan cuando actualices.",
+            fr: "Cette version ne peut plus synchroniser. Vos opérations sont en sécurité sur ce téléphone et se synchroniseront après la mise à jour.",
+            pt: "Esta versão não sincroniza mais. Seus lançamentos estão seguros neste celular e sincronizam quando você atualizar.",
+            "pt-PT":
+                "Esta versão já não sincroniza. Os seus registos estão seguros neste telemóvel e sincronizam quando atualizar.",
+        }),
+        "update.required.open": t({
+            en: "Open App Store",
+            de: "App Store öffnen",
+            es: "Abrir App Store",
+            fr: "Ouvrir l'App Store",
+            pt: "Abrir a App Store",
+        }),
+        "update.required.open.android": t({
+            en: "Open Google Play",
+            de: "Google Play öffnen",
+            es: "Abrir Google Play",
+            fr: "Ouvrir Google Play",
+            pt: "Abrir o Google Play",
+        }),
+        "update.required.title": t({
+            en: "Update Outlayr",
+            de: "Outlayr aktualisieren",
+            es: "Actualiza Outlayr",
+            fr: "Mettez à jour Outlayr",
+            pt: "Atualize o Outlayr",
+        }),
+        "update.required.version": t({
+            en: "{current} · needs {minimum}",
+            de: "{current} · benötigt {minimum}",
+            es: "{current} · requiere {minimum}",
+            fr: "{current} · requiert {minimum}",
+            pt: "{current} · requer {minimum}",
+        }),
         "update.title": t({
             en: "What's new",
             de: "Neuigkeiten",

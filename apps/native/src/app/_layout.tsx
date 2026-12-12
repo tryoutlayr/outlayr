@@ -32,6 +32,7 @@ import { PendingProfileJoin } from "@/components/pending-profile-join";
 import { PolicyNoticeSheet } from "@/components/policy-notice-sheet";
 import { RecapOfferOpener } from "@/components/recap-offer-opener";
 import { Text } from "@/components/text";
+import { UpdateRequiredGate } from "@/components/update-required-gate";
 import { UpdateSheet } from "@/components/update-sheet";
 import { YearSheetOpener } from "@/components/year-sheet-opener";
 import { useDatabase, useLocalData } from "@/contexts/local-data-context";
@@ -226,17 +227,19 @@ function RootNavigator({ fontsLoaded }: { fontsLoaded: boolean }) {
                             dark: isDark,
                         }}
                     >
-                        <AuthCover>
-                            <AppLockGate>
-                                <RootStack />
-                                <Analytics />
-                                <UpdateSheet />
-                                <PolicyNoticeSheet />
-                                <FreeSyncSheet />
-                                <PaymentAlertsSheet />
-                                <CelebrationConfetti />
-                            </AppLockGate>
-                        </AuthCover>
+                        <UpdateRequiredGate>
+                            <AuthCover>
+                                <AppLockGate>
+                                    <RootStack />
+                                    <Analytics />
+                                    <UpdateSheet />
+                                    <PolicyNoticeSheet />
+                                    <FreeSyncSheet />
+                                    <PaymentAlertsSheet />
+                                    <CelebrationConfetti />
+                                </AppLockGate>
+                            </AuthCover>
+                        </UpdateRequiredGate>
                     </ThemeProvider>
                 </RouteGate>
             </LedgerAdoptionProvider>

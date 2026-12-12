@@ -7,6 +7,7 @@ import { ScrollView, View } from "react-native";
 import { AiConsentGate, AiConsentPromptSheet } from "@/components/ai-consent";
 import { FreeSyncSheetView } from "@/components/free-sync-sheet";
 import { PolicyNoticeSheetView } from "@/components/policy-notice-sheet";
+import { UpdateRequiredView } from "@/components/update-required-gate";
 import { UpdateSheetView } from "@/components/update-sheet";
 import { useDatabase } from "@/contexts/local-data-context";
 import { Meta } from "@/data/app-meta-core";
@@ -21,6 +22,7 @@ import { LogSuggestPrompt } from "@/screens/log/components/log-suggest-prompt";
 const SHEETS = [
     "terms",
     "update",
+    "update-required",
     "ai-consent",
     "voice-consent",
     "receipt-consent",
@@ -61,6 +63,9 @@ export function DevSheets() {
             ) : null}
             {sheet === "update" ? (
                 <UpdateSheetView onApply={close} onDismiss={close} open state="idle" update={UPDATE_FIXTURE} />
+            ) : null}
+            {sheet === "update-required" ? (
+                <UpdateRequiredView current="1.22.0" minimum="1.30.0" onOpen={close} />
             ) : null}
             {sheet === "ai-consent" ? <AiConsentPromptSheet onAnswer={close} open /> : null}
             {sheet === "voice-consent" ? <AiConsentGate ask="voice" /> : null}

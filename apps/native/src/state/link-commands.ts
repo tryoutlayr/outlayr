@@ -1,6 +1,6 @@
 import { openLanguageSettings } from "@/lib/language-settings";
 import { openUrl, openWebUrl } from "@/lib/open-url";
-import { openStoreReview } from "@/lib/store-links";
+import { openStoreListing, openStoreReview } from "@/lib/store-links";
 import { BANK_SHORTCUT_URL, openShortcutsAutomations } from "@/lib/wallet-shortcut";
 
 import { createCommand } from "./atom-command";
@@ -33,6 +33,11 @@ export const openShortcutsAutomationsCommand = createCommand({
 export const openStoreReviewCommand = createCommand({
     execute: (_input: undefined) => openStoreReview(),
     label: "links:open-store-review",
+});
+
+export const openStoreListingCommand = createCommand({
+    execute: (_input: undefined) => openStoreListing(),
+    label: "links:open-store-listing",
 });
 
 export const openLanguageSettingsCommand = createCommand({

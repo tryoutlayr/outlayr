@@ -718,6 +718,12 @@ export const features = {
         says: ["the app update sheet", "update notes", "update the app now"],
         steps: [{ see: "What's new" }, { see: "Later" }],
     },
+    "update-required": {
+        link: "/dev/sheets?sheet=update-required",
+        proves: "A build below the backend's minimum shows only the update screen, with its store button above the navigation bar.",
+        says: ["update required", "this version can no longer sync", "force an app update"],
+        steps: [{ see: "Update Outlayr" }, { see: "1.22.0" }],
+    },
     "sync-session-ended": {
         link: "/dev/sheets?sheet=session-ended",
         proves: "A signed-out device whose session the server refused shows Session ended, keeps its waiting count, and Sign in again opens sign-in.",
