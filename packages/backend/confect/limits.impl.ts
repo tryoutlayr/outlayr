@@ -5,7 +5,7 @@ import * as Layer from "effect/Layer";
 import { FunctionImpl, GroupImpl } from "./_generated/server";
 import { QueryCtx } from "./_generated/services";
 import { liveIdentity } from "./lib/auth";
-import { FREE_CAPTURE_CONFIG } from "./lib/captures";
+import { asFreeAllowance, FREE_CAPTURE_CONFIG } from "./lib/captures";
 import { fixedBurst, perUserBurst } from "./lib/limits";
 import { reader } from "./limits";
 import spec from "./limits.spec";
@@ -44,7 +44,9 @@ const mine = FunctionImpl.make(
             );
         const [captures, csvImport, enrichment, receiptScan, voiceEntry] = yield* Effect.all(
             [
-                pro ? Effect.succeed(LEGACY_PRO_CAPTURES) : read("capturesFree", FREE_CAPTURE_CONFIG),
+                pro
+                    ? Effect.succeed(LEGACY_PRO_CAPTURES)
+                    : read("capturesFree", FREE_CAPTURE_CONFIG).pipe(Effect.map(asFreeAllowance)),
                 read("csvImportPerUser", yield* perUserBurst("csvImport", true)),
                 read("enrichmentPerUser", fixedBurst("enrichment", pro)),
                 read("receiptScanPerUser", yield* perUserBurst("receiptScan", pro)),
