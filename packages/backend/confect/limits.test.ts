@@ -8,9 +8,10 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { api } from "../convex/_generated/api";
 import schema from "../convex/schema";
-import { captureLimiter } from "./lib/captures";
+import { FREE_CAPTURE_CONFIG } from "./lib/captures";
 import { perUserBurst } from "./lib/limits";
 import { runEdge } from "./lib/runEdge";
+import { reader } from "./limits";
 import { rateLimiter } from "./receiptScan";
 import { authenticatedAs, grantPro, seedAuthUser } from "./test.helpers";
 
@@ -49,11 +50,17 @@ describe("limits.mine", () => {
         const t = harness();
         const asUser = authenticatedAs(t, await seedAuthUser(t));
         const key = await asUser.run(async (ctx) => (await ctx.auth.getUserIdentity())?.tokenIdentifier);
-        await t.run((ctx) => captureLimiter.limit(ctx, "capturesFree", { count: 5, key }));
+        await t.run((ctx) =>
+            reader.limit(ctx, "capturesFree", { config: { ...FREE_CAPTURE_CONFIG, rate: 30 }, count: 5, key })
+        );
 
         const limits = await asUser.query(api.limits.mine, {});
 
-        expect(limits?.captures).toMatchObject({ capacity: FREE_CAPTURES, value: FREE_CAPTURES - 5 });
+        expect(limits?.captures).toMatchObject({
+            capacity: FREE_CAPTURES,
+            rate: FREE_CAPTURES,
+            value: FREE_CAPTURES - 5,
+        });
     });
 
     it("a Pro account reads the wider bursts", async () => {

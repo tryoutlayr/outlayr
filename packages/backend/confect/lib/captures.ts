@@ -3,6 +3,7 @@ import { calculateRateLimit, DAY, isRateLimitError, RateLimiter } from "@convex-
 import { FREE_CAPTURES } from "@outlayr/money/capture-allowance";
 import type { UserIdentity } from "convex/server";
 import { ConvexError } from "convex/values";
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 
 import { components } from "../../convex/_generated/api";
@@ -48,7 +49,7 @@ export const admitCapture = Effect.fn("Captures.admitCapture")(function* admitCa
     if (!pro) {
         const key = identity.tokenIdentifier;
         const stored = yield* Effect.promise(() => captureLimiter.getValue(ctx, "capturesFree", { key }));
-        const { value } = calculateRateLimit(stored, FREE_CAPTURE_CONFIG, Date.now());
+        const { value } = calculateRateLimit(stored, FREE_CAPTURE_CONFIG, yield* Clock.currentTimeMillis);
         if (freeCapturesSpent(value) >= FREE_CAPTURES) {
             return "notEntitled" as const;
         }
