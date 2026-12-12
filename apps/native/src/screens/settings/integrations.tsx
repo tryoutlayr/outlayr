@@ -24,7 +24,7 @@ import { useAuthSession } from "@/lib/auth-session";
 import { useHubAutologRows } from "./hub-autolog-rows";
 import { CardsSection } from "./wallet-parts";
 
-const TILE_MARK = 28;
+const TILE_MARK = 40;
 
 function ConnectedAppRow({ app, language, onPress }: { app: ConnectedApp; language: Language; onPress: () => void }) {
     const t = useTranslation();
@@ -37,7 +37,7 @@ function ConnectedAppRow({ app, language, onPress }: { app: ConnectedApp; langua
                     : t("settings.hub.lastUsed", { when: formatSentenceDate(new Date(app.lastUsedAt), language) })
             }
             icon="Plug"
-            leading={mark === null ? undefined : <AssistantMark id={mark} size={20} />}
+            leading={mark === null ? undefined : <AssistantMark id={mark} size={26} />}
             onPress={onPress}
             title={app.label === "" ? t("settings.hub.unnamedApp") : app.label}
             value={t("settings.hub.connected")}
@@ -134,7 +134,7 @@ export function Integrations() {
                 ) : null}
                 <LinkRow
                     detail={t("settings.hub.othersDetail")}
-                    leading={<AssistantMark id="vscode" size={20} />}
+                    leading={<AssistantMark id="vscode" size={26} />}
                     onPress={() => openAssistant("others")}
                     title={t("settings.hub.others")}
                 />
