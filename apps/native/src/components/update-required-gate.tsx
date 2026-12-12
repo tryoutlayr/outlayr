@@ -58,7 +58,7 @@ export function UpdateRequiredView({
                 <Text className="text-muted text-body pt-2">{t("update.required.body")}</Text>
                 <MonoLabel className="pt-4">{t("update.required.version", { current, minimum })}</MonoLabel>
             </ScrollView>
-            <View className="px-4" style={{ paddingBottom: Math.max(insets.bottom, 16) }}>
+            <View className="px-4" style={{ paddingBottom: insets.bottom + 16 }}>
                 <Button className="rounded-full" fullWidth onPress={onOpen} size="md" variant="primary">
                     {t("update.required.open")}
                 </Button>
