@@ -18,9 +18,10 @@ import type { DebtsScreenOverview, useDebtsOverview } from "@/data/debts";
 import type { PayoffLine } from "@/data/payoff-plans";
 import { useNow } from "@/data/use-now";
 import { formatSignedAmount } from "@/domain/account-display";
+import { formatAmount } from "@/domain/money";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { useListSelection } from "@/navigation/list-detail";
-import { debtSubtitle, dueStripWording, payoffRowWording } from "@/screens/debts/debts-wording";
+import { debtSubtitle, payoffRowWording } from "@/screens/debts/debts-wording";
 import type { DebtSubtitle } from "@/screens/debts/debts-wording";
 import { PayoffBar } from "@/screens/debts/payoff-line";
 import { useNewDebtItems } from "@/screens/debts/use-new-debt-items";
@@ -28,8 +29,8 @@ import { TILE_WASH_OPACITY, withAlpha } from "@/theme/shade";
 import { useColors } from "@/theme/use-colors";
 import { useMaterialColors } from "@/theme/use-material-colors";
 
+import { comingBackTotal, goingOutRows, goingOutTotal } from "./going-out-rows";
 import { InstallmentSection } from "./installment-list";
-import { withoutInstallmentApps } from "./installment-rows";
 import { PushedDebts } from "./pushed-debts";
 
 type DebtListRow = DebtsScreenOverview["youOwe"][number];
@@ -46,38 +47,6 @@ const TEXT_LEADING = 16 + PARENT_TILE + 16;
 /** The selected row's fill, matching the Categories split's selected budget. */
 const SELECTED_ROW = "bg-surface-secondary";
 
-export function LedgerTotals({ currency, debts }: SectionsProps) {
-    const t = useTranslation();
-    const { language } = useLanguage();
-    const { showCents } = useDisplaySettings().state;
-    const format = (amount: number) => formatSignedAmount(amount, currency, showCents, language);
-
-    return (
-        <>
-            <View className="flex-row gap-4 px-4 pt-2 pb-2">
-                <Total amount={format(debts.inAccounts)} label={t("accounts.totals.inAccounts")} />
-                <View className="items-end gap-0.5">
-                    {debts.owedToYouTotal > 0 ? (
-                        <Compact amount={format(debts.owedToYouTotal)} label={t("accounts.totals.owedToYou")} />
-                    ) : null}
-                    <Compact amount={format(debts.youOweTotal)} label={t("accounts.totals.owe")} />
-                </View>
-            </View>
-            {debts.exact && debts.assetsExact ? null : (
-                <Text className="font-sans-semibold text-label text-m3-on-surface-variant px-4">{`${currency}?`}</Text>
-            )}
-            {debts.due === null ? null : (
-                <DueStrip
-                    amount={format(debts.due.total)}
-                    currency={currency}
-                    exact={debts.due.exact}
-                    wording={dueStripWording(debts.due, debts, { language, t })}
-                />
-            )}
-        </>
-    );
-}
-
 /** Every row opens its account, which for a person is the person detail. */
 export function DebtSections({ currency, debts }: SectionsProps) {
     const router = useRouter();
@@ -93,7 +62,8 @@ export function DebtSections({ currency, debts }: SectionsProps) {
     const open = (id: string) => router.push({ params: { accountId: id }, pathname: "/accounts/[accountId]" });
 
     const wording = { currency, language, showCents, t };
-    const row = (item: DebtListRow) => {
+    const goingOut = goingOutRows(debts);
+    const row = (item: DebtListRow, sign?: "+" | "−") => {
         const subtitle = debtSubtitle(item, debts, wording);
         const line = debts.payoff.get(item.id);
         const plan = payoffRowWording(item, line, currency, hidden, nowMs, wording);
@@ -106,35 +76,43 @@ export function DebtSections({ currency, debts }: SectionsProps) {
                 onOpen={open}
                 plan={line && plan && "date" in plan ? { ...plan, line } : null}
                 row={item}
+                sign={sign}
                 subtitle={paidOff ?? subtitle.text}
                 tone={paidOff === null ? subtitle.tone : "paidOff"}
             />
         );
     };
 
-    const header = (title: string) => (
-        <View className="px-4 pt-4 pb-2">
+    const header = (title: string, total: string) => (
+        <View className="flex-row items-center px-4 pt-4 pb-2">
             <Eyebrow colors={colors}>{title}</Eyebrow>
+            <View className="flex-1" />
+            <Eyebrow colors={colors}>{total}</Eyebrow>
         </View>
     );
-    const people = [...debts.youOwe.filter((item) => item.kind === "person"), ...debts.owedToYou];
 
+    // Always shown for Add a debt, so an empty or credit-only list keeps a blank total, not "−$0.00".
+    const owing = goingOutTotal(goingOut);
     return (
         <>
-            <PushedDebts currency={currency} />
-            {header(t("debts.title"))}
-            {withoutInstallmentApps(
-                debts.youOwe.filter((item) => item.kind === "liability"),
-                debts.installments
-            ).map(row)}
-            <AddDebtRow />
-            <InstallmentSection debts={debts} />
-            {people.length === 0 ? null : (
+            {debts.owedToYou.length === 0 ? null : (
                 <>
-                    {header(t("accounts.section.people"))}
-                    {people.map(row)}
+                    {header(
+                        t("accounts.section.comingBack"),
+                        `+${formatAmount(comingBackTotal(debts.owedToYou), currency, showCents, language)}`
+                    )}
+                    {debts.owedToYou.map((item) => row(item, "+"))}
                 </>
             )}
+            <PushedDebts currency={currency} />
+            {header(
+                t("accounts.section.goingOut"),
+                owing > 0 ? `−${formatAmount(owing, currency, showCents, language)}` : ""
+            )}
+            {/* An overpaid card sits here with a negative amount: its credit reads as money coming back. */}
+            {goingOut.map((item) => row(item, item.amount < 0 ? "+" : "−"))}
+            <AddDebtRow />
+            <InstallmentSection debts={debts} />
             {debts.settled.length > 0 ? (
                 <>
                     <SettledToggle
@@ -142,7 +120,7 @@ export function DebtSections({ currency, debts }: SectionsProps) {
                         onToggle={() => setSettledOpen((current) => !current)}
                         open={settledOpen}
                     />
-                    {settledOpen ? debts.settled.map(row) : null}
+                    {settledOpen ? debts.settled.map((item) => row(item)) : null}
                 </>
             ) : null}
         </>
@@ -189,38 +167,6 @@ function AddDebtRow() {
     );
 }
 
-function Total({ amount, label }: { amount: string; label: string }) {
-    return (
-        <View accessibilityLabel={label} accessibilityValue={{ text: amount }} accessible className="flex-1">
-            <Text className="text-caption text-m3-on-surface-variant">{label}</Text>
-            <Text
-                adjustsFontSizeToFit
-                className="font-sans-semibold text-title text-m3-on-surface tabular-nums"
-                minimumFontScale={0.6}
-                numberOfLines={1}
-            >
-                {amount}
-            </Text>
-        </View>
-    );
-}
-
-function Compact({ amount, label }: { amount: string; label: string }) {
-    return (
-        <View
-            accessibilityLabel={label}
-            accessibilityValue={{ text: amount }}
-            accessible
-            className="flex-row items-center gap-1"
-        >
-            <Text className="text-body text-m3-on-surface-variant">{label}</Text>
-            <Text className="font-sans-medium text-body text-m3-on-surface tabular-nums" numberOfLines={1}>
-                {amount}
-            </Text>
-        </View>
-    );
-}
-
 function SettledToggle({ count, onToggle, open }: { count: number; onToggle: () => void; open: boolean }) {
     const t = useTranslation();
     const m3 = useMaterialColors();
@@ -238,49 +184,13 @@ function SettledToggle({ count, onToggle, open }: { count: number; onToggle: () 
     );
 }
 
-function DueStrip({
-    amount,
-    currency,
-    exact,
-    wording: { overdue, summary, title },
-}: {
-    amount: string;
-    currency: string;
-    exact: boolean;
-    wording: ReturnType<typeof dueStripWording>;
-}) {
-    return (
-        <View
-            accessibilityLabel={`${title}, ${summary}`}
-            accessibilityValue={{ text: amount }}
-            accessible
-            className="flex-row items-center gap-4 px-4 pt-3 pb-1"
-        >
-            <View className="flex-1">
-                <Text className="text-caption text-m3-on-surface-variant">{title}</Text>
-                <Text
-                    className={overdue ? "text-body text-m3-error" : "text-body text-m3-on-surface"}
-                    numberOfLines={2}
-                >
-                    {summary}
-                </Text>
-            </View>
-            {exact ? null : (
-                <Text className="font-sans-semibold text-label text-m3-on-surface-variant">{`${currency}?`}</Text>
-            )}
-            <Text className="font-sans-medium text-body text-m3-on-surface tabular-nums" numberOfLines={1}>
-                {amount}
-            </Text>
-        </View>
-    );
-}
-
 interface DebtRowProps {
     currency: string;
     format: (amount: number) => string;
     onOpen: (id: string) => void;
     plan: { a11y: string; date: string; line: PayoffLine; overdue: boolean } | null;
     row: DebtListRow;
+    sign?: "+" | "−";
     subtitle: string | null;
     tone: DebtSubtitle["tone"] | "paidOff";
 }
@@ -293,7 +203,7 @@ const SUBTITLE_TONE = {
     paidOff: "text-income",
 } as const;
 
-function DebtRow({ currency, format, onOpen, plan, row, subtitle, tone }: DebtRowProps) {
+function DebtRow({ currency, format, onOpen, plan, row, sign, subtitle, tone }: DebtRowProps) {
     const m3 = useMaterialColors();
     const selection = useListSelection();
     const { account } = row;
@@ -305,7 +215,7 @@ function DebtRow({ currency, format, onOpen, plan, row, subtitle, tone }: DebtRo
             accessibilityLabel={[account.name, plan?.a11y, subtitle].filter(Boolean).join(", ")}
             accessibilityRole="button"
             accessibilityState={{ selected }}
-            accessibilityValue={{ text: amount }}
+            accessibilityValue={{ text: `${sign ?? ""}${amount}` }}
             android_ripple={{ color: withAlpha(m3.onSurface, PRESSED_ALPHA) }}
             className={cn(
                 "border-m3-outline-variant bg-m3-surface min-h-18 flex-row items-center gap-4 border-b px-4 py-2",
@@ -340,7 +250,11 @@ function DebtRow({ currency, format, onOpen, plan, row, subtitle, tone }: DebtRo
             {row.exact ? null : (
                 <Text className="font-sans-semibold text-label text-m3-on-surface-variant">{`${currency}?`}</Text>
             )}
-            <Text className="font-sans-medium text-body text-m3-on-surface tabular-nums" numberOfLines={1}>
+            <Text
+                className={`text-body font-sans-medium tabular-nums ${sign === "+" ? "text-income" : "text-m3-on-surface"}`}
+                numberOfLines={1}
+            >
+                {sign ?? ""}
                 {amount}
             </Text>
         </Pressable>

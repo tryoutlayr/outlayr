@@ -2,8 +2,9 @@ import AddIcon from "@hugeicons-pro/core-stroke-rounded/Add01Icon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
 import type { ExpenseContribution } from "@outlayr/money/budget-spent";
 import { BUDGET_TYPE, periodsBackTo, shiftWindow, startOfPeriod } from "@outlayr/money/budget-window";
+import type { BudgetWindow } from "@outlayr/money/budget-window";
 import { Stack, useRouter } from "expo-router";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import type { ReactNode } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import Animated, { Easing, FadeOut, LinearTransition } from "react-native-reanimated";
@@ -23,9 +24,12 @@ import { useDeferredDelete } from "@/data/use-deferred-delete";
 import type { Database } from "@/db/client";
 import { unlimitedSpend } from "@/domain/balances";
 import type { UnlimitedCategory } from "@/domain/balances";
+import { monthPace, typicalByCategory } from "@/domain/balances-pace";
+import type { MonthPace } from "@/domain/balances-pace";
 import { dominantCategory } from "@/domain/budget-dominant";
 import { budgetTimeLeftLabel } from "@/domain/budget-math";
 import { monthLongTitle } from "@/domain/dates";
+import { daysBetween, startOfLocalDay } from "@/domain/local-day";
 import { formatAmount } from "@/domain/money";
 import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useLanguage, useTranslation } from "@/i18n/context";
@@ -51,6 +55,7 @@ const ROW_REORDER = LinearTransition.duration(420).easing(Easing.out(Easing.cubi
 const ROW_EXIT = FadeOut.duration(200);
 const FALLBACK_COLOR = "#767676";
 const UNCATEGORIZED_KEY = "uncategorized";
+const DEVIATION_WIDTH = 96;
 // Prefixed so a budget id and a category id can never collide in one pick.
 const OVERALL_KEY = "overall";
 const BUDGET_PREFIX = "budget:";
@@ -129,7 +134,15 @@ export function BalancesCategories({
     const live = monthOffset === 0;
     const limitedIds = budgets.map((budget) => budget.categoryId).filter((id): id is string => id !== null);
     // A closed month lists every category: a limit's figures belong to its own window, not to that month.
-    const spend = unlimitedSpend(contributions, month, new Set(live ? limitedIds : []));
+    const coveredIds = new Set(live ? limitedIds : []);
+    const spend = unlimitedSpend(contributions, month, coveredIds);
+    const since = earliestDate(contributions);
+    const paceNow = new Date(Math.min(nowMs, month.end.getTime()));
+    const pace = monthPace({ contributions, month, now: paceNow, since, type: BUDGET_TYPE.month });
+    const typicals = typicalByCategory(contributions, month, BUDGET_TYPE.month, since, coveredIds);
+    // One scale for every bar, so a row's fill and its tick read against the same axis.
+    const barScale = Math.max(1, ...spend.rows.map((row) => Math.max(row.spent, typicals.get(row.categoryId) ?? 0)));
+    const hasTypicals = spend.rows.some((row) => row.categoryId !== null && typicals.has(row.categoryId));
     const heroTimeLeft = main ? budgetTimeLeftLabel(main.window, main.type, new Date(nowMs), t) : null;
     const ranked = [...budgets].sort(compareBudgetSeverity);
     const cardWidth = gridWidth === null ? null : gridWidth / 2;
@@ -197,6 +210,15 @@ export function BalancesCategories({
             t,
         });
 
+    const paceOrSpentHero = pace ? (
+        <PaceHero currency={currency} live={live} month={month} now={paceNow} pace={pace} />
+    ) : (
+        <View className="pt-3">
+            <MonoLabel>{t("balances.spent")}</MonoLabel>
+            <HeroNumber amount={spend.total} code={currency} showCents={showCents} sign="" />
+        </View>
+    );
+
     const list = (
         <>
             <Stack.Toolbar placement="right">{addMenu}</Stack.Toolbar>
@@ -214,7 +236,7 @@ export function BalancesCategories({
                 <View className="pt-3">
                     <BudgetPeriodStepper
                         label={firstDayOfMonth === 1 ? monthLongTitle(month.start, language) : undefined}
-                        maxBack={periodsBackTo(thisMonth, BUDGET_TYPE.month, earliestDate(contributions))}
+                        maxBack={periodsBackTo(thisMonth, BUDGET_TYPE.month, since)}
                         offset={monthOffset}
                         onStep={setMonthOffset}
                         type={BUDGET_TYPE.month}
@@ -227,6 +249,7 @@ export function BalancesCategories({
                         budgets={budgets}
                         contributions={contributions}
                         currency={currency}
+                        hero={paceOrSpentHero}
                         heroTimeLeft={heroTimeLeft}
                         main={main}
                         menuItems={menuItems}
@@ -253,12 +276,8 @@ export function BalancesCategories({
                                 onPress={openOverall}
                             />
                         ) : (
-                            <View className="pt-3">
-                                <MonoLabel>{t("balances.spent")}</MonoLabel>
-                                <HeroNumber amount={spend.total} code={currency} showCents={showCents} sign="" />
-                            </View>
+                            paceOrSpentHero
                         )}
-
                         {live && budgets.length ? (
                             <View className="pt-6">
                                 <View className="flex-row flex-wrap items-baseline justify-between gap-x-3 pb-2">
@@ -340,7 +359,15 @@ export function BalancesCategories({
                     <View className="pt-7">
                         <View className="flex-row flex-wrap items-baseline justify-between gap-x-3 pb-2">
                             <MonoLabel>{live ? t("balances.noLimit") : t("budgets.list.categories")}</MonoLabel>
-                            <MonoLabel>{money(spend.rows.reduce((sum, row) => sum + row.spent, 0))}</MonoLabel>
+                            <View className="flex-row items-center gap-4">
+                                {hasTypicals ? (
+                                    <View className="flex-row items-center gap-1.5">
+                                        <View className="bg-foreground rounded-full" style={{ height: 8, width: 2 }} />
+                                        <MonoLabel>{t("balances.legend.normal")}</MonoLabel>
+                                    </View>
+                                ) : null}
+                                <MonoLabel>{money(spend.rows.reduce((sum, row) => sum + row.spent, 0))}</MonoLabel>
+                            </View>
                         </View>
                         <View className="border-border divide-border divide-y border-t">
                             {spend.rows.map((row) => {
@@ -359,6 +386,8 @@ export function BalancesCategories({
                                         }
                                         onPress={openCategory}
                                         row={row}
+                                        scale={barScale}
+                                        typical={typicals.get(row.categoryId) ?? null}
                                     />
                                 );
                             })}
@@ -415,6 +444,8 @@ function CategoriesDetail({ db, monthOffset, pick }: { db: Database; monthOffset
 }
 
 interface WideBudgetSectionsProps {
+    /** Shown above the sections when no overall limit takes the hero's place. */
+    hero: ReactNode;
     budgets: readonly CategoryBudgetView[];
     contributions: readonly ExpenseContribution[];
     currency: string;
@@ -437,6 +468,7 @@ function WideBudgetSections({
     contributions,
     currency,
     heroTimeLeft,
+    hero,
     main,
     menuItems,
     money,
@@ -469,6 +501,7 @@ function WideBudgetSections({
 
     return (
         <>
+            {main ? null : hero}
             {main ? (
                 <View className="pt-3">
                     <MonoLabel>{t("budgets.list.everything")}</MonoLabel>
@@ -534,6 +567,87 @@ function PlusGlyph({ color, size }: { color: string; size: number }) {
     return <HugeiconsIcon color={color} icon={AddIcon} size={size} strokeWidth={2} />;
 }
 
+const PACE_KEYS = {
+    closed: {
+        even: "balances.pace.closedEven",
+        over: "balances.pace.closedOver",
+        under: "balances.pace.closedUnder",
+    },
+    live: {
+        even: "balances.pace.liveEven",
+        over: "balances.pace.liveOver",
+        under: "balances.pace.liveUnder",
+    },
+} as const;
+
+type PaceDirection = "even" | "over" | "under";
+
+const PACE_DELTA_CLASS: Record<PaceDirection, string> = {
+    even: "",
+    over: "text-over-budget",
+    under: "text-income",
+};
+
+// Below a twentieth of a normal month, "about" is truer than a figure the reader has to compare.
+const PACE_SAME_SHARE = 0.05;
+
+/** Splits a translated template on its placeholders so each figure can be bold and the delta can carry a tone. */
+function pacedRuns(template: string, values: Readonly<Record<string, string>>, deltaClass: string): ReactNode[] {
+    return template.split(/(\{\w+\})/).map((part, index) => {
+        const value = part.startsWith("{") ? values[part.slice(1, -1)] : undefined;
+        if (value === undefined) {
+            return <Fragment key={index}>{part}</Fragment>;
+        }
+        return (
+            <Text className={cn("font-sans-semibold", part === "{delta}" && deltaClass)} key={index}>
+                {value}
+            </Text>
+        );
+    });
+}
+
+interface PaceHeroProps {
+    currency: string;
+    live: boolean;
+    month: BudgetWindow;
+    now: Date;
+    pace: MonthPace;
+}
+
+/** A month against the person's own: what they spent, where it ends at this pace, and how that compares. */
+function PaceHero({ currency, live, month, now, pace }: PaceHeroProps) {
+    const t = useTranslation();
+    const { language } = useLanguage();
+    const { showCents } = useDisplaySettings().state;
+    const monthName = monthLongTitle(month.start, language);
+    const money = (amount: number) => formatAmount(amount, currency, showCents, language);
+    const off = Math.abs(pace.delta) > pace.typical * PACE_SAME_SHARE;
+    let direction: PaceDirection = "even";
+    if (off) {
+        direction = pace.delta > 0 ? "over" : "under";
+    }
+    const values = {
+        delta: money(Math.abs(pace.delta)),
+        month: monthName,
+        projected: money(pace.projected),
+        spent: money(pace.spent),
+    };
+    const days = Math.max(1, daysBetween(month.start.getTime(), month.end.getTime()));
+    const day = Math.min(days, Math.max(1, daysBetween(month.start.getTime(), startOfLocalDay(now.getTime())) + 1));
+
+    return (
+        <View className="pt-3">
+            {/* The stepper above already names the month. */}
+            {live ? <MonoLabel>{t("balances.pace.eyebrow", { day, days })}</MonoLabel> : null}
+            <View className="pt-2">
+                <Text className="text-foreground text-[22px] leading-[28px]">
+                    {pacedRuns(t(PACE_KEYS[live ? "live" : "closed"][direction]), values, PACE_DELTA_CLASS[direction])}
+                </Text>
+            </View>
+        </View>
+    );
+}
+
 interface SpendRowProps {
     color: string;
     currency: string;
@@ -542,9 +656,12 @@ interface SpendRowProps {
     name: string;
     onPress: (categoryId: string) => void;
     row: UnlimitedCategory;
+    /** The widest of the visible rows, bar and tick alike. */
+    scale: number;
+    typical: number | null;
 }
 
-function SpendRow({ color, currency, emoji, icon, name, onPress, row }: SpendRowProps) {
+function SpendRow({ color, currency, emoji, icon, name, onPress, row, scale, typical }: SpendRowProps) {
     const t = useTranslation();
     const { language } = useLanguage();
     const { showCents } = useDisplaySettings().state;
@@ -552,16 +669,21 @@ function SpendRow({ color, currency, emoji, icon, name, onPress, row }: SpendRow
     const { categoryId } = row;
     const key = categoryId === null ? null : categoryKey(categoryId);
     const selected = selection !== null && key !== null && selection.selectedId === key;
-    const percent = Math.round(row.share * 100);
-    const share = t("balances.share", { percent: percent === 0 ? "<1" : String(percent) });
     const amount = formatAmount(row.spent, currency, showCents, language);
+    const typicalLabel = typical === null ? null : formatAmount(typical, currency, showCents, language);
+    const deviation = typical === null ? 0 : row.spent - typical;
+    const over = deviation > 0;
+    const percent = (value: number) => (scale > 0 ? Math.min(100, (value / scale) * 100) : 0);
 
     return (
         <Pressable
-            accessibilityLabel={name}
+            accessibilityLabel={
+                typicalLabel === null
+                    ? `${name}, ${amount}`
+                    : t("balances.row.typicalA11y", { amount, name, typical: typicalLabel })
+            }
             accessibilityRole={categoryId === null ? "text" : "button"}
             accessibilityState={{ selected }}
-            accessibilityValue={{ text: `${amount}, ${share}` }}
             className={cn("flex-row items-center gap-3 py-3 active:opacity-60", selected && SELECTED_ROW_CLASS)}
             disabled={categoryId === null}
             onPress={() => {
@@ -576,15 +698,43 @@ function SpendRow({ color, currency, emoji, icon, name, onPress, row }: SpendRow
             }}
         >
             <CategoryIconTile color={color} emoji={emoji} icon={icon} size={30} />
-            <View className="flex-1 gap-0.5">
-                <Text className="font-sans-semibold text-body text-foreground" numberOfLines={1}>
-                    {name}
-                </Text>
-                <Text className="text-muted text-subtitle tabular-nums">{share}</Text>
+            <View className="flex-1 gap-1">
+                <View className="flex-row items-baseline gap-2">
+                    <Text className="font-sans-semibold text-body text-foreground flex-1" numberOfLines={1}>
+                        {name}
+                    </Text>
+                    <Text className="font-sans-semibold text-body text-foreground tabular-nums" numberOfLines={1}>
+                        {amount}
+                    </Text>
+                </View>
+                <View className="flex-row items-center gap-2">
+                    <View className="h-2.5 flex-1 justify-center">
+                        <View className="bg-border h-1 w-full rounded-full">
+                            <View
+                                className={cn("h-1 rounded-full", over ? "bg-over-budget" : "bg-foreground")}
+                                style={{ width: `${percent(row.spent)}%` }}
+                            />
+                        </View>
+                        {typical === null ? null : (
+                            <View
+                                className="bg-foreground absolute rounded-full"
+                                style={{ height: 10, left: `${percent(typical)}%`, marginLeft: -1, top: 0, width: 2 }}
+                            />
+                        )}
+                    </View>
+                    {/* Fixed, so every row's bar is the same length whatever its deviation text. */}
+                    <View className="items-end" style={{ width: DEVIATION_WIDTH }}>
+                        {deviation === 0 ? null : (
+                            <Text
+                                className={cn("text-caption tabular-nums", over ? "text-over-budget" : "text-muted")}
+                                numberOfLines={1}
+                            >
+                                {`${over ? "+" : "-"}${formatAmount(Math.abs(deviation), currency, showCents, language)}`}
+                            </Text>
+                        )}
+                    </View>
+                </View>
             </View>
-            <Text className="font-sans-semibold text-body text-foreground tabular-nums" numberOfLines={1}>
-                {amount}
-            </Text>
         </Pressable>
     );
 }

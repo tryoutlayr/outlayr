@@ -59,10 +59,11 @@ import type { ThemeColors } from "@/theme/use-colors";
 
 import { useSortMenu } from "./add-menu";
 import { listCheckedWording } from "./checked-wording";
-import { DebtSections, LedgerTotals } from "./debt-sections";
+import { NetHeader } from "./components/net-header";
+import { DebtSections } from "./debt-sections";
 import { AccountDetail } from "./detail";
 import { GoalsSection } from "./goals-section";
-import { withoutInstallmentApps } from "./installment-rows";
+import { goingOutRows } from "./going-out-rows";
 import { useAccountList } from "./use-account-list";
 
 const SUBTITLE = font({
@@ -87,6 +88,8 @@ const CHEVRON = font({
 
 const TOGGLE_MARGIN = listSectionMargins({ edges: "top", length: 0 });
 const TOGGLE_ROW = [listRowInsets({ bottom: 0, leading: 0, top: 0, trailing: 0 }), listRowSeparator("hidden")];
+const NET_MARGIN = listSectionMargins({ edges: "top", length: 0 });
+const FULL_WIDTH = frame({ alignment: "leading", maxWidth: Number.POSITIVE_INFINITY });
 
 interface AccountsProps {
     addMenu: ReactNode;
@@ -101,6 +104,8 @@ export function Accounts({ addMenu, onAddGoal, onSelect, selectedId, toggle }: A
     const router = useRouter();
     const t = useTranslation();
     const colors = useColors();
+    const { language } = useLanguage();
+    const { showCents } = useDisplaySettings().state;
     const wide = useWideSplit();
     const {
         archivedCount,
@@ -118,15 +123,12 @@ export function Accounts({ addMenu, onAddGoal, onSelect, selectedId, toggle }: A
     } = useAccountList();
     const sortMenu = useSortMenu(rows.length);
     const rowGround = groupedRows(colors);
-    // The order the list draws: assets, then the debt cards, then people. Everything else leads elsewhere.
+    // The order the list draws: assets, then what people owe, then what is owed, then settled.
+    // Everything else leads elsewhere.
     const selectableIds = [
         ...assets.map((account) => account.id),
-        ...withoutInstallmentApps(
-            debts.youOwe.filter((row) => row.kind === "liability"),
-            debts.installments
-        ).map((row) => row.account.id),
-        ...debts.youOwe.filter((row) => row.kind === "person").map((row) => row.account.id),
         ...debts.owedToYou.map((row) => row.account.id),
+        ...goingOutRows(debts).map((row) => row.account.id),
         ...debts.settled.map((row) => row.account.id),
     ];
     const selected = wide ? selectedOrFirst(selectedId, selectableIds) : null;
@@ -154,9 +156,28 @@ export function Accounts({ addMenu, onAddGoal, onSelect, selectedId, toggle }: A
                                 <BalancesViewPicker {...toggle} />
                             </HStack>
                         </Section>
-                        <LedgerTotals currency={currency} debts={debts} />
+                        <Section modifiers={[listRowBackground(colors.groupedBackground), NET_MARGIN]}>
+                            <HStack modifiers={[...TOGGLE_ROW, FULL_WIDTH]}>
+                                <RNHostView matchContents={{ vertical: true }}>
+                                    <View>
+                                        <NetHeader currency={currency} db={db} debts={debts} tapToExpand />
+                                    </View>
+                                </RNHostView>
+                            </HStack>
+                        </Section>
                         {assets.length > 0 ? (
-                            <Section header={<Eyebrow colors={colors}>{census}</Eyebrow>} modifiers={[rowGround]}>
+                            <Section
+                                header={
+                                    <HStack modifiers={[FULL_WIDTH]}>
+                                        <Eyebrow colors={colors}>{census}</Eyebrow>
+                                        <Spacer />
+                                        <Eyebrow colors={colors}>
+                                            {formatSignedAmount(debts.inAccounts, currency, showCents, language)}
+                                        </Eyebrow>
+                                    </HStack>
+                                }
+                                modifiers={[rowGround]}
+                            >
                                 {assets.map((account) => (
                                     <AccountRow
                                         account={account}

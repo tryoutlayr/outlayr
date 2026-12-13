@@ -38,9 +38,10 @@ import { useMaterialColors } from "@/theme/use-material-colors";
 
 import { useSortMenu } from "./add-menu";
 import { listCheckedWording } from "./checked-wording";
-import { DebtSections, LedgerTotals } from "./debt-sections";
+import { NetHeader } from "./components/net-header";
+import { DebtSections } from "./debt-sections";
 import { AccountDetail } from "./detail";
-import { withoutInstallmentApps } from "./installment-rows";
+import { goingOutRows } from "./going-out-rows";
 import { useAccountList } from "./use-account-list";
 
 /** Where the row's text starts, which is where its menu drops down from. */
@@ -62,6 +63,8 @@ export function Accounts({ addMenu, onAddGoal, onSelect, selectedId, toggle }: A
     const router = useRouter();
     const t = useTranslation();
     const colors = useColors();
+    const { language } = useLanguage();
+    const { showCents } = useDisplaySettings().state;
     const insets = useSafeAreaInsets();
     const wide = useWideSplit();
     const {
@@ -79,15 +82,12 @@ export function Accounts({ addMenu, onAddGoal, onSelect, selectedId, toggle }: A
         rows,
     } = useAccountList();
     const sortMenu = useSortMenu(rows.length);
-    // The order the list draws: assets, then the debt cards, then people. Everything else leads elsewhere.
+    // The order the list draws: assets, then what people owe, then what is owed, then settled.
+    // Everything else leads elsewhere.
     const selectableIds = [
         ...assets.map((account) => account.id),
-        ...withoutInstallmentApps(
-            debts.youOwe.filter((row) => row.kind === "liability"),
-            debts.installments
-        ).map((row) => row.account.id),
-        ...debts.youOwe.filter((row) => row.kind === "person").map((row) => row.account.id),
         ...debts.owedToYou.map((row) => row.account.id),
+        ...goingOutRows(debts).map((row) => row.account.id),
         ...debts.settled.map((row) => row.account.id),
     ];
     const selected = wide ? selectedOrFirst(selectedId, selectableIds) : null;
@@ -112,10 +112,14 @@ export function Accounts({ addMenu, onAddGoal, onSelect, selectedId, toggle }: A
                 <EmptyState body={t("accounts.empty")} mark={<AccountsMark />} tier="takeover" />
             ) : (
                 <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
-                    <LedgerTotals currency={currency} debts={debts} />
+                    <NetHeader currency={currency} db={db} debts={debts} />
                     {assets.length > 0 ? (
-                        <View className="px-4 pt-4 pb-2">
+                        <View className="flex-row items-center px-4 pt-4 pb-2">
                             <Eyebrow colors={colors}>{census}</Eyebrow>
+                            <View className="flex-1" />
+                            <Eyebrow colors={colors}>
+                                {formatSignedAmount(debts.inAccounts, currency, showCents, language)}
+                            </Eyebrow>
                         </View>
                     ) : null}
                     {assets.map((account) => (

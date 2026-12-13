@@ -351,7 +351,19 @@ export const features = {
         link: "/balances",
         proves: "On a tablet, Balances lists the accounts beside the first account's detail.",
         says: ["accounts beside their detail", "balances on a tablet", "the accounts split"],
-        steps: [{ see: "In accounts" }, { see: "Balance history" }],
+        steps: [{ see: "If everything settled today" }, { see: "Balance history" }],
+    },
+    "balances-net": {
+        link: "/balances?view=accounts",
+        proves: "Accounts open on what is left if everything settled today, then what comes back and what goes out.",
+        says: ["my net worth", "what I have if everyone pays", "who owes me and what I owe"],
+        steps: [{ see: "If everything settled today" }, { see: "Going out" }],
+    },
+    "balances-pace": {
+        link: "/balances?view=categories",
+        proves: "Each limit-free category shows a bar against its usual month.",
+        says: ["am I spending more than usual", "where this month ends", "spending pace"],
+        steps: [{ see: "Normal" }],
     },
     "account-add-entry": {
         link: "/accounts",
@@ -456,7 +468,7 @@ export const features = {
     },
     "owed-apart-from-accounts": {
         link: "/debts/new?verb=lent",
-        proves: "Money lent stays out of the In accounts total and shows as its own Owed to you line on Balances.",
+        proves: "Money lent stays out of the accounts total and shows under Coming back to you on Balances.",
         says: ["how much I have in my accounts", "money owed to me in the totals", "what I can spend"],
         steps: [
             { fill: ['text="Name"', "Ana"] },
@@ -465,8 +477,8 @@ export const features = {
             { press: 'label="Done"' },
             { press: 'label="Save"' },
             { press: 'label="Balances"' },
-            { see: "In accounts" },
-            { see: "Owed to you" },
+            { see: "If everything settled today" },
+            { see: "Coming back to you" },
         ],
     },
     "new-owe": {

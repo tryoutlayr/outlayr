@@ -1,15 +1,4 @@
-import {
-    Button,
-    Divider,
-    HStack,
-    Image,
-    Menu,
-    RNHostView,
-    Section,
-    Spacer,
-    Text as SwiftText,
-    VStack,
-} from "@expo/ui/swift-ui";
+import { Button, HStack, Image, Menu, RNHostView, Section, Spacer, Text as SwiftText, VStack } from "@expo/ui/swift-ui";
 import {
     accessibilityAddTraits,
     accessibilityElement,
@@ -22,10 +11,8 @@ import {
     frame,
     lineLimit,
     listRowBackground,
-    minimumScaleFactor,
     monospacedDigit,
     onTapGesture,
-    overlay,
 } from "@expo/ui/swift-ui/modifiers";
 import { useRouter } from "expo-router";
 import { use, useState } from "react";
@@ -41,19 +28,20 @@ import type { DebtsScreenOverview, useDebtsOverview } from "@/data/debts";
 import type { PayoffLine } from "@/data/payoff-plans";
 import { useNow } from "@/data/use-now";
 import { formatSignedAmount } from "@/domain/account-display";
+import { formatAmount } from "@/domain/money";
 import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { hitArea, outline } from "@/lib/swift-ui-geometry";
 import { useListSelection } from "@/navigation/list-detail";
-import { debtSubtitle, dueStripWording, payoffRowWording } from "@/screens/debts/debts-wording";
+import { debtSubtitle, payoffRowWording } from "@/screens/debts/debts-wording";
 import { PayoffBar } from "@/screens/debts/payoff-line";
 import { useNewDebtItems } from "@/screens/debts/use-new-debt-items";
 import { TILE_WASH_OPACITY, withAlpha } from "@/theme/shade";
 import { useColors } from "@/theme/use-colors";
 import type { ThemeColors } from "@/theme/use-colors";
 
+import { comingBackTotal, goingOutRows, goingOutTotal } from "./going-out-rows";
 import { InstallmentSection } from "./installment-list";
-import { withoutInstallmentApps } from "./installment-rows";
 import { PushedDebts } from "./pushed-debts";
 
 type DebtListRow = DebtsScreenOverview["youOwe"][number];
@@ -63,8 +51,6 @@ interface SectionsProps {
     debts: ReturnType<typeof useDebtsOverview>;
 }
 
-const TOTAL_LABEL = font({ design: "rounded", textStyle: "subheadline" });
-const TOTAL = font({ design: "rounded", textStyle: "title2", weight: "semibold" });
 const SUBTITLE = font({ design: "rounded", textStyle: "subheadline" });
 const AMOUNT = font({ design: "rounded", textStyle: "subheadline", weight: "medium" });
 const APPROX = font({ design: "rounded", textStyle: "caption", weight: "semibold" });
@@ -72,97 +58,6 @@ const CHEVRON = font({ design: "rounded", textStyle: "footnote", weight: "semibo
 const PLAN_DATE = font({ design: "rounded", textStyle: "footnote" });
 const ADD_GLYPH = font({ design: "rounded", textStyle: "body", weight: "semibold" });
 const TILE_RADIUS = 10;
-const TOTAL_MIN_SCALE = 0.6;
-
-export function LedgerTotals({ currency, debts }: SectionsProps) {
-    const t = useTranslation();
-    const colors = useColors();
-    const { language } = useLanguage();
-    const { showCents } = useDisplaySettings().state;
-    const stacked = useAccessibilityTextSize();
-    const format = (amount: number) => formatSignedAmount(amount, currency, showCents, language);
-    const total = (label: string, amount: number) => (
-        <VStack
-            alignment="leading"
-            modifiers={[accessibilityElement("combine"), accessibilityLabel(label), accessibilityValue(format(amount))]}
-            spacing={2}
-        >
-            <SwiftText modifiers={[TOTAL_LABEL, foregroundStyle(colors.muted)]}>{label}</SwiftText>
-            <SwiftText
-                modifiers={[
-                    TOTAL,
-                    monospacedDigit(),
-                    lineLimit(1),
-                    minimumScaleFactor(TOTAL_MIN_SCALE),
-                    foregroundStyle(LABEL),
-                ]}
-            >
-                {format(amount)}
-            </SwiftText>
-        </VStack>
-    );
-    const line = (label: string, amount: number) =>
-        stacked ? (
-            <VStack
-                alignment="leading"
-                modifiers={[
-                    accessibilityElement("combine"),
-                    accessibilityLabel(label),
-                    accessibilityValue(format(amount)),
-                ]}
-                spacing={2}
-            >
-                <SwiftText modifiers={[SUBTITLE, foregroundStyle(colors.muted)]}>{label}</SwiftText>
-                <SwiftText modifiers={[AMOUNT, monospacedDigit(), lineLimit(1), fixedSize(), foregroundStyle(LABEL)]}>
-                    {format(amount)}
-                </SwiftText>
-            </VStack>
-        ) : (
-            <HStack
-                modifiers={[
-                    accessibilityElement("combine"),
-                    accessibilityLabel(label),
-                    accessibilityValue(format(amount)),
-                ]}
-                spacing={4}
-            >
-                <SwiftText modifiers={[SUBTITLE, foregroundStyle(colors.muted)]}>{label}</SwiftText>
-                <Spacer />
-                <SwiftText modifiers={[AMOUNT, monospacedDigit(), lineLimit(1), fixedSize(), foregroundStyle(LABEL)]}>
-                    {format(amount)}
-                </SwiftText>
-            </HStack>
-        );
-
-    return (
-        <Section modifiers={[groupedRows(colors)]}>
-            <VStack
-                alignment="leading"
-                modifiers={[frame({ alignment: "leading", maxWidth: Number.POSITIVE_INFINITY })]}
-                spacing={8}
-            >
-                {total(t("accounts.totals.inAccounts"), debts.inAccounts)}
-                <Divider modifiers={[overlay({ color: withAlpha(colors.foreground, 0.08) })]} />
-                <VStack alignment="leading" spacing={2}>
-                    {debts.owedToYouTotal > 0 ? line(t("accounts.totals.owedToYou"), debts.owedToYouTotal) : null}
-                    {line(t("accounts.totals.owe"), debts.youOweTotal)}
-                </VStack>
-            </VStack>
-            {debts.exact && debts.assetsExact ? null : (
-                <SwiftText modifiers={[APPROX, foregroundStyle(colors.subtle)]}>{`${currency}?`}</SwiftText>
-            )}
-            {debts.due === null ? null : (
-                <DueRow
-                    colors={colors}
-                    currency={currency}
-                    due={debts.due}
-                    format={format}
-                    wording={dueStripWording(debts.due, debts, { language, t })}
-                />
-            )}
-        </Section>
-    );
-}
 
 /** Every row opens its account, which for a person is the person detail. */
 export function DebtSections({ currency, debts }: SectionsProps) {
@@ -181,7 +76,8 @@ export function DebtSections({ currency, debts }: SectionsProps) {
 
     const wording = { currency, language, showCents, t };
     const tones = { due: colors.tint, income: colors.income, muted: colors.muted, overdue: colors.expense };
-    const row = (item: DebtListRow) => {
+    const goingOut = goingOutRows(debts);
+    const row = (item: DebtListRow, sign?: "+" | "−") => {
         const subtitle = debtSubtitle(item, debts, wording);
         const line = debts.payoff.get(item.id);
         const plan = payoffRowWording(item, line, currency, hidden, nowMs, wording);
@@ -195,33 +91,49 @@ export function DebtSections({ currency, debts }: SectionsProps) {
                 onOpen={open}
                 plan={line && plan && "date" in plan ? { ...plan, line } : null}
                 row={item}
+                sign={sign}
+                signColor={sign === "+" ? colors.income : LABEL}
                 subtitle={paidOff ?? subtitle.text}
                 subtitleColor={paidOff === null ? tones[subtitle.tone] : colors.income}
             />
         );
     };
-    const cards = withoutInstallmentApps(
-        debts.youOwe.filter((item) => item.kind === "liability"),
-        debts.installments
+    const header = (title: string, total: string) => (
+        <HStack modifiers={[frame({ alignment: "leading", maxWidth: Number.POSITIVE_INFINITY })]} spacing={8}>
+            <Eyebrow colors={colors}>{title}</Eyebrow>
+            <Spacer />
+            <Eyebrow colors={colors}>{total}</Eyebrow>
+        </HStack>
     );
-    const people = [...debts.youOwe.filter((item) => item.kind === "person"), ...debts.owedToYou];
 
+    // Always shown for Add a debt, so an empty or credit-only list keeps a blank total, not "−$0.00".
+    const owing = goingOutTotal(goingOut);
     return (
         <>
+            {debts.owedToYou.length > 0 ? (
+                <Section
+                    header={header(
+                        t("accounts.section.comingBack"),
+                        `+${formatAmount(comingBackTotal(debts.owedToYou), currency, showCents, language)}`
+                    )}
+                    modifiers={[rowGround]}
+                >
+                    {debts.owedToYou.map((item) => row(item, "+"))}
+                </Section>
+            ) : null}
             <PushedDebts currency={currency} />
-            <Section header={<Eyebrow colors={colors}>{t("debts.title")}</Eyebrow>} modifiers={[rowGround]}>
-                {cards.map(row)}
+            <Section
+                header={header(
+                    t("accounts.section.goingOut"),
+                    owing > 0 ? `−${formatAmount(owing, currency, showCents, language)}` : ""
+                )}
+                modifiers={[rowGround]}
+            >
+                {/* An overpaid card sits here with a negative amount: its credit reads as money coming back. */}
+                {goingOut.map((item) => row(item, item.amount < 0 ? "+" : "−"))}
                 <AddDebtRow colors={colors} />
             </Section>
             <InstallmentSection debts={debts} />
-            {people.length > 0 ? (
-                <Section
-                    header={<Eyebrow colors={colors}>{t("accounts.section.people")}</Eyebrow>}
-                    modifiers={[rowGround]}
-                >
-                    {people.map(row)}
-                </Section>
-            ) : null}
             {debts.settled.length > 0 ? (
                 <Section modifiers={[rowGround]}>
                     <HStack
@@ -243,7 +155,7 @@ export function DebtSections({ currency, debts }: SectionsProps) {
                             systemName={settledOpen ? "chevron.down" : "chevron.right"}
                         />
                     </HStack>
-                    {settledOpen ? debts.settled.map(row) : null}
+                    {settledOpen ? debts.settled.map((item) => row(item)) : null}
                 </Section>
             ) : null}
         </>
@@ -289,41 +201,6 @@ function AddDebtRow({ colors }: { colors: ThemeColors }) {
     );
 }
 
-interface DueRowProps {
-    colors: ThemeColors;
-    currency: string;
-    due: NonNullable<DebtsScreenOverview["due"]>;
-    format: (amount: number) => string;
-    wording: ReturnType<typeof dueStripWording>;
-}
-
-function DueRow({ colors, currency, due, format, wording: { overdue, summary, title } }: DueRowProps) {
-    return (
-        <HStack
-            modifiers={[
-                accessibilityElement("combine"),
-                accessibilityLabel(`${title}, ${summary}`),
-                accessibilityValue(format(due.total)),
-            ]}
-            spacing={12}
-        >
-            <VStack alignment="leading" spacing={2}>
-                <SwiftText modifiers={[TOTAL_LABEL, foregroundStyle(colors.muted)]}>{title}</SwiftText>
-                <SwiftText modifiers={[SUBTITLE, lineLimit(2), foregroundStyle(overdue ? colors.expense : LABEL)]}>
-                    {summary}
-                </SwiftText>
-            </VStack>
-            <Spacer />
-            {due.exact ? null : (
-                <SwiftText modifiers={[APPROX, foregroundStyle(colors.subtle)]}>{`${currency}?`}</SwiftText>
-            )}
-            <SwiftText modifiers={[AMOUNT, monospacedDigit(), lineLimit(1), foregroundStyle(LABEL)]}>
-                {format(due.total)}
-            </SwiftText>
-        </HStack>
-    );
-}
-
 interface DebtRowProps {
     colors: ThemeColors;
     currency: string;
@@ -331,22 +208,41 @@ interface DebtRowProps {
     onOpen: (id: string) => void;
     plan: { a11y: string; date: string; line: PayoffLine; overdue: boolean } | null;
     row: DebtListRow;
+    sign?: "+" | "−";
+    signColor?: string | typeof LABEL;
     subtitle: string | null;
     subtitleColor: string;
 }
 
-function DebtRow({ colors, currency, format, onOpen, plan, row, subtitle, subtitleColor }: DebtRowProps) {
+function DebtRow({
+    colors,
+    currency,
+    format,
+    onOpen,
+    plan,
+    row,
+    sign,
+    signColor,
+    subtitle,
+    subtitleColor,
+}: DebtRowProps) {
     const { account } = row;
     const selection = useListSelection();
     const selected = selection !== null && selection.selectedId === account.id;
     const stacked = useAccessibilityTextSize();
     const label = [account.name, plan?.a11y, subtitle].filter(Boolean).join(", ");
+    const amountColor = sign === "+" ? (signColor ?? LABEL) : LABEL;
     const amount = (
         <>
             {row.exact ? null : (
                 <SwiftText modifiers={[APPROX, foregroundStyle(colors.subtle)]}>{`${currency}?`}</SwiftText>
             )}
-            <SwiftText modifiers={[AMOUNT, monospacedDigit(), lineLimit(1), fixedSize(), foregroundStyle(LABEL)]}>
+            {sign === undefined ? null : (
+                <SwiftText modifiers={[AMOUNT, monospacedDigit(), foregroundStyle(signColor ?? LABEL)]}>
+                    {sign}
+                </SwiftText>
+            )}
+            <SwiftText modifiers={[AMOUNT, monospacedDigit(), lineLimit(1), fixedSize(), foregroundStyle(amountColor)]}>
                 {format(Math.abs(row.amount))}
             </SwiftText>
         </>
@@ -361,7 +257,7 @@ function DebtRow({ colors, currency, format, onOpen, plan, row, subtitle, subtit
                 accessibilityElement("combine"),
                 accessibilityAddTraits(selected ? ["isButton", "isSelected"] : ["isButton"]),
                 accessibilityLabel(label),
-                accessibilityValue(format(Math.abs(row.amount))),
+                accessibilityValue(`${sign ?? ""}${format(Math.abs(row.amount))}`),
             ]}
             spacing={12}
         >
