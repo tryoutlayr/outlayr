@@ -111,7 +111,6 @@ function getFrameAspect(device: Device, orientation: Orientation) {
 // below a two-line headline.
 const BEZEL_FIT: Partial<Record<Device, { height: number; clamp: number; small: number; smallHeight?: number }>> = {
   iphone: { height: 0.72, clamp: 0.84, small: 0.66 },
-  "iphone-treatment": { height: 0.72, clamp: 0.84, small: 0.66 },
   ipad: { height: 0.72, clamp: 0.75, small: 0.6 },
   "ipad-landscape": { height: 0.58, clamp: 0.86, small: 0.7, smallHeight: 0.46 },
   tvos: { height: 0.72, clamp: 0.58, small: 0.56 },
