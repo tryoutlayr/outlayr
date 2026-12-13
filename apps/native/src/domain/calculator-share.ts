@@ -1,3 +1,5 @@
+import { pagoMovilDetails } from "./pago-movil";
+
 export const PAGO_MOVIL = "Pago Móvil";
 
 interface ShareAmount {
@@ -47,11 +49,47 @@ export function amountOnlyShareText(amountLine: string, conversionLine: string):
     return [amountLine.trim(), conversionLine.trim()].filter((line) => line !== "").join("\n");
 }
 
-export function paymentRequestShareText({ amountLine, conversionLine, heading, profile }: PaymentShareInput): string {
+export function paymentFields(profile: ShareablePaymentDetails) {
+    if (profile.method !== PAGO_MOVIL) {
+        return profile.fields;
+    }
+    const [bank, document, phone, ...extras] = profile.fields;
+    if (!bank || !document || !phone) {
+        return null;
+    }
+    const details = pagoMovilDetails(bank.value, document.value, phone.value);
+    return details
+        ? [
+              { ...bank, value: details.bank },
+              { ...document, value: details.document },
+              { ...phone, value: details.phone },
+              ...extras,
+          ]
+        : null;
+}
+
+export function paymentRequestShareText({
+    amountLine,
+    conversionLine,
+    heading,
+    profile,
+}: PaymentShareInput): string | null {
+    const payment = paymentFields(profile);
+    if (payment === null) {
+        return null;
+    }
+    if (profile.method === PAGO_MOVIL) {
+        // Keep the exchange rate and second amount out of the bank's paste reader.
+        return [
+            ...payment.slice(0, 3).map((field) => field.value),
+            amountLine.trim(),
+            ...fieldLines(payment.slice(3)),
+        ].join("\n");
+    }
     const lines = [heading.trim(), amountLine.trim(), conversionLine.trim()].filter((line) => line !== "");
     // The profile's own name is a label for this device only, so it never reaches the recipient.
     const method = profile.method.trim();
-    const fields = fieldLines(profile.fields);
+    const fields = fieldLines(payment);
     if (method !== "" || fields.length > 0) {
         lines.push("");
     }

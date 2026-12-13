@@ -16,7 +16,13 @@ import { useSheetBottomPadding } from "@/components/use-sheet-insets";
 import type { CalculatorProfile } from "@/data/calculator-profiles";
 import type { CalculatorRateQuote } from "@/domain/calculator";
 import { calculatorCardLayout } from "@/domain/calculator-card";
-import { amountOnlyShareText, paymentRequestShareText, shareAmounts } from "@/domain/calculator-share";
+import {
+    amountOnlyShareText,
+    PAGO_MOVIL,
+    paymentFields,
+    paymentRequestShareText,
+    shareAmounts,
+} from "@/domain/calculator-share";
 import type { SharePair } from "@/domain/calculator-share";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import type { TranslateFn } from "@/i18n/context";
@@ -133,16 +139,23 @@ function ActionsSheetBody({
     }
 
     const copy = () => {
+        if (text === null) {
+            return;
+        }
         Clipboard.setString(text);
         setCopied(true);
         timers.after(2000, () => setCopied(false));
     };
 
     const share = async () => {
+        if (text === null) {
+            return;
+        }
+        const shareAsText = mode === "text" || selected?.method === PAGO_MOVIL;
         setBusy(true);
         setError(null);
         try {
-            if (mode === "text") {
+            if (shareAsText) {
                 expectHandoff();
                 await Share.share({ message: text });
             } else {
@@ -245,7 +258,15 @@ function ActionsSheetBody({
                             setStep("editor");
                         }}
                         onNoticeSeen={onNoticeSeen}
-                        onSelect={setSelectedId}
+                        onSelect={(id) => {
+                            const profile = profiles.find((item) => item.id === id);
+                            if (profile && paymentFields(profile) === null) {
+                                setEditing(profile);
+                                setStep("editor");
+                                return;
+                            }
+                            setSelectedId(id);
+                        }}
                         profiles={profiles}
                         selectedId={selectedId}
                     />
@@ -352,7 +373,7 @@ function ProfileDetails({ profile }: { profile: CalculatorProfile }) {
     return (
         <View className="gap-2 pt-1">
             <Text className="text-foreground font-sans-semibold text-callout">{profile.method}</Text>
-            {profile.fields.map((field, index) => (
+            {paymentFields(profile)?.map((field, index) => (
                 <View className="flex-row items-baseline justify-between gap-4" key={`detail-${index}`}>
                     <Text className="text-muted text-caption max-w-[42%]">{field.label}</Text>
                     <Text className="text-foreground text-callout flex-1 text-right" selectable>
@@ -397,7 +418,7 @@ function ShareStep({
     const colors = useColors();
     return (
         <View className="gap-4">
-            <ModeToggle mode={mode} onMode={onMode} />
+            {profile?.method === PAGO_MOVIL ? null : <ModeToggle mode={mode} onMode={onMode} />}
             <View className="bg-surface gap-2 rounded-2xl p-4">
                 <AmountPreview amountLine={amountLine} conversionLine={conversionLine} rateLine={rateLine} />
                 {profile === null ? null : <ProfileDetails profile={profile} />}
@@ -578,7 +599,7 @@ function PreviewStep({
     const colors = useColors();
     return (
         <View className="gap-4">
-            <ModeToggle mode={mode} onMode={onMode} />
+            {profile?.method === PAGO_MOVIL ? null : <ModeToggle mode={mode} onMode={onMode} />}
             <View className="bg-surface gap-3 rounded-2xl p-4">
                 <Text className="text-muted text-caption font-sans-medium">{t("calculator.request.amount")}</Text>
                 <AmountPreview amountLine={amountLine} conversionLine={conversionLine} rateLine={rateLine} />

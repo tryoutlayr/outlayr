@@ -11,42 +11,11 @@ import { Text, ROUNDED } from "@/components/text";
 import type { CalculatorProfile } from "@/data/calculator-profiles";
 import { PAGO_MOVIL } from "@/domain/calculator-share";
 import { newId } from "@/domain/ids";
+import { matchingBanks, pagoMovilBank, pagoMovilDetails } from "@/domain/pago-movil";
 import { useTranslation } from "@/i18n/context";
 import { useColors } from "@/theme/use-colors";
 
 const DOCUMENT_TYPES = ["V", "E", "J", "G", "P"] as const;
-
-const BANKS = [
-    ["0102", "Banco de Venezuela", "BDV"],
-    ["0104", "Banco Venezolano de Crédito", "BVC"],
-    ["0105", "Banco Mercantil"],
-    ["0108", "BBVA Provincial"],
-    ["0114", "Bancaribe"],
-    ["0115", "Banco Exterior"],
-    ["0128", "Banco Caroní"],
-    ["0134", "Banesco"],
-    ["0137", "Sofitasa"],
-    ["0138", "Banco Plaza"],
-    ["0146", "Bangente"],
-    ["0151", "Banco Fondo Común", "BFC"],
-    ["0156", "100% Banco"],
-    ["0157", "DelSur"],
-    ["0163", "Banco del Tesoro"],
-    ["0168", "Bancrecer"],
-    ["0169", "R4", "Mi Banco"],
-    ["0171", "Banco Activo"],
-    ["0172", "Bancamiga"],
-    ["0173", "Banco Internacional de Desarrollo"],
-    ["0174", "Banplus"],
-    ["0175", "Banco Digital de los Trabajadores", "BDT Bicentenario"],
-    ["0177", "Banfanb"],
-    ["0178", "N58"],
-    ["0191", "Banco Nacional de Crédito", "BNC"],
-] as const;
-
-function searchText(value: string) {
-    return value.trim().toLowerCase().normalize("NFD").replaceAll(/\p{M}/gu, "");
-}
 
 interface ProfileEditorProps {
     onCancel: () => void;
@@ -108,9 +77,7 @@ export function ProfileEditor({ onCancel, onDelete, onSave, profile, saving, sav
     const [error, setError] = useState<string | null>(null);
 
     const [choosingBank, setChoosingBank] = useState(false);
-    const query = searchText(bank);
-    const bankMatches =
-        choosingBank && query ? BANKS.filter((item) => searchText(item.join(" ")).includes(query)).slice(0, 4) : [];
+    const bankMatches = choosingBank ? matchingBanks(bank) : [];
 
     const cleanExtras = extras
         .map((field) => ({ label: field.label.trim(), value: field.value.trim() }))
@@ -122,26 +89,32 @@ export function ProfileEditor({ onCancel, onDelete, onSave, profile, saving, sav
             setError(t("calculator.profile.requiredName"));
             return;
         }
-        const missingMobile = !bank.trim() || !documentNumber.trim() || !phone.trim();
+        const details = pagoMovilDetails(bank, `${documentType}-${documentNumber.trim()}`, phone);
         const missingOther =
             otherMethod.trim() === PAGO_MOVIL || !fields.some((field) => field.label.trim() && field.value.trim());
         const incomplete = (method === "pagoMovil" ? extras : fields).some(
             (field) => field.value.trim() && !field.label.trim()
         );
-        if (incomplete || (method === "pagoMovil" ? missingMobile : missingOther)) {
-            setError(t("calculator.profile.requiredDetails"));
+        if (incomplete || (method === "pagoMovil" ? !details : missingOther)) {
+            setError(
+                t(
+                    method === "pagoMovil" && !pagoMovilBank(bank)
+                        ? "calculator.profile.bankHint"
+                        : "calculator.profile.requiredDetails"
+                )
+            );
             return;
         }
         const saved: CalculatorProfile =
-            method === "pagoMovil"
+            method === "pagoMovil" && details
                 ? {
                       fields: [
-                          { label: t("calculator.profile.bank"), value: bank.trim() },
+                          { label: t("calculator.profile.bank"), value: details.bank },
                           {
                               label: t("calculator.profile.document"),
-                              value: `${documentType}-${documentNumber.trim()}`,
+                              value: details.document,
                           },
-                          { label: t("calculator.profile.phone"), value: phone.trim() },
+                          { label: t("calculator.profile.phone"), value: details.phone },
                           ...cleanExtras,
                       ],
                       id: profile?.id ?? newId(),
@@ -224,7 +197,7 @@ export function ProfileEditor({ onCancel, onDelete, onSave, profile, saving, sav
                                     ].join(" ")}
                                     key={code}
                                     onPress={() => {
-                                        setBank(held);
+                                        setBank(`${code} ${held}`);
                                         setChoosingBank(false);
                                     }}
                                 >

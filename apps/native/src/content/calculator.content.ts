@@ -226,11 +226,11 @@ const calculator = {
             pt: "Banco",
         }),
         "calculator.profile.bankHint": t({
-            en: "Type the bank if it is not listed.",
-            de: "Gib die Bank ein, wenn sie nicht aufgeführt ist.",
-            es: "Escribe el banco si no aparece en la lista.",
-            fr: "Saisissez la banque si elle n'est pas dans la liste.",
-            pt: "Digite o banco se ele não estiver na lista.",
+            en: "Choose a bank or enter its four-digit code.",
+            de: "Wähle eine Bank oder gib ihren vierstelligen Code ein.",
+            es: "Elige un banco o escribe su código de cuatro dígitos.",
+            fr: "Choisissez une banque ou saisissez son code à quatre chiffres.",
+            pt: "Escolha um banco ou digite o código de quatro dígitos.",
         }),
         "calculator.profile.bankPlaceholder": t({
             en: "Type or choose a bank",

@@ -40,21 +40,46 @@ describe("calculator sharing", () => {
         expect(text).not.toContain(PROFILE.name);
     });
 
-    it("includes the payment fields but never the private profile name", () => {
+    it("makes a saved name-only bank pasteable with a single amount and no private profile label", () => {
         const text = paymentRequestShareText({ ...LINES, profile: PROFILE });
-        expect(text).toContain("Bs. 30.000,00");
-        expect(text).toContain("Pago Móvil");
-        expect(text).toContain("Banco: Banesco");
-        expect(text).toContain("Documento: V-00.000.000");
-        expect(text).toContain("Teléfono: 0412 000 0000");
-        expect(text).not.toContain("Personal");
+        expect(text).toBe("0134 Banesco\nV-00000000\n04120000000\nBs. 30.000,00");
     });
 
-    it("drops blank fields rather than emitting dangling labels", () => {
+    it("retains the chosen code, document type and phone without duplicating the bank prefix", () => {
         const text = paymentRequestShareText({
             ...LINES,
             profile: {
                 ...PROFILE,
+                fields: [
+                    { label: "Bank", value: "0102 Banco de Venezuela" },
+                    { label: "ID", value: "J-12345678-9" },
+                    { label: "Phone", value: "+58 (414) 123-4567" },
+                    { label: "Concepto", value: "Compra" },
+                ],
+            },
+        });
+        expect(text).toBe("0102 Banco de Venezuela\nJ-12345678-9\n04141234567\nBs. 30.000,00\nConcepto: Compra");
+    });
+
+    it("requires a code for an unlisted bank and never guesses one from a partial match", () => {
+        const share = (bank: string) =>
+            paymentRequestShareText({
+                ...LINES,
+                profile: { ...PROFILE, fields: [{ label: "Banco", value: bank }, ...PROFILE.fields.slice(1)] },
+            });
+        expect(share("Ban")).toBeNull();
+        expect(share("0134 Banco de Venezuela")).toBeNull();
+        expect(share("0999 Banesco")).toBeNull();
+        expect(share("0999")).toMatch(/^0999\n/u);
+        expect(share("BNC")).toMatch(/^0191 Banco Nacional de Crédito\n/u);
+    });
+
+    it("preserves the conversion and omits blank fields for other payment methods", () => {
+        const text = paymentRequestShareText({
+            ...LINES,
+            profile: {
+                ...PROFILE,
+                method: "Transferencia",
                 fields: [
                     { label: "Banco", value: "Banesco" },
                     { label: "Alias", value: " " },
@@ -62,6 +87,7 @@ describe("calculator sharing", () => {
                 ],
             },
         });
+        expect(text).toContain(LINES.conversionLine);
         expect(text).toContain("Banco: Banesco");
         expect(text).not.toContain("Alias");
         expect(text).not.toContain("orphan");
