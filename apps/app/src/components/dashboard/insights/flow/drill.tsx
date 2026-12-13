@@ -16,6 +16,7 @@ import { MerchantTile } from "@/components/ledger/tiles";
 import { NEUTRAL_COLOR } from "@/lib/dashboard-series-ledger";
 import { periodKindOf } from "@/lib/dashboard-series-period";
 import { viewTransition } from "@/lib/motion";
+import { useShowMore } from "@/lib/show-more";
 
 import { PeriodStepper } from "../bar";
 import { OTHER_COLOR } from "../flow";
@@ -142,7 +143,7 @@ function Entries({ categoryId, drill }: { categoryId: string; drill: DrillModel 
     const fmt = useInsightsFormat(ledger);
     const last = ledger.today < span.to ? ledger.today : span.to;
     const count = drill.entries.length;
-    const [shown, setShown] = useState(PAGE);
+    const { more, rowProps, shown } = useShowMore(PAGE);
     return (
         <Card
             action={
@@ -170,7 +171,7 @@ function Entries({ categoryId, drill }: { categoryId: string; drill: DrillModel 
             }
             footer={
                 shown < count ? (
-                    <Button onClick={() => setShown(shown + PAGE)} size="sm" variant="outline">
+                    <Button onClick={more} size="sm" variant="outline">
                         {copy.showMore}
                     </Button>
                 ) : null
@@ -187,8 +188,8 @@ function Entries({ categoryId, drill }: { categoryId: string; drill: DrillModel 
                     </Table.Row>
                 </Table.Header>
                 <Table.Body>
-                    {drill.entries.slice(0, shown).map((entry) => (
-                        <Table.Row key={entry.id}>
+                    {drill.entries.slice(0, shown).map((entry, index) => (
+                        <Table.Row key={entry.id} {...rowProps(index)}>
                             <Table.Cell>
                                 <span className="flex items-center gap-2.5 font-medium">
                                     <MerchantTile name={entry.merchant} size="lg" />

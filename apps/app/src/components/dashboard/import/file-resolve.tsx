@@ -17,6 +17,7 @@ import { useIntlayer } from "react-intlayer";
 
 import { Glyph } from "@/components/dashboard/accounts/glyph";
 import type { AccountChoice } from "@/lib/import-plan";
+import { useShowMore } from "@/lib/show-more";
 
 import type { AiRefusal } from "./ai";
 import type { Draft, DraftStore } from "./draft";
@@ -212,7 +213,7 @@ export function ResolveStep({
     const copy = useIntlayer("dashboard-import");
     const { columns, resolve } = copy;
     const [filter, setFilter] = useState<Filter>("all");
-    const [shown, setShown] = useState(PAGE);
+    const { more, reset, rowProps, shown } = useShowMore(PAGE);
     const count = (which: Exclude<Filter, "all">) => model.groups.filter((group) => filterOf(group) === which).length;
     const picks = count("pick");
     const fromAi = count("ai");
@@ -273,7 +274,7 @@ export function ResolveStep({
                             className="min-w-0"
                             onValueChange={(value) => {
                                 setFilter(tabs.find((tab) => tab.value === value)?.value ?? "all");
-                                setShown(PAGE);
+                                reset();
                             }}
                             value={filter}
                             variant="underline"
@@ -337,8 +338,8 @@ export function ResolveStep({
                                 </Table.Row>
                             </Table.Header>
                             <Table.Body>
-                                {visible.slice(0, shown).map((group) => (
-                                    <Table.Row key={group.key}>
+                                {visible.slice(0, shown).map((group, index) => (
+                                    <Table.Row key={group.key} {...rowProps(index)}>
                                         <Table.Cell className={`${ROW} dash-figure text-app-label! max-w-0 truncate`}>
                                             {group.label}
                                         </Table.Cell>
@@ -377,7 +378,7 @@ export function ResolveStep({
                         </span>
                         <span className="flex gap-2">
                             {shown < visible.length ? (
-                                <Button onClick={() => setShown(shown + PAGE)} size="sm" variant="outline">
+                                <Button onClick={more} size="sm" variant="outline">
                                     {resolve.showMore}
                                 </Button>
                             ) : null}

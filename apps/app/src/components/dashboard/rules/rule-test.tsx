@@ -1,6 +1,5 @@
 import { Button } from "panelui-web/button";
 import { Table } from "panelui-web/table";
-import { useState } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
@@ -8,6 +7,7 @@ import { MerchantTile } from "@/components/ledger/tiles";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { photoSrc } from "@/lib/photo-src";
 import type { Rule, Run } from "@/lib/rules";
+import { useShowMore } from "@/lib/show-more";
 
 import { Empty } from "../home/empty";
 import type { RulesData } from "./data";
@@ -40,7 +40,7 @@ export function RuleTest({ data, onBack, rule, run }: { data: RulesData; onBack:
     const { ledger } = useDashboard();
     const { money } = useDisplayFormat();
     const shortDay = useShortDay();
-    const [shown, setShown] = useState(PAGE);
+    const { more, rowProps, shown } = useShowMore(PAGE);
     if (run.matched.length === 0) {
         const [only] = rule.conditions;
         const named = rule.conditions.length === 1 && only && only.field !== "amount" && only.value !== "";
@@ -105,12 +105,13 @@ export function RuleTest({ data, onBack, rule, run }: { data: RulesData; onBack:
                         </Table.Row>
                     </Table.Header>
                     <Table.Body>
-                        {rows.slice(0, shown).map((entry) => {
+                        {rows.slice(0, shown).map((entry, index) => {
                             const change = changes.get(entry.id);
                             return (
                                 <Table.Row
                                     className={`border-0 ${change ? LIT : "hover:bg-transparent"}`}
                                     key={entry.id}
+                                    {...rowProps(index)}
                                 >
                                     <Table.Cell className={`${CELL} ${FIGURE} text-muted-foreground`}>
                                         <span className="text-app-label">{shortDay(entry.day)}</span>
@@ -150,7 +151,7 @@ export function RuleTest({ data, onBack, rule, run }: { data: RulesData; onBack:
                 </Table>
                 {shown < run.matched.length ? (
                     <div className="border-border border-t px-6 py-2">
-                        <Button onClick={() => setShown(shown + PAGE)} size="sm" variant="outline">
+                        <Button onClick={more} size="sm" variant="outline">
                             {test.showMore}
                         </Button>
                     </div>
