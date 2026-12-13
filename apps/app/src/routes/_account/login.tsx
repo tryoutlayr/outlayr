@@ -18,6 +18,10 @@ import { forgetLedger } from "@/lib/unsent";
 
 const CANONICAL = `${APP_URL}/login`;
 
+// Declared so the router's URL cleanup leaves an affiliate referral for Klibon's tag. The router parses
+// JSON-like values first (123, true, null), and only Klibon reads these, so any value passes.
+const ReferralParam = Schema.Unknown;
+
 export const Route = createFileRoute("/_account/login")({
     beforeLoad: ({ context, search }) => {
         if (context.token) {
@@ -53,10 +57,9 @@ export const Route = createFileRoute("/_account/login")({
     validateSearch: Schema.toStandardSchemaV1(
         Schema.Struct({
             redirect: Schema.optional(Schema.String),
-            // Kept so the router's URL cleanup leaves an affiliate referral for Klibon's tag to read.
-            ref: Schema.optional(Schema.String),
-            utm_campaign: Schema.optional(Schema.String),
-            via: Schema.optional(Schema.String),
+            ref: Schema.optional(ReferralParam),
+            utm_campaign: Schema.optional(ReferralParam),
+            via: Schema.optional(ReferralParam),
         })
     ),
 });

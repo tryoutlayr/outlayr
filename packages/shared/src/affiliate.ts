@@ -1,9 +1,11 @@
-import { readAllowed, readConsent, subscribeConsent } from "./analytics";
+import { chooseConsent, readConsent, subscribeConsent } from "./analytics";
+import { referralParams } from "./referral";
 
 const TAG = "https://go.klibon.com/klibon.js?p=a21d5513-b178-4d5d-a6e1-87964170375f";
 // The landing page is tryoutlayr.com and signup happens on app.tryoutlayr.com.
 const COOKIE_DOMAIN = ".tryoutlayr.com";
-const CODE = /^[A-Za-z0-9_-]{1,64}$/u;
+// PostHog reports the automatic opt-in outside ASK_FIRST, and the analytics setting, as "granted" too.
+const ALLOWED_KEY = "outlayr.affiliateAllowed";
 const SIGNUP_WAIT_MS = 2000;
 
 declare global {
@@ -12,22 +14,36 @@ declare global {
     }
 }
 
-function findTag() {
-    return document.querySelector<HTMLScriptElement>(`script[src="${TAG}"]`);
+// Blocked storage still honors a click for this page, but nothing carries it further.
+let allowedThisPageOnly = false;
+
+function storeAllowed(granted: boolean) {
+    try {
+        if (granted) {
+            localStorage.setItem(ALLOWED_KEY, "true");
+        } else {
+            localStorage.removeItem(ALLOWED_KEY);
+        }
+        return true;
+    } catch {
+        return false;
+    }
 }
 
-/** The query params that mark an affiliate visit: Klibon's `via` code, or Uneed's featured placement. */
-export function referralParams() {
-    const params = new URLSearchParams(location.search);
-    const kept = new URLSearchParams();
-    const via = params.get("via");
-    if (via !== null && CODE.test(via)) {
-        kept.set("via", via);
-    } else if (params.get("ref") === "uneed.best" && params.get("utm_campaign") === "uneed-picks") {
-        kept.set("ref", "uneed.best");
-        kept.set("utm_campaign", "uneed-picks");
+function readStoredAllowed() {
+    try {
+        return localStorage.getItem(ALLOWED_KEY) === "true";
+    } catch {
+        return false;
     }
-    return kept;
+}
+
+function allowed() {
+    return readConsent() === "granted" && (allowedThisPageOnly || readStoredAllowed());
+}
+
+function findTag() {
+    return document.querySelector<HTMLScriptElement>(`script[src="${TAG}"]`);
 }
 
 // Klibon's own loader rule: a referral in the URL, or a code kept from an earlier visit.
@@ -43,28 +59,40 @@ function forgetReferral() {
 
 function applyConsent() {
     if (readConsent() === "denied") {
+        allowedThisPageOnly = false;
+        storeAllowed(false);
         forgetReferral();
-        // A tag still downloading when the visitor declined writes its cookie once it runs.
-        findTag()?.addEventListener("load", forgetReferral, { once: true });
         return;
     }
-    if (!readAllowed() || findTag() || !referred()) {
+    if (!allowed() || findTag() || !referred()) {
         return;
     }
     const script = document.createElement("script");
     script.async = true;
     script.src = TAG;
     script.dataset.cookieDomain = COOKIE_DOMAIN;
+    // The visitor may decline here or in another tab while the tag downloads, and it writes its cookie when it runs.
+    script.addEventListener("load", () => {
+        if (!allowed()) {
+            forgetReferral();
+        }
+    });
     document.head.append(script);
+}
+
+/** The cookie banner's answer, the only one that covers the affiliate tag as well as analytics. */
+export function chooseCookies(granted: boolean) {
+    allowedThisPageOnly = granted && !storeAllowed(granted);
+    chooseConsent(granted);
 }
 
 /** Shows the cookie banner to a visitor who hasn't chosen, or one an affiliate sent who never clicked Allow. */
 export function askForConsent() {
     const consent = readConsent();
-    return consent === "pending" || (consent === "granted" && !readAllowed() && referred());
+    return consent === "pending" || (consent === "granted" && !allowed() && referred());
 }
 
-/** Klibon's affiliate tag loads only for a visitor an affiliate sent, after they click Allow. */
+/** Klibon's affiliate tag loads only for a visitor an affiliate sent, after they click Allow on the banner. */
 export function startAffiliateTag() {
     applyConsent();
     return subscribeConsent(applyConsent);
@@ -73,7 +101,7 @@ export function startAffiliateTag() {
 /** Resolves once the signup is sent, or after a short wait, so the caller can navigate without dropping it. */
 export function reportAffiliateSignup(email: string) {
     const report = () => {
-        if (readAllowed()) {
+        if (allowed()) {
             window.Klibon?.signup(email);
         }
     };

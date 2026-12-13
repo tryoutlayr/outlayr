@@ -1,3 +1,4 @@
+import { referralParams } from "@outlayr/shared/referral";
 import { chooseTheme, readTheme, subscribeTheme } from "@outlayr/shared/theme";
 import { APP_STORE_URL } from "@outlayr/shared/urls";
 
@@ -110,11 +111,27 @@ function watchSections() {
     }
 }
 
+// The app keeps its own cookie choice, so a referral the tag hasn't stored yet travels in the sign-in link.
+function carryReferral() {
+    const referral = referralParams();
+    if (referral.size === 0) {
+        return;
+    }
+    for (const link of document.querySelectorAll<HTMLAnchorElement>("a[data-carry-referral]")) {
+        const url = new URL(link.href);
+        for (const [key, value] of referral) {
+            url.searchParams.set(key, value);
+        }
+        link.href = url.href;
+    }
+}
+
 if (location.hash === `#${GET_APP_ID}` && onIpad()) {
     location.replace(APP_STORE_URL);
 }
 startMotion();
 watchSections();
+carryReferral();
 
 const whenIdle = window.requestIdleCallback ?? window.setTimeout;
 whenIdle(() => import("./analytics"));

@@ -1,4 +1,4 @@
-import { askForConsent, referralParams, startAffiliateTag } from "@outlayr/shared/affiliate";
+import { askForConsent, chooseCookies, startAffiliateTag } from "@outlayr/shared/affiliate";
 import { chooseConsent, readConsent, startAnalytics, subscribeConsent } from "@outlayr/shared/analytics";
 import * as Effect from "effect/Effect";
 
@@ -31,19 +31,10 @@ function showConsent() {
 banner?.addEventListener("click", ({ target }) => {
     const button = target instanceof Element ? target.closest<HTMLElement>("[data-consent-choice]") : null;
     if (button) {
-        chooseConsent(button.dataset.consentChoice === "granted");
+        chooseCookies(button.dataset.consentChoice === "granted");
     }
 });
 select?.addEventListener("change", () => chooseConsent(select.value === "granted"));
-// The app keeps its own cookie choice, so a referral the tag hasn't stored yet travels in the sign-in link.
-const referral = referralParams();
-for (const link of document.querySelectorAll<HTMLAnchorElement>("a[data-carry-referral]")) {
-    const url = new URL(link.href);
-    for (const [key, value] of referral) {
-        url.searchParams.set(key, value);
-    }
-    link.href = url.href;
-}
 subscribeConsent(showConsent);
 startAffiliateTag();
 Effect.runFork(startAnalytics(TOKEN, visitorCountry()).pipe(Effect.ignoreCause));

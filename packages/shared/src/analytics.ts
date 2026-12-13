@@ -199,28 +199,7 @@ export function subscribeConsent(listener: () => void) {
     };
 }
 
-// PostHog reports the automatic opt-in outside ASK_FIRST as "granted" too, so a click on Allow is kept apart.
-const ALLOWED_KEY = "outlayr.consentAllowed";
-
-/** True only after the visitor chose Allow themselves, which is what the affiliate tag needs. */
-export function readAllowed(): boolean {
-    try {
-        return readConsent() === "granted" && globalThis.localStorage?.getItem(ALLOWED_KEY) === "true";
-    } catch {
-        return false;
-    }
-}
-
 export function chooseConsent(granted: boolean) {
-    try {
-        if (granted) {
-            globalThis.localStorage?.setItem(ALLOWED_KEY, "true");
-        } else {
-            globalThis.localStorage?.removeItem(ALLOWED_KEY);
-        }
-    } catch {
-        // Blocked storage leaves the affiliate tag off, which is the safe answer.
-    }
     if (granted) {
         posthog?.opt_in_capturing();
         applyIdentity();
