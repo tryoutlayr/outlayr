@@ -3,6 +3,43 @@ import type { Dictionary } from "intlayer";
 
 const dashboardHome = {
     content: {
+        pace: {
+            title: t({
+                en: "Cumulative spending",
+                de: "Kumulierte Ausgaben",
+                es: "Gasto acumulado",
+                fr: "Dépenses cumulées",
+                pt: "Gastos acumulados",
+                it: "Spese cumulative",
+                nl: "Cumulatieve uitgaven",
+                ja: "累計支出",
+                ko: "누적 지출",
+            }),
+            categories: t({
+                en: "Spending by category",
+                de: "Ausgaben nach Kategorie",
+                es: "Gastos por categoría",
+                fr: "Dépenses par catégorie",
+                pt: "Gastos por categoria",
+                it: "Spese per categoria",
+                nl: "Uitgaven per categorie",
+                ja: "カテゴリー別支出",
+                ko: "카테고리별 지출",
+            }),
+            day: insert(
+                t({
+                    en: "Day {{day}}",
+                    de: "Tag {{day}}",
+                    es: "Día {{day}}",
+                    fr: "Jour {{day}}",
+                    pt: "Dia {{day}}",
+                    it: "Giorno {{day}}",
+                    nl: "Dag {{day}}",
+                    ja: "{{day}}日目",
+                    ko: "{{day}}일 차",
+                })
+            ),
+        },
         hero: {
             aDayMany: insert(
                 t({
@@ -366,6 +403,19 @@ const dashboardHome = {
             ),
         },
         kpi: {
+            ofIncome: insert(
+                t({
+                    en: "{{percent}} of income",
+                    de: "{{percent}} der Einnahmen",
+                    es: "{{percent}} de los ingresos",
+                    fr: "{{percent}} des revenus",
+                    pt: "{{percent}} dos rendimentos",
+                    it: "{{percent}} delle entrate",
+                    nl: "{{percent}} van inkomsten",
+                    ja: "収入の{{percent}}",
+                    ko: "수입의 {{percent}}",
+                })
+            ),
             lastMonth: t({
                 en: "last month",
                 de: "letzten Monat",
