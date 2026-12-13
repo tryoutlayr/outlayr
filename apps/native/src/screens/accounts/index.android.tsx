@@ -145,12 +145,13 @@ export function Accounts({ addMenu, onAddGoal, onSelect, selectedId, toggle }: A
         </View>
     );
 
-    if (selected === null) {
+    // Settled rows are never the fallback pick, but they still need the split so a tap opens them beside the list.
+    if (!wide || (selected === null && debts.settled.length === 0)) {
         return list;
     }
     return (
         <ListDetail
-            detail={<AccountDetail id={selected} key={selected} />}
+            detail={selected === null ? null : <AccountDetail id={selected} key={selected} />}
             list={list}
             selection={{ select: onSelect, selectedId: selected }}
         />
