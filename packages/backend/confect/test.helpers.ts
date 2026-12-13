@@ -167,6 +167,12 @@ export interface RecordedRequest {
     url: string;
 }
 
+export function logoResponse(): Response {
+    const bytes = new Uint8Array(1024);
+    bytes.set([0x89, 0x50, 0x4e, 0x47]);
+    return new Response(bytes, { headers: { "content-type": "image/png" } });
+}
+
 export function stubHttp(respond: (request: RecordedRequest) => Response) {
     const requests: RecordedRequest[] = [];
     const client = HttpClient.make((request) =>

@@ -2,6 +2,7 @@ import { HOUR, RateLimiter } from "@convex-dev/rate-limiter";
 import { generateObject } from "@outlayr/ai/generate";
 import type { TextModel } from "@outlayr/ai/model";
 import { imagePart } from "@outlayr/ai/parts";
+import { decimalsFor } from "@outlayr/money/currency";
 import type { UserIdentity } from "convex/server";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -10,8 +11,16 @@ import { components } from "../convex/_generated/api";
 import refs from "./_generated/refs";
 import { ActionCtx, MutationRunner } from "./_generated/services";
 import { withinCaptureAllowance } from "./lib/captures";
-import { categoryChoiceLines, placeCategory } from "./lib/categoryChoice";
-import { clampDate, draftCurrency, normalizeDomain, pickKnown, trimTo } from "./lib/ledgerPrompt";
+import { CATEGORY_RULES, placeCategory } from "./lib/categoryChoice";
+import {
+    CURRENCY_PATTERN,
+    clampDate,
+    draftCurrency,
+    normalizeDomain,
+    pickKnown,
+    promptCategories,
+    trimTo,
+} from "./lib/ledgerPrompt";
 import type { LedgerContext } from "./lib/ledgerPrompt";
 import { MAX_AMOUNT } from "./lib/sanitizeLimits";
 import type { ReceiptDraft, ReceiptItem, ScanResult, ScanStatus } from "./receiptScan.spec";
@@ -31,7 +40,9 @@ export function failure(status: Exclude<typeof ScanStatus.Type, "ok">): typeof S
 /** Only the JSON shape: the model's output stays untrusted until `normalizeDraft`. */
 export const ModelOutput = Schema.Struct({
     accountName: Schema.NullOr(Schema.String),
+    cashTendered: Schema.optionalKey(Schema.NullOr(Schema.Finite)),
     categoryName: Schema.NullOr(Schema.String),
+    change: Schema.optionalKey(Schema.NullOr(Schema.Finite)),
     currency: Schema.NullOr(Schema.String),
     currencyPrinted: Schema.Boolean,
     date: Schema.NullOr(Schema.String),
@@ -66,30 +77,22 @@ export const rateLimiter = new RateLimiter(components.rateLimiter, {
     },
 });
 
-export function buildPrompt(args: LedgerContext): string {
-    return [
-        "You read photographed receipts, invoices and bills for a person's expense tracker and answer one JSON object describing the purchase.",
-        "found is false when the photo holds no receipt, invoice or bill (a menu, a product, a screen, a blank page); then every other field may be null or empty.",
-        'merchant is the store, restaurant or business that issued the receipt, 1–4 words, written the way the brand writes itself ("Mercadona", not "MERCADONA S.A.") — never its legal suffix, address or tax id.',
-        'domain is the merchant\'s primary web domain, a bare hostname ("carrefour.es", "starbucks.com"), only when you know it with confidence for that merchant in the person\'s region; otherwise null.',
-        `date is the purchase date printed on the receipt as YYYY-MM-DD. Today is ${args.today}; a printed date is read against it (a receipt is never from the future, and a two-digit year is the most recent one). With no date printed, answer null.`,
-        `The ledger's currency is ${args.currency}. currency is the ISO 4217 code of the receipt's own currency: the code when one is printed (EUR, MXN, JPY); else the code a printed symbol most likely means${args.regionCode ? ` for a receipt in ${args.regionCode}` : ""} ("€" is EUR, "£" is GBP, "¥" is JPY or CNY by the language, "$" is the dollar or peso of the country the receipt comes from). The stablecoins Tether and USD Coin use USDT and USDC. currencyPrinted is true only when the code itself is printed.`,
-        "total is the amount the person paid, as a positive number of major units — the grand total after tax, tip, discounts and rounding, not a subtotal and not a change line. subtotal, tax and tip are the printed lines when present, else null.",
-        `items are the purchased lines in printed order: name as printed (trimmed, without codes and without the quantity that opens the line), quantity (1 when none is printed) and price as the LINE total in the receipt's currency, quantity included. Never include subtotal, tax, tip, discount, total, payment or change lines as items. At most ${MAX_ITEMS} items; a longer receipt keeps its first ${MAX_ITEMS}.`,
-        'paymentMethod is how it was paid as printed, in at most 4 words ("Visa •••• 4242", "Cash", "Apple Pay"); null when not printed.',
-        'kind is "refund" only for a return or refund slip where money came back to the person; otherwise "expense".',
-        "The merchant and the items together decide the category.",
-        ...categoryChoiceLines(args.categoryTree),
-        args.accounts.length > 0
-            ? `Their accounts are: ${args.accounts.join(", ")}. Set accountName verbatim only when the payment line clearly names one of them (a card brand or bank printed there that appears in an account's name, so "Mastercard ••1234" names an account called "Mastercard Santander"); otherwise null.`
-            : "They have no accounts; accountName is null.",
-        args.language
-            ? `The person's language is ${args.language}; keep item and merchant names as printed, do not translate them.`
-            : "",
-    ]
-        .filter((line) => line.length > 0)
-        .join(" ");
-}
+const RECEIPT_INSTRUCTIONS = [
+    "Read one receipt, invoice or bill in the image. The accompanying JSON describes the ledger.",
+    'If there is no purchase document or its final amount is unreadable or ambiguous, return found false, kind "expense", currencyPrinted false, items [] and null for all other fields. Otherwise return found true.',
+    'merchant is the issuing business in its brand spelling ("Mercadona"), without legal suffix, address or tax id. Keep merchant and item names in their original language.',
+    'domain is its bare web hostname ("carrefour.es") only when confident for that merchant and region, otherwise null.',
+    "date is the printed purchase date as YYYY-MM-DD, or null. Use today to resolve a two-digit year without dating a receipt in the future.",
+    "total is the positive final amount charged or refunded in major units, after discounts, tax, actual tip and rounding. Read local separators (1.234,56 means 1234.56). Exclude subtotals, suggested tips, cash tendered, change, prior balances and exchange-rate examples. Never sum visible items to fill a missing total. Copy printed subtotal, tax and tip separately or use null.",
+    "Only for a single cash payment with both figures printed in the same currency, copy cashTendered and change separately and check their difference against total. Otherwise leave both null.",
+    'Use the currency of that total for every amount. Prefer its printed code over a symbol, conversion or the ledger currency. Return an ISO 4217 code, USDT or USDC. Set currencyPrinted true only for a literal code beside the amount or labeling its column. For symbols use the merchant country first and regionCode only to break a tie ("$" can be pesos). Use null if unknown. Never convert.',
+    `items are the purchased lines in printed order: name as printed (trimmed, without codes and without the quantity that opens the line), quantity (1 when none is printed) and price as the LINE total in the receipt's currency, quantity included. Never include subtotal, tax, tip, discount, total, payment or change lines as items. At most ${MAX_ITEMS} items; a longer receipt keeps its first ${MAX_ITEMS}.`,
+    'paymentMethod is how it was paid as printed, in at most 4 words ("Visa •••• 4242", "Cash", "Apple Pay"); null when not printed.',
+    'kind is "refund" only for a return or refund slip where money came back to the person; otherwise "expense".',
+    "Use the merchant and items to choose from categoryTree.",
+    ...CATEGORY_RULES,
+    "Use accountName verbatim from accounts only if the payment line identifies a single account by bank, card or last digits. For ambiguous or absent matches use null.",
+].join("\n");
 
 function moneyLine(value: number | null): number | null {
     return value !== null && Number.isFinite(value) && value >= 0 && value <= MAX_AMOUNT ? value : null;
@@ -135,16 +138,38 @@ export function normalizeDraft(output: ModelOutput, args: LedgerContext): typeof
     if (!(output.found && total != null && Number.isFinite(total) && total > 0 && total <= MAX_AMOUNT)) {
         return null;
     }
+    const { currency, unresolved: currencyUnresolved } = draftCurrency(output.currency, args.currency);
+    const { cashTendered, change } = output;
+    // Split payments and change in another currency cannot establish a cash-only total.
+    const method = output.paymentMethod ?? "";
+    const split =
+        /\b(?:split|mixto|mixta)\b/iu.test(method) ||
+        (/\b(?:cash|efectivo|dinheiro|espèces|bargeld)\b/iu.test(method) &&
+            /\b(?:visa|mastercard|amex|zelle|ebt|card|tarjeta|cartão|carte|karte|debit|credit|débito|crédito|transferencia|pago móvil|apple pay|google pay)\b/iu.test(
+                method
+            ));
+    if (cashTendered != null && change != null && !split && change <= cashTendered) {
+        const scale = 10 ** decimalsFor(currency ?? args.currency);
+        if (
+            moneyLine(cashTendered) === null ||
+            moneyLine(change) === null ||
+            Math.round(cashTendered * scale) - Math.round(change * scale) !== Math.round(total * scale)
+        ) {
+            return null;
+        }
+    }
     const category = placeCategory(args.categoryTree, {
         categoryName: output.categoryName,
         parentCategoryName: output.parentCategoryName,
     });
-    const { currency, unresolved: currencyUnresolved } = draftCurrency(output.currency, args.currency);
     return {
         accountName: pickKnown(output.accountName, args.accounts),
         categoryName: category.categoryName,
         currency,
-        currencySource: output.currencyPrinted ? "printed" : "inferred",
+        currencySource:
+            output.currencyPrinted && CURRENCY_PATTERN.test(output.currency?.trim().toUpperCase() ?? "")
+                ? "printed"
+                : "inferred",
         currencyUnresolved,
         date: clampDate(output.date, args.today, MAX_PAST_DAYS, 0),
         domain: normalizeDomain(output.domain),
@@ -162,14 +187,23 @@ export function normalizeDraft(output: ModelOutput, args: LedgerContext): typeof
 
 export const readReceipt = Effect.fn("ReceiptScan.readReceipt")(
     function* readReceipt(model: TextModel, image: ArrayBuffer, context: LedgerContext) {
+        const { accounts, categoryTree, currency, language, regionCode, today } = context;
+        const ledger = JSON.stringify({
+            accounts,
+            categoryTree: promptCategories(categoryTree),
+            currency,
+            language,
+            regionCode,
+            today,
+        });
         const output = yield* generateObject(model, ModelOutput, {
             messages: [
                 {
-                    content: [imagePart(image, "image/jpeg"), { content: "Read this receipt.", type: "text" }],
+                    content: [imagePart(image, "image/jpeg"), { content: ledger, type: "text" }],
                     role: "user",
                 },
             ],
-            system: buildPrompt(context),
+            system: RECEIPT_INSTRUCTIONS,
             timeout: REQUEST_TIMEOUT_MS,
         });
         const receipt = normalizeDraft(output, context);

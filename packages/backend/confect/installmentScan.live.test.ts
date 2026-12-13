@@ -24,7 +24,7 @@ describe.skipIf(model === undefined)("installment scan, live", () => {
                     [bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)],
                     {
                         accounts: ["Cashea", "Visa"],
-                        currency: "USD",
+                        currency: "VES",
                         language: "es-VE",
                         regionCode: "VE",
                         today: process.env.INSTALLMENT_PLAN_TODAY ?? "2026-10-21",

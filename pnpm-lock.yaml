@@ -352,6 +352,10 @@ importers:
         version: 1.8.0(@astrojs/compiler-rs@0.5.3)(@edge-runtime/vm@5.0.0)(@opentelemetry/api@1.9.1)(@types/node@26.6.5)(@vitest/ui@5.1.1)(@volar/typescript@2.4.33(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(jsdom@31.0.1(@noble/hashes@2.5.0))(terser@5.51.4)(tsx@4.23.15)(typescript@6.0.3)(yaml@2.9.1)
 
   apps/logos:
+    dependencies:
+      '@outlayr/money':
+        specifier: workspace:*
+        version: link:../../packages/money
     devDependencies:
       '@cloudflare/workers-types':
         specifier: 5.20261023.1

@@ -21,6 +21,28 @@ const CATEGORY_TREE = [
 const OFFERED = new Set(CATEGORY_TREE.flatMap((branch) => [branch.name, ...branch.children]));
 
 describe.skipIf(model === undefined)("csvImport against the live model", () => {
+    it("keeps comma-containing names intact and matches children across languages", async () => {
+        if (model === undefined) {
+            throw new Error("no live model");
+        }
+        const labels = ["FARMACIA EL SOL, C.A.", "GASOLINERA EL NORTE, S.L."];
+        const result = await Effect.runPromise(
+            classify(model, {
+                categoryTree: [
+                    { children: ["Pharmacy"], name: "Health" },
+                    { children: ["Fuel"], name: "Car" },
+                ],
+                labels,
+                timeout: REQUEST_TIMEOUT_MS,
+            })
+        );
+
+        expect(result.suggestions).toMatchObject([
+            { categoryName: "Pharmacy", label: labels[0] },
+            { categoryName: "Fuel", label: labels[1] },
+        ]);
+    }, 30_000);
+
     it("classify maps unfamiliar merchants into categories the caller offered", async () => {
         if (model === undefined) {
             throw new Error("no live model");

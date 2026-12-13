@@ -2,7 +2,9 @@ import { DAY, HOUR, RateLimiter } from "@convex-dev/rate-limiter";
 import { generateObject } from "@outlayr/ai/generate";
 import type { TextModel } from "@outlayr/ai/model";
 import { isPickableCurrency } from "@outlayr/money/currency";
-import { knowledgeKey } from "@outlayr/money/merchant-key";
+import { MERCHANT_CATALOG } from "@outlayr/money/merchant-catalog";
+import { descriptorKey, isMatchableKey, knowledgeKey, merchantKey } from "@outlayr/money/merchant-key";
+import { buildPatternIndex } from "@outlayr/money/pattern-index";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -10,11 +12,11 @@ import * as Schema from "effect/Schema";
 import { components, internal } from "../convex/_generated/api";
 import type { ActionCtx, MutationCtx } from "../convex/_generated/server";
 import type { Suggestion } from "./enrichment.spec";
-import { categoryChoiceLines, placeCategory } from "./lib/categoryChoice";
-import { LANGUAGE_PATTERN } from "./lib/ledgerPrompt";
+import { CATEGORY_RULES, placeCategory } from "./lib/categoryChoice";
+import { LANGUAGE_PATTERN, promptCategories } from "./lib/ledgerPrompt";
 import type { CategoryBranch } from "./lib/ledgerPrompt";
 import { fixedBurst } from "./lib/limits";
-import { DOMAIN_PATTERN, MAX_DOMAIN_LENGTH, MAX_TAG_LENGTH, MAX_TAGS, PICTOGRAPHIC } from "./lib/sanitizeLimits";
+import { isMerchantDomain, MAX_DOMAIN_LENGTH, MAX_TAG_LENGTH, MAX_TAGS, PICTOGRAPHIC } from "./lib/sanitizeLimits";
 
 export const MAX_NAME_LENGTH = 64;
 const MAX_KNOWN_CATEGORY_NAMES = 60;
@@ -105,13 +107,13 @@ export function sanitizeDomain(domain: string | null): string | null {
     if (domain === null) {
         return null;
     }
-    const trimmed = domain.trim().toLowerCase();
+    const trimmed = domain.trim().toLowerCase().replace(/\.$/, "");
     if (trimmed.length === 0 || trimmed.length > MAX_DOMAIN_LENGTH) {
         return null;
     }
     // Grounded lookups return `www.` domains; the logo Worker files every logo under the apex.
     const apex = trimmed.startsWith("www.") ? trimmed.slice(4) : trimmed;
-    return DOMAIN_PATTERN.test(apex) ? apex : null;
+    return isMerchantDomain(apex) ? apex : null;
 }
 
 export function sanitizeMerchantName(name: string | null): string | null {
@@ -144,56 +146,131 @@ export function sanitizeCurrencyCode(currency: string | undefined): string | und
     return isPickableCurrency(trimmed) ? trimmed : undefined;
 }
 
-export const DESCRIPTOR_LINE =
+const DESCRIPTOR_LINE =
     'The name is usually a card-terminal or bank-statement descriptor rather than a clean brand name, so decode it first: a word before "*" is often a payment processor or terminal provider (SQ, TST, SP, PAYPAL, NYX, SUMUP, IZ, ZTL, PP, GOOGLE, APPLE.COM) rather than the merchant, unless that company is itself the seller; letters and digits after "*" are often a booking or reference code; a trailing legal-entity suffix (AE, ABEE, ABEET, EPE, IKE, SA, SAS, SL, SRL, SPA, GMBH, AG, LTD, LLC, INC, BV) is not part of the name; and the name may be truncated, abbreviated, run together without spaces, uppercase, or carry a city, airport, store number or country.';
 
 /** Measured: a best guess kept only at `high` confidence beats "only if confident". */
-export const DOMAIN_LINE =
-    "Set brand to the clean display name of the business or place, written the way it writes its own name (for example Airbnb, Blue Bottle Coffee, Fontana di Trevi), or null. Set domain to the primary web domain of what you recognise — a chain, retailer, restaurant group, transit operator, utility, service or app, and equally a museum, landmark, attraction, venue, park or public body: the apex domain of its main site, never a subdomain. Write the domain exactly as that site's address is spelled, keeping hyphens, digits, dots and country suffixes; it is often not the name with spaces, accents and punctuation removed (for example coca-cola.com, hm.com, bahn.de). A landmark or public venue with no site of its own is reached through the official page its operator, city or tourism authority runs for it — name that site rather than null. Set domainConfidence to high when you recognise it, medium when it is a plausible match, low when you are guessing. Set domain to null only when the name identifies no specific business or place you know of (a person, a private note, an unknown local shop).";
+const DOMAIN_LINE =
+    "Give the primary website of the identified seller or place. Keep its exact spelling, digits, hyphens and country suffix (coca-cola.com, hm.com, bahn.de). Prefer the official local site when the market is clear. For a public venue with no site use its official operator. Return a bare apex domain, never a logo host, processor or directory. Rate the website separately from the name: high if you recognize the actual address, medium for a plausible match, low for a guess. Never build a domain by adding .com to a name. Use null for no identifiable site.";
 
-/** Where the purchase happened outranks where the device is registered; the region only breaks ties. */
-export function placeLines(regionCode: string | undefined, currency: string | undefined): string[] {
-    return [
-        currency ? `The purchase was charged in ${currency}, which indicates where the merchant operates.` : "",
-        regionCode
-            ? `The user's device region is ${regionCode}, but they may be travelling. If this name matches businesses in more than one country, prefer one operating in ${regionCode} unless the currency says otherwise; if no business operating in ${regionCode} matches, fall back to the best globally known match for this name.`
-            : "",
-    ];
+const MERCHANT_INDEX = buildPatternIndex(MERCHANT_CATALOG);
+const TOP_UP = /^(?:recarga|top up) | (?:recarga|top up)$/g;
+
+function catalogMatch(name: string) {
+    return MERCHANT_INDEX.get(merchantKey(name)) ?? MERCHANT_INDEX.get(descriptorKey(name).replaceAll(TOP_UP, ""));
 }
 
-function buildPrompt(
-    name: string,
-    income: boolean,
-    locale: string | undefined,
-    regionCode: string | undefined,
-    currency: string | undefined,
-    tree: readonly CategoryBranch[]
-): string {
-    const kind = income ? "income" : "expense";
-    return [
-        `Classify this ${kind} transaction merchant name: "${name}".`,
-        DESCRIPTOR_LINE,
-        "Set purchase to what the money most likely paid for, in a few words.",
-        ...categoryChoiceLines(tree),
-        "Set emoji to a single emoji that suits the category, or null.",
-        "Suggest at most 3 short tags.",
-        DOMAIN_LINE,
-        locale ? `The user's locale is ${locale}.` : "",
-        ...placeLines(regionCode, currency),
-    ]
-        .filter((line) => line.length > 0)
-        .join(" ");
+// Statements shorten brands by dropping letters (AMZN) or cutting off the end.
+function abbreviates(word: string, brand: string): boolean {
+    if (!isMatchableKey(word) || word[0] !== brand[0]) {
+        return false;
+    }
+    let index = 0;
+    for (const letter of brand) {
+        if (letter === word[index]) {
+            index += 1;
+        }
+    }
+    return index === word.length;
 }
 
-export interface RunSuggestArgs {
-    categoryTree: readonly CategoryBranch[];
+export function groundedMerchantName(descriptor: string, proposed: string | null): string | null {
+    const name = sanitizeMerchantName(proposed);
+    if (name === null) {
+        return null;
+    }
+    const brand = merchantKey(name);
+    const entry = MERCHANT_INDEX.get(brand);
+    const input = merchantKey(descriptor);
+    // Search may silently correct a local business to a better-known chain. Only compare like scripts.
+    if (!entry || !/^[a-z]+$/.test(brand) || !/^[a-z0-9 ]+$/.test(input)) {
+        return name;
+    }
+    const compact = input.replaceAll(" ", "");
+    if (entry.patterns.some((pattern) => compact.includes(pattern.replaceAll(" ", "")))) {
+        return name;
+    }
+    return input.split(" ").some((word) => abbreviates(word, brand)) ? name : null;
+}
+
+function catalogDomain(match: ReturnType<typeof catalogMatch>, brand: string | null, currency?: string) {
+    if (!match || !brand) {
+        return null;
+    }
+    const key = merchantKey(brand);
+    if (key !== merchantKey(match.label) && MERCHANT_INDEX.get(key) !== match) {
+        return null;
+    }
+    return catalogWebsite(match, currency);
+}
+
+function catalogWebsite(match: (typeof MERCHANT_CATALOG)[number], currency?: string) {
+    const local = "localDomains" in match ? match.localDomains.find((site) => site.currency === currency) : undefined;
+    return sanitizeDomain(local?.domain ?? match.domain);
+}
+
+// Keep single-word prefixes local. The index puts longer aliases first.
+function catalogPrefix(name: string, currency?: string) {
+    const key = descriptorKey(name);
+    for (const [pattern, entry] of MERCHANT_INDEX) {
+        if ("exact" in entry || !key.startsWith(`${pattern} `)) {
+            continue;
+        }
+        if (
+            pattern.includes(" ") ||
+            ("localDomains" in entry && entry.localDomains.some((site) => site.currency === currency))
+        ) {
+            return entry;
+        }
+    }
+}
+
+export function catalogSearchHint(name: string, currency?: string) {
+    const entry = catalogMatch(name) ?? catalogPrefix(name, currency);
+    if (!entry) {
+        return;
+    }
+    const domain = catalogWebsite(entry, currency);
+    return domain ? { domain, name: entry.label } : undefined;
+}
+
+export interface MerchantInput {
+    categoryTree?: readonly CategoryBranch[];
     currency?: string;
     income: boolean;
     locale?: string;
     name: string;
     regionCode?: string;
+}
+
+export interface RunSuggestArgs extends MerchantInput {
+    categoryTree: readonly CategoryBranch[];
     timeoutMs?: number;
 }
+
+export function merchantData({ categoryTree, currency, income, locale, name, regionCode }: MerchantInput) {
+    return {
+        categoryTree: categoryTree && promptCategories(categoryTree.slice(0, MAX_KNOWN_CATEGORY_NAMES)),
+        currency,
+        income,
+        locale,
+        name,
+        regionCode,
+    };
+}
+
+export const MERCHANT_RULES = [
+    DESCRIPTOR_LINE,
+    "Use the descriptor's location first, then the charge currency. The device regionCode breaks ties because the person may be travelling. Fall back to a globally known match if no local one fits.",
+    "Distinguish the seller from the processor, venue and other businesses with the same name. A familiar word or processor alone cannot establish the seller's identity. If several sellers still fit, set domainConfidence to low even when the purchase is clear.",
+    "Use only public merchant information for the display name and tags. Leave out personal names from transfers, account details, reference codes and private category labels.",
+];
+
+const FAST_CATEGORY_RULES = [
+    "An explicit item or purpose takes priority. Otherwise infer the usual purchase from the merchant's line of business in this market. You do not need the exact item, brand spelling or website to categorize it.",
+    "A supermarket or convenience store suggests groceries, a telecom provider suggests phone or internet, and a marketplace or department store with no item specified fits a general shopping category. Use the ledger's own names.",
+    "Leave the category blank only when neither the description nor the business tells you what the payment was for, as with a bare reference or a personal transfer without a memo.",
+];
 
 /** A model asked for one emoji sometimes answers a sentence. */
 export function sanitizeEmoji(emoji: string | null): string | null {
@@ -232,25 +309,41 @@ export const runSuggest = Effect.fn("Enrichment.runSuggest")(function* runSugges
     model: TextModel,
     args: RunSuggestArgs
 ) {
-    const tree = args.categoryTree.slice(0, MAX_KNOWN_CATEGORY_NAMES);
+    const match = catalogMatch(args.name);
+    const data = {
+        ...merchantData(args),
+        catalogMatch: match && { name: match.label, usualCategory: match.categoryName },
+    };
 
     const output = yield* generateObject(model, ModelOutput, {
-        messages: [
-            {
-                content: buildPrompt(args.name, args.income, args.locale, args.regionCode, args.currency, tree),
-                role: "user",
-            },
-        ],
+        messages: [{ content: JSON.stringify(data), role: "user" }],
+        system: [
+            "Decode the merchant descriptor in name. Classify income when income is true and expenses otherwise.",
+            ...MERCHANT_RULES,
+            "Set brand to the seller's public trading name, even for a short local name or when the website or purchase is unknown. Keep the brand on the statement over a parent company or sibling brand. Remove payment and recharge wording. Use null for people, private notes or an unidentified seller.",
+            ...(match
+                ? [
+                      "catalogMatch is a possible business and its usual category. Ignore it if the seller or market differs. Classify the actual purchase in the ledger's own categories.",
+                  ]
+                : []),
+            "Set purchase to what the money most likely paid for, in a few words.",
+            ...CATEGORY_RULES,
+            ...(model.route.model === "fast" ? FAST_CATEGORY_RULES : []),
+            "Set emoji to a single emoji that suits the category, or null. Suggest at most 3 short tags.",
+            "For a person-to-person payment, use the memo to categorize the expense if possible. The payment app only moved the money. Set brand and domain to null even if you recognize the app, unless the app itself sold the service.",
+            DOMAIN_LINE,
+        ].join("\n"),
         timeout: args.timeoutMs ?? REQUEST_TIMEOUT_MS,
     });
 
+    const merchantName = sanitizeMerchantName(output.brand ?? null);
+    const domain = domainAccepted(output.domainConfidence) ? sanitizeDomain(output.domain) : null;
     const suggestion: Suggestion = {
         ...applyToTree(args.categoryTree, {
             categoryName: output.categoryName,
-            // A guessed domain is a wrong logo; only null lets the grounded tier take over.
-            domain: domainAccepted(output.domainConfidence) ? sanitizeDomain(output.domain) : null,
+            domain: domain ?? catalogDomain(match, merchantName, args.currency),
             emoji: sanitizeEmoji(output.emoji ?? null),
-            merchantName: sanitizeMerchantName(output.brand ?? null),
+            merchantName,
             parentCategoryName: output.parentCategoryName ?? null,
             tags: sanitizeTags(output.tags),
         }),

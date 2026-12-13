@@ -25,7 +25,7 @@ import {
 } from "./enrichment";
 import { suggestArgs } from "./enrichment.spec";
 import { fixedBurst } from "./lib/limits";
-import { authenticatedAs, seedAuthUser } from "./test.helpers";
+import { authenticatedAs, logoResponse, seedAuthUser } from "./test.helpers";
 
 const modules = import.meta.glob("../convex/**/*.ts");
 
@@ -551,6 +551,41 @@ describe(maybeScheduleGrounded, () => {
 });
 
 describe("runSuggest sanitisation", () => {
+    it("keeps a quoted descriptor and private category names in user data and reuses a nested category", async () => {
+        const input = {
+            categoryTree: [{ children: ["Cafeterías"], name: "Salidas" }],
+            currency: "MXN",
+            income: false,
+            locale: "es-MX",
+            name: 'SQ *CAFÉ "LA LUNA" CDMX #009',
+            regionCode: "US",
+        };
+        const { model, requests } = fakeModel([
+            answers({
+                brand: "Café La Luna",
+                categoryName: "cafeterías",
+                domain: "img.logo.dev",
+                domainConfidence: "high",
+                isNewCategory: true,
+                parentCategoryName: "Salidas",
+                tags: [],
+            }),
+        ]);
+        const result = await Effect.runPromise(runSuggest(model, { ...BASE_ARGS, ...input, timeoutMs: 5000 }));
+
+        expect(result).toMatchObject({
+            categoryName: "Cafeterías",
+            domain: null,
+            isNewCategory: false,
+            merchantName: "Café La Luna",
+            parentCategoryName: null,
+        });
+        const [request] = requests;
+        expect(JSON.stringify(request?.systemPrompts)).not.toMatch(/LA LUNA|Cafeterías|Salidas/);
+        expect(request?.messages[0]?.role).toBe("user");
+        expect(JSON.parse(String(request?.messages[0]?.content))).toStrictEqual(input);
+    });
+
     it("trims category name, tags and domain from well-formed model output", async () => {
         const model = mockModel({
             brand: "  Netflix  ",
@@ -589,6 +624,60 @@ describe("runSuggest sanitisation", () => {
         );
 
         expect(result.tags).toStrictEqual(["a".repeat(24), "second", "third"]);
+    });
+
+    it.each([
+        ["SQ *NETFLIX 18293", "Netflix", "netflix.com"],
+        ["SHELL OIL #1186", "Shell", "shell.com"],
+        ["Recarga Digitel", "Digitel", "digitel.com.ve"],
+        ["Recarga para Ana por Movistar", "Movistar", null],
+        ["APPLE MUSIC", "Apple", null],
+        ["NETFLIX", null, null],
+        ["Lunch with Ana at Target", "Target", null],
+        ["TST* CINEX 02938", "Cinex", "cinex.com.ve"],
+    ])("uses a catalog logo only when %s and the returned brand %s agree", async (name, brand, domain) => {
+        const model = mockModel({
+            brand,
+            categoryName: null,
+            domain: "guess.example",
+            domainConfidence: "medium",
+            isNewCategory: false,
+            tags: [],
+        });
+        await expect(Effect.runPromise(runSuggest(model, { ...BASE_ARGS, name }))).resolves.toMatchObject({
+            domain,
+            merchantName: brand,
+        });
+    });
+
+    it.each([
+        ["VES", "movistar.com.ve"],
+        ["MXN", "movistar.com"],
+    ])("uses the charge currency %s to choose a top-up site even while travelling", async (currency, domain) => {
+        const model = mockModel({
+            brand: "Movistar",
+            categoryName: null,
+            domain: null,
+            isNewCategory: false,
+            tags: [],
+        });
+        await expect(
+            Effect.runPromise(runSuggest(model, { ...BASE_ARGS, currency, name: "Movistar top-up", regionCode: "US" }))
+        ).resolves.toMatchObject({ domain });
+    });
+
+    it("keeps the seller's recognized local website over the catalog's global site", async () => {
+        const model = mockModel({
+            brand: "DiDi",
+            categoryName: null,
+            domain: "didi.com.mx",
+            domainConfidence: "high",
+            isNewCategory: false,
+            tags: [],
+        });
+        await expect(Effect.runPromise(runSuggest(model, { ...BASE_ARGS, name: "DIDI" }))).resolves.toMatchObject({
+            domain: "didi.com.mx",
+        });
     });
 
     it("drops a domain rated medium, so the grounded tier is asked instead", async () => {
@@ -831,7 +920,7 @@ describe("submitWebsite", () => {
     it("shares a website whose logo exists, under the merchant and its currency", async () => {
         vi.stubGlobal(
             "fetch",
-            vi.fn(() => Promise.resolve(new Response(null, { status: 200 })))
+            vi.fn(() => Promise.resolve(logoResponse()))
         );
         const t = convexTest(schema, modules);
         rateLimiterTest.register(t);
@@ -849,7 +938,7 @@ describe("submitWebsite", () => {
     it("stops sharing after ten submissions from one person in a day", async () => {
         vi.stubGlobal(
             "fetch",
-            vi.fn(() => Promise.resolve(new Response(null, { status: 200 })))
+            vi.fn(() => Promise.resolve(logoResponse()))
         );
         const t = convexTest(schema, modules);
         rateLimiterTest.register(t);
@@ -867,7 +956,7 @@ describe("submitWebsite", () => {
     it("never replaces a merchant already on the list", async () => {
         vi.stubGlobal(
             "fetch",
-            vi.fn(() => Promise.resolve(new Response(null, { status: 200 })))
+            vi.fn(() => Promise.resolve(logoResponse()))
         );
         const t = convexTest(schema, modules);
         rateLimiterTest.register(t);
@@ -894,6 +983,17 @@ describe("submitWebsite", () => {
         await expect(shared(t, "netflix|usd")).resolves.toMatchObject({ domain: "netflix.com" });
     });
 
+    it("refuses a successful response containing an HTML error page instead of an image", async () => {
+        vi.stubGlobal("fetch", () =>
+            Promise.resolve(new Response("<html>".padEnd(1024), { headers: { "content-type": "image/png" } }))
+        );
+        const t = convexTest(schema, modules);
+        rateLimiterTest.register(t);
+        const identity = await seedAuthUser(t);
+        await authenticatedAs(t, identity).action(api.enrichment.submitWebsite, SUBMISSION);
+        await expect(shared(t, "la tentacion|usd")).resolves.toBeNull();
+    });
+
     it("refuses a website with no logo", async () => {
         vi.stubGlobal(
             "fetch",
@@ -910,7 +1010,7 @@ describe("submitWebsite", () => {
 
     it("asks no provider about a private category from a build without the current AI consent", async () => {
         vi.stubEnv("ANTHROPIC_API_KEY", "test-anthropic-key");
-        const outbound = vi.fn((_input: URL | RequestInfo) => Promise.resolve(new Response(null, { status: 200 })));
+        const outbound = vi.fn((_input: URL | RequestInfo) => Promise.resolve(logoResponse()));
         vi.stubGlobal("fetch", outbound);
         const t = convexTest(schema, modules);
         rateLimiterTest.register(t);
@@ -932,7 +1032,7 @@ describe("submitWebsite", () => {
         vi.stubEnv("ANTHROPIC_API_KEY", "");
         vi.stubGlobal(
             "fetch",
-            vi.fn(() => Promise.resolve(new Response(null, { status: 200 })))
+            vi.fn(() => Promise.resolve(logoResponse()))
         );
         const t = convexTest(schema, modules);
         rateLimiterTest.register(t);

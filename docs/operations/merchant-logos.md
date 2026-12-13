@@ -2,7 +2,13 @@
 
 The app reads logos from `https://logos.tryoutlayr.com/merchants/<domain>`, a Worker in `apps/logos`. It serves only the `merchants/` folder of the `outlayr-files` bucket, because that bucket also holds users' private photos, so never turn on public access for the bucket.
 
-A stored logo answers with an `ETag` and a 30 day `max-age`. A missing logo is looked up once, stored, and served from R2 from then on. Lookups try Google and DuckDuckGo, then the merchant's site, and Wikidata only when none of them has an icon.
+A stored logo answers with an `ETag` and a 30 day `max-age`. A missing logo is looked up once, stored, and served from R2 from then on. Google and DuckDuckGo get a 750 ms head start. If they miss, stall or return a small icon, the Worker checks the www variant and the merchant's site in parallel. If no image has arrived after another 750 ms, Wikidata can start while those requests finish. A merchant icon takes precedence over a Wikidata wordmark.
+
+The site lookup checks declared icons, `/apple-touch-icon.png` and `/favicon.ico`. If those fail, it can use a logo marked on a link back to the homepage. That image must be on the merchant's own HTTPS origin and cannot redirect.
+
+The first usable icon starts a shared deadline for optional upgrades. A sharp icon gives the other service 100 ms to return a larger one. A smaller icon allows up to 650 ms across the remaining sources. Upgrades stop by the fourth second of the lookup to leave time to store and serve the image. A lookup with no icon yet can continue in the background after a 503.
+
+The backend and phone use the same byte checks in `packages/money/src/logo-acceptance.ts`. For grounded live tests, use the local source lookup because even a HEAD request to the deployed Worker can populate the production bucket.
 
 Deploy the Worker before shipping an app version that reads from it:
 
@@ -11,7 +17,7 @@ vp run --filter @outlayr/logos deploy
 node apps/logos/scripts/seed.mjs
 ```
 
-The seed asks for every merchant in `apps/native/src/domain/merchant-map.ts`.
+The seed asks for every merchant in `packages/money/src/merchant-catalog.ts`.
 
 ## Replacing a logo
 

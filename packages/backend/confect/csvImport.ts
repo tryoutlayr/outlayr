@@ -11,7 +11,7 @@ import type { CsvImportResult, CsvImportStatus, LabelSuggestion } from "./csvImp
 import { maybeScheduleGrounded } from "./enrichment";
 import type { GroundedScheduleCtx } from "./enrichment";
 import { CATEGORY_REUSE_TEST, placeCategory } from "./lib/categoryChoice";
-import { describeTree } from "./lib/ledgerPrompt";
+import { promptCategories } from "./lib/ledgerPrompt";
 import type { CategoryBranch } from "./lib/ledgerPrompt";
 
 export const MAX_LABELS = 200;
@@ -38,16 +38,12 @@ export interface RunClassifyArgs {
     timeout: Duration.Input;
 }
 
-function buildPrompt(args: RunClassifyArgs): string {
-    return [
-        "Classify each of these transaction labels into one of the user's existing categories.",
-        `Labels: ${args.labels.join(", ")}.`,
-        `The user's categories, with any nested under them, are: ${describeTree(args.categoryTree)}.`,
-        "For each label, decide what kind of purchase it is, then respond with mapping entries of { label, categoryName }.",
-        CATEGORY_REUSE_TEST,
-        "When one fits, set categoryName to its name verbatim, without the parenthesised list. When none fits, set categoryName to null; never invent a new category name.",
-    ].join(" ");
-}
+const CLASSIFY_LABELS = [
+    "Classify each transaction label into an existing category in categoryTree. Each label is one complete string, even when it contains commas.",
+    "Return one mapping entry per label, in order. Copy label exactly. Decide what the purchase was before choosing a category.",
+    CATEGORY_REUSE_TEST,
+    "Copy the matching category name or child name verbatim into categoryName. When none fits, return null. Never create categories.",
+].join("\n");
 
 /** `shards: 10` is load-bearing: one unsharded counter throws OCC conflicts. */
 export const rateLimiter = new RateLimiter(components.rateLimiter, {
@@ -62,22 +58,33 @@ export const rateLimiter = new RateLimiter(components.rateLimiter, {
 /** Exported so tests can inject a fake `TextModel`. */
 export const classify = Effect.fn("CsvImport.classify")(
     function* classify(model: TextModel, args: RunClassifyArgs) {
+        const labels = new Set(args.labels);
+        const content = JSON.stringify({ categoryTree: promptCategories(args.categoryTree), labels: [...labels] });
         const output = yield* generateObject(model, ModelOutput, {
-            messages: [{ content: buildPrompt(args), role: "user" }],
+            messages: [{ content, role: "user" }],
+            system: CLASSIFY_LABELS,
             timeout: args.timeout,
         });
 
-        const suggestions: LabelSuggestion[] = [];
+        const matches = new Map<string, string | null>();
         for (const item of output.mapping) {
+            if (!labels.has(item.label)) {
+                continue;
+            }
             const { categoryName, isNewCategory } = placeCategory(args.categoryTree, {
                 categoryName: item.categoryName,
                 parentCategoryName: null,
             });
-            // An invented category is dropped, not trusted, without failing the rest.
-            if (categoryName === null || isNewCategory) {
-                continue;
+            const previous = matches.get(item.label);
+            const conflict = previous !== undefined && previous !== categoryName;
+            matches.set(item.label, isNewCategory || conflict ? null : categoryName);
+        }
+        const suggestions: LabelSuggestion[] = [];
+        for (const label of labels) {
+            const categoryName = matches.get(label);
+            if (categoryName) {
+                suggestions.push({ categoryName, domain: null, label });
             }
-            suggestions.push({ categoryName, domain: null, label: item.label });
         }
 
         const result: CsvImportResult = { status: "ok", suggestions };

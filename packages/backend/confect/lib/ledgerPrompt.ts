@@ -1,5 +1,7 @@
 import { isPickableCurrency } from "@outlayr/money/currency";
 
+import { isMerchantDomain } from "./sanitizeLimits";
+
 export interface CategoryBranch {
     children: readonly string[];
     name: string;
@@ -17,7 +19,6 @@ export interface LedgerContext {
 export const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 /** BCP-47 with extensions ("sr-Latn-RS-u-ca-gregory"), bounded because it lands in the prompt. */
 export const LANGUAGE_PATTERN = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{1,8}){0,12}$/;
-const DOMAIN_PATTERN = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/;
 export const CURRENCY_PATTERN = /^[A-Z]{3,4}$/;
 export const REGION_PATTERN = /^[A-Z]{2}$/;
 
@@ -53,15 +54,9 @@ export function draftCurrency(read: string | null, ledgerCurrency: string) {
     return { currency: foreign && !unresolved ? code : null, unresolved };
 }
 
-export function describeTree(tree: readonly CategoryBranch[]): string {
-    if (tree.length === 0) {
-        return "none";
-    }
-    return tree
-        .map((branch) =>
-            branch.children.length > 0 ? `${branch.name} (containing ${branch.children.join(", ")})` : branch.name
-        )
-        .join("; ");
+// Callers can have richer records than the model is allowed to see.
+export function promptCategories(tree: readonly CategoryBranch[]) {
+    return tree.map(({ name, children }) => ({ name, children }));
 }
 
 // `Date.parse` rolls "2026-02-31" forward to March 3, so the round trip catches a day the calendar lacks.
@@ -141,5 +136,5 @@ export function normalizeDomain(candidate: string | null): string | null {
         .replace(/^[a-z]+:\/\//, "")
         .replace(/^www\./, "")
         .split(/[/?#]/);
-    return host !== undefined && DOMAIN_PATTERN.test(host) ? host : null;
+    return host !== undefined && isMerchantDomain(host) ? host : null;
 }

@@ -1,5 +1,6 @@
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import type { RecurringType } from "@outlayr/money/recurrence";
+import { SYMBOL_CURRENCY, WORD_CURRENCY } from "@outlayr/money/voice-currency";
 
 import type { Language } from "@/i18n/languages";
 
@@ -436,57 +437,6 @@ const LEXICONS = {
 } as const satisfies Record<Language, Lexicon>;
 
 const ALL_LEXICONS: readonly Lexicon[] = [...new Set([...Object.values(LEXICONS), JA, KO])];
-
-// A symbol or ISO code also reads before the number ("$20", "usd 20"); a word only after it ("20 dolares").
-const SYMBOL_CURRENCY: ReadonlyMap<string, string> = new Map([
-    ["$", "USD"],
-    ["us$", "USD"],
-    ["usd", "USD"],
-    ["€", "EUR"],
-    ["eur", "EUR"],
-    ["£", "GBP"],
-    ["gbp", "GBP"],
-    ["r$", "BRL"],
-    ["brl", "BRL"],
-    ["bs", "VES"],
-    ["ves", "VES"],
-    ["mxn", "MXN"],
-    ["cad", "CAD"],
-    ["usdt", "USDT"],
-    ["usdc", "USDC"],
-    ["¥", "JPY"],
-    ["￥", "JPY"],
-    ["₩", "KRW"],
-    ["jpy", "JPY"],
-    ["krw", "KRW"],
-]);
-
-const WORD_CURRENCY: ReadonlyMap<string, string> = new Map([
-    ["dollar", "USD"],
-    ["dollars", "USD"],
-    ["bucks", "USD"],
-    ["dolar", "USD"],
-    ["dolares", "USD"],
-    ["euro", "EUR"],
-    ["euros", "EUR"],
-    ["pound", "GBP"],
-    ["pfund", "GBP"],
-    ["pounds", "GBP"],
-    ["real", "BRL"],
-    ["reais", "BRL"],
-    ["bolivar", "VES"],
-    ["bolivares", "VES"],
-    ["bolivars", "VES"],
-    ["tether", "USDT"],
-    ["円", "JPY"],
-    ["엔", "JPY"],
-    ["ウォン", "KRW"],
-    ["원", "KRW"],
-    ["ドル", "USD"],
-    ["달러", "USD"],
-    ["ユーロ", "EUR"],
-    ["유로", "EUR"],
-]);
 
 const MULTIPLIER: ReadonlyMap<string, number> = new Map([
     ["k", 1000],

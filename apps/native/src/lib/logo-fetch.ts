@@ -1,3 +1,4 @@
+import { isRealLogo } from "@outlayr/money/logo-acceptance";
 import * as Cause from "effect/Cause";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -5,8 +6,6 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
-
-import { isRealLogo } from "@/domain/logo-acceptance";
 
 const MERCHANT_LOGOS_ORIGIN = "https://logos.tryoutlayr.com";
 const REQUEST_TIMEOUT = Duration.seconds(6);

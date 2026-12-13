@@ -103,7 +103,7 @@ const STATEMENT = statementPdf([
     ["03/03", "STARBUCKS CENTRO REF 998877665544", "-12,50"],
     ["05/03", "NOMINA ACME", "2.000,00"],
     ["09/03", "FARMACIA SAAS", "-8,20"],
-    ["12/03", "SUPERMERCADO LA PLAZA", "-41,95"],
+    ["12/03", "H&M", "-41,95"],
     ["15/03", "CORPOELEC FACTURA", "-20,00"],
     ["Pagina 1 de 1", "Saldo final 3.067,35", ""],
 ]);
@@ -219,6 +219,7 @@ describe(readStatement, () => {
 
         const prompt = promptOf(model);
         expect(prompt).toMatch(/03\/03\s+STARBUCKS CENTRO REF \*{4}5544\s+-12,50/);
+        expect(prompt).toMatch(/12\/03\s+H&M\s+-41,95/);
         expect(prompt).toContain("****1332");
         expect(prompt).toContain("****1234");
         for (const leak of ["2100 0418", "4111 1111", "998877665544"]) {

@@ -1,6 +1,7 @@
 import { HOUR, RateLimiter } from "@convex-dev/rate-limiter";
 import { transcribe } from "@outlayr/ai/speech";
 import type { SpeechModel } from "@outlayr/ai/speech";
+import { SYMBOL_CURRENCY, WORD_CURRENCY } from "@outlayr/money/voice-currency";
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 import type { Infer, ObjectType } from "convex/values";
@@ -13,8 +14,16 @@ import type { Doc, Id } from "../convex/_generated/dataModel";
 import { query } from "../convex/_generated/server";
 import type { ActionCtx, MutationCtx, QueryCtx } from "../convex/_generated/server";
 import { liveIdentity } from "./lib/auth";
-import { categoryChoiceLines, placeCategory } from "./lib/categoryChoice";
-import { clampDate, draftCurrency, MAX_NAME_LENGTH, normalizeDomain, pickKnown, trimTo } from "./lib/ledgerPrompt";
+import { CATEGORY_RULES, placeCategory } from "./lib/categoryChoice";
+import {
+    clampDate,
+    draftCurrency,
+    MAX_NAME_LENGTH,
+    normalizeDomain,
+    pickKnown,
+    promptCategories,
+    trimTo,
+} from "./lib/ledgerPrompt";
 import type { LedgerContext } from "./lib/ledgerPrompt";
 import { runTransactionEdge } from "./lib/runEdge";
 import { MAX_AMOUNT } from "./lib/sanitizeLimits";
@@ -53,17 +62,32 @@ export const ModelOutput = Schema.Struct({
     accountName: Schema.NullOr(Schema.String),
     amount: Schema.NullOr(Schema.Finite),
     categoryName: Schema.NullOr(Schema.String),
+    correction: Schema.Boolean,
     currency: Schema.NullOr(Schema.String),
     date: Schema.NullOr(Schema.String),
     details: Schema.NullOr(Schema.String),
     domain: Schema.NullOr(Schema.String),
+    fields: Schema.Array(
+        Schema.Literals([
+            "accountName",
+            "amount",
+            "categoryName",
+            "currency",
+            "date",
+            "details",
+            "kind",
+            "merchant",
+            "recurrence",
+            "toAccountName",
+        ])
+    ),
     found: Schema.Boolean,
-    kind: Schema.Literals(["expense", "income", "transfer"]),
+    kind: Schema.NullOr(Schema.Literals(["expense", "income", "transfer"])),
     merchant: Schema.NullOr(Schema.String),
     // Optional: a required field the model skips would fail the whole answer.
     parentCategoryName: Schema.optionalKey(Schema.NullOr(Schema.String)),
     quotes: Schema.optionalKey(
-        Schema.Array(Schema.Struct({ field: Schema.Literals(QUOTE_FIELDS), text: Schema.String }))
+        Schema.NullOr(Schema.Array(Schema.Struct({ field: Schema.Literals(QUOTE_FIELDS), text: Schema.String })))
     ),
     recurrence: Schema.NullOr(Schema.Struct({ every: Schema.Finite, unit: RecurrenceUnit })),
     toAccountName: Schema.NullOr(Schema.String),
@@ -94,31 +118,24 @@ function weekdayOf(isoDate: string): string {
         : new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "long" }).format(parsed);
 }
 
-export function buildPrompt(args: LedgerContext): string {
-    const weekday = weekdayOf(args.today);
-    return [
-        'A person speaks entries for their expense tracker, one sentence at a time. Each sentence is either a new transaction or a correction to the draft you proposed just before it ("no, that was yesterday", "make it groceries", "it was fifty, not fifteen").',
-        "Always answer with the complete draft for the latest sentence: for a correction, re-issue the previous draft with only the corrected fields changed.",
-        `Today is ${args.today}${weekday ? ` (${weekday})` : ""}. Resolve relative dates ("yesterday", "last Friday", "this morning") against it and answer as YYYY-MM-DD; with no date mentioned, answer today.`,
-        `The ledger's currency is ${args.currency}. Set currency only when a different one is said outright (as a code, a name or a symbol); otherwise null. The stablecoins Tether and USD Coin use USDT and USDC.`,
-        "amount is the number of major units spoken, always positive.",
-        'kind is "income" only for money received (salary, a refund, a payment from someone); "transfer" when the money moved between two of their own accounts ("moved 500 from Checking to Savings", "paid the Amex from Checking"); everything else is "expense".',
-        "merchant is the place or person the money went to or came from, in its own spelling, 1–4 words, never the amount or the date. With none said, use a two- or three-word description of the purchase. For a transfer, merchant is null.",
-        "details is anything else worth keeping (what was bought, who it was for); null when the merchant already says it all.",
-        'domain is the merchant\'s primary web domain, a bare hostname ("carrefour.es", "mercadona.es", "netflix.com"), only when you know it with confidence for that merchant in the person\'s region; otherwise null. Never for a transfer or a person.',
-        'recurrence is set only when the words say the charge repeats ("every month", "monthly", "a subscription", "weekly", "every two weeks"): the unit and how many units apart, e.g. {"every": 1, "unit": "month"}; otherwise null. A transfer has no recurrence.',
-        ...categoryChoiceLines(args.categoryTree),
-        "A transfer has no category.",
-        args.accounts.length > 0
-            ? `Their accounts are: ${args.accounts.join(", ")}. Set accountName verbatim when one is said or clearly implied ("on the Amex"); otherwise null. For a transfer, accountName is the account the money left and toAccountName the one it reached; toAccountName is null for the other kinds.`
-            : "They have no accounts; accountName and toAccountName are null.",
-        "found is false when the words carry no amount and correct nothing (a greeting, a question, noise); then every other field may be null.",
-        'quotes lists, for each field the latest sentence actually says, the words it was read from, copied character for character from that sentence, e.g. {"field": "amount", "text": "doce cincuenta"}. Leave out fields the sentence does not say, including ones a correction carries over.',
-        args.language ? `The app is in ${args.language}; they may speak another language.` : "",
-    ]
-        .filter((line) => line.length > 0)
-        .join(" ");
-}
+export const VOICE_INSTRUCTIONS = [
+    "Extract one transaction from the latest transcript in any language. The app language may differ.",
+    "The previous assistant message, if any, is the last valid draft. Set correction true only when the speaker edits it, even across languages. Without a previous draft a correction alone has found false. A separate purchase, income or transfer starts fresh.",
+    "For a new transaction set found true, correction false and always give kind and amount. In fields list the field names supplied or implied by this transcript, including amount and any inferred merchant and categoryName for new transactions. For corrections set found true and list only the changes, including explicit removals. Never copy values from history. Return null for absent values. merchant includes domain and categoryName includes parentCategoryName.",
+    'For example, "no, eran quince" changes only amount. "Also ten for lunch" starts a new expense with amount, merchant and categoryName.',
+    'Resolve relative dates ("yesterday", "last Friday", "this morning") against today and weekday as YYYY-MM-DD.',
+    "When a currency is spoken, include currency in fields and return its code, even for the ledger currency. Use USDT for Tether and USDC for USD Coin. If ambiguous, set found false.",
+    "amount is the number of major units spoken, always positive.",
+    'kind is "income" only for money received (salary, a refund, a payment from someone); "transfer" when the money moved between two of their own accounts ("moved 500 from Checking to Savings", "paid the Amex from Checking"); everything else is "expense".',
+    "merchant is the place or person the money went to or came from, in its own spelling, 1–4 words, never the amount or the date. With none said, use a two- or three-word description of the purchase. For a transfer, merchant is null.",
+    "details is anything else worth keeping (what was bought, who it was for); null when the merchant already says it all.",
+    'domain is the merchant\'s primary web domain, a bare hostname ("carrefour.es", "mercadona.es", "netflix.com"), only when you know it with confidence for that merchant in the person\'s region; otherwise null. Never for a transfer or a person.',
+    'recurrence is set only when the words say the charge repeats ("every month", "monthly", "a subscription", "weekly", "every two weeks"): the unit and how many units apart, e.g. {"every": 1, "unit": "month"}; otherwise null. A transfer has no recurrence.',
+    ...CATEGORY_RULES,
+    "A transfer has no category. Use account names from accounts verbatim when mentioned. For transfers accountName is the source and toAccountName is the destination.",
+    "With no new amount and no correction (noise, greetings, questions), set found and correction false, fields and quotes to empty arrays and all other fields to null.",
+    'quotes lists, for each field the latest sentence actually says, the words it was read from, copied character for character from that sentence, e.g. {"field": "amount", "text": "doce cincuenta"}. Leave out fields the sentence does not say, including ones a correction carries over.',
+].join("\n");
 
 function normalizeRecurrence(candidate: ModelOutput["recurrence"]): VoiceRecurrence | null {
     if (candidate === null || !Number.isFinite(candidate.every)) {
@@ -132,7 +149,10 @@ export function normalizeDraft(output: ModelOutput, args: LedgerContext): VoiceD
     if (!(output.found && amount != null && Number.isFinite(amount) && amount > 0 && amount <= MAX_AMOUNT)) {
         return null;
     }
-    const { currency } = draftCurrency(output.currency, args.currency);
+    const { currency, unresolved } = draftCurrency(output.currency, args.currency);
+    if (unresolved || output.kind === null) {
+        return null;
+    }
     const base = {
         amount,
         currency,
@@ -184,18 +204,120 @@ export function normalizeQuotes(quotes: ModelOutput["quotes"], sentence: string)
         .slice(0, MAX_QUOTES);
 }
 
-export function proposeDraft(output: ModelOutput, context: LedgerContext, sentence: string): ProposedDraft {
-    const draft = normalizeDraft(output, context);
+function draftFields(draft?: VoiceDraft) {
+    const entry = draft?.kind === "entry" ? draft : null;
+    const entryKind = entry?.income ? "income" : "expense";
+    return {
+        accountName: draft?.kind === "transfer" ? draft.fromAccountName : (entry?.accountName ?? null),
+        amount: draft?.amount ?? null,
+        categoryName: entry?.categoryName ?? null,
+        currency: draft?.currency ?? null,
+        date: draft?.date ?? null,
+        details: draft?.details ?? null,
+        domain: entry?.domain ?? null,
+        kind: draft?.kind === "transfer" ? "transfer" : entryKind,
+        merchant: entry?.merchant ?? null,
+        parentCategoryName: entry?.parentCategoryName ?? null,
+        recurrence: entry?.recurrence ?? null,
+        toAccountName: draft?.kind === "transfer" ? draft.toAccountName : null,
+    } as const;
+}
+
+function mentionsCurrency(sentence: string, code: string): boolean {
+    const folded = sentence
+        .toLowerCase()
+        .normalize("NFD")
+        .replaceAll(/[\u0300-\u036F]/gu, "")
+        .normalize("NFC");
+    // A currency can run into the next word in Japanese and Korean, as in 20円払った.
+    for (const [, unit] of folded.matchAll(/\d\s*(円|ドル|ユーロ|ウォン|원|엔|달러|유로)/gu)) {
+        if (unit && WORD_CURRENCY.get(unit) === code) {
+            return true;
+        }
+    }
+    for (const match of folded.matchAll(/(?:us|r)\$|\p{L}+|\p{Sc}/gu)) {
+        const [word] = match;
+        // The singular "real" is also common in names like Real Madrid.
+        if (word === "real" && !/(?:\d|\b(?:um|un|one))\s*$/u.test(folded.slice(0, match.index))) {
+            continue;
+        }
+        if (word.toUpperCase() === code || SYMBOL_CURRENCY.get(word) === code || WORD_CURRENCY.get(word) === code) {
+            return true;
+        }
+    }
+    return false;
+}
+
+export function proposeDraft(
+    output: ModelOutput,
+    context: LedgerContext,
+    sentence: string,
+    previous?: VoiceDraft
+): ProposedDraft {
+    const { correction, fields } = output;
+    if (!output.found || (correction && (!previous || fields.length === 0))) {
+        return { draft: null, quotes: [] };
+    }
+    // A contradictory currency answer must never turn into a ledger-denominated amount.
+    if (
+        (fields.includes("currency") && output.currency === null) ||
+        draftCurrency(output.currency, context.currency).unresolved
+    ) {
+        return { draft: null, quotes: [] };
+    }
+    const base = draftFields(correction ? previous : undefined);
+    // On a fresh purchase an unmarked repeat may just be the model echoing the previous currency.
+    const copiedCurrency =
+        !correction &&
+        previous?.currency &&
+        previous.currency === output.currency?.trim().toUpperCase() &&
+        !mentionsCurrency(sentence, previous.currency);
+    const draft = normalizeDraft(
+        {
+            ...output,
+            accountName: fields.includes("accountName") ? output.accountName : base.accountName,
+            amount: !correction || fields.includes("amount") ? output.amount : base.amount,
+            categoryName: fields.includes("categoryName") ? output.categoryName : base.categoryName,
+            currency: fields.includes("currency") || (!correction && !copiedCurrency) ? output.currency : base.currency,
+            date: fields.includes("date") ? output.date : base.date,
+            details: fields.includes("details") ? output.details : base.details,
+            domain: fields.includes("merchant") ? output.domain : base.domain,
+            kind: !correction || fields.includes("kind") ? output.kind : base.kind,
+            merchant: fields.includes("merchant") ? output.merchant : base.merchant,
+            parentCategoryName: fields.includes("categoryName") ? output.parentCategoryName : base.parentCategoryName,
+            recurrence: fields.includes("recurrence") ? output.recurrence : base.recurrence,
+            toAccountName: fields.includes("toAccountName") ? output.toAccountName : base.toAccountName,
+        },
+        context
+    );
     return { draft, quotes: draft === null ? [] : normalizeQuotes(output.quotes, sentence) };
 }
 
-export function turnMessages(history: readonly { readonly reply: string; readonly said: string }[], sentence: string) {
+export function turnMessages(
+    previous: { draft: VoiceDraft; said: string } | null,
+    transcript: string,
+    context: LedgerContext
+) {
+    const { accounts, categoryTree, currency, language, today } = context;
+    const current = {
+        content: JSON.stringify({
+            accounts,
+            categoryTree: promptCategories(categoryTree),
+            currency,
+            language,
+            today,
+            transcript,
+            weekday: weekdayOf(today),
+        }),
+        role: "user" as const,
+    };
+    if (!previous) {
+        return [current];
+    }
     return [
-        ...history.flatMap((turn) => [
-            { content: turn.said, role: "user" as const },
-            { content: turn.reply, role: "assistant" as const },
-        ]),
-        { content: sentence, role: "user" as const },
+        { content: JSON.stringify({ transcript: previous.said }), role: "user" as const },
+        { content: JSON.stringify(draftFields(previous.draft)), role: "assistant" as const },
+        current,
     ];
 }
 
@@ -267,8 +389,9 @@ export const beginTurn = Effect.fn("VoiceEntry.beginTurn")(function* beginTurn(
     const turnId = yield* Effect.promise(() =>
         ctx.db.insert("voiceTurns", { order, said: turn.said, threadId: thread._id })
     );
-    const history = recent.flatMap(({ reply, said }) => (reply === undefined ? [] : [{ reply, said }]));
-    return { history, order, turnId };
+    const last = recent.findLast((item) => item.proposed?.draft != null);
+    const previous = last?.proposed?.draft ? { draft: last.proposed.draft, said: last.said } : null;
+    return { order, previous, turnId };
 });
 
 export const clearStreamCredits = Effect.fn("VoiceEntry.clearStreamCredits")(function* clearStreamCredits(

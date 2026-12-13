@@ -5,15 +5,25 @@ import { fails, fakeModel, searched } from "@outlayr/ai/testing";
 import type { FakeResponseStep } from "@outlayr/ai/testing";
 import revenuecatTest from "convex-revenuecat/test";
 import { convexTest } from "convex-test";
-import { describe, expect, it, vi } from "vite-plus/test";
+import * as Effect from "effect/Effect";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import schema from "../convex/schema";
 import { rateLimiter } from "./enrichment";
 import { runGroundedLookup, runGroundedLookupCall } from "./groundedLookup";
 import type { GroundedLookupCtx, GroundedRunArgs } from "./groundedLookup";
 import { runEdge } from "./lib/runEdge";
+import { logoResponse } from "./test.helpers";
 
 const modules = import.meta.glob("../convex/**/*.ts");
+
+beforeEach(() => {
+    vi.stubGlobal("fetch", () => Promise.resolve(logoResponse()));
+});
+
+afterEach(() => {
+    vi.unstubAllGlobals();
+});
 
 const searchModel = (...responses: FakeResponseStep[]) =>
     fakeModel(responses, { feature: "grounded_lookup", webSearch: true });
@@ -24,14 +34,14 @@ const callLookup = (fake: ReturnType<typeof searchModel>, args: GroundedRunArgs)
 const callRun = (ctx: GroundedLookupCtx, args: GroundedRunArgs, fake: ReturnType<typeof searchModel>) =>
     runEdge(runGroundedLookup(ctx, args, fake.model));
 
-const sentPrompt = (fake: ReturnType<typeof searchModel>) => JSON.stringify(fake.requests[0]?.messages);
-
 const BASE_ARGS = { income: false, key: "farmatodo", name: "Farmatodo" };
 
 const CONFIDENT_PAYLOAD = {
     categoryName: "Healthcare",
     domain: "farmatodo.com",
+    domainConfidence: "high",
     emoji: "💊",
+    merchantName: "Farmatodo",
     tags: ["pharmacy"],
 };
 
@@ -107,6 +117,106 @@ describe("runGroundedLookupCall (single-call collapse, measured 2026-08-03)", ()
         expect(outcome.outputTokens).toBeGreaterThan(0);
     });
 
+    it.each([{ domainConfidence: undefined }, { merchantName: " " }])(
+        "keeps incomplete verification %j out of both logo paths",
+        async (missing) => {
+            const text = JSON.stringify({ ...CONFIDENT_PAYLOAD, ...missing });
+            const outcome = await callLookup(searchModel(searched(text, ["https://www.farmatodo.com/"])), BASE_ARGS);
+
+            expect(outcome.answer).toMatchObject({ categoryName: "Healthcare", domain: null });
+            expect(outcome.candidate.domain).toBeNull();
+        }
+    );
+
+    it("uses a store chain's site to search for a branch but requires independent evidence", async () => {
+        const text = JSON.stringify({ ...CONFIDENT_PAYLOAD, domain: "becoenlinea.com", merchantName: "BECO" });
+        const grounding = searchModel(searched(text, ["https://directory.example/tiendas/becoenlinea.com"]));
+        const outcome = await callLookup(grounding, {
+            currency: "VES",
+            income: false,
+            key: "tiendas beco chacao|ves",
+            name: "TIENDAS BECO CHACAO",
+        });
+        const [request] = grounding.requests;
+        expect(JSON.parse(String(request?.messages[0]?.content))).toMatchObject({
+            catalogSite: { domain: "becoenlinea.com" },
+        });
+        expect(outcome.answer.domain).toBeNull();
+        expect(outcome.candidate.domain).toBeNull();
+    });
+
+    it.each([
+        ["Excelsior Gama", "https://empresa.gamaenlinea.com/nosotros/", "gamaenlinea.com"],
+        ["Excelsior Gama", "https://directory.example/gamaenlinea.com", null],
+        ["Another seller", "https://empresa.gamaenlinea.com/nosotros/", null],
+    ])(
+        "recovers a missing corporate logo only for the matching seller %s and source %s",
+        async (merchantName, url, expected) => {
+            const text = JSON.stringify({ ...CONFIDENT_PAYLOAD, domain: "excelsiorgama.com", merchantName });
+            const grounding = searchModel(searched(text, ["https://excelsiorgama.com/", url]));
+            const outcome = await runEdge(
+                runGroundedLookupCall(
+                    grounding.model,
+                    {
+                        currency: "VES",
+                        income: false,
+                        key: "excelsior gama|ves",
+                        name: "Excelsior Gama",
+                    },
+                    (site) => Effect.succeed(site === "gamaenlinea.com")
+                )
+            );
+            expect(outcome.answer.domain).toBe(expected);
+            expect(outcome.candidate.domain).toBe(expected);
+        }
+    );
+
+    it.each([
+        ["TOKS POLANCO", "MXN", "toks.com.mx"],
+        ["TOKS MARKET", "USD", undefined],
+        ["Restaurante El Portón Puebla", "MXN", "porton.com.mx"],
+        ["Restaurante El Portón Caracas", "VES", undefined],
+        ["Reembolso para Ana de Tiendas BECO", "VES", undefined],
+        ["TIENDAS BECONSA", "VES", undefined],
+    ])("limits market and branch hints for %s", async (name, currency, domain) => {
+        const grounding = searchModel(searched(JSON.stringify({ ...CONFIDENT_PAYLOAD, domain: null }), []));
+        await callLookup(grounding, { currency, income: false, key: "merchant", name });
+        const [request] = grounding.requests;
+        expect(JSON.parse(String(request?.messages[0]?.content)).catalogSite?.domain).toBe(domain);
+    });
+
+    it("does not replace Farmadon with a similarly named pharmacy found by search", async () => {
+        const grounding = searchModel(searched(JSON.stringify(CONFIDENT_PAYLOAD), ["https://farmatodo.com/tiendas"]));
+        const outcome = await callLookup(grounding, {
+            income: false,
+            key: "farmadon maracaibo|ves",
+            name: "FARMADON MARACAIBO",
+        });
+
+        expect(outcome.answer).toMatchObject({ categoryName: "Healthcare", domain: null, merchantName: null });
+        expect(outcome.candidate).toMatchObject({ domain: null, merchantName: null });
+    });
+
+    it.each([
+        ["OPENAI 04123", "ChatGPT", "chatgpt.com"],
+        ["AMZN Mktp US*2K4LM9", "Amazon", "amazon.com"],
+    ])("keeps a verified trading name for the billing alias %s", async (name, merchantName, domain) => {
+        const text = JSON.stringify({ ...CONFIDENT_PAYLOAD, domain, merchantName });
+        const grounding = searchModel(searched(text, [`https://${domain}/pricing/`]));
+        const outcome = await callLookup(grounding, { income: false, key: "merchant|usd", name });
+
+        expect(outcome.answer).toMatchObject({ domain, merchantName });
+    });
+
+    it("verifies an absolute DNS name from search against the same bare logo key", async () => {
+        const text = JSON.stringify({ ...CONFIDENT_PAYLOAD, domain: "www.farmatodo.com." });
+        const grounding = searchModel(searched(text, ["https://www.farmatodo.com./tiendas"]));
+        const outcome = await callLookup(grounding, BASE_ARGS);
+
+        expect(outcome.answer.domain).toBe("farmatodo.com");
+        expect(outcome.candidate.domain).toBe("farmatodo.com");
+    });
+
     it("drops Gemini's grounding redirects, so they cannot corroborate google.com", async () => {
         const redirect = "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AbC123";
         const grounding = searchModel(searched(JSON.stringify(CONFIDENT_PAYLOAD), [redirect]));
@@ -114,6 +224,63 @@ describe("runGroundedLookupCall (single-call collapse, measured 2026-08-03)", ()
         const outcome = await callLookup(grounding, BASE_ARGS);
 
         expect(outcome.sources).toStrictEqual([]);
+    });
+
+    it("returns the storefront when only its corroborated logo is usable", async () => {
+        const grounding = searchModel(
+            searched(JSON.stringify({ ...CONFIDENT_PAYLOAD, alternateDomain: "www.farmatodo.com.ve" }), [
+                "https://farmatodo.com/",
+                "https://store.farmatodo.com.ve/offers",
+            ])
+        );
+        vi.stubGlobal("fetch", (input: RequestInfo | URL) => {
+            const url = input instanceof Request ? input.url : String(input);
+            return Promise.resolve(
+                url === "https://logos.tryoutlayr.com/merchants/farmatodo.com.ve"
+                    ? logoResponse()
+                    : new Response(null, { status: 404 })
+            );
+        });
+
+        const outcome = await callLookup(grounding, BASE_ARGS);
+        expect(outcome.answer.domain).toBe("farmatodo.com.ve");
+        expect(outcome.candidate.domain).toBe("farmatodo.com.ve");
+    });
+
+    it.each([
+        ["delivery.rincon.com.mx", "rincon.com.mx"],
+        ["pedidos.el-rincon.com", "el-rincon.com"],
+        ["delivery.pedidos.example", null],
+        ["rincon.marketplace.example", null],
+    ])("recovers only a matching merchant's own logo from %s", async (domain, expected) => {
+        const text = JSON.stringify({ ...CONFIDENT_PAYLOAD, domain, merchantName: "El Rincón" });
+        const grounding = searchModel(searched(text, [`https://${domain}/menu`]));
+        const outcome = await runEdge(
+            runGroundedLookupCall(grounding.model, { income: false, key: "el rincon", name: "El Rincón" }, (site) =>
+                Effect.succeed(site !== domain)
+            )
+        );
+        expect(outcome.answer.domain).toBe(expected);
+        expect(outcome.candidate.domain).toBe(expected);
+    });
+
+    it("does not probe an unsupported alternate when the main site has no logo", async () => {
+        const grounding = searchModel(
+            searched(JSON.stringify({ ...CONFIDENT_PAYLOAD, alternateDomain: "unrelated.example" }), [
+                "https://farmatodo.com/",
+                "https://directory.example/unrelated.example",
+            ])
+        );
+        const probes: string[] = [];
+        const outcome = await runEdge(
+            runGroundedLookupCall(grounding.model, BASE_ARGS, (domain) => {
+                probes.push(domain);
+                return Effect.succeed(domain === "unrelated.example");
+            })
+        );
+        expect(probes).toStrictEqual(["farmatodo.com"]);
+        expect(outcome.answer).toMatchObject({ domain: null, merchantName: "Farmatodo", categoryName: "Healthcare" });
+        expect(outcome.candidate.domain).toBeNull();
     });
 });
 
@@ -170,6 +337,20 @@ describe("runGroundedLookup guards (ADR-11 order)", () => {
         const spend = await t.run((ctx) => ctx.db.query("groundedSpend").collect());
         expect(spend).toHaveLength(1);
         expect(spend[0]).toMatchObject({ published: true });
+    });
+
+    it("records spend without publishing a domain when the logo worker is unavailable", async () => {
+        const t = convexTest(schema, modules);
+        rateLimiterTest.register(t);
+        revenuecatTest.register(t);
+        vi.stubGlobal("fetch", () => Promise.resolve(new Response(null, { status: 503 })));
+        const grounding = searchModel(searched(JSON.stringify(CONFIDENT_PAYLOAD), ["https://farmatodo.com/"]));
+        await t.action(async (ctx) => callRun(ctx, BASE_ARGS, grounding));
+        await expect(t.run((ctx) => ctx.db.query("merchantKnowledge").first())).resolves.toBeNull();
+        await expect(t.run((ctx) => ctx.db.query("groundedSpend").first())).resolves.toMatchObject({
+            published: false,
+            searchCalls: 1,
+        });
     });
 
     it("a thrown model call records spend as unpublished instead of dying uncaught", async () => {
@@ -258,7 +439,7 @@ describe("runGroundedLookupCall for a queued row", () => {
             )
         );
 
-        const outcome = await callLookup(grounding, TREE_ARGS);
+        const outcome = await callLookup(grounding, { ...TREE_ARGS, distinctId: "private-id" });
 
         expect(outcome.answer).toStrictEqual({
             categoryName: "Trips",
@@ -269,16 +450,60 @@ describe("runGroundedLookupCall for a queued row", () => {
             tags: ["luggage"],
         });
         expect(outcome.candidate).toMatchObject({ categoryName: "Travel", merchantName: "Care4Bag" });
-        expect(sentPrompt(grounding)).toContain("Trips");
+        const [request] = grounding.requests;
+        expect(JSON.stringify(request?.systemPrompts)).not.toMatch(/Trips|CARE4BAG|private-id/);
+        expect(request?.messages[0]?.role).toBe("user");
+        expect(JSON.parse(String(request?.messages[0]?.content))).toStrictEqual({
+            canonicalCategories: expect.arrayContaining(["Travel"]),
+            categoryTree: TREE_ARGS.categoryTree,
+            income: false,
+            name: TREE_ARGS.name,
+        });
     });
 
-    it("keeps a guessed domain off the answer", async () => {
+    it.each([
+        ["high", "https://care4bag.gr.example.org/"],
+        ["medium", "https://directory.example.org/care4bag.gr"],
+        ["low", "https://care4bag.gr/"],
+    ])("keeps a %s confidence mismatch or guess out of both logo paths", async (domainConfidence, source) => {
+        const result = {
+            canonicalCategory: "Travel",
+            categoryName: "Trips",
+            domain: "care4bag.gr",
+            domainConfidence,
+            merchantName: "Care4Bag",
+            tags: [],
+        };
+        const grounding = searchModel(searched(JSON.stringify(result), [source]));
+        const outcome = await callLookup(grounding, TREE_ARGS);
+
+        expect(outcome.answer).toMatchObject({ categoryName: "Trips", domain: null, merchantName: "Care4Bag" });
+        expect(outcome.candidate.domain).toBeNull();
+    });
+
+    it("keeps the first category in the owner's language separate from the shared category", async () => {
+        const result = {
+            canonicalCategory: "Healthcare",
+            categoryName: "Salud",
+            domain: "WWW.FARMATODO.COM",
+            domainConfidence: "medium",
+            merchantName: "Farmatodo",
+            tags: [],
+        };
+        const grounding = searchModel(searched(JSON.stringify(result), ["https://tienda.farmatodo.com/"]));
+        const outcome = await callLookup(grounding, { ...BASE_ARGS, categoryTree: [], locale: "es-VE" });
+
+        expect(outcome.answer).toMatchObject({ categoryName: "Salud", domain: "farmatodo.com" });
+        expect(outcome.candidate.categoryName).toBe("Healthcare");
+    });
+
+    it("drops even a high-confidence domain if the provider returns no sources", async () => {
         const grounding = searchModel({
             text: JSON.stringify({
                 canonicalCategory: "Travel",
                 categoryName: "Trips",
                 domain: "care4bag.com",
-                domainConfidence: "low",
+                domainConfidence: "high",
                 merchantName: "Care4Bag",
                 tags: [],
             }),

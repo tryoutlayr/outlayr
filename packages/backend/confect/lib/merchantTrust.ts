@@ -1,7 +1,7 @@
 import { CANONICAL_CATEGORY_NAMES } from "@outlayr/money/contract";
 import { isMatchableKey, merchantKey } from "@outlayr/money/merchant-key";
 
-import { DOMAIN_PATTERN, MAX_DOMAIN_LENGTH, MAX_TAG_LENGTH, MAX_TAGS, PICTOGRAPHIC } from "./sanitizeLimits";
+import { isMerchantDomain, MAX_TAG_LENGTH, MAX_TAGS, PICTOGRAPHIC } from "./sanitizeLimits";
 
 const KNOWLEDGE_KEY_CURRENCY = /^[a-z]{3,4}$/;
 const MAX_KNOWLEDGE_KEY_LENGTH = 64;
@@ -35,20 +35,21 @@ export interface KnowledgeCandidate {
     tags: readonly string[];
 }
 
-// Exact host or a subdomain, not a public-suffix parse: this may only ever reject, never widen.
+// A shared country suffix alone would corroborate every merchant in that market.
+const SHARED_SUFFIX = /^(?:ac|co|com|edu|go|gob|gov|net|org)\.[a-z]{2}$/i;
+
 export function corroborates(domain: string, sourceUrl: string): boolean {
-    let host: string;
-    try {
-        host = new URL(sourceUrl).hostname.toLowerCase();
-    } catch {
+    if (SHARED_SUFFIX.test(domain) || !URL.canParse(sourceUrl)) {
+        return false;
+    }
+    const { protocol, username, password, hostname } = new URL(sourceUrl);
+    if ((protocol !== "https:" && protocol !== "http:") || username || password) {
         return false;
     }
     const normalizedDomain = domain.toLowerCase();
+    // Search sometimes returns a fully qualified host with the DNS root dot.
+    const host = hostname.replace(/\.$/, "");
     return host === normalizedDomain || host.endsWith(`.${normalizedDomain}`);
-}
-
-function isSanitizedDomain(domain: string): boolean {
-    return domain.length <= MAX_DOMAIN_LENGTH && DOMAIN_PATTERN.test(domain);
 }
 
 function tagsAreSanitized(tags: readonly string[]): boolean {
@@ -73,7 +74,7 @@ function emojiIsSanitized(emoji: string | null): boolean {
 // a personal string like "Rent for Maria's apartment" out, since no public source exists for it.
 export function shouldPublish(candidate: KnowledgeCandidate, sources: readonly { url: string }[]): boolean {
     const { domain } = candidate;
-    if (domain === null || !isSanitizedDomain(domain)) {
+    if (domain === null || !isMerchantDomain(domain)) {
         return false;
     }
     if (!sources.some((source) => corroborates(domain, source.url))) {

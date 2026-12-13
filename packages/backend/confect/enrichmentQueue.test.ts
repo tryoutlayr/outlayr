@@ -3,7 +3,7 @@
 import rateLimiterTest from "@convex-dev/rate-limiter/test";
 import workpoolTest from "@convex-dev/workpool/test";
 import type { TextModel } from "@outlayr/ai/model";
-import { answers, fails, fakeModel } from "@outlayr/ai/testing";
+import { answers, fails, fakeModel, searched } from "@outlayr/ai/testing";
 import type { FakeResponseStep } from "@outlayr/ai/testing";
 import type { Route } from "@outlayr/model-router/route";
 import { AI_CONSENT_VERSION } from "@outlayr/money/contract";
@@ -13,13 +13,13 @@ import { convexTest } from "convex-test";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import { describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { api, internal } from "../convex/_generated/api";
 import type { Doc } from "../convex/_generated/dataModel";
 import schema from "../convex/schema";
 import { resolveJob } from "./enrichmentQueue";
-import { authenticatedAs, grantPro, seedAuthUser, seedProUser } from "./test.helpers";
+import { authenticatedAs, grantPro, logoResponse, seedAuthUser, seedProUser } from "./test.helpers";
 
 const modules = import.meta.glob("../convex/**/*.ts");
 
@@ -117,6 +117,10 @@ describe("enqueue", () => {
 });
 
 describe(resolveJob, () => {
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
     it("answers from published knowledge without asking a model", async () => {
         const t = setup();
         await t.run((ctx) =>
@@ -198,6 +202,36 @@ describe(resolveJob, () => {
 });
 
 describe("shared answers", () => {
+    it.each([null, "Paycheck"])(
+        "keeps a grounded expense private when the shared category is %s",
+        async (canonicalCategory) => {
+            vi.stubGlobal("fetch", () => Promise.resolve(logoResponse()));
+            const t = setup();
+            const response = {
+                canonicalCategory,
+                categoryName: "Travel",
+                domain: "care4bag.gr",
+                domainConfidence: "high",
+                merchantName: "Care4Bag",
+                tags: ["luggage"],
+            };
+            const { model } = fakeModel([searched(JSON.stringify(response), ["https://www.care4bag.gr/"])], {
+                feature: "grounded_lookup",
+                webSearch: true,
+            });
+
+            const answer = await t.action((ctx) =>
+                Effect.runPromise(resolveJob(ctx, queuedRow({ grounded: true }), { grounded: model }))
+            );
+
+            expect(answer).toMatchObject({ categoryName: "Travel", domain: "care4bag.gr", isNewCategory: false });
+            await expect(t.run((ctx) => ctx.db.query("merchantKnowledge").first())).resolves.toBeNull();
+            await expect(t.run((ctx) => ctx.db.query("groundedSpend").first())).resolves.toMatchObject({
+                published: false,
+            });
+        }
+    );
+
     it("a model answer is kept under the merchant's aliases, so another descriptor for it hits", async () => {
         const t = setup();
         const fast = fastModel({
@@ -240,6 +274,23 @@ describe("shared answers", () => {
 });
 
 describe("model route", () => {
+    it("falls back to the fast model for a grounded job when the search budget is zero", async () => {
+        const t = setup();
+        const { model } = fakeModel([fails()], { feature: "grounded_lookup", webSearch: true });
+        const fast = fastModel({ categoryName: "Travel", domain: null, isNewCategory: false, tags: [] });
+        const config = ConfigProvider.fromEnv({ env: { GROUNDED_BUDGET_MICROS: "0" } });
+        const answer = await t.action((ctx) =>
+            Effect.runPromise(
+                resolveJob(ctx, queuedRow({ grounded: true }), { fast, grounded: model }).pipe(
+                    Effect.provideService(ConfigProvider.ConfigProvider, config)
+                )
+            )
+        );
+
+        expect(answer).toMatchObject({ categoryName: "Travel" });
+        await expect(t.run((ctx) => ctx.db.query("groundedSpend").first())).resolves.toBeNull();
+    });
+
     const sharedModelId = async (t: ReturnType<typeof setup>, env: Record<string, string> = {}) => {
         const fast = fastModel({
             brand: "Care4Bag",

@@ -28,6 +28,15 @@ describe(corroborates, () => {
     it("rejects an unparseable url", () => {
         expect(corroborates("farmatodo.com", "not a url")).toBeFalsy();
     });
+
+    it.each([
+        ["com.mx", "https://tienda.example.com.mx/"],
+        ["co.uk", "https://unrelated.co.uk/"],
+        ["example.com", "ftp://example.com/"],
+        ["example.com", "https://user@example.com/"],
+    ])("rejects %s when %s cannot verify a merchant website", (domain, url) => {
+        expect(corroborates(domain, url)).toBeFalsy();
+    });
 });
 
 describe(isKnowledgeKey, () => {

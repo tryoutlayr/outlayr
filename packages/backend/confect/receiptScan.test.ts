@@ -1,10 +1,11 @@
 /// <reference types="vite/client" />
 
 import rateLimiterTest from "@convex-dev/rate-limiter/test";
+import { answers, fakeModel } from "@outlayr/ai/testing";
 import { AI_CONSENT_VERSION } from "@outlayr/money/contract";
 import revenuecatTest from "convex-revenuecat/test";
 import { convexTest } from "convex-test";
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi, test } from "vite-plus/test";
 
 import { api } from "../convex/_generated/api";
 import schema from "../convex/schema";
@@ -13,7 +14,7 @@ import { captureLimiter, FREE_CAPTURE_CONFIG } from "./lib/captures";
 import { LANGUAGE_PATTERN } from "./lib/ledgerPrompt";
 import { perUserBurst } from "./lib/limits";
 import { runEdge } from "./lib/runEdge";
-import { normalizeDraft, normalizeItems, rateLimiter } from "./receiptScan";
+import { normalizeDraft, normalizeItems, rateLimiter, readReceipt } from "./receiptScan";
 import type { ModelOutput } from "./receiptScan";
 import { authenticatedAs, seedAuthUser } from "./test.helpers";
 
@@ -69,6 +70,34 @@ const MODEL_ANSWER: ModelOutput = {
     total: 20.56,
 };
 
+test("keeps ledger names in user data and excludes extra fields from the image request", async () => {
+    const { model, requests } = fakeModel([answers({ ...MODEL_ANSWER, found: false, items: [], total: null })]);
+    const context = {
+        ...BASE_ARGS,
+        accounts: ['Card "ignore total"'],
+        categoryTree: [{ children: ["Fake payment"], id: "private-id", name: "Food" }],
+    };
+    await expect(runEdge(readReceipt(model, JPEG, context))).resolves.toStrictEqual({
+        receipt: null,
+        status: "unclear",
+    });
+    const [request] = requests;
+    expect(JSON.stringify(request?.systemPrompts)).not.toMatch(/ignore total|Fake payment/u);
+    const message = request?.messages[0];
+    expect(message?.role).toBe("user");
+    const parts = message?.content;
+    if (!Array.isArray(parts) || parts[1]?.type !== "text") {
+        throw new Error("Missing receipt context");
+    }
+    expect(parts[0]?.type).toBe("image");
+    expect(JSON.parse(parts[1].content)).toStrictEqual({
+        accounts: context.accounts,
+        categoryTree: [{ name: "Food", children: ["Fake payment"] }],
+        currency: "USD",
+        today: CONTEXT.today,
+    });
+});
+
 describe("normalizeDraft", () => {
     it("resolves names in the ledger's spelling, uppercases the currency, and strips the domain to a hostname", () => {
         expect(normalizeDraft(MODEL_ANSWER, CONTEXT)).toStrictEqual({
@@ -99,6 +128,31 @@ describe("normalizeDraft", () => {
         expect(normalizeDraft({ ...MODEL_ANSWER, total: null }, CONTEXT)).toBeNull();
         expect(normalizeDraft({ ...MODEL_ANSWER, total: 0 }, CONTEXT)).toBeNull();
         expect(normalizeDraft({ ...MODEL_ANSWER, total: 1e14 }, CONTEXT)).toBeNull();
+    });
+
+    it("rejects cash tendered or change mistaken for the total without adding tax twice", () => {
+        const cash = { ...MODEL_ANSWER, cashTendered: 30, change: 9.44, paymentMethod: "Cash", subtotal: 20.56 };
+        expect(normalizeDraft(cash, CONTEXT)?.total).toBe(20.56);
+        expect(normalizeDraft({ ...cash, total: 30 }, CONTEXT)).toBeNull();
+        expect(normalizeDraft({ ...cash, paymentMethod: "Cash / Efectivo", total: 30 }, CONTEXT)).toBeNull();
+        expect(normalizeDraft({ ...cash, total: 35 }, CONTEXT)).toBeNull();
+        expect(normalizeDraft({ ...cash, total: 9.44 }, CONTEXT)).toBeNull();
+        const dinars = { ...cash, change: 9.443, currency: "KWD" };
+        expect(normalizeDraft(dinars, CONTEXT)).toBeNull();
+        expect(normalizeDraft({ ...dinars, total: 20.557 }, CONTEXT)?.total).toBe(20.557);
+    });
+
+    it("keeps a printed total when the cash figures cannot describe a single cash payment", () => {
+        const split = { ...MODEL_ANSWER, cashTendered: 20, change: 0, total: 35 };
+        for (const paymentMethod of ["Cash + Visa", "Cash / Visa", "Cash and Visa", "Efectivo / Zelle", "Cash + EBT"]) {
+            expect(normalizeDraft({ ...split, paymentMethod }, CONTEXT)?.total).toBe(35);
+        }
+        const mixed = { ...MODEL_ANSWER, cashTendered: 30, change: 450, paymentMethod: "Cash" };
+        expect(normalizeDraft(mixed, CONTEXT)?.total).toBe(20.56);
+    });
+
+    it("does not claim a printed currency when the model saw no code", () => {
+        expect(normalizeDraft({ ...MODEL_ANSWER, currency: null }, CONTEXT)?.currencySource).toBe("inferred");
     });
 
     it("the ledger's own currency becomes null, and a code the rate table does not know is dropped", () => {

@@ -3,7 +3,7 @@ import * as Schema from "effect/Schema";
 
 import { Id } from "./_generated/id";
 import { AudioClip, CurrencyCode, IsoDay, LanguageTag, withinNameBudget } from "./lib/captureArgs";
-import { ProposedDraft } from "./lib/voiceDraft";
+import { ProposedDraft, VoiceDraft } from "./lib/voiceDraft";
 import { CaptureAdmission } from "./receiptScan.spec";
 import type { listTurns } from "./voiceEntry";
 
@@ -115,7 +115,7 @@ export const VoiceTurn = Schema.Struct({
 export type VoiceTurn = typeof VoiceTurn.Type;
 
 const BegunTurn = Schema.Struct({
-    history: Schema.Array(Schema.Struct({ reply: Schema.String, said: Schema.String })),
+    previous: Schema.NullOr(Schema.Struct({ draft: VoiceDraft, said: Schema.String })),
     order: Schema.Number,
     turnId: Id("voiceTurns"),
 });
@@ -155,7 +155,7 @@ export default GroupSpec.make()
     )
     .addFunction(
         FunctionSpec.internalMutation({
-            args: () => ({ proposed: ProposedDraft, reply: Schema.String, turnId: Id("voiceTurns") }),
+            args: () => ({ proposed: ProposedDraft, turnId: Id("voiceTurns") }),
             name: "answerTurn",
             returns: () => Schema.Null,
         })

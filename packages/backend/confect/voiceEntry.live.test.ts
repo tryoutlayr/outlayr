@@ -59,7 +59,7 @@ describe.skipIf(model === undefined)("voice thread, live", () => {
         });
         expect(first?.proposed?.quotes).toContainEqual(expect.objectContaining({ field: "amount" }));
 
-        await expect(say("No, that was today, and put it under groceries")).resolves.toMatchObject({ status: "ok" });
+        await expect(say("No, fue hoy y ponlo en Groceries")).resolves.toMatchObject({ status: "ok" });
         const [, second] = await asUser.query(api.voiceEntry.turns, { threadId });
         expect(second?.proposed?.draft).toMatchObject({
             accountName: "Amex",
@@ -68,5 +68,17 @@ describe.skipIf(model === undefined)("voice thread, live", () => {
             date: "2026-09-03",
             kind: "entry",
         });
+
+        await expect(say("También pagué siete euros por un taxi")).resolves.toMatchObject({ status: "ok" });
+        const third = (await asUser.query(api.voiceEntry.turns, { threadId })).at(2);
+        expect(third?.proposed?.draft).toMatchObject({
+            accountName: null,
+            amount: 7,
+            currency: "EUR",
+            date: context.today,
+            kind: "entry",
+            recurrence: null,
+        });
+        expect(third?.proposed?.draft).not.toMatchObject({ merchant: "Starbucks" });
     }, 120_000);
 });

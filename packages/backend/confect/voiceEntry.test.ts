@@ -21,9 +21,11 @@ import { fixedBurst, perUserBurst } from "./lib/limits";
 import { runEdge } from "./lib/runEdge";
 import { authenticatedAs, seedAuthUser } from "./test.helpers";
 import {
+    CONTEXT_TURNS,
     DELETE_BATCH,
     ENDED_THREAD_GRACE_MS,
     normalizeDraft,
+    proposeDraft,
     normalizeQuotes,
     PROPOSE_DRAFT_TOOL,
     rateLimiter,
@@ -112,10 +114,12 @@ const MODEL_ANSWER = {
     accountName: "Amex",
     amount: 12.5,
     categoryName: "Coffee",
+    correction: false,
     currency: null,
     date: "2026-09-02",
     details: null,
     domain: "starbucks.com",
+    fields: ["accountName", "amount", "categoryName", "date", "merchant"] as const,
     found: true,
     kind: "expense" as const,
     merchant: "Starbucks",
@@ -158,6 +162,34 @@ describe("normalizeQuotes", () => {
 });
 
 describe("normalizeDraft", () => {
+    it("keeps the amount of a new purchase when only the merchant is marked", () => {
+        const proposal = proposeDraft({ ...MODEL_ANSWER, fields: ["merchant"] }, BASE_ARGS, "Starbucks 12.50");
+        expect(proposal.draft?.amount).toBe(12.5);
+    });
+
+    it.each([
+        ["EUR", "Pagué veinte euros por el bus", "EUR"],
+        ["BRL", "Pagué siete por el partido del Real Madrid", null],
+        ["BRL", "Paguei um real pelo café", "BRL"],
+        ["JPY", "バスに20円払った", "JPY"],
+        ["KRW", "버스에 5000원을 썼어", "KRW"],
+    ] as const)("checks whether the new transcript repeats %s in %s", (currency, sentence, expected) => {
+        const answer = { ...MODEL_ANSWER, currency };
+        const previous = normalizeDraft(answer, BASE_ARGS);
+        const proposal = proposeDraft(
+            { ...answer, amount: 20, fields: ["amount", "merchant"], merchant: "Bus" },
+            BASE_ARGS,
+            sentence,
+            previous ?? undefined
+        );
+        expect(proposal.draft?.currency).toBe(expected);
+    });
+
+    it("keeps a foreign currency missing from the first turn's field list", () => {
+        const proposal = proposeDraft({ ...MODEL_ANSWER, currency: "EUR" }, BASE_ARGS, "Paid 12.50 euros");
+        expect(proposal.draft?.currency).toBe("EUR");
+    });
+
     it("keeps a well-formed answer whole, including the spoken account and yesterday's date", () => {
         expect(normalizeDraft(MODEL_ANSWER, BASE_ARGS)).toStrictEqual({
             accountName: "Amex",
@@ -178,6 +210,7 @@ describe("normalizeDraft", () => {
     it("a domain is kept as a bare host; a url is trimmed to one; junk is dropped; a transfer has none", () => {
         const at = (domain: string | null) => normalizeDraft({ ...MODEL_ANSWER, domain }, BASE_ARGS);
         expect(at("https://www.Carrefour.es/shop")).toMatchObject({ domain: "carrefour.es" });
+        expect(at("https://img.logo.dev/carrefour.es")).toMatchObject({ domain: null });
         expect(at("mercadona")).toMatchObject({ domain: null });
         expect(at("not a host")).toMatchObject({ domain: null });
         const moved = { ...MODEL_ANSWER, kind: "transfer" as const, toAccountName: "Amex" };
@@ -255,11 +288,11 @@ describe("normalizeDraft", () => {
         expect(normalizeDraft({ ...MODEL_ANSWER, date: "tomorrow" }, BASE_ARGS)?.date).toBe("2026-09-03");
     });
 
-    it("the ledger's own currency reads as null; a catalog code is kept upper-cased; junk and unknown codes are dropped", () => {
+    it("the ledger's own currency reads as null; a catalog code is kept upper-cased; an unresolved currency blocks the draft", () => {
         expect(normalizeDraft({ ...MODEL_ANSWER, currency: "usd" }, BASE_ARGS)?.currency).toBeNull();
         expect(normalizeDraft({ ...MODEL_ANSWER, currency: "eur" }, BASE_ARGS)?.currency).toBe("EUR");
-        expect(normalizeDraft({ ...MODEL_ANSWER, currency: "dollars" }, BASE_ARGS)?.currency).toBeNull();
-        expect(normalizeDraft({ ...MODEL_ANSWER, currency: "rmb" }, BASE_ARGS)?.currency).toBeNull();
+        expect(normalizeDraft({ ...MODEL_ANSWER, currency: "dollars" }, BASE_ARGS)).toBeNull();
+        expect(normalizeDraft({ ...MODEL_ANSWER, currency: "rmb" }, BASE_ARGS)).toBeNull();
     });
 
     it("no amount, found:false, or an amount past the ledger's ceiling is null — the tool's word for unclear", () => {
@@ -687,7 +720,7 @@ describe("openStream + speakText credits", () => {
 
 describe("a voice turn", () => {
     const TURN_ARGS = {
-        accounts: BASE_ARGS.accounts,
+        accounts: [...BASE_ARGS.accounts, "Ahorros privados"],
         aiConsent: AI_CONSENT_VERSION,
         categoryTree: BASE_ARGS.categoryTree,
         currency: "USD",
@@ -711,27 +744,142 @@ describe("a voice turn", () => {
             await asUser.action(api.voiceEntry.openStream, { aiConsent: AI_CONSENT_VERSION, threadId });
             return asUser.action(api.voiceEntry.speakText, { ...TURN_ARGS, threadId, transcript });
         };
-        return { asUser, say, threadId };
+        return { asUser, say, t, threadId };
     }
 
-    it("stores the draft, hands it back as context for a correction, and the screen reads both turns", async () => {
-        const requests = stubModel(answers(MODEL_ANSWER), answers({ ...MODEL_ANSWER, amount: 15 }));
+    it("replays the normalized draft after noise and applies only the spoken correction across languages", async () => {
+        const requests = stubModel(
+            answers({
+                ...MODEL_ANSWER,
+                accountName: "amex",
+                currency: "eur",
+                domain: "https://www.starbucks.com/order",
+                fields: [...MODEL_ANSWER.fields, "currency", "recurrence"],
+                recurrence: { every: 1, unit: "month" },
+            }),
+            answers({
+                accountName: null,
+                amount: null,
+                categoryName: null,
+                correction: false,
+                currency: null,
+                date: null,
+                details: null,
+                domain: null,
+                fields: [],
+                found: false,
+                kind: null,
+                merchant: null,
+                quotes: [],
+                recurrence: null,
+                toAccountName: null,
+            }),
+            answers({
+                ...MODEL_ANSWER,
+                amount: 15,
+                correction: true,
+                date: null,
+                fields: ["amount"],
+                kind: null,
+                merchant: "Wrong merchant",
+                quotes: [{ field: "amount", text: "quince" }],
+            })
+        );
         const { asUser, say, threadId } = await speaking();
+        const first = "Twelve fifty euros at Starbucks monthly on Amex starting yesterday";
+        await say(first);
+        await expect(say("hello")).resolves.toMatchObject({ order: 1, status: "ok" });
+        await expect(say("No, eran quince")).resolves.toMatchObject({ order: 2, status: "ok" });
 
-        await expect(say("twelve fifty at Starbucks")).resolves.toMatchObject({ order: 0, status: "ok" });
-        await expect(say("no, fifteen")).resolves.toMatchObject({ order: 1, status: "ok" });
+        expect(requests[2]?.messages.map(({ role }) => role)).toStrictEqual(["user", "assistant", "user"]);
+        expect(requests[2]?.messages[0]?.content).toBe(JSON.stringify({ transcript: first }));
+        expect(requests[2]?.messages[1]?.content).toContain('"domain":"starbucks.com"');
+        expect(requests[2]?.messages[1]?.content).not.toContain("/order");
+        const [original, noise, corrected] = await asUser.query(api.voiceEntry.turns, { threadId });
+        expect(original?.proposed?.draft).toMatchObject({
+            accountName: "Amex",
+            currency: "EUR",
+            date: "2026-09-02",
+            domain: "starbucks.com",
+            merchant: "Starbucks",
+            recurrence: { every: 1, unit: "month" },
+        });
+        expect(noise?.proposed).toStrictEqual({ draft: null, quotes: [] });
+        expect(corrected?.proposed).toStrictEqual({
+            draft: { ...original?.proposed?.draft, amount: 15 },
+            quotes: [{ field: "amount", text: "quince" }],
+        });
+    });
 
-        expect(requests[1]?.messages).toStrictEqual([
-            { content: "twelve fifty at Starbucks", role: "user" },
-            { content: JSON.stringify(MODEL_ANSWER), role: "assistant" },
-            { content: "no, fifteen", role: "user" },
-        ]);
+    it("discards copied fields when a new purchase follows a recurring foreign payment", async () => {
+        const subscription = {
+            ...MODEL_ANSWER,
+            currency: "EUR",
+            details: "Plan familiar",
+            fields: [...MODEL_ANSWER.fields, "currency", "details", "recurrence"],
+            recurrence: { every: 1, unit: "month" },
+        };
+        stubModel(
+            answers(subscription),
+            answers({ ...subscription, amount: 7, fields: ["amount", "merchant"], merchant: "Bus", domain: null })
+        );
+        const { asUser, say, threadId } = await speaking();
+        await say("Ayer doce cincuenta euros al mes en Starbucks con Amex por el plan familiar");
+        await say("También pagué siete por el bus");
+        const [, next] = await asUser.query(api.voiceEntry.turns, { threadId });
+        expect(next?.proposed?.draft).toMatchObject({
+            accountName: null,
+            amount: 7,
+            categoryName: null,
+            currency: null,
+            date: BASE_ARGS.today,
+            details: null,
+            domain: null,
+            merchant: "Bus",
+            recurrence: null,
+        });
+    });
+
+    it("rejects an unresolved denomination without losing the last transfer or swapping its accounts", async () => {
+        stubModel(
+            answers({
+                ...MODEL_ANSWER,
+                accountName: "Checking",
+                currency: "EUR",
+                fields: ["accountName", "amount", "currency", "kind", "toAccountName"],
+                kind: "transfer",
+                toAccountName: "Amex",
+            }),
+            answers({ ...MODEL_ANSWER, correction: true, currency: "RMB", fields: ["currency"] }),
+            answers({ ...MODEL_ANSWER, amount: 50, correction: true, fields: ["amount"] })
+        );
+        const { asUser, say, threadId } = await speaking();
+        await say("Move twelve fifty euros from Checking to Amex");
+        await say("Actually in RMB");
+        await say("Non, cinquante");
+        const [, unresolved, corrected] = await asUser.query(api.voiceEntry.turns, { threadId });
+        expect(unresolved?.proposed).toStrictEqual({ draft: null, quotes: [] });
+        expect(corrected?.proposed?.draft).toMatchObject({
+            amount: 50,
+            currency: "EUR",
+            fromAccountName: "Checking",
+            kind: "transfer",
+            toAccountName: "Amex",
+        });
+    });
+
+    it("does not revive an old payment when a correction has no recent valid draft", async () => {
+        const requests = stubModel(
+            answers(MODEL_ANSWER),
+            answers({ ...MODEL_ANSWER, correction: true, fields: ["date"] })
+        );
+        const { asUser, say, threadId, t } = await speaking();
+        await say("Twelve fifty at Starbucks");
+        await sayInto(t, threadId, "unanswered", CONTEXT_TURNS);
+        await say("Non, c’était hier");
+        expect(requests[1]?.messages).toHaveLength(1);
         const turns = await asUser.query(api.voiceEntry.turns, { threadId });
-        expect(turns.map((turn) => [turn.order, turn.said, turn.proposed?.draft?.amount])).toStrictEqual([
-            [0, "twelve fifty at Starbucks", 12.5],
-            [1, "no, fifteen", 15],
-        ]);
-        expect(turns[0]?.proposed?.draft).toMatchObject({ accountName: "Amex", kind: "entry", merchant: "Starbucks" });
+        expect(turns.at(-1)?.proposed?.draft).toBeNull();
     });
 
     it("a failed model call is providerError, and its sentence never reaches the next turn as context", async () => {
@@ -741,7 +889,16 @@ describe("a voice turn", () => {
         await expect(say("twelve fifty at Starbucks")).resolves.toMatchObject({ status: "providerError" });
         await expect(asUser.query(api.voiceEntry.turns, { threadId })).resolves.toMatchObject([{ proposed: null }]);
         await say("twelve fifty at Starbucks");
-        expect(requests[1]?.messages).toStrictEqual([{ content: "twelve fifty at Starbucks", role: "user" }]);
+        const messages = requests[1]?.messages;
+        expect(messages).toHaveLength(1);
+        const content = messages?.[0]?.content;
+        expect(typeof content === "string" && JSON.parse(content)).toMatchObject({
+            accounts: TURN_ARGS.accounts,
+            categoryTree: BASE_ARGS.categoryTree,
+            transcript: "twelve fifty at Starbucks",
+        });
+        expect(JSON.stringify(requests[1]?.systemPrompts)).not.toContain("Groceries");
+        expect(JSON.stringify(requests[1]?.systemPrompts)).not.toContain("Ahorros privados");
     });
 
     it("listTurns still answers a pre-#647 build in the agent's UIMessage shape, with empty streams", async () => {

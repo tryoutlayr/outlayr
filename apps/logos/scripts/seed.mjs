@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 
 const origin = process.argv[2] ?? "https://logos.tryoutlayr.com";
-const map = readFileSync(new URL("../../native/src/domain/merchant-map.ts", import.meta.url), "utf-8");
+const map = readFileSync(new URL("../../../packages/money/src/merchant-catalog.ts", import.meta.url), "utf-8");
 const domains = [...new Set([...map.matchAll(/domain: "([^"]+)"/g)].map((match) => match[1]))];
 
 const RETRIES = 12;

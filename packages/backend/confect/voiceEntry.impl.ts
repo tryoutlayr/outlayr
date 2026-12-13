@@ -32,7 +32,6 @@ import { fixedBurst } from "./lib/limits";
 import { isPro } from "./revenuecat";
 import {
     beginTurn,
-    buildPrompt,
     clearStreamCredits,
     deleteThreadBatch,
     ENDED_THREAD_GRACE_MS,
@@ -49,10 +48,9 @@ import {
     threadOwner,
     transcribeClip,
     turnMessages,
+    VOICE_INSTRUCTIONS,
 } from "./voiceEntry";
 import spec, { SpeakTextInput, VoiceEntryInput } from "./voiceEntry.spec";
-
-const encodeModelOutput = Schema.encodeSync(Schema.fromJsonString(ModelOutput));
 
 const isVoiceEntryInput = Schema.is(VoiceEntryInput);
 const isSpeakTextInput = Schema.is(SpeakTextInput);
@@ -79,8 +77,8 @@ const parseTurn = Effect.fn("VoiceEntry.parseTurn")(function* parseTurn(turn: {
         return failure("invalid", text);
     }
     const answered = yield* generateObject(model, ModelOutput, {
-        messages: turnMessages(begun.history, text),
-        system: buildPrompt(context),
+        messages: turnMessages(begun.previous, text, context),
+        system: VOICE_INSTRUCTIONS,
         timeout: Duration.millis(PARSE_TIMEOUT_MS),
     }).pipe(
         Effect.map(Option.some),
@@ -90,8 +88,7 @@ const parseTurn = Effect.fn("VoiceEntry.parseTurn")(function* parseTurn(turn: {
         return failure("providerError", text);
     }
     yield* runMutation(refs.internal.voiceEntry.answerTurn, {
-        proposed: proposeDraft(answered.value, context, text),
-        reply: encodeModelOutput(answered.value),
+        proposed: proposeDraft(answered.value, context, text, begun.previous?.draft),
         turnId: begun.turnId,
     });
     return { order: begun.order, status: "ok" as const, transcript: text };
@@ -410,10 +407,10 @@ const beginTurnMutation = FunctionImpl.make(
 const answerTurn = FunctionImpl.make(
     spec,
     "answerTurn",
-    Effect.fn("VoiceEntry.answerTurn")(function* answerTurn({ proposed, reply, turnId }) {
+    Effect.fn("VoiceEntry.answerTurn")(function* answerTurn({ proposed, turnId }) {
         const turn = yield* (yield* DatabaseReader).table(voiceTurnsTable).get(turnId).pipe(Effect.option);
         if (Option.isSome(turn)) {
-            yield* (yield* DatabaseWriter).table(voiceTurnsTable).patch(turnId, { proposed, reply });
+            yield* (yield* DatabaseWriter).table(voiceTurnsTable).patch(turnId, { proposed });
         }
         return null;
     }, Effect.orDie)

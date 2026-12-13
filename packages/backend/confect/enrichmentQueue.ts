@@ -16,12 +16,11 @@ import type { ActionCtx, MutationCtx } from "../convex/_generated/server";
 import type { EnrichmentJobsDoc } from "./_generated/docs";
 import type { Id } from "./_generated/id";
 import { applyToTree, BACKGROUND_REQUEST_TIMEOUT_MS, rateLimiter, runSuggest } from "./enrichment";
-import { groundedAnswer } from "./groundedLookup";
+import { groundedAnswer, groundedCharge } from "./groundedLookup";
 import { traceModel } from "./lib/aiTracing";
 import type { EnrichmentResult } from "./lib/enrichmentResult";
 import { CANONICAL_CATEGORIES, isKnowledgeKey } from "./lib/merchantTrust";
 import { runEdge, runTransactionEdge } from "./lib/runEdge";
-import { budgetConfig, estimateMicros } from "./lib/spend";
 
 export const MAX_ACK_IDS = 100;
 export const MAX_RESULTS = 50;
@@ -69,13 +68,11 @@ export const share = Effect.fn("EnrichmentQueue.share")(function* share(
 
 // The grounded lookup's own headroom test, so `GROUNDED_BUDGET_MICROS=0` also keeps background jobs off Sonnet.
 const budgetState = Effect.fn("EnrichmentQueue.budgetState")(function* budgetState(ctx: JobCtx) {
-    const config = yield* budgetConfig();
-    const count = yield* estimateMicros();
-    // The limiter throws, not refuses, when one charge outgrows a shard's capacity, as a zero budget does.
-    if (count > config.rate / config.shards) {
+    const charge = yield* groundedCharge();
+    if (charge === null) {
         return "exhausted";
     }
-    const { ok } = yield* Effect.promise(() => rateLimiter.check(ctx, "groundedBudgetMicros", { config, count }));
+    const { ok } = yield* Effect.promise(() => rateLimiter.check(ctx, "groundedBudgetMicros", charge));
     return ok ? "open" : "exhausted";
 });
 
@@ -114,12 +111,9 @@ export const resolveJob = Effect.fn("EnrichmentQueue.resolveJob")(function* reso
             deps.grounded
         );
         const found = deep?.answer ?? null;
-        if (
-            deep !== null &&
-            found !== null &&
-            (found.categoryName !== null || found.domain !== null || found.merchantName !== null)
-        ) {
-            return yield* share(ctx, row, applyToTree(row.categoryTree, found), deep.modelId);
+        if (found !== null && (found.categoryName !== null || found.domain !== null || found.merchantName !== null)) {
+            // groundedAnswer already made the publication decision using the independent canonical category.
+            return applyToTree(row.categoryTree, found);
         }
     }
     const request = { budget: yield* budgetState(ctx), feature: "background_suggest" } as const;

@@ -6,8 +6,6 @@ import type { UserIdentity } from "convex/server";
 import * as Clock from "effect/Clock";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
-import * as HttpClient from "effect/http/HttpClient";
-import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as Layer from "effect/Layer";
 
 import refs from "./_generated/refs";
@@ -31,24 +29,13 @@ import {
 } from "./enrichment";
 import spec from "./enrichment.spec";
 import type { Suggestion } from "./enrichment.spec";
-import { isForbiddenLogoOrigin } from "./groundedLookup";
 import { openAiGateFor, withinLimit } from "./lib/aiGate";
 import { liveIdentity, optionalBillingId, optionalUserId } from "./lib/auth";
-import { outboundHttp } from "./lib/http";
+import { logoExists } from "./lib/merchantLogo";
 import { CANONICAL_CATEGORIES, isKnowledgeKey } from "./lib/merchantTrust";
 import { isPro } from "./revenuecat";
 
-const MERCHANT_LOGOS_ORIGIN = "https://logos.tryoutlayr.com/merchants";
-const LOGO_CHECK_TIMEOUT_MS = 6000;
 const USER_SUBMITTED_MODEL_ID = "user";
-
-const logoExists = (domain: string) =>
-    HttpClient.execute(HttpClientRequest.head(`${MERCHANT_LOGOS_ORIGIN}/${encodeURIComponent(domain)}`)).pipe(
-        Effect.timeout(LOGO_CHECK_TIMEOUT_MS),
-        Effect.map((response) => response.status >= 200 && response.status < 300),
-        Effect.orElseSucceed(() => false),
-        Effect.provide(outboundHttp)
-    );
 
 const sharedCategory = Effect.fn("Enrichment.sharedCategory")(
     function* sharedCategory(
@@ -213,11 +200,8 @@ const suggest = FunctionImpl.make(
                 regionCode,
             }).pipe(
                 Effect.catchTags({
-                    ModelCallError: ({ cause }) =>
-                        Console.warn(
-                            `[enrichment] model call threw for "${trimmedName}":`,
-                            cause instanceof Error ? `${cause.name}: ${cause.message}` : String(cause)
-                        ).pipe(Effect.as(null)),
+                    ModelCallError: ({ reason }) =>
+                        Console.warn("[enrichment] model call failed", reason).pipe(Effect.as(null)),
                 })
             );
             if (result === null) {
@@ -246,7 +230,6 @@ const submitWebsite = FunctionImpl.make(
         if (
             identity === null ||
             domain === null ||
-            isForbiddenLogoOrigin(domain) ||
             [...name].length > MAX_NAME_LENGTH ||
             !isMatchableKey(merchantKey(name))
         ) {

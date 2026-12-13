@@ -63,24 +63,20 @@ export type ModelOutput = typeof ModelOutput.Type;
 type ModelRow = ModelOrder["rows"][number];
 type PlannedRow = (typeof InstallmentPlanDraft.Type)["rows"][number];
 
-export function buildPrompt(context: PlanContext): string {
-    return [
-        "You read screenshots of orders paid in installments (a buy now, pay later app such as Cashea, Krece, Afterpay or Klarna, or a store's credit plan) for a person's expense tracker and answer one JSON object listing every order shown.",
-        "found is false when the images show no installment order (a receipt, a product, a chat, a blank screen) or no order's payments or totals can be read; then orders may be empty.",
-        'orders has one entry per distinct order. A screen of one order\'s detail is one order. A list of pending payments across orders ("Tus pagos", "Próximos pagos") is one order per purchase: when the same order appears on several rows or screenshots (its cuota 2 on one date, cuota 3 on another) it is one order holding all of those rows.',
-        'name is the order\'s purchase as printed: the store, product or order title ("Crocs", "Movilmar"), or null when none is shown. provider is the app or lender running the plan, written the way it brands itself ("Cashea"), or null when it is not shown; on a list from one app, every order has that app as provider.',
-        'rows are the payments of the order printed with a due date, the down payment included, in the order shown. sequence is 0 for the down payment made at purchase ("Inicial", "Pago inicial", "Down payment") and 1, 2, 3 and so on for the installments ("Cuota 1"), by their printed number ("Cuota 2 de 6" is 2) or else their position. An order without a down payment has no row 0.',
-        'cuotaCount is the total number of installments the order has when printed ("Cuota 2 de 6" is 6), else null.',
-        'month and day are the row\'s due date as printed ("8 de Jun" is month 6, day 8; a list grouped under "15 de noviembre" dates its rows November 15). year is the printed year, or null when the date prints none; never guess a year.',
-        'amount is the payment\'s own amount without late fees, a positive number of major units. fee is the late fee or surcharge added to that row ("$25.00" over "$21.00 + $4.00" is amount 21 and fee 4), else 0. The installments of one order are equal apart from a few cents of rounding: when an installment shows more than the others with no breakdown, the difference is a late fee already charged, so amount is the others\' amount and fee the difference. The down payment is never compared with the installments. Totals, remaining balances, points or rewards ("Sumas 23") and banners are not rows.',
-        'paid is true only for a payment marked as done ("Aprobado", "Pagado", "Paid", a check mark); an upcoming, pending, due today or overdue one (often red) is false.',
-        'Some screens show an order\'s totals instead of its payments. That is still an order: rows holds only the payments printed with a due date, often none. Then price is the order\'s full price and paidSoFar what has been paid ("$253.58 de $316.99" is paidSoFar 253.58, price 316.99); cuotasLeft is the number of installments still to pay ("1 cuota", "Última cuota" is 1) and cuotaAmount the amount of one of them without late fees; feeDue is the late fees or surcharges owed on top of those installments (a total due above them is a fee), else 0; purchaseMonth, purchaseDay and purchaseYear are the purchase date ("Fecha de compra"), purchaseYear null when no year is printed. Each is null when the screen shows no such figure.',
-        `The ledger's currency is ${context.currency}. currency is the ISO 4217 code of the order's amounts: the code when one is printed; else the code a printed symbol most likely means${context.regionCode ? ` for a plan in ${context.regionCode}` : ""} ("$" is the dollar or peso of the country the plan comes from; Cashea and other Venezuelan apps charge in USD). The stablecoins Tether and USD Coin use USDT and USDC.`,
-        context.accounts.length > 0
-            ? `Their debt accounts are: ${context.accounts.join(", ")}. Set accountName verbatim only when one of them is clearly the account of the order's provider (it carries the provider's name); otherwise null.`
-            : "They have no debt accounts; accountName is null.",
-    ].join(" ");
-}
+const INSTALLMENT_INSTRUCTIONS = [
+    "You read screenshots of orders paid in installments (a buy now, pay later app such as Cashea, Krece, Afterpay or Klarna, or a store's credit plan) for a person's expense tracker and answer one JSON object listing every order shown.",
+    "The accompanying JSON describes the ledger. If no installment order has readable payments or totals, return found false and orders []. Otherwise return found true.",
+    'Use one entry per purchase. Reconcile overlapping screenshots and lists ("Tus pagos", "Próximos pagos") with the detail view by order number, purchase date, price and payment dates. Keep distinct orders at the same store separate. Include each payment once, carrying forward its printed year, paid mark and fee. Never invent missing rows.',
+    'name is the order\'s purchase as printed: the store, product or order title ("Crocs", "Movilmar"), or null when none is shown. provider is the app or lender running the plan, written the way it brands itself ("Cashea"), or null when it is not shown; on a list from one app, every order has that app as provider.',
+    'rows are the payments of the order printed with a due date, the down payment included, in the order shown. sequence is 0 for the down payment made at purchase ("Inicial", "Pago inicial", "Down payment") and 1, 2, 3 and so on for the installments ("Cuota 1"), by their printed number ("Cuota 2 de 6" is 2) or else their position across the whole order. Never restart numbering at a screenshot boundary. An order without a down payment has no row 0.',
+    'cuotaCount is the total number of installments the order has when printed ("Cuota 2 de 6" is 6), else null.',
+    'month and day are the row\'s due date as printed ("8 de Jun" is month 6, day 8; a list grouped under "15 de noviembre" dates its rows November 15). year is the printed year, or null when the date prints none; never guess a year.',
+    'amount is the positive principal of that payment in major units. fee is its explicit late fee or surcharge ("$25.00" over "$21.00 + $4.00" means amount 21, fee 4), otherwise 0. Never infer a fee from unequal payments or rounding. Exclude balances, totals, rewards ("Sumas 23") and banners.',
+    'paid is true only for a payment marked as done ("Aprobado", "Pagado", "Paid", a check mark); an upcoming, pending, due today or overdue one (often red) is false.',
+    'Some screens show an order\'s totals instead of its payments. That is still an order: rows holds only the payments printed with a due date, often none. Then price is the order\'s full price and paidSoFar what has been paid ("$253.58 de $316.99" is paidSoFar 253.58, price 316.99); cuotasLeft is the number of installments still to pay ("1 cuota", "Última cuota" is 1) and cuotaAmount the amount of one of them without late fees; feeDue is the explicit late fees or surcharges owed on top of those installments; purchaseMonth, purchaseDay and purchaseYear are the purchase date ("Fecha de compra"), purchaseYear null when no year is printed. Each is null when the screen shows no such figure.',
+    'Use one currency per order. Prefer the code printed with the payments over conversion examples or the ledger currency. Return an ISO 4217 code, USDT or USDC. For symbols use the provider and country first ("$" on a Venezuelan Cashea plan means USD), regionCode only to break a tie. Use null if unknown. Never convert.',
+    "Set accountName verbatim from accounts only if the provider clearly identifies a single debt account. For ambiguous or absent matches use null.",
+].join("\n");
 
 function calendarDay(year: number, month: number, day: number): number | null {
     if (![year, month, day].every(Number.isInteger)) {
@@ -127,72 +123,38 @@ function validAmount(amount: number): boolean {
     return Number.isFinite(amount) && amount > 0 && amount <= MAX_AMOUNT;
 }
 
-function scheduleRows(order: ModelOrder, todayMs: number): PlannedRow[] | null {
-    const rows = order.rows.toSorted((a, b) => a.sequence - b.sequence);
-    const first = rows[0]?.sequence === 0 ? 0 : 1;
-    const installments = rows.length - 1 + first;
-    if (
-        installments < 1 ||
-        installments > MAX_INSTALLMENTS ||
-        !rows.every((row, index) => row.sequence === first + index && validAmount(row.amount))
-    ) {
-        return null;
-    }
-    const planned: PlannedRow[] = [];
-    let previousMs: number | null = null;
-    for (const row of rows) {
-        const ms = resolveDay(row, previousMs, todayMs);
-        if (ms === null || (previousMs !== null && ms < previousMs)) {
-            return null;
-        }
-        previousMs = ms;
-        planned.push({
-            amount: row.amount,
-            dueDate: isoDay(ms),
-            fee: validFee(row.fee),
-            paid: row.paid,
-            sequence: row.sequence,
-        });
-    }
-    return planned;
-}
-
 function validFee(fee: number): number {
     return Number.isFinite(fee) && fee > 0 && fee <= MAX_AMOUNT ? fee : 0;
 }
 
-function printedCount(order: ModelOrder): number | null {
-    const count = order.cuotaCount;
-    return count !== null && Number.isInteger(count) && count >= 1 && count <= MAX_INSTALLMENTS ? count : null;
-}
-
-function coversEveryCuota(rows: readonly ModelRow[], count: number): boolean {
-    const sequences = new Set(rows.filter((row) => row.sequence > 0).map((row) => row.sequence));
-    return (
-        sequences.size === count &&
-        Array.from({ length: count }, (_, index) => index + 1).every((s) => sequences.has(s))
-    );
-}
-
-function listRows(order: ModelOrder, count: number, todayMs: number): PlannedRow[] | null {
-    const printed = order.rows.filter((row) => row.sequence > 0).toSorted((a, b) => a.sequence - b.sequence);
-    const upfront = order.rows.find((row) => row.sequence === 0);
+function scheduleRows(order: ModelOrder, todayMs: number): PlannedRow[] | null {
+    const rows = reconcileRows(order.rows);
+    if (rows === null) {
+        return null;
+    }
+    const count = order.cuotaCount ?? rows.filter((row) => row.sequence > 0).length;
     if (
-        printed.length === 0 ||
-        !printed.every(
-            (row, index) =>
-                Number.isInteger(row.sequence) &&
-                row.sequence <= count &&
-                validAmount(row.amount) &&
-                (index === 0 || row.sequence > (printed[index - 1]?.sequence ?? 0))
-        ) ||
-        (upfront !== undefined && !validAmount(upfront.amount))
+        count > MAX_INSTALLMENTS ||
+        rows.some(
+            (row) =>
+                !Number.isInteger(row.sequence) || row.sequence < 0 || row.sequence > count || !validAmount(row.amount)
+        )
     ) {
         return null;
     }
+    rows.sort((a, b) => a.sequence - b.sequence);
+    // A later screenshot may be the only one with a printed year.
+    for (let index = rows.findIndex((row) => row.year !== null) - 1; index >= 0; index -= 1) {
+        const row = rows[index];
+        const next = rows[index + 1];
+        if (row && next?.year != null) {
+            const crossesYear = row.month > next.month || (row.month === next.month && row.day > next.day);
+            rows[index] = { ...row, year: next.year - Number(crossesYear) };
+        }
+    }
     const dated: { ms: number; row: ModelRow }[] = [];
     let previousMs: number | null = null;
-    for (const row of upfront === undefined ? printed : [upfront, ...printed]) {
+    for (const row of rows) {
         const ms = resolveDay(row, previousMs, todayMs);
         if (ms === null || (previousMs !== null && ms < previousMs)) {
             return null;
@@ -237,7 +199,13 @@ function listRows(order: ModelOrder, count: number, todayMs: number): PlannedRow
     return upfrontRow === undefined
         ? planned
         : [
-              { amount: upfrontRow.row.amount, dueDate: isoDay(upfrontRow.ms), fee: 0, paid: true, sequence: 0 },
+              {
+                  amount: upfrontRow.row.amount,
+                  dueDate: isoDay(upfrontRow.ms),
+                  fee: validFee(upfrontRow.row.fee),
+                  paid: upfrontRow.row.paid,
+                  sequence: 0,
+              },
               ...planned,
           ];
 }
@@ -248,7 +216,15 @@ function positiveOrNull(amount: number | null): number | null {
     return amount !== null && validAmount(amount) ? amount : null;
 }
 
-function summaryRows(output: ModelOrder, todayMs: number, currency: string): PlannedRow[] | null {
+function purchaseTime(order: ModelOrder, todayMs: number, upfront?: ModelRow) {
+    if (upfront) {
+        return resolveDay({ ...upfront, year: upfront.year ?? order.purchaseYear }, null, todayMs);
+    }
+    const { purchaseDay: day, purchaseMonth: month, purchaseYear: year } = order;
+    return day !== null && month !== null ? (resolveDay({ day, month, year }, null, todayMs) ?? todayMs) : todayMs;
+}
+
+function summaryRows(output: ModelOrder, todayMs: number, currency: string, upfront?: ModelRow): PlannedRow[] | null {
     const price = positiveOrNull(output.price);
     if (price === null) {
         return null;
@@ -256,48 +232,69 @@ function summaryRows(output: ModelOrder, todayMs: number, currency: string): Pla
     const scale = 10 ** decimalsFor(currency);
     const toMinor = (amount: number) => Math.round(amount * scale);
     const priceMinor = toMinor(price);
+    const down = upfront ? toMinor(upfront.amount) : 0;
+    if (upfront && (!validAmount(upfront.amount) || down <= 0 || down >= priceMinor)) {
+        return null;
+    }
     const each = positiveOrNull(output.cuotaAmount);
-    const printedLeft =
-        output.cuotasLeft !== null && Number.isInteger(output.cuotasLeft) && output.cuotasLeft >= 1
-            ? output.cuotasLeft
-            : null;
+    const paid = output.paidSoFar === null ? null : toMinor(output.paidSoFar);
+    const printedLeft = output.cuotasLeft ?? (paid === down ? output.cuotaCount : null);
+    if (printedLeft !== null && (!Number.isInteger(printedLeft) || printedLeft < 1)) {
+        return null;
+    }
     let owedMinor: number | null = null;
-    if (output.paidSoFar !== null && Number.isFinite(output.paidSoFar)) {
-        owedMinor = priceMinor - toMinor(output.paidSoFar);
+    if (paid !== null) {
+        owedMinor = priceMinor - paid;
     } else if (each !== null) {
         owedMinor = toMinor(each) * (printedLeft ?? 1);
     }
-    if (owedMinor === null || owedMinor <= 0 || owedMinor > priceMinor) {
+    if (owedMinor === null || owedMinor <= 0 || owedMinor > priceMinor - down) {
         return null;
     }
     const cuotasLeft = printedLeft ?? (each === null ? 1 : Math.max(1, Math.round(owedMinor / toMinor(each))));
-    if (cuotasLeft > MAX_INSTALLMENTS) {
+    if (cuotasLeft > (output.cuotaCount ?? MAX_INSTALLMENTS)) {
         return null;
     }
-    const purchaseMs =
-        output.purchaseDay !== null && output.purchaseMonth !== null
-            ? (resolveDay(
-                  { day: output.purchaseDay, month: output.purchaseMonth, year: output.purchaseYear },
-                  null,
-                  todayMs
-              ) ?? todayMs)
-            : todayMs;
+    const purchaseMs = purchaseTime(output, todayMs, upfront);
+    if (purchaseMs === null) {
+        return null;
+    }
     const cadenceMs = EVERY_OPTIONS.days14.every * DAY_MS;
     const dueByToday = Math.max(0, Math.floor((todayMs - purchaseMs) / cadenceMs));
-    const counts = Array.from({ length: MAX_INSTALLMENTS - cuotasLeft + 1 }, (_, index) => cuotasLeft + index);
-    const [best] = SUMMARY_SHARES.flatMap((share, shareRank) =>
-        counts.map((count) => {
-            const cuotas = splitTotal((priceMinor - Math.round(priceMinor * share)) / scale, count, currency).map(
-                toMinor
-            );
+    // A printed deposit fixes the financed total even if the count is missing.
+    const printedCount = output.cuotaCount;
+    let totals: number[];
+    if (upfront) {
+        totals = [priceMinor - down];
+    } else if (printedCount === null) {
+        totals = SUMMARY_SHARES.map((share) => priceMinor - Math.round(priceMinor * share));
+    } else {
+        totals = [printedCount * (each === null ? Math.floor(owedMinor / cuotasLeft) : toMinor(each))];
+    }
+    const candidates = totals.flatMap((total, shareRank) =>
+        Array.from({ length: printedCount === null ? MAX_INSTALLMENTS - cuotasLeft + 1 : 1 }, (_, index) => ({
+            count: printedCount ?? cuotasLeft + index,
+            shareRank,
+            total,
+        }))
+    );
+    const split = (minor: number, count: number) => splitTotal(minor / scale, count, currency).map(toMinor);
+    const [best] = candidates
+        .map(({ count, shareRank, total }) => {
+            const cuotas = split(total, count);
             const drift = owedMinor - cuotas.slice(-cuotasLeft).reduce((sum, amount) => sum + amount, 0);
-            const fitted = cuotas.map((amount, index) => (index === count - 1 ? amount + drift : amount));
+            const fitted =
+                upfront && count > cuotasLeft
+                    ? [...split(total - owedMinor, count - cuotasLeft), ...split(owedMinor, cuotasLeft)]
+                    : cuotas.map((amount, index) => (index === count - 1 ? amount + drift : amount));
             const upfrontMinor = priceMinor - fitted.reduce((sum, amount) => sum + amount, 0);
             const lateness = Math.abs(count - cuotasLeft - Math.min(count, dueByToday));
             return { drift: Math.abs(drift), fitted, lateness, shareRank, upfrontMinor };
         })
-    )
-        .filter(({ fitted, upfrontMinor }) => upfrontMinor >= 0 && fitted.every((amount) => amount > 0))
+        .filter(
+            ({ fitted, upfrontMinor }) =>
+                (upfront ? upfrontMinor === down : upfrontMinor >= 0) && fitted.every((amount) => amount > 0)
+        )
         .toSorted((a, b) => a.drift - b.drift || a.lateness - b.lateness || a.shareRank - b.shareRank);
     if (best === undefined) {
         return null;
@@ -313,7 +310,13 @@ function summaryRows(output: ModelOrder, todayMs: number, currency: string): Pla
     }));
     return best.upfrontMinor > 0
         ? [
-              { amount: best.upfrontMinor / scale, dueDate: isoDay(purchaseMs), fee: 0, paid: true, sequence: 0 },
+              {
+                  amount: best.upfrontMinor / scale,
+                  dueDate: isoDay(purchaseMs),
+                  fee: validFee(upfront?.fee ?? 0),
+                  paid: upfront?.paid ?? true,
+                  sequence: 0,
+              },
               ...cuotas,
           ]
         : cuotas;
@@ -324,14 +327,17 @@ export function normalizePlan(order: ModelOrder, context: PlanContext): typeof I
     if (Number.isNaN(todayMs)) {
         return null;
     }
-    const { currency } = draftCurrency(order.currency, context.currency);
-    const count = printedCount(order);
-    const printed =
-        count !== null && !coversEveryCuota(order.rows, count)
-            ? listRows(order, count, todayMs)
+    // A plan has no unresolved-currency flag. Null would silently price it in the account currency.
+    const { currency, unresolved } = draftCurrency(order.currency, context.currency);
+    const count = order.cuotaCount;
+    if (unresolved || (count !== null && (!Number.isInteger(count) || count < 1 || count > MAX_INSTALLMENTS))) {
+        return null;
+    }
+    const rows =
+        order.rows.length === 0 || (order.rows.length === 1 && order.rows[0]?.sequence === 0)
+            ? summaryRows(order, todayMs, currency ?? context.currency, order.rows[0])
             : scheduleRows(order, todayMs);
-    const rows = printed ?? summaryRows(order, todayMs, currency ?? context.currency);
-    if (rows === null) {
+    if (rows === null || rows.some((row, index) => index > 0 && row.dueDate < (rows[index - 1]?.dueDate ?? ""))) {
         return null;
     }
     return {
@@ -348,39 +354,131 @@ function orderKey(order: ModelOrder): string | null {
     return name ? `${order.provider?.trim().toLowerCase() ?? ""}\u0000${name}` : null;
 }
 
-function sameRow(a: ModelRow, b: ModelRow): boolean {
-    return (
-        a.amount === b.amount &&
-        a.month === b.month &&
-        a.day === b.day &&
-        (a.year === null || b.year === null || a.year === b.year)
-    );
+function reconcileRows(rows: readonly ModelRow[]): ModelRow[] | null {
+    const bySequence = new Map<number, ModelRow>();
+    for (const row of rows) {
+        const previous = bySequence.get(row.sequence);
+        if (previous === undefined) {
+            bySequence.set(row.sequence, row);
+            continue;
+        }
+        if (
+            previous.amount !== row.amount ||
+            previous.month !== row.month ||
+            previous.day !== row.day ||
+            (previous.year !== null && row.year !== null && previous.year !== row.year) ||
+            (previous.fee > 0 && row.fee > 0 && previous.fee !== row.fee)
+        ) {
+            return null;
+        }
+        bySequence.set(row.sequence, {
+            ...row,
+            fee: Math.max(previous.fee, row.fee),
+            paid: previous.paid || row.paid,
+            year: previous.year ?? row.year,
+        });
+    }
+    return [...bySequence.values()];
 }
 
-export function mergeOrders(orders: readonly ModelOrder[]): ModelOrder[] {
+const ORDER_FACTS = [
+    "cuotaCount",
+    "price",
+    "purchaseDay",
+    "purchaseMonth",
+    "purchaseYear",
+    "cuotasLeft",
+    "paidSoFar",
+] as const;
+
+function matchingPayments(a: ModelRow, b: ModelRow, count: number | null, scale: number): boolean {
+    // reconcileRows checks the date, amount and fee of any overlapping payment.
+    if (a.sequence === b.sequence) {
+        return true;
+    }
+    if (a.sequence === 0 || b.sequence === 0) {
+        return false;
+    }
+    const [first, last] = a.sequence < b.sequence ? [a, b] : [b, a];
+    const difference = Math.abs(Math.round(first.amount * scale) - Math.round(last.amount * scale));
+    if (difference > 0 && (last.sequence !== count || difference > 1)) {
+        return false;
+    }
+    const rollover = Number(last.month < first.month);
+    const year = first.year ?? (last.year ?? 2000) - rollover;
+    const start = Date.UTC(year, first.month - 1, first.day);
+    const end = Date.UTC(last.year ?? year + rollover, last.month - 1, last.day);
+    const days = (end - start) / DAY_MS / (last.sequence - first.sequence);
+    return days >= MIN_CADENCE_DAYS && days <= MAX_CADENCE_DAYS;
+}
+
+function combineOrders(seen: ModelOrder, order: ModelOrder, ledgerCurrency: string): ModelOrder | null {
+    if (
+        (seen.currency !== null &&
+            order.currency !== null &&
+            seen.currency.trim().toUpperCase() !== order.currency.trim().toUpperCase()) ||
+        ORDER_FACTS.some((key) => seen[key] !== null && order[key] !== null && seen[key] !== order[key])
+    ) {
+        return null;
+    }
+    const cuotaCount = seen.cuotaCount ?? order.cuotaCount;
+    if (seen.rows.length && order.rows.length) {
+        const currency = (seen.currency ?? order.currency ?? ledgerCurrency).trim().toUpperCase();
+        const scale = 10 ** decimalsFor(currency);
+        const samePurchase =
+            seen.price !== null &&
+            order.price === seen.price &&
+            seen.purchaseDay !== null &&
+            seen.purchaseDay === order.purchaseDay &&
+            seen.purchaseMonth !== null &&
+            seen.purchaseMonth === order.purchaseMonth;
+        if (
+            !samePurchase &&
+            !seen.rows.some((a) => order.rows.some((b) => matchingPayments(a, b, cuotaCount, scale)))
+        ) {
+            return null;
+        }
+    }
+    const rows = reconcileRows([...seen.rows, ...order.rows]);
+    if (rows === null || rows.some((row) => row.sequence > (cuotaCount ?? MAX_INSTALLMENTS))) {
+        return null;
+    }
+    return {
+        ...seen,
+        accountName: seen.accountName ?? order.accountName,
+        cuotaAmount: seen.cuotaAmount ?? order.cuotaAmount,
+        cuotaCount,
+        cuotasLeft: seen.cuotasLeft ?? order.cuotasLeft,
+        currency: seen.currency ?? order.currency,
+        feeDue: seen.feeDue ?? order.feeDue,
+        paidSoFar: seen.paidSoFar ?? order.paidSoFar,
+        price: seen.price ?? order.price,
+        purchaseDay: seen.purchaseDay ?? order.purchaseDay,
+        purchaseMonth: seen.purchaseMonth ?? order.purchaseMonth,
+        purchaseYear: seen.purchaseYear ?? order.purchaseYear,
+        rows,
+    };
+}
+
+export function mergeOrders(orders: readonly ModelOrder[], ledgerCurrency = ""): ModelOrder[] {
     const merged: ModelOrder[] = [];
     for (const order of orders) {
         const key = orderKey(order);
-        const index = key === null ? -1 : merged.findIndex((seen) => orderKey(seen) === key);
-        const seen = merged[index];
-        const clashes =
-            seen !== undefined &&
-            ((seen.currency !== null && order.currency !== null && seen.currency !== order.currency) ||
-                order.rows.some((row) =>
-                    seen.rows.some((other) => other.sequence === row.sequence && !sameRow(other, row))
-                ));
-        if (seen === undefined || clashes) {
+        const matches = merged.flatMap((seen, index) => {
+            if (key === null || orderKey(seen) !== key) {
+                return [];
+            }
+            const combined = combineOrders(seen, order, ledgerCurrency);
+            const overlap = seen.rows.some((row) => order.rows.some((other) => row.sequence === other.sequence));
+            return combined === null ? [] : [{ combined, index, overlap }];
+        });
+        const candidates = matches.some(({ overlap }) => overlap) ? matches.filter(({ overlap }) => overlap) : matches;
+        const [match] = candidates;
+        if (match !== undefined && candidates.length === 1) {
+            merged[match.index] = match.combined;
+        } else {
             merged.push(order);
-            continue;
         }
-        const added = order.rows.filter((row) => !seen.rows.some((other) => other.sequence === row.sequence));
-        merged[index] = {
-            ...seen,
-            accountName: seen.accountName ?? order.accountName,
-            cuotaCount: Math.max(seen.cuotaCount ?? 0, order.cuotaCount ?? 0) || null,
-            currency: seen.currency ?? order.currency,
-            rows: [...seen.rows, ...added],
-        };
     }
     return merged;
 }
@@ -391,7 +489,7 @@ export function normalizePlans(output: ModelOutput, context: PlanContext): typeo
     }
     const plans: (typeof InstallmentPlanDraft.Type)[] = [];
     const skipped: string[] = [];
-    for (const order of mergeOrders(output.orders)) {
+    for (const order of mergeOrders(output.orders, context.currency)) {
         const plan = normalizePlan(order, context);
         const name = trimTo(order.name, MAX_NAME_LENGTH);
         if (plan !== null) {
@@ -406,23 +504,18 @@ export function normalizePlans(output: ModelOutput, context: PlanContext): typeo
 
 export const readInstallmentPlan = Effect.fn("InstallmentScan.readInstallmentPlan")(
     function* readInstallmentPlan(model: TextModel, images: readonly ArrayBuffer[], context: PlanContext) {
+        const { accounts, currency, language, regionCode, today } = context;
         const output = yield* generateObject(model, ModelOutput, {
             messages: [
                 {
                     content: [
                         ...images.map((image) => imagePart(image, "image/jpeg")),
-                        {
-                            content:
-                                images.length > 1
-                                    ? "Read the payment plans across these screenshots."
-                                    : "Read this payment plan.",
-                            type: "text",
-                        },
+                        { content: JSON.stringify({ accounts, currency, language, regionCode, today }), type: "text" },
                     ],
                     role: "user",
                 },
             ],
-            system: buildPrompt(context),
+            system: INSTALLMENT_INSTRUCTIONS,
             timeout: REQUEST_TIMEOUT_MS,
         });
         return normalizePlans(output, context);
