@@ -1,3 +1,4 @@
+import Home01Icon from "@hugeicons/core-free-icons/Home01Icon";
 import PlusSignIcon from "@hugeicons/core-free-icons/PlusSignIcon";
 import Settings02Icon from "@hugeicons/core-free-icons/Settings02Icon";
 import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
@@ -11,32 +12,18 @@ import { useToast } from "panelui-web/toast";
 import { useState } from "react";
 import { useIntlayer } from "react-intlayer";
 
-import { LogoMark } from "@/components/logo-mark";
 import { MenuContent } from "@/components/ui/menu-content";
-import { useSidebar } from "@/components/ui/sidebar";
 import { useFreePlan } from "@/lib/account-state";
 import { openPaywall } from "@/lib/paywall-trigger";
 import { activeProfileOf, profileLook, profilesOf, profilesQuery } from "@/lib/profile-registry";
-import type { LedgerProfile, ProfileLook } from "@/lib/profile-registry";
 import { joinedLook, joinedProfileOf, useJoinedProfiles, useProfileSharingEnabled } from "@/lib/profile-sharing";
-import type { JoinedProfile } from "@/lib/profile-sharing";
 import { switchToProfile } from "@/lib/profile-switch";
 import { cn } from "@/lib/utils";
 
 import { ProfileEditor } from "./editor";
 import { PERSONAL_LOOK, ProfileTile } from "./tile";
 
-const lookOf = (active: LedgerProfile | null, joined: JoinedProfile | null): ProfileLook => {
-    if (active !== null) {
-        return profileLook(active);
-    }
-    if (joined !== null) {
-        return joinedLook(joined);
-    }
-    return PERSONAL_LOOK;
-};
-
-export function ProfileSwitcher() {
+export function ProfileSwitcher({ className }: { className?: string }) {
     const copy = useIntlayer("profiles");
     const shareCopy = useIntlayer("profile-sharing");
     const loaded = useMatch({ from: "/_account/_app", select: (match) => match.loaderData, shouldThrow: false });
@@ -44,7 +31,6 @@ export function ProfileSwitcher() {
     const free = useFreePlan();
     const navigate = useNavigate();
     const toast = useToast();
-    const { collapsed } = useSidebar();
     const joinedProfiles = useJoinedProfiles();
     const sharing = useProfileSharingEnabled();
     const [creating, setCreating] = useState(false);
@@ -54,7 +40,6 @@ export function ProfileSwitcher() {
     const active = activeProfileOf(profiles, profileId);
     const joined = joinedProfileOf(joinedProfiles, profileId);
     const name = active?.name ?? joined?.look.name ?? copy.personal.value;
-    const look = lookOf(active, joined);
 
     const switchTo = async (next: string | null) => {
         if (next === profileId) {
@@ -86,34 +71,25 @@ export function ProfileSwitcher() {
                 <Menu.Trigger
                     aria-label={`${copy.a11ySwitch.value}: ${name}`}
                     className={cn(
-                        "app-brand group/brand hover:bg-foreground/[0.05] data-[popup-open]:bg-foreground/[0.05] focus-visible:ring-ring flex h-9 min-w-0 flex-1 items-center gap-2 rounded-[10px] px-1.5 text-start outline-none focus-visible:ring-2 focus-visible:ring-inset",
-                        collapsed && "relative size-9 flex-none justify-center gap-0 px-0"
+                        "app-brand group/brand hover:bg-app-hover data-[popup-open]:bg-app-hover focus-visible:ring-ring rounded-app-sm flex h-8 min-w-0 items-center gap-2 px-2 text-start outline-none focus-visible:ring-2 focus-visible:ring-inset",
+                        className
                     )}
                 >
-                    <LogoMark className="text-app-tint size-[22px] shrink-0" />
-                    {/* Folded, the space a person is in still shows, pinned to the mark. */}
-                    {collapsed && (active !== null || joined !== null) ? (
-                        <span className="ring-background absolute end-0.5 bottom-0.5 rounded-[5px] ring-2">
-                            <ProfileTile look={look} size="xs" />
-                        </span>
-                    ) : null}
-                    {collapsed ? null : (
-                        <>
-                            <span aria-hidden="true" className="bg-app-rule h-4 w-px shrink-0 rotate-[18deg]" />
-                            <ProfileTile look={look} size="sm" />
-                            <span className="min-w-0 flex-1 truncate text-sm font-semibold tracking-[-0.01em]">
-                                {name}
-                            </span>
-                            <HugeiconsIcon
-                                className="app-brand-chevron text-muted-foreground shrink-0"
-                                icon={UnfoldMoreIcon}
-                                size={16}
-                                strokeWidth={1.75}
-                            />
-                        </>
-                    )}
+                    <HugeiconsIcon
+                        className="text-muted-foreground shrink-0"
+                        icon={Home01Icon}
+                        size={16}
+                        strokeWidth={1.6}
+                    />
+                    <span className="text-app-label min-w-0 flex-1 truncate font-[550] tracking-[-0.01em]">{name}</span>
+                    <HugeiconsIcon
+                        className="app-brand-chevron text-muted-foreground shrink-0"
+                        icon={UnfoldMoreIcon}
+                        size={14}
+                        strokeWidth={1.6}
+                    />
                 </Menu.Trigger>
-                <MenuContent align="start" className="w-64" side="right" sideOffset={6}>
+                <MenuContent align="start" className="w-64" side="bottom" sideOffset={6}>
                     <Menu.Group>
                         <Menu.GroupLabel>{copy.title}</Menu.GroupLabel>
                         <Menu.Item onClick={() => switchTo(null).catch(() => undefined)}>

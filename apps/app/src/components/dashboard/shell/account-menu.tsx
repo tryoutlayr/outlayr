@@ -13,10 +13,11 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { chooseTheme, subscribeTheme } from "@outlayr/shared/theme";
 import { Link } from "@tanstack/react-router";
 import { Avatar } from "panelui-web/avatar";
+import { Button } from "panelui-web/button";
 import { Menu } from "panelui-web/menu";
 import { Sheet } from "panelui-web/sheet";
 import { Fragment, useRef, useState, useSyncExternalStore } from "react";
-import type { CSSProperties } from "react";
+import type { ComponentProps, CSSProperties, ReactNode, RefObject } from "react";
 import { useIntlayer } from "react-intlayer";
 import * as Skullet from "skullet";
 
@@ -26,6 +27,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { MenuContent } from "@/components/ui/menu-content";
 import { PopoverContent } from "@/components/ui/popover";
 import { SheetContent } from "@/components/ui/sheet-content";
+import { useSidebar } from "@/components/ui/sidebar";
 import { Switch } from "@/components/ui/switch";
 import { useProfile } from "@/lib/account-state";
 import { authClient } from "@/lib/auth-client";
@@ -156,10 +158,66 @@ function DarkModeItem() {
     );
 }
 
+function NoticesPanel({
+    anchor,
+    children,
+    panel,
+    side,
+}: {
+    anchor?: RefObject<HTMLButtonElement | null>;
+    children?: ReactNode;
+    panel: ReturnType<typeof useNoticesOpen>;
+    side: ComponentProps<typeof PopoverContent>["side"];
+}) {
+    const { notifications } = useIntlayer("dashboard-shell");
+    return (
+        <Popover.Root onOpenChange={(next) => (next ? panel.open() : panel.close())} open={panel.opened !== null}>
+            {children}
+            <PopoverContent
+                align="end"
+                anchor={anchor}
+                className="w-98 max-w-[calc(100dvw-1rem)] overflow-hidden"
+                finalFocus={anchor}
+                side={side}
+                sideOffset={8}
+            >
+                <header className="h-app-header flex shrink-0 items-center gap-2 px-4">
+                    <Popover.Title className="text-app-title font-semibold">{notifications.title}</Popover.Title>
+                    <UnreadChip count={panel.opened?.unread ?? 0} />
+                    <NoticesSettingsLink onNavigate={panel.close} />
+                </header>
+                <div className="min-h-0 flex-1 overflow-y-auto">
+                    <NoticeList onNavigate={panel.close} seenAt={panel.opened?.seenAt ?? null} />
+                </div>
+            </PopoverContent>
+        </Popover.Root>
+    );
+}
+
+export function NotificationsBell() {
+    const { notifications } = useIntlayer("dashboard-shell");
+    const panel = useNoticesOpen();
+    const label =
+        panel.unread > 0
+            ? `${notifications.title.value}, ${notifications.unread({ count: panel.unread }).value}`
+            : notifications.title.value;
+    return (
+        <NoticesPanel panel={panel} side="bottom">
+            <Popover.Trigger aria-label={label} render={<Button className="relative" size="icon" variant="ghost" />}>
+                <HugeiconsIcon className="size-4.75" icon={Notification03Icon} strokeWidth={1.6} />
+                {panel.unread > 0 ? (
+                    <span aria-hidden="true" className="bg-app-tint absolute end-1.5 top-1.5 size-1.5 rounded-full" />
+                ) : null}
+            </Popover.Trigger>
+        </NoticesPanel>
+    );
+}
+
 export function UserMenu({ collapsed }: { collapsed: boolean }) {
-    const { email, name } = useIdentity();
+    const { name } = useIdentity();
     const { account } = useIntlayer("dashboard");
     const { notifications } = useIntlayer("dashboard-shell");
+    const { mobile } = useSidebar();
     const card = useRef<HTMLButtonElement>(null);
     const panel = useNoticesOpen();
     const label =
@@ -172,29 +230,29 @@ export function UserMenu({ collapsed }: { collapsed: boolean }) {
                 <Menu.Trigger
                     aria-label={label}
                     ref={card}
-                    className={`hover:bg-app-fill data-[popup-open]:bg-app-fill mt-auto flex items-center gap-2.5 rounded-xl text-left ${collapsed ? "justify-center p-1" : "p-2.5"}`}
+                    className={`border-app-rule hover:bg-app-hover data-[popup-open]:bg-app-hover mt-3 flex h-18 shrink-0 items-center gap-2.5 border-t text-left ${collapsed ? "justify-center px-1" : "px-2"}`}
                 >
-                    <CardAvatar name={name} size={34} />
+                    <CardAvatar name={name} size={32} />
                     {collapsed ? null : (
                         <>
                             <span className="min-w-0 flex-1">
-                                <b className="text-app-label flex min-h-[18px] items-center gap-1.5 font-medium">
+                                <b className="text-app-label flex min-h-[18px] items-center gap-1.5 font-[550]">
                                     <VerifiedName name={name} />
                                 </b>
-                                <small className="text-muted-foreground block min-h-4 truncate text-xs leading-4">
-                                    {email}
+                                <small className="text-muted-foreground text-app-caption block min-h-4 truncate leading-4">
+                                    {account.accountSettings}
                                 </small>
                             </span>
                             <HugeiconsIcon
                                 className="text-muted-foreground ml-auto shrink-0"
                                 icon={ArrowRight01Icon}
-                                size={18}
-                                strokeWidth={1.5}
+                                size={17}
+                                strokeWidth={1.6}
                             />
                         </>
                     )}
                 </Menu.Trigger>
-                <MenuContent align="end" className="w-72" side="right" sideOffset={25}>
+                <MenuContent align="end" className="w-72" side={mobile ? "top" : "right"} sideOffset={mobile ? 6 : 25}>
                     <Menu.Item onClick={panel.open}>
                         <HugeiconsIcon icon={Notification03Icon} strokeWidth={2} />
                         {notifications.title}
@@ -222,25 +280,7 @@ export function UserMenu({ collapsed }: { collapsed: boolean }) {
                     </div>
                 </MenuContent>
             </Menu>
-            <Popover.Root onOpenChange={(next) => (next ? undefined : panel.close())} open={panel.opened !== null}>
-                <PopoverContent
-                    align="end"
-                    anchor={card}
-                    className="w-98 overflow-hidden"
-                    finalFocus={card}
-                    side="right"
-                    sideOffset={25}
-                >
-                    <header className="h-app-header flex shrink-0 items-center gap-2 px-4">
-                        <Popover.Title className="text-app-title font-semibold">{notifications.title}</Popover.Title>
-                        <UnreadChip count={panel.opened?.unread ?? 0} />
-                        <NoticesSettingsLink onNavigate={panel.close} />
-                    </header>
-                    <div className="min-h-0 flex-1 overflow-y-auto">
-                        <NoticeList onNavigate={panel.close} seenAt={panel.opened?.seenAt ?? null} />
-                    </div>
-                </PopoverContent>
-            </Popover.Root>
+            <NoticesPanel anchor={card} panel={panel} side={mobile ? "top" : "right"} />
         </>
     );
 }

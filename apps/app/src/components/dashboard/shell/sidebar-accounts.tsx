@@ -17,8 +17,7 @@ import { viewTransition } from "@/lib/motion";
 import { DashboardContext } from "./dashboard";
 
 const ROWS = 3;
-const ROW =
-    "hover:bg-foreground/[0.05] rounded-app-sm flex h-8 items-center gap-2.5 px-1.5 transition-colors duration-150";
+const ROW = "hover:bg-app-hover rounded-app-sm flex h-8.75 items-center gap-2.5 px-2 transition-colors duration-150";
 
 const sidebarRowsOf = new WeakMap<Ledger, ReturnType<typeof buildSidebarRows>>();
 
@@ -67,13 +66,11 @@ export function SidebarAccounts() {
     }
     const { net, shown } = sidebarRows(ledger);
     return (
-        // A short rail keeps the nav whole, since a scrolling nav hides Rules.
-        // Each height fits the nav plus three accounts; the drawer has no user row.
-        <div className="mx-1.5 mb-1 pt-2 group-data-[collapsed]/sidebar:hidden group-data-[mobile]/sidebar:[@container(max-height:47.9375rem)]:hidden group-not-data-[mobile]/sidebar:[@container(max-height:51.625rem)]:hidden">
-            <div className="flex h-7 items-center ps-1.5 pe-0.5">
+        <div className="border-app-rule mb-0.5 border-t pt-2.5 group-data-[collapsed]/sidebar:hidden [@container(max-height:59rem)]:hidden">
+            <div className="flex h-8 items-center px-3">
                 <Link
                     activeOptions={{ exact: true }}
-                    className="text-muted-foreground hover:text-foreground text-app-label transition-colors duration-150"
+                    className="text-muted-foreground hover:text-app-ink text-app-caption font-medium transition-colors duration-150"
                     onClick={close}
                     to="/accounts"
                     viewTransition={viewTransition("push-left")}
@@ -82,7 +79,7 @@ export function SidebarAccounts() {
                 </Link>
                 <button
                     aria-label={add.value}
-                    className="app-add text-muted-foreground hover:text-foreground hover:bg-foreground/[0.06] focus-visible:ring-ring ms-auto inline-flex size-6 items-center justify-center rounded-md outline-none focus-visible:ring-2"
+                    className="app-add text-muted-foreground hover:text-app-ink hover:bg-app-hover focus-visible:ring-ring rounded-app-sm ms-auto inline-flex size-6 items-center justify-center outline-none focus-visible:ring-2"
                     onClick={() => {
                         close();
                         openFlow({ kind: "create", type: "bank" });
@@ -92,34 +89,36 @@ export function SidebarAccounts() {
                     <HugeiconsIcon icon={PlusSignIcon} size={15} strokeWidth={1.75} />
                 </button>
             </div>
-            {shown.length === 0 ? (
-                <p className="text-muted-foreground text-app-caption px-1.5 pt-1 pb-1.5">{copy.empty}</p>
-            ) : (
-                <ul className="app-accounts-in flex flex-col">
-                    {shown.map((account) => (
-                        <li key={account.id}>
-                            <Link
-                                className={ROW}
-                                onClick={close}
-                                params={{ accountId: account.id }}
-                                to="/accounts/$accountId"
-                                viewTransition={viewTransition("push-left")}
-                            >
-                                <AccountTile account={account.look} size="sm" />
-                                <span className="min-w-0 flex-1 truncate">{account.name}</span>
-                                <span className="dash-figure whitespace-nowrap">
-                                    {money(account.balance, ledger.currency)}
-                                </span>
-                            </Link>
-                        </li>
-                    ))}
-                </ul>
-            )}
-            <div className="border-app-rule mt-1.5 flex h-10 items-center border-t px-1.5">
-                <span className="text-muted-foreground">{copy.netWorth}</span>
-                <span className="dash-figure text-app-title ms-auto font-medium whitespace-nowrap">
-                    {money(net, ledger.currency)}
-                </span>
+            <div className="mt-0.5 px-2.5">
+                {shown.length === 0 ? (
+                    <p className="text-muted-foreground text-app-caption px-0.5 pt-1 pb-1.5">{copy.empty}</p>
+                ) : (
+                    <ul className="app-accounts-in flex flex-col">
+                        {shown.map((account) => (
+                            <li key={account.id}>
+                                <Link
+                                    className={ROW}
+                                    onClick={close}
+                                    params={{ accountId: account.id }}
+                                    to="/accounts/$accountId"
+                                    viewTransition={viewTransition("push-left")}
+                                >
+                                    <AccountTile account={account.look} size="sm" />
+                                    <span className="text-app-label min-w-0 flex-1 truncate">{account.name}</span>
+                                    <span className="dash-figure text-app-caption whitespace-nowrap">
+                                        {money(account.balance, ledger.currency)}
+                                    </span>
+                                </Link>
+                            </li>
+                        ))}
+                    </ul>
+                )}
+                <div className="border-app-rule mt-1.5 flex h-10.5 items-center border-t px-0.5">
+                    <span className="text-app-label">{copy.netWorth}</span>
+                    <span className="dash-figure text-app-label ms-auto font-medium whitespace-nowrap">
+                        {money(net, ledger.currency)}
+                    </span>
+                </div>
             </div>
         </div>
     );

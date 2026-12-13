@@ -1,5 +1,6 @@
 import { Sheet } from "panelui-web/sheet";
 import type { ComponentProps, ReactNode } from "react";
+import { useIntlayer } from "react-intlayer";
 
 import { useWide } from "@/components/dashboard/insights/use-wide";
 import { cn } from "@/lib/utils";
@@ -20,9 +21,11 @@ export interface SheetBarProps {
 /** The phone sheet's text header: close on the left, title centred, action tinted on the right. */
 export function SheetBar({ end, start, title }: SheetBarProps) {
     return (
-        <div className="border-border h-app-control-lg grid shrink-0 grid-cols-[1fr_auto_1fr] items-center border-b px-4">
+        <div className="border-border h-app-control-lg grid shrink-0 grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_minmax(max-content,1fr)] items-center border-b px-4">
             <span className="text-app-body text-muted-foreground justify-self-start">{start}</span>
-            <Sheet.Title className="text-app-title max-w-56 truncate font-semibold">{title}</Sheet.Title>
+            <Sheet.Title className="text-app-title mx-2 min-w-0 truncate text-center font-semibold">
+                {title}
+            </Sheet.Title>
             <span className="text-app-body text-app-tint justify-self-end font-semibold">{end}</span>
         </div>
     );
@@ -33,17 +36,21 @@ export function SheetContent({
     bar,
     children,
     className,
-    detached,
+    inline,
     showClose,
     showGrabber,
-    size,
     ...props
 }: ContentProps & CloseFocus & { bar?: SheetBarProps }) {
     const wide = useWide();
+    const { close } = useIntlayer("dashboard-shell");
+    const corner = showClose !== false && (wide || !bar?.start);
     let header = null;
     if (bar) {
         header = wide ? (
-            <Sheet.Header title={bar.title} />
+            <Sheet.Header
+                className={cn("[&_h2]:text-app-body min-h-[62px] justify-center border-b py-3", corner && "pe-14")}
+                title={bar.title}
+            />
         ) : (
             <div className="pt-4">
                 <SheetBar {...bar} />
@@ -54,17 +61,16 @@ export function SheetContent({
         <Sheet.Content
             className={cn(
                 "app-shell ph-no-capture",
-                wide
-                    ? undefined
-                    : "app-sheet-phone bg-card rounded-t-app-2xl max-h-[calc(100dvh_-_env(safe-area-inset-top)_-_12px)] rounded-b-none pb-[max(16px,env(safe-area-inset-bottom))] max-lg:-mx-(--sheet-gap)! max-lg:w-[calc(100%+2*var(--sheet-gap))]! max-lg:max-w-[calc(100%+2*var(--sheet-gap))]!",
+                !inline && "app-sheet",
+                !inline && !wide && "app-sheet-phone",
                 className
             )}
-            detached={wide ? detached : false}
-            showClose={wide || !bar || !bar.start ? showClose : false}
+            inline={inline}
+            showClose={false}
             showGrabber={wide ? showGrabber : (showGrabber ?? true)}
-            size={size}
             {...props}
         >
+            {corner ? <Sheet.Close aria-label={close.value} className="absolute end-4 top-4 z-10" /> : null}
             {header}
             {children}
         </Sheet.Content>

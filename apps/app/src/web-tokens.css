@@ -1,0 +1,93 @@
+/* Keep the web palette local. The site uses the shared tokens to paint native previews. */
+@theme {
+    --color-app-bg: #fffefb;
+    --color-app-group: #fff;
+    --color-app-rail: #f5f5f2;
+    --color-app-muted: #67675f;
+    --color-app-quiet: #77766f;
+    --color-app-rule: #e6e5df;
+    --color-app-edge: #dad9d2;
+    --color-app-fill: #f8f8f5;
+    --color-app-ghost: #b2b1aa;
+    --color-app-worth: #246bb1;
+    --color-app-trace: #e34b26;
+    --color-app-kept: #6452bc;
+
+    --text-app-title: 16px;
+    --text-app-title--line-height: 22px;
+    --text-app-compact: 19px;
+    --text-app-compact--line-height: 24px;
+    --text-app-compact--letter-spacing: -0.045em;
+    --text-app-brand: 21px;
+    --text-app-brand--line-height: 26px;
+    --text-app-brand--letter-spacing: -0.05em;
+    --text-app-heading: 24px;
+    --text-app-heading--line-height: 30px;
+    --text-app-heading--letter-spacing: -0.045em;
+    --text-app-figure: 27px;
+    --text-app-figure--line-height: 34px;
+    --text-app-display: 32px;
+    --text-app-display--line-height: 38px;
+    --text-app-display--letter-spacing: -0.045em;
+    --spacing-app-control: 34px;
+    --color-app-selected: color-mix(in srgb, var(--color-app-tint) 8%, var(--color-app-rail));
+}
+
+:root {
+    --spacing-app-sidebar: 236px;
+    --color-app-on-tint: #fff;
+    --color-app-scrim: rgb(35 30 24);
+    --opacity-app-sheet-dim: 0.2;
+    --color-app-shadow-far: rgb(33 26 15 / 16%);
+    --color-app-shadow-near: rgb(33 26 15 / 9%);
+}
+
+:root[data-theme="dark"] {
+    --color-app-on-tint: #17150f;
+    --color-app-tint: #ed7855;
+    --color-tint: var(--color-app-tint);
+    --color-app-scrim: rgb(6 5 4);
+    --opacity-app-sheet-dim: 0.53;
+    --color-app-shadow-far: rgb(0 0 0 / 50%);
+    --color-app-shadow-near: rgb(0 0 0 / 34%);
+}
+
+:root[data-theme="dark"],
+:root[data-theme="dark"] :is(.app-shell, [data-slot="toast-viewport"]) {
+    --color-app-bg: #1c1b18;
+    --color-app-group: #242320;
+    --color-app-rail: #151411;
+    --color-app-ink: #fafaf9;
+    --color-app-muted: #b6b4ad;
+    --color-app-quiet: #a8a59d;
+    --color-app-rule: #393832;
+    --color-app-edge: #4c4b46;
+    --color-app-fill: #292823;
+    --color-app-ghost: #77746b;
+    --color-app-worth: #89c6ff;
+    --color-app-income: #49dba7;
+    --color-app-trace: #fa805b;
+    --color-app-spend: #fa816c;
+    --color-app-kept: #b6a4ff;
+}
+
+:root :is(.app-shell, [data-slot="toast-viewport"]),
+:root[data-theme="dark"] :is(.app-shell, [data-slot="toast-viewport"]) {
+    /* The shared dark palette sets a local tint. Inherit the user's choice across nested shells and portals. */
+    --color-app-tint: inherit;
+    --color-app-on-tint: inherit;
+    --color-app-shadow-far: inherit;
+    --color-app-shadow-near: inherit;
+    --color-app-strong: var(--color-app-edge);
+    --color-app-track: var(--color-app-rule);
+    --color-app-input: var(--color-app-group);
+    --color-app-float: var(--color-app-group);
+    --color-app-segment: var(--color-app-group);
+    --color-app-band: var(--color-app-rail);
+    --color-app-hover: color-mix(in srgb, var(--color-app-ink) 4%, transparent);
+    --shadow-app-tint: inset 0 1px 0 #fff3, 0 2px 4px var(--color-app-shadow-near);
+    --shadow-app-popover: 0 4px 15px var(--color-app-shadow-near);
+    --shadow-app-sheet:
+        0 18px 68px var(--color-app-shadow-far), 0 4px 12px var(--color-app-shadow-near),
+        0 0 0 1px var(--color-app-shadow-near);
+}

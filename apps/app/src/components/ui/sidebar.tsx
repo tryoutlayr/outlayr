@@ -1,10 +1,9 @@
 // Adapted from PanelUI NavRail (MIT), web-v0.18.0
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
-import { useEventListener, useLayoutMirror, useLatest, useTimers, useWhen } from "@outlayr/shared/lifecycle";
-import type { Cleanup } from "@outlayr/shared/lifecycle";
+import { useEventListener, useLatest, useWhen } from "@outlayr/shared/lifecycle";
 import { Sheet } from "panelui-web/sheet";
-import { createContext, isValidElement, useContext, useId, useRef, useState, useSyncExternalStore } from "react";
+import { createContext, isValidElement, useContext, useId, useState, useSyncExternalStore } from "react";
 import type {
     ComponentProps,
     CSSProperties,
@@ -17,75 +16,61 @@ import type {
     ElementType as RenderElementType,
 } from "react";
 
+import { SheetContent } from "@/components/ui/sheet-content";
 import { cn } from "@/lib/utils";
 
-import { indicatorBox, isRovingKey, railWidth, rovingIndex } from "./sidebar-geometry";
+import { isRovingKey, railWidth, rovingIndex } from "./sidebar-geometry";
 
 /** Draws a part as another element, or composes it with a component: `render={<a href="/" />}`. */
 interface RenderProp<Tag extends RenderElementType> {
     render?: useRender.ComponentProps<Tag>["render"];
 }
 
-/** One curve for the width, the pill and the labels, so they move as one thing. */
 const EASE = "ease-[cubic-bezier(0.32,0.72,0,1)]";
-
-/** Over an opaque page colour, so the sticky header and footer cover the rows scrolling beneath them. */
-const SURFACE = "bg-background bg-[linear-gradient(var(--sidebar-surface),var(--sidebar-surface))]";
 
 const COLLAPSED_WIDTH = "3.5rem";
 
 const ROOT = cn(
-    "group/sidebar relative isolate z-10 flex h-full w-(--sidebar-width) shrink-0 flex-col gap-1 overflow-y-auto overscroll-contain rounded-2xl p-2",
-    SURFACE,
-    "text-foreground ring-foreground/[0.045] dark:ring-foreground/[0.08] ring-1",
+    "group/sidebar bg-app-rail relative isolate z-10 flex h-full w-(--sidebar-width) shrink-0 flex-col px-3.5",
+    "text-foreground",
     `transition-[width,opacity,visibility] duration-300 motion-reduce:transition-none ${EASE}`,
-    "[scrollbar-width:thin]",
-    "data-[mobile]:h-full data-[mobile]:w-full data-[mobile]:rounded-[inherit] data-[mobile]:p-3 data-[mobile]:ring-0",
-    // Desktop shares the page's ground; the drawer keeps the fill tint.
-    "[--sidebar-surface:var(--muted)] lg:not-data-mobile:[--sidebar-surface:var(--color-app-bg)]"
+    // The folded rail keeps enough room for a 32px control inside its 56px width.
+    "data-[collapsed]:px-3",
+    "data-[mobile]:h-full data-[mobile]:w-full data-[mobile]:px-4.5 data-[mobile]:py-3"
 );
 
 const HEADER = cn(
-    `sticky top-0 z-20 flex shrink-0 items-center gap-2 rounded-t-[inherit] px-0.5 pb-1 ${SURFACE}`,
-    "group-data-[collapsed]/sidebar:flex-col group-data-[collapsed]/sidebar:gap-1 group-data-[collapsed]/sidebar:pb-0"
+    "bg-app-rail flex h-16 shrink-0 items-center gap-2 px-2.25",
+    "group-data-[collapsed]/sidebar:h-auto group-data-[collapsed]/sidebar:flex-col group-data-[collapsed]/sidebar:gap-1 group-data-[collapsed]/sidebar:py-2"
 );
 
-const CONTENT = "flex min-h-0 flex-col gap-0.5";
+const CONTENT = "flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain [scrollbar-width:thin]";
 
-const FOOTER = cn(`sticky bottom-0 z-20 mt-auto flex shrink-0 flex-col gap-0.5 rounded-b-[inherit] pt-1 ${SURFACE}`);
+const FOOTER = "mt-auto flex shrink-0 flex-col bg-app-rail pt-2";
 
-const GROUP = "flex flex-col gap-0.5";
+const GROUP = "flex shrink-0 flex-col gap-0.5";
 
-const GROUP_LABEL = "relative flex h-7 shrink-0 items-center overflow-hidden px-2.5";
+const GROUP_LABEL = "relative flex h-8 shrink-0 items-center overflow-hidden px-3";
 
-const GROUP_LABEL_TEXT = cn(
-    "text-muted-foreground/70 min-w-0 flex-1 truncate text-[10px] font-semibold tracking-[0.09em] uppercase",
-    "transition-opacity duration-200 motion-reduce:transition-none",
-    "group-data-[collapsed]/sidebar:pointer-events-none group-data-[collapsed]/sidebar:opacity-0"
-);
-
-const GROUP_LABEL_DIVIDER = cn(
-    "bg-border pointer-events-none absolute inset-x-2 h-px rounded-full opacity-0",
-    "transition-opacity duration-200 motion-reduce:transition-none",
-    "group-data-[collapsed]/sidebar:opacity-100"
-);
+const GROUP_LABEL_TEXT =
+    "text-muted-foreground text-app-caption min-w-0 flex-1 truncate font-medium tracking-[-0.01em]";
 
 const ITEM = cn(
     // A row without `href` is a button, which centres its text by default.
-    "group/item relative z-10 flex h-10 w-full shrink-0 cursor-pointer items-center gap-2.5 rounded-[10px] px-2.5 text-start text-sm font-medium outline-none select-none",
-    "text-muted-foreground hover:bg-foreground/[0.05] hover:text-foreground transition-colors duration-150",
-    "data-active:text-foreground data-active:hover:bg-foreground/[0.03]",
+    "group/item rounded-app-sm text-app-body relative z-10 flex h-9 w-full shrink-0 cursor-pointer items-center gap-3 px-3 text-start font-[450] tracking-[-0.018em] outline-none select-none",
+    "text-app-ink hover:bg-app-hover transition-colors duration-150",
+    "data-active:bg-app-selected data-active:text-app-tint data-active:hover:bg-app-selected data-active:font-[550]",
     "data-disabled:pointer-events-none data-disabled:opacity-40",
     "focus-visible:ring-ring focus-visible:ring-2 focus-visible:ring-inset",
     "data-[icons-only]:justify-center data-[icons-only]:gap-0 data-[icons-only]:px-0"
 );
 
 const ICON = cn(
-    "flex size-5 shrink-0 items-center justify-center transition-colors duration-150",
+    "flex size-4.5 shrink-0 items-center justify-center transition-colors duration-150",
     "[&_svg]:pointer-events-none [&_svg]:size-[18px]"
 );
 
-const ICON_IDLE = "text-muted-foreground group-hover/item:text-foreground";
+const ICON_IDLE = "text-app-quiet group-hover/item:text-app-ink";
 
 const LABEL = cn(
     "max-w-full min-w-0 flex-1 truncate",
@@ -100,11 +85,11 @@ const BADGES = cn(
 );
 
 const BADGE = cn(
-    "inline-flex h-5 min-w-5 shrink-0 items-center justify-center overflow-hidden rounded-full px-1.5",
-    "bg-foreground/[0.07] text-muted-foreground text-app-micro font-medium tabular-nums",
-    "group-data-[active]/item:bg-primary/15 group-data-[active]/item:text-foreground transition-colors duration-150",
+    "rounded-app-xs inline-flex h-5 min-w-5 shrink-0 items-center justify-center overflow-hidden px-1.5",
+    "bg-app-fill text-muted-foreground text-app-micro font-medium tabular-nums",
+    "group-data-[active]/item:bg-app-selected group-data-[active]/item:text-app-tint transition-colors duration-150",
     // Folded, the count is a dot: the label is gone and a number would have nowhere to sit.
-    "group-data-[icons-only]/item:bg-primary group-data-[icons-only]/item:size-2 group-data-[icons-only]/item:min-w-0 group-data-[icons-only]/item:p-0 group-data-[icons-only]/item:text-[0px] group-data-[icons-only]/item:text-transparent"
+    "group-data-[icons-only]/item:bg-app-tint group-data-[icons-only]/item:size-2 group-data-[icons-only]/item:min-w-0 group-data-[icons-only]/item:p-0 group-data-[icons-only]/item:text-[0px] group-data-[icons-only]/item:text-transparent"
 );
 
 const TOOLTIP =
@@ -122,14 +107,6 @@ const RAIL = cn(
     "absolute inset-y-6 end-0 z-30 hidden w-2 cursor-ew-resize touch-none rounded-full bg-transparent outline-none",
     "hover:bg-primary/30 focus-visible:bg-primary/30 transition-colors duration-150 motion-reduce:transition-none",
     "group-data-[mobile]/sidebar:hidden sm:block"
-);
-
-const INDICATOR = cn(
-    "pointer-events-none absolute top-(--indicator-y) left-(--indicator-x) z-0 h-(--indicator-h) w-(--indicator-w) rounded-[10px]",
-    "bg-[color-mix(in_oklab,var(--color-app-ink)_7%,transparent)] opacity-0",
-    "before:bg-app-tint before:absolute before:inset-y-[9px] before:start-[calc(-1*var(--indicator-x,8px))] before:block before:w-[3px] before:rounded-[0_3px_3px_0] before:content-['']",
-    "data-ready:opacity-100",
-    "data-ready:transition-[left,top,width,height] data-ready:duration-300 data-ready:ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none"
 );
 
 export interface SidebarState {
@@ -296,91 +273,9 @@ function SidebarRoot({
     ...props
 }: SidebarProps) {
     const parent = useSidebar();
-    const [rootElement, setRootElement] = useState<HTMLElement | null>(null);
-    const indicator = useRef<HTMLSpanElement>(null);
-    const timers = useTimers();
     // In a drawer the rail is always drawn open; the fold is the page's, not the drawer's.
     const collapsed = parent.mobile ? false : parent.collapsed;
-    const setRoot = (node: HTMLElement | null) => setRootElement(node);
     const { mobile, mobileOpen, setCollapsed, setMobileOpen, toggle } = parent;
-
-    /*
-     * The pill is measured rather than drawn per row: one element, moved onto whichever row is active. Its
-     * coordinates are in the rail's scrolling content, so it scrolls with the rows.
-     */
-    useLayoutMirror([collapsed, rootElement], () => {
-        const box = rootElement;
-        const pill = indicator.current;
-        if (!box || !pill) {
-            return;
-        }
-
-        let live = true;
-        let ready: Cleanup | undefined;
-        const place = () => {
-            if (!live) {
-                return;
-            }
-            const active = box.querySelector<HTMLElement>('[data-slot="sidebar-item"][data-active]');
-            if (!active) {
-                delete pill.dataset.ready;
-                return;
-            }
-            const rail = box.getBoundingClientRect();
-            const item = active.getBoundingClientRect();
-            const next = indicatorBox(
-                {
-                    height: box.clientHeight,
-                    left: rail.left + box.clientLeft,
-                    top: rail.top + box.clientTop,
-                    width: box.clientWidth,
-                },
-                { height: item.height, left: item.left, top: item.top, width: item.width },
-                { x: box.scrollLeft, y: box.scrollTop }
-            );
-            pill.style.setProperty("--indicator-x", `${next.x}px`);
-            pill.style.setProperty("--indicator-y", `${next.y}px`);
-            pill.style.setProperty("--indicator-w", `${next.width}px`);
-            pill.style.setProperty("--indicator-h", `${next.height}px`);
-            // Ready on the next frame, so the first placement does not animate in from the corner.
-            if (!Object.hasOwn(pill.dataset, "ready")) {
-                ready?.();
-                ready = timers.frame(() => {
-                    if (live) {
-                        pill.dataset.ready = "";
-                    }
-                });
-            }
-        };
-
-        const observer = new ResizeObserver(place);
-        const observe = () => {
-            observer.disconnect();
-            observer.observe(box);
-            for (const row of box.querySelectorAll<HTMLElement>('[data-slot="sidebar-item"]')) {
-                observer.observe(row);
-            }
-        };
-        observe();
-        place();
-
-        // Which row is active is an attribute on a child rather than a prop of the rail.
-        const mutations = new MutationObserver(() => {
-            observe();
-            place();
-        });
-        mutations.observe(box, { attributeFilter: ["data-active"], attributes: true, childList: true, subtree: true });
-
-        // A webfont arriving after the first paint changes the width of a label.
-        document.fonts.ready.then(place).catch(() => undefined);
-
-        return () => {
-            live = false;
-            ready?.();
-            observer.disconnect();
-            mutations.disconnect();
-        };
-    });
 
     const value: SidebarState = { collapsed, mobile, mobileOpen, setCollapsed, setMobileOpen, toggle };
     const width: CSSProperties & { "--sidebar-width": string } = {
@@ -396,12 +291,10 @@ function SidebarRoot({
             data-collapsed={collapsed ? "" : undefined}
             data-mobile={mobile ? "" : undefined}
             data-slot="sidebar"
-            ref={setRoot}
             style={width}
         >
             {/* oxlint-disable-next-line react/jsx-no-constructed-context-values -- the compiler caches this value, and no-manual-memo bans useMemo. */}
             <SidebarContext value={value}>{children}</SidebarContext>
-            <span aria-hidden="true" className={INDICATOR} data-slot="sidebar-indicator" ref={indicator} />
         </nav>
     );
 
@@ -411,14 +304,15 @@ function SidebarRoot({
 
     return (
         <Sheet onOpenChange={setMobileOpen} open={mobileOpen} side="left">
-            <Sheet.Content
+            <SheetContent
                 aria-label={ariaLabel}
                 className="w-[18rem] max-w-[85vw] bg-transparent p-0"
                 data-slot="sidebar-drawer"
                 showClose={false}
+                showGrabber={false}
             >
                 {nav}
-            </Sheet.Content>
+            </SheetContent>
         </Sheet>
     );
 }
@@ -427,7 +321,6 @@ export interface SidebarHeaderProps extends Omit<ComponentProps<"div">, "classNa
     className?: string;
 }
 
-/** The top of the rail: the profile switcher and the trigger that folds it. */
 function SidebarHeader({ className, children, ...props }: SidebarHeaderProps) {
     return (
         <div {...props} className={cn(HEADER, className)} data-slot="sidebar-header">
@@ -484,7 +377,6 @@ function SidebarGroup({ label, className, children, ...props }: SidebarGroupProp
                     <span className={GROUP_LABEL_TEXT} id={labelId}>
                         {label}
                     </span>
-                    <span aria-hidden="true" className={GROUP_LABEL_DIVIDER} />
                 </div>
             ) : null}
             {children}
@@ -663,7 +555,7 @@ function onRowKeyDown(event: KeyboardEvent<HTMLElement>) {
 export interface SidebarItemProps extends Omit<ComponentProps<"a">, "href" | "className" | "children"> {
     /** Where it goes. With it the row is an anchor; without it, a button. */
     href?: string;
-    /** Whether this is the page the reader is on. Sets `aria-current="page"` and lights the pill. */
+    /** Whether this is the page the reader is on. Sets `aria-current="page"`. */
     active?: boolean;
     /** Draws the row unavailable: it cannot be chosen, and the arrow keys step over it. */
     disabled?: boolean;
@@ -737,7 +629,7 @@ function SidebarItem({
                         {icon ? (
                             <span
                                 aria-hidden="true"
-                                className={cn(ICON, active ? "text-app-ink" : ICON_IDLE)}
+                                className={cn(ICON, active ? "text-app-tint" : ICON_IDLE)}
                                 data-slot="sidebar-icon"
                             >
                                 {icon}

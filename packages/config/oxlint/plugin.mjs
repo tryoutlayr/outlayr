@@ -133,9 +133,12 @@ const APP_TEXT_SCALE = new Map([
     ["12", "text-app-caption"],
     ["13", "text-app-label"],
     ["14", "text-app-body"],
-    ["15", "text-app-title"],
-    ["18", "text-app-heading"],
-    ["24", "text-app-figure"],
+    ["16", "text-app-title"],
+    ["19", "text-app-compact"],
+    ["21", "text-app-brand"],
+    ["24", "text-app-heading"],
+    ["27", "text-app-figure"],
+    ["32", "text-app-display"],
 ]);
 const APP_TEXT_SIZE = /(?<![\w-])text-\[(\d+(?:\.\d+)?)px\]/gu;
 

@@ -1,16 +1,16 @@
 # Web taste: the rules every apps/app screen follows
 
-Tokens say what to use. These rules say why. Read this before changing anything a person sees under `apps/app`. [Doop sync](../design/doop-sync.md) maps the canvas onto code (pages, tokens, parts); the canvas guide `web-app-v2` on [ileol1ZjRy](https://doop.design/c/ileol1ZjRy) is the source both follow.
+Tokens say what to use. These rules say why. Read this before changing anything a person sees under `apps/app`. [Doop sync](../design/doop-sync.md) maps the canvas onto code (pages, tokens, parts); the [Color by metric frame](https://doop.design/c/X2krsN3eT0?frame=1KYeuu_l8Y) takes precedence over V2 for shared parts and Home.
 
 Rules are numbered so a review can cite one. A review comment that applies to more than one screen becomes a new rule here, or a lint rule when a check can catch it.
 
 ## Look
 
 1. Tokens only. Type is a `text-app-*` step, corners a `rounded-app-*` step, colour a `--color-app-*` token. No `text-[13px]`, no hex, no Tailwind palette colours.
-2. Geist for words, Geist Mono with tabular numbers for every amount, date and count. Weights 400, 500 and 600.
-3. Vermilion tint is the only accent, and a view has one primary button.
-4. Green and red mean money in and out, nothing else. Warnings use `--color-app-warn`.
-5. Charts use the person's real category colours. No invented palettes.
+2. Geist for words, Geist Mono with tabular numbers for every amount, date and count. Use 400 to 600 for the hierarchy.
+3. Use the chosen accent for actions, focus and selection. Each view has one primary button.
+4. Use income and spend for signed money. Warnings use `--color-app-warn`.
+5. Keep net worth blue (`worth`), income green (`income`), spending orange (`trace`) and kept violet (`kept`). The comparison uses a dashed `ghost` line. Category charts use real category colours.
 6. Dense over decorative. No card or pill chrome around content that a row or a rule line already groups.
 7. No tinted callout box with a coloured left bar. A notice goes inside the structure already there: a status line, a second line under a value, a dimmed row.
 8. No light-grey subtitle line above a section, and no uppercase labels.
@@ -45,7 +45,7 @@ Every route is one of five shapes. A new screen picks one; it never invents a si
 | Settings | Settings nav beside cards of key-value rows. | Settings and its sub pages |
 | Metrics | KPI band, then chart panels. | Home, Insights |
 
-The page bar is `PageBar` (`apps/app/src/components/dashboard/shell/page-bar.tsx`) on the List, Detail and Metrics templates: an optional back link, the title at `text-app-heading`, an optional subline, actions on the right. Those screens never draw their own title. Settings, auth, onboarding, import, the Money Manager importer, the paywall and printed reports still draw their own heading.
+The page bar is `PageBar` (`apps/app/src/components/dashboard/shell/page-bar.tsx`) on the List, Detail and Metrics templates: an optional back link, the title at `text-app-heading`, an optional subline, actions on the right. Home uses `PeriodPickerTitle` for the active range under the workspace breadcrumb. Settings, auth, onboarding, import, the Money Manager importer, the paywall and printed reports still draw their own heading.
 
 ## Done
 

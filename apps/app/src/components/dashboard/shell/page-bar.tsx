@@ -17,7 +17,7 @@ export function PageBar({
 }) {
     return (
         <div>
-            <div className="flex min-h-16 flex-wrap items-center gap-2 py-3">
+            <div className="flex min-h-16 flex-wrap items-center gap-x-2 gap-y-1 py-3">
                 {leading}
                 <div className="mr-auto min-w-0">
                     <h1 className="text-app-heading truncate font-semibold">{title}</h1>
