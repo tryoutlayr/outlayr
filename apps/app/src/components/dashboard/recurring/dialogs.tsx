@@ -32,10 +32,12 @@ const PAUSE_MODES = ["next", "until", "open"] as const satisfies readonly PauseM
 const UNTIL_STEPS = 3;
 const UNTIL_FALLBACK_DAYS = 60;
 
-function Shell({ children, onClose, width }: { children: ReactNode; onClose: () => void; width?: string }) {
+const FIELD = "min-h-9.5 py-1.5 [&>div]:flex-row-reverse [&_input]:text-app-compact [&_input]:leading-6";
+
+function Shell({ children, onClose }: { children: ReactNode; onClose: () => void }) {
     return (
         <Dialog onOpenChange={(open) => (open ? undefined : onClose())} open>
-            <DialogContent className={width} size="md">
+            <DialogContent size="md" variant="plain">
                 {children}
             </DialogContent>
         </Dialog>
@@ -87,9 +89,9 @@ export function PauseDialog({
     };
     const resumes = resumeCharge(ledger, schedule, mode, until);
     return (
-        <Shell onClose={onClose} width="max-w-105">
+        <Shell onClose={onClose}>
             <FlowDialog label={copy.pause.title({ name: schedule.name })}>
-                <Dialog.Body className="gap-2">
+                <Dialog.Body className="min-w-0! gap-2">
                     <Field invalid={untilInvalid}>
                         <RadioGroup
                             aria-label={copy.pause.title({ name: schedule.name }).value}
@@ -125,7 +127,7 @@ export function PauseDialog({
                         </p>
                     ) : null}
                 </Dialog.Body>
-                <Dialog.Footer>
+                <Dialog.Footer className="flex-wrap">
                     <Button onClick={onClose} variant="outline">
                         {copy.cancel}
                     </Button>
@@ -178,7 +180,7 @@ export function LogDialog({
     const line =
         charge.day === ledger.today ? copy.log.dueToday : copy.log.dueOn({ date: days.day(charge.day, ledger.today) });
     return (
-        <Shell onClose={onClose} width="max-w-110">
+        <Shell onClose={onClose}>
             <FlowDialog
                 head={<ScheduleTile name={schedule.name} seed={schedule.seed} size="md" />}
                 label={
@@ -188,16 +190,16 @@ export function LogDialog({
                     </span>
                 }
             >
-                <Dialog.Body className="gap-3.5">
+                <Dialog.Body className="min-w-0! gap-3.5">
                     <p className="text-muted-foreground text-app-body">{line}</p>
                     <div className="grid gap-3 sm:grid-cols-2">
                         <Field className="sm:col-span-2" invalid={!valid}>
                             <MoneyField
-                                className={valid ? "max-w-none" : "border-destructive max-w-none"}
+                                label={copy.fields.amount}
+                                className={`${FIELD} max-w-none ${valid ? "" : "border-destructive"}`}
                                 codes={[currency]}
                                 describedBy={amountDraft.pending ? amountErrorId : undefined}
                                 invalid={!valid}
-                                label={copy.fields.amount}
                                 onDraft={amountDraft.report}
                                 onValueChange={(next) => setAmount(next.amount)}
                                 value={{ amount, code: currency }}
@@ -225,8 +227,8 @@ export function LogDialog({
                         </Field>
                     </div>
                 </Dialog.Body>
-                <Dialog.Footer>
-                    <Button className="me-auto" onClick={onSkip} variant="outline">
+                <Dialog.Footer className="flex-wrap">
+                    <Button className="me-auto max-sm:w-full" onClick={onSkip} variant="outline">
                         {schedule.due.length > 1
                             ? copy.log.skipAll({ count: String(schedule.due.length) })
                             : copy.log.skip}
@@ -271,9 +273,9 @@ export function DeleteDialog({
         return count === 1 ? copy.remove.bodyOne : copy.remove.body({ count: String(count) });
     };
     return (
-        <Shell onClose={onClose} width="max-w-105">
+        <Shell onClose={onClose}>
             <FlowDialog label={copy.remove.title({ name: schedule.name })}>
-                <Dialog.Body className="gap-3">
+                <Dialog.Body className="min-w-0! gap-3">
                     <p className="text-muted-foreground text-app-body">{body()}</p>
                     {count > 0 ? (
                         <label className="text-app-label flex min-h-8 items-center gap-2.5">
@@ -282,7 +284,7 @@ export function DeleteDialog({
                         </label>
                     ) : null}
                 </Dialog.Body>
-                <Dialog.Footer>
+                <Dialog.Footer className="flex-wrap">
                     <Button onClick={onClose} variant="outline">
                         {copy.cancel}
                     </Button>
@@ -379,22 +381,20 @@ export function ConfirmDialog({
     return (
         <Shell onClose={onClose}>
             <FlowDialog head={<CandidateTile candidate={candidate} />} label={candidate.name}>
-                <Dialog.Body className="gap-3.5">
+                <Dialog.Body className="min-w-0! gap-3.5">
                     <div className="grid gap-3 gap-y-3.5 sm:grid-cols-2">
                         <Field
                             className="sm:col-span-2"
                             invalid={amount === null || amount <= 0 || amountDraft.pending}
                         >
                             <MoneyField
-                                className={
-                                    amount !== null && amount > 0 && !amountDraft.pending
-                                        ? "max-w-none"
-                                        : "border-destructive max-w-none"
-                                }
+                                label={copy.fields.amount}
+                                className={`${FIELD} max-w-none ${
+                                    amount !== null && amount > 0 && !amountDraft.pending ? "" : "border-destructive"
+                                }`}
                                 codes={[candidate.currency]}
                                 describedBy={amountDraft.pending ? amountErrorId : undefined}
                                 invalid={amount === null || amount <= 0 || amountDraft.pending}
-                                label={copy.fields.amount}
                                 onDraft={amountDraft.report}
                                 onValueChange={(next) => setAmount(next.amount)}
                                 value={{ amount, code: candidate.currency }}
@@ -454,8 +454,8 @@ export function ConfirmDialog({
                         </div>
                     ) : null}
                 </Dialog.Body>
-                <Dialog.Footer>
-                    <Button className="me-auto" onClick={onDismiss} variant="outline">
+                <Dialog.Footer className="flex-wrap">
+                    <Button className="me-auto max-sm:w-full" onClick={onDismiss} variant="outline">
                         {copy.detected.notRecurring}
                     </Button>
                     <Button onClick={onClose} variant="outline">

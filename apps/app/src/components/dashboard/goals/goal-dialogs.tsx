@@ -66,11 +66,13 @@ import type { GoalView, Standing } from "./model";
 import { GoalBar, GoalTile, PaceBadge, PERCENT, ReachedBadge, useGoalMoney } from "./parts";
 import { useAccountRows } from "./shared";
 
-const FOOTER_PILL = "min-w-max! px-3.5";
+const ACCOUNT_TRIGGER =
+    "h-auto min-h-9.5 min-w-0 flex-wrap py-1.5 [&>[data-slot=select-value]]:min-w-20! [&>[data-slot=select-value]]:wrap-anywhere [&>[data-slot=select-value]]:whitespace-normal";
+const FIELD = "min-h-9.5 py-1.5 [&>div]:flex-row-reverse [&_input]:text-app-compact [&_input]:leading-6";
 const DEFAULT_SPAN_DAYS = 365;
 const LABEL = "data-invalid:text-foreground has-[[aria-invalid=true]]:text-foreground";
 const LOCKED =
-    "bg-app-fill/40 text-muted-foreground rounded-app-md text-app-body flex h-9 w-full items-center gap-2 border px-3";
+    "bg-app-fill/40 text-muted-foreground rounded-app-md text-app-body flex h-9.5 w-full items-center gap-2 border px-3";
 const FIGURE_INPUT = /[^\d\s.,-]/u;
 
 // A standing's percent rounded the way its badge shows it, so the preview only changes when the badge does.
@@ -143,7 +145,7 @@ function AccountPick({
             onValueChange={(next) => next !== null && onPick(next)}
             value={value}
         >
-            <Select.Trigger aria-label={dialog.account.value} className="[&>[data-slot=select-value]]:flex-none">
+            <Select.Trigger aria-label={dialog.account.value} className={ACCOUNT_TRIGGER}>
                 {picked ? <AccountTile account={picked.look} size="sm" /> : null}
                 <Select.Value placeholder={dialog.noAccounts.value} />
                 {picked ? (
@@ -168,7 +170,7 @@ function NoAccounts({ onClose }: { onClose: () => void }) {
     const { open } = useAccountFlows();
     return (
         <FlowDialog label={dialog.newTitle}>
-            <Dialog.Body className="gap-3">
+            <Dialog.Body className="min-w-0! gap-3">
                 <Field>
                     <Field.Label className={LABEL}>{dialog.account}</Field.Label>
                     <Select disabled items={[]} value={null}>
@@ -179,12 +181,11 @@ function NoAccounts({ onClose }: { onClose: () => void }) {
                 </Field>
                 <p className="rounded-app-md text-app-label border px-3 py-2.5 leading-5">{dialog.noAccountsBody}</p>
             </Dialog.Body>
-            <Dialog.Footer>
-                <Button className={FOOTER_PILL} onClick={onClose} variant="secondary">
+            <Dialog.Footer className="flex-wrap">
+                <Button onClick={onClose} variant="secondary">
                     {cancel}
                 </Button>
                 <Button
-                    className={FOOTER_PILL}
                     onClick={() => {
                         onClose();
                         open({ kind: "create", type: "bank" });
@@ -366,10 +367,10 @@ function FormFooter({
 }) {
     const { cancel, dialog } = useIntlayer("dashboard-goals");
     return (
-        <Dialog.Footer>
+        <Dialog.Footer className="flex-wrap">
             {view ? (
                 <Button
-                    className={`text-destructive me-auto ${FOOTER_PILL}`}
+                    className="text-destructive me-auto max-sm:w-full"
                     onClick={() => onSwitch({ goalId: view.id, kind: "delete" })}
                     variant="secondary"
                 >
@@ -377,10 +378,10 @@ function FormFooter({
                     {dialog.deleteGoal}
                 </Button>
             ) : null}
-            <Button className={FOOTER_PILL} onClick={onClose} variant="secondary">
+            <Button onClick={onClose} variant="secondary">
                 {cancel}
             </Button>
-            <Button className={dim ? `opacity-50 ${FOOTER_PILL}` : FOOTER_PILL} form={formId} type="submit">
+            <Button className={dim ? "opacity-50" : undefined} form={formId} type="submit">
                 {view ? dialog.saveGoal : dialog.setGoal}
             </Button>
         </Dialog.Footer>
@@ -441,7 +442,7 @@ function FormPreview({
                 <small className="text-muted-foreground text-app-caption">{note}</small>
             </p>
             <div className="mt-1.5 flex flex-col gap-1.5">
-                <GoalBar reached={false} value={fraction} />
+                <GoalBar tone="income" reached={false} value={fraction} />
                 <div className="text-app-caption flex items-baseline justify-between gap-3">
                     <span className="text-muted-foreground">{columns.saved}</span>
                     <span className="dash-figure">
@@ -512,11 +513,11 @@ function TargetField({
     return (
         <Field invalid={error}>
             <MoneyField
-                className={error ? "border-destructive max-w-none" : "max-w-none"}
+                label={label}
+                className={`${FIELD} max-w-none ${error ? "border-destructive" : ""}`}
                 codes={[currency]}
                 describedBy={error ? errorId : undefined}
                 invalid={error}
-                label={label}
                 onBeforeInput={figuresOnly}
                 onDraft={onDraft}
                 onValueChange={(next) => onAmount(next.amount)}
@@ -594,8 +595,8 @@ function GoalForm({
     };
     return (
         <FlowDialog label={view ? dialog.editTitle : dialog.newTitle}>
-            <Dialog.Body>
-                <form className="flex flex-col gap-3.5" id={formId} noValidate onSubmit={onSubmit}>
+            <Dialog.Body className="min-w-0!">
+                <form className="flex min-w-0 flex-col gap-3.5" id={formId} noValidate onSubmit={onSubmit}>
                     <AccountField
                         invalid={shown.includes("account")}
                         onPick={setAccountId}
@@ -607,12 +608,13 @@ function GoalForm({
                         <Field.Label className={LABEL}>{dialog.name}</Field.Label>
                         <Input
                             autoFocus={Boolean(view)}
+                            className="h-9.5"
                             onChange={(event) => setName(event.target.value)}
                             placeholder={account?.name}
                             value={name}
                         />
                     </Field>
-                    <div className="grid gap-3">
+                    <div className="grid min-w-0 grid-cols-1 gap-3">
                         <TargetField
                             amount={target}
                             autoFocus={!view}
@@ -661,13 +663,11 @@ function Unvalued({ account, onClose }: { account: string; onClose: () => void }
     const { dialog } = useIntlayer("dashboard-goals");
     return (
         <FlowDialog label={dialog.unvaluedTitle}>
-            <Dialog.Body>
+            <Dialog.Body className="min-w-0!">
                 <Dialog.Description className="text-wrap">{dialog.unvaluedBody({ account })}</Dialog.Description>
             </Dialog.Body>
-            <Dialog.Footer>
-                <Button className={FOOTER_PILL} onClick={onClose}>
-                    {dialog.ok}
-                </Button>
+            <Dialog.Footer className="flex-wrap">
+                <Button onClick={onClose}>{dialog.ok}</Button>
             </Dialog.Footer>
         </FlowDialog>
     );
@@ -902,10 +902,10 @@ function AddMoney({ onClose, view }: { onClose: () => void; view: GoalView }) {
     const showPreview = showTransferPreview(arriving, amountError, view.comparable, pending);
     return (
         <FlowDialog label={add.submitEmpty}>
-            <Dialog.Body>
+            <Dialog.Body className="min-w-0!">
                 <p className="text-muted-foreground text-app-label -mt-1 truncate">{view.name}</p>
                 <form
-                    className="flex flex-col gap-3.5"
+                    className="flex min-w-0 flex-col gap-3.5"
                     id={formId}
                     noValidate
                     onSubmit={(event) => {
@@ -920,7 +920,7 @@ function AddMoney({ onClose, view }: { onClose: () => void; view: GoalView }) {
                             onValueChange={(next) => next !== null && rewire(next)}
                             value={values.fromId}
                         >
-                            <Select.Trigger aria-label={add.from.value}>
+                            <Select.Trigger aria-label={add.from.value} className={ACCOUNT_TRIGGER}>
                                 {options.find((option) => option.value === values.fromId)?.icon}
                                 <Select.Value placeholder={add.noSource.value} />
                                 {from ? (
@@ -939,14 +939,14 @@ function AddMoney({ onClose, view }: { onClose: () => void; view: GoalView }) {
                         </Select>
                         {problem === "accounts" ? <Field.Error match>{add.noSource}</Field.Error> : null}
                     </Field>
-                    <div className="grid gap-3">
+                    <div className="grid min-w-0 grid-cols-1 gap-3">
                         <Field invalid={Boolean(amountError)}>
                             <MoneyField
-                                className={amountError ? "border-destructive max-w-none" : "max-w-none"}
+                                label={add.amount}
+                                className={`${FIELD} max-w-none ${amountError ? "border-destructive" : ""}`}
                                 codes={[fromCurrency]}
                                 describedBy={amountError ? amountErrorId : undefined}
                                 invalid={Boolean(amountError)}
-                                label={add.amount}
                                 onBeforeInput={figuresOnly}
                                 onDraft={amountDraft.report}
                                 onValueChange={(next) => withSender(next.amount)}
@@ -972,9 +972,9 @@ function AddMoney({ onClose, view }: { onClose: () => void; view: GoalView }) {
                     {fromCurrency === intoCurrency ? null : (
                         <Field>
                             <MoneyField
-                                className="max-w-none"
-                                codes={[intoCurrency]}
                                 label={add.arrives}
+                                className={`${FIELD} max-w-none`}
+                                codes={[intoCurrency]}
                                 onBeforeInput={figuresOnly}
                                 onDraft={arrivedDraft.report}
                                 onValueChange={(next) => withReceiver(next.amount)}
@@ -985,11 +985,11 @@ function AddMoney({ onClose, view }: { onClose: () => void; view: GoalView }) {
                     {showPreview ? <TransferPreview added={added} after={after} view={view} /> : null}
                 </form>
             </Dialog.Body>
-            <Dialog.Footer>
-                <Button className={FOOTER_PILL} onClick={onClose} variant="secondary">
+            <Dialog.Footer className="flex-wrap">
+                <Button onClick={onClose} variant="secondary">
                     {cancel}
                 </Button>
-                <Button className={dim ? `opacity-50 ${FOOTER_PILL}` : FOOTER_PILL} form={formId} type="submit">
+                <Button className={dim ? "opacity-50" : undefined} form={formId} type="submit">
                     {(sent ?? 0) > 0 && !pending
                         ? add.submit({ amount: format(sent ?? 0, fromCurrency) })
                         : add.submitEmpty}
@@ -1056,7 +1056,7 @@ export function GoalFlowFrame({
     }
     return (
         <Dialog onOpenChange={(next) => next || onClose()} open={open}>
-            <DialogContent finalFocus={focusBack} showClose={flow.kind !== "unvalued"} size="md">
+            <DialogContent finalFocus={focusBack} showClose={flow.kind !== "unvalued"} size="md" variant="plain">
                 {body}
             </DialogContent>
         </Dialog>

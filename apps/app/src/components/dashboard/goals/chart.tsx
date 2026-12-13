@@ -14,7 +14,6 @@ export const GOAL_CHART_RATIO = 778 / 250;
 
 const X_TICKS = 7;
 const THOUSAND = 1000;
-const TINT = "var(--color-app-tint)";
 const INCOME = "var(--color-app-income)";
 
 export function useAxisMoney() {
@@ -73,7 +72,7 @@ export function GoalChartLegend({ projected }: { projected: string | null }) {
     return (
         <span className="flex flex-wrap items-center gap-x-3.5 gap-y-1">
             <span className={item}>
-                <LegendMark color={TINT} />
+                <LegendMark color={INCOME} />
                 {chart.balance}
             </span>
             <span className={item}>
@@ -82,7 +81,7 @@ export function GoalChartLegend({ projected }: { projected: string | null }) {
             </span>
             {projected ? (
                 <span className={item}>
-                    <LegendMark color={TINT} dash="1.5 2.5" />
+                    <LegendMark color={INCOME} dash="1.5 2.5" />
                     {chart.projected({ month: monthYear(projected) })}
                 </span>
             ) : null}
@@ -99,7 +98,6 @@ export function GoalChartPlot({ chart, ratio, view }: { chart: GoalChart; ratio:
     const { ledger } = useDashboard();
     const axis = useAxisMoney();
     const { reached } = view.progress;
-    const color = reached ? INCOME : TINT;
     const spoken = (_datum: PlotDatum, index: number) => {
         const point = chart.data[index];
         if (point === undefined) {
@@ -129,30 +127,34 @@ export function GoalChartPlot({ chart, ratio, view }: { chart: GoalChart; ratio:
     const floor = reached ? Math.floor(Math.min(view.target, ...known) / THOUSAND) * THOUSAND : 0;
     const top = Math.max(view.target, ...known);
     return (
-        <Plot
-            aspectRatio={ratio}
-            curve="linear"
-            data={marked}
-            label={(reached ? copy.reachedTitle : copy.title).value}
-            labelForDatum={spoken}
-            xDataKey="day"
-            yDomain={[floor, top]}
-        >
-            <Plot.Rule color="var(--color-border)" y={view.target} />
-            {reached ? null : <Plot.Line color={MUTED} dashArray="4 3" dataKey="pace" strokeWidth={1.25} />}
-            {reached ? null : <Plot.Line color={TINT} dashArray="1.5 2.5" dataKey="projected" strokeWidth={1.5} />}
-            <Plot.Line color={color} dataKey="balance" strokeWidth={1.75} />
-            <Plot.Dots color={color} dataKey="mark" ringWidth={0} size={3.5} />
-            <Plot.XAxis
-                className="dash-figure text-app-micro"
-                format={(datum) => short(String(datum.day))}
-                ticks={Math.min(X_TICKS, months)}
-            />
-            <Plot.YAxis className={Y_LABEL} format={(value) => (value === floor ? axis(floor) : "")} ticks={1} />
-            <Plot.Overlay>
-                <TargetLabel target={view.target} />
-                <PointLabel index={chart.todayIndex} value={view.saved} />
-            </Plot.Overlay>
-        </Plot>
+        <div className="min-w-0 ps-4 pe-2">
+            <Plot
+                aspectRatio={ratio}
+                curve="linear"
+                data={marked}
+                label={(reached ? copy.reachedTitle : copy.title).value}
+                labelForDatum={spoken}
+                xDataKey="day"
+                yDomain={[floor, top]}
+            >
+                <Plot.Rule color="var(--color-border)" y={view.target} />
+                {reached ? null : <Plot.Line color={MUTED} dashArray="4 3" dataKey="pace" strokeWidth={1.25} />}
+                {reached ? null : (
+                    <Plot.Line color={INCOME} dashArray="1.5 2.5" dataKey="projected" strokeWidth={1.5} />
+                )}
+                <Plot.Line color={INCOME} dataKey="balance" strokeWidth={1.75} />
+                <Plot.Dots color={INCOME} dataKey="mark" ringWidth={0} size={3.5} />
+                <Plot.XAxis
+                    className="dash-figure text-app-micro"
+                    format={(datum) => short(String(datum.day))}
+                    ticks={Math.min(ratio < GOAL_CHART_RATIO ? 4 : X_TICKS, months)}
+                />
+                <Plot.YAxis className={Y_LABEL} format={(value) => (value === floor ? axis(floor) : "")} ticks={1} />
+                <Plot.Overlay>
+                    <TargetLabel target={view.target} />
+                    <PointLabel index={chart.todayIndex} value={view.saved} />
+                </Plot.Overlay>
+            </Plot>
+        </div>
     );
 }

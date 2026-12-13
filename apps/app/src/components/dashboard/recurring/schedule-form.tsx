@@ -318,7 +318,7 @@ function CustomView({
                     <Dialog.Title>{copy.form.customTitle}</Dialog.Title>
                 </div>
             </Dialog.Header>
-            <Dialog.Body className="gap-3.5">
+            <Dialog.Body className="min-w-0! gap-3.5">
                 <p aria-live="polite" className="text-app-figure mb-0.5 font-medium">
                     {sentence.map((part, index) => (
                         // Odd parts are the values the sentence was built around.
@@ -369,7 +369,7 @@ function CustomView({
                     {clamps ? <p className="text-muted-foreground text-app-caption">{copy.form.shortNote}</p> : null}
                 </Slot>
             </Dialog.Body>
-            <Dialog.Footer>
+            <Dialog.Footer className="flex-wrap">
                 <Button className="flex-1" onClick={onBack} variant="secondary">
                     {copy.form.back}
                 </Button>
@@ -468,12 +468,12 @@ function AmountSlot({
     return (
         <Field className="min-w-0 sm:col-span-2" invalid={error}>
             <MoneyField
-                className={error ? "border-destructive max-w-none" : "max-w-none"}
+                label={copy.fields.amount}
+                className={`[&_input]:text-app-compact min-h-9.5 max-w-none py-1.5 [&_input]:leading-6 [&>div]:flex-row-reverse ${error ? "border-destructive" : ""}`}
                 codes={[currency]}
                 describedBy={error ? errorId : undefined}
                 initialDraft={draftText}
                 invalid={error}
-                label={copy.fields.amount}
                 onDraft={onDraft}
                 onDraftText={onDraftText}
                 onValueChange={(next) => onAmount(next.amount)}
@@ -592,7 +592,7 @@ function FormView({
             head={schedule ? <ScheduleTile name={schedule.name} seed={schedule.seed} size="md" /> : null}
             label={schedule ? copy.form.editTitle({ name: schedule.name }) : copy.form.addTitle}
         >
-            <Dialog.Body className="gap-3.5">
+            <Dialog.Body className="min-w-0! gap-3.5">
                 {schedule ? null : (
                     <Tabs
                         onValueChange={(next: string) => set({ categoryId: null, income: next === "income" })}
@@ -609,6 +609,7 @@ function FormView({
                         <Input
                             aria-invalid={problems.has("name") || undefined}
                             autoFocus={schedule === null}
+                            className="h-9.5"
                             onChange={(event) => set({ note: event.target.value })}
                             placeholder={copy.form.namePlaceholder.value}
                             value={values.note}
@@ -616,6 +617,7 @@ function FormView({
                     </Slot>
                     <Slot error={problems.has("category") ? errors.category : null} label={copy.fields.category}>
                         <Pick
+                            className="h-auto min-h-9.5 py-1.5 [&>span]:wrap-anywhere [&>span]:whitespace-normal"
                             invalid={problems.has("category")}
                             noun={categoryNoun}
                             onPick={(categoryId) => set({ categoryId })}
@@ -695,9 +697,9 @@ function FormView({
                     {schedule ? <p className="text-muted-foreground text-app-caption">{copy.form.keepNote}</p> : null}
                 </Slot>
             </Dialog.Body>
-            <Dialog.Footer className="items-center">
+            <Dialog.Footer className="flex-wrap items-center">
                 {onStop ? (
-                    <Button className="me-auto" onClick={onStop} variant="outline">
+                    <Button className="me-auto max-sm:w-full" onClick={onStop} variant="outline">
                         <Glyph icon={CalendarRemove01Icon} size={16} />
                         {copy.actions.stop}
                     </Button>
@@ -744,7 +746,7 @@ export function ScheduleForm({
 }) {
     return (
         <Dialog onOpenChange={(open) => (open ? undefined : onClose())} open={target !== null}>
-            <DialogContent className="max-w-130 has-[[data-view=custom]]:max-w-md" size="md">
+            <DialogContent size="md" variant="plain">
                 {target ? (
                     <FormBody key={target.key} onClose={onClose} onSave={onSave} onStop={onStop} target={target} />
                 ) : null}

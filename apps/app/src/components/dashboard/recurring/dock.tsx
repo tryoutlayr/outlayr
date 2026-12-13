@@ -59,7 +59,8 @@ export function useDockedKeys({
             const inPanel = target instanceof Node && surface.current?.contains(target) === true;
             const onBody = target === document.body || target === document.documentElement || target === document;
             const onOpener = target instanceof Element && target.closest("[data-recurring-opener]") !== null;
-            if (!(inPanel || onBody || onOpener)) {
+            const onSheet = target instanceof Element && target === surface.current?.closest("[role=dialog]");
+            if (!(inPanel || onBody || onOpener || onSheet)) {
                 return;
             }
             if (target instanceof Element) {
@@ -84,6 +85,7 @@ export function useDockedKeys({
 
 export function PanelBar({
     docked,
+    heading,
     more,
     onClose,
     onStep,
@@ -91,6 +93,7 @@ export function PanelBar({
     title,
 }: {
     docked: boolean;
+    heading?: ReactNode;
     more?: ReactNode;
     onClose: () => void;
     onStep: ((by: 1 | -1) => void) | null;
@@ -124,6 +127,7 @@ export function PanelBar({
                     </>
                 ) : null}
                 {more}
+                {heading ? <i aria-hidden className="bg-border mx-1 block h-5 w-px" /> : null}
                 <Button aria-label={copy.close.value} onClick={onClose} size="icon-sm" variant="ghost">
                     <Glyph icon={Cancel01Icon} size={17} />
                 </Button>
@@ -134,8 +138,16 @@ export function PanelBar({
         return <div className={line}>{body}</div>;
     }
     return (
-        <Sheet.Header className={line}>
-            <Sheet.Title className="sr-only">{title}</Sheet.Title>
+        <Sheet.Header
+            className={
+                heading
+                    ? "border-border flex min-h-14 shrink-0 flex-row items-center gap-2 border-b px-3 py-0 sm:px-6"
+                    : line
+            }
+        >
+            <Sheet.Title className={heading ? "text-app-title min-w-0 font-semibold max-sm:sr-only" : "sr-only"}>
+                {heading ?? title}
+            </Sheet.Title>
             {body}
         </Sheet.Header>
     );

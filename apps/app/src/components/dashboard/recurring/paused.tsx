@@ -44,21 +44,21 @@ function Row({
     return (
         <div
             aria-current={selected ? "true" : undefined}
-            className={`group flex min-h-11 items-center gap-3 border-b px-4 last:border-0 ${selected ? "bg-muted/50 shadow-[inset_3px_0_0_var(--color-app-tint)]" : "hover:bg-muted/30"}`}
+            className={`group flex min-h-15 flex-wrap items-center gap-3 border-b px-4 py-2 last:border-0 ${selected ? "bg-muted/50 shadow-[inset_3px_0_0_var(--color-app-tint)]" : "hover:bg-muted/30"}`}
         >
             <button
-                className="focus-visible:ring-ring flex min-w-0 flex-1 cursor-pointer items-center gap-3 py-0.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset"
+                className="focus-visible:ring-ring flex min-w-0 flex-1 cursor-pointer items-center gap-3 py-0.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset max-sm:basis-full"
                 data-recurring-opener={schedule.id}
                 onClick={() => actions.open(schedule, schedule.id)}
                 type="button"
             >
-                <ScheduleTile name={schedule.name} seed={schedule.seed} />
+                <ScheduleTile name={schedule.name} seed={schedule.seed} size="md" />
                 <div className="flex min-w-0 flex-1 flex-col">
-                    <span className="flex min-w-0 items-center gap-2">
-                        <span className="text-app-body truncate font-medium">{schedule.name}</span>
+                    <span className="flex min-w-0 flex-wrap items-center gap-2">
+                        <span className="text-app-body font-medium wrap-anywhere">{schedule.name}</span>
                         {schedule.state === "active" ? null : <HeldBadge state={schedule.state} />}
                     </span>
-                    <span className="text-muted-foreground text-app-label truncate">{subline}</span>
+                    <span className="text-muted-foreground text-app-label wrap-anywhere">{subline}</span>
                 </div>
             </button>
             {children}
@@ -94,11 +94,11 @@ function HeldRow({
             : `${copy.paused.rowPaused({ date: since }).value} · ${copy.paused.rowResumes({ date: resumes }).value}`;
     return (
         <Row actions={actions} schedule={schedule} selected={selected} subline={subline}>
-            <span className="dash-figure text-muted-foreground text-app-body shrink-0 whitespace-nowrap">
+            <span className="dash-figure text-muted-foreground text-app-body shrink-0 text-end whitespace-nowrap">
                 {cash.plain(schedule.worth)}
             </span>
             <Button
-                className="shrink-0"
+                className="ms-auto shrink-0"
                 onClick={(event) => {
                     event.stopPropagation();
                     if (schedule.state === "paused") {
@@ -138,7 +138,7 @@ function ChargingRow({
                 {copy.paused.perYear({ amount: cash.plain(yearlyOf(schedule)) })}
             </span>
             <Button
-                className="shrink-0"
+                className="ms-auto shrink-0"
                 onClick={(event) => {
                     event.stopPropagation();
                     actions.pause(schedule);
@@ -171,22 +171,18 @@ export function PausedBoard({
                 body={copy.paused.emptyLine}
                 columns={[
                     { bar: "w-40", lead: true },
-                    { bar: "w-24" },
-                    { bar: "w-20" },
-                    { bar: "w-20" },
                     { bar: "w-16" },
-                    { align: "end", bar: "w-20" },
+                    { bar: "w-20" },
+                    { bar: "w-20" },
                     { align: "end", bar: "w-20" },
                     { bar: "w-6" },
                 ]}
                 head={[
                     copy.columns.name,
-                    copy.columns.category,
+                    copy.columns.nextDate,
                     copy.columns.account,
                     copy.columns.repeats,
-                    copy.columns.nextDate,
                     copy.columns.amount,
-                    copy.columns.perMonth,
                     "",
                 ]}
                 kind="list"

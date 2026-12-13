@@ -1015,6 +1015,28 @@ const dashboardRecurring = {
             ),
         },
         drawer: {
+            details: t({
+                en: "Payment details",
+                de: "Zahlungsdetails",
+                es: "Detalles del pago",
+                fr: "Détails du paiement",
+                pt: "Detalhes do pagamento",
+                it: "Dettagli del pagamento",
+                nl: "Betalingsgegevens",
+                ja: "支払いの詳細",
+                ko: "결제 세부 정보",
+            }),
+            suggestion: t({
+                en: "Suggested payment",
+                de: "Vorgeschlagene Zahlung",
+                es: "Pago sugerido",
+                fr: "Paiement suggéré",
+                pt: "Pagamento sugerido",
+                it: "Pagamento suggerito",
+                nl: "Voorgestelde betaling",
+                ja: "支払いの候補",
+                ko: "추천 결제",
+            }),
             allEntries: t({
                 en: "All entries",
                 de: "Alle Einträge",

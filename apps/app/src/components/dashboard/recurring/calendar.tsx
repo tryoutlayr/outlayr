@@ -84,9 +84,8 @@ export function CalendarGrid(props: CalendarProps) {
     const cash = useChargeMoney();
     const { month, onDay, onMonth } = props;
     const { byDay, days, inMonth, selected } = useCalendar(props);
-    const weeks = days.length / WEEK;
     return (
-        <div className="flex min-h-140 flex-1 flex-col" data-recurring-list tabIndex={-1}>
+        <div className="flex flex-1 flex-col lg:min-h-140" data-recurring-list tabIndex={-1}>
             <div className="flex min-h-13 flex-wrap items-center gap-2 border-b px-4 py-0">
                 <Button
                     aria-label={copy.calendar.previousMonth.value}
@@ -117,12 +116,6 @@ export function CalendarGrid(props: CalendarProps) {
                 >
                     {copy.calendar.today}
                 </Button>
-                <span className="text-muted-foreground text-app-label ml-auto">
-                    {inMonth.length === 1 ? copy.chargesOne : copy.charges({ count: String(inMonth.length) })}
-                    <span className="dash-figure text-foreground text-app-body ms-2 font-medium">
-                        {cash.plain(spent(inMonth))}
-                    </span>
-                </span>
             </div>
             <div className="grid grid-cols-7 border-b">
                 {days.slice(0, WEEK).map((each) => (
@@ -131,11 +124,7 @@ export function CalendarGrid(props: CalendarProps) {
                     </span>
                 ))}
             </div>
-            <div
-                className="grid flex-1 grid-cols-7"
-                role="grid"
-                style={{ gridTemplateRows: `repeat(${weeks}, minmax(96px, 1fr))` }}
-            >
+            <div className="grid flex-1 auto-rows-[minmax(38px,1fr)] grid-cols-7 lg:auto-rows-[minmax(96px,1fr)]">
                 {days.map((each, index) => {
                     const outside = !each.startsWith(month);
                     const isToday = each === ledger.today;
@@ -144,37 +133,57 @@ export function CalendarGrid(props: CalendarProps) {
                     return (
                         <button
                             aria-pressed={isSelected}
-                            className={`focus-visible:ring-ring flex min-w-0 flex-col items-start gap-1.5 overflow-hidden border-e border-b px-2 py-1.75 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset ${index % WEEK === WEEK - 1 ? "border-e-0" : ""} ${index >= days.length - WEEK ? "border-b-0" : ""} ${isSelected ? "bg-muted/50 ring-border ring-1 ring-inset" : "hover:bg-muted/25"}`}
+                            className={`focus-visible:ring-ring flex min-w-0 flex-col items-start gap-1.5 overflow-hidden border-e border-b px-2 py-1.75 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset ${index % WEEK === WEEK - 1 ? "border-e-0" : ""} ${index >= days.length - WEEK ? "border-b-0" : ""} ${isSelected ? "bg-app-tint/10 ring-app-tint/45 ring-1 ring-inset" : "hover:bg-muted/25"}`}
                             key={each}
                             onClick={() => onDay(each)}
                             type="button"
                         >
+                            <span className="sr-only">
+                                {format.day(each, ledger.today)},{" "}
+                                {events.length === 1 ? copy.chargesOne : copy.charges({ count: String(events.length) })}
+                            </span>
                             <span
-                                className={`dash-figure text-app-caption flex h-5 min-w-5 items-center justify-center rounded-md px-1 ${isToday ? "bg-primary text-primary-foreground font-semibold" : ""} ${outside && !isToday ? "text-muted-foreground/60" : ""}`}
+                                aria-hidden
+                                className={`dash-figure text-app-caption flex h-5 min-w-5 items-center justify-center rounded-md px-1 ${isToday ? "bg-primary text-primary-foreground font-semibold" : ""} ${isSelected && !isToday ? "text-app-tint font-semibold" : ""} ${outside && !isToday ? "text-muted-foreground/60" : ""}`}
                             >
                                 {Number(each.slice(8, 10))}
                             </span>
-                            {events.map((event) => (
-                                <span
-                                    className={`text-app-caption flex w-full min-w-0 flex-col border-s-2 ps-1.5 leading-3.75 ${outside ? "opacity-55" : ""}`}
-                                    key={`${event.schedule.id}:${event.kind}`}
-                                    style={{
-                                        borderColor:
-                                            event.kind === "due"
-                                                ? "var(--color-app-warn)"
-                                                : (categoryLook(event.schedule.seed.categoryId)?.color ??
-                                                  NEUTRAL_COLOR),
-                                    }}
-                                >
-                                    <span className="truncate font-medium">{event.schedule.name}</span>
-                                    <span className="dash-figure text-muted-foreground truncate">
-                                        {cash.plain(event.worth)}
+                            <span className="flex w-full min-w-0 flex-wrap gap-0.5 lg:flex-col lg:gap-1">
+                                {events.map((event) => (
+                                    <span
+                                        className={`text-app-caption flex min-w-0 flex-col leading-3.75 max-lg:size-1 max-lg:rounded-full max-lg:border-2 lg:w-full lg:border-s-2 lg:ps-1.5 ${outside ? "opacity-55" : ""}`}
+                                        key={`${event.schedule.id}:${event.kind}`}
+                                        style={{
+                                            borderColor:
+                                                event.kind === "due"
+                                                    ? "var(--color-app-warn)"
+                                                    : (categoryLook(event.schedule.seed.categoryId)?.color ??
+                                                      NEUTRAL_COLOR),
+                                        }}
+                                    >
+                                        <span className="truncate font-medium max-lg:sr-only">
+                                            {event.schedule.name}
+                                        </span>
+                                        <span className="dash-figure text-muted-foreground truncate max-lg:sr-only">
+                                            {cash.plain(event.worth)}
+                                        </span>
                                     </span>
-                                </span>
-                            ))}
+                                ))}
+                            </span>
                         </button>
                     );
                 })}
+            </div>
+            <div className="text-app-label flex min-h-11 shrink-0 flex-wrap items-center gap-2 border-t px-4 py-2">
+                <span className="text-muted-foreground">
+                    {inMonth.length === 1 ? copy.chargesOne : copy.charges({ count: String(inMonth.length) })}
+                </span>
+                <span className="ms-auto flex items-center gap-2">
+                    <span className="text-muted-foreground">{copy.footer.total}</span>
+                    <span className="dash-figure text-foreground text-app-body font-medium">
+                        {cash.plain(spent(inMonth))}
+                    </span>
+                </span>
             </div>
         </div>
     );
@@ -210,7 +219,7 @@ export function CalendarSide(props: CalendarProps) {
                 aside={events.length > 0 ? cash.plain(spent(events)) : undefined}
                 foot={
                     only ? (
-                        <div className="flex w-full items-center gap-2">
+                        <div className="flex w-full flex-wrap items-center gap-2">
                             {only.schedule.state === "active" ? (
                                 <>
                                     <Button onClick={() => actions.edit(only.schedule)} size="sm" variant="outline">
@@ -258,20 +267,22 @@ export function CalendarSide(props: CalendarProps) {
                                     .join(", ")}
                             </span>
                         </span>
-                        <span className="dash-figure text-app-body font-medium">
+                        <span
+                            className={`dash-figure text-app-body shrink-0 font-medium ${event.schedule.seed.income ? "text-app-income" : "text-app-spend"}`}
+                        >
                             {cash.signed(event.worth, event.schedule.seed.income)}
                         </span>
                     </button>
                 ))}
                 {only ? (
                     <>
-                        <div className="text-app-body flex h-9 items-center border-t px-1.5">
+                        <div className="text-app-body flex min-h-9 items-center gap-2 border-t px-1.5 py-1">
                             <span className="text-muted-foreground">{copy.fields.category}</span>
-                            <span className="ml-auto">
+                            <span className="ms-auto min-w-0">
                                 <CategoryBadge id={only.schedule.seed.categoryId} />
                             </span>
                         </div>
-                        <div className="text-app-body flex h-9 items-center border-t px-1.5">
+                        <div className="text-app-body flex min-h-9 items-center gap-2 border-t px-1.5 py-1">
                             <span className="text-muted-foreground">{copy.fields.nextCharges}</span>
                             <span className="dash-figure text-muted-foreground ml-auto">
                                 {nextCharges(only.schedule, ledger, NEXT_SHOWN + 1)

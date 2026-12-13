@@ -40,7 +40,6 @@ import type { ScheduleDraft } from "@/lib/recurring-writes";
 import { Glyph } from "../accounts/glyph";
 import { Trend } from "../accounts/parts";
 import { Empty } from "../home/empty";
-import { useDocked } from "../insights/use-wide";
 import { csvOf } from "../transactions/model";
 import { useHandler } from "../transactions/use-handler";
 import { AllTable, allSchedules, nextDayOf } from "./all";
@@ -68,7 +67,6 @@ const now = () => Date.now();
 
 const MIN_CHANGE = 0.05;
 
-// The band answers to the column, since the dock narrows it without the window changing.
 const KPI_BAND =
     "rounded-app-3xl @max-[44rem]:grid @max-[44rem]:grid-cols-2 @max-[44rem]:gap-y-5 @max-[44rem]:divide-x-0 @max-[44rem]:*:odd:border-e @max-[44rem]:*:odd:ps-0 @max-[44rem]:*:odd:pe-3 @max-[44rem]:*:even:ps-3 @max-[44rem]:*:even:pe-0 @min-[44rem]:grid @min-[44rem]:auto-cols-fr @min-[44rem]:grid-flow-col @min-[44rem]:divide-x-0 @min-[44rem]:*:not-first:border-s @min-[44rem]:*:not-first:border-border @min-[44rem]:*:not-first:ps-4!";
 
@@ -86,21 +84,22 @@ function Figure({
     return (
         <Kpi className="min-w-0 gap-0">
             <Kpi.Header>
-                <Kpi.Title>{label}</Kpi.Title>
+                <Kpi.Title className="wrap-anywhere whitespace-normal">{label}</Kpi.Title>
             </Kpi.Header>
             <Kpi.Value
                 className={`dash-figure text-app-figure @max-sm:text-app-title @min-[44rem]:@max-[56rem]:text-app-heading mt-1 font-semibold whitespace-nowrap ${muted ? "text-muted-foreground" : ""}`}
             >
                 {children}
             </Kpi.Value>
-            <div className="text-muted-foreground text-app-caption mt-2 flex h-5 min-w-0 items-center gap-2">
-                <span className="block min-w-0 truncate">{sub}</span>
+            <div className="text-muted-foreground text-app-caption mt-2 flex min-h-5 min-w-0 flex-wrap items-center gap-1 wrap-anywhere whitespace-normal">
+                {sub}
             </div>
         </Kpi>
     );
 }
 
-const DUE_BADGE = "text-app-caption! h-6 rounded-md px-2 font-medium tracking-normal";
+const DUE_BADGE =
+    "text-app-caption! h-auto min-h-6 max-w-full rounded-app-md px-2 font-medium tracking-normal wrap-anywhere whitespace-normal";
 
 function Kpis({ data, tab }: { data: RecurringData; tab: RecurringTab }) {
     const copy = useIntlayer("dashboard-recurring");
@@ -178,13 +177,6 @@ function Kpis({ data, tab }: { data: RecurringData; tab: RecurringTab }) {
     );
 }
 
-function Count({ pill, value }: { pill: boolean; value: number }) {
-    if (pill) {
-        return <Tabs.Badge className="dash-figure">{value}</Tabs.Badge>;
-    }
-    return <span className="dash-figure text-muted-foreground text-app-caption">{value}</span>;
-}
-
 function NothingYet({ onAdd }: { onAdd: () => void }) {
     const copy = useIntlayer("dashboard-recurring");
     const navigate = useNavigate();
@@ -192,11 +184,15 @@ function NothingYet({ onAdd }: { onAdd: () => void }) {
         <Empty
             action={
                 <>
-                    <Button onClick={onAdd}>
+                    <Button className="h-auto min-h-9 max-w-full py-2 whitespace-normal" onClick={onAdd}>
                         <Glyph icon={Add01Icon} size={16} />
                         {copy.add}
                     </Button>
-                    <Button onClick={() => navigate({ to: "/settings/data" })} variant="outline">
+                    <Button
+                        className="h-auto min-h-9 max-w-full py-2 whitespace-normal"
+                        onClick={() => navigate({ to: "/settings/data" })}
+                        variant="outline"
+                    >
                         <Glyph icon={Upload04Icon} size={16} />
                         {copy.empty.import}
                     </Button>
@@ -204,26 +200,23 @@ function NothingYet({ onAdd }: { onAdd: () => void }) {
             }
             body={copy.empty.line}
             columns={[
-                { bar: "w-40", lead: true },
-                { bar: "w-24" },
-                { bar: "w-20" },
-                { bar: "w-20" },
-                { bar: "w-16" },
+                { bar: "w-32 max-sm:w-12", lead: true },
+                { bar: "w-16", className: "@max-[44rem]:hidden" },
+                { bar: "w-20", className: "@max-[56rem]:hidden" },
+                { bar: "w-20", className: "@max-[56rem]:hidden" },
                 { align: "end", bar: "w-20" },
-                { align: "end", bar: "w-20" },
-                { bar: "w-6" },
+                { bar: "w-6", className: "max-sm:hidden" },
             ]}
             head={[
                 copy.columns.name,
-                copy.columns.category,
+                copy.columns.nextDate,
                 copy.columns.account,
                 copy.columns.repeats,
-                copy.columns.nextDate,
                 copy.columns.amount,
-                copy.columns.perMonth,
                 "",
             ]}
             kind="list"
+            messageClassName="max-sm:max-w-[calc(100vw-6rem)]"
             title={copy.empty.title}
         />
     );
@@ -411,31 +404,24 @@ export function RecurringScreen({ data, search, setSearch, writes }: ScreenProps
     const { ledger } = useDashboard();
     const navigate = useNavigate();
     const exportCsv = useExport(data);
-    const docked = useDocked();
     const [dialog, setDialog] = useState<Dialogs | null>(null);
     const [stepDir, setStepDir] = useState<"next" | "prev" | undefined>(undefined);
     const opened = useRef<{ item: string; key: string } | null>(null);
     const latestSearch = useLatest(search);
-    // Both panels keep this prop, so one identity keeps them out of a keystroke's render.
     const closePanel = useHandler(() => {
-        const { item } = search;
-        const remembered = opened.current;
-        const key = remembered !== null && remembered.item === item ? remembered.key : null;
-        opened.current = null;
         setStepDir(undefined);
         setSearch({ item: null });
-        if (item === undefined) {
-            return;
-        }
-        const target =
-            (key === null ? null : openerOf(key)) ??
-            firstOpenerOf(item) ??
-            document.querySelector<HTMLElement>("[data-recurring-list]");
-        target?.focus();
-        if (document.activeElement !== target) {
-            document.querySelector<HTMLElement>("[data-recurring-list]")?.focus();
-        }
     });
+    // The page stays inert until the sheet exits. Resolve the row after any stepping or ledger update.
+    const returnFocus = (item: string) => {
+        const remembered = opened.current;
+        const key = remembered?.item === item ? remembered.key : null;
+        return (
+            (key ? openerOf(key) : null) ??
+            firstOpenerOf(item) ??
+            document.querySelector<HTMLElement>("[data-recurring-list]")
+        );
+    };
     const { model } = data;
     const tab = tabOf(search);
     const month = monthOf(search, ledger.today);
@@ -579,7 +565,12 @@ export function RecurringScreen({ data, search, setSearch, writes }: ScreenProps
         }
         setSearch({ edit: null });
     };
-
+    const skipDue = (target: Schedule) => {
+        const current = live(target);
+        if (current && current.due.length > 0) {
+            writes.run(toast.skipped({ name: current.name }).value, skippedDue(writes.current(), current, now()));
+        }
+    };
     const confirmAll = () => {
         const current = writes.current();
         const stamp = now();
@@ -596,17 +587,18 @@ export function RecurringScreen({ data, search, setSearch, writes }: ScreenProps
     };
 
     const fresh = model.schedules.length === 0 && candidates.length === 0;
-    const paused = model.schedules.filter((each) => each.state === "paused").length;
+
     const pausedTotal = model.schedules.filter((each) => each.state !== "active").length;
     const badges: Record<(typeof RECURRING_TABS)[number], number> = {
         all: model.schedules.length,
+        detected: candidates.length,
         paused: pausedTotal,
         upcoming: 0,
     };
-    const upcomingTab = tab === "upcoming" || tab === "calendar" || tab === "detected";
+    const upcomingTab = tab === "upcoming" || tab === "calendar" || (tab === "detected" && candidates.length === 0);
     const calendarOn = tab === "calendar";
     const toggle = (
-        <div className="rounded-app-md me-3 flex items-center border p-0.5">
+        <div className="rounded-app-md flex items-center border p-0.5">
             <Button
                 aria-label={copy.tabs.list.value}
                 aria-pressed={!calendarOn}
@@ -630,9 +622,9 @@ export function RecurringScreen({ data, search, setSearch, writes }: ScreenProps
         </div>
     );
     const tabs = (
-        <div className="border-border flex items-center gap-2 border-b">
+        <div className="border-border flex flex-wrap items-center gap-2 border-b px-3 py-1">
             <Tabs
-                className="min-w-0 flex-1"
+                className="min-w-0 flex-1 max-sm:basis-full"
                 onValueChange={(value) =>
                     setSearch({
                         day: null,
@@ -643,11 +635,22 @@ export function RecurringScreen({ data, search, setSearch, writes }: ScreenProps
                 value={upcomingTab ? "upcoming" : tab}
                 variant="underline"
             >
-                <Tabs.List aria-label={copy.title.value}>
-                    {RECURRING_TABS.map((each) => (
-                        <Tabs.Trigger key={each} value={each}>
+                <Tabs.List
+                    aria-label={copy.title.value}
+                    className="h-auto max-w-full flex-wrap @max-[34rem]:[&>[data-slot=tabs-indicator]]:hidden"
+                >
+                    {RECURRING_TABS.filter((each) => each !== "detected" || candidates.length > 0).map((each) => (
+                        <Tabs.Trigger
+                            className="max-sm:px-1.5 @max-[34rem]:data-active:underline @max-[34rem]:data-active:underline-offset-4"
+                            key={each}
+                            value={each}
+                        >
                             {copy.tabs[each]}
-                            {each === "upcoming" ? null : <Count pill={false} value={badges[each]} />}
+                            {each === "upcoming" ? null : (
+                                <span className="dash-figure text-muted-foreground text-app-caption">
+                                    {badges[each]}
+                                </span>
+                            )}
                         </Tabs.Trigger>
                     ))}
                 </Tabs.List>
@@ -691,20 +694,10 @@ export function RecurringScreen({ data, search, setSearch, writes }: ScreenProps
         );
     };
 
-    const header = (
-        <span className="flex flex-col">
-            <span>{copy.title}</span>
-            <span className="text-muted-foreground text-app-label font-normal">
-                {copy.subtitle.schedules({ count: model.schedules.length })}
-                {paused > 0 ? <>, {copy.subtitle.paused({ count: paused })}</> : null}
-            </span>
-        </span>
-    );
-
     return (
-        <main className="flex min-h-dvh min-w-0 items-start gap-4 px-4 pb-6 sm:px-6">
-            <div className="@container flex min-h-dvh min-w-0 flex-1 flex-col gap-4">
-                <PageBar title={header}>
+        <main className="flex min-h-dvh min-w-0 items-start gap-4.5 px-4 pb-6 sm:px-6">
+            <div className="@container flex min-h-dvh min-w-0 flex-1 flex-col gap-4.5">
+                <PageBar title={copy.title}>
                     {fresh ? null : (
                         <>
                             <Button aria-label={copy.exportCsv.value} onClick={exportCsv} variant="outline">
@@ -720,7 +713,7 @@ export function RecurringScreen({ data, search, setSearch, writes }: ScreenProps
                 </PageBar>
                 {tab === "calendar" ? null : <Kpis data={data} tab={tab} />}
                 {/* One tree for both layouts, so the view toggle keeps focus when the calendar comes and goes. */}
-                <div className={`flex min-w-0 gap-4 ${tab === "calendar" ? "max-lg:flex-col" : "flex-col"}`}>
+                <div className={`flex min-w-0 gap-4.5 ${tab === "calendar" ? "max-lg:flex-col" : "flex-col"}`}>
                     <Frame className="flex min-w-0 flex-col" variant="plain">
                         <Frame.Panel className="rounded-app-xl">
                             {tabs}
@@ -752,9 +745,10 @@ export function RecurringScreen({ data, search, setSearch, writes }: ScreenProps
             </div>
             <SchedulePanel
                 actions={actions}
-                docked={docked}
                 model={model}
                 onClose={closePanel}
+                returnFocus={returnFocus}
+                onSkip={skipDue}
                 onStep={scheduleStep}
                 position={at === -1 ? null : copy.drawer.position({ at: String(at + 1), total: String(list.length) })}
                 schedule={schedule}
@@ -763,8 +757,8 @@ export function RecurringScreen({ data, search, setSearch, writes }: ScreenProps
             <CandidatePanel
                 actions={actions}
                 candidate={picked}
-                docked={docked}
                 onClose={closePanel}
+                returnFocus={returnFocus}
                 onConfirm={confirmNow}
                 onStep={candidateStep}
                 position={

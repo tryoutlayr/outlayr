@@ -26,7 +26,6 @@ import type { ScheduleActions } from "./menu";
 import { ScheduleMenu } from "./menu";
 import {
     CELL,
-    CategoryBadge,
     FIGURE,
     HEAD,
     MUTED,
@@ -49,17 +48,10 @@ export const nextDayOf = (schedule: Schedule, today: string) =>
 
 const GROUP_CELL = "text-muted-foreground text-app-caption! h-8 px-4 font-medium first:ps-4";
 
-// A span wider than the visible columns adds empty columns that a fixed table shares its width with.
 function GroupRow({ children }: { children: ReactNode }) {
     return (
-        <tr className="bg-background/30">
-            <td className={`${GROUP_CELL} @max-[56rem]:hidden`} colSpan={8}>
-                {children}
-            </td>
-            <td className={`${GROUP_CELL} hidden @max-[56rem]:table-cell @max-[48rem]:hidden`} colSpan={7}>
-                {children}
-            </td>
-            <td className={`${GROUP_CELL} hidden @max-[48rem]:table-cell`} colSpan={4}>
+        <tr className="bg-background/30 @max-[44rem]:block">
+            <td className={GROUP_CELL} colSpan={6}>
                 {children}
             </td>
         </tr>
@@ -76,7 +68,7 @@ export function StateBadge({ schedule }: { schedule: Schedule }) {
     }
     return (
         <Badge
-            className={`text-app-caption! h-6 rounded-md px-2 font-medium ${missed ? "bg-destructive/12 text-destructive" : "bg-app-warn/14 text-app-warn"}`}
+            className={`text-app-caption! rounded-app-md h-auto min-h-6 max-w-full px-1 font-medium wrap-anywhere whitespace-normal ${missed ? "bg-destructive/12 text-destructive" : "bg-app-warn/14 text-app-warn"}`}
             variant="secondary"
         >
             {missed ? badge.missed : badge.today}
@@ -88,7 +80,7 @@ export function HeldBadge({ state }: { state: ScheduleState }) {
     const { badge } = useIntlayer("dashboard-recurring");
     return (
         <Badge
-            className={`text-app-caption! h-6 rounded-md px-2 font-medium ${state === "paused" ? "bg-app-warn/14 text-app-warn" : "text-muted-foreground"}`}
+            className={`text-app-caption! rounded-app-md h-auto min-h-6 max-w-full px-1 font-medium wrap-anywhere whitespace-normal ${state === "paused" ? "bg-app-warn/14 text-app-warn" : "text-muted-foreground"}`}
             variant="secondary"
         >
             {state === "paused" ? badge.paused : badge.stopped}
@@ -116,18 +108,18 @@ function FilterMenu({
             <Menu.Trigger
                 render={
                     <Button
-                        className={`rounded-full ${picked ? "border-app-tint/50 bg-app-tint/8" : ""}`}
+                        className={`h-auto min-h-9 max-w-full py-1 ${picked ? "border-app-tint/50 bg-app-tint/8" : ""}`}
                         variant="outline"
                     />
                 }
             >
                 <Glyph icon={icon} className="text-muted-foreground" size={16} />
-                <span className="max-w-36 truncate">{picked?.label ?? label}</span>
+                <span className="max-w-44 min-w-0 wrap-anywhere whitespace-normal">{picked?.label ?? label}</span>
             </Menu.Trigger>
             <MenuContent align="start" className="max-h-80 w-60" sideOffset={4}>
                 {options.map((option) => (
                     <Menu.Item key={option.value} onClick={() => onPick(option.value === value ? null : option.value)}>
-                        <span className="truncate">{option.label}</span>
+                        <span className="min-w-0 wrap-anywhere whitespace-normal">{option.label}</span>
                         <Glyph
                             icon={Tick02Icon}
                             className={`text-app-tint! ml-auto ${option.value === value ? "" : "invisible"}`}
@@ -250,8 +242,8 @@ export function AllTable({
         .reduce((sum, schedule) => sum + schedule.perMonth, 0);
     return (
         <>
-            <div className="flex flex-wrap items-center gap-2 border-b px-5 py-3">
-                <Input.Group className="w-full sm:w-70">
+            <div className="flex flex-col gap-2 border-b px-5 py-3">
+                <Input.Group className="w-full">
                     <Input.Addon>
                         <Glyph icon={Search01Icon} className="text-muted-foreground" size={16} />
                     </Input.Addon>
@@ -263,66 +255,74 @@ export function AllTable({
                         value={text}
                     />
                 </Input.Group>
-                <FilterMenu
-                    icon={CreditCardIcon}
-                    label={copy.all.account}
-                    onPick={(account) => setSearch({ account })}
-                    options={accounts}
-                    value={search.account}
-                />
-                <FilterMenu
-                    icon={Tag01Icon}
-                    label={copy.all.category}
-                    onPick={(category) => setSearch({ category })}
-                    options={categories}
-                    value={search.category}
-                />
-                <FilterMenu
-                    icon={RepeatIcon}
-                    label={copy.all.repeats}
-                    onPick={(value) => setSearch({ repeats: value })}
-                    options={repeats}
-                    value={search.repeats}
-                />
-                <Menu>
-                    <Menu.Trigger render={<Button className="ml-auto rounded-full" variant="outline" />}>
-                        <Glyph icon={Sorting05Icon} className="text-muted-foreground" size={16} />
-                        {copy.all.sort[sort]}
-                    </Menu.Trigger>
-                    <MenuContent align="end" className="w-60" sideOffset={4}>
-                        {ALL_SORTS.map((each) => (
-                            <Menu.Item key={each} onClick={() => setSearch({ sort: each === "next" ? null : each })}>
-                                {copy.all.sort[each]}
-                                <Glyph
-                                    icon={Tick02Icon}
-                                    className={`text-app-tint! ml-auto ${sort === each ? "" : "invisible"}`}
-                                    size={16}
-                                />
-                            </Menu.Item>
-                        ))}
-                    </MenuContent>
-                </Menu>
+                <div className="flex flex-wrap items-center gap-2">
+                    <FilterMenu
+                        icon={CreditCardIcon}
+                        label={copy.all.account}
+                        onPick={(account) => setSearch({ account })}
+                        options={accounts}
+                        value={search.account}
+                    />
+                    <FilterMenu
+                        icon={Tag01Icon}
+                        label={copy.all.category}
+                        onPick={(category) => setSearch({ category })}
+                        options={categories}
+                        value={search.category}
+                    />
+                    <FilterMenu
+                        icon={RepeatIcon}
+                        label={copy.all.repeats}
+                        onPick={(value) => setSearch({ repeats: value })}
+                        options={repeats}
+                        value={search.repeats}
+                    />
+                    <Menu>
+                        <Menu.Trigger render={<Button className="ms-auto" variant="outline" />}>
+                            <Glyph icon={Sorting05Icon} className="text-muted-foreground" size={16} />
+                            {copy.all.sort[sort]}
+                        </Menu.Trigger>
+                        <MenuContent align="end" className="w-60" sideOffset={4}>
+                            {ALL_SORTS.map((each) => (
+                                <Menu.Item
+                                    key={each}
+                                    onClick={() => setSearch({ sort: each === "next" ? null : each })}
+                                >
+                                    {copy.all.sort[each]}
+                                    <Glyph
+                                        icon={Tick02Icon}
+                                        className={`text-app-tint! ml-auto ${sort === each ? "" : "invisible"}`}
+                                        size={16}
+                                    />
+                                </Menu.Item>
+                            ))}
+                        </MenuContent>
+                    </Menu>
+                </div>
             </div>
             <div className="@container w-full min-w-0" data-recurring-list tabIndex={-1}>
-                <Table className="w-full table-fixed">
+                <Table className="w-full table-fixed @max-[44rem]:block @max-[44rem]:[&_tbody]:block @max-[44rem]:[&_thead]:sr-only @max-[44rem]:[&_tr]:w-full">
                     <Table.Header className="in-data-[sticky]:bg-card">
                         <Table.Row className="border-0 hover:bg-transparent">
                             <Table.Head className={HEAD}>{copy.columns.name}</Table.Head>
-                            <Table.Head className={`${HEAD} w-32 @max-[56rem]:hidden`}>
-                                {copy.columns.category}
+                            <Table.Head className={`${HEAD} w-28 @max-[44rem]:hidden`}>
+                                {copy.columns.nextDate}
                             </Table.Head>
-                            <Table.Head className={`${HEAD} w-24 @max-[48rem]:hidden`}>
+                            <Table.Head
+                                className={`${HEAD} w-24 @max-[56rem]:invisible @max-[56rem]:w-0 @max-[56rem]:overflow-hidden @max-[56rem]:p-0 @max-[44rem]:hidden`}
+                            >
                                 {copy.columns.account}
                             </Table.Head>
-                            <Table.Head className={`${HEAD} w-28 @max-[48rem]:hidden`}>
+                            <Table.Head
+                                className={`${HEAD} w-28 @max-[56rem]:invisible @max-[56rem]:w-0 @max-[56rem]:overflow-hidden @max-[56rem]:p-0 @max-[44rem]:hidden`}
+                            >
                                 {copy.columns.repeats}
                             </Table.Head>
-                            <Table.Head className={`${HEAD} w-28`}>{copy.columns.nextDate}</Table.Head>
                             <Table.Head align="end" className={`${HEAD} w-28 min-w-28`}>
                                 {copy.columns.amount}
-                            </Table.Head>
-                            <Table.Head align="end" className={`${HEAD} w-28 @max-[48rem]:hidden`}>
-                                {copy.columns.perMonth}
+                                {sort === "perMonth" ? (
+                                    <span className="text-muted-foreground block">{copy.columns.perMonth}</span>
+                                ) : null}
                             </Table.Head>
                             <Table.Head className={`${HEAD} w-10`} />
                         </Table.Row>
@@ -343,12 +343,10 @@ export function AllTable({
                                 }
                                 columns={[
                                     { bar: "w-40", lead: true },
-                                    { bar: "w-24", className: "@max-[56rem]:hidden" },
-                                    { bar: "w-20", className: "@max-[48rem]:hidden" },
-                                    { bar: "w-20", className: "@max-[48rem]:hidden" },
-                                    { bar: "w-16" },
+                                    { bar: "w-16", className: "@max-[44rem]:hidden" },
+                                    { bar: "w-20", className: "@max-[56rem]:hidden" },
+                                    { bar: "w-20", className: "@max-[56rem]:hidden" },
                                     { align: "end", bar: "w-20" },
-                                    { align: "end", bar: "w-20", className: "@max-[48rem]:hidden" },
                                     { bar: "w-6" },
                                 ]}
                                 kind="list"
@@ -361,58 +359,85 @@ export function AllTable({
                                 {group.rows.map((schedule) => {
                                     const next = nextDayOf(schedule, ledger.today);
                                     const selected = search.item === schedule.id;
+                                    const category = categoryLook(schedule.seed.categoryId);
+                                    const when =
+                                        schedule.state === "active" && next !== null ? (
+                                            <span className="dash-figure">{days.day(next, ledger.today)}</span>
+                                        ) : (
+                                            <HeldBadge state={schedule.state} />
+                                        );
+                                    let amountTone = "text-muted-foreground";
+                                    if (schedule.state === "active") {
+                                        amountTone = schedule.seed.income ? "text-app-income" : "text-app-spend";
+                                    }
                                     return (
                                         <Table.Row
                                             aria-selected={selected}
-                                            className={`hover:bg-muted/40 relative cursor-pointer ${selected ? "bg-muted/50 hover:bg-muted/50 shadow-[inset_3px_0_0_var(--color-app-tint)]" : ""} ${schedule.state === "active" ? "" : "text-muted-foreground"}`}
+                                            className={`hover:bg-muted/40 relative @max-[44rem]:grid @max-[44rem]:grid-cols-[minmax(0,1fr)_auto_2.5rem] @max-[44rem]:items-center @max-[44rem]:py-3 @max-[44rem]:[&>td]:h-auto @max-[44rem]:[&>td]:px-1 ${selected ? "bg-app-tint/10 hover:bg-app-tint/10 shadow-[inset_3px_0_0_var(--color-app-tint)]" : ""} ${schedule.state === "active" ? "" : "text-muted-foreground"}`}
                                             key={schedule.id}
                                         >
                                             <Table.Cell className={`${CELL} min-w-0`}>
-                                                <span className="flex min-w-0 items-center gap-2.5">
-                                                    <span className="flex min-w-0 items-center gap-3">
-                                                        <ScheduleTile name={schedule.name} seed={schedule.seed} />
-                                                        <button
-                                                            aria-current={selected ? "true" : undefined}
-                                                            className="text-app-body truncate text-start font-medium outline-none after:absolute after:inset-0 focus-visible:underline"
-                                                            data-recurring-opener={schedule.id}
-                                                            onClick={() => actions.open(schedule, schedule.id)}
-                                                            type="button"
-                                                        >
-                                                            {schedule.name}
-                                                        </button>
+                                                <span className="flex min-w-0 items-center gap-2">
+                                                    <ScheduleTile name={schedule.name} seed={schedule.seed} size="md" />
+                                                    <span className="min-w-0">
+                                                        <span className="flex min-w-0 flex-wrap items-center gap-2">
+                                                            <button
+                                                                aria-current={selected ? "true" : undefined}
+                                                                className="text-app-body text-start font-medium wrap-anywhere whitespace-normal outline-none after:absolute after:inset-0 focus-visible:underline"
+                                                                data-recurring-opener={schedule.id}
+                                                                onClick={() => actions.open(schedule, schedule.id)}
+                                                                type="button"
+                                                            >
+                                                                {schedule.name}
+                                                            </button>
+                                                            <StateBadge schedule={schedule} />
+                                                        </span>
+                                                        {category ? (
+                                                            <span className="text-muted-foreground text-app-caption mt-0.5 flex min-w-0 items-center gap-1.5 whitespace-normal">
+                                                                <i
+                                                                    aria-hidden
+                                                                    className="size-1.5 shrink-0 rounded-full"
+                                                                    style={{ backgroundColor: category.color }}
+                                                                />
+                                                                <span className="min-w-0 wrap-anywhere">
+                                                                    {category.name}
+                                                                </span>
+                                                            </span>
+                                                        ) : null}
+                                                        <span className="text-muted-foreground text-app-caption mt-0.5 flex items-center gap-1 @min-[44rem]:hidden">
+                                                            {when}
+                                                        </span>
                                                     </span>
-                                                    <StateBadge schedule={schedule} />
                                                 </span>
                                             </Table.Cell>
                                             <Table.Cell
-                                                className={`${CELL} min-w-0 overflow-hidden @max-[56rem]:hidden`}
+                                                className={`${CELL} ${FIGURE} text-muted-foreground @max-[44rem]:hidden`}
                                             >
-                                                <CategoryBadge id={schedule.seed.categoryId} />
+                                                {when}
                                             </Table.Cell>
-                                            <Table.Cell className={`${CELL} ${MUTED} truncate @max-[48rem]:hidden`}>
+                                            <Table.Cell
+                                                className={`${CELL} ${MUTED} truncate @max-[56rem]:invisible @max-[56rem]:p-0 @max-[44rem]:hidden`}
+                                            >
                                                 {accountName(schedule.seed.accountId)}
                                             </Table.Cell>
-                                            <Table.Cell className={`${CELL} ${MUTED} @max-[48rem]:hidden`}>
+                                            <Table.Cell
+                                                className={`${CELL} ${MUTED} @max-[56rem]:invisible @max-[56rem]:overflow-hidden @max-[56rem]:p-0 @max-[44rem]:hidden`}
+                                            >
                                                 {repeat.short(schedule.chain.type, schedule.chain.every)}
                                             </Table.Cell>
-                                            <Table.Cell className={`${CELL} ${FIGURE} text-muted-foreground`}>
-                                                {schedule.state === "active" && next !== null ? (
-                                                    days.day(next, ledger.today)
-                                                ) : (
-                                                    <HeldBadge state={schedule.state} />
-                                                )}
-                                            </Table.Cell>
                                             <Table.Cell
                                                 align="end"
-                                                className={`${CELL} ${FIGURE} text-app-body! font-medium ${schedule.state === "active" ? "" : "text-muted-foreground"}`}
+                                                className={`${CELL} ${FIGURE} text-app-body! font-medium ${amountTone}`}
                                             >
-                                                {cash.plain(schedule.worth)}
-                                            </Table.Cell>
-                                            <Table.Cell
-                                                align="end"
-                                                className={`${CELL} ${FIGURE} text-app-body! font-medium @max-[48rem]:hidden ${schedule.perMonth > 0 ? "" : "text-muted-foreground"}`}
-                                            >
-                                                {cash.plain(schedule.perMonth)}
+                                                {cash.signed(schedule.worth, schedule.seed.income)}
+                                                {sort === "perMonth" ? (
+                                                    <span className="text-muted-foreground text-app-caption block font-normal">
+                                                        <span className="block font-sans @min-[44rem]:sr-only">
+                                                            {copy.columns.perMonth}
+                                                        </span>
+                                                        {cash.plain(schedule.perMonth)}
+                                                    </span>
+                                                ) : null}
                                             </Table.Cell>
                                             <Table.Cell className={CELL}>
                                                 <div className="relative flex justify-end">
@@ -429,9 +454,13 @@ export function AllTable({
             </div>
             <Foot>
                 <span>{copy.all.footer({ active: String(count("active")), paused: String(count("paused")) })}</span>
-                <span className="ml-auto">
-                    {copy.kpi.perMonth}
-                    <span className="dash-figure text-foreground ms-3 font-medium">{cash.plain(perMonth)}</span>
+                <span className="ms-auto flex items-center gap-2">
+                    <span>{copy.fields.perMonth}</span>
+                    <span className="dash-figure text-foreground font-medium">{cash.plain(perMonth)}</span>
+                </span>
+                <span className="flex items-center gap-2">
+                    <span>{copy.fields.perYear}</span>
+                    <span className="dash-figure text-foreground font-medium">{cash.plain(perMonth * 12)}</span>
                 </span>
             </Foot>
         </>
