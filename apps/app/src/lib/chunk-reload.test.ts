@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { guardChunkLoads } from "./chunk-reload";
+import { guardChunkLoads, warmChunk } from "./chunk-reload";
 
 function setup() {
     const values = new Map<string, string>();
@@ -64,6 +64,22 @@ describe("guardChunkLoads", () => {
         expect(page.reloads).toBe(1);
         finishPreload();
         await preload;
+    });
+
+    it("ignores a failed warm-up outside the router", async () => {
+        const { fail, page } = setup();
+        let rejectWarm = (_error: Error) => {};
+        const warm = new Promise<undefined>((_resolve, reject) => {
+            rejectWarm = reject;
+        });
+        warmChunk(() => warm);
+        fail();
+        rejectWarm(new Error("chunk gone"));
+        await warm.catch(() => undefined);
+        await Promise.resolve();
+        expect(page.reloads).toBe(0);
+        fail();
+        expect(page.reloads).toBe(1);
     });
 
     it("reloads for a failed load once no preload is in flight", async () => {

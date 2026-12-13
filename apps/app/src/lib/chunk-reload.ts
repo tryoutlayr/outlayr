@@ -47,19 +47,27 @@ function reloadOncePerBuild(page: Page) {
     page.reload();
 }
 
+let preloading = 0;
+
+async function speculate<T>(load: () => Promise<T>) {
+    preloading += 1;
+    try {
+        return await load();
+    } finally {
+        preloading -= 1;
+    }
+}
+
+/** Starts a chunk the visitor will probably need without letting its failure reload the page. */
+export function warmChunk<T>(load: () => Promise<T>) {
+    speculate(load).catch(() => undefined);
+}
+
 export function guardChunkLoads(router: Preloader, page: Page = browserPage()) {
-    let preloading = 0;
     const { preloadRoute } = router;
-    router.preloadRoute = async (options) => {
-        preloading += 1;
-        try {
-            return await preloadRoute(options);
-        } finally {
-            preloading -= 1;
-        }
-    };
+    router.preloadRoute = (options) => speculate(() => preloadRoute(options));
     page.events.addEventListener("vite:preloadError", () => {
-        // A failed intent preload only logs; the navigation that follows asks for the chunk again and decides.
+        // A failed warm-up only logs; the load that needs the chunk asks for it again and decides.
         if (preloading > 0 && !router.state.isLoading) {
             return;
         }

@@ -8,6 +8,7 @@ import { useIntlayer } from "react-intlayer";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { DialogContent } from "@/components/ui/dialog-content";
+import { warmChunk } from "@/lib/chunk-reload";
 import type { Notice, NoticeHost } from "@/lib/commit-notices";
 import type { EntryValues } from "@/lib/entry-writes";
 import type { PurchaseSeed } from "@/lib/installment-scan";
@@ -137,7 +138,7 @@ export function AccountFlowsProvider({ children }: { children: ReactNode }) {
     const shown = useRef<Notice | null>(null);
     // A click on Add must not wait on the network for its form.
     useOnMount(() => {
-        void loadFlowDialogs();
+        warmChunk(loadFlowDialogs);
     });
     const clearToast = () => {
         shown.current = null;
