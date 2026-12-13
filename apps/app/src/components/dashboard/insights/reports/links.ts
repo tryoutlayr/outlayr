@@ -21,8 +21,8 @@ const WEEK_MS = 7 * 86_400_000;
 
 /** The links that are on for this account, kept live so another tab's change shows here. */
 export function useSharedLinks() {
-    const { data } = useQuery(sharedLinksQuery);
-    return { known: data !== undefined, links: data ?? NONE };
+    const { data, isError, refetch } = useQuery(sharedLinksQuery);
+    return { isError, known: data !== undefined, links: data ?? NONE, retry: refetch };
 }
 
 /** The server keeps only the moment a link ends, so the choice shown is the nearest one still ahead. */

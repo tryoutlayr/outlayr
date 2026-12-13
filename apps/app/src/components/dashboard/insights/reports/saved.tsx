@@ -1,3 +1,4 @@
+import CheckIcon from "@hugeicons/core-free-icons/CheckIcon";
 import Copy01Icon from "@hugeicons/core-free-icons/Copy01Icon";
 import Delete02Icon from "@hugeicons/core-free-icons/Delete02Icon";
 import Download04Icon from "@hugeicons/core-free-icons/Download04Icon";
@@ -11,10 +12,7 @@ import { Menu } from "panelui-web/menu";
 import { Glyph } from "@/components/dashboard/accounts/glyph";
 import { MenuContent } from "@/components/ui/menu-content";
 
-import { PANEL, TRAY } from "./card";
-import { monthsIn, spanOf } from "./model";
 import type { SavedReport } from "./store";
-import { dimensionIcon } from "./toolbar";
 import type { ReportWords } from "./words";
 
 export interface ReportActions {
@@ -84,77 +82,73 @@ export function RowMenu({
     );
 }
 
-/** "6 mo" for a rolling or short range, "Year" for a whole calendar year. */
-export function rangeTag(report: SavedReport, currentKey: string, words: ReportWords) {
-    const { range } = report.definition;
-    const { saved } = words.copy;
-    const wholeYear =
-        "from" in range &&
-        range.from.endsWith("-01") &&
-        range.to.endsWith("-12") &&
-        range.from.slice(0, 4) === range.to.slice(0, 4);
-    return wholeYear ? saved.year.value : saved.months({ count: monthsIn(spanOf(range, currentKey)) }).value;
-}
+const CAPTION = "text-muted-foreground px-2 pt-1.5 pb-0.5 text-app-caption font-medium";
 
-interface SavedListProps {
+interface ReportSwitcherProps {
     actions: ReportActions;
     activeId: string | undefined;
-    currentKey: string;
     onAll: () => void;
     reports: readonly SavedReport[];
     words: ReportWords;
 }
 
-export function SavedList({ actions, activeId, currentKey, onAll, reports, words }: SavedListProps) {
-    const { saved } = words.copy;
+/** The active report's menu: switch to another saved one, or act on this one. */
+export function ReportSwitcher({ actions, activeId, onAll, reports, words }: ReportSwitcherProps) {
+    const { copy } = words;
+    const { rowMenu, saved } = copy;
+    const active = reports.find((report) => report.id === activeId);
+    const ordered = reports.toSorted((a, b) => b.openedAt - a.openedAt);
     return (
-        <aside className={`${TRAY} self-stretch max-lg:hidden`}>
-            <h2 className="text-muted-foreground text-app-body min-h-10.5 px-4 pt-2.5 pb-3 font-medium">
-                {saved.title}
-            </h2>
-            <div className={PANEL}>
-                {reports.length === 0 ? (
-                    <p className="text-muted-foreground text-app-label px-4 py-3 leading-5">{saved.none}</p>
+        <Menu>
+            <Menu.Trigger
+                render={<Button aria-label={saved.menu.value} className="size-8" size="icon-sm" variant="ghost" />}
+            >
+                <Glyph icon={MoreVerticalIcon} size={16} />
+            </Menu.Trigger>
+            <MenuContent align="end" className="w-64" sideOffset={4}>
+                <div className={CAPTION}>{saved.menu}</div>
+                {ordered.length === 0 ? (
+                    <p className="text-muted-foreground text-app-label px-2 py-1.5">{saved.none}</p>
                 ) : (
-                    <ul className="m-0 flex list-none flex-col px-2 py-1">
-                        {reports.map((report) => (
-                            <li className="group relative" key={report.id}>
-                                <button
-                                    aria-current={report.id === activeId ? "true" : undefined}
-                                    className="text-muted-foreground hover:bg-muted/60 aria-[current=true]:bg-muted aria-[current=true]:text-foreground focus-visible:ring-ring rounded-app-sm text-app-label flex h-9 w-full items-center gap-2 px-2.5 text-start font-medium outline-none focus-visible:ring-2"
-                                    onClick={() => actions.open(report.id)}
-                                    type="button"
-                                >
-                                    <Glyph
-                                        className={report.id === activeId ? "text-app-tint" : ""}
-                                        icon={dimensionIcon(report.definition.rows)}
-                                        size={15}
-                                    />
-                                    <span className="min-w-0 flex-1 truncate">{report.name}</span>
-                                    {report.id === activeId ? null : (
-                                        <span className="dash-figure text-app-micro leading-4 font-normal group-focus-within:invisible group-hover:invisible">
-                                            {rangeTag(report, currentKey, words)}
-                                        </span>
-                                    )}
-                                </button>
-                                <RowMenu
-                                    actions={actions}
-                                    className="absolute top-1.5 right-1.5 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 data-[popup-open]:opacity-100"
-                                    report={report}
-                                    words={words}
-                                />
-                            </li>
+                    <div className="max-h-64 overflow-y-auto">
+                        {ordered.map((report) => (
+                            <Menu.Item key={report.id} onClick={() => actions.open(report.id)}>
+                                <span className="flex size-4 shrink-0 items-center justify-center">
+                                    {report.id === activeId ? <Glyph icon={CheckIcon} size={14} /> : null}
+                                </span>
+                                <span className="min-w-0 flex-1 truncate">{report.name}</span>
+                            </Menu.Item>
                         ))}
-                    </ul>
+                    </div>
                 )}
-            </div>
-            <div className="bg-card flex flex-1 flex-col justify-end">
-                <div className="p-2">
-                    <Button className="w-full justify-start" onClick={onAll} size="sm" variant="ghost">
-                        {saved.all}
-                    </Button>
-                </div>
-            </div>
-        </aside>
+                {active ? (
+                    <>
+                        <Menu.Separator />
+                        <Menu.Item onClick={() => actions.rename(active.id)}>
+                            <Glyph icon={PencilEdit01Icon} size={16} />
+                            {rowMenu.rename}
+                        </Menu.Item>
+                        <Menu.Item onClick={() => actions.duplicate(active.id)}>
+                            <Glyph icon={Copy01Icon} size={16} />
+                            {rowMenu.duplicate}
+                        </Menu.Item>
+                        <Menu.Item onClick={() => actions.share(active.id)}>
+                            <Glyph icon={Link01Icon} size={16} />
+                            {rowMenu.share}
+                        </Menu.Item>
+                        <Menu.Item onClick={() => actions.export(active.id)}>
+                            <Glyph icon={Download04Icon} size={16} />
+                            {rowMenu.export}
+                        </Menu.Item>
+                        <Menu.Item onClick={() => actions.remove(active.id)} variant="destructive">
+                            <Glyph icon={Delete02Icon} size={16} />
+                            {rowMenu.delete}
+                        </Menu.Item>
+                    </>
+                ) : null}
+                <Menu.Separator />
+                <Menu.Item onClick={onAll}>{saved.all}</Menu.Item>
+            </MenuContent>
+        </Menu>
     );
 }

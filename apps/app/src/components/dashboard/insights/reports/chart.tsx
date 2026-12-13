@@ -23,6 +23,24 @@ const MIN_LABEL_SLOT = 40;
 const UNMEASURED = { height: 0, width: 872 };
 const FIGURE = "dash-figure";
 
+/** The measure sets the one colour a single series wears; categories keep their own. */
+function seriesColor(measure: Report["measure"]) {
+    switch (measure) {
+        case "spending": {
+            return "var(--color-app-trace)";
+        }
+        case "income": {
+            return "var(--color-app-income)";
+        }
+        case "net": {
+            return "var(--color-app-kept)";
+        }
+        default: {
+            return "var(--color-app-tint)";
+        }
+    }
+}
+
 export function Legend({ kind, report, words }: { kind: Dimension; report: Report; words: Reading }) {
     if (report.measure === "net" || report.measure === "average") {
         return null;
@@ -30,10 +48,10 @@ export function Legend({ kind, report, words }: { kind: Dimension; report: Repor
     return (
         <ul className="text-muted-foreground text-app-caption m-0 flex list-none flex-wrap gap-x-3.5 gap-y-1 p-0">
             {report.rows.map(({ label }) => (
-                <li className="flex items-center gap-1.5" key={label.id}>
+                <li className="flex min-w-0 items-center gap-1.5 wrap-anywhere" key={label.id}>
                     <span
                         aria-hidden
-                        className="size-2 shrink-0 rounded-xs"
+                        className="rounded-app-xs size-2 shrink-0"
                         style={{ background: label.color ?? "currentColor" }}
                     />
                     {words.rowName(label, kind)}
@@ -78,10 +96,18 @@ export function Chart({ fixedWidth, grouping, kind, label, report, words }: Char
     const ticks = floor < 0 ? [floor, 0, top] : [0, top / 2, top];
     const bar = slot * BAR_SHARE;
     const labelEvery = Math.max(1, Math.ceil(MIN_LABEL_SLOT / slot));
+    const tooltipWidth = Math.min(width, 288);
     const hover = hovered === null ? null : columns[hovered];
     return (
-        <div className="relative" ref={holder}>
-            <svg aria-label={label} className="block" height={height} role="img" width={width}>
+        <div className="app-chart-in relative" ref={holder}>
+            <svg
+                aria-label={label}
+                className="block max-w-full"
+                viewBox={`0 0 ${width} ${height}`}
+                height={height}
+                role="img"
+                width={width}
+            >
                 {ticks.map((value) => (
                     <g key={value}>
                         <path className="stroke-border" d={`M${LEFT} ${y(value)}H${width}`} />
@@ -115,6 +141,7 @@ export function Chart({ fixedWidth, grouping, kind, label, report, words }: Char
                                     carried += value;
                                     return value <= 0 ? null : (
                                         <rect
+                                            className="app-column-grow"
                                             fill={row.color ?? "currentColor"}
                                             height={Math.max(y(start) - y(carried) - SEGMENT_GAP * 2, 1)}
                                             key={row.id}
@@ -127,7 +154,9 @@ export function Chart({ fixedWidth, grouping, kind, label, report, words }: Char
                                 })
                             ) : (
                                 <rect
-                                    fill="var(--color-app-tint)"
+                                    className="app-column-grow"
+                                    data-down={total < 0 ? "" : undefined}
+                                    fill={seriesColor(measure)}
                                     height={Math.max(Math.abs(y(total) - y(0)), 1)}
                                     rx={CORNER}
                                     width={bar}
@@ -170,10 +199,13 @@ export function Chart({ fixedWidth, grouping, kind, label, report, words }: Char
             </svg>
             {hover && hovered !== null ? (
                 <div
-                    className="bg-popover text-popover-foreground border-border rounded-app-sm text-app-caption pointer-events-none absolute top-2 z-10 w-max min-w-40 border p-2.5 shadow-lg"
+                    className="bg-popover text-popover-foreground border-border rounded-app-sm text-app-caption pointer-events-none absolute top-2 z-10 border p-2.5 shadow-lg"
                     style={{
-                        left: Math.min(Math.max(LEFT + hovered * slot + slot / 2, 90), Math.max(width - 90, 90)),
-                        transform: "translateX(-50%)",
+                        width: tooltipWidth,
+                        left: Math.min(
+                            Math.max(LEFT + (hovered + 0.5) * slot - tooltipWidth / 2, 0),
+                            width - tooltipWidth
+                        ),
                     }}
                 >
                     <div className="text-muted-foreground mb-1">{words.columnName(grouping, hover, columns)}</div>
@@ -183,14 +215,18 @@ export function Chart({ fixedWidth, grouping, kind, label, report, words }: Char
                               .map(({ label: row, values }) => (
                                   <div className="flex items-center gap-2 py-0.5" key={row.id}>
                                       <Swatch color={row.color ?? "currentColor"} />
-                                      <span className="min-w-0 flex-1 truncate">{words.rowName(row, kind)}</span>
-                                      <span className="dash-figure">{show(values[hovered] ?? 0)}</span>
+                                      <span className="min-w-0 flex-1 wrap-anywhere">{words.rowName(row, kind)}</span>
+                                      <span className="dash-figure shrink-0 whitespace-nowrap">
+                                          {show(values[hovered] ?? 0)}
+                                      </span>
                                   </div>
                               ))
                         : null}
                     <div className="border-border mt-1 flex justify-between gap-4 border-t pt-1 font-medium">
                         <span>{words.copy.table.total}</span>
-                        <span className="dash-figure">{show(totals.values[hovered] ?? 0)}</span>
+                        <span className="dash-figure shrink-0 whitespace-nowrap">
+                            {show(totals.values[hovered] ?? 0)}
+                        </span>
                     </div>
                 </div>
             ) : null}
