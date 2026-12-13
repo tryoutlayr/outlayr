@@ -142,11 +142,9 @@ export function Sidebar() {
     const due = feed ? feed.notices.filter((notice) => notice.kind === "recurring").length : 0;
     const close = () => setMobileOpen(false);
     return (
-        // Only the expanded rail is a size container: collapsed, its tooltips are position fixed,
-        // and containment would trap them.
         <NavSidebar
             aria-label={nav.label.value}
-            className="app-shell app-nav ph-no-capture not-data-collapsed:[container-type:size] max-lg:not-data-mobile:hidden"
+            className="app-shell app-nav ph-no-capture max-lg:not-data-mobile:hidden"
             expandedWidth="var(--spacing-app-sidebar)"
         >
             <NavSidebar.Header>
@@ -206,9 +204,9 @@ export function Sidebar() {
                     <Destination icon={Upload04Icon} label={nav.import.value} to="/import" />
                     <Destination icon={MagicWand01Icon} label={nav.rules.value} to="/rules" />
                 </NavSidebar.Group>
+                {mobile || collapsed ? null : <SidebarAccounts />}
             </NavSidebar.Content>
             <NavSidebar.Footer>
-                {mobile ? null : <SidebarAccounts />}
                 <UserMenu collapsed={collapsed} />
             </NavSidebar.Footer>
             <NavSidebar.Rail label={nav.collapse.value} />

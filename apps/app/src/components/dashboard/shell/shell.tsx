@@ -66,7 +66,7 @@ function WorkspaceBar() {
     const section = useLocation({ select: (location) => location.pathname.split("/")[1] ?? "" });
     const Icon = SECTION_ICONS.get(section) ?? DashboardSquare01Icon;
     return (
-        <header className="text-app-label text-muted-foreground flex h-15.5 shrink-0 items-center gap-2.75 ps-3.5 pe-6.5">
+        <header className="app-rise-in text-app-label text-muted-foreground flex h-15.5 shrink-0 items-center gap-2.75 ps-3.5 pe-6.5">
             <ProfileSwitcher />
             <span aria-hidden="true" className="bg-app-edge mx-1.5 h-4 w-px shrink-0" />
             <div className="text-app-ink flex min-w-0 items-center gap-2.5 font-[500]">

@@ -175,7 +175,17 @@
 
 html:has(.app-shell) {
     overscroll-behavior: none;
-    background-color: var(--color-app-rail);
+    background-color: var(--color-app-bg);
+
+    @media (width >= 64rem) {
+        background-color: var(--color-app-rail);
+    }
+}
+
+.app-shell:is(:lang(ja), :lang(ko)),
+.app-shell:is(:lang(ja), :lang(ko))
+    :is(h1, h2, h3, .text-app-compact, .text-app-heading, .text-app-display, [data-slot="sidebar-item"]) {
+    letter-spacing: normal;
 }
 
 /* iOS Safari tints the area under its floating toolbar from an opaque fixed strip on the bottom edge; a translucent scrim does not count. */

@@ -66,7 +66,7 @@ export function SidebarAccounts() {
     }
     const { net, shown } = sidebarRows(ledger);
     return (
-        <div className="border-app-rule mb-0.5 border-t pt-2.5 group-data-[collapsed]/sidebar:hidden [@container(max-height:59rem)]:hidden">
+        <div className="border-app-rule mt-auto mb-0.5 shrink-0 border-t pt-2.5">
             <div className="flex h-8 items-center px-3">
                 <Link
                     activeOptions={{ exact: true }}
