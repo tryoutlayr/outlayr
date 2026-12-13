@@ -41,7 +41,7 @@ export function SiteMenu({ links }: { links: NavLinks }) {
                     </a>
                 </li>
                 <li>
-                    <a className={MENU_LINK} href={`${APP_URL}/login`}>
+                    <a className={MENU_LINK} data-carry-referral="" href={`${APP_URL}/login`}>
                         {nav.signIn}
                     </a>
                 </li>

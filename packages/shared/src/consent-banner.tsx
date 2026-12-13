@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 
-import { chooseConsent, readConsent, subscribeConsent } from "./analytics";
+import { askForConsent } from "./affiliate";
+import { chooseConsent, subscribeConsent } from "./analytics";
 
 export interface ConsentBannerLabels {
     allow: ReactNode;
@@ -11,8 +12,8 @@ export interface ConsentBannerLabels {
 }
 
 export function ConsentBanner({ labels, privacyLink }: { labels: ConsentBannerLabels; privacyLink: ReactNode }) {
-    const consent = useSyncExternalStore(subscribeConsent, readConsent, () => null);
-    if (consent !== "pending") {
+    const asking = useSyncExternalStore(subscribeConsent, askForConsent, () => false);
+    if (!asking) {
         return null;
     }
     return (

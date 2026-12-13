@@ -54,8 +54,8 @@ const verifyEmail = Effect.fn("SignIn.verify")(function* verifyEmail(
     onDone: (method: SignInMethod) => void
 ) {
     yield* authRequest(() => authClient.emailOtp.verifyEmail({ email, otp }));
+    yield* Effect.promise(() => reportAffiliateSignup(email)).pipe(Effect.ignoreCause);
     onDone("email");
-    reportAffiliateSignup(email);
 });
 
 const resendVerificationCode = Effect.fn("SignIn.resendVerification")(function* resendVerificationCode(

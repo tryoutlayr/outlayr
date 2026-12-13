@@ -70,7 +70,7 @@ export function SiteHeader({ path }: { path: string }) {
                             <Icon className="text-xl" name="github-logo" />
                         </a>
                         <ThemeToggle className="site-icon" />
-                        <a className="site-link site-wide px-2.5" href={`${APP_URL}/login`}>
+                        <a className="site-link site-wide px-2.5" data-carry-referral="" href={`${APP_URL}/login`}>
                             {nav.signIn}
                         </a>
                         <GetAppButton

@@ -50,7 +50,15 @@ export const Route = createFileRoute("/_account/login")({
             ],
         };
     },
-    validateSearch: Schema.toStandardSchemaV1(Schema.Struct({ redirect: Schema.optional(Schema.String) })),
+    validateSearch: Schema.toStandardSchemaV1(
+        Schema.Struct({
+            redirect: Schema.optional(Schema.String),
+            // Kept so the router's URL cleanup leaves an affiliate referral for Klibon's tag to read.
+            ref: Schema.optional(Schema.String),
+            utm_campaign: Schema.optional(Schema.String),
+            via: Schema.optional(Schema.String),
+        })
+    ),
 });
 
 function Login() {

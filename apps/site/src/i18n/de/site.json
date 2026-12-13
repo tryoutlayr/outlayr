@@ -58,7 +58,7 @@
   "consent": {
     "allow": "Zulassen",
     "anchor": "this-website",
-    "body": "Ein Cookie lässt uns wiederkehrende Besuche zählen und sehen, welche Seiten helfen.",
+    "body": "Ein Cookie lässt uns wiederkehrende Besuche zählen und sehen, welche Seiten helfen. Wenn dich ein Partner geschickt hat, wird ihm das ebenfalls gutgeschrieben.",
     "decline": "Ablehnen",
     "label": "Cookies",
     "privacy": "Datenschutz"

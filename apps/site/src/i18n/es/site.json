@@ -58,7 +58,7 @@
   "consent": {
     "allow": "Permitir",
     "anchor": "este-sitio-web",
-    "body": "Una cookie nos permite contar las visitas que vuelven y ver qué páginas ayudan.",
+    "body": "Una cookie nos permite contar las visitas que vuelven y ver qué páginas ayudan. Si un afiliado te envió, también se le acredita.",
     "decline": "Rechazar",
     "label": "Cookies",
     "privacy": "Privacidad"

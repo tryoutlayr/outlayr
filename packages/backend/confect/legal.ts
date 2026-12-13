@@ -1921,7 +1921,7 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
                     label: "Zapier und ähnliche Apps",
                 },
                 {
-                    detail: "RevenueCat teilt Klibon Käufe im App Store mit, damit es bezahlen kann, wer dich geworben hat. Im Web setzt der Link eines Partners nach deiner Cookie-Erlaubnis ein 60 Tage gültiges Cookie, und beim Erstellen eines Kontos wird deine E-Mail-Adresse an Klibon gesendet, das sie als gesalzenen Hash behält.",
+                    detail: "RevenueCat teilt Klibon Käufe im App Store oder bei Google Play mit, damit es bezahlen kann, wer dich geworben hat. Der Link eines Partners führt über Klibon, das den Klick aufzeichnet. Im Web behält Klibon den Code des Partners in einem 60 Tage gültigen Cookie, sobald du in unserem Cookie-Banner „Zulassen“ wählst, und beim Erstellen eines Kontos wird deine E-Mail-Adresse an Klibon gesendet, das sie als gesalzenen Hash behält.",
                     label: "Unser Partnerprogramm, bei Klibon",
                 },
                 {
@@ -1951,7 +1951,7 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
                     label: "Zapier and similar apps",
                 },
                 {
-                    detail: "RevenueCat tells Klibon about app store purchases, so it can pay whoever referred you. On the web, once you allow the cookie, an affiliate’s link sets a 60-day cookie, and creating an account sends Klibon your email, kept as a salted hash.",
+                    detail: "RevenueCat tells Klibon about app store purchases, so it can pay whoever referred you. An affiliate’s link goes through Klibon, which records the click. On the web, once you choose Allow on our cookie banner, Klibon keeps the affiliate’s code in a 60-day cookie, and creating an account sends Klibon your email, kept as a salted hash.",
                     label: "Our affiliate program, on Klibon",
                 },
                 {
@@ -1981,7 +1981,7 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
                     label: "Zapier y apps parecidas",
                 },
                 {
-                    detail: "RevenueCat le informa a Klibon de las compras en la tienda de apps, para poder pagarle a quien te refirió. En la web, una vez que permites la cookie, el enlace de un afiliado instala una cookie de 60 días, y crear una cuenta le envía tu correo electrónico a Klibon, que lo guarda como un hash con sal.",
+                    detail: "RevenueCat le informa a Klibon de las compras en la tienda de apps, para poder pagarle a quien te refirió. El enlace de un afiliado pasa por Klibon, que registra el clic. En la web, una vez que eliges Permitir en nuestro aviso de cookies, Klibon guarda el código del afiliado en una cookie de 60 días, y crear una cuenta le envía tu correo electrónico a Klibon, que lo guarda como un hash con sal.",
                     label: "Nuestro programa de afiliados, en Klibon",
                 },
                 {
@@ -2011,7 +2011,7 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
                     label: "Zapier et les apps similaires",
                 },
                 {
-                    detail: "RevenueCat indique à Klibon les achats effectués sur la boutique d’applications, afin de rémunérer la personne qui vous a parrainé. Sur le web, une fois que vous autorisez le cookie, le lien d’un affilié dépose un cookie de 60 jours, et la création d’un compte envoie votre adresse e-mail à Klibon, qui la conserve sous forme de hachage salé.",
+                    detail: "RevenueCat indique à Klibon les achats effectués sur la boutique d’applications, afin de rémunérer la personne qui vous a parrainé. Le lien d’un affilié passe par Klibon, qui enregistre le clic. Sur le web, une fois que vous choisissez Autoriser dans notre bandeau de cookies, Klibon conserve le code de l’affilié dans un cookie de 60 jours, et la création d’un compte envoie votre adresse e-mail à Klibon, qui la conserve sous forme de hachage salé.",
                     label: "Notre programme d’affiliation, sur Klibon",
                 },
                 {
@@ -2041,7 +2041,7 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
                     label: "Zapier e apps parecidos",
                 },
                 {
-                    detail: "A RevenueCat informa à Klibon as compras na loja de apps, para poder pagar quem indicou você. Na web, depois que você permite o cookie, o link de um afiliado define um cookie de 60 dias, e criar uma conta envia seu e-mail à Klibon, que o guarda como um hash com sal.",
+                    detail: "A RevenueCat informa à Klibon as compras na loja de apps, para poder pagar quem indicou você. O link de um afiliado passa pela Klibon, que registra o clique. Na web, depois que você escolhe Permitir no nosso aviso de cookies, a Klibon guarda o código do afiliado em um cookie de 60 dias, e criar uma conta envia seu e-mail à Klibon, que o guarda como um hash com sal.",
                     label: "Nosso programa de afiliados, na Klibon",
                 },
                 {
