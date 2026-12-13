@@ -1,6 +1,6 @@
-// `generate` writes the English catalogs GT translates from src/content; `check` fails when they drift from
-// src/content or from gt-lock.json, when a translation's keys or placeholders differ from English, or when it breaks
-// the punctuation rules in docs/internals/i18n-glossary.md. Needs no GT credentials.
+// `generate` writes the English catalogs GT translates from src/content; `check` fails when they drift from src/content
+// or gt-lock.json, when a translation's shape, placeholders or related links differ from English, or when it breaks the
+// punctuation rules in docs/internals/i18n-glossary.md. Needs no GT credentials.
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -10,10 +10,13 @@ import { ENGLISH } from "../src/content";
 
 const SITE = path.join(import.meta.dirname, "..");
 const ROOT = path.join(SITE, "src/i18n");
-// Page copy fills {{name}}; the app-ui and og strings fill {name}.
-const PLACEHOLDER = /\{\{?\s*\w+\s*\}?\}/gu;
+// Page copy fills {{name}}, app-ui and og fill {name}, and the voice demo reads {field|text}. Matched loosely and
+// compared byte for byte, since the og card only replaces the exact "{price}".
+const PLACEHOLDER = /\{\{?\s*\w+\s*\}?\}|\{\w+\|/gu;
 // Limits like FREE_CAPTURES come from code, so a translation must follow English when they change.
 const NUMBER = /^\d+$/u;
+// Related links resolve against English slugs and throw on an unknown one, so a translated path breaks the build.
+const RELATED = /\.related\.\d+$/u;
 const PUNCTUATION = [
     ["—", "an em dash"],
     [" – ", "a spaced en dash"],
@@ -25,7 +28,7 @@ const { locales } = JSON.parse(readFileSync(path.join(SITE, "gt.config.json"), "
     locales: readonly string[];
 };
 const lock = JSON.parse(readFileSync(path.join(SITE, "gt-lock.json"), "utf-8")) as {
-    entries: readonly { fileId: string; versionId: string }[];
+    entries: readonly { fileId: string; versionId: string; translations: Readonly<Record<string, object>> }[];
 };
 
 type Json = string | number | boolean | null | readonly Json[] | { readonly [key: string]: Json };
@@ -42,57 +45,67 @@ function readCatalog(file: string): Json | undefined {
     }
 }
 
-function* leaves(node: Json, at: string): Generator<readonly [string, Json]> {
-    if (node instanceof Object) {
-        for (const [key, child] of Object.entries(node)) {
-            yield* leaves(child, `${at}.${key}`);
-        }
-    } else {
-        yield [at, node];
-    }
-}
-
 // Copy joined into sentences, like site.colon, needs its edge spaces; translators tend to trim them.
 const dropsEdgeSpace = (source: string, translated: string) =>
     (/^\s/u.test(source) && !/^\s/u.test(translated)) || (/\s$/u.test(source) && !/\s$/u.test(translated));
 
 const placeholders = (text: string) =>
     [...text.matchAll(PLACEHOLDER)]
-        .map(([match]) => match.replaceAll(/\s/gu, ""))
+        .map(([match]) => match)
         .toSorted()
         .join(",");
 
-function compare(source: Json, translation: Json, catalog: string): string[] {
-    const expected = new Map(leaves(source, catalog));
-    const actual = new Map(leaves(translation, catalog));
-    const problems = [...actual.keys()].filter((at) => !expected.has(at)).map((at) => `${at}: not in English`);
-    for (const [at, value] of expected) {
-        const translated = actual.get(at);
-        if (translated === undefined) {
-            problems.push(`${at}: missing`);
-        } else if (value instanceof Object || translated instanceof Object) {
-            problems.push(`${at}: shape differs from English`);
-        } else if (typeof value !== "string" || typeof translated !== "string") {
-            if (value !== translated) {
-                problems.push(`${at}: ${JSON.stringify(translated)} should stay ${JSON.stringify(value)}`);
-            }
-        } else if (translated.trim() === "" && value.trim() !== "") {
-            problems.push(`${at}: empty`);
-        } else if (NUMBER.test(value) && value !== translated) {
-            problems.push(`${at}: ${JSON.stringify(translated)} should stay ${JSON.stringify(value)}`);
-        } else if (dropsEdgeSpace(value, translated)) {
-            problems.push(`${at}: drops a leading or trailing space English has`);
-        } else if (placeholders(value) === placeholders(translated)) {
-            problems.push(
-                ...PUNCTUATION.filter(([mark]) => translated.includes(mark) && !value.includes(mark)).map(
-                    ([, name]) => `${at}: has ${name}`
-                )
-            );
-        } else {
-            problems.push(`${at}: placeholders ${placeholders(translated) || "none"} should be ${placeholders(value)}`);
-        }
+function compareText(value: Json, translated: Json, at: string): string[] {
+    if (typeof value !== "string" || typeof translated !== "string") {
+        return value === translated
+            ? []
+            : [`${at}: ${JSON.stringify(translated)} should stay ${JSON.stringify(value)}`];
     }
-    return problems;
+    if (translated.trim() === "" && value.trim() !== "") {
+        return [`${at}: empty`];
+    }
+    if ((NUMBER.test(value) || RELATED.test(at)) && value !== translated) {
+        return [`${at}: ${JSON.stringify(translated)} should stay ${JSON.stringify(value)}`];
+    }
+    if (dropsEdgeSpace(value, translated)) {
+        return [`${at}: drops a leading or trailing space English has`];
+    }
+    if (placeholders(value) !== placeholders(translated)) {
+        return [`${at}: placeholders ${placeholders(translated) || "none"} should be ${placeholders(value)}`];
+    }
+    return PUNCTUATION.filter(([mark]) => translated.includes(mark) && !value.includes(mark)).map(
+        ([, name]) => `${at}: has ${name}`
+    );
+}
+
+// Array.isArray narrows a readonly array to any[].
+const isList = (node: Json): node is readonly Json[] => Array.isArray(node);
+
+// Pages call .map() on lists and read keys off objects, so a list turned into an object crashes the page.
+function compare(source: Json, translation: Json, at: string): string[] {
+    if (isList(source)) {
+        if (!isList(translation) || translation.length !== source.length) {
+            return [`${at}: should be a list of ${source.length}, like English`];
+        }
+        return source.flatMap((item, index) => compare(item, translation[index] ?? null, `${at}.${index}`));
+    }
+    if (source instanceof Object) {
+        if (!(translation instanceof Object) || isList(translation)) {
+            return [`${at}: should be an object, like English`];
+        }
+        return [
+            ...Object.keys(translation)
+                .filter((key) => !Object.hasOwn(source, key))
+                .map((key) => `${at}.${key}: not in English`),
+            ...Object.entries(source).flatMap(([key, child]) => {
+                const translated = translation[key];
+                return translated === undefined
+                    ? [`${at}.${key}: missing`]
+                    : compare(child, translated, `${at}.${key}`);
+            }),
+        ];
+    }
+    return translation instanceof Object ? [`${at}: shape differs from English`] : compareText(source, translation, at);
 }
 
 function generate() {
@@ -103,11 +116,17 @@ function generate() {
     console.log(`Wrote ${english.length} English catalogs to src/i18n/en.`);
 }
 
-// GT keys its lock by the English file's path and hashes its exact text, so an edit it hasn't translated shows here.
-function untranslated(name: string): boolean {
+// GT keys its lock by the English file's path and hashes its text. A new English version resets the entry's
+// translations, so a locale missing from it kept stale copy from a partial run.
+function problemsInLock(name: string): string[] {
     const file = `src/i18n/en/${name}.json`;
     const entry = lock.entries.find(({ fileId }) => fileId === sha256(file));
-    return entry?.versionId !== sha256(readFileSync(path.join(SITE, file), "utf-8"));
+    if (entry?.versionId !== sha256(readFileSync(path.join(SITE, file), "utf-8"))) {
+        return [`en/${name}.json: changed since the last gt translate`];
+    }
+    return locales
+        .filter((locale) => !(entry.translations[locale] instanceof Object))
+        .map((locale) => `${locale}/${name}.json: not translated from the current English`);
 }
 
 function check() {
@@ -116,11 +135,7 @@ function check() {
         .filter(([name, copy]) => !isDeepStrictEqual(readCatalog(fileOf("en", name)), copy))
         .map(([name]) => `en/${name}.json: out of date with src/content`);
     if (problems.length === 0) {
-        problems.push(
-            ...english
-                .filter(([name]) => untranslated(name))
-                .map(([name]) => `en/${name}.json: changed since the last gt translate`)
-        );
+        problems.push(...english.flatMap(([name]) => problemsInLock(name)));
     }
     const known = new Set(["en", ...locales]);
     // The runtime reads any language folder, so one gt.config.json doesn't list would ship unchecked.
