@@ -17,7 +17,7 @@ export default {
     plans: {
         above: "Everything above, plus",
         label: "Plans",
-        lead: "An account is optional. Without one, everything stays on your phone. Each plan adds to the one before it.",
+        lead: "An account is optional. Without one, your ledger stays on your phone. Each plan adds to the one before it.",
         month: "a month",
         tiers: {
             account: {
@@ -48,7 +48,7 @@ export default {
             },
             pro: {
                 features: [
-                    "No limits on captures, accounts, budgets or currencies",
+                    "No monthly capture limit, and no caps on accounts, budgets or currencies",
                     "2 GB of receipt photo backup",
                     "Bank statement PDF import and AI matching on CSV import",
                     "Notion connection and webhooks",
@@ -57,7 +57,7 @@ export default {
                     "An AI assistant can change your ledger",
                     "5 app icons",
                 ],
-                note: "Pro works on one phone without an account. Sync and the web app need one.",
+                note: "Pro works on one phone without an account. Sync, the web app, receipt photo backup and Notion need one.",
             },
         },
         title: "Free to start. Pro when you want more",

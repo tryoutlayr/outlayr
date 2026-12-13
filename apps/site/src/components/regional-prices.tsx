@@ -40,12 +40,14 @@ export function RegionalPrices({ visitor }: { visitor: string | null }) {
                     {listed.map((region) => {
                         const prices = proPrices(region, locale);
                         const country = new Intl.DisplayNames(lang, { type: "region" }).of(region) ?? region;
+                        // A visitor's own row skips Pro + Banking, which links banks only in the US and Canada.
+                        const banking = PRICED_REGIONS.some((priced) => priced === region);
                         return (
                             <tbody key={region}>
                                 <tr className="border-border border-b">
                                     <th
                                         className="border-border py-4 pr-6 text-left align-top font-semibold"
-                                        rowSpan={2}
+                                        rowSpan={banking ? 2 : 1}
                                         scope="rowgroup"
                                     >
                                         {country} ({prices.currency})
@@ -60,17 +62,19 @@ export function RegionalPrices({ visitor }: { visitor: string | null }) {
                                         {prices.texts.pro_annual}
                                     </td>
                                 </tr>
-                                <tr className="border-border border-b">
-                                    <th className="py-4 pr-6 text-left font-normal" scope="row">
-                                        Pro + Banking
-                                    </th>
-                                    <td className="py-4 pr-6 text-right font-mono tabular-nums">
-                                        {prices.texts.pro_banking_monthly}
-                                    </td>
-                                    <td className="py-4 text-right font-mono tabular-nums">
-                                        {prices.texts.pro_banking_annual}
-                                    </td>
-                                </tr>
+                                {banking ? (
+                                    <tr className="border-border border-b">
+                                        <th className="py-4 pr-6 text-left font-normal" scope="row">
+                                            Pro + Banking
+                                        </th>
+                                        <td className="py-4 pr-6 text-right font-mono tabular-nums">
+                                            {prices.texts.pro_banking_monthly}
+                                        </td>
+                                        <td className="py-4 text-right font-mono tabular-nums">
+                                            {prices.texts.pro_banking_annual}
+                                        </td>
+                                    </tr>
+                                ) : null}
                             </tbody>
                         );
                     })}

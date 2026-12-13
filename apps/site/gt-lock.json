@@ -544,27 +544,27 @@
     },
     {
       "fileId": "6bef5fa8d73c85f36721d5d853d05ae9300b068243321b3e260dc334cd1ea8ab",
-      "versionId": "4b556848d9a5b9aecdee305201a6f241a4dcda58c09a59fe3df6684ea73cfef8",
+      "versionId": "cf3e14b229d12b3e8a41faeace994f28fe3f11d6621cff6d608712613173e636",
       "translations": {
         "es": {
-          "updatedAt": "2026-12-13T16:30:49.978Z",
+          "updatedAt": "2026-12-13T16:36:16.831Z",
           "fileName": "src/i18n/es/pricing.json",
-          "postProcessHash": "2f6872aab0ce910f0f58bd57315d584d30704dda691374e950f635d937d566af"
-        },
-        "fr": {
-          "updatedAt": "2026-12-13T16:30:49.979Z",
-          "fileName": "src/i18n/fr/pricing.json",
-          "postProcessHash": "9c346865867ffee0e3f8450afbcbe19c20768b0d021d18539895716fe9f3f663"
-        },
-        "de": {
-          "updatedAt": "2026-12-13T16:30:49.979Z",
-          "fileName": "src/i18n/de/pricing.json",
-          "postProcessHash": "76b0232a68a243b262ec966f4ff766d6f76a1e838da7d748aeb3dc46b63b2151"
+          "postProcessHash": "fe80ecb00930def91226a8b8bfa3d4aa3315d7b277fb813ef8690ae9f5f53191"
         },
         "pt": {
-          "updatedAt": "2026-12-13T16:30:49.979Z",
+          "updatedAt": "2026-12-13T16:36:16.837Z",
           "fileName": "src/i18n/pt/pricing.json",
-          "postProcessHash": "f2d0eb9b67e024868e33ceacea9f5c6d5345ac8119c8ddb6f9c229b0cd5a4d03"
+          "postProcessHash": "38fec44424f337da2678989e09fca969db41efbe34089e18fc8ce799b8da72c1"
+        },
+        "fr": {
+          "updatedAt": "2026-12-13T16:36:16.837Z",
+          "fileName": "src/i18n/fr/pricing.json",
+          "postProcessHash": "bc9f8bc908fd2cb60da0cdabc1d525122c7692a674223321a8293f44ac573230"
+        },
+        "de": {
+          "updatedAt": "2026-12-13T16:36:16.838Z",
+          "fileName": "src/i18n/de/pricing.json",
+          "postProcessHash": "522d7ab5fd3cdf4e808236d6a8cc92382c261e121379b9c9ea3c63d52af42c2d"
         }
       },
       "fileName": "src/i18n/en/pricing.json"

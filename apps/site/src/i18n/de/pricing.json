@@ -13,7 +13,7 @@
   "plans": {
     "above": "Alles bisher Genannte und zusätzlich",
     "label": "Tarife",
-    "lead": "Du brauchst kein Konto. Ohne Konto bleibt alles auf deinem Handy. Jeder Tarif baut auf dem vorherigen auf.",
+    "lead": "Du brauchst kein Konto. Ohne Konto bleibt dein Kontobuch auf deinem Handy. Jeder Tarif baut auf dem vorherigen auf.",
     "month": "pro Monat",
     "tiers": {
       "account": {
@@ -44,7 +44,7 @@
       },
       "pro": {
         "features": [
-          "Keine Begrenzung für Erfassungen, Finanzkonten, Budgets oder Währungen",
+          "Keine monatliche Begrenzung für Erfassungen und keine Begrenzung für Finanzkonten, Budgets oder Währungen",
           "2 GB für die Sicherung von Belegfotos",
           "Import von Kontoauszügen im PDF-Format und KI-gestützter Abgleich beim CSV-Import",
           "Notion-Anbindung und Webhooks",
@@ -53,7 +53,7 @@
           "Ein KI-Assistent kann dein Kontobuch ändern",
           "5 App-Symbole"
         ],
-        "note": "Pro funktioniert auf einem Handy ohne Konto. Für die Synchronisierung und die Web-App brauchst du ein Konto."
+        "note": "Pro funktioniert auf einem Handy ohne Konto. Für die Synchronisierung, die Web-App, die Sicherung von Belegfotos und Notion brauchst du ein Konto."
       }
     },
     "title": "Kostenlos starten. Pro, wenn du mehr möchtest",

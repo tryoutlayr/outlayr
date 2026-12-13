@@ -13,7 +13,7 @@
   "plans": {
     "above": "Tudo acima, mais",
     "label": "Planos",
-    "lead": "A conta de usuário é opcional. Sem ela, tudo fica no seu celular. Cada plano inclui os recursos do anterior e mais.",
+    "lead": "A conta de usuário é opcional. Sem ela, seu livro-caixa fica no seu celular. Cada plano inclui os recursos do anterior e mais.",
     "month": "por mês",
     "tiers": {
       "account": {
@@ -44,7 +44,7 @@
       },
       "pro": {
         "features": [
-          "Sem limites de capturas, contas, orçamentos ou moedas",
+          "Sem limite mensal de capturas e sem limites de contas, orçamentos ou moedas",
           "2 GB de backup de fotos de recibos",
           "Importação de extratos bancários em PDF e correspondência por IA na importação de CSV",
           "Conexão com o Notion e webhooks",
@@ -53,7 +53,7 @@
           "Um assistente de IA pode alterar seu livro-caixa",
           "5 ícones do app"
         ],
-        "note": "O Pro funciona em um celular sem conta de usuário. Para usar a sincronização e o app web, é preciso ter uma."
+        "note": "O Pro funciona em um celular sem conta de usuário. Para usar a sincronização, o app web, o backup de fotos de recibos e o Notion, é preciso ter uma."
       }
     },
     "title": "Grátis para começar. Pro quando quiser mais",

@@ -13,7 +13,7 @@
   "plans": {
     "above": "Tout ce qui précède, plus",
     "label": "Formules",
-    "lead": "Le compte utilisateur est facultatif. Sans compte utilisateur, tout reste sur votre téléphone. Chaque formule enrichit la précédente.",
+    "lead": "Le compte utilisateur est facultatif. Sans compte utilisateur, votre journal reste sur votre téléphone. Chaque formule enrichit la précédente.",
     "month": "par mois",
     "tiers": {
       "account": {
@@ -44,7 +44,7 @@
       },
       "pro": {
         "features": [
-          "Captures, comptes, budgets et devises illimités",
+          "Captures sans limite mensuelle, comptes, budgets et devises illimités",
           "2 Go pour sauvegarder vos photos de tickets",
           "Import de relevés bancaires au format PDF et rapprochement par IA lors de l'import CSV",
           "Connexion à Notion et webhooks",
@@ -53,7 +53,7 @@
           "Un assistant IA peut modifier votre journal",
           "5 icônes d'app"
         ],
-        "note": "Pro fonctionne sur un seul téléphone sans compte utilisateur. La synchronisation et l'app web en nécessitent un."
+        "note": "Pro fonctionne sur un seul téléphone sans compte utilisateur. La synchronisation, l'app web, la sauvegarde des photos de tickets et Notion en nécessitent un."
       }
     },
     "title": "Gratuit pour commencer. Pro pour aller plus loin",

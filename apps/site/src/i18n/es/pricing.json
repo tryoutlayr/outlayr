@@ -13,7 +13,7 @@
   "plans": {
     "above": "Todo lo anterior, más",
     "label": "Planes",
-    "lead": "Tener una cuenta de usuario es opcional. Sin ella, todo queda en tu teléfono. Cada plan incluye lo del anterior y agrega más funciones.",
+    "lead": "Tener una cuenta de usuario es opcional. Sin ella, tu libro contable queda en tu teléfono. Cada plan incluye lo del anterior y agrega más funciones.",
     "month": "al mes",
     "tiers": {
       "account": {
@@ -44,7 +44,7 @@
       },
       "pro": {
         "features": [
-          "Sin límites de capturas, cuentas, presupuestos ni monedas",
+          "Sin límite mensual de capturas y sin límites de cuentas de usuario, presupuestos ni monedas",
           "2 GB de respaldo de fotos de recibos",
           "Importación de estados de cuenta en PDF y conciliación mediante IA al importar archivos CSV",
           "Conexión con Notion y webhooks",
@@ -53,7 +53,7 @@
           "Un asistente de IA puede modificar tu libro contable",
           "5 íconos para la app"
         ],
-        "note": "Pro funciona en un teléfono sin cuenta de usuario. La sincronización y la app web requieren una."
+        "note": "Pro funciona en un teléfono sin cuenta de usuario. La sincronización, la app web, el respaldo de fotos de recibos y Notion requieren una."
       }
     },
     "title": "Empieza gratis. Elige Pro cuando quieras más",
