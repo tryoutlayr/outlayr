@@ -16,6 +16,7 @@ import type { ActionCtx, MutationCtx, QueryCtx } from "../convex/_generated/serv
 import { liveIdentity } from "./lib/auth";
 import { CATEGORY_RULES, placeCategory } from "./lib/categoryChoice";
 import {
+    encodePromptData,
     clampDate,
     draftCurrency,
     MAX_NAME_LENGTH,
@@ -300,7 +301,7 @@ export function turnMessages(
 ) {
     const { accounts, categoryTree, currency, language, today } = context;
     const current = {
-        content: JSON.stringify({
+        content: encodePromptData({
             accounts,
             categoryTree: promptCategories(categoryTree),
             currency,
@@ -315,8 +316,8 @@ export function turnMessages(
         return [current];
     }
     return [
-        { content: JSON.stringify({ transcript: previous.said }), role: "user" as const },
-        { content: JSON.stringify(draftFields(previous.draft)), role: "assistant" as const },
+        { content: encodePromptData({ transcript: previous.said }), role: "user" as const },
+        { content: encodePromptData(draftFields(previous.draft)), role: "assistant" as const },
         current,
     ];
 }

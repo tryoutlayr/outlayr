@@ -13,7 +13,7 @@ import { components, internal } from "../convex/_generated/api";
 import type { ActionCtx, MutationCtx } from "../convex/_generated/server";
 import type { Suggestion } from "./enrichment.spec";
 import { CATEGORY_RULES, placeCategory } from "./lib/categoryChoice";
-import { LANGUAGE_PATTERN, promptCategories } from "./lib/ledgerPrompt";
+import { encodePromptData, LANGUAGE_PATTERN, promptCategories } from "./lib/ledgerPrompt";
 import type { CategoryBranch } from "./lib/ledgerPrompt";
 import { fixedBurst } from "./lib/limits";
 import { isMerchantDomain, MAX_DOMAIN_LENGTH, MAX_TAG_LENGTH, MAX_TAGS, PICTOGRAPHIC } from "./lib/sanitizeLimits";
@@ -316,7 +316,7 @@ export const runSuggest = Effect.fn("Enrichment.runSuggest")(function* runSugges
     };
 
     const output = yield* generateObject(model, ModelOutput, {
-        messages: [{ content: JSON.stringify(data), role: "user" }],
+        messages: [{ content: encodePromptData(data), role: "user" }],
         system: [
             "Decode the merchant descriptor in name. Classify income when income is true and expenses otherwise.",
             ...MERCHANT_RULES,

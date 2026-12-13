@@ -8,7 +8,7 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import type { InstallmentPlanDraft, InstallmentScanResult } from "./installmentScan.spec";
-import { draftCurrency, pickKnown, trimTo } from "./lib/ledgerPrompt";
+import { encodePromptData, draftCurrency, pickKnown, trimTo } from "./lib/ledgerPrompt";
 import type { LedgerContext } from "./lib/ledgerPrompt";
 import { MAX_AMOUNT } from "./lib/sanitizeLimits";
 import { REQUEST_TIMEOUT_MS } from "./receiptScan";
@@ -510,7 +510,10 @@ export const readInstallmentPlan = Effect.fn("InstallmentScan.readInstallmentPla
                 {
                     content: [
                         ...images.map((image) => imagePart(image, "image/jpeg")),
-                        { content: JSON.stringify({ accounts, currency, language, regionCode, today }), type: "text" },
+                        {
+                            content: encodePromptData({ accounts, currency, language, regionCode, today }),
+                            type: "text",
+                        },
                     ],
                     role: "user",
                 },

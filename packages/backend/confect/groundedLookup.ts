@@ -27,6 +27,7 @@ import {
 import type { MerchantInput } from "./enrichment";
 import { traceModel } from "./lib/aiTracing";
 import { CATEGORY_RULES, sanitizeCategoryName } from "./lib/categoryChoice";
+import { encodePromptData } from "./lib/ledgerPrompt";
 import type { CategoryBranch } from "./lib/ledgerPrompt";
 import { logoExists } from "./lib/merchantLogo";
 import { corroborates, isKnowledgeKey, shouldPublish } from "./lib/merchantTrust";
@@ -203,7 +204,7 @@ export const runGroundedLookupCall = Effect.fn("GroundedLookup.runCall")(functio
     const called = yield* generateGrounded(model, {
         maxSearches: WORST_CASE_SEARCH_CALLS,
         maxTurns: GROUNDED_MAX_TURNS,
-        messages: [{ content: JSON.stringify(data), role: "user" }],
+        messages: [{ content: encodePromptData(data), role: "user" }],
         system: groundedInstructions(data, data.catalogSite !== undefined),
         timeout: GROUNDED_REQUEST_TIMEOUT_MS,
     }).pipe(Effect.mapError((cause) => new GroundedLookupError({ cause })));

@@ -1,4 +1,5 @@
 import { isPickableCurrency } from "@outlayr/money/currency";
+import * as Schema from "effect/Schema";
 
 import { isMerchantDomain } from "./sanitizeLimits";
 
@@ -15,6 +16,8 @@ export interface LedgerContext {
     regionCode?: string;
     today: string;
 }
+
+export const encodePromptData = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 
 export const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 /** BCP-47 with extensions ("sr-Latn-RS-u-ca-gregory"), bounded because it lands in the prompt. */

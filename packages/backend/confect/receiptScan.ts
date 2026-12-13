@@ -13,6 +13,7 @@ import { ActionCtx, MutationRunner } from "./_generated/services";
 import { withinCaptureAllowance } from "./lib/captures";
 import { CATEGORY_RULES, placeCategory } from "./lib/categoryChoice";
 import {
+    encodePromptData,
     CURRENCY_PATTERN,
     clampDate,
     draftCurrency,
@@ -188,7 +189,7 @@ export function normalizeDraft(output: ModelOutput, args: LedgerContext): typeof
 export const readReceipt = Effect.fn("ReceiptScan.readReceipt")(
     function* readReceipt(model: TextModel, image: ArrayBuffer, context: LedgerContext) {
         const { accounts, categoryTree, currency, language, regionCode, today } = context;
-        const ledger = JSON.stringify({
+        const ledger = encodePromptData({
             accounts,
             categoryTree: promptCategories(categoryTree),
             currency,

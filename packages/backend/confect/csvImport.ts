@@ -11,7 +11,7 @@ import type { CsvImportResult, CsvImportStatus, LabelSuggestion } from "./csvImp
 import { maybeScheduleGrounded } from "./enrichment";
 import type { GroundedScheduleCtx } from "./enrichment";
 import { CATEGORY_REUSE_TEST, placeCategory } from "./lib/categoryChoice";
-import { promptCategories } from "./lib/ledgerPrompt";
+import { encodePromptData, promptCategories } from "./lib/ledgerPrompt";
 import type { CategoryBranch } from "./lib/ledgerPrompt";
 
 export const MAX_LABELS = 200;
@@ -59,7 +59,7 @@ export const rateLimiter = new RateLimiter(components.rateLimiter, {
 export const classify = Effect.fn("CsvImport.classify")(
     function* classify(model: TextModel, args: RunClassifyArgs) {
         const labels = new Set(args.labels);
-        const content = JSON.stringify({ categoryTree: promptCategories(args.categoryTree), labels: [...labels] });
+        const content = encodePromptData({ categoryTree: promptCategories(args.categoryTree), labels: [...labels] });
         const output = yield* generateObject(model, ModelOutput, {
             messages: [{ content, role: "user" }],
             system: CLASSIFY_LABELS,
