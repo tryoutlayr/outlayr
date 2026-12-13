@@ -617,11 +617,12 @@ describe("ledger cells", () => {
             accounts: await ctx.db.query("accounts").collect(),
             transactions: await ctx.db.query("transactions").collect(),
         }));
+        const untouched = new Set(["far-future", "lease", "rent"]);
         const recent = stored.transactions.filter(
-            (doc) => doc.deletedAt === null && doc.seq <= through && doc.date >= since
+            (doc) => doc.deletedAt === null && doc.seq <= through && doc.date >= since && !untouched.has(doc.localId)
         );
         const old = stored.transactions.filter(
-            (doc) => doc.deletedAt === null && doc.date < since && doc.localId !== "rent"
+            (doc) => doc.deletedAt === null && doc.date < since && !untouched.has(doc.localId)
         );
         const [editMe, moveBack, deleteMe] = recent;
         const [moveForward, deleteOld] = old;
