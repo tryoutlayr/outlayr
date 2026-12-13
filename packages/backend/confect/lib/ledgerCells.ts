@@ -118,7 +118,8 @@ export function heldBySeed(
         return false;
     }
     return (
-        (doc.date !== undefined && doc.date >= seeded.since) ||
+        // `pullRecent` reads dates in [since, +Infinity), so a row dated +Infinity was never seeded.
+        (doc.date !== undefined && doc.date >= seeded.since && doc.date < Number.POSITIVE_INFINITY) ||
         (table === "transactions" && doc.recurringType !== undefined && doc.recurringType > RECURRING_TYPE.none)
     );
 }

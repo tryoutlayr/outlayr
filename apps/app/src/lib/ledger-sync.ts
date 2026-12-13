@@ -105,9 +105,6 @@ export function createLedgerSync<Table extends string>({
     let head: Watching<number> | undefined;
     // Only the first run can vouch for the seed, and only until it has answered.
     let seeded: Seeded | undefined;
-    let measuring = false;
-    let bytes = 0;
-    let pages = 0;
 
     const release = () => {
         for (const each of reaching) {
@@ -188,10 +185,6 @@ export function createLedgerSync<Table extends string>({
     };
 
     const take = (page: PulledPage) => {
-        if (measuring) {
-            bytes += JSON.stringify(page.rows).length;
-            pages += 1;
-        }
         const receipts: Promise<void>[] = [];
         const fresh = page.rows.filter((row) => row.seq > cursor);
         for (const [table, rows] of Map.groupBy(fresh, (row) => row.table)) {
@@ -259,7 +252,6 @@ export function createLedgerSync<Table extends string>({
             return;
         }
         ready = true;
-        measuring = false;
         for (const sink of sinks.values()) {
             sink.ready();
         }
@@ -333,7 +325,6 @@ export function createLedgerSync<Table extends string>({
         ready = false;
         attempt = 0;
         run += 1;
-        measuring = !begun;
         if (begun) {
             cursor = applied;
             // A restarted run cannot vouch that the tables still hold the seed.
@@ -433,7 +424,6 @@ export function createLedgerSync<Table extends string>({
         // The seq the tables show: applied moves only once every receipt for the rows up to it has landed.
         syncedThrough: () =>
             begun || restored.size === 0 ? applied : Math.min(...[...restored.values()].map((each) => each.cursor)),
-        stats: () => ({ bytes, pages }),
         subscribe: (listener: () => void) => {
             listeners.add(listener);
             return () => {

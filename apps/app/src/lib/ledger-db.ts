@@ -24,8 +24,6 @@ import { keepHistory, readHistory } from "./ledger-history";
 import { createLedgerSync, isSavedCursor } from "./ledger-sync";
 import type { LedgerSync, PulledRow, Seeded as SeedMeta } from "./ledger-sync";
 import { profileOf, pushRows } from "./ledger-write";
-import { noteLedgerLanding } from "./page-load-timing";
-import type { LedgerLanding } from "./page-load-timing";
 import { browserRatesPublic } from "./profile";
 import { noteProfileLost, profileLossCode } from "./profile-loss";
 import { removeProfileAndSwitch } from "./profile-switch";
@@ -158,17 +156,7 @@ export function ledgerSync(db: DbClient) {
         tables: syncedTables,
     });
     engines.set(db, engine);
-    noteLedgerLanding(landingOf(engine));
     return engine;
-}
-
-async function landingOf(engine: LedgerSync<SyncedTable>): Promise<LedgerLanding | null> {
-    try {
-        await engine.landed();
-        return { ...engine.stats(), landedMs: Math.round(performance.now()) };
-    } catch {
-        return null;
-    }
 }
 
 const nothingSynced = () => 0;
