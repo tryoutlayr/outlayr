@@ -1,6 +1,7 @@
 import { useMirror } from "@outlayr/shared/lifecycle";
 import { useMatch } from "@tanstack/react-router";
 import { AlertDialog } from "panelui-web/alert-dialog";
+import { useSyncExternalStore } from "react";
 import type { ReactElement } from "react";
 import { useIntlayer } from "react-intlayer";
 
@@ -113,7 +114,8 @@ export function useImportReconcile(store: ImportStore | null, records: readonly 
     const { ledger } = useDashboard();
     const landed = useLanded();
     const present = syncedIds(ledger.books);
-    const replayable = committer.replayable();
+    // A subscription, not a bare call: the compiler would cache the count for as long as the committer lives.
+    const replayable = useSyncExternalStore(committer.subscribe, committer.replayable, committer.replayable);
     useMirror([landed, present, records, replayable], () => {
         if (!(landed && store) || committer.replayable() !== 0) {
             return;
