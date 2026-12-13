@@ -7,21 +7,22 @@ import { useRef } from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { HeroNumber } from "@/components/amount-text";
+import { AmountsHiddenContext, HeroNumber } from "@/components/amount-text";
 import { CloseToolbar } from "@/components/close-toolbar";
 import { MonoLabel } from "@/components/mono-label";
 import { Text } from "@/components/text";
 import { cn } from "@/components/tw";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
-import { useGlobalCurrency } from "@/data/app-meta";
+import { useGlobalCurrency, useMeta } from "@/data/app-meta";
 import { useMonthRecap } from "@/data/use-month-recap";
 import { useNow } from "@/data/use-now";
 import { monthLongTitle } from "@/domain/dates";
-import { formatAmount } from "@/domain/money";
-import { recapOfferMark } from "@/domain/monthly-recap-offer";
+import { formatAmount, maskedAmount } from "@/domain/money";
+import { monthlyRecapOfferMonth, recapOfferMark, recapOfferWorthShowing } from "@/domain/monthly-recap-offer";
 import { paywallHref } from "@/domain/paywall-trigger";
-import { recapMonth, recapMonthKey } from "@/domain/recap-month";
+import { recapMonth } from "@/domain/recap-month";
+import { useProLocked } from "@/hooks/use-pro-locked";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { useAuthSession } from "@/lib/auth-session";
 import { useOnMount, useOnUnmount } from "@/lib/lifecycle";
@@ -50,7 +51,13 @@ export function RecapOffer({ month: monthKey }: { month: string | undefined }) {
     const plans = AsyncResult.isSuccess(loaded) ? loaded.value : null;
     const plansLoading = AsyncResult.isInitial(loaded);
     const plan = plans?.pro.find((candidate) => candidate.period === "annual") ?? null;
-    const money = (amount: number) => formatAmount(Math.abs(amount), currency, showCents, language);
+    const hideAmounts = useMeta(db, "hideAmounts");
+    const locked = useProLocked();
+    const money = (amount: number) =>
+        hideAmounts ? maskedAmount(currency) : formatAmount(Math.abs(amount), currency, showCents, language);
+    // A deep link can open any month for anyone, so only the offer the opener would show spends the month.
+    const due = monthlyRecapOfferMonth({ blocked: false, locked, now: new Date(nowMs), seen: 0 });
+    const spends = due !== null && recapOfferMark(due) === recapOfferMark(month) && recapOfferWorthShowing(recap);
     const change = recap.spentChange;
     const [top] = recap.topCategories;
     const markSeen = useAtomAction(setNumberSettingCommand, {}, SILENT);
@@ -58,16 +65,18 @@ export function RecapOffer({ month: monthKey }: { month: string | undefined }) {
     const via = useRef<"close" | "not_now">("close");
 
     useOnMount(() => {
-        // Exact counts would be a kind of detail the privacy policy does not list, so the event carries only the month.
-        posthog?.capture("monthly_recap_viewed", { month: recapMonthKey(month) });
-        markSeen({ db, key: "recapOfferSeen", value: recapOfferMark(month) });
+        // The privacy policy lists no ledger detail for these events, so they carry neither counts nor the month.
+        posthog?.capture("monthly_recap_viewed");
+        if (spends) {
+            markSeen({ db, key: "recapOfferSeen", value: recapOfferMark(month) });
+        }
     });
 
     useOnUnmount(() => {
         if (tapped.current) {
             return;
         }
-        posthog?.capture("monthly_recap_dismissed", { month: recapMonthKey(month), via: via.current });
+        posthog?.capture("monthly_recap_dismissed", { via: via.current });
     });
 
     if (recap.entries === 0) {
@@ -77,9 +86,11 @@ export function RecapOffer({ month: monthKey }: { month: string | undefined }) {
     const changeLabel = change === null ? "" : `${change > 0 ? "+" : ""}${Math.round(change * 100)}%`;
 
     const openOffer = () => {
+        if (tapped.current) {
+            return;
+        }
         tapped.current = true;
         posthog?.capture("monthly_recap_offer_tapped", {
-            month: recapMonthKey(month),
             offering_id: plan?.offer.presentedOfferingContext?.offeringIdentifier ?? null,
             period: plan?.period ?? null,
             product_id: plan?.offer.product.identifier ?? null,
@@ -93,7 +104,7 @@ export function RecapOffer({ month: monthKey }: { month: string | undefined }) {
     };
 
     return (
-        <>
+        <AmountsHiddenContext value={hideAmounts}>
             <CloseToolbar placement="left" />
             <View className="bg-background flex-1">
                 <ScrollView
@@ -183,6 +194,6 @@ export function RecapOffer({ month: monthKey }: { month: string | undefined }) {
                     </Button>
                 </View>
             </View>
-        </>
+        </AmountsHiddenContext>
     );
 }

@@ -299,9 +299,9 @@ const pro = {
         }),
         "pro.recap.cta": t({
             en: "See Pro yearly",
-            de: "Pro jährlich ansehen",
+            de: "Pro-Jahresabo ansehen",
             es: "Ver Pro anual",
-            fr: "Voir Pro annuel",
+            fr: "Voir l'abonnement annuel Pro",
             pt: "Ver Pro anual",
             "pt-PT": "Ver Pro anual",
         }),
