@@ -120,14 +120,5 @@ export default {
     },
     plansCopy: {
         footnote: `Payment notifications, voice entries, receipt scans and installment plan imports share ${FREE_CAPTURES} a month on the free plan, and need an account or Pro. Pro is billed monthly or yearly, at the price your app store shows in your country. Bank linking comes with Pro + Banking, for banks in the US and Canada.`,
-        lead: "The tracker is free, sync included. Pro lifts the limits.",
     },
-    proOnly: [
-        "AI matching on import",
-        "Bank statement PDF import",
-        "Notion connection",
-        "Profiles besides Personal",
-        "Share an extra profile with up to 5 people",
-        "Web merchant lookup",
-    ],
 } as const;

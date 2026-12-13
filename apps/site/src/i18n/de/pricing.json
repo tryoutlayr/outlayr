@@ -4,11 +4,61 @@
   "capture": "Zahlungsbenachrichtigungen, Spracheingaben, Belegscans und Importe von Ratenplänen teilen sich 10 im Monat im Gratis-Plan und setzen ein Konto oder Pro voraus. Einen Satz zu tippen verbraucht nie eine. Pro hat kein Monatslimit.",
   "country": "Das sind US-Preise. Dein App Store zeigt dir vor dem Kauf den endgültigen Preis für dein Land.",
   "lead": "Outlayr ist der Ausgaben-Tracker, der dein Bankkonto nicht braucht: Erfasse per Satz, Sprache, Beleg oder Apple Pay, in jeder von 165 Währungen.",
+  "localCountry": "Das sind die Preise für {{country}}, genau wie in deinem App Store.",
   "meta": {
     "description": "Outlayr ist kostenlos und werbefrei. Outlayr Pro kostet in den USA {{monthly}} im Monat oder {{yearly}} im Jahr.",
     "title": "Preise der Ausgaben-App Outlayr: Gratis-Plan und Pro"
   },
   "more": "Alle Preise ansehen",
+  "plans": {
+    "above": "Alles bisher Genannte und zusätzlich",
+    "label": "Tarife",
+    "lead": "Du brauchst kein Konto. Ohne Konto bleibt alles auf deinem Handy. Jeder Tarif baut auf dem vorherigen auf.",
+    "month": "pro Monat",
+    "tiers": {
+      "account": {
+        "features": [
+          "Synchronisierung zwischen deinen Geräten",
+          "Die Web-App unter app.tryoutlayr.com",
+          "10 Erfassungen pro Monat: Zahlungsbenachrichtigungen, Spracheingaben, Belegscans und Ratenplanimporte",
+          "500 MB für die Sicherung von Belegfotos",
+          "Ein KI-Assistent kann dein Kontobuch lesen"
+        ],
+        "name": "Kostenloses Konto"
+      },
+      "banking": {
+        "features": [
+          "Automatische Erfassung von Buchungen verknüpfter Bankkonten in den USA und Kanada",
+          "Über Stripe. Outlayr hat nie Zugriff auf deine Bankzugangsdaten"
+        ]
+      },
+      "guest": {
+        "features": [
+          "Unbegrenzte Einträge per Texteingabe, etwa „Kaffee 3.50“",
+          "Budgets, Abos, Schulden und Auswertungen",
+          "4 Finanzkonten und Personen, 2 Kategoriebudgets und 2 Kontowährungen",
+          "Keine Werbung"
+        ],
+        "name": "Ohne Konto",
+        "note": "Für Erfassungen brauchst du ein kostenloses Konto oder Pro."
+      },
+      "pro": {
+        "features": [
+          "Keine Begrenzung für Erfassungen, Finanzkonten, Budgets oder Währungen",
+          "2 GB für die Sicherung von Belegfotos",
+          "Import von Kontoauszügen im PDF-Format und KI-gestützter Abgleich beim CSV-Import",
+          "Notion-Anbindung und Webhooks",
+          "Zusätzliche Profile neben „Persönlich“, die du mit bis zu 5 Personen teilen kannst",
+          "Händlersuche im Web",
+          "Ein KI-Assistent kann dein Kontobuch ändern",
+          "5 App-Symbole"
+        ],
+        "note": "Pro funktioniert auf einem Handy ohne Konto. Für die Synchronisierung und die Web-App brauchst du ein Konto."
+      }
+    },
+    "title": "Kostenlos starten. Pro, wenn du mehr möchtest",
+    "yearly": "oder {{yearly}} pro Jahr"
+  },
   "prices": "Outlayr ist kostenlos und hat in keinem Plan Werbung. Outlayr Pro kostet {{monthly}} im Monat oder {{yearly}} im Jahr.",
   "regions": {
     "country": "Land",

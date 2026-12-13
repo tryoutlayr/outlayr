@@ -122,15 +122,6 @@
     "title": "App de controle financeiro e de gastos · Outlayr"
   },
   "plansCopy": {
-    "footnote": "Notificações de pagamento, notas de voz, escaneamento de recibos e importações de parcelamentos compartilham um limite de 10 por mês no plano grátis, e exigem uma conta ou o Pro. O Pro é cobrado por mês ou por ano, pelo preço que sua loja de apps mostra no seu país. Vincular bancos vem com o Pro + Banking, para bancos dos EUA e do Canadá.",
-    "lead": "O app é grátis, com sincronização incluída. O Pro tira os limites."
-  },
-  "proOnly": [
-    "Correspondência com IA na importação",
-    "Importação de extratos bancários em PDF",
-    "Conexão com o Notion",
-    "Perfis além do Pessoal",
-    "Compartilhe um perfil extra com até 5 pessoas",
-    "Busca de estabelecimentos na internet"
-  ]
+    "footnote": "Notificações de pagamento, notas de voz, escaneamento de recibos e importações de parcelamentos compartilham um limite de 10 por mês no plano grátis, e exigem uma conta ou o Pro. O Pro é cobrado por mês ou por ano, pelo preço que sua loja de apps mostra no seu país. Vincular bancos vem com o Pro + Banking, para bancos dos EUA e do Canadá."
+  }
 }

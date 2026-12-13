@@ -5,7 +5,7 @@
     "cadence": "Facturación de Pro",
     "discount": "Descuento anual",
     "eyebrow": "Outlayr Pro",
-    "freeLine": "El plan gratis incluye {{captures}} notificaciones de pago, notas de voz o recibos al mes, {{accounts}} cuentas y {{budgets}} presupuestos por categoría.",
+    "freeLine": "El plan gratis incluye {{accounts}} cuentas y {{budgets}} presupuestos por categoría. Una cuenta de usuario gratis agrega sincronización, la app web y {{captures}} notificaciones de pago, notas de voz o recibos al mes.",
     "lead": "Gratis para empezar.",
     "localCountry": "Precio para {{country}}. Lo mismo que pagas en la App Store y Google Play.",
     "localNote": "Precios en dólares. Si tu país tiene precio local, lo verás aquí.",

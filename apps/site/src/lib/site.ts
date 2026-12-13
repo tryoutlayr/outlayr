@@ -165,12 +165,12 @@ export const HELP_UPDATED = new Date(Date.UTC(2026, 10, 17));
 // Docker builds exclude .git, so these come from each route's and dictionary's last commit and are bumped by hand.
 // The deploy pings IndexNow only for pages whose date moved.
 export const PAGES_UPDATED = {
-    "/": new Date(Date.UTC(2026, 11, 9)),
+    "/": new Date(Date.UTC(2026, 11, 13)),
     "/about": new Date(Date.UTC(2026, 11, 5)),
     "/brand": new Date(Date.UTC(2026, 11, 5)),
     "/faq": new Date(Date.UTC(2026, 11, 9)),
     "/open": new Date(Date.UTC(2026, 10, 19)),
-    "/pricing": new Date(Date.UTC(2026, 11, 9)),
+    "/pricing": new Date(Date.UTC(2026, 11, 13)),
     "/support": new Date(Date.UTC(2026, 10, 21)),
     "/tools": new Date(Date.UTC(2026, 11, 5)),
 } as const;

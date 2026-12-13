@@ -5,100 +5,72 @@ import { proPrices } from "@/lib/pro-prices";
 
 const LABEL = "text-muted font-mono text-xs";
 const HEADING = "text-4xl font-semibold tracking-tight md:text-5xl";
+const BANKING_REGIONS: ReadonlySet<string> = new Set(["US", "CA"]);
 
-export function Pricing() {
-    const { limits, plansCopy, proOnly } = useCopy("home");
-    const { pricing: horizon } = useCopy("horizon");
-    const { pricing } = useCopy("story");
+type Tier = "account" | "banking" | "guest" | "pro";
+const TIERS = ["guest", "account", "pro", "banking"] as const satisfies readonly Tier[];
+
+export function Pricing({ visitor }: { visitor: string | null }) {
+    const { plans } = useCopy("pricing");
     const { locale } = useLocale();
-    const prices = proPrices(null, locale);
-    const { banking } = prices;
+    const prices = proPrices(visitor, locale);
+    // Banks link only in the US and Canada, so anywhere else shows the US price beside that note.
+    const { banking } = visitor !== null && BANKING_REGIONS.has(visitor) ? prices : proPrices(null, locale);
+    // Paid plan names are product names, so they stay in English like the app stores show them.
+    const names: Record<Tier, string> = {
+        account: plans.tiers.account.name,
+        banking: "Pro + Banking",
+        guest: plans.tiers.guest.name,
+        pro: "Pro",
+    };
+    const price: Record<Tier, { readonly whole: string; readonly fraction: string; readonly yearly?: string }> = {
+        account: { fraction: "", whole: prices.zero },
+        banking: { ...banking.monthly, yearly: banking.yearly },
+        guest: { fraction: "", whole: prices.zero },
+        pro: { ...prices.monthly, yearly: prices.yearly },
+    };
     return (
         <section className={`${CONTAINER} scroll-mt-24 py-24`} id="pricing">
             <p className={LABEL} data-reveal>
-                {pricing.label}
+                {plans.label}
             </p>
             <h2 className={`${HEADING} mt-4 max-w-[680px] delay-100`} data-reveal>
-                {pricing.title}
+                {plans.title}
             </h2>
             <p className="text-muted mt-6 max-w-[680px] text-lg delay-200" data-reveal>
-                {pricing.lead}
+                {plans.lead}
             </p>
-            <div className="mt-16 grid gap-4 lg:grid-cols-3">
-                <div className="bg-surface flex flex-col rounded-3xl p-6 md:p-8" data-reveal>
-                    <div className="min-h-40">
-                        <h3 className="text-lg font-semibold">{horizon.free}</h3>
-                        <p className="mt-4 text-5xl font-semibold tracking-tight">{prices.zero}</p>
-                        <p className="text-muted mt-3 text-sm">{plansCopy.lead}</p>
-                    </div>
-                    <ul className="mt-8 flex flex-col gap-3 text-base">
-                        {limits.map((limit) => (
-                            <li className="flex items-baseline justify-between gap-4" key={limit.label}>
-                                <span className="flex gap-3">
-                                    <Icon className="mt-1 shrink-0" name="check" />
-                                    {limit.label}
+            <ol className="mt-16 grid gap-x-8 gap-y-14 md:grid-cols-2 xl:grid-cols-4">
+                {TIERS.map((tier, index) => {
+                    const copy = plans.tiers[tier];
+                    const { fraction, whole, yearly } = price[tier];
+                    return (
+                        <li className="border-foreground flex flex-col border-t-2 pt-6" data-reveal key={tier}>
+                            <h3 className="text-lg font-semibold">{names[tier]}</h3>
+                            <p className="mt-4 flex items-baseline gap-2">
+                                <span className="text-4xl font-semibold tracking-tight tabular-nums">
+                                    {whole}
+                                    <span className="text-muted text-xl">{fraction}</span>
                                 </span>
-                                <span className="text-muted font-mono text-sm tabular-nums">{limit.free}</span>
-                            </li>
-                        ))}
-                    </ul>
-                </div>
-                <div
-                    className="bg-foreground text-background relative flex flex-col rounded-3xl p-6 delay-100 md:p-8"
-                    data-reveal
-                >
-                    <div className="min-h-40">
-                        <h3 className="text-lg font-semibold">Pro</h3>
-                        <p className="mt-4 flex items-baseline gap-2">
-                            <span className="text-5xl font-semibold tracking-tight">
-                                {prices.monthly.whole}
-                                <span className="text-2xl opacity-60">{prices.monthly.fraction}</span>
-                            </span>
-                            <span className="text-base opacity-60">{pricing.month}</span>
-                        </p>
-                        <p className="mt-3 text-sm opacity-60">{pricing.other({ yearly: prices.yearly })}</p>
-                    </div>
-                    <ul className="mt-8 flex flex-col gap-3 text-base">
-                        <li className="flex gap-3">
-                            <Icon className="text-tint mt-1 shrink-0" name="check" />
-                            {pricing.noLimits}
+                                {yearly ? <span className="text-muted text-base">{plans.month}</span> : null}
+                            </p>
+                            <p className="text-muted mt-2 min-h-5 text-sm">
+                                {yearly ? plans.yearly({ yearly }) : null}
+                            </p>
+                            {index > 0 ? <p className={`${LABEL} mt-6`}>{plans.above}</p> : null}
+                            <ul className={`flex flex-col gap-3 text-base ${index > 0 ? "mt-3" : "mt-6"}`}>
+                                {copy.features.map((feature) => (
+                                    <li className="flex gap-3" key={feature}>
+                                        <Icon className="text-tint mt-1 shrink-0" name="check" />
+                                        {feature}
+                                    </li>
+                                ))}
+                            </ul>
+                            {"note" in copy ? <p className="text-muted mt-6 text-sm">{copy.note}</p> : null}
                         </li>
-                        {proOnly.map((feature) => (
-                            <li className="flex gap-3" key={feature}>
-                                <Icon className="text-tint mt-1 shrink-0" name="check" />
-                                {feature}
-                            </li>
-                        ))}
-                    </ul>
-                </div>
-                <div
-                    className="bg-tint text-background relative flex flex-col rounded-3xl p-6 delay-200 md:p-8"
-                    data-reveal
-                >
-                    <div className="min-h-40">
-                        <h3 className="text-lg font-semibold">Pro + Banking</h3>
-                        <p className="mt-4 flex items-baseline gap-2">
-                            <span className="text-5xl font-semibold tracking-tight">
-                                {banking.monthly.whole}
-                                <span className="text-2xl opacity-80">{banking.monthly.fraction}</span>
-                            </span>
-                            <span className="text-base opacity-80">{pricing.month}</span>
-                        </p>
-                        <p className="mt-3 text-sm opacity-80">{pricing.bankingOther({ yearly: banking.yearly })}</p>
-                    </div>
-                    <ul className="mt-8 flex flex-col gap-3 text-base">
-                        {pricing.bankingFeatures.map((feature) => (
-                            <li className="flex gap-3" key={feature}>
-                                <Icon className="mt-1 shrink-0" name="check" />
-                                {feature}
-                            </li>
-                        ))}
-                    </ul>
-                </div>
-            </div>
-            <p className="text-muted mt-6 text-sm">
-                {pricing.note} {plansCopy.footnote}
-            </p>
+                    );
+                })}
+            </ol>
         </section>
     );
 }

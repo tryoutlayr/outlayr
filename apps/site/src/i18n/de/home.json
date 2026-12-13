@@ -122,15 +122,6 @@
     "title": "Outlayr: Ausgaben-Tracker, Budget-App und Abo-Tracker"
   },
   "plansCopy": {
-    "footnote": "Zahlungsbenachrichtigungen, Spracheingaben, Belegscans und Importe von Ratenplänen teilen sich 10 im Monat im Gratis-Plan und setzen ein Konto oder Pro voraus. Pro wird monatlich oder jährlich abgerechnet, zum Preis, den dein App Store in deinem Land zeigt. Banken verknüpfen gehört zu Pro + Banking, für Banken in den USA und Kanada.",
-    "lead": "Der Tracker ist kostenlos, Synchronisierung inklusive. Pro hebt die Grenzen an."
-  },
-  "proOnly": [
-    "KI-Zuordnung beim Import",
-    "Import von Kontoauszügen als PDF",
-    "Notion-Verbindung",
-    "Weitere Profile neben Privat",
-    "Ein zusätzliches Profil mit bis zu 5 Personen teilen",
-    "Händlersuche im Web"
-  ]
+    "footnote": "Zahlungsbenachrichtigungen, Spracheingaben, Belegscans und Importe von Ratenplänen teilen sich 10 im Monat im Gratis-Plan und setzen ein Konto oder Pro voraus. Pro wird monatlich oder jährlich abgerechnet, zum Preis, den dein App Store in deinem Land zeigt. Banken verknüpfen gehört zu Pro + Banking, für Banken in den USA und Kanada."
+  }
 }

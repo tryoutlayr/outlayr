@@ -4,11 +4,61 @@
   "capture": "Las notificaciones de pago, las notas de voz, los recibos y las importaciones de planes de cuotas comparten 10 al mes en el plan gratis, y requieren una cuenta o Pro. Escribir una frase nunca gasta una. Pro no tiene límite mensual.",
   "country": "Son precios de Estados Unidos. Tu tienda de apps te muestra el precio final de tu país antes de comprar.",
   "lead": "Outlayr es la app de gastos que no necesita tu banco: registra con una frase, tu voz, un recibo o Apple Pay, en cualquiera de 165 monedas.",
+  "localCountry": "Estos son los precios para {{country}}, los mismos que en tu tienda de apps.",
   "meta": {
     "description": "Outlayr es gratis y sin anuncios. Outlayr Pro cuesta {{monthly}} al mes o {{yearly}} al año en EE. UU.",
     "title": "Precios de Outlayr, la app de gastos: plan gratis y Pro"
   },
   "more": "Ver todos los precios",
+  "plans": {
+    "above": "Todo lo anterior, más",
+    "label": "Planes",
+    "lead": "Tener una cuenta de usuario es opcional. Sin ella, todo queda en tu teléfono. Cada plan incluye lo del anterior y agrega más funciones.",
+    "month": "al mes",
+    "tiers": {
+      "account": {
+        "features": [
+          "Sincronización entre tus dispositivos",
+          "La app web en app.tryoutlayr.com",
+          "10 capturas al mes: notificaciones de pago, registros por voz, escaneo de recibos e importación de planes de pago en cuotas",
+          "500 MB de respaldo de fotos de recibos",
+          "Un asistente de IA puede leer tu libro contable"
+        ],
+        "name": "Cuenta de usuario gratuita"
+      },
+      "banking": {
+        "features": [
+          "Las cuentas bancarias vinculadas de EE. UU. y Canadá registran sus movimientos automáticamente",
+          "A través de Stripe. Outlayr nunca ve tus datos de acceso al banco"
+        ]
+      },
+      "guest": {
+        "features": [
+          "Registros escritos ilimitados, como «café 3.50»",
+          "Presupuestos, suscripciones, deudas y análisis",
+          "4 cuentas y personas, 2 presupuestos por categoría y 2 monedas para las cuentas",
+          "Sin anuncios"
+        ],
+        "name": "Sin cuenta de usuario",
+        "note": "Las capturas requieren una cuenta de usuario gratuita o Pro."
+      },
+      "pro": {
+        "features": [
+          "Sin límites de capturas, cuentas, presupuestos ni monedas",
+          "2 GB de respaldo de fotos de recibos",
+          "Importación de estados de cuenta en PDF y conciliación mediante IA al importar archivos CSV",
+          "Conexión con Notion y webhooks",
+          "Perfiles adicionales al perfil Personal, compartidos con hasta 5 personas",
+          "Búsqueda de comercios en la web",
+          "Un asistente de IA puede modificar tu libro contable",
+          "5 íconos para la app"
+        ],
+        "note": "Pro funciona en un teléfono sin cuenta de usuario. La sincronización y la app web requieren una."
+      }
+    },
+    "title": "Empieza gratis. Elige Pro cuando quieras más",
+    "yearly": "o {{yearly}} al año"
+  },
   "prices": "Outlayr es gratis y no tiene anuncios en ningún plan. Outlayr Pro cuesta {{monthly}} al mes o {{yearly}} al año.",
   "regions": {
     "country": "País",

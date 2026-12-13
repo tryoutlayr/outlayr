@@ -6,10 +6,14 @@ import { PRICED_REGIONS, proPrices } from "@/lib/pro-prices";
 
 const LABEL = "text-muted font-mono text-xs";
 
-export function RegionalPrices() {
+export function RegionalPrices({ visitor }: { visitor: string | null }) {
     const { regions } = useCopy("pricing");
     const { locale } = useLocale();
     const { lang } = LANGUAGES[locale];
+    const listed: readonly string[] =
+        visitor === null || PRICED_REGIONS.some((region) => region === visitor)
+            ? PRICED_REGIONS
+            : [...PRICED_REGIONS, visitor];
     return (
         <section className={`${CONTAINER} pb-24`} data-reveal>
             <h2 className="text-2xl font-semibold tracking-tight md:text-3xl" id="prices-by-country">
@@ -33,7 +37,7 @@ export function RegionalPrices() {
                             </th>
                         </tr>
                     </thead>
-                    {PRICED_REGIONS.map((region) => {
+                    {listed.map((region) => {
                         const prices = proPrices(region, locale);
                         const country = new Intl.DisplayNames(lang, { type: "region" }).of(region) ?? region;
                         return (

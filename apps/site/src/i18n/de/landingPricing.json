@@ -5,7 +5,7 @@
     "cadence": "Pro-Abrechnung",
     "discount": "Jahresrabatt",
     "eyebrow": "Outlayr Pro",
-    "freeLine": "Kostenlos sind {{captures}} Zahlungsbenachrichtigungen, Spracheingaben oder Belegscans im Monat, {{accounts}} Konten und {{budgets}} Kategorie-Budgets.",
+    "freeLine": "Kostenlos sind {{accounts}} Konten und {{budgets}} Kategorie-Budgets. Ein kostenloses Konto bietet zusätzlich die Synchronisierung, die Web-App und {{captures}} Zahlungsbenachrichtigungen, Spracheingaben oder Belegscans im Monat.",
     "lead": "Kostenlos starten.",
     "localCountry": "Preis für {{country}}. Derselbe wie im App Store und bei Google Play.",
     "localNote": "Preise in Dollar. Hat dein Land einen lokalen Preis, siehst du ihn hier.",

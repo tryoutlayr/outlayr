@@ -1,13 +1,20 @@
+import { LANGUAGES } from "@outlayr/shared/i18n";
+
 import { RegionalPrices } from "@/components/regional-prices";
 import { useCopy, useLocale } from "@/lib/copy";
 import { CONTAINER } from "@/lib/layout";
-import { usPrices } from "@/lib/pro-prices";
+import { proPrices } from "@/lib/pro-prices";
 
 import { Pricing } from "./pricing";
 
-export function PricingPage() {
-    const { bank, cancel, capture, country, lead, prices, title } = useCopy("pricing");
+export function PricingPage({ visitor }: { visitor: string | null }) {
+    const { bank, cancel, capture, country, lead, localCountry, prices, title } = useCopy("pricing");
     const { locale } = useLocale();
+    const { lang } = LANGUAGES[locale];
+    const local = proPrices(visitor, locale);
+    const name = local.country
+        ? (new Intl.DisplayNames(lang, { type: "region" }).of(local.country) ?? local.country)
+        : null;
     return (
         <main className="pt-10 lg:pt-14" id="main">
             <header className={`${CONTAINER} mt-16`}>
@@ -22,7 +29,8 @@ export function PricingPage() {
                 </p>
                 <div className="mt-10 flex max-w-[65ch] flex-col gap-4 text-lg delay-200" data-reveal>
                     <p>
-                        {prices(usPrices(locale))} {country}
+                        {prices({ monthly: local.texts.pro_monthly, yearly: local.yearly })}{" "}
+                        {name ? localCountry({ country: name }) : country}
                     </p>
                     <p>{capture}</p>
                     <p>
@@ -30,8 +38,8 @@ export function PricingPage() {
                     </p>
                 </div>
             </header>
-            <Pricing />
-            <RegionalPrices />
+            <Pricing visitor={visitor} />
+            <RegionalPrices visitor={local.country} />
         </main>
     );
 }

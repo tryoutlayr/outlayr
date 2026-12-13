@@ -43,7 +43,7 @@ export interface CompareRow {
 
 export function compareRows(limits: FreeLimits): readonly CompareRow[] {
     return [
-        { banking: "tick", free: "none", key: "webSync", pro: "tick" },
+        { banking: "tick", free: "tick", key: "webSync", pro: "tick" },
         {
             banking: "unlimited",
             free: { kind: "limit", unit: "mo", value: FREE_AUTO_LOG },

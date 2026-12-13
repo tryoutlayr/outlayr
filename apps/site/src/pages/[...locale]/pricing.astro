@@ -4,13 +4,14 @@ import Base from "@/layouts/base.astro";
 import { useCopy, useLocale } from "@/lib/copy";
 import { usPrices } from "@/lib/pro-prices";
 import { APP_ID, ldJson, pageMeta, webPage } from "@/lib/seo";
-import { localeParams } from "@/lib/static-paths";
 
-export const getStaticPaths = () => localeParams("/pricing").map((params) => ({ params }));
+// Prices follow the visitor's country, like the homepage, so the page renders per request.
+export const prerender = false;
 
 const { locale } = useLocale();
 const { meta } = useCopy("pricing");
 const prices = usPrices(locale);
+const visitor = Astro.request.headers.get("cf-ipcountry");
 const description = meta.description(prices);
 ---
 
@@ -25,5 +26,5 @@ const description = meta.description(prices);
         ldJson(webPage(locale, "/pricing", { mainEntity: { "@id": APP_ID }, name: meta.title })),
     ]}
 >
-    <PricingPage />
+    <PricingPage visitor={visitor} />
 </Base>
