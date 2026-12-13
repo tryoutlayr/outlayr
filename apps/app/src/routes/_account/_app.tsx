@@ -16,7 +16,7 @@ import type { ErrorComponentProps } from "@tanstack/react-router";
 import { ConvexError } from "convex/values";
 import { Table } from "panelui-web/table";
 import { Toast, useToast } from "panelui-web/toast";
-import { Suspense, lazy, useDeferredValue, useState, useSyncExternalStore } from "react";
+import { Suspense, lazy, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
@@ -467,19 +467,13 @@ function LiveDashboard({ bare, books, children }: { bare: boolean; books: Ledger
     const [asOf, setAsOf] = useState(loaded.asOf);
     const [landing, setLanding] = useState<"landed" | Error | null>(null);
     const opening = landing === "landed" ? null : loaded.opening;
-    // Sync pages and writes repaint first; revaluing the ledger follows at low priority, so input never waits on it.
-    // The opening defers with the rows: dropping it before the history arrives would paint balances without it.
-    // ledger.books therefore trails sync, so a write that derives rows from it reads committer.current() instead.
-    const live = { books, opening };
-    const settled = useDeferredValue(live);
+    // Not deferred: writers below derive rows from this ledger, and a snapshot trailing sync drops or reverts them.
     const { dbClient } = Route.useRouteContext();
     const view = accountViews.get(dbClient);
-    const saved = view && currentFigures(view, settled.books, asOf);
-    const ledger = saved
-        ? { ...saved.ledger, books: settled.books, now: asOf }
-        : ledgerAt(settled.books, asOf, settled.opening);
+    const saved = view && currentFigures(view, books, asOf);
+    const ledger = saved ? { ...saved.ledger, books, now: asOf } : ledgerAt(books, asOf, opening);
     const figures = saved ?? (view && accountFigures(view, ledger));
-    const overview = figures?.overview ?? ledgerGlance(settled.books, asOf, settled.opening);
+    const overview = figures?.overview ?? ledgerGlance(books, asOf, opening);
     useTurnover(overview.nextChangeAt, setAsOf);
     const retryLanding = useLiveLedger(loaded.userId, setLanding);
     const [retrying, setRetrying] = useState(false);
