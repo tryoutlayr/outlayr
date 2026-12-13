@@ -17,6 +17,7 @@ import { FREE_FILLED_PER_MONTH } from "@/domain/pro-limits";
 import { useOnMount } from "@/lib/lifecycle";
 import { PRO_STATUS_STATES, ProStatusFixture } from "@/screens/dev/pro-status-fixture";
 import { heldCapturesFixture, TERMS_NOTICE_FIXTURE, UPDATE_FIXTURE } from "@/screens/dev/sheets-fixtures";
+import { VoiceAccountFixture } from "@/screens/dev/voice-account-fixture";
 import { LogSuggestPrompt } from "@/screens/log/components/log-suggest-prompt";
 
 const SHEETS = [
@@ -33,6 +34,7 @@ const SHEETS = [
     "autolog-nudge",
     "autolog-paused",
     "free-sync",
+    "voice-account",
 ] as const;
 const isSheet = Schema.is(Schema.Literals(SHEETS));
 const isProStatusState = Schema.is(Schema.Literals(PRO_STATUS_STATES));
@@ -81,6 +83,7 @@ export function DevSheets() {
             {sheet === "autolog-nudge" ? <FreeAutologFixture state="nudge" /> : null}
             {sheet === "autolog-paused" ? <FreeAutologFixture state="paused" /> : null}
             {sheet === "free-sync" ? <FreeSyncSheetView onSeen={close} onTurnOn={close} open /> : null}
+            {sheet === "voice-account" ? <VoiceAccountFixture onDone={close} spoken={state ?? "Zelle"} /> : null}
         </View>
     );
 }

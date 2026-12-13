@@ -10,6 +10,13 @@ const transaction = {
             fr: "Créer un compte",
             pt: "Criar conta",
         }),
+        "transaction.account.createNamed": t({
+            en: "Create “{name}”",
+            de: "„{name}“ anlegen",
+            es: "Crear «{name}»",
+            fr: "Créer « {name} »",
+            pt: "Criar “{name}”",
+        }),
         "transaction.account.empty": t({
             en: "No accounts yet. Create one to keep this entry's balance somewhere.",
             de: "Noch keine Konten. Leg eines an, um den Kontostand dieses Eintrags irgendwo zu führen.",
@@ -24,6 +31,14 @@ const transaction = {
             es: "Ninguna",
             fr: "Aucun",
             pt: "Nenhuma",
+        }),
+        "transaction.account.suggested": t({
+            en: "Did you mean?",
+            de: "Meintest du das?",
+            es: "¿Quisiste decir?",
+            fr: "Vouliez-vous dire ?",
+            pt: "Você quis dizer?",
+            "pt-PT": "Quis dizer?",
         }),
         "transaction.account.title": t({
             en: "Account",

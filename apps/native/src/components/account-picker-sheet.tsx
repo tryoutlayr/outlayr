@@ -1,4 +1,6 @@
 import { BottomSheetModal, BottomSheetScrollView } from "@expo/ui/community/bottom-sheet";
+import PlusSignIcon from "@hugeicons-pro/core-stroke-rounded/PlusSignIcon";
+import { HugeiconsIcon } from "@hugeicons/react-native";
 import { useRef } from "react";
 import type { Ref } from "react";
 import { Platform, Pressable, StyleSheet, View } from "react-native";
@@ -29,6 +31,8 @@ interface AccountPickerSheetProps {
     /** Narrows the list; every bank account when omitted. */
     accounts?: readonly Account[];
     allowNone?: boolean;
+    /** A name with no account behind it: offers creating one above the list. */
+    createName?: string | null;
     db: Database;
     noneLabel?: string;
     onCreate: () => void;
@@ -37,6 +41,8 @@ interface AccountPickerSheetProps {
     onSelect: (account: Account | null) => void;
     ref?: Ref<BottomSheetModal>;
     selectedId: string | null;
+    /** Best guesses for a name that matched no account, in order; the first is highlighted. */
+    suggestedIds?: readonly string[];
 }
 
 export function AccountPickerSheet({
@@ -45,6 +51,8 @@ export function AccountPickerSheet({
     selectedId,
     onSelect,
     onCreate,
+    createName,
+    suggestedIds,
     ref,
     allowNone = true,
     noneLabel,
@@ -55,6 +63,8 @@ export function AccountPickerSheet({
     const sheetSurface = useSheetSurface(colors.surfaceSecondary);
     const bankAccounts = useBankAccounts(db);
     const accounts = pickerOrder(only ?? bankAccounts, useMeta(db, "accountsByHand"));
+    const suggested = (suggestedIds ?? []).flatMap((id) => accounts.find((account) => account.id === id) ?? []);
+    const rest = accounts.filter((account) => !(suggestedIds ?? []).includes(account.id));
     const sheetRef = useRef<BottomSheetModal>(null);
     const sheetBottom = useSheetBottomPadding(40);
 
@@ -92,7 +102,7 @@ export function AccountPickerSheet({
                     </Pressable>
                 </View>
 
-                {accounts.length === 0 ? (
+                {accounts.length === 0 && createName == null ? (
                     <View className={cn("flex-1 items-center gap-4 px-8 pb-16", EMPTY_ALIGN)}>
                         <Text className="text-callout text-muted text-center">{t("transaction.account.empty")}</Text>
                         <Pressable
@@ -113,6 +123,10 @@ export function AccountPickerSheet({
                         style={{ flex: 1 }}
                     >
                         <View className="bg-surface overflow-hidden rounded-xl">
+                            {createName == null ? null : <CreateRow name={createName} onPress={onCreate} />}
+                            {createName != null && (allowNone || suggested.length > 0 || rest.length > 0) ? (
+                                <Hairline />
+                            ) : null}
                             {allowNone ? (
                                 <AccountRow
                                     account={null}
@@ -121,17 +135,32 @@ export function AccountPickerSheet({
                                     selected={selectedId === null}
                                 />
                             ) : null}
-                            {accounts.map((account, index) => (
+                            {allowNone && (suggested.length > 0 || rest.length > 0) ? <Hairline /> : null}
+                            {suggested.length === 0 ? null : (
+                                <>
+                                    <View className="px-3.5 pt-3 pb-1">
+                                        <Text className="font-sans-medium text-caption text-muted">
+                                            {t("transaction.account.suggested")}
+                                        </Text>
+                                    </View>
+                                    {suggested.map((account, index) => (
+                                        <View key={account.id}>
+                                            {index === 0 ? null : <Hairline />}
+                                            <AccountRow
+                                                account={account}
+                                                highlighted={index === 0}
+                                                noneLabel=""
+                                                onPick={pick}
+                                                selected={account.id === selectedId}
+                                            />
+                                        </View>
+                                    ))}
+                                </>
+                            )}
+                            {suggested.length > 0 && rest.length > 0 ? <Hairline /> : null}
+                            {rest.map((account, index) => (
                                 <View key={account.id}>
-                                    {allowNone || index > 0 ? (
-                                        <View
-                                            className="ml-[58px]"
-                                            style={{
-                                                backgroundColor: withAlpha(colors.foreground, 0.07),
-                                                height: StyleSheet.hairlineWidth,
-                                            }}
-                                        />
-                                    ) : null}
+                                    {index === 0 ? null : <Hairline />}
                                     <AccountRow
                                         account={account}
                                         noneLabel=""
@@ -148,13 +177,47 @@ export function AccountPickerSheet({
     );
 }
 
+function Hairline() {
+    const colors = useColors();
+    return (
+        <View
+            className="ml-[58px]"
+            style={{ backgroundColor: withAlpha(colors.foreground, 0.07), height: StyleSheet.hairlineWidth }}
+        />
+    );
+}
+
+function plusGlyph({ color, size }: { color: string; size: number }) {
+    return <HugeiconsIcon color={color} icon={PlusSignIcon} size={size} strokeWidth={2.4} />;
+}
+
+function CreateRow({ name, onPress }: { name: string; onPress: () => void }) {
+    const t = useTranslation();
+    const colors = useColors();
+
+    return (
+        <Pressable
+            accessibilityRole="button"
+            className="flex-row items-center gap-3 py-[11px] pr-3.5 pl-3.5 active:opacity-60"
+            onPress={onPress}
+        >
+            <CategoryIconTile color={colors.tint} glyph={plusGlyph} icon={null} size={28} />
+            <Text className="font-sans-medium text-callout text-tint flex-1" numberOfLines={1}>
+                {t("transaction.account.createNamed", { name })}
+            </Text>
+        </Pressable>
+    );
+}
+
 function AccountRow({
     account,
+    highlighted = false,
     noneLabel,
     selected,
     onPick,
 }: {
     account: Account | null;
+    highlighted?: boolean;
     noneLabel: string;
     selected: boolean;
     onPick: (account: Account | null) => void;
@@ -166,7 +229,10 @@ function AccountRow({
         <Pressable
             accessibilityRole="button"
             accessibilityState={{ selected }}
-            className="flex-row items-center gap-3 py-[11px] pr-3.5 pl-3.5 active:opacity-60"
+            className={cn(
+                "flex-row items-center gap-3 py-[11px] pr-3.5 pl-3.5 active:opacity-60",
+                highlighted && "bg-surface-secondary"
+            )}
             onPress={() => onPick(account)}
         >
             <CategoryIconTile

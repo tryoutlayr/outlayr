@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
     stillCurrent,
+    suggestAccounts,
     transferStillCurrent,
     judgeSilence,
     localIsoDate,
@@ -52,6 +53,8 @@ const ACCOUNTS = [
     { currency: "USD", id: "acc-check", name: "Checking" },
     { currency: "EUR", id: "acc-eur", name: "Savings" },
 ];
+
+const DOUBLED_ACCOUNTS = [...ACCOUNTS, { currency: "USD", id: "acc-amex-2", name: "AMEX" }];
 
 const resolve = (draft: Parameters<typeof resolveVoiceDraft>[0]["draft"]) =>
     resolveVoiceDraft({ accounts: ACCOUNTS, categories: CATEGORIES, currency: "USD", draft, now: NOW });
@@ -197,6 +200,39 @@ describe("resolveVoiceDraft", () => {
                 now: NOW,
             })
         ).toMatchObject({ toAccount: null, toUnresolved: true });
+    });
+});
+
+describe("a spoken account nobody has", () => {
+    it("keeps the name for the review only when one was said and no single account matched", () => {
+        const placed = resolve(DRAFT);
+        const noneSaid = resolve({ ...DRAFT, accountName: null });
+        const unknown = resolve({ ...DRAFT, accountName: "  Zelle " });
+        const doubled = resolveVoiceDraft({
+            accounts: DOUBLED_ACCOUNTS,
+            categories: CATEGORIES,
+            currency: "USD",
+            draft: DRAFT,
+            now: NOW,
+        });
+        expect(placed).toMatchObject({ spokenAccount: null });
+        expect(noneSaid).toMatchObject({ spokenAccount: null });
+        expect(unknown).toMatchObject({ accountId: null, spokenAccount: "Zelle" });
+        expect(doubled).toMatchObject({ accountId: null, spokenAccount: "amex" });
+    });
+
+    it("suggests the account a misheard letter points at", () => {
+        const suggested = suggestAccounts(ACCOUNTS, "Checkin");
+        expect(suggested.map((account) => account.id)).toStrictEqual(["acc-check"]);
+    });
+
+    it("suggests both accounts behind a name the loose key could not place", () => {
+        const suggested = suggestAccounts(DOUBLED_ACCOUNTS, "amex");
+        expect(suggested.map((account) => account.id)).toStrictEqual(["acc-amex", "acc-amex-2"]);
+    });
+
+    it("suggests nothing for a name unlike every account", () => {
+        expect(suggestAccounts(ACCOUNTS, "Zelle")).toStrictEqual([]);
     });
 });
 

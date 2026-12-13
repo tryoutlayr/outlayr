@@ -6,6 +6,7 @@ import type { ThreadTurn, VoiceDraft, VoiceQuote, VoiceRecurrence } from "@/lib/
 
 import { pendingCategoryFor } from "./category-presets";
 import type { PendingCategory } from "./category-presets";
+import { boundedLevenshtein } from "./edit-distance";
 import { minorUnitsFor } from "./money";
 
 export interface ResolvedRecurrence {
@@ -28,6 +29,8 @@ export interface ResolvedVoiceEntry {
     merchant: string;
     pendingCategory: PendingCategory | null;
     recurrence: ResolvedRecurrence | null;
+    /** The name that was said and matched no single account, kept so the review can offer to create it. */
+    spokenAccount: string | null;
 }
 
 // A cross-currency move needs a rate nobody speaks, so a `currency` unlike an account's goes to the transfer editor.
@@ -137,6 +140,43 @@ export function uniqueMatch<T>(
     return matches.length === 1 ? (matches[0] ?? null) : null;
 }
 
+const SUGGESTION_LIMIT = 3;
+const SHORT_KEY = 5;
+// Below this a containment match is noise: every key would "contain" a two-letter name.
+const SHORTEST_CONTAINS = 3;
+
+/** How plausible a candidate is for the spoken name, lower first; null when it is not a candidate at all. */
+function suggestionScore(key: string, wanted: string): number | null {
+    if (key === wanted) {
+        return 0;
+    }
+    if (Math.min(key.length, wanted.length) >= SHORTEST_CONTAINS && (key.includes(wanted) || wanted.includes(key))) {
+        return 1;
+    }
+    const allowed = Math.min(key.length, wanted.length) < SHORT_KEY ? 1 : 2;
+    const distance = boundedLevenshtein(key, wanted, allowed);
+    return distance <= allowed ? 1 + distance : null;
+}
+
+/**
+ * Close accounts for a name no account matched: the duplicates that stopped the match, then near spellings.
+ * A transcription mishears a letter or two, so the budget grows with the key.
+ */
+export function suggestAccounts(accounts: readonly AccountCandidate[], spoken: string | null): AccountCandidate[] {
+    const wanted = spoken === null ? "" : nameKey(spoken);
+    if (wanted.length === 0) {
+        return [];
+    }
+    return accounts
+        .flatMap((account) => {
+            const score = suggestionScore(nameKey(account.name), wanted);
+            return score === null ? [] : [{ account, score }];
+        })
+        .sort((a, b) => a.score - b.score)
+        .slice(0, SUGGESTION_LIMIT)
+        .map(({ account }) => account);
+}
+
 export function resolveVoiceDraft({
     accounts,
     accountsOmitted = false,
@@ -188,6 +228,7 @@ export function resolveVoiceDraft({
 
     const spent = draft.currency ?? currency;
     const account = findAccount(draft.accountName);
+    const spoken = draft.accountName?.trim() ?? "";
     return {
         accountId: account?.id ?? null,
         accountUnresolved: draft.accountName === null ? accountsOmitted : account === null,
@@ -203,6 +244,7 @@ export function resolveVoiceDraft({
         merchant: draft.merchant,
         pendingCategory,
         recurrence: resolveRecurrence(draft.recurrence),
+        spokenAccount: account === null && spoken.length > 0 ? spoken : null,
     };
 }
 

@@ -224,6 +224,16 @@ export const features = {
         says: ["add by voice", "dictate an expense", "voice entry"],
         steps: [{ see: "Done speaking" }],
     },
+    "voice-account": {
+        link: "/dev/sheets?sheet=voice-account&state=Zelle",
+        proves: "A spoken account the app lacks offers creating it, and Create opens a prefilled new account sheet.",
+        says: ["create a spoken account", "voice unknown account", "dictate with a new account"],
+        steps: [
+            { see: "Create “Zelle”" },
+            { press: 'label="Create “Zelle”" role="button"' },
+            { see: "Create and save" },
+        ],
+    },
     "voice-consent": {
         link: "/dev/sheets?sheet=voice-consent",
         proves: "Dictation asks first over a still backdrop, and Not now leaves without recording.",

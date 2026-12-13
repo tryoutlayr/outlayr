@@ -20,6 +20,7 @@ const spoken: ResolvedVoiceEntry = {
     merchant: "Netflix",
     pendingCategory: null,
     recurrence: null,
+    spokenAccount: null,
 };
 
 test("schedules a spoken subscription with no end date under the category it was resolved to, and nothing for a one-off", () => {

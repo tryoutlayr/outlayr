@@ -3,6 +3,49 @@ import type { Dictionary } from "intlayer";
 
 const voice = {
     content: {
+        "voice.account.balance": t({
+            en: "Starting balance",
+            de: "Startsaldo",
+            es: "Saldo inicial",
+            fr: "Solde initial",
+            pt: "Saldo inicial",
+        }),
+        "voice.account.create": t({
+            en: "Create",
+            de: "Anlegen",
+            es: "Crear",
+            fr: "Créer",
+            pt: "Criar",
+        }),
+        "voice.account.createAndSave": t({
+            en: "Create and save",
+            de: "Anlegen und speichern",
+            es: "Crear y guardar",
+            fr: "Créer et enregistrer",
+            pt: "Criar e salvar",
+            "pt-PT": "Criar e guardar",
+        }),
+        "voice.account.kind": t({
+            en: "Type",
+            de: "Typ",
+            es: "Tipo",
+            fr: "Type",
+            pt: "Tipo",
+        }),
+        "voice.account.liability": t({
+            en: "Debt",
+            de: "Schulden",
+            es: "Deuda",
+            fr: "Dette",
+            pt: "Dívida",
+        }),
+        "voice.action.chooseAccount": t({
+            en: "Choose account",
+            de: "Konto wählen",
+            es: "Elegir cuenta",
+            fr: "Choisir un compte",
+            pt: "Escolher conta",
+        }),
         "voice.action.edit": t({
             en: "Edit",
             de: "Bearbeiten",

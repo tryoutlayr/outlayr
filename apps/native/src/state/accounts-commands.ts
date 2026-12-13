@@ -51,6 +51,17 @@ export const saveAccountCommand = accountsCommand(
     })
 );
 
+interface AccountCreate {
+    balance: number;
+    db: Database;
+    draft: Omit<AccountInput, "initialBalance">;
+}
+
+/** Returns the new id: the voice review files its entry against the account in the same tap. */
+export const createAccountCommand = accountsCommand("create", ({ balance, db, draft }: AccountCreate) =>
+    accountsRepo.create(db, { ...draft, initialBalance: balance })
+);
+
 interface TransferSave {
     db: Database;
     id: string | null;

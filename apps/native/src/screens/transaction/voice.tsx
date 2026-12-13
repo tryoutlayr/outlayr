@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react/Hooks";
+import type { BottomSheetModal } from "@expo/ui/community/bottom-sheet";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -7,7 +8,7 @@ import * as Atom from "effect/reactivity/Atom";
 import { useNavigation, useRouter } from "expo-router";
 import { Button } from "panelui-native/components/button";
 import { Shimmer } from "panelui-native/components/shimmer";
-import { use, useState } from "react";
+import { use, useRef, useState } from "react";
 import type React from "react";
 import { Pressable, Text, View } from "react-native";
 import Animated, {
@@ -25,15 +26,17 @@ import Animated, {
 import type { SharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { AccountPickerSheet } from "@/components/account-picker-sheet";
 import { AiConsentGate } from "@/components/ai-consent";
 import { AmountsHiddenContext } from "@/components/amount-text";
 import { LimitToast } from "@/components/limit-toast";
 import { ModalClose } from "@/components/modal-close";
+import { NewAccountSheet } from "@/components/voice/new-account-sheet";
 import { ORI_GOT_IT_MS, OriVoice } from "@/components/voice/ori-voice";
 import type { OriState } from "@/components/voice/ori-voice";
 import { VoiceSentenceView } from "@/components/voice/voice-sentence";
 import { useDatabase } from "@/contexts/local-data-context";
-import { getLastUsedAccount } from "@/data/accounts-core";
+import { getAccountById, getLastUsedAccount } from "@/data/accounts-core";
 import { useGlobalCurrency } from "@/data/app-meta";
 import { Meta } from "@/data/app-meta-core";
 import { getCategoryById } from "@/data/categories-core";
@@ -50,6 +53,7 @@ import {
     savableEntry,
     savableTransfer,
     stillCurrent,
+    suggestAccounts,
     transferStillCurrent,
 } from "@/domain/voice-entry";
 import type { ResolvedVoiceDraft, ResolvedVoiceEntry, ResolvedVoiceTransfer, VoiceTurn } from "@/domain/voice-entry";
@@ -80,6 +84,7 @@ import { useColors } from "@/theme/use-colors";
 import { voiceEntryDraft } from "./entry-drafts";
 import { usePromptLedger } from "./use-prompt-ledger";
 import { useResolvedPhase } from "./use-resolved-phase";
+import { useVoiceAccount } from "./use-voice-account";
 
 const ORI_SIZE = 150;
 const ORI_SIZE_SETTLED = 84;
@@ -429,11 +434,6 @@ function VoiceGateScreen({ gate }: { gate: Exclude<AuthGate, "signed-in"> }) {
     );
 }
 
-interface BarAction {
-    label: string;
-    onPress: () => void;
-}
-
 /** Nothing while a clip is on its way or a save is in flight. */
 function oriActionOf(
     phase: VoicePhase,
@@ -457,6 +457,27 @@ function oriActionOf(
         return { label: t("voice.action.retry"), onPress: actions.listenAgain };
     }
     return { label: t("voice.mic.finish"), onPress: actions.finish };
+}
+
+function statusOf(phase: VoicePhase, t: TranslateFn): string | null {
+    switch (phase.kind) {
+        case "starting": {
+            return t("voice.state.starting");
+        }
+        case "listening": {
+            return t("voice.state.listening");
+        }
+        case "sending":
+        case "thinking": {
+            return t("voice.state.thinking");
+        }
+        case "failed": {
+            return t(FAILURE_KEY[phase.reason]);
+        }
+        default: {
+            return null;
+        }
+    }
 }
 
 function failedActions(
@@ -609,6 +630,71 @@ function editorOf(
     return () => (resolved.kind === "entry" ? openForm(resolved) : openTransferForm(resolved));
 }
 
+interface BarActionArgs {
+    entitled: boolean;
+    filing: Filing | null;
+    onChooseAccount: () => void;
+    onOpenForm: (draft: ResolvedVoiceDraft) => void;
+    onRetry: () => void;
+    onSave: (draft: ResolvedVoiceEntry, filing: Filing) => void;
+    onSaveTransfer: (draft: ResolvedVoiceTransfer, legs: { from: { id: string }; to: { id: string } }) => void;
+    onSeePro: () => void;
+    onSettings: () => void;
+    phase: VoicePhase;
+    resolved: ResolvedVoiceDraft | null;
+    t: TranslateFn;
+    transferLegs: { from: { id: string }; to: { id: string } } | null;
+}
+
+function barActionsOf({
+    entitled,
+    filing,
+    onChooseAccount,
+    onOpenForm,
+    onRetry,
+    onSave,
+    onSaveTransfer,
+    onSeePro,
+    onSettings,
+    phase,
+    resolved,
+    t,
+    transferLegs,
+}: BarActionArgs) {
+    if (phase.kind === "failed") {
+        return failedActions(
+            phase.reason,
+            t,
+            { listenAgain: onRetry, openSettings: onSettings, seePro: onSeePro },
+            entitled
+        );
+    }
+    if (resolved?.kind === "entry") {
+        const edit = { label: t("voice.action.edit"), onPress: () => onOpenForm(resolved) };
+        if (resolved.spokenAccount !== null) {
+            return { primary: { label: t("voice.action.chooseAccount"), onPress: onChooseAccount }, secondary: edit };
+        }
+        const primary =
+            filing === null
+                ? { label: t("voice.action.finish"), onPress: () => onOpenForm(resolved) }
+                : { label: t("voice.action.save"), onPress: () => onSave(resolved, filing) };
+        return { primary, secondary: edit };
+    }
+    if (resolved?.kind === "transfer" && transferLegs !== null) {
+        return {
+            primary: { label: t("voice.action.save"), onPress: () => onSaveTransfer(resolved, transferLegs) },
+            secondary: { label: t("voice.action.edit"), onPress: () => onOpenForm(resolved) },
+        };
+    }
+    if (resolved?.kind === "transfer") {
+        return {
+            primary: { label: t("voice.action.finish"), onPress: () => onOpenForm(resolved) },
+            secondary: { label: t("voice.action.edit"), onPress: () => onOpenForm(resolved) },
+        };
+    }
+    return { primary: null, secondary: null };
+}
+
 function VoiceThreadScreen() {
     const router = useRouter();
     const db = useDatabase();
@@ -619,6 +705,8 @@ function VoiceThreadScreen() {
     const currency = useGlobalCurrency(db);
     const { accounts, bounded, context, live } = usePromptLedger(db, currency);
     const [saving, setSaving] = useState(false);
+    const accountPickerRef = useRef<BottomSheetModal>(null);
+    const newAccountRef = useRef<BottomSheetModal>(null);
     const navigation = useNavigation();
 
     const request = {
@@ -639,15 +727,9 @@ function VoiceThreadScreen() {
     const refusal = phase.kind === "failed" && isLimitRefusal(phase.reason) ? phase.reason : null;
     const limit = useLimitNotice("voiceEntry", refusal);
 
-    const resolved = useResolvedPhase(phase, (next) =>
+    const proposal = useResolvedPhase(phase, (next) =>
         next.kind === "review" ? resolveVoiceDraft({ ...next.context, draft: next.draft, now: new Date() }) : null
     );
-    const entry = resolved?.kind === "entry" ? resolved : null;
-    const transfer = resolved?.kind === "transfer" ? resolved : null;
-    const saying = SAYING.has(phase.kind);
-    const { heardWords, sentence } = useVoiceSentence({ context, currency, heard, partial, phase, resolved, turns });
-    useHandoffHaptics(phase.kind);
-    const savableFiling = entry && stillCurrent(entry, live) ? savableEntry(entry) : null;
 
     const close = () => {
         cancel();
@@ -656,7 +738,11 @@ function VoiceThreadScreen() {
 
     const openForm = (draft: ResolvedVoiceEntry) => {
         // An account sync removed is a question for the form, not a seed to swap for the last used.
-        const accountLive = draft.accountId === null || live.accountIds.has(draft.accountId);
+        // The live set trails a write by a query, so an account the review just created is checked in the database.
+        const accountLive =
+            draft.accountId === null ||
+            live.accountIds.has(draft.accountId) ||
+            getAccountById(db, draft.accountId) !== null;
         router.replace(
             entryHref({
                 accountId: accountLive ? (draft.accountId ?? undefined) : undefined,
@@ -740,60 +826,52 @@ function VoiceThreadScreen() {
         );
     };
 
+    const voiceAccount = useVoiceAccount({
+        accountPickerRef,
+        currency,
+        db,
+        live,
+        newAccountRef,
+        onPaywall: (trigger) => router.push(paywallHref(trigger)),
+        onSave: save,
+        phase,
+        proposal,
+    });
+    const { resolved } = voiceAccount;
+    const entry = resolved?.kind === "entry" ? resolved : null;
+    const transfer = resolved?.kind === "transfer" ? resolved : null;
+    const spoken = entry?.spokenAccount ?? null;
+    const saying = SAYING.has(phase.kind);
+    const { heardWords, sentence } = useVoiceSentence({ context, currency, heard, partial, phase, resolved, turns });
+    useHandoffHaptics(phase.kind);
+    const savableFiling = entry && stillCurrent(entry, live) ? savableEntry(entry) : null;
+
     const seePro = () => {
         router.push(paywallHref("captures"));
     };
 
     const entitled = useProEntitled();
 
-    const status = (() => {
-        switch (phase.kind) {
-            case "starting": {
-                return t("voice.state.starting");
-            }
-            case "listening": {
-                return t("voice.state.listening");
-            }
-            case "sending":
-            case "thinking": {
-                return t("voice.state.thinking");
-            }
-            case "failed": {
-                return t(FAILURE_KEY[phase.reason]);
-            }
-            default: {
-                return null;
-            }
-        }
-    })();
+    const status = statusOf(phase, t);
 
     const settled = resolved !== null || phase.kind === "failed";
     const transferLegs = transfer && transferStillCurrent(transfer, live) ? savableTransfer(transfer) : null;
 
-    let primary: BarAction | null = null;
-    let secondary: BarAction | null = null;
-    if (entry) {
-        secondary = { label: t("voice.action.edit"), onPress: () => openForm(entry) };
-        primary =
-            savableFiling === null
-                ? { label: t("voice.action.finish"), onPress: () => openForm(entry) }
-                : { label: t("voice.action.save"), onPress: () => save(entry, savableFiling) };
-    } else if (transfer) {
-        secondary = { label: t("voice.action.edit"), onPress: () => openTransferForm(transfer) };
-        primary = transferLegs
-            ? {
-                  label: t("voice.action.save"),
-                  onPress: () => saveTransfer(transfer, transferLegs.from, transferLegs.to),
-              }
-            : { label: t("voice.action.finish"), onPress: () => openTransferForm(transfer) };
-    } else if (phase.kind === "failed") {
-        ({ primary, secondary } = failedActions(
-            phase.reason,
-            t,
-            { listenAgain, openSettings: () => runFlow(openAppSettings), seePro },
-            entitled
-        ));
-    }
+    const { primary, secondary } = barActionsOf({
+        entitled,
+        filing: savableFiling,
+        onChooseAccount: voiceAccount.openPicker,
+        onOpenForm: (draft) => (draft.kind === "entry" ? openForm(draft) : openTransferForm(draft)),
+        onRetry: listenAgain,
+        onSave: save,
+        onSaveTransfer: (draft, legs) => saveTransfer(draft, legs.from, legs.to),
+        onSeePro: seePro,
+        onSettings: () => runFlow(openAppSettings),
+        phase,
+        resolved,
+        t,
+        transferLegs,
+    });
 
     const buttons = settled ? (
         <Animated.View className="gap-1" entering={FadeIn.duration(220)}>
@@ -863,13 +941,15 @@ function VoiceThreadScreen() {
         >
             {sentence ? (
                 <VoiceSentenceView
-                    accountName={(id) => accounts.find((account) => account.id === id)?.name ?? null}
+                    accountName={(id) => accounts.find((candidate) => candidate.id === id)?.name ?? null}
                     categoryName={(id) =>
                         getCategoryById(db, id)?.name ?? (entry?.pendingCategory?.name === id ? id : null)
                     }
                     currency={currency}
+                    onAccountPress={voiceAccount.openPicker}
                     onEdit={onEdit}
                     sentence={sentence}
+                    spokenAccount={spoken}
                 />
             ) : null}
             {status && refusal === null && (sentence === null || waiting) ? (
@@ -880,6 +960,24 @@ function VoiceThreadScreen() {
                     <Text className="text-grammar text-caption font-sans">{hint}</Text>
                 </Animated.View>
             ) : null}
+            <AccountPickerSheet
+                allowNone={false}
+                createName={spoken}
+                db={db}
+                onCreate={voiceAccount.startNewAccount}
+                onDismiss={voiceAccount.afterPickerDismiss}
+                onSelect={voiceAccount.pick}
+                ref={accountPickerRef}
+                selectedId={entry?.accountId ?? null}
+                suggestedIds={suggestAccounts(accounts, spoken).map((candidate) => candidate.id)}
+            />
+            <NewAccountSheet
+                currency={voiceAccount.sheetCurrency}
+                entryName={spoken ?? ""}
+                onCreate={voiceAccount.submitNewAccount}
+                ref={newAccountRef}
+                saveEntry={voiceAccount.savesAfterCreate}
+            />
         </VoiceShell>
     );
 }

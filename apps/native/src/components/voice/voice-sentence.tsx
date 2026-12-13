@@ -84,12 +84,24 @@ interface VoiceSentenceViewProps {
     currency: string;
     /** Set once a draft is resolved: tapping a part opens the editor, as the Edit button does. */
     onEdit?: () => void;
+    /** Replaces the account slot's tap while a spoken name has no account behind it. */
+    onAccountPress?: () => void;
     sentence: VoiceSentence;
+    /** The name that was said and matched nothing: it fills the slot, still open. */
+    spokenAccount?: string | null;
 }
 
 const name = (lookup: (id: string) => string | null, blank: string) => (id: string) => lookup(id) ?? blank;
 
-export function VoiceSentenceView({ accountName, categoryName, currency, onEdit, sentence }: VoiceSentenceViewProps) {
+export function VoiceSentenceView({
+    accountName,
+    categoryName,
+    currency,
+    onEdit,
+    onAccountPress,
+    sentence,
+    spokenAccount = null,
+}: VoiceSentenceViewProps) {
     const t = useTranslation();
     const { language } = useLanguage();
     const now = new Date(useNow());
@@ -103,9 +115,9 @@ export function VoiceSentenceView({ accountName, categoryName, currency, onEdit,
         account: (
             <Part
                 accessibilityLabel={t("voice.turn.field.account")}
-                blank={t("transaction.sentence.blank.account")}
+                blank={spokenAccount ?? t("transaction.sentence.blank.account")}
                 fill={sentence.account}
-                onPress={onEdit}
+                onPress={spokenAccount === null ? onEdit : onAccountPress}
                 show={name(accountName, t("transaction.sentence.blank.account"))}
             />
         ),
