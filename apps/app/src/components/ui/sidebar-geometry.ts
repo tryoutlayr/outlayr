@@ -1,39 +1,5 @@
 // Adapted from PanelUI NavRail (MIT), web-v0.18.0
 
-/** A box in viewport coordinates, as `getBoundingClientRect` reports one. */
-export interface RailRect {
-    top: number;
-    left: number;
-    width: number;
-    height: number;
-}
-
-/** Where the indicator is drawn, in the scrolling content of the rail. */
-export interface IndicatorBox {
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-}
-
-export interface RailScroll {
-    x: number;
-    y: number;
-}
-
-/**
- * Places the indicator over a row. The boxes are in viewport coordinates, so the rail's own scroll is added
- * back: the indicator is an absolutely positioned child of the scroller and travels with the rows.
- */
-export function indicatorBox(rail: RailRect, item: RailRect, scroll: RailScroll): IndicatorBox {
-    return {
-        height: Math.max(item.height, 0),
-        width: Math.max(item.width, 0),
-        x: item.left - rail.left + scroll.x,
-        y: item.top - rail.top + scroll.y,
-    };
-}
-
 /** The rail's width: the one it is folded to, or the one it opens to. */
 export function railWidth(collapsed: boolean, expanded: string, closed: string): string {
     return collapsed ? closed : expanded;

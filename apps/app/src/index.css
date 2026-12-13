@@ -3,6 +3,7 @@
 @import "@fontsource-variable/geist-mono";
 @import "@fontsource-variable/nunito";
 @import "@outlayr/shared/tokens.css";
+@import "./web-tokens.css";
 @source "../../../packages/shared/src";
 @source "../node_modules/panelui-web/dist/components/alert/index.js";
 @source "../node_modules/panelui-web/dist/components/alert-dialog/index.js";
@@ -116,7 +117,7 @@
     --color-accent-foreground: var(--color-app-ink);
     --color-muted-foreground: var(--color-app-muted);
     --color-destructive: var(--color-app-spend);
-    --color-input: var(--color-app-rule);
+    --color-input: var(--color-app-edge);
     --color-ring: var(--color-app-tint);
     --color-success: var(--color-app-income);
     --color-info: var(--color-app-info);
@@ -144,7 +145,7 @@
     --muted: var(--color-app-fill);
     --muted-foreground: var(--color-app-muted);
     --card: var(--color-app-group);
-    --input: var(--color-app-rule);
+    --input: var(--color-app-edge);
     --popover: var(--color-app-group);
     --popover-foreground: var(--color-app-ink);
     --primary: var(--color-app-tint);
@@ -153,11 +154,15 @@
     --success: var(--color-success);
     --info: var(--color-info);
     --warning: var(--color-app-warning-fill);
-    --chart-1: var(--color-app-ink);
-    --chart-2: color-mix(in oklab, var(--color-app-ink) 30%, var(--color-app-bg));
+    --chart-1: var(--color-app-trace);
+    --chart-2: var(--color-app-ghost);
+    --chart-3: var(--color-app-income);
+    --chart-4: var(--color-app-worth);
+    --chart-5: var(--color-app-kept);
+    letter-spacing: -0.015em;
     color: var(--color-app-ink);
-    font-size: 14px;
-    line-height: 20px;
+    font-size: var(--text-app-body);
+    line-height: var(--text-app-body--line-height);
     font-family: var(--font-sans);
     /* Translucent ink, not the fill: a tray is painted with the fill and would hide its bones. */
     --skullet-base: color-mix(in oklab, var(--color-app-ink) 7%, transparent);
@@ -170,18 +175,22 @@
 
 html:has(.app-shell) {
     overscroll-behavior: none;
-    background-color: var(--color-app-bg);
+    background-color: var(--color-app-rail);
 }
 
 /* iOS Safari tints the area under its floating toolbar from an opaque fixed strip on the bottom edge; a translucent scrim does not count. */
-html:has([role="dialog"][data-swipe-direction]) body::after {
+html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
     content: "";
     position: fixed;
     inset: auto 0 0;
     z-index: 40;
     height: 8px;
     pointer-events: none;
-    background: color-mix(in srgb, var(--color-app-bg), #000 calc(var(--opacity-app-sheet-dim) * 100%));
+    background: color-mix(
+        in srgb,
+        var(--color-app-bg),
+        var(--color-app-scrim) calc(var(--opacity-app-sheet-dim) * 100%)
+    );
 }
 
 /* A dialog stays mounted through its exit, and a second click on Save in that moment must not submit twice. */
@@ -189,7 +198,7 @@ html:has([role="dialog"][data-swipe-direction]) body::after {
     pointer-events: none;
 }
 
-.app-shell:has([aria-haspopup="menu"][data-popup-open]) > [data-scroll-restoration-id="dashboard-content"] {
+.app-shell:has([aria-haspopup="menu"][data-popup-open]) [data-scroll-restoration-id="dashboard-content"] {
     overflow-y: hidden;
 }
 
@@ -199,6 +208,11 @@ html:has([role="dialog"][data-swipe-direction]) body::after {
     [data-slot="toast-viewport"] * {
         border-color: var(--color-border);
     }
+}
+
+/* A period heading carries its own navigation trigger on compact screens. */
+[data-scroll-restoration-id="dashboard-content"]:has(.app-period-title) .dash-mobile-bar {
+    display: none;
 }
 
 /* The part tints 10% in light and 16% in dark; the frames use 16% in both. */
@@ -216,17 +230,42 @@ html:has([role="dialog"][data-swipe-direction]) body::after {
     .dash-figure {
         font-family: var(--font-mono);
         font-variant-numeric: tabular-nums;
-        letter-spacing: -0.02em;
+        letter-spacing: -0.045em;
+    }
+
+    .app-panel {
+        border: 1px solid var(--color-app-rule);
+        border-radius: var(--radius-app-xl);
+        background-color: var(--color-app-group);
+    }
+
+    .app-control {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        height: var(--spacing-app-control);
+        gap: 8px;
+        padding-inline: 12px;
+        border: 1px solid var(--color-app-edge);
+        border-radius: var(--radius-app-sm);
+        background-color: var(--color-app-bg);
+        font-size: var(--text-app-label);
+        font-weight: 500;
+        white-space: nowrap;
+    }
+
+    .app-control:hover {
+        background-color: var(--color-app-fill);
     }
 
     .dash-btn {
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        height: 36px;
-        padding: 0 14px;
-        border-radius: 10px;
-        font-size: 14px;
+        height: var(--spacing-app-control);
+        padding-inline: 12px;
+        border-radius: var(--radius-app-sm);
+        font-size: var(--text-app-label);
         font-weight: 500;
         white-space: nowrap;
         background: var(--color-app-tint);
@@ -431,6 +470,69 @@ html:has([role="dialog"][data-swipe-direction]) body::after {
     }
 }
 
+/* PanelUI's default controls share the 34px rhythm. Large touch and icon sizes keep their hit areas. */
+.app-shell [data-slot="button"].h-9 {
+    height: var(--spacing-app-control);
+    padding-inline: 12px;
+    font-size: var(--text-app-label);
+}
+
+.app-shell [data-slot="button"][data-variant="default"]:not(:focus-visible) {
+    box-shadow: var(--shadow-app-tint);
+}
+
+.app-shell [data-slot="button"][data-variant="outline"] {
+    border-color: var(--color-app-edge);
+}
+
+.app-shell [data-slot="chip"].app-control[data-pressed],
+.app-control[aria-pressed="true"] {
+    background-color: var(--color-app-selected);
+    color: var(--color-app-tint);
+    border-color: color-mix(in srgb, var(--color-app-tint) 35%, var(--color-app-bg));
+}
+
+.app-shell [data-slot="tabs"][data-variant="segmented"] > [data-slot="tabs-list"] {
+    background-color: var(--color-app-rail);
+    padding: 3px;
+    border-radius: var(--radius-app-sm);
+}
+
+.app-shell [data-slot="tabs"][data-variant="segmented"] > [data-slot="tabs-list"] > [data-slot="tabs-trigger"] {
+    height: 28px;
+    padding-inline: 11px;
+    font-size: var(--text-app-label);
+}
+
+.app-shell [data-slot="tabs"][data-variant="segmented"] > [data-slot="tabs-list"] > [data-slot="tabs-indicator"] {
+    border-radius: var(--radius-app-xs);
+    background-color: var(--color-app-group);
+    box-shadow: var(--shadow-app-segment);
+}
+
+.app-shell [data-slot="tabs"][data-variant="underline"] > [data-slot="tabs-list"] > [data-slot="tabs-indicator"] {
+    background-color: var(--color-app-tint);
+}
+
+.app-shell
+    [data-slot="tabs"][data-variant="underline"]
+    > [data-slot="tabs-list"]
+    > [data-slot="tabs-trigger"][data-active] {
+    color: var(--color-app-tint);
+}
+
+.app-shell :is([data-slot="input-group"], [data-slot="input"]:not([data-slot="input-group"] *)) {
+    background-color: var(--color-app-input);
+}
+
+.app-shell :is([data-slot="input-group"], [data-slot="input"]).h-9 {
+    height: 38px;
+}
+
+.app-shell :is([data-slot="input-group"]:has(:focus-visible), [data-slot="input"]:focus-visible) {
+    --tw-ring-color: color-mix(in srgb, var(--color-app-tint) 13%, transparent);
+}
+
 /* Outside the layer: panelui's Menu, Select and Popover utilities would otherwise win over the frame's parts. */
 .app-menu,
 .app-list,
@@ -449,12 +551,12 @@ html:has([role="dialog"][data-swipe-direction]) body::after {
         [data-slot="menu-radio-item"],
         [data-slot="menu-sub-trigger"]
     ) {
-    gap: 8px;
-    min-height: var(--spacing-app-control-sm);
-    padding-block: 0;
+    gap: 12px;
+    min-height: var(--spacing-app-control);
+    padding-block: 8px;
     border-radius: var(--radius-app-sm);
-    font-size: var(--text-app-body);
-    line-height: var(--text-app-body--line-height);
+    font-size: var(--text-app-label);
+    line-height: var(--text-app-label--line-height);
 }
 
 .app-menu
@@ -1376,11 +1478,43 @@ div:has(> * > .app-palette) > * {
     animation: app-grow-in var(--duration-app-dissolve) var(--ease-app-dissolve) both;
 }
 
-/* The phone sheet fills the screen above the keyboard, and has no safe-area pad while it is up. */
-:root[data-keyboard] .app-sheet-phone {
-    height: calc(100dvh - env(safe-area-inset-top) - var(--keyboard-inset));
-    margin-bottom: var(--keyboard-inset);
+/* PanelUI owns the viewport and backdrop. Only the popup accepts a class. */
+div:has(> .app-sheet[data-swipe-direction="right"]) {
+    --sheet-gap: 16px;
+}
+
+[role="presentation"]:has(+ * > .app-sheet) {
+    --sheet-dim: var(--opacity-app-sheet-dim);
+    background-color: var(--color-app-scrim);
+}
+
+.app-sheet {
+    overflow: hidden;
+    border-radius: var(--radius-app-2xl);
+    background-color: var(--color-app-bg);
+    box-shadow: var(--shadow-app-sheet);
+}
+
+.app-sheet[data-swipe-direction="right"] {
+    /* The rules tester can request a wider surface. */
+    min-width: min(29rem, 100%);
+    max-width: 100%;
+    margin: 0;
+}
+
+div:has(> .app-sheet-phone[data-swipe-direction="down"]) {
+    padding: max(12px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+        max(8px, env(safe-area-inset-bottom), var(--keyboard-inset, 0px)) max(8px, env(safe-area-inset-left));
+}
+
+.app-sheet-phone[data-swipe-direction="down"] {
+    margin: 0;
+    max-width: min(100%, 32rem);
     padding-bottom: 0;
+}
+
+:root[data-keyboard] .app-sheet-phone {
+    height: 100%;
     transition: none;
 }
 

@@ -3,6 +3,17 @@ import type { Dictionary } from "intlayer";
 
 export default {
     content: {
+        close: t({
+            en: "Close",
+            de: "Schließen",
+            es: "Cerrar",
+            fr: "Fermer",
+            pt: "Fechar",
+            it: "Chiudi",
+            nl: "Sluiten",
+            ja: "閉じる",
+            ko: "닫기",
+        }),
         sidebarAccounts: {
             empty: t({
                 en: "No accounts yet.",

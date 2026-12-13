@@ -4,6 +4,19 @@ import type { Dictionary } from "intlayer";
 const dashboard = {
     content: {
         account: {
+            accountSettings: t({
+                en: "Account settings",
+                de: "Kontoeinstellungen",
+                es: "Ajustes de la cuenta",
+                "es-ES": "Ajustes de cuenta",
+                fr: "Réglages du compte",
+                pt: "Configurações da conta",
+                "pt-PT": "Definições da conta",
+                it: "Impostazioni account",
+                nl: "Accountinstellingen",
+                ja: "アカウント設定",
+                ko: "계정 설정",
+            }),
             connections: t({
                 en: "Connections",
                 de: "Verbindungen",

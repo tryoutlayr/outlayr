@@ -1,35 +1,32 @@
 # Doop sync: the web app's design contract
 
-The Doop canvas "Outlayr (Web App) - V2" ([ileol1ZjRy](https://doop.design/c/ileol1ZjRy)) is the source of the web app's look. The older canvas "Outlayr" ([qglUCf5arb](https://doop.design/c/qglUCf5arb)) keeps the phase-1 frames and the v2 directions as an archive; pages not yet redesigned show them on V2 as `Before ·` image frames. This page maps it onto `apps/app`: where tokens and parts live, and what still sits outside the contract.
+[Color by metric](https://doop.design/c/X2krsN3eT0?frame=1KYeuu_l8Y) defines the shared web shell, controls and dashboard. See [compact navigation](https://doop.design/c/X2krsN3eT0?frame=lW0jSJYkxm), [components](https://doop.design/c/X2krsN3eT0?page=8kGeC1XAdM) and [floating drawers](https://doop.design/c/X2krsN3eT0?frame=VbyOet3bCm). Keep [V2](https://doop.design/c/ileol1ZjRy) for screens the new canvas does not cover.
 
 ## Where things live
 
-- **Tokens:** `packages/shared/src/tokens.css`. Values come from the canvas's web tokens and nowhere else. `apps/app/src/index.css` consumes them: it maps them onto PanelUI's names (`--primary`, `--card` and so on) and holds no palette of its own.
-- **Themes:** light is the default, with no attribute. Dark applies under `data-theme="dark"`. The web app's dark palette is scoped to `.app-shell` and the toast viewport, because `:root[data-theme="dark"]` already holds the phone's dark palette that apps/site's phone mockups draw with.
-- **Parts:** PanelUI (`panelui-web`) is the parts layer. The app's own primitives in `apps/app/src/components/ui/` sit on top of it, only where they add something.
-- **Motion:** duration and easing tokens in `tokens.css`. The CSS set is at the end of `apps/app/src/index.css`, and the router helper is in `apps/app/src/lib/motion.ts`.
+- `apps/app/src/web-tokens.css` extends the base scale in `packages/shared/src/tokens.css`. Keep web palette changes in the app file so native and the site previews stay independent.
+- `apps/app/src/index.css` maps the tokens onto PanelUI. Every portaled surface needs `app-shell` to pick up those mappings. The toast viewport gets them too.
+- `accentCss` sets the user's accent at the root. Nested shells and portals inherit it in light and dark. Keep the system colors independent of this choice.
+- The app wraps PanelUI parts in `apps/app/src/components/ui/` for shared behavior. Motion uses the shared durations, the keyframes in `index.css` and the router helper in `lib/motion.ts`.
+
 ## Colour tokens
 
-Utilities read `bg-app-*`, `text-app-*` and `border-app-*`. The values are in `tokens.css`.
+Use `bg-app-*`, `text-app-*` and `border-app-*` utilities or the corresponding `--color-app-*` variables in charts.
 
-### App-only extensions
+| Role | Tokens |
+| --- | --- |
+| Workspace, page, panel, soft fill | `rail`, `bg`, `group`, `fill` |
+| Separators, control edges | `rule`, `edge` |
+| Primary, secondary and quiet text | `ink`, `muted`, `quiet` |
+| Primary action, its label, selected background | `tint`, `on-tint`, `selected` |
+| Net worth, income, spending trace, kept | `worth`, `income`, `trace`, `kept` |
+| Signed outflow, comparison line | `spend`, `ghost` |
 
-These names are not canvas tokens. Each one is kept, with a comment in `tokens.css`, because folding it into the token it resembles would change how a screen looks.
-
-| Name                       | Light       | Dark        | Why it stays                                                                                                 |
-| -------------------------- | ----------- | ----------- | ------------------------------------------------------------------------------------------------------------ |
-| `--color-app-hover`        | `#17150f05` | `#ffffff08` | The light-theme guide's hover fill. The values match the guide, which has no token for it.                     |
-| `--color-app-float`        | `#fffefb`   | `#26251b`   | Older than the canvas's floating surfaces, which use group (and the selected segment, which uses segment). Moving to them is a visual change. |
-| `--color-app-shadow-far`   | `#1c191738` | `#000c`     | The light-theme guide's popover shadow pair, which `--shadow-app-*` is built from.                            |
-| `--color-app-shadow-near`  | `#1c19171f` | `#0006`     | As above.                                                                                                      |
-| `--color-app-track`, `--color-app-chip` | `#d6d4ce`, `#c6d8cc` | phone palette | apps/site's. The web app does not use them.                                                    |
-| `--color-app-count`, `--color-app-on-count` | tint 18% over bg; tint with 35% ink | same mixes | The canvas's Transactions badge mixes. Declared in `index.css`'s `@theme inline`, so they resolve per element under an accent or dark scope. |
-
-`--color-app-scrim` had no consumer in `apps/app`, so it was removed. PanelUI's dialog backdrop is `bg-black/40`, which is the canvas's `#0006`.
+Keep the comparison dashed and label each series. Category charts take their colors from the ledger. Use `.app-panel` for a grouped surface and `.app-control` for an outlined action. The desktop shell owns the page border and scroll pane. Each page supplies its own gutter.
 
 ## Type, radius, spacing and shadow
 
-These scales are derived from the canvas guides, not read from tokens. The canvas has no named scale, so the names are the code's. They are in `tokens.css`.
+The named steps from `text-app-micro` through `text-app-display` use Geist. Use `.dash-figure` for tabular Geist Mono. Keep the scale in sync with `app-text-scale` in the Oxlint plugin and the text group in `apps/app/src/lib/utils.ts`.
 
 Shadows are plain custom properties, not `@theme` entries, because Tailwind inlines a theme shadow's literal value and the dark scope could not reach it. Use them as `shadow-(--shadow-app-popover)` or `var()`.
 
@@ -57,13 +54,13 @@ The canvas names five transitions. The code spells them the same way.
 
 | Part         | Use                                                    | Notes                                                                                                   |
 | ------------ | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
-| Button       | `panelui-web/button`                                   | Sizes `sm`, `md`, `lg` are 32, 36 and 44, as the canvas has them. Do not use `loading`: it draws a spinner. |
+| Button       | `panelui-web/button`                                   | Text button sizes are 32, 34 and 44px. Do not use `loading`: it draws a spinner. |
 | IconButton   | `@/components/ui/icon-button`                          | A Hugeicon and a required `label`. Sizes `sm`, `md`, `lg` are 32, 36 and 44. Ghost by default.          |
 | Input, Field | `@/components/ui/text-field`                           | Field, Label, Input, description and error in one. Use `panelui-web/field` and `/input` directly for anything else. |
 | Money        | `@/components/ui/money-field`                          | PanelUI CurrencyInput with the app's currencies, number locale and translated labels.                  |
 | Card         | `panelui-web/frame`                                    | The canvas's Frame family: `default`, `plain`, `band` (CardFrame) and `inset`.                          |
 | Dialog       | `@/components/ui/dialog-content` inside `Dialog`       | Carries the shell's tokens into the portal. Create and edit open in a dialog.                           |
-| Sheet        | `@/components/ui/sheet-content` inside `Sheet`         | Carries the shell's tokens. Detail opens in a right sheet. PanelUI's slide is `slide-up` / `slide-down`. |
+| Sheet        | `@/components/ui/sheet-content` inside `Sheet`         | Floating detail leaves 16px on three sides. Compact sheets open from the bottom inside safe areas. Keep docked panes inline. |
 | Menu         | `@/components/ui/menu-content` inside `Menu`           | Carries the shell's tokens and opens `instant`. Menus are 224 to 288px wide.                            |
 | Select       | `@/components/ui/select-content` inside `Select`       | Anchored below the trigger on the same float surface, instant.                                          |
 | Popover      | `@/components/ui/popover`                              | The menu surface with an optional title row and footer.                                                 |
@@ -83,7 +80,3 @@ These use a bare `inputMode="decimal"` input and stay as they are: `onboarding/f
 Known and left for the screen phases:
 
 - **Raw controls:** the account sheet's sign-out row stays a raw `<button>` until there is a row part, because Button's ghost hover and weight would change the row.
-
-- **Accent inside the shell:** `accentCss` (`lib/accent.ts`) writes the tint and on-tint on `:root`. The shell scope sets `--color-app-on-tint` again in both themes, and `--color-app-tint` again in dark, so inside the shell a non-default accent shows as vermilion in dark and keeps the default on-tint.
-- **Pages outside the shell:** `login`, `connect`, the paywall and the ledger gate carry `app-shell` on their root. Any portal without it reads the phone's dark palette from `:root`. So does `html` itself, whose background is `--color-app-bg`.
-- **Duplicate block on the site:** apps/site keeps its own copy of the `.app-shell` palette, which matches these values.

@@ -14,9 +14,9 @@ import { Sidebar } from "@/components/ui/sidebar";
 import { AccountSheet } from "./account-menu";
 import { setPaletteOpen } from "./palette-open";
 
-export function MobileBar() {
-    const { account, add, nav } = useIntlayer("dashboard");
-    const openFlow = useOpenFlow();
+/** The section the route belongs to, for the bar that names the page. */
+export function useSectionTitle() {
+    const { account, nav } = useIntlayer("dashboard");
     const page = useLocation({ select: (location) => location.pathname.split("/")[1] });
     let title: ReactNode = nav.dashboard;
     if (page === "insights") {
@@ -42,18 +42,25 @@ export function MobileBar() {
     } else if (page === "settings") {
         title = account.settings;
     }
+    return title;
+}
+
+export function MobileBar() {
+    const { add, nav } = useIntlayer("dashboard");
+    const openFlow = useOpenFlow();
+    const title = useSectionTitle();
     return (
-        <header className="dash-mobile-bar bg-background border-border sticky top-0 z-20 flex items-center gap-1 border-b lg:hidden">
+        <header className="dash-mobile-bar bg-app-bg sticky top-0 z-20 flex items-center gap-1 lg:hidden">
             <Sidebar.Trigger
                 collapseLabel={nav.close.value}
                 expandLabel={nav.open.value}
                 render={<Button size="icon-lg" variant="ghost" />}
             >
-                <HugeiconsIcon icon={SidebarLeftIcon} strokeWidth={2} />
+                <HugeiconsIcon icon={SidebarLeftIcon} strokeWidth={1.6} />
             </Sidebar.Trigger>
-            <h1 className="text-app-heading min-w-0 truncate font-semibold">{title}</h1>
+            <h1 className="text-app-compact min-w-0 flex-1 truncate font-semibold">{title}</h1>
             <IconButton
-                className="text-muted-foreground ml-auto"
+                className="text-muted-foreground"
                 icon={Search01Icon}
                 label={nav.search.value}
                 onClick={() => setPaletteOpen(true)}

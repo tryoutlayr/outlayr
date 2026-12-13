@@ -110,9 +110,9 @@ describe("app-text-scale", () => {
     const scale = (source: string) => messages(lint("app-text-scale", "apps/app/src/components/Panel.tsx", source));
 
     it("reports each on-scale pixel size in a className", () => {
-        expect(scale('export const node = <p className="text-[13px] max-sm:text-[15px]" />;')).toStrictEqual([
+        expect(scale('export const node = <p className="text-[13px] max-sm:text-[16px]" />;')).toStrictEqual([
             "`text-[13px]` is on the type scale: use `text-app-label` (docs/internals/web-taste.md rule 1).",
-            "`text-[15px]` is on the type scale: use `text-app-title` (docs/internals/web-taste.md rule 1).",
+            "`text-[16px]` is on the type scale: use `text-app-title` (docs/internals/web-taste.md rule 1).",
         ]);
     });
 });
