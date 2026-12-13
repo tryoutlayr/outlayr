@@ -1,3 +1,5 @@
+import * as Schema from "effect/Schema";
+
 import { pagoMovilDetails } from "./pago-movil";
 
 export const PAGO_MOVIL = "Pago Móvil";
@@ -12,10 +14,66 @@ export interface SharePair {
     bottom: ShareAmount;
 }
 
-export function shareAmounts(pair: SharePair, method?: string) {
-    return method === PAGO_MOVIL && pair.top.code === "VES"
-        ? { payment: pair.top, equivalent: pair.bottom }
-        : { payment: pair.bottom, equivalent: pair.top };
+export const CalculatorShareFormat = Schema.Literals(["details", "text", "image"]);
+export type CalculatorShareFormat = typeof CalculatorShareFormat.Type;
+
+interface PaymentPreferences {
+    method: string;
+    preferredCurrency?: string | null;
+    shareFormat?: CalculatorShareFormat;
+}
+
+export function suggestedCurrency(method: string): string | null {
+    switch (method.trim().toLowerCase()) {
+        case "zelle": {
+            return "USD";
+        }
+        case "sepa": {
+            return "EUR";
+        }
+        case "pix": {
+            return "BRL";
+        }
+        default: {
+            return null;
+        }
+    }
+}
+
+export function paymentCurrency(profile: PaymentPreferences | null) {
+    if (!profile) {
+        return null;
+    }
+    if (profile.method === PAGO_MOVIL) {
+        return "VES";
+    }
+    // Missing on older profiles. An explicit null means the user chose the calculator's lower currency.
+    return profile.preferredCurrency === undefined ? suggestedCurrency(profile.method) : profile.preferredCurrency;
+}
+
+export function defaultShareFormat(profile: PaymentPreferences | null): CalculatorShareFormat {
+    return profile?.method === PAGO_MOVIL ? "text" : (profile?.shareFormat ?? "text");
+}
+
+export function shareAmounts(pair: SharePair, profile: PaymentPreferences | null = null) {
+    const currency = paymentCurrency(profile);
+    if (currency === pair.top.code) {
+        return { payment: pair.top, equivalent: pair.bottom };
+    }
+    if (currency === null || currency === pair.bottom.code) {
+        return { payment: pair.bottom, equivalent: pair.top };
+    }
+    return null;
+}
+
+export function shareAmountIssue(amounts: ReturnType<typeof shareAmounts>, hasQuote: boolean, requesting: boolean) {
+    if (!amounts) {
+        return "currencyMissing";
+    }
+    if (!hasQuote || (requesting && amounts.payment.amount < 0)) {
+        return "positiveAmount";
+    }
+    return amounts.payment.amount === 0 ? "roundedZero" : null;
 }
 
 export interface ShareablePaymentDetails {
@@ -26,6 +84,7 @@ export interface ShareablePaymentDetails {
 }
 
 export interface PaymentShareInput {
+    mode?: CalculatorShareFormat;
     amountLine: string;
     conversionLine: string;
     heading: string;
@@ -72,6 +131,7 @@ export function paymentRequestShareText({
     amountLine,
     conversionLine,
     heading,
+    mode,
     profile,
 }: PaymentShareInput): string | null {
     const payment = paymentFields(profile);
@@ -85,6 +145,12 @@ export function paymentRequestShareText({
             amountLine.trim(),
             ...fieldLines(payment.slice(3)),
         ].join("\n");
+    }
+    if (mode === "details") {
+        return payment
+            .map((field) => field.value.trim())
+            .filter(Boolean)
+            .join("\n");
     }
     const lines = [heading.trim(), amountLine.trim(), conversionLine.trim()].filter((line) => line !== "");
     // The profile's own name is a label for this device only, so it never reaches the recipient.

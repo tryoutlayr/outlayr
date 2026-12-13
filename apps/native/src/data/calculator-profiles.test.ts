@@ -62,3 +62,17 @@ test("two sheets saving together keep both payment profiles", async () => {
     ]);
     expect((await loadCalculatorProfiles()).map(({ id }) => id).sort()).toStrictEqual(["first", "second"]);
 });
+
+test("adding encrypted preferences keeps legacy profiles readable and remembers an explicit currency reset", async () => {
+    const legacy = {
+        id: "old",
+        name: "Personal",
+        method: "Zelle",
+        fields: [{ label: "Email", value: "example@example.com" }],
+    };
+    await updateCalculatorProfiles(() => [legacy]);
+    const preferred = { ...legacy, id: "new", preferredCurrency: "EUR", shareFormat: "image" as const };
+    const reset = { ...legacy, id: "reset", preferredCurrency: null, shareFormat: "details" as const };
+    await updateCalculatorProfiles((all) => [...all, preferred, reset]);
+    await expect(loadCalculatorProfiles()).resolves.toStrictEqual([legacy, preferred, reset]);
+});

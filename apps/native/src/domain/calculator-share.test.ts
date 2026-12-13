@@ -3,7 +3,13 @@ import { describe, expect, it } from "vite-plus/test";
 import type { CalculatorProfile } from "@/data/calculator-profiles";
 
 import { calculatorCardLayout } from "./calculator-card";
-import { amountOnlyShareText, paymentRequestShareText, shareAmounts } from "./calculator-share";
+import {
+    amountOnlyShareText,
+    defaultShareFormat,
+    paymentRequestShareText,
+    shareAmountIssue,
+    shareAmounts,
+} from "./calculator-share";
 
 const PROFILE: CalculatorProfile = {
     fields: [
@@ -28,10 +34,60 @@ describe("calculator sharing", () => {
         const dollars = { amount: 25, code: "USD" };
         const bolivars = { amount: 30_000, code: "VES" };
         const swapped = { top: bolivars, bottom: dollars };
-        expect(shareAmounts(swapped, PROFILE.method)).toStrictEqual({ payment: bolivars, equivalent: dollars });
-        expect(shareAmounts({ top: dollars, bottom: bolivars }, PROFILE.method).payment).toStrictEqual(bolivars);
-        expect(shareAmounts(swapped).payment).toStrictEqual(dollars);
-        expect(shareAmounts(swapped, "Bank transfer").payment).toStrictEqual(dollars);
+        expect(shareAmounts(swapped, PROFILE)).toStrictEqual({ payment: bolivars, equivalent: dollars });
+        expect(shareAmounts({ top: dollars, bottom: bolivars }, PROFILE)?.payment).toStrictEqual(bolivars);
+        expect(shareAmounts(swapped)?.payment).toStrictEqual(dollars);
+        expect(shareAmounts(swapped, { method: "Bank transfer" })?.payment).toStrictEqual(dollars);
+    });
+
+    it.each([
+        ["Zelle", "USD"],
+        [" sepa ", "EUR"],
+        ["Pix", "BRL"],
+    ])("keeps the %s payment currency on swap and honors explicit overrides", (method, code) => {
+        const preferred = { amount: 25, code };
+        const other = { amount: 30_000, code: "VES" };
+        const pair = { top: preferred, bottom: other };
+        expect(shareAmounts(pair, { method })).toStrictEqual({ payment: preferred, equivalent: other });
+        expect(shareAmounts({ top: other, bottom: preferred }, { method })?.payment).toStrictEqual(preferred);
+        expect(shareAmounts(pair, { method, preferredCurrency: null })?.payment).toStrictEqual(other);
+        expect(shareAmounts(pair, { method, preferredCurrency: "VES" })?.payment).toStrictEqual(other);
+    });
+
+    it("never silently requests the wrong currency when a preference is outside the pair", () => {
+        const pair = { top: { amount: 12, code: "GBP" }, bottom: { amount: 15, code: "USD" } };
+        expect(shareAmounts(pair, { method: "Transfer", preferredCurrency: "GBP" })?.payment).toStrictEqual(pair.top);
+        expect(shareAmounts(pair, { method: "Transfer", preferredCurrency: "JPY" })).toBeNull();
+        expect(shareAmounts(pair, PROFILE)).toBeNull();
+    });
+
+    it("allows signed conversions but blocks negative or unquoted payment requests", () => {
+        const pair = { top: { amount: -1, code: "USD" }, bottom: { amount: -1200, code: "VES" } };
+        expect(shareAmountIssue(shareAmounts(pair), true, false)).toBeNull();
+        expect(shareAmountIssue(shareAmounts(pair, PROFILE), true, true)).toBe("positiveAmount");
+        const small = { top: { amount: 1, code: "VES" }, bottom: { amount: 0, code: "USD" } };
+        expect(shareAmountIssue(shareAmounts(small, PROFILE), false, true)).toBe("positiveAmount");
+        expect(shareAmountIssue(shareAmounts(small, PROFILE), true, true)).toBeNull();
+        expect(shareAmountIssue(shareAmounts(small, { method: "Zelle" }), true, true)).toBe("roundedZero");
+    });
+
+    it("keeps account-only text free of the amount, quote and private name", () => {
+        const profile = {
+            ...PROFILE,
+            method: "Zelle",
+            fields: [
+                { label: "Email", value: "example@example.com" },
+                { label: "Holder", value: "Ada" },
+            ],
+            shareFormat: "details" as const,
+        };
+        expect(paymentRequestShareText({ ...LINES, profile, mode: defaultShareFormat(profile) })).toBe(
+            "example@example.com\nAda"
+        );
+        expect(paymentRequestShareText({ ...LINES, profile, mode: "text" })).toContain(LINES.amountLine);
+        expect(defaultShareFormat({ ...profile, shareFormat: "image" })).toBe("image");
+        expect(defaultShareFormat({ ...PROFILE, shareFormat: "image" })).toBe("text");
+        expect(defaultShareFormat(null)).toBe("text");
     });
 
     it("shares only the amount and its quote by default", () => {

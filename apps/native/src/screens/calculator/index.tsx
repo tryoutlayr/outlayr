@@ -151,12 +151,9 @@ export function CalculatorScreen() {
     const mainRate =
         rateValue === null ? t("calculator.rate.set") : rateLineText(rate.base, rate.quote, rateValue, language);
     const rateLine = rateValue === null ? mainRate : `${mainRate} · ${rateMeta}`;
-    const hasAmount =
-        bottomValue !== null &&
-        bottomValue !== 0 &&
-        inactiveValue !== null &&
-        failure === null &&
-        arithmetic.pending === null;
+    const hasConversion =
+        typedAmount !== 0 && inactiveValue !== null && failure === null && arithmetic.pending === null;
+    const hasAmount = hasConversion && bottomValue !== null && bottomValue !== 0;
     const selectSide = (side: CalculatorSide) => {
         if (side === active) {
             return;
@@ -353,7 +350,7 @@ export function CalculatorScreen() {
                                 </Pressable>
                                 <Button
                                     className="flex-1 rounded-full"
-                                    disabled={!hasAmount}
+                                    disabled={!hasConversion}
                                     onPress={() => openActions({ intent: "share", step: "share" })}
                                     size="md"
                                     startContent={
@@ -365,7 +362,6 @@ export function CalculatorScreen() {
                                 </Button>
                                 <Button
                                     className="flex-1 rounded-full"
-                                    disabled={!hasAmount || (bottomValue ?? 0) <= 0}
                                     onPress={() => openActions({ intent: "request", step: "details" })}
                                     size="md"
                                     startContent={
@@ -444,7 +440,7 @@ export function CalculatorScreen() {
                     top: { amount: topValue ?? 0, code: currencies.top },
                     bottom: { amount: bottomValue ?? 0, code: currencies.bottom },
                 }}
-                quote={quote}
+                quote={hasConversion ? quote : null}
                 noticeSeen={noticeSeen}
                 onClose={() => actionsSheet.current?.dismiss()}
                 onDeleteProfile={profiles.remove}

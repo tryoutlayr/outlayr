@@ -239,6 +239,13 @@ const calculator = {
             fr: "Saisissez ou choisissez une banque",
             pt: "Digite ou escolha um banco",
         }),
+        "calculator.profile.currency": t({
+            en: "Preferred currency",
+            de: "Bevorzugte Währung",
+            es: "Moneda preferida",
+            fr: "Devise préférée",
+            pt: "Moeda preferida",
+        }),
         "calculator.profile.delete": t({
             en: "Delete profile",
             de: "Profil löschen",
@@ -315,6 +322,14 @@ const calculator = {
             es: "Valor",
             fr: "Valeur",
             pt: "Valor",
+        }),
+        "calculator.profile.format": t({
+            en: "Default sharing format",
+            de: "Standardformat zum Teilen",
+            es: "Formato para compartir",
+            fr: "Format de partage par défaut",
+            pt: "Formato de compartilhamento",
+            "pt-PT": "Formato de partilha",
         }),
         "calculator.profile.holder": t({
             en: "Account holder",
@@ -438,6 +453,13 @@ const calculator = {
             pt: "Salvar perfil",
             "pt-PT": "Guardar perfil",
         }),
+        "calculator.profile.useCalculator": t({
+            en: "Use calculator currency",
+            de: "Rechnerwährung verwenden",
+            es: "Usar moneda de la calculadora",
+            fr: "Devise de la calculatrice",
+            pt: "Usar moeda da calculadora",
+        }),
         "calculator.rate.customLabel": t({
             en: "1 {base} =",
             de: "1 {base} =",
@@ -512,6 +534,27 @@ const calculator = {
             "es-ES": "Importe a cobrar",
             fr: "Montant à demander",
             pt: "Valor a cobrar",
+        }),
+        "calculator.request.currencyMissing": t({
+            en: "Choose {code} in the calculator to request this payment.",
+            de: "Wähle im Rechner {code}, um diese Zahlung anzufordern.",
+            es: "Elige {code} en la calculadora para cobrar en esa moneda.",
+            fr: "Sélectionnez {code} dans la calculatrice pour demander ce paiement.",
+            pt: "Selecione {code} na calculadora para cobrar nessa moeda.",
+        }),
+        "calculator.request.positiveAmount": t({
+            en: "Enter a positive amount and set a rate to request payment in {code}.",
+            de: "Gib einen positiven Betrag und einen Kurs ein, um eine Zahlung in {code} anzufordern.",
+            es: "Ingresa un monto mayor que cero y elige una tasa para cobrar en {code}.",
+            fr: "Saisissez un montant positif et choisissez un taux pour demander un paiement en {code}.",
+            pt: "Insira um valor positivo e escolha uma taxa para cobrar em {code}.",
+        }),
+        "calculator.request.roundedZero": t({
+            en: "The amount in {code} rounds to zero.",
+            de: "Der Betrag in {code} wird auf null gerundet.",
+            es: "El monto en {code} se redondea a cero.",
+            fr: "Le montant en {code} est arrondi à zéro.",
+            pt: "O valor em {code} é arredondado para zero.",
         }),
         "calculator.request.share": t({
             en: "Share request",
@@ -588,12 +631,26 @@ const calculator = {
             pt: "Não foi possível preparar o compartilhamento",
             "pt-PT": "Não foi possível preparar a partilha",
         }),
+        "calculator.share.mode.details": t({
+            en: "Details",
+            de: "Daten",
+            es: "Datos",
+            fr: "Détails",
+            pt: "Dados",
+        }),
         "calculator.share.mode.image": t({
             en: "Image",
             de: "Bild",
             es: "Imagen",
             fr: "Image",
             pt: "Imagem",
+        }),
+        "calculator.share.mode.request": t({
+            en: "Request",
+            de: "Anfrage",
+            es: "Solicitud",
+            fr: "Demande",
+            pt: "Pedido",
         }),
         "calculator.share.mode.text": t({
             en: "Text",

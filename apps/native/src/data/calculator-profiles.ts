@@ -5,6 +5,7 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import { aesDecryptAsync, AESEncryptionKey, aesEncryptAsync, AESSealedData } from "expo-crypto";
 
+import { CalculatorShareFormat } from "@/domain/calculator-share";
 import { layer, PAYMENT_PROFILES_KEY, SecureStorage } from "@/lib/secure-storage";
 
 const PROFILES = "outlayr.payment-profiles";
@@ -14,6 +15,8 @@ const CalculatorProfile = Schema.Struct({
     id: Schema.NonEmptyString,
     method: Schema.NonEmptyString,
     name: Schema.NonEmptyString,
+    preferredCurrency: Schema.optionalKey(Schema.NullOr(Schema.NonEmptyString)),
+    shareFormat: Schema.optionalKey(CalculatorShareFormat),
 });
 export type CalculatorProfile = typeof CalculatorProfile.Type;
 

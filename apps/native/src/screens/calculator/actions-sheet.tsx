@@ -18,12 +18,15 @@ import type { CalculatorRateQuote } from "@/domain/calculator";
 import { calculatorCardLayout } from "@/domain/calculator-card";
 import {
     amountOnlyShareText,
+    defaultShareFormat,
+    paymentCurrency,
     PAGO_MOVIL,
     paymentFields,
     paymentRequestShareText,
+    shareAmountIssue,
     shareAmounts,
 } from "@/domain/calculator-share";
-import type { SharePair } from "@/domain/calculator-share";
+import type { CalculatorShareFormat, SharePair } from "@/domain/calculator-share";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import type { TranslateFn } from "@/i18n/context";
 import { expectHandoff } from "@/lib/app-handoff";
@@ -33,6 +36,7 @@ import { useColors } from "@/theme/use-colors";
 
 import { calculatorAmountText, conversionLine as formatConversion } from "./format";
 import { ProfileEditor } from "./profile-editor";
+import { ShareFormat } from "./share-format";
 
 export interface CalculatorActionStart {
     intent: "request" | "share";
@@ -107,7 +111,7 @@ function ActionsSheetBody({
     const timers = useTimers();
     const [step, setStep] = useState<Step>(start.step);
     const [selectedId, setSelectedId] = useState<string | null>(null);
-    const [mode, setMode] = useState<"image" | "text">("text");
+    const [mode, setMode] = useState<CalculatorShareFormat>("text");
     const [editing, setEditing] = useState<CalculatorProfile | null>(null);
     const [saving, setSaving] = useState(false);
     const [busy, setBusy] = useState(false);
@@ -116,21 +120,34 @@ function ActionsSheetBody({
 
     const selected = selectedId === null ? null : (profiles.find((profile) => profile.id === selectedId) ?? null);
     const { language } = useLanguage();
-    const { payment, equivalent } = shareAmounts(pair, selected?.method);
-    const amountLine = calculatorAmountText(payment.amount, payment.code, language);
-    const conversionLine = quote === null ? "" : formatConversion(t, language, { ...equivalent, rate: quote });
+    const amounts = shareAmounts(pair, selected);
+    const currency = paymentCurrency(selected) ?? pair.bottom.code;
+    const detailsOnly = mode === "details" && selected !== null;
+    const issue = detailsOnly
+        ? null
+        : shareAmountIssue(amounts, quote !== null, selected !== null || start.intent === "request");
+    const unavailable = issue === null ? null : t(`calculator.request.${issue}`, { code: currency });
+    const amountLine =
+        !amounts || detailsOnly ? "" : calculatorAmountText(amounts.payment.amount, amounts.payment.code, language);
+    const conversionLine =
+        !amounts || !quote || detailsOnly ? "" : formatConversion(t, language, { ...amounts.equivalent, rate: quote });
     const heading = selected === null ? t("calculator.share.amountTitle") : t("calculator.request.title");
-    const text =
-        selected === null
-            ? amountOnlyShareText(amountLine, conversionLine)
-            : paymentRequestShareText({
-                  amountLine,
-                  conversionLine,
-                  heading: t("calculator.request.title"),
-                  profile: selected,
-              });
+    let text: string | null = null;
+    if (unavailable === null) {
+        text =
+            selected === null
+                ? amountOnlyShareText(amountLine, conversionLine)
+                : paymentRequestShareText({ amountLine, conversionLine, heading, mode, profile: selected });
+    }
 
-    const title = stepTitle(step, editing, t);
+    const select = (profile: CalculatorProfile | null) => {
+        setSelectedId(profile?.id ?? null);
+        setMode(defaultShareFormat(profile));
+        setCopied(false);
+        setError(null);
+    };
+
+    const title = step === "preview" && detailsOnly ? t("calculator.payment.title") : stepTitle(step, editing, t);
     let back: (() => void) | undefined;
     if (step === "editor" || step === "preview") {
         back = () => setStep("details");
@@ -151,7 +168,7 @@ function ActionsSheetBody({
         if (text === null) {
             return;
         }
-        const shareAsText = mode === "text" || selected?.method === PAGO_MOVIL;
+        const shareAsText = mode !== "image" || selected?.method === PAGO_MOVIL;
         setBusy(true);
         setError(null);
         try {
@@ -180,7 +197,7 @@ function ActionsSheetBody({
         setError(null);
         try {
             await onSaveProfile(profile);
-            setSelectedId(profile.id);
+            select(profile);
             setStep(afterSelection);
         } catch {
             setError(t("calculator.payment.saveFailed"));
@@ -194,7 +211,7 @@ function ActionsSheetBody({
         try {
             await onDeleteProfile(profile.id);
             if (selectedId === profile.id) {
-                setSelectedId(null);
+                select(null);
             }
             setStep("details");
         } catch {
@@ -226,17 +243,30 @@ function ActionsSheetBody({
                 showsVerticalScrollIndicator={false}
                 style={{ flex: 1 }}
             >
-                {step === "share" ? (
+                {step === "share" || step === "preview" ? (
                     <ShareStep
                         amountLine={amountLine}
                         conversionLine={conversionLine}
                         copied={copied}
-                        error={error}
+                        error={unavailable ?? error}
+                        disabled={text === null}
                         mode={mode}
                         onCopy={copy}
-                        onMode={setMode}
+                        onEdit={
+                            step === "preview"
+                                ? () => {
+                                      setEditing(selected);
+                                      setStep("editor");
+                                  }
+                                : undefined
+                        }
+                        onMode={(next) => {
+                            setMode(next);
+                            setCopied(false);
+                            setError(null);
+                        }}
                         onOpenDetails={() => setStep("details")}
-                        onSelectAmount={() => setSelectedId(null)}
+                        onSelectAmount={() => select(null)}
                         onShare={share}
                         profile={selected}
                         rateLine={rateLine}
@@ -246,8 +276,8 @@ function ActionsSheetBody({
 
                 {step === "details" ? (
                     <DetailsStep
-                        amountLine={amountLine}
-                        error={error}
+                        amountLine={unavailable ? "" : amountLine}
+                        error={selected === null ? error : (unavailable ?? error)}
                         failed={profilesFailed}
                         noticeSeen={noticeSeen}
                         onContinue={() => setStep(afterSelection)}
@@ -265,34 +295,10 @@ function ActionsSheetBody({
                                 setStep("editor");
                                 return;
                             }
-                            setSelectedId(id);
+                            select(profile ?? null);
                         }}
                         profiles={profiles}
                         selectedId={selectedId}
-                    />
-                ) : null}
-
-                {step === "preview" ? (
-                    <PreviewStep
-                        amountLine={amountLine}
-                        conversionLine={conversionLine}
-                        copied={copied}
-                        error={error}
-                        mode={mode}
-                        onCopy={copy}
-                        onEdit={
-                            selected === null
-                                ? () => setStep("details")
-                                : () => {
-                                      setEditing(selected);
-                                      setStep("editor");
-                                  }
-                        }
-                        onMode={setMode}
-                        onShare={share}
-                        profile={selected}
-                        rateLine={rateLine}
-                        sharing={busy}
                     />
                 ) : null}
 
@@ -307,40 +313,6 @@ function ActionsSheetBody({
                     />
                 ) : null}
             </BottomSheetScrollView>
-        </View>
-    );
-}
-
-function ModeToggle({ mode, onMode }: { mode: "image" | "text"; onMode: (mode: "image" | "text") => void }) {
-    const t = useTranslation();
-    const colors = useColors();
-    return (
-        <View className="bg-surface flex-row rounded-full p-1">
-            {(
-                [
-                    { key: "text", label: t("calculator.share.mode.text") },
-                    { key: "image", label: t("calculator.share.mode.image") },
-                ] as const
-            ).map((choice) => {
-                const active = mode === choice.key;
-                return (
-                    <Pressable
-                        accessibilityRole="radio"
-                        accessibilityState={{ checked: active }}
-                        className="flex-1 items-center justify-center rounded-full py-2 active:opacity-65"
-                        key={choice.key}
-                        onPress={() => onMode(choice.key)}
-                        style={active ? { backgroundColor: colors.accent } : undefined}
-                    >
-                        <Text
-                            className="font-sans-medium text-callout"
-                            style={{ color: active ? colors.accentForeground : colors.muted }}
-                        >
-                            {choice.label}
-                        </Text>
-                    </Pressable>
-                );
-            })}
         </View>
     );
 }
@@ -389,9 +361,11 @@ function ShareStep({
     amountLine,
     conversionLine,
     copied,
+    disabled,
     error,
     mode,
     onCopy,
+    onEdit,
     onMode,
     onOpenDetails,
     onSelectAmount,
@@ -403,10 +377,12 @@ function ShareStep({
     amountLine: string;
     conversionLine: string;
     copied: boolean;
+    disabled: boolean;
     error: string | null;
-    mode: "image" | "text";
+    mode: CalculatorShareFormat;
     onCopy: () => void;
-    onMode: (mode: "image" | "text") => void;
+    onEdit: (() => void) | undefined;
+    onMode: (mode: CalculatorShareFormat) => void;
     onOpenDetails: () => void;
     onSelectAmount: () => void;
     onShare: () => void;
@@ -418,32 +394,52 @@ function ShareStep({
     const colors = useColors();
     return (
         <View className="gap-4">
-            {profile?.method === PAGO_MOVIL ? null : <ModeToggle mode={mode} onMode={onMode} />}
-            <View className="bg-surface gap-2 rounded-2xl p-4">
-                <AmountPreview amountLine={amountLine} conversionLine={conversionLine} rateLine={rateLine} />
-                {profile === null ? null : <ProfileDetails profile={profile} />}
-            </View>
+            {profile?.method === PAGO_MOVIL ? null : (
+                <ShareFormat mode={mode} onMode={onMode} allowDetails={profile !== null} />
+            )}
+            {profile || !disabled ? (
+                <View className="bg-surface gap-2 rounded-2xl p-4">
+                    {amountLine !== "" && !disabled ? (
+                        <AmountPreview amountLine={amountLine} conversionLine={conversionLine} rateLine={rateLine} />
+                    ) : null}
+                    {profile === null ? null : <ProfileDetails profile={profile} />}
+                </View>
+            ) : null}
 
-            <View className="bg-surface overflow-hidden rounded-2xl">
-                <ChoiceRow
-                    checked={profile === null}
-                    label={t("calculator.share.amountOnly")}
-                    onPress={onSelectAmount}
-                    suffix={t("calculator.payment.noDetails")}
-                />
-                <ChoiceRow
-                    checked={profile !== null}
-                    label={profile === null ? t("calculator.share.withDetails") : t("calculator.share.changeDetails")}
-                    onPress={onOpenDetails}
-                    suffix={profile === null ? t("calculator.share.detailsHint") : profile.name}
-                />
-            </View>
+            {onEdit ? (
+                <Pressable
+                    accessibilityRole="button"
+                    className="flex-row items-center gap-1.5 self-start py-1 active:opacity-60"
+                    onPress={onEdit}
+                >
+                    <HugeiconsIcon color={colors.tint} icon={Edit02Icon} size={18} />
+                    <Text className="text-tint font-sans-medium text-callout">{t("common.edit")}</Text>
+                </Pressable>
+            ) : (
+                <View className="bg-surface overflow-hidden rounded-2xl">
+                    <ChoiceRow
+                        checked={profile === null}
+                        label={t("calculator.share.amountOnly")}
+                        onPress={onSelectAmount}
+                        suffix={t("calculator.payment.noDetails")}
+                    />
+                    <ChoiceRow
+                        checked={profile !== null}
+                        label={
+                            profile === null ? t("calculator.share.withDetails") : t("calculator.share.changeDetails")
+                        }
+                        onPress={onOpenDetails}
+                        suffix={profile === null ? t("calculator.share.detailsHint") : profile.name}
+                    />
+                </View>
+            )}
 
             {error === null ? null : <Text className="text-danger text-callout font-sans">{error}</Text>}
 
             <View className="flex-row gap-3">
                 <Button
                     className="flex-1 rounded-full"
+                    disabled={disabled}
                     onPress={onCopy}
                     size="lg"
                     startContent={<HugeiconsIcon color={colors.foreground} icon={Copy01Icon} size={18} />}
@@ -453,12 +449,12 @@ function ShareStep({
                 </Button>
                 <Button
                     className="flex-1 rounded-full"
-                    disabled={sharing}
+                    disabled={disabled || sharing}
                     onPress={onShare}
                     size="lg"
                     variant="primary"
                 >
-                    {t("calculator.action.share")}
+                    {t(onEdit && mode !== "details" ? "calculator.request.share" : "calculator.action.share")}
                 </Button>
             </View>
         </View>
@@ -506,10 +502,12 @@ function DetailsStep({
                 </View>
             )}
 
-            <View className="bg-surface rounded-2xl px-4 py-3">
-                <Text className="text-muted text-caption">{t("calculator.request.amount")}</Text>
-                <Text className="text-foreground font-sans-semibold text-headline tabular-nums">{amountLine}</Text>
-            </View>
+            {amountLine ? (
+                <View className="bg-surface rounded-2xl px-4 py-3">
+                    <Text className="text-muted text-caption">{t("calculator.request.amount")}</Text>
+                    <Text className="text-foreground font-sans-semibold text-headline tabular-nums">{amountLine}</Text>
+                </View>
+            ) : null}
 
             <Text className="text-muted text-callout font-sans">{t("calculator.payment.choose")}</Text>
 
@@ -528,7 +526,9 @@ function DetailsStep({
                         key={profile.id}
                         label={profile.name}
                         onPress={() => onSelect(profile.id)}
-                        suffix={[profile.method, profile.fields[0]?.value].filter(Boolean).join(" · ")}
+                        suffix={[profile.method, paymentCurrency(profile), profile.fields[0]?.value]
+                            .filter(Boolean)
+                            .join(" · ")}
                         top
                     />
                 ))}
@@ -564,79 +564,6 @@ function DetailsStep({
             >
                 {t("common.continue")}
             </Button>
-        </View>
-    );
-}
-
-function PreviewStep({
-    amountLine,
-    conversionLine,
-    copied,
-    error,
-    mode,
-    onCopy,
-    onEdit,
-    onMode,
-    onShare,
-    profile,
-    rateLine,
-    sharing,
-}: {
-    amountLine: string;
-    conversionLine: string;
-    copied: boolean;
-    error: string | null;
-    mode: "image" | "text";
-    onCopy: () => void;
-    onEdit: () => void;
-    onMode: (mode: "image" | "text") => void;
-    onShare: () => void;
-    profile: CalculatorProfile | null;
-    rateLine: string;
-    sharing: boolean;
-}) {
-    const t = useTranslation();
-    const colors = useColors();
-    return (
-        <View className="gap-4">
-            {profile?.method === PAGO_MOVIL ? null : <ModeToggle mode={mode} onMode={onMode} />}
-            <View className="bg-surface gap-3 rounded-2xl p-4">
-                <Text className="text-muted text-caption font-sans-medium">{t("calculator.request.amount")}</Text>
-                <AmountPreview amountLine={amountLine} conversionLine={conversionLine} rateLine={rateLine} />
-                {profile === null ? null : <ProfileDetails profile={profile} />}
-            </View>
-
-            <Pressable
-                accessibilityRole="button"
-                className="flex-row items-center gap-1.5 self-start py-1 active:opacity-60"
-                onPress={onEdit}
-            >
-                <HugeiconsIcon color={colors.tint} icon={Edit02Icon} size={18} />
-                <Text className="text-tint font-sans-medium text-callout">{t("common.edit")}</Text>
-            </Pressable>
-
-            {error === null ? null : <Text className="text-danger text-callout font-sans">{error}</Text>}
-
-            <View className="flex-row gap-3">
-                <Button
-                    className="flex-1 rounded-full"
-                    onPress={onCopy}
-                    size="lg"
-                    startContent={<HugeiconsIcon color={colors.foreground} icon={Copy01Icon} size={18} />}
-                    variant="secondary"
-                >
-                    {copied ? t("calculator.share.copied") : t("calculator.share.copyText")}
-                </Button>
-                <Button
-                    className="flex-1 rounded-full"
-                    disabled={sharing}
-                    onPress={onShare}
-                    size="lg"
-                    variant="primary"
-                >
-                    {t("calculator.request.share")}
-                </Button>
-            </View>
         </View>
     );
 }

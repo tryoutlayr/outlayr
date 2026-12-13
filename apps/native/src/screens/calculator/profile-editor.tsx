@@ -1,19 +1,24 @@
+import type { BottomSheetModal } from "@expo/ui/community/bottom-sheet";
 import { BottomSheetTextInput } from "@expo/ui/community/bottom-sheet";
 import Add01Icon from "@hugeicons-pro/core-stroke-rounded/Add01Icon";
 import Delete01Icon from "@hugeicons-pro/core-stroke-rounded/Delete01Icon";
 import Link01Icon from "@hugeicons-pro/core-stroke-rounded/Link01Icon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
 import { Button } from "panelui-native/components/button";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 
+import { CurrencyPickerSheet } from "@/components/currency-picker-sheet";
 import { Text, ROUNDED } from "@/components/text";
 import type { CalculatorProfile } from "@/data/calculator-profiles";
-import { PAGO_MOVIL } from "@/domain/calculator-share";
+import { PAGO_MOVIL, suggestedCurrency } from "@/domain/calculator-share";
+import type { CalculatorShareFormat } from "@/domain/calculator-share";
 import { newId } from "@/domain/ids";
 import { matchingBanks, pagoMovilBank, pagoMovilDetails } from "@/domain/pago-movil";
 import { useTranslation } from "@/i18n/context";
 import { useColors } from "@/theme/use-colors";
+
+import { ShareFormat } from "./share-format";
 
 const DOCUMENT_TYPES = ["V", "E", "J", "G", "P"] as const;
 
@@ -74,14 +79,23 @@ export function ProfileEditor({ onCancel, onDelete, onSave, profile, saving, sav
     const [extras, setExtras] = useState<EditableField[]>(() =>
         profile !== null && profile.method === PAGO_MOVIL ? profile.fields.slice(3).map((field) => ({ ...field })) : []
     );
+    const [preferredCurrency, setPreferredCurrency] = useState<string | null | undefined>(
+        profile !== null && profile.method !== PAGO_MOVIL ? profile.preferredCurrency : undefined
+    );
+    const [shareFormat, setShareFormat] = useState<CalculatorShareFormat>(profile?.shareFormat ?? "text");
     const [error, setError] = useState<string | null>(null);
 
+    const currencyRef = useRef<BottomSheetModal>(null);
     const [choosingBank, setChoosingBank] = useState(false);
     const bankMatches = choosingBank ? matchingBanks(bank) : [];
 
     const cleanExtras = extras
         .map((field) => ({ label: field.label.trim(), value: field.value.trim() }))
         .filter((field) => field.label !== "" && field.value !== "");
+
+    // Undefined keeps following the method's suggestion; an explicit null means the calculator's own currency.
+    const currencyValue = preferredCurrency === undefined ? suggestedCurrency(otherMethod) : preferredCurrency;
+    const canClearCurrency = preferredCurrency !== null && currencyValue !== null;
 
     const save = () => {
         const trimmedName = name.trim();
@@ -105,30 +119,34 @@ export function ProfileEditor({ onCancel, onDelete, onSave, profile, saving, sav
             );
             return;
         }
-        const saved: CalculatorProfile =
-            method === "pagoMovil" && details
-                ? {
-                      fields: [
-                          { label: t("calculator.profile.bank"), value: details.bank },
-                          {
-                              label: t("calculator.profile.document"),
-                              value: details.document,
-                          },
-                          { label: t("calculator.profile.phone"), value: details.phone },
-                          ...cleanExtras,
-                      ],
-                      id: profile?.id ?? newId(),
-                      method: PAGO_MOVIL,
-                      name: trimmedName,
-                  }
-                : {
-                      fields: fields
-                          .map((field) => ({ label: field.label.trim(), value: field.value.trim() }))
-                          .filter((field) => field.label !== "" && field.value !== ""),
-                      id: profile?.id ?? newId(),
-                      method: otherMethod.trim() === "" ? t("calculator.profile.methodOther") : otherMethod.trim(),
-                      name: trimmedName,
-                  };
+        let saved: CalculatorProfile;
+        if (method === "pagoMovil" && details) {
+            saved = {
+                fields: [
+                    { label: t("calculator.profile.bank"), value: details.bank },
+                    {
+                        label: t("calculator.profile.document"),
+                        value: details.document,
+                    },
+                    { label: t("calculator.profile.phone"), value: details.phone },
+                    ...cleanExtras,
+                ],
+                id: profile?.id ?? newId(),
+                method: PAGO_MOVIL,
+                name: trimmedName,
+            };
+        } else {
+            const other = {
+                fields: fields
+                    .map((field) => ({ label: field.label.trim(), value: field.value.trim() }))
+                    .filter((field) => field.label !== "" && field.value !== ""),
+                id: profile?.id ?? newId(),
+                method: otherMethod.trim() === "" ? t("calculator.profile.methodOther") : otherMethod.trim(),
+                name: trimmedName,
+                shareFormat,
+            };
+            saved = preferredCurrency === undefined ? other : { ...other, preferredCurrency };
+        }
         setError(null);
         onSave(saved);
     };
@@ -275,6 +293,18 @@ export function ProfileEditor({ onCancel, onDelete, onSave, profile, saving, sav
             )}
 
             <Text className="text-muted text-caption font-sans">{t("calculator.profile.includeHint")}</Text>
+
+            {method === "other" ? (
+                <SharePreferences
+                    canClearCurrency={canClearCurrency}
+                    currency={currencyValue}
+                    onClearCurrency={() => setPreferredCurrency(null)}
+                    onOpenCurrency={() => currencyRef.current?.present()}
+                    onShareFormat={setShareFormat}
+                    shareFormat={shareFormat}
+                />
+            ) : null}
+
             {error === null && saveError === null ? null : (
                 <Text className="text-danger text-callout font-sans">{error ?? saveError}</Text>
             )}
@@ -298,7 +328,79 @@ export function ProfileEditor({ onCancel, onDelete, onSave, profile, saving, sav
                     </Button>
                 )}
             </View>
+
+            {method === "other" ? (
+                <CurrencyPickerSheet
+                    onSelect={(code) => {
+                        currencyRef.current?.dismiss();
+                        setPreferredCurrency(code);
+                    }}
+                    ref={currencyRef}
+                    selected={currencyValue ?? ""}
+                />
+            ) : null}
         </View>
+    );
+}
+
+function SharePreferences({
+    canClearCurrency,
+    currency,
+    onClearCurrency,
+    onOpenCurrency,
+    onShareFormat,
+    shareFormat,
+}: {
+    canClearCurrency: boolean;
+    currency: string | null;
+    onClearCurrency: () => void;
+    onOpenCurrency: () => void;
+    onShareFormat: (mode: CalculatorShareFormat) => void;
+    shareFormat: CalculatorShareFormat;
+}) {
+    const t = useTranslation();
+    const currencyLabel = currency ?? t("calculator.profile.useCalculator");
+    return (
+        <>
+            <View>
+                <Text className="text-muted text-caption font-sans-medium pb-2">
+                    {t("calculator.profile.currency")}
+                </Text>
+                <View className="bg-surface overflow-hidden rounded-xl">
+                    <Pressable
+                        accessibilityLabel={t("calculator.profile.currency")}
+                        accessibilityRole="button"
+                        accessibilityValue={{ text: currencyLabel }}
+                        className="justify-center px-3.5 py-3 active:opacity-60"
+                        onPress={onOpenCurrency}
+                    >
+                        <Text
+                            adjustsFontSizeToFit
+                            className="text-foreground font-sans-medium text-callout"
+                            numberOfLines={1}
+                        >
+                            {currencyLabel}
+                        </Text>
+                    </Pressable>
+                    {canClearCurrency ? (
+                        <Pressable
+                            accessibilityRole="button"
+                            className="border-border border-t px-3.5 py-2.5 active:opacity-60"
+                            onPress={onClearCurrency}
+                        >
+                            <Text className="text-tint font-sans-medium text-callout">
+                                {t("calculator.profile.useCalculator")}
+                            </Text>
+                        </Pressable>
+                    ) : null}
+                </View>
+            </View>
+
+            <View>
+                <Text className="text-muted text-caption font-sans-medium pb-2">{t("calculator.profile.format")}</Text>
+                <ShareFormat allowDetails mode={shareFormat} onMode={onShareFormat} />
+            </View>
+        </>
     );
 }
 
@@ -317,20 +419,22 @@ function ArbitraryFields({
     return (
         <>
             {fields.map((field, index) => (
-                <View className="flex-row items-end gap-2" key={`field-${index}`}>
-                    <View className="flex-1">
-                        <Field
-                            label={t("calculator.profile.fieldLabel")}
-                            onChange={(value) => setField(index, { label: value })}
-                            value={field.label}
-                        />
-                    </View>
-                    <View className="flex-[2]">
-                        <Field
-                            label={t("calculator.profile.fieldValue")}
-                            onChange={(value) => setField(index, { value })}
-                            value={field.value}
-                        />
+                <View className="flex-row items-center gap-2" key={`field-${index}`}>
+                    <View className="flex-1 flex-row flex-wrap gap-2">
+                        <View className="grow basis-[156px]">
+                            <Field
+                                label={t("calculator.profile.fieldLabel")}
+                                onChange={(value) => setField(index, { label: value })}
+                                value={field.label}
+                            />
+                        </View>
+                        <View className="grow basis-[156px]">
+                            <Field
+                                label={t("calculator.profile.fieldValue")}
+                                onChange={(value) => setField(index, { value })}
+                                value={field.value}
+                            />
+                        </View>
                     </View>
                     <Pressable
                         accessibilityLabel={t("calculator.profile.removeField")}
