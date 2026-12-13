@@ -1,3 +1,4 @@
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import { expect, test, vi } from "vite-plus/test";
 
@@ -22,7 +23,8 @@ vi.mock("@shopify/react-native-skia", () => ({
     },
 }));
 vi.mock("./data-transfer", () => ({
-    shareFile: (_bytes: Uint8Array, name: string) => Effect.sync(() => cache.set(name, Date.now())),
+    shareFile: (_bytes: Uint8Array, name: string) =>
+        Clock.currentTimeMillis.pipe(Effect.map((now) => cache.set(name, now))),
 }));
 vi.mock("expo-file-system", () => {
     class File {
