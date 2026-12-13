@@ -14,6 +14,9 @@ const PAGES = [
     { path: "/boot-check-missing-page", status: 404 },
 ];
 const TIMEOUT_MS = 20_000;
+// Requests still in flight when the page settles get this long to finish, so a late failure isn't missed.
+const SETTLE_MS = 5000;
+const QUIET_MS = 300;
 // A hung Chrome or server would otherwise hold the job until its CI timeout.
 const WATCHDOG_MS = 120_000;
 // react-dom tags each node it adopts with `__reactFiber$…`.
@@ -38,6 +41,7 @@ type CdpEvent =
     | { method: "Fetch.requestPaused"; params: { requestId: string } }
     | { method: "Log.entryAdded"; params: { entry: { level: string; text: string; url?: string } } }
     | { method: "Network.loadingFailed"; params: { canceled?: boolean; errorText: string; requestId: string } }
+    | { method: "Network.loadingFinished"; params: { requestId: string } }
     | { method: "Network.requestWillBeSent"; params: { request: { url: string }; requestId: string } }
     | { method: "Network.responseReceived"; params: { response: { status: number; url: string }; type: string } }
     | { method: "Page.loadEventFired" }
@@ -89,11 +93,23 @@ for (const child of [server, chrome]) {
     // A binary that fails to spawn ends its streams, so waitForLine reports it; this only keeps Node from crashing.
     child.on("error", (error) => console.error(error.message));
 }
+let stopping: Promise<void> | undefined;
+// The watchdog and the finally block can both get here; the first caller does the work.
+const stopChildren = () =>
+    (stopping ??= (async () => {
+        server.kill();
+        chrome.kill();
+        // Chrome still holds the profile for a moment after the signal.
+        await sleep(500);
+        try {
+            rmSync(profile, { force: true, recursive: true });
+        } catch (error) {
+            console.error(`Could not remove the Chrome profile: ${String(error)}`);
+        }
+    })());
 const watchdog = setTimeout(() => {
     console.error(`The boot check took longer than ${WATCHDOG_MS / 1000}s.`);
-    server.kill();
-    chrome.kill();
-    process.exit(1);
+    void stopChildren().finally(() => process.exit(1));
 }, WATCHDOG_MS);
 
 try {
@@ -106,11 +122,7 @@ try {
     }
 } finally {
     clearTimeout(watchdog);
-    server.kill();
-    chrome.kill();
-    // Chrome still holds the profile for a moment after the signal.
-    await sleep(500);
-    rmSync(profile, { force: true, recursive: true });
+    await stopChildren();
 }
 
 async function checkPages(browserUrl: string) {
@@ -119,6 +131,11 @@ async function checkPages(browserUrl: string) {
     let nextId = 0;
     const replies = new Map<number, PromiseWithResolvers<CdpReply>>();
     const listeners = new Set<(event: CdpEvent) => void>();
+    socket.addEventListener("close", () => {
+        for (const reply of replies.values()) {
+            reply.reject(new Error("Chrome disconnected"));
+        }
+    });
     socket.addEventListener("message", ({ data }) => {
         const message: CdpReply | CdpEvent = JSON.parse(String(data));
         if ("id" in message) {
@@ -132,13 +149,15 @@ async function checkPages(browserUrl: string) {
         }
     });
     const send = async <Result>(method: string, params: CdpParams = {}, sessionId?: string) => {
+        if (socket.readyState !== WebSocket.OPEN) {
+            throw new Error(`${method}: Chrome disconnected`);
+        }
         nextId += 1;
         const id = nextId;
         const reply = Promise.withResolvers<CdpReply>();
         replies.set(id, reply);
         socket.send(JSON.stringify({ id, method, params, sessionId }));
-        const { error, result } = await reply.promise;
-        replies.delete(id);
+        const { error, result } = await reply.promise.finally(() => replies.delete(id));
         if (error) {
             throw new Error(`${method}: ${error.message}`);
         }
@@ -151,24 +170,25 @@ async function checkPages(browserUrl: string) {
     const page = <Result>(method: string, params?: CdpParams) => send<Result>(method, params, sessionId);
     await Promise.all(["Log.enable", "Network.enable", "Page.enable", "Runtime.enable"].map((method) => page(method)));
     // Answer the session lookup as signed out, so the pages render without a backend behind the auth proxy.
+    // A rejected fulfil leaves the lookup unanswered, so it counts as a failure rather than noise.
+    const failures: string[] = [];
     listeners.add((event) => {
         if (event.method === "Fetch.requestPaused") {
-            // A navigation can cancel the request first, which rejects the fulfil harmlessly.
             page("Fetch.fulfillRequest", {
                 body: btoa("null"),
                 requestId: event.params.requestId,
                 responseCode: 200,
                 responseHeaders: [{ name: "content-type", value: "application/json" }],
-            }).catch(() => undefined);
+            }).catch((error: unknown) => failures.push(`could not answer the session lookup: ${String(error)}`));
         }
     });
     await page("Fetch.enable", { patterns: [{ urlPattern: `${origin}/api/auth/*` }] });
 
-    const failures: string[] = [];
     for (const { path, status } of PAGES) {
         const url = origin + path;
         const problems: string[] = [];
         const requests = new Map<string, string>();
+        const inFlight = new Set<string>();
         const expected = (text: string) => text.includes(convexHost);
         let documentStatus = 0;
         let loaded = false;
@@ -202,6 +222,13 @@ async function checkPages(browserUrl: string) {
                 }
                 case "Network.requestWillBeSent": {
                     requests.set(event.params.requestId, event.params.request.url);
+                    if (event.params.request.url.startsWith(origin)) {
+                        inFlight.add(event.params.requestId);
+                    }
+                    break;
+                }
+                case "Network.loadingFinished": {
+                    inFlight.delete(event.params.requestId);
                     break;
                 }
                 case "Network.responseReceived": {
@@ -214,6 +241,7 @@ async function checkPages(browserUrl: string) {
                     break;
                 }
                 case "Network.loadingFailed": {
+                    inFlight.delete(event.params.requestId);
                     const failedUrl = requests.get(event.params.requestId) ?? event.params.requestId;
                     if (!event.params.canceled && !expected(failedUrl)) {
                         problems.push(`${event.params.errorText} ${failedUrl}`);
@@ -232,14 +260,33 @@ async function checkPages(browserUrl: string) {
             (await page<{ result: { value?: unknown } }>("Runtime.evaluate", { expression, returnByValue: true }))
                 .result.value;
         let hydrated = false;
-        for (const deadline = Date.now() + TIMEOUT_MS; !hydrated && Date.now() < deadline;) {
+        for (
+            const deadline = Date.now() + TIMEOUT_MS;
+            !hydrated && socket.readyState === WebSocket.OPEN && Date.now() < deadline;
+        ) {
             await sleep(250);
             // The execution context can be swapped mid-navigation, which rejects the probe until the next poll.
             hydrated = loaded && (await evaluate(HYDRATED).catch(() => false)) === true;
         }
-        // Lazy chunks and effects that run after hydration get a moment to fail.
+        if (socket.readyState !== WebSocket.OPEN) {
+            throw new Error("Chrome disconnected");
+        }
+        // Lazy chunks and effects that run after hydration get a moment to start, then until the network stays
+        // quiet for QUIET_MS (at most SETTLE_MS) to finish or fail.
         await sleep(1500);
+        let quietSince = Date.now();
+        for (const deadline = Date.now() + SETTLE_MS; Date.now() < deadline;) {
+            await sleep(100);
+            if (inFlight.size > 0) {
+                quietSince = Date.now();
+            } else if (Date.now() - quietSince >= QUIET_MS) {
+                break;
+            }
+        }
         listeners.delete(listener);
+        for (const requestId of inFlight) {
+            problems.push(`still loading after ${SETTLE_MS / 1000}s: ${requests.get(requestId)}`);
+        }
 
         const alert = await evaluate(ALERT);
         if (typeof alert === "string") {

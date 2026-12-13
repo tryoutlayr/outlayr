@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { gzipSync } from "node:zlib";
@@ -14,8 +14,11 @@ const CSS_BUDGET_GZIP_KB = 51;
 
 const OUTPUT = resolve(import.meta.dirname, "../.output");
 const ASSETS = join(OUTPUT, "public/assets");
-// Static `import … from "./x.js"`, `import "./x.js"` and `export … from "./x.js"`; `import("./x.js")` never matches.
-const STATIC_IMPORT = /(?:import|export)\s*(?:[\w$*{},\s]*?from\s*)?["']\.\/(?<chunk>[^"']+\.js)["']/g;
+// Static `import … from "./x.js"`, `import "./x.js"` and `export … from "./x.js"`, string export names included.
+// Only at a statement start (after `;`, `}`, a newline or a comment), so text in a string rarely matches.
+// `import("./x.js")` never does.
+const STATIC_IMPORT =
+    /(?<=^|[;}\n]|\*\/)\s*(?:import|export)\s*(?:[^;\n]*?\bfrom\s*)?["']\.\/(?<chunk>[^"']+\.js)["']/g;
 
 interface StartManifest {
     routes: Record<string, { children?: string[]; preloads?: string[]; scripts?: { attrs: { src?: string } }[] }>;
@@ -38,14 +41,17 @@ const parents = new Map(
 );
 
 const asChunk = (src: string) => src.replace(/^\/assets\//, "");
-const visit = (chunk: string, graph: Set<string>) => {
+const visit = (chunk: string, graph: Set<string>, importer = asChunk(entrySrc)) => {
     if (graph.has(chunk)) {
         return;
+    }
+    if (!existsSync(join(ASSETS, chunk))) {
+        throw new Error(`${importer} imports ${chunk}, which is not in .output/public/assets.`);
     }
     graph.add(chunk);
     for (const { groups } of readFileSync(join(ASSETS, chunk), "utf-8").matchAll(STATIC_IMPORT)) {
         if (groups?.chunk) {
-            visit(groups.chunk, graph);
+            visit(groups.chunk, graph, chunk);
         }
     }
 };
