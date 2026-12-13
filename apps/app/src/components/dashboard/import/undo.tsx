@@ -49,7 +49,6 @@ export function useImportAccount(record: Pick<ImportRecord, "accountIds"> | null
 export function useUndoImport() {
     const store = useImportStore();
     const committer = useLedgerCommitter();
-    const { ledger } = useDashboard();
     const { history } = useIntlayer("dashboard-import");
     return (record: ImportRecord) => {
         if (!store) {
@@ -66,6 +65,7 @@ export function useUndoImport() {
             return;
         }
         const now = Date.now();
+        const ledger = committer.current();
         const kept =
             target.source === "moneyManager" ||
             target.source === "tuCaja" ||

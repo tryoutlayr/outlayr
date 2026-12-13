@@ -469,6 +469,7 @@ function LiveDashboard({ bare, books, children }: { bare: boolean; books: Ledger
     const opening = landing === "landed" ? null : loaded.opening;
     // Sync pages and writes repaint first; revaluing the ledger follows at low priority, so input never waits on it.
     // The opening defers with the rows: dropping it before the history arrives would paint balances without it.
+    // ledger.books therefore trails sync, so a write that derives rows from it reads committer.current() instead.
     const live = { books, opening };
     const settled = useDeferredValue(live);
     const { dbClient } = Route.useRouteContext();

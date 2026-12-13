@@ -2,7 +2,6 @@ import { api } from "@outlayr/backend/convex/_generated/api";
 import { createToaster } from "panelui-web/toast";
 import { useIntlayer } from "react-intlayer";
 
-import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
 import type { ToastSurface } from "@/components/dashboard/shell/ledger-committer";
 import {
@@ -58,23 +57,22 @@ let flushHeldDelete: (() => void) | null = null;
 
 export function useCategoryWrites() {
     const committer = useLedgerCommitter(settingsNotices);
-    const { ledger } = useDashboard();
     const copy = useIntlayer("dashboard-categories");
-    const rows = ledger.books.categories;
+    const rows = () => committer.current().books.categories;
 
     const add = (draft: CategoryDraft) => {
-        const made = newCategory(rows, draft, crypto.randomUUID(), Date.now());
+        const made = newCategory(rows(), draft, crypto.randomUUID(), Date.now());
         void committer.commit([categoryPush(made)], { failed: copy.failed.value });
         return made.localId;
     };
 
     const update = (doc: Category, draft: CategoryDraft) => {
-        const edited = categoryPush(editedCategory(rows, doc, draft, Date.now()));
+        const edited = categoryPush(editedCategory(rows(), doc, draft, Date.now()));
         void committer.commit([edited], { failed: copy.failed.value });
     };
 
     const reorder = (orderedIds: readonly string[]) => {
-        const changed = reorderedCategories(rows, orderedIds, Date.now());
+        const changed = reorderedCategories(rows(), orderedIds, Date.now());
         if (changed.length > 0) {
             void committer.commit(changed, { failed: copy.failed.value });
         }
@@ -82,7 +80,7 @@ export function useCategoryWrites() {
 
     const remove = (id: string) => {
         flushHeldDelete?.();
-        const deletion = deletionOf(ledger.books, id);
+        const deletion = deletionOf(committer.current().books, id);
         if (!deletion) {
             return;
         }
