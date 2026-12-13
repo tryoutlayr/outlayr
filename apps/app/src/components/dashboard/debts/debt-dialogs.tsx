@@ -889,7 +889,9 @@ function NewDebt({
         if (person === null && caps.accounts) {
             return;
         }
+        // The date chip checked the cap then, and another device may have added a plan since.
         if (planDay !== null && !onCredit && after !== 0 && payoff.full(person?.account.id ?? null)) {
+            setPayoffBlocked(true);
             return;
         }
         const current = { ...ledger, books: ledgerBooks(db) };
@@ -920,7 +922,7 @@ function NewDebt({
             categoryId: entry.categoryId,
             currency,
             move: {
-                accountId: move.state.accountId,
+                accountId: move.account?.id ?? move.state.accountId,
                 cross: move.state.cross,
                 day: move.state.day,
                 usd: move.state.usd,
@@ -1193,7 +1195,7 @@ function SomethingIOwe({ draft: seed, onClose }: { draft?: OweValues; onClose: (
             amount: typed,
             categoryId,
             move: {
-                accountId: moveState.accountId,
+                accountId: move.account?.id ?? move.state.accountId,
                 cross: moveState.cross,
                 day: moveState.day,
                 usd: moveState.usd,
