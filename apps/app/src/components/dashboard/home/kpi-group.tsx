@@ -1,142 +1,158 @@
-import { Kpi } from "panelui-web/kpi";
-import { useContext, useId } from "react";
+import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
+import ArrowUp01Icon from "@hugeicons/core-free-icons/ArrowUp01Icon";
+import ArrowUpRight01Icon from "@hugeicons/core-free-icons/ArrowUpRight01Icon";
+import Coins01Icon from "@hugeicons/core-free-icons/Coins01Icon";
+import PieChartIcon from "@hugeicons/core-free-icons/PieChartIcon";
+import PiggyBankIcon from "@hugeicons/core-free-icons/PiggyBankIcon";
+import Wallet01Icon from "@hugeicons/core-free-icons/Wallet01Icon";
+import { HugeiconsIcon } from "@hugeicons/react";
+import type { IconSvgElement } from "@hugeicons/react";
+import { useContext } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { kpis } from "@/lib/dashboard-series";
+import { round } from "@/lib/dashboard-series-ledger";
 import { netWorthPoints } from "@/lib/dashboard-series-net-worth";
 import { isCustomKey, rangeKindOf } from "@/lib/dashboard-series-period";
+import { useNumberLocale } from "@/lib/exchange-locale";
+import { daysBetween } from "@/lib/ledger";
 import { LedgerSettingsContext, useDisplayFormat } from "@/lib/ledger-settings";
-import { stretch } from "@/lib/svg-stretch";
 
-import { percentChange } from "./format";
-import { categorySpend, sparks } from "./model";
+import { categorySpend } from "./model";
 
 const PERCENT = 100;
-const STACK_OVER = 12;
-// Equal cells, padding included: flex-1 alone gives the first and last cell more room.
-const EQUAL_COLUMNS =
-    "@3xl:grid @3xl:auto-cols-fr @3xl:grid-flow-col @3xl:divide-x-0 @3xl:*:not-first:border-s @3xl:*:not-first:border-border";
 export const TWO_BY_TWO =
     "@max-3xl:grid @max-3xl:grid-cols-2 @max-3xl:gap-y-5 @max-3xl:divide-x-0 @max-3xl:*:odd:border-e @max-3xl:*:odd:ps-0 @max-3xl:*:odd:pe-3 @max-3xl:*:even:ps-3 @max-3xl:*:even:pe-0";
-// The spark backs out of the cell padding (px-4, none at the outer edges) and the group's p-5
-// so it reaches both borders and the bottom.
-const SPARK_BLEED =
-    "overflow-hidden [&>*>svg]:-mx-4 [&>*>svg]:-mb-5 [&>:first-child>svg]:-ms-5 [&>:last-child>svg]:-me-5";
-// TWO_BY_TWO pads cells pe-3/ps-3 instead, and the top row's spark stops at the row gap.
-const SPARK_BLEED_TWO_BY_TWO =
-    "@max-3xl:[&>:nth-child(odd)>svg]:-ms-5 @max-3xl:[&>:nth-child(odd)>svg]:-me-3 @max-3xl:[&>:nth-child(even)>svg]:-ms-3 @max-3xl:[&>:nth-child(even)>svg]:-me-5 @max-3xl:[&>:nth-child(-n+2)>svg]:mb-0";
 export const STACKED =
     "@max-sm:flex @max-sm:flex-col @max-sm:gap-y-4 @max-sm:divide-y-0 @max-sm:divide-x-0 @max-sm:*:px-0 @max-sm:*:odd:border-e-0 @max-sm:*:odd:pe-0 @max-sm:*:even:ps-0";
 
-const percentOf = (share: number) => `${Math.round(share * PERCENT)}%`;
-const pointsOf = (change: number) => `${change > 0 ? "+" : ""}${(change * PERCENT).toFixed(1)}`;
+const RULER_MASK = "repeating-linear-gradient(90deg,black 0 2.8px,transparent 2.8px 6px)";
 
-const GOOD = "text-app-income";
-const BAD = "text-app-spend";
-const FLAT = "text-muted-foreground";
-
-function toneOf(delta: number | null, good: "down" | "up") {
-    if (delta === null || delta === 0) {
-        return FLAT;
-    }
-    const rises = delta > 0;
-    return rises === (good === "up") ? GOOD : BAD;
+function toneOf(delta: number, good: "down" | "up") {
+    return delta > 0 === (good === "up") ? "text-app-income" : "text-app-spend";
 }
 
-interface AreaSparkProps {
-    points: number[] | null;
-    tone: string;
-}
-
-function AreaSpark({ points, tone }: AreaSparkProps) {
-    const id = useId();
-    if (!points || points.length < 2) {
-        return null;
-    }
-    const width = 100;
-    const height = 40;
-    const low = Math.min(...points);
-    const spread = Math.max(...points) - low || 1;
-    const step = width / (points.length - 1);
-    const ys = points.map((value) => height - ((value - low) / spread) * (height - 2) - 1);
-    const line = ys
-        .map((y, index) => `${index === 0 ? "M" : "L"}${(index * step).toFixed(2)} ${y.toFixed(2)}`)
-        .join(" ");
-    const area = `${line} L${width} ${height} L0 ${height} Z`;
+function Ruler({ fill, prior, value }: { fill: string; prior: number; value: number }) {
+    const max = Math.max(Math.abs(value), Math.abs(prior));
+    const at = (amount: number) => (max === 0 ? 0 : (Math.abs(amount) / max) * 90);
+    const width = at(value);
     return (
-        <svg
-            aria-hidden
-            className={`app-spark-in pointer-events-none mt-auto hidden h-11 w-auto self-stretch @sm:block @3xl:h-14 ${tone}`}
-            preserveAspectRatio="none"
-            ref={stretch}
-            viewBox={`0 0 ${width} ${height}`}
-        >
-            <defs>
-                <linearGradient id={id} x1="0" x2="0" y1="0" y2="1">
-                    <stop offset="0" style={{ stopColor: "currentColor", stopOpacity: 0 }} />
-                    <stop offset="1" style={{ stopColor: "currentColor", stopOpacity: 0.18 }} />
-                </linearGradient>
-            </defs>
-            <path d={area} fill={`url(#${id})`} />
-            <path
-                d={line}
-                fill="none"
-                stroke="currentColor"
-                strokeOpacity="0.35"
-                strokeWidth="0.5"
-                vectorEffect="non-scaling-stroke"
+        <div aria-hidden className="relative mt-[15px] mb-[13px] hidden h-[9px] @[640px]:block">
+            <span
+                className="bg-app-rule absolute inset-0"
+                style={{ maskImage: RULER_MASK, WebkitMaskImage: RULER_MASK }}
             />
-        </svg>
+            {width > 0 ? (
+                <span
+                    className="absolute inset-y-0 left-0"
+                    style={{
+                        backgroundColor: fill,
+                        maskImage: RULER_MASK,
+                        WebkitMaskImage: RULER_MASK,
+                        width: `${width}%`,
+                    }}
+                />
+            ) : null}
+            {prior === 0 ? null : (
+                <span
+                    className="bg-app-ink ring-app-group absolute -top-[3px] h-[15px] w-[2px] rounded-full ring-2"
+                    style={{ left: `calc(${at(prior)}% - 1px)` }}
+                />
+            )}
+        </div>
     );
 }
 
-interface FigureProps {
-    change: string | null;
-    changeTone: string;
-    compare: ReactNode;
-    label: ReactNode;
-    points: number[] | null;
-    tone: string;
-    value: string;
+function Delta({ amount, good, label }: { amount: number; good: "down" | "up"; label: ReactNode }) {
+    if (amount === 0) {
+        return <span className="text-app-caption text-app-muted shrink-0 font-[550]">{label}</span>;
+    }
+    const rises = amount > 0;
+    return (
+        <span
+            className={`text-app-caption inline-flex shrink-0 items-center gap-0.5 font-[550] ${toneOf(amount, good)}`}
+        >
+            <span className="sr-only">{rises ? "+" : "−"}</span>
+            <HugeiconsIcon icon={rises ? ArrowUp01Icon : ArrowDown01Icon} size={12} strokeWidth={2.2} />
+            {label}
+        </span>
+    );
 }
 
-function Figure({ change, changeTone, compare, label, points, tone, value }: FigureProps) {
+interface CellProps {
+    accent: "worth" | "income" | "trace" | "kept";
+    amount: string;
+    compare: ReactNode;
+    delta: ReactNode;
+    icon: IconSvgElement;
+    label: ReactNode;
+    note?: ReactNode;
+    prior: number;
+    ruler: boolean;
+    value: number;
+}
+
+function Cell({ accent, amount, compare, delta, icon, label, note, prior, ruler, value }: CellProps) {
+    const tone = `var(--color-app-${accent})`;
     return (
-        <Kpi className="min-w-0 gap-0">
-            <Kpi.Header>
-                <Kpi.Title className="text-app-label @max-3xl:whitespace-normal">{label}</Kpi.Title>
-                {change ? (
-                    <Kpi.Actions>
-                        <span className={`dash-figure text-app-caption font-medium ${changeTone}`}>{change}</span>
-                    </Kpi.Actions>
+        <div
+            className="rounded-app-lg bg-app-group flex min-w-0 flex-col border px-3.5 py-3 shadow-(--shadow-app-panel) @[640px]:min-h-[140px] @[640px]:px-4.5 @[640px]:py-4"
+            style={{
+                backgroundImage: `linear-gradient(125deg, color-mix(in srgb, ${tone} 5%, transparent), transparent 86%)`,
+                borderColor: `color-mix(in srgb, ${tone} 12%, var(--color-app-group))`,
+            }}
+        >
+            <div className="flex min-w-0 items-center gap-1.5">
+                <span
+                    className="text-app-caption @[640px]:text-app-label flex min-w-0 shrink-0 items-center gap-1.5 font-[550]"
+                    style={{ color: tone }}
+                >
+                    <HugeiconsIcon className="hidden @[640px]:block" icon={icon} size={17} strokeWidth={2} />
+                    {label}
+                </span>
+                {note ? (
+                    <span className="text-app-caption text-app-muted hidden min-w-0 truncate @[640px]:block">
+                        {note}
+                    </span>
                 ) : null}
-            </Kpi.Header>
-            <Kpi.Value className="dash-figure text-app-figure @max-sm:text-app-title mt-2 font-semibold whitespace-nowrap">
-                {value}
-            </Kpi.Value>
-            <Kpi.Footer className="mt-1 mb-3 h-5">
-                <span className="text-app-caption text-muted-foreground block min-w-0 flex-1 truncate">{compare}</span>
-            </Kpi.Footer>
-            <AreaSpark points={points} tone={tone} />
-        </Kpi>
+            </div>
+            <div className="@container mt-1.5 [--amount-size:var(--text-app-compact)] @[640px]:[--amount-size:var(--text-app-figure)]">
+                <div
+                    className="dash-figure text-app-ink font-medium tracking-[-0.065em] wrap-anywhere"
+                    style={{
+                        fontSize: `clamp(var(--text-app-label), ${166 / amount.length}cqi, var(--amount-size))`,
+                        lineHeight: 1.25,
+                    }}
+                >
+                    {amount}
+                </div>
+            </div>
+            {ruler ? <Ruler fill={tone} prior={prior} value={value} /> : null}
+            <div className="mt-auto hidden min-w-0 items-center gap-1.5 @[640px]:flex">
+                {ruler ? delta : null}
+                <span className="text-app-caption text-app-muted min-w-0 truncate">{compare}</span>
+            </div>
+        </div>
     );
 }
 
 export function KpiGroup({ quiet }: { quiet: boolean }) {
     const { filters, ledger } = useDashboard();
     const { incomeTracking } = useContext(LedgerSettingsContext);
-    const copy = useIntlayer("dashboard-home").kpi;
+    const { everyDay: dayCopy, kpi: copy } = useIntlayer("dashboard-home");
     const { money } = useDisplayFormat();
+    const numberLocale = useNumberLocale();
     const scope = { accounts: filters.accounts };
     const figures = kpis(ledger, filters.range, scope);
-    const lines = sparks(ledger, filters.range, scope);
     const picked =
         filters.categories.length > 0 ? categorySpend(ledger, filters.range, scope, filters.categories) : null;
     const spentNow = picked
         ? { ...figures.spent, delta: picked.delta, prior: picked.prior, value: picked.value }
         : figures.spent;
+    const through = filters.range.to < ledger.today ? filters.range.to : ledger.today;
+    const elapsed = daysBetween(filters.range.from, through) + 1;
     const shown = (value: number) => money(value, ledger.currency);
     const kind = rangeKindOf(filters.range.key);
     let priorWord: string = copy.lastMonth.value;
@@ -151,74 +167,117 @@ export function KpiGroup({ quiet }: { quiet: boolean }) {
     const priorShare = picked ? picked.share - picked.shareChange : 0;
     // A period with nothing in it has no history worth drawing, and its closing balance says nothing either.
     const now = quiet ? (netWorthPoints(ledger, scope, [ledger.now])[0]?.net ?? 0) : null;
-    const values = {
-        income: shown(figures.income.value),
-        kept: shown(figures.kept.value),
-        netWorth: shown(now ?? figures.netWorth.value),
-        spent: shown(spentNow.value),
-    };
-    const longest = Math.max(
-        ...(incomeTracking
-            ? [values.netWorth, values.income, values.spent, values.kept]
-            : [values.netWorth, values.spent]
-        ).map((value) => value.length)
-    );
-    const layout = `${EQUAL_COLUMNS} ${SPARK_BLEED} ${incomeTracking ? `${TWO_BY_TWO} ${SPARK_BLEED_TWO_BY_TWO}` : ""} ${longest > STACK_OVER ? STACKED : ""}`;
-    const sharePoints = picked ? picked.shareChange * PERCENT : null;
+    const netWorth = now ?? figures.netWorth.value;
+    const aDay = dayCopy.aDay({ amount: shown(elapsed > 0 ? round(ledger, spentNow.value / elapsed) : 0) }).value;
+    const percent = new Intl.NumberFormat(numberLocale, { maximumFractionDigits: 0, style: "percent" });
+    const percentOf = (share: number) => percent.format(share);
+    const changeFormat = new Intl.NumberFormat(numberLocale, {
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 1,
+        style: "percent",
+    });
+    const percentChangeOf = (delta: number) => changeFormat.format(Math.abs(delta));
+    const keptNote =
+        figures.kept.share === null
+            ? undefined
+            : `· ${copy.ofIncome({ percent: percent.format(figures.kept.share) }).value}`;
+    const points = (share: number) =>
+        copy.points({
+            points: (Math.abs(share) * PERCENT).toLocaleString(numberLocale, {
+                minimumFractionDigits: 1,
+                maximumFractionDigits: 1,
+            }),
+        });
 
     return (
-        <Kpi.Group className={`rounded-app-xl ${layout}`} surface>
-            <Figure
-                change={figures.netWorth.delta === null ? null : percentChange(figures.netWorth.delta)}
-                changeTone={toneOf(figures.netWorth.delta, "up")}
+        <div className={`grid grid-cols-2 gap-2.5 @[640px]:gap-3.5 ${incomeTracking ? "@4xl:grid-cols-4" : ""}`}>
+            <Cell
+                accent="worth"
+                amount={shown(netWorth)}
                 compare={quiet ? copy.now : versus(figures.netWorth.prior)}
+                delta={
+                    figures.netWorth.delta === null ? null : (
+                        <Delta
+                            amount={figures.netWorth.delta}
+                            good="up"
+                            label={percentChangeOf(figures.netWorth.delta)}
+                        />
+                    )
+                }
+                icon={Wallet01Icon}
                 label={copy.netWorth}
-                points={quiet ? null : lines.netWorth}
-                tone="text-app-ink"
-                value={values.netWorth}
+                prior={figures.netWorth.prior}
+                ruler={!quiet}
+                value={netWorth}
             />
             {incomeTracking ? (
-                <Figure
-                    change={figures.income.delta === null ? null : percentChange(figures.income.delta)}
-                    changeTone={toneOf(figures.income.delta, "up")}
+                <Cell
+                    accent="income"
+                    amount={shown(figures.income.value)}
                     compare={versus(figures.income.prior)}
+                    delta={
+                        figures.income.delta === null ? null : (
+                            <Delta
+                                amount={figures.income.delta}
+                                good="up"
+                                label={percentChangeOf(figures.income.delta)}
+                            />
+                        )
+                    }
+                    icon={Coins01Icon}
                     label={copy.income}
-                    points={quiet ? null : lines.income}
-                    tone="text-app-income"
-                    value={values.income}
+                    prior={figures.income.prior}
+                    ruler={!quiet}
+                    value={figures.income.value}
                 />
             ) : null}
-            <Figure
-                change={spentNow.delta === null ? null : percentChange(spentNow.delta)}
-                changeTone={toneOf(spentNow.delta, "down")}
+            <Cell
+                accent="trace"
+                amount={shown(spentNow.value)}
                 compare={versus(spentNow.prior)}
+                delta={
+                    spentNow.delta === null ? null : (
+                        <Delta amount={spentNow.delta} good="down" label={percentChangeOf(spentNow.delta)} />
+                    )
+                }
+                icon={ArrowUpRight01Icon}
                 label={copy.spent}
-                points={quiet ? null : (picked?.spentPoints ?? lines.spent)}
-                tone="text-app-spend"
-                value={values.spent}
+                note={`· ${aDay}`}
+                prior={spentNow.prior}
+                ruler={!quiet}
+                value={spentNow.value}
             />
             {incomeTracking && picked ? (
-                <Figure
-                    change={sharePoints === null ? null : copy.points({ points: pointsOf(picked.shareChange) }).value}
-                    changeTone={toneOf(picked.shareChange, "down")}
+                <Cell
+                    accent="trace"
+                    amount={percentOf(picked.share)}
                     compare={copy.versus({ range: `${percentOf(priorShare)} ${priorWord}` })}
+                    delta={<Delta amount={picked.shareChange} good="down" label={points(picked.shareChange)} />}
+                    icon={PieChartIcon}
                     label={copy.ofSpending}
-                    points={quiet ? null : picked.sharePoints}
-                    tone="text-app-spend"
-                    value={percentOf(picked.share)}
+                    prior={priorShare}
+                    ruler={!quiet}
+                    value={picked.share}
                 />
             ) : null}
             {incomeTracking && !picked ? (
-                <Figure
-                    change={figures.kept.delta === null ? null : percentChange(figures.kept.delta)}
-                    changeTone={toneOf(figures.kept.delta, "up")}
+                <Cell
+                    accent="kept"
+                    amount={shown(figures.kept.value)}
                     compare={versus(figures.kept.prior)}
+                    delta={
+                        figures.kept.delta === null ? null : (
+                            <Delta amount={figures.kept.delta} good="up" label={percentChangeOf(figures.kept.delta)} />
+                        )
+                    }
+                    icon={PiggyBankIcon}
                     label={copy.kept}
-                    points={quiet ? null : lines.kept}
-                    tone="text-app-ink"
-                    value={values.kept}
+                    note={keptNote}
+                    prior={figures.kept.prior}
+                    ruler={!quiet}
+                    value={figures.kept.value}
                 />
             ) : null}
-        </Kpi.Group>
+        </div>
     );
 }

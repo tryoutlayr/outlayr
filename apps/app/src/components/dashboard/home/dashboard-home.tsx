@@ -2,6 +2,7 @@ import { BudgetFlowsProvider } from "@/components/dashboard/budgets/budget-flows
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 
 import { Budgets } from "./budgets";
+import { COMPACT, PANEL } from "./card-frame";
 import { HomeHeader } from "./header";
 import { SpentHero } from "./hero";
 import { KpiGroup } from "./kpi-group";
@@ -21,17 +22,17 @@ export function DashboardHome() {
         viewRows(ledger, { accounts: filters.accounts, categories: [], period: filters.range }, "newest").length === 0;
     return (
         <BudgetFlowsProvider>
-            <main className="@container min-w-0 px-4 pb-5 sm:px-6">
+            <main className="@container flex min-w-0 flex-col gap-4.5 px-4 pt-4 pb-6 lg:px-6 lg:pt-[22px]">
                 <HomeHeader quiet={quiet} setup={setup} />
                 <RecapOfferRow />
                 {setup ? <SetupHero setup={setup} /> : <KpiGroup quiet={quiet} />}
                 <SpentHero quiet={quiet} setup={setup} />
-                <div className="mt-4 grid grid-cols-1 items-start gap-4 @4xl:grid-cols-3">
+                <div className="grid min-w-0 grid-cols-1 items-start gap-4 @4xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
                     <Transactions quiet={quiet} setup={setup} />
-                    <div className="flex min-w-0 flex-col gap-4">
-                        <Budgets setup={setup} />
+                    <section className={`${PANEL} ${COMPACT} divide-app-rule divide-y`}>
                         <Upcoming />
-                    </div>
+                        <Budgets setup={setup} />
+                    </section>
                 </div>
             </main>
         </BudgetFlowsProvider>

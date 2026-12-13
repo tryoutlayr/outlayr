@@ -7,7 +7,7 @@ import { useDisplayFormat } from "@/lib/ledger-settings";
 import { moneyFormatter } from "@/lib/money-format";
 import { stretch } from "@/lib/svg-stretch";
 
-import { useDateFormat, useWholeMoney } from "./format";
+import { useDateFormat, useMonthYear, useWholeMoney } from "./format";
 import type { PacePoint } from "./pace";
 
 const GRID = [4, 3, 2, 1, 0];
@@ -82,6 +82,8 @@ function Lines({ ceiling, compare, points }: PlotProps) {
 
 function Dates({ points }: { points: readonly PacePoint[] }) {
     const date = useDateFormat();
+    const monthYear = useMonthYear();
+    const longRange = (points.at(-1)?.number ?? 0) > 366;
     const ticks = (max: number) => {
         const count = Math.min(max, points.length);
         return Array.from({ length: count }, (_, i) => {
@@ -98,7 +100,7 @@ function Dates({ points }: { points: readonly PacePoint[] }) {
                     key={point.day}
                     style={{ left: `${x}%`, transform: `translateX(-${shift}%)` }}
                 >
-                    {date.day(point.day)}
+                    {longRange ? monthYear(point.day) : date.day(point.day)}
                 </span>
             );
         });
@@ -106,7 +108,7 @@ function Dates({ points }: { points: readonly PacePoint[] }) {
     return (
         <div aria-hidden className="dash-figure text-app-caption text-app-muted absolute inset-x-0 top-full mt-3">
             <div className="@xl:hidden">{ticks(COMPACT_TICKS)}</div>
-            <div className="hidden @xl:block">{ticks(TICK_COUNT)}</div>
+            <div className="hidden @xl:block">{ticks(longRange ? 5 : TICK_COUNT)}</div>
         </div>
     );
 }

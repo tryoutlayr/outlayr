@@ -1,5 +1,5 @@
 import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
-import ArrowUpRight01Icon from "@hugeicons/core-free-icons/ArrowUpRight01Icon";
+import ArrowRight02Icon from "@hugeicons/core-free-icons/ArrowRight02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Link } from "@tanstack/react-router";
 import { Button } from "panelui-web/button";
@@ -14,8 +14,7 @@ import type { BudgetTarget } from "@/lib/dashboard-series-ledger";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { viewTransition } from "@/lib/motion";
 
-import { CardFrame } from "./card-frame";
-import { Empty } from "./empty";
+import { PanelHeading } from "./card-frame";
 import { useCategoryName, useWholeMoney } from "./format";
 import { budgetRows, rangeBudgets } from "./model";
 import type { SetupState } from "./model";
@@ -23,6 +22,17 @@ import type { SetupState } from "./model";
 const ROWS_SHOWN = 5;
 const PERCENT = 100;
 const METER = "mt-1.5 block h-[3px] overflow-hidden rounded-full bg-app-fill";
+
+function AddBudget({ categoryId }: { categoryId: string | null }) {
+    const { setup: copy } = useIntlayer("dashboard-home");
+    const { open } = useBudgetFlows();
+    return (
+        <Button onClick={() => open({ categoryId, kind: "new" })} size="sm" variant="outline">
+            <HugeiconsIcon icon={Add01Icon} size={14} strokeWidth={2} />
+            {copy.addBudget}
+        </Button>
+    );
+}
 
 function BudgetRow({ category, standing }: { category: BudgetTarget; standing: CategoryBudget }) {
     const { filters, ledger, setFilters } = useDashboard();
@@ -36,16 +46,14 @@ function BudgetRow({ category, standing }: { category: BudgetTarget; standing: C
     const percent = Math.min(PERCENT, Math.round((standing.spent / Math.max(standing.effectiveLimit, 1)) * PERCENT));
     return (
         <button
-            className={`block w-full py-2 text-start ${dimmed ? "opacity-40" : ""}`}
+            className={`block w-full py-2.5 text-start ${dimmed ? "opacity-40" : ""}`}
             onClick={() => setFilters({ category: category.topId })}
             type="button"
         >
             <span className="flex items-baseline gap-2">
                 <span className="text-app-label min-w-0 flex-1 truncate font-medium">{name}</span>
-                <span className="dash-figure text-muted-foreground text-app-label whitespace-nowrap">
-                    <b className={`font-medium ${over ? "text-app-spend" : "text-foreground"}`}>
-                        {whole(standing.spent)}
-                    </b>
+                <span className="dash-figure text-app-muted text-app-caption whitespace-nowrap">
+                    <b className={`font-medium ${over ? "text-app-spend" : "text-app-ink"}`}>{whole(standing.spent)}</b>
                     {" / "}
                     {whole(standing.effectiveLimit)}
                 </span>
@@ -65,11 +73,24 @@ function BudgetRow({ category, standing }: { category: BudgetTarget; standing: C
     );
 }
 
+function FadedBars() {
+    return (
+        <div aria-hidden className="mt-4 flex flex-col gap-2">
+            {["w-2/3", "w-5/6", "w-1/2", "w-3/4", "w-1/3"].map((width, index) => (
+                <span
+                    key={width}
+                    className={`rounded-app-xs border-app-ghost h-2 border ${width}`}
+                    style={{ opacity: 0.6 - index * 0.12 }}
+                />
+            ))}
+        </div>
+    );
+}
+
 function NoBudgets({ setup }: { setup: SetupState | null }) {
     const { filters, ledger } = useDashboard();
     const { panel: copy, setup: setupCopy } = useIntlayer("dashboard-home");
     const categoryName = useCategoryName();
-    const { open } = useBudgetFlows();
     const biggest = (() => {
         if (setup) {
             return setup.firstSpendTopId ? ledger.categories.get(setup.firstSpendTopId) : undefined;
@@ -85,22 +106,16 @@ function NoBudgets({ setup }: { setup: SetupState | null }) {
             : copy.budgetBiggest({ name: categoryName(biggest) });
     }
     return (
-        <CardFrame highlighted={setup?.step === "budget"} title={copy.budgets}>
-            <Empty
-                action={
-                    <Button
-                        onClick={() => open({ categoryId: biggest?.id ?? null, kind: "new" })}
-                        variant={!setup || setup.step === "budget" ? "default" : "outline"}
-                    >
-                        <HugeiconsIcon icon={Add01Icon} strokeWidth={2} />
-                        {setupCopy.addBudget}
-                    </Button>
-                }
-                body={line}
-                kind="panel"
-                title={copy.budgetsEmptyTitle}
-            />
-        </CardFrame>
+        <section
+            className={`min-w-0 p-5 @max-[40rem]:px-0 @max-[40rem]:pb-0 @max-[40rem]:first:pt-0 ${setup?.step === "budget" ? "ring-app-tint rounded-app-xl ring-1" : ""}`}
+        >
+            <PanelHeading action={<AddBudget categoryId={biggest?.id ?? null} />}>{copy.budgets}</PanelHeading>
+            <div className="mt-3 min-w-0">
+                <p className="text-app-body text-app-ink font-medium">{copy.budgetsEmptyTitle}</p>
+                <p className="text-app-caption text-app-muted mt-1 max-w-96">{line}</p>
+            </div>
+            <FadedBars />
+        </section>
     );
 }
 
@@ -113,45 +128,33 @@ export function Budgets({ setup }: { setup: SetupState | null }) {
         return <NoBudgets setup={setup} />;
     }
     return (
-        <CardFrame
-            action={
-                <span className="text-muted-foreground text-app-label whitespace-nowrap">
-                    <b className="text-foreground font-medium">
-                        {copy.onTrackCount({ count: rows.length - over, total: rows.length })}
-                    </b>{" "}
-                    {copy.onTrackLabel}
-                </span>
-            }
-            footer={
-                <>
-                    <span className="text-muted-foreground text-app-label">
-                        {left < 0 ? copy.budgetOverTotal : copy.budgetLeft}
-                    </span>
-                    <span className={`dash-figure font-medium ${left < 0 ? "text-app-spend" : ""}`}>
-                        {whole(Math.abs(left))}
-                    </span>
-                    <span className="text-muted-foreground text-app-label">
-                        {copy.of} {whole(limit)}
-                    </span>
-                    <Button
-                        className="[&_svg]:text-muted-foreground ms-auto gap-1.5"
-                        nativeButton={false}
-                        render={<Link to="/budgets" viewTransition={viewTransition("push-left")} />}
-                        size="sm"
-                        variant="outline"
-                    >
-                        {copy.details}
-                        <HugeiconsIcon icon={ArrowUpRight01Icon} strokeWidth={1.5} />
-                    </Button>
-                </>
-            }
-            title={copy.budgets}
-        >
-            <div className="px-4 pt-0.5 pb-1">
+        <section className="min-w-0 p-5 @max-[40rem]:px-0 @max-[40rem]:pb-0 @max-[40rem]:first:pt-0">
+            <PanelHeading action={<AddBudget categoryId={null} />}>{copy.budgets}</PanelHeading>
+            <p className="text-app-caption text-app-muted mt-2">
+                {copy.onTrackCount({ count: rows.length - over, total: rows.length })} {copy.onTrackLabel}
+            </p>
+            <div className="mt-2 flex flex-col">
                 {rows.slice(0, ROWS_SHOWN).map(({ category, standing }) => (
                     <BudgetRow category={category} key={category.id} standing={standing} />
                 ))}
             </div>
-        </CardFrame>
+            <div className="border-app-rule text-app-caption mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 border-t pt-3">
+                <span className="text-app-muted">{left < 0 ? copy.budgetOverTotal : copy.budgetLeft}</span>
+                <span className={`dash-figure font-medium ${left < 0 ? "text-app-spend" : "text-app-ink"}`}>
+                    {whole(Math.abs(left))}
+                </span>
+                <span className="text-app-muted">
+                    {copy.of} {whole(limit)}
+                </span>
+                <Link
+                    className="text-app-tint text-app-label ms-auto inline-flex items-center gap-1 font-medium"
+                    to="/budgets"
+                    viewTransition={viewTransition("push-left")}
+                >
+                    {copy.details}
+                    <HugeiconsIcon icon={ArrowRight02Icon} size={14} strokeWidth={2} />
+                </Link>
+            </div>
+        </section>
     );
 }

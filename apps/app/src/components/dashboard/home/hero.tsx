@@ -21,7 +21,7 @@ import { viewTransition } from "@/lib/motion";
 import { PANEL, COMPACT } from "./card-frame";
 import { Empty } from "./empty";
 import { EveryDayPanel } from "./every-day";
-import { titled, useCategoryName, useDateFormat, useRangeTitle } from "./format";
+import { titled, useCategoryName, useDateFormat } from "./format";
 import { everyDayKind, spendSplit } from "./model";
 import type { SetupState, SpendSlice } from "./model";
 import { spendingPace } from "./pace";
@@ -40,16 +40,22 @@ function usePaceLegend() {
     const { filters, ledger } = useDashboard();
     const { locale } = useLocale();
     const date = useDateFormat();
-    const rangeTitle = useRangeTitle();
+    const { rangeLabel } = useIntlayer("dashboard").filters;
     const prior = priorSlice(filters.range, ledger.today, ledger.firstDayOfMonth);
     const calendar = isPeriodKey(filters.range.key) && ledger.firstDayOfMonth === 1;
-    const name = (period: Period): LegendName =>
-        calendar
-            ? {
-                  long: titled(date.month(period.key), locale),
-                  short: titled(date.monthShort(period.key), locale),
-              }
-            : { long: rangeTitle(period), short: rangeTitle(period) };
+    const name = (period: Period): LegendName => {
+        if (calendar) {
+            return {
+                long: titled(date.month(period.key), locale),
+                short: titled(date.monthShort(period.key), locale),
+            };
+        }
+        // Year-to-date and its comparison can have identical month and day labels.
+        const format = filters.range.to.slice(0, 4) === prior.from.slice(0, 4) ? date.day : date.full;
+        const from = format(period.from);
+        const label = period.from === period.to ? from : rangeLabel({ from, to: format(period.to) }).value;
+        return { long: label, short: label };
+    };
     return {
         current: name({ ...filters.range, to: ledger.today < filters.range.to ? ledger.today : filters.range.to }),
         previous: name(prior),
@@ -86,21 +92,24 @@ function PacePanel({ quiet, setup }: { quiet: boolean; setup: SetupState | null 
     const compare = (end?.previous ?? 0) > 0;
     const noSpending = quiet || !end?.spent;
     const filtered = filters.accounts.length > 0 || filters.categories.length > 0;
+    const placeholder = quiet
+        ? { title: copy.hero.quietTitle, body: copy.hero.quietLine }
+        : { title: copy.hero.emptyTitle, body: copy.hero.emptyLine };
     const daysLabel = everyDayKind(filters.range) === "year" ? copy.everyDay.monthTitle : copy.everyDay.title;
     const calendar = days && !noSpending;
     return (
-        <section className={CHART_PANEL}>
+        <section className={`${CHART_PANEL} @container/pace`}>
             <div className="flex min-h-6 flex-wrap items-center gap-x-3 gap-y-1">
                 {calendar ? null : <h2 className={HEADING}>{copy.pace.title}</h2>}
                 {!calendar && !noSpending && compare ? (
-                    <div className="ms-auto flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <div className="ms-auto flex flex-wrap items-center gap-x-3 gap-y-1 @max-sm/pace:order-last @max-sm/pace:w-full">
                         <LegendItem name={legend.current} tone="trace" />
                         <LegendItem name={legend.previous} tone="ghost" />
                     </div>
                 ) : null}
                 {noSpending ? null : (
                     <IconButton
-                        className={calendar || !compare ? "ms-auto" : ""}
+                        className={calendar || !compare ? "ms-auto" : "@max-sm/pace:ms-auto"}
                         icon={calendar ? ChartLineData01Icon : Calendar03Icon}
                         label={(calendar ? copy.pace.title : daysLabel).value}
                         onClick={() => setDays(!calendar)}
@@ -117,9 +126,9 @@ function PacePanel({ quiet, setup }: { quiet: boolean; setup: SetupState | null 
                             </Button>
                         ) : null
                     }
-                    body={quiet && !filtered ? copy.hero.quietLine : copy.hero.emptyLine}
+                    body={filtered ? empty.noResultsLine : placeholder.body}
                     kind="panel"
-                    title={quiet && !filtered ? copy.hero.quietTitle : copy.hero.emptyTitle}
+                    title={filtered ? empty.noResults : placeholder.title}
                 />
             ) : null}
             {calendar ? <EveryDayPanel quiet={quiet} setup={setup} /> : null}
