@@ -1,8 +1,8 @@
 import { referralParams } from "@outlayr/shared/referral";
 import { chooseTheme, readTheme, subscribeTheme } from "@outlayr/shared/theme";
-import { APP_STORE_URL } from "@outlayr/shared/urls";
+import { APP_STORE_URL, PLAY_STORE_URL } from "@outlayr/shared/urls";
 
-import { GET_APP_ID, isIpadAsMac, opensStore } from "@/lib/download";
+import { campaignParams, GET_APP_ID, isIpadAsMac, opensStore, playStoreUrl } from "@/lib/download";
 import { startMotion } from "@/lib/motion";
 import { track } from "@/lib/track";
 
@@ -126,12 +126,29 @@ function carryReferral() {
     }
 }
 
+// An ad can land on any page; without this its campaign is lost to the CTA's own utm or a bare store link.
+function carryCampaign() {
+    const campaign = campaignParams(new URLSearchParams(location.search));
+    if (campaign.size === 0) {
+        return;
+    }
+    for (const link of document.querySelectorAll<HTMLAnchorElement>("a[data-get-app]")) {
+        const url = new URL(link.href);
+        url.search = campaign.toString();
+        link.href = url.href;
+    }
+    for (const link of document.querySelectorAll<HTMLAnchorElement>(`a[href="${PLAY_STORE_URL}"]`)) {
+        link.href = playStoreUrl(campaign);
+    }
+}
+
 if (location.hash === `#${GET_APP_ID}` && onIpad()) {
     location.replace(APP_STORE_URL);
 }
 startMotion();
 watchSections();
 carryReferral();
+carryCampaign();
 
 const whenIdle = window.requestIdleCallback ?? window.setTimeout;
 whenIdle(() => import("./analytics"));
