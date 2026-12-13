@@ -173,7 +173,7 @@ export function AccountFlowsProvider({ children }: { children: ReactNode }) {
             {children}
             <Dialog onOpenChange={(next) => next || setFlow(null)} open={open && !targetGone}>
                 <DialogContent
-                    className="transition-none"
+                    className="min-w-0 transition-none max-sm:max-w-[calc(100dvw-1rem)]! [&_[data-slot=dialog-body]>div>div]:w-full! [&_[data-slot=dialog-body]>div>div]:min-w-0! max-sm:[&_[data-slot=dialog-footer]]:flex-wrap"
                     size={
                         flow?.kind === "entry" ||
                         flow?.kind === "purchase" ||

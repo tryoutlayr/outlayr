@@ -4,6 +4,7 @@ import BankIcon from "@hugeicons/core-free-icons/BankIcon";
 import CalendarCheckIn01Icon from "@hugeicons/core-free-icons/CalendarCheckIn01Icon";
 import CreditCardIcon from "@hugeicons/core-free-icons/CreditCardIcon";
 import Upload04Icon from "@hugeicons/core-free-icons/Upload04Icon";
+import Wallet05Icon from "@hugeicons/core-free-icons/Wallet05Icon";
 import { useEventListener } from "@outlayr/shared/lifecycle";
 import { Link } from "@tanstack/react-router";
 import { Button } from "panelui-web/button";
@@ -27,8 +28,8 @@ import { useDocked } from "../insights/use-wide";
 import { RollingMoney } from "../transactions/rolling-money";
 import { IME_KEY_CODE } from "../transactions/tag-picker";
 import { AccountDock } from "./account-dock";
-import { AccountsTable, ArchivedCard } from "./accounts-table";
-import { Card, ICON_TILE, PERCENT, ROW } from "./accounts-ui";
+import { AccountsTable, ArchivedCard, RelatedPanels } from "./accounts-table";
+import { Card, ICON_TILE, PERCENT, ROW, Section } from "./accounts-ui";
 import { useAccountFlows } from "./flows";
 import { Glyph } from "./glyph";
 import {
@@ -37,16 +38,20 @@ import {
     archivedRows,
     creditLine,
     groupRows,
+    rangeDays,
     sortRows,
     storedSort,
     upcomingRows,
+    worthSeries,
 } from "./model";
 import type { AccountRow, AccountsModel, AccountSort, UpcomingRow } from "./model";
-import { SortMenu, Trend } from "./parts";
+import { MetricBand, MetricTile } from "./parts";
 import type { AccountsSearch, AccountsTab } from "./search";
+import { WorthChart } from "./worth-chart";
 
 const UPCOMING_DAYS = 30;
 const UPCOMING_ROWS = 5;
+const LIST_CHART = 4.2;
 const TYPING =
     "input, textarea, select, [contenteditable=true], [role=listbox], [role=menu], [role=dialog], [role=alertdialog]";
 
@@ -68,84 +73,97 @@ function useAccountsModel(): AccountsModel {
     };
 }
 
-const CELL = "flex min-w-0 flex-col gap-1 px-4 py-3";
-const LABEL = "text-muted-foreground text-app-label";
-const VALUE = "text-app-title truncate font-mono font-semibold tabular-nums";
+const TILE_LINK = "block min-w-0 rounded-app-xl outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 function Kpis({ model }: { model: AccountsModel }) {
-    const { ledger, overview } = useDashboard();
+    const { ledger } = useDashboard();
     const { detail, kpi, list } = useIntlayer("dashboard-accounts");
     const { money } = useDisplayFormat();
     const { whole } = useWholeMoney(ledger.currency);
-    const date = useDateFormat();
     const net = model.now?.net ?? 0;
     const gained = net - (model.before?.net ?? 0);
-    const growth = model.before && model.before.net !== 0 ? gained / Math.abs(model.before.net) : null;
+    const assetsValue = model.now?.own ?? 0;
+    const cash = model.now?.held ?? 0;
     const assets = model.assets.length;
     const owed = model.cards.reduce((sum, row) => sum + Math.max(0, -row.value), 0);
     const credit = creditLine(ledger, model.cards);
     const used = model.cards.reduce((sum, row) => sum + (row.creditLimit === null ? 0 : Math.max(0, -row.value)), 0);
+    const missingLimit = model.cards.length === 0 ? kpi.noCards : undefined;
     const percent = credit && credit.limit > 0 ? Math.round((used / credit.limit) * PERCENT) : 0;
-    const due = upcomingRows(ledger, overview, addDays(ledger.today, UPCOMING_DAYS)).filter((row) => !row.income);
-    const total = due.reduce((sum, row) => sum + (row.value ?? (row.currency === ledger.currency ? row.amount : 0)), 0);
-    const unvalued = due.some((row) => row.value === null && row.currency !== ledger.currency);
-    const [first] = due;
     return (
-        <div className="rounded-app-xl bg-card app-spark-in grid grid-cols-2 divide-x border md:grid-cols-4">
-            <Link
-                className={`${CELL} hover:bg-app-hover transition-colors`}
-                to="/accounts/net-worth"
-                viewTransition={viewTransition("push-left")}
-            >
-                <span className="flex h-4.5 min-w-0 items-center justify-between gap-2">
-                    <span className={LABEL}>{kpi.netWorth}</span>
-                    {growth === null ? null : (
-                        <Trend value={growth}>{`${growth > 0 ? "+" : ""}${(growth * PERCENT).toFixed(1)}%`}</Trend>
-                    )}
-                </span>
-                <span className={VALUE}>
-                    <RollingMoney currency={ledger.currency} value={net} />
-                </span>
-                <span className="text-muted-foreground text-app-caption truncate">
-                    {kpi.in30({ amount: money(gained, ledger.currency, "always") })}
-                </span>
+        <MetricBand className="max-sm:[&>:not(:first-child)]:hidden">
+            <Link className={TILE_LINK} to="/accounts/net-worth" viewTransition={viewTransition("push-left")}>
+                <MetricTile
+                    caption={kpi.in30({ amount: money(gained, ledger.currency, "always") })}
+                    color="var(--color-app-worth)"
+                    icon={Wallet05Icon}
+                    label={kpi.netWorth}
+                    ratio={assetsValue > 0 ? net / assetsValue : 0}
+                    value={<RollingMoney currency={ledger.currency} value={net} />}
+                />
             </Link>
-            <div className={CELL}>
-                <span className={LABEL}>{kpi.assets}</span>
-                <span className={VALUE}>
-                    <RollingMoney currency={ledger.currency} value={model.now?.held ?? 0} />
-                </span>
-                <span className="text-muted-foreground text-app-caption truncate">
-                    {assets === 1 ? list.oneAccount : kpi.accounts({ count: assets })}
-                </span>
-            </div>
-            <div className={CELL}>
-                <span className={LABEL}>{kpi.owedCards}</span>
-                <span className={VALUE}>
-                    <RollingMoney currency={ledger.currency} value={owed} />
-                </span>
-                <span className="text-muted-foreground text-app-caption truncate">
-                    {credit ? (
+            <MetricTile
+                caption={assets === 1 ? list.oneAccount : kpi.accounts({ count: assets })}
+                color="var(--color-app-income)"
+                icon={BankIcon}
+                label={kpi.cashSavings}
+                ratio={assetsValue > 0 ? cash / assetsValue : 0}
+                value={<RollingMoney currency={ledger.currency} value={cash} />}
+            />
+            <MetricTile
+                caption={
+                    credit ? (
                         <>
                             {credit.exact ? null : "~"}
                             {detail.ofLimit({ limit: whole(credit.limit), percent: String(percent) })}
                         </>
                     ) : (
-                        kpi.noCards
-                    )}
+                        missingLimit
+                    )
+                }
+                color="var(--color-app-trace)"
+                icon={CreditCardIcon}
+                label={kpi.creditBalance}
+                ratio={credit && credit.limit > 0 ? used / credit.limit : 0}
+                value={<RollingMoney currency={ledger.currency} value={owed} />}
+            />
+        </MetricBand>
+    );
+}
+
+function BalanceHistory() {
+    const { ledger } = useDashboard();
+    const { detail, kpi } = useIntlayer("dashboard-accounts");
+    const data = worthSeries(ledger, rangeDays(ledger, "sixMonths")).map((point) => ({
+        day: point.day,
+        value: point.net,
+    }));
+    return (
+        <Section
+            title={
+                <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    {detail.history}
+                    <span className="text-muted-foreground text-app-caption inline-flex items-center gap-1.5 font-normal">
+                        <i
+                            aria-hidden
+                            className="h-0.5 w-3 rounded-full"
+                            style={{ background: "var(--color-app-worth)" }}
+                        />
+                        {kpi.netWorth}
+                    </span>
                 </span>
+            }
+        >
+            <div className="app-chart-in">
+                <WorthChart
+                    aspectRatio={LIST_CHART}
+                    color="var(--color-app-worth)"
+                    data={data}
+                    label={kpi.netWorth.value}
+                    range="sixMonths"
+                />
             </div>
-            <div className={CELL}>
-                <span className={LABEL}>{kpi.due30}</span>
-                <span className={VALUE}>
-                    {unvalued ? "~" : ""}
-                    <RollingMoney currency={ledger.currency} value={total} />
-                </span>
-                <span className="text-muted-foreground text-app-caption truncate">
-                    {first ? kpi.payments({ count: due.length, date: date.day(first.day) }) : kpi.noPayments}
-                </span>
-            </div>
-        </div>
+        </Section>
     );
 }
 
@@ -229,13 +247,12 @@ export function EmptyAccounts() {
                     }
                     body={empty.line}
                     columns={[
-                        { bar: "w-36", lead: true },
-                        { bar: "w-20" },
-                        { bar: "w-16" },
-                        { bar: "w-20" },
+                        { bar: "w-36 max-sm:w-12", lead: true },
+                        { bar: "w-20", className: "max-sm:hidden" },
+                        { bar: "w-16", className: "max-sm:hidden" },
                         { align: "end", bar: "w-24" },
                     ]}
-                    head={[columns.account, columns.days30, columns.change, columns.checked, columns.balance]}
+                    head={[columns.account, columns.trend, columns.change, columns.balance]}
                     kind="list"
                     title={empty.title}
                 />
@@ -283,7 +300,7 @@ export function AccountsScreen({
     const { ledger } = useDashboard();
     const { actions, list } = useIntlayer("dashboard-accounts");
     const model = useAccountsModel();
-    const { open, sort: saveSort } = useAccountFlows();
+    const { open } = useAccountFlows();
     const docked = useDocked();
     // Tied to the row it moved to, so a Back or tab restore never replays the slide.
     const [step, setStep] = useState<{ dir: "next" | "prev"; id: string } | undefined>(undefined);
@@ -346,13 +363,7 @@ export function AccountsScreen({
     return (
         <main className="flex min-h-dvh min-w-0 items-start gap-4 px-4 pb-6 sm:px-6">
             <div className="@container flex min-h-dvh min-w-0 flex-1 flex-col gap-4">
-                <PageBar
-                    subline={list.summary({
-                        accounts: list.accountCount({ count: all.length }).value,
-                        currencies: list.currencyCount({ count: new Set(all.map((row) => row.currency)).size }).value,
-                    })}
-                    title={list.title}
-                >
+                <PageBar title={list.title}>
                     {empty ? (
                         <Button
                             nativeButton={false}
@@ -362,21 +373,10 @@ export function AccountsScreen({
                             {actions.import}
                         </Button>
                     ) : (
-                        <>
-                            <SortMenu onSort={saveSort} sort={sort} />
-                            <Button
-                                className="max-sm:hidden"
-                                onClick={() => open({ kind: "transfer" })}
-                                variant="outline"
-                            >
-                                <Glyph
-                                    icon={ArrowDataTransferHorizontalIcon}
-                                    className="text-muted-foreground"
-                                    size={16}
-                                />
-                                {actions.transfer}
-                            </Button>
-                        </>
+                        <Button onClick={() => open({ kind: "transfer" })} variant="outline">
+                            <Glyph icon={ArrowDataTransferHorizontalIcon} className="text-muted-foreground" size={16} />
+                            {actions.transfer}
+                        </Button>
                     )}
                     {empty ? null : <AddAccountMenu />}
                 </PageBar>
@@ -387,14 +387,22 @@ export function AccountsScreen({
                         <ArchivedCard />
                     </div>
                 ) : (
-                    <AccountsTable
-                        model={model}
-                        onSelect={select}
-                        selectedId={docked ? (selected?.id ?? null) : null}
-                        sort={sort}
-                        tab={tab}
-                        onTab={onTab}
-                    />
+                    <>
+                        <div className="max-sm:order-1">
+                            <AccountsTable
+                                model={model}
+                                onSelect={select}
+                                selectedId={docked ? (selected?.id ?? null) : null}
+                                sort={sort}
+                                tab={tab}
+                                onTab={onTab}
+                            />
+                        </div>
+                        <BalanceHistory />
+                        <div className="empty:hidden max-sm:order-2">
+                            <RelatedPanels cards={model.cards} tab={tab} />
+                        </div>
+                    </>
                 )}
             </div>
             {docked && selected ? (

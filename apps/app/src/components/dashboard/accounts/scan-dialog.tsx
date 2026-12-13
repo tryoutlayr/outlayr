@@ -57,9 +57,9 @@ const imageIn = (items: Iterable<{ getAsFile?: () => File | null; type: string }
 
 function FileBox({ file }: { file: File }) {
     return (
-        <div className="bg-muted/40 text-app-label rounded-app-lg flex h-40 items-center justify-center gap-2 border px-4">
+        <div className="bg-app-fill text-app-label rounded-app-lg flex min-h-20 items-center justify-center gap-2 border px-4">
             <Glyph className="text-muted-foreground flex-none" icon={Image01Icon} size={18} />
-            <span className="truncate">{file.name}</span>
+            <span className="min-w-0 wrap-anywhere">{file.name}</span>
         </div>
     );
 }
@@ -70,9 +70,6 @@ function Reading({ file }: { file: File }) {
         <div className="flex flex-col gap-3">
             <FileBox file={file} />
             <output className="text-app-label">{scan.reading}</output>
-            <div className="bg-muted h-1.5 overflow-hidden rounded-full">
-                <div className="bg-primary h-full w-[92%] rounded-full transition-[width] duration-[18s] ease-out starting:w-[6%]" />
-            </div>
         </div>
     );
 }
@@ -99,7 +96,7 @@ function DropZone({ onChoose, onFile }: { onChoose: () => void; onFile: (file: F
         >
             <Glyph className="text-muted-foreground" icon={ImageAdd01Icon} size={24} />
             <p className="text-app-label mt-2.5 font-medium">{scan.intro}</p>
-            <p className="text-muted-foreground mt-1 text-xs">{scan.drop}</p>
+            <p className="text-muted-foreground text-app-caption mt-1">{scan.drop}</p>
             <Button className="mt-4" onClick={onChoose} size="sm" variant="outline">
                 {scan.choose}
             </Button>
