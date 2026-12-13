@@ -386,8 +386,7 @@ function historyCovered(ledger: Ledger, period: Period, opening: NonNullable<Led
     if (
         history.currency !== ledger.currency ||
         history.until !== opening.cutoff ||
-        period.key !== periodKeyOf(ledger.today, ledger.firstDayOfMonth) ||
-        startOfDay(ledger, priorSlice(period, ledger.today, ledger.firstDayOfMonth).from) < opening.cutoff
+        period.key !== periodKeyOf(ledger.today, ledger.firstDayOfMonth)
     ) {
         return false;
     }
@@ -426,7 +425,7 @@ export function homeCovered(ledger: Ledger, period: Period) {
         earliest !== undefined &&
         startOfDay(ledger, earliest.from) >= (opening.history?.since ?? opening.cutoff) &&
         historyCovered(ledger, period, opening) &&
-        reaches(period.from) &&
+        reaches(priorSlice(period, ledger.today, ledger.firstDayOfMonth).from) &&
         recent >= SETUP_ENTRY_LIMIT &&
         !carries &&
         [...rangeBudgets(ledger, period).values()].every((standing) => reaches(standing.from))

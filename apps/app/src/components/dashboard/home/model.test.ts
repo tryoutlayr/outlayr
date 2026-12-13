@@ -7,6 +7,7 @@ import type { CategoryBudget } from "../../../lib/dashboard-series";
 import { prepareLedger } from "../../../lib/dashboard-series-ledger";
 import { periodOf } from "../../../lib/dashboard-series-period";
 import { budgetRows, categorySpend, everyDay, rangeBudgets, setupState, spendSplit } from "./model";
+import { spendingPace } from "./pace";
 
 const NOW = Date.parse("2026-10-10T15:00:00Z");
 const period = { days: 31, from: "2026-10-01", key: "2026-10", to: "2026-10-31" };
@@ -262,5 +263,59 @@ describe("rangeBudgets", () => {
     it("reads every budget month a custom range touches up to the range end, so limit and spending cover the same days", () => {
         expect(food("2026-08-15..2026-09-12")).toMatchObject({ limit: 200, spent: 170 });
         expect(food("2026-08-15..2026-09-09")).toMatchObject({ limit: 200, spent: 50 });
+    });
+});
+
+describe("spendingPace", () => {
+    it("stops both lines at the same elapsed day, omitting later spend, income and unselected parts", () => {
+        const books = {
+            ...ledger.books,
+            transactionSplits: [
+                { ...envelope("part-1", 1), transactionId: "entry-1", amount: 55, categoryId: "rent", sortOrder: 0 },
+                { ...envelope("part-2", 2), transactionId: "entry-1", amount: 15, categoryId: "food", sortOrder: 1 },
+            ],
+            transactions: [
+                ...ledger.books.transactions,
+                entry(6, "2026-09-11", "food", 100),
+                { ...entry(7, "2026-10-02", "food", 250), accountId: "other" },
+            ],
+        } as unknown as LedgerBooks;
+        const points = spendingPace(prepareLedger(books, NOW), period, { accounts: ["chase"] }, ["food", "travel"]);
+        expect(points[0]).toMatchObject({ spent: 15, previous: 0 });
+        expect(points[4]).toMatchObject({ spent: 45, previous: 40 });
+        expect(points.at(-1)).toMatchObject({
+            day: "2026-10-10",
+            priorDay: "2026-09-10",
+            spent: 45,
+            previous: 40,
+        });
+    });
+
+    it("includes the last day of a longer closed comparison without borrowing from the next month", () => {
+        const books = {
+            ...ledger.books,
+            transactions: [entry(1, "2026-01-31", "food", 19), entry(2, "2026-02-01", "food", 5)],
+        } as unknown as LedgerBooks;
+        const winter = prepareLedger(books, NOW);
+        expect(spendingPace(winter, periodOf("2026-02", 1), SCOPE, []).at(-1)).toMatchObject({
+            priorDay: "2026-01-31",
+            previous: 19,
+            spent: 5,
+        });
+        expect(spendingPace(winter, periodOf("2026-03", 1), SCOPE, []).at(-1)).toMatchObject({
+            priorDay: "2026-02-28",
+            previous: 5,
+            spent: 0,
+        });
+    });
+
+    it("keeps long custom range entries in the first plotted bucket ending on or after their day", () => {
+        const span = periodOf("2025-01-01..2026-10-10", 1);
+        const points = spendingPace(ledger, span, SCOPE, []);
+        const before = points.findLast((point) => point.day < "2026-10-01");
+        const after = points.find((point) => point.day >= "2026-10-02");
+        expect(before?.spent).toBe(40);
+        expect(after?.spent).toBe(140);
+        expect(points.at(-1)).toMatchObject({ day: ledger.today, spent: 140 });
     });
 });
