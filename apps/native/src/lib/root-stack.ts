@@ -104,6 +104,7 @@ export const ROOT_STACK: readonly { group: RootStackGroup; screens: readonly Roo
         screens: [
             { chrome: "headless", name: "(tabs)" },
             { chrome: "search", name: "search", titleKey: "nav.search" },
+            { chrome: "pushed", name: "calculator" },
             { chrome: "modal", name: "review", titleKey: "log.review.sheetTitle" },
             { chrome: "modal", name: "autolog-backlog", titleKey: "log.autolog.title" },
             { chrome: "paywall", name: "paywall" },

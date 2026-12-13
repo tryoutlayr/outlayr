@@ -1,0 +1,45 @@
+export interface ShareablePaymentDetails {
+    fields: readonly { label: string; value: string }[];
+    method: string;
+    /** Never read: kept in the type so a caller can pass the stored profile straight through. */
+    name?: string;
+}
+
+export interface PaymentShareInput {
+    amountLine: string;
+    conversionLine: string;
+    heading: string;
+    profile: ShareablePaymentDetails;
+}
+
+function cleanLabel(value: string): string {
+    return value.trim();
+}
+
+function fieldLines(fields: readonly { label: string; value: string }[]): string[] {
+    return fields.flatMap((field) => {
+        const label = cleanLabel(field.label);
+        const value = cleanLabel(field.value);
+        return label === "" || value === "" ? [] : [`${label}: ${value}`];
+    });
+}
+
+/** The default share: the figure and how it was quoted, with no payment details attached. */
+export function amountOnlyShareText(amountLine: string, conversionLine: string): string {
+    return [amountLine.trim(), conversionLine.trim()].filter((line) => line !== "").join("\n");
+}
+
+export function paymentRequestShareText({ amountLine, conversionLine, heading, profile }: PaymentShareInput): string {
+    const lines = [heading.trim(), amountLine.trim(), conversionLine.trim()].filter((line) => line !== "");
+    // The profile's own name is a label for this device only, so it never reaches the recipient.
+    const method = profile.method.trim();
+    const fields = fieldLines(profile.fields);
+    if (method !== "" || fields.length > 0) {
+        lines.push("");
+    }
+    if (method !== "") {
+        lines.push(method);
+    }
+    lines.push(...fields);
+    return lines.join("\n");
+}

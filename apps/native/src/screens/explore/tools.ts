@@ -1,5 +1,6 @@
 import Agreement01Icon from "@hugeicons-pro/core-stroke-rounded/Agreement01Icon";
 import BankIcon from "@hugeicons-pro/core-stroke-rounded/BankIcon";
+import Calculator01Icon from "@hugeicons-pro/core-stroke-rounded/Calculator01Icon";
 import CalendarClockIcon from "@hugeicons-pro/core-stroke-rounded/CalendarClockIcon";
 import CalendarSyncIcon from "@hugeicons-pro/core-stroke-rounded/CalendarSyncIcon";
 import DeletePutBackIcon from "@hugeicons-pro/core-stroke-rounded/DeletePutBackIcon";
@@ -124,6 +125,13 @@ export function useExploreSections(query: string) {
             kind: "grid",
             title: t("explore.plan"),
             tools: [
+                tool(
+                    "calculator",
+                    t("nav.calculator"),
+                    Calculator01Icon,
+                    "/calculator",
+                    t("explore.calculatorKeywords")
+                ),
                 tool(
                     "upcoming",
                     t("explore.upcoming"),

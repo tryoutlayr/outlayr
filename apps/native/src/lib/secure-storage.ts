@@ -2,7 +2,9 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
-import { deleteItemAsync, getItemAsync, setItemAsync } from "expo-secure-store";
+import { deleteItemAsync, getItemAsync, setItemAsync, WHEN_UNLOCKED_THIS_DEVICE_ONLY } from "expo-secure-store";
+
+export const PAYMENT_PROFILES_KEY = "outlayr.payment-profiles-key";
 
 const SecureStorageOperation = Schema.Literals(["read", "write", "delete"]);
 
@@ -24,7 +26,10 @@ export const SecureStoreDriver = Context.Reference<{
     defaultValue: () => ({
         deleteItem: deleteItemAsync,
         getItem: getItemAsync,
-        setItem: setItemAsync,
+        setItem: (key, value) =>
+            key === PAYMENT_PROFILES_KEY
+                ? setItemAsync(key, value, { keychainAccessible: WHEN_UNLOCKED_THIS_DEVICE_ONLY })
+                : setItemAsync(key, value),
     }),
 });
 

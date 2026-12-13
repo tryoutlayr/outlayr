@@ -248,6 +248,13 @@ const common = {
             pt: "Algo deu errado",
             "pt-PT": "Algo correu mal",
         }),
+        "nav.calculator": t({
+            en: "Calculator",
+            de: "Rechner",
+            es: "Calculadora",
+            fr: "Calculatrice",
+            pt: "Calculadora",
+        }),
         "nav.categories": t({
             en: "Categories",
             de: "Kategorien",
@@ -621,6 +628,14 @@ const common = {
             es: "Gestionar dinero",
             fr: "Gérer mon argent",
             pt: "Gerir dinheiro",
+        }),
+        "explore.calculatorKeywords": t({
+            en: "calculator, exchange rate, convert, split, payment request",
+            de: "Rechner, Wechselkurs, umrechnen, aufteilen, Zahlungsanforderung",
+            es: "calculadora, tasa de cambio, convertir, dividir, solicitud de pago",
+            "es-ES": "calculadora, tipo de cambio, convertir, dividir, solicitud de pago",
+            fr: "calculatrice, taux de change, convertir, partager, demande de paiement",
+            pt: "calculadora, cotação, converter, dividir, pedido de pagamento",
         }),
         "explore.plan": t({
             en: "Plan ahead",

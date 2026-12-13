@@ -815,6 +815,29 @@ export const features = {
             { see: "Yes, suggest" },
         ],
     },
+    calculator: {
+        link: "/calculator",
+        proves: "25 US dollars quotes as 30,000 bolívares at 1,200 per dollar, and the swap keeps the same quote.",
+        says: ["convert bolivars", "the calculator", "quote a payment in dollars"],
+        steps: [
+            { see: "USD" },
+            { press: 'id="calculator-rate"' },
+            { press: 'id="calculator-rate-custom"' },
+            { press: 'label="1"' },
+            { press: 'label="2"' },
+            { press: 'label="0"' },
+            { press: 'label="0"' },
+            { press: 'id="calculator-apply-rate"' },
+            { press: 'label="1"' },
+            { press: 'label="8"' },
+            { press: 'label="Add"' },
+            { press: 'label="7"' },
+            { press: 'label="Equals"' },
+            { see: "25.00" },
+            { press: 'label="Swap currencies and amounts"' },
+            { see: "30,000.00" },
+        ],
+    },
 } as const satisfies Record<string, Feature>;
 
 export type FeatureId = keyof typeof features;

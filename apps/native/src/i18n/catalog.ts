@@ -14,6 +14,7 @@ type AiConsent = typeof import("@/content/ai-consent.content").default;
 type Alerts = typeof import("@/content/alerts.content").default;
 type Auth = typeof import("@/content/auth.content").default;
 type Budgets = typeof import("@/content/budgets.content").default;
+type Calculator = typeof import("@/content/calculator.content").default;
 type Categories = typeof import("@/content/categories.content").default;
 type Common = typeof import("@/content/common.content").default;
 type Debts = typeof import("@/content/debts.content").default;
@@ -59,6 +60,7 @@ export const DICTIONARY_KEYS = [
     "alerts",
     "auth",
     "budgets",
+    "calculator",
     "categories",
     "common",
     "debts",
@@ -104,6 +106,7 @@ type Content =
     | Alerts["content"]
     | Auth["content"]
     | Budgets["content"]
+    | Calculator["content"]
     | Categories["content"]
     | Common["content"]
     | Debts["content"]

@@ -17,6 +17,7 @@ const tones = {
     upcoming: "#D9562A",
     subscriptions: "#008886",
     year: "#7952CC",
+    calculator: "#C2371B",
     banks: "#2476D6",
     wallet: "#2476D6",
     messages: "#179052",

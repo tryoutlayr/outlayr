@@ -11,6 +11,7 @@ export const ToolId = Schema.Literals([
     "goals",
     "debts",
     "installments",
+    "calculator",
     "upcoming",
     "subscriptions",
     "year",

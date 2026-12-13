@@ -272,7 +272,16 @@ test("still deletes every credential key when one delete fails, and reports the 
     );
 
     expect(failure).toMatchObject({ _tag: "DeviceStoreError", store: "credentials" });
-    expect(eraseKey).toHaveBeenCalledTimes(5);
+    expect(eraseKey.mock.calls.map(([key]) => key)).toStrictEqual(
+        expect.arrayContaining([
+            "outlayr_cookie",
+            "outlayr_session_data",
+            "outlayr_last_login_method",
+            "outlayr.provider-binding",
+            "outlayr.account-deletion-resume",
+            "outlayr.payment-profiles-key",
+        ])
+    );
 });
 
 // A reinstall starts with badges off, where iOS answers `false`; a failure here keeps the reset marker for good.

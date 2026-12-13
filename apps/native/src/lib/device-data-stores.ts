@@ -26,7 +26,7 @@ import { clearStoredPhotos } from "./photo-storage";
 import { PROVIDER_BINDING_KEY } from "./provider-revocation";
 import { QUEUE_DIRECTORY, QUEUE_LOCK_FILE, QUEUE_SEQUENCE_FILE } from "./queue-directory";
 import { queueLock } from "./queue-lock";
-import { SecureStorage } from "./secure-storage";
+import { PAYMENT_PROFILES_KEY, SecureStorage } from "./secure-storage";
 import { sharedStore } from "./shared-store";
 import { INTENT_SNAPSHOT_KEY, PENDING_WRITES_KEY, PUSHED_PURCHASES_KEY, WALLET_PUSH_KEY } from "./widget-bridge";
 
@@ -130,7 +130,7 @@ const chunkKeys = (stored: readonly (readonly [string, string | null])[]) =>
         return [key, ...Array.from({ length: count }, (_, index) => `${key}.${index}`)];
     });
 
-const clearBetterAuthCredentials = Effect.fn("DeviceStores.clearCredentials")(function* clearCredentials() {
+const clearCredentials = Effect.fn("DeviceStores.clearCredentials")(function* clearCredentials() {
     const storage = yield* SecureStorage;
     const stored = yield* Effect.all(
         BETTER_AUTH_KEYS.map((key) => storage.get(key).pipe(Effect.map((value) => [key, value] as const))),
@@ -138,7 +138,7 @@ const clearBetterAuthCredentials = Effect.fn("DeviceStores.clearCredentials")(fu
     );
     const keys = yield* Effect.try(() => chunkKeys(stored));
     const removals = yield* Effect.all(
-        keys.map((key) => Effect.result(storage.remove(key))),
+        [...keys, PAYMENT_PROFILES_KEY].map((key) => Effect.result(storage.remove(key))),
         { concurrency: "unbounded" }
     );
     const failed = removals.find(Result.isFailure);
@@ -241,9 +241,7 @@ export function createNativeDeviceDataStores<E>({
         asyncStorage: () => clearAsync("asyncStorage", () => AsyncStorage.clear()),
         cache: () => Effect.sync(clearCache),
         credentials: () =>
-            clearBetterAuthCredentials().pipe(
-                Effect.mapError((cause) => new DeviceStoreError({ cause, store: "credentials" }))
-            ),
+            clearCredentials().pipe(Effect.mapError((cause) => new DeviceStoreError({ cause, store: "credentials" }))),
         notifications: clearNotifications,
         photos: () => clearSync("photos", clearStoredPhotos),
         spotlight: clearSpotlight,
