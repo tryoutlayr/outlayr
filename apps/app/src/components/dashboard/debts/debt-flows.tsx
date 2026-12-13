@@ -16,8 +16,9 @@ interface OpenFlow {
 export function DebtFlowsProvider({ children }: { children: ReactNode }) {
     const [{ flow, open }, setState] = useState<OpenFlow>({ flow: null, open: false });
     const setFlow = (next: DebtFlow | null) => setState((last) => ({ flow: next ?? last.flow, open: next !== null }));
+    const reopen = (next: DebtFlow) => setState((last) => (last.open ? last : { flow: next, open: true }));
     return (
-        <DebtFlowsContext value={{ open: setFlow }}>
+        <DebtFlowsContext value={{ open: setFlow, reopen }}>
             {children}
             <Dialog onOpenChange={(next) => next || setFlow(null)} open={open}>
                 <DialogContent size="md">

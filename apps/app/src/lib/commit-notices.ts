@@ -36,12 +36,13 @@ export const refusedByLimit = (outcome: CommitOutcome) =>
 export function noticedCommits(committer: Pick<LedgerCommitter, "commit">, host: NoticeHost) {
     const commit = async (rows: readonly PushRow[], copy: CommitCopy = {}) => {
         const { settled } = committer.commit(rows);
-        if (copy.saved !== undefined) {
-            host.show({ text: copy.saved });
-        }
+        const dismiss = copy.saved === undefined ? undefined : host.show({ text: copy.saved });
         const outcome = await settled;
-        if (outcome.status === "failed" && copy.failed !== undefined && !refusedByLimit(outcome)) {
-            host.show({ failed: true, text: copy.failed });
+        if (outcome.status === "failed") {
+            dismiss?.();
+            if (copy.failed !== undefined && !refusedByLimit(outcome)) {
+                host.show({ failed: true, text: copy.failed });
+            }
         }
         return outcome.status === "saved";
     };

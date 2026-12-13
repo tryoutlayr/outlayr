@@ -132,4 +132,12 @@ describe("saving an account's currency on a free ledger", () => {
             blocksSavedCurrency({ ...savings, name: "Ahorros" }, savings, [checking, euros, pounds], true)
         ).toBeFalsy();
     });
+
+    it("lets a ledger over the cap swap a currency, as the server does, but not add one", () => {
+        expect(blocksSavedCurrency({ ...pounds, currency: "CAD" }, pounds, [checking, euros], true)).toBeFalsy();
+        expect(
+            blocksSavedCurrency({ ...pounds, currency: "CAD" }, pounds, [checking, euros, pounds], true)
+        ).toBeTruthy();
+        expect(blocksSavedCurrency({ ...pounds, currency: "CAD" }, null, [checking, euros, pounds], true)).toBeTruthy();
+    });
 });

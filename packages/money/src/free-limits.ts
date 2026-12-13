@@ -101,18 +101,20 @@ export function fillsFullCap(
     return (before === null || isInstallmentAppAccount(before) !== app) && caps[app ? "installmentApps" : "accounts"];
 }
 
-// Keeping a currency the account already holds never blocks, even on a ledger over the cap from an earlier Pro run.
-// Renaming an installment app or person into a plain account claims its currency.
+// The server's rule: only a save that raises the distinct count past the cap blocks, so a ledger over the cap from an
+// earlier Pro run may keep or swap a currency. Renaming an installment app or person into a plain account claims one.
 export function blocksSavedCurrency(
     account: CappedAccount,
     before: CappedAccount | null,
     others: readonly CappedAccount[],
     locked: boolean
 ): boolean {
-    const kept =
-        before !== null &&
-        before.currency === account.currency &&
-        !isPerson(before) &&
-        !isInstallmentAppAccount(before);
-    return !kept && blocksNewCurrency(account, others, locked);
+    if (!locked) {
+        return false;
+    }
+    const held = others.filter((other) => !outsideCaps(other)).map((other) => other.currency);
+    const distinctWith = (row: CappedAccount | null) =>
+        new Set(row === null || outsideCaps(row) ? held : [...held, row.currency]).size;
+    const after = distinctWith(account);
+    return after > FREE_CURRENCIES && after > distinctWith(before);
 }

@@ -191,6 +191,7 @@ function Wizard({
                 draft,
                 model,
                 {
+                    capped: () => setRun({ kind: "idle" }),
                     failed: (reason) => setRun({ count, kind: "failed", reason }),
                     saved: finish,
                 },
@@ -201,6 +202,8 @@ function Wizard({
         const count = importable(model).length;
         setRun({ count, kind: "importing", model });
         runImport(draft, model, {
+            // The Plan page opens over a wizard that never started, so it must read as review again.
+            capped: () => setRun({ kind: "idle" }),
             failed: (reason) => setRun({ count, kind: "failed", reason }),
             saved: finish,
         });

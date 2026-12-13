@@ -4,7 +4,7 @@ import { monthlyRecapOfferMonth, recapOfferMark, recapOfferWorthShowing } from "
 import { useWhen } from "@outlayr/shared/lifecycle";
 import { Link, useLoaderData } from "@tanstack/react-router";
 import { Button } from "panelui-web/button";
-import { useState, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { Glyph } from "@/components/dashboard/accounts/glyph";
@@ -32,11 +32,17 @@ export function RecapOfferRow() {
     );
     const date = useDateFormat();
     const { money } = useDisplayFormat();
-    const [now] = useState(Date.now);
+    // The ledger's day, not the browser clock: it turns over at the ledger's midnight while the tab stays open.
+    const [year = 0, monthOfYear = 1, day = 1] = ledger.today.split("-").map(Number);
     const month =
         stored === undefined || locked !== true
             ? null
-            : monthlyRecapOfferMonth({ blocked: false, locked: true, now: new Date(now), seen: stored ?? 0 });
+            : monthlyRecapOfferMonth({
+                  blocked: false,
+                  locked: true,
+                  now: new Date(year, monthOfYear - 1, day),
+                  seen: stored ?? 0,
+              });
     // The offer opens on the calendar month, but the figures come from the last period that closed.
     const period =
         month === null

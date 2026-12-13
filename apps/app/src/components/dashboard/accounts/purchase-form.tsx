@@ -547,6 +547,7 @@ export function PurchaseForm({
 
     const createCard = () => {
         if (caps.accounts) {
+            onClose();
             openPaywall("accounts");
             return;
         }

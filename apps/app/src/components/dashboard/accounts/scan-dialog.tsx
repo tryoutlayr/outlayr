@@ -266,6 +266,7 @@ export function ScanDialog({
     const choose = () => input.current?.click();
     const createCard = () => {
         if (accountsFull) {
+            onClose();
             openPaywall("accounts");
             return;
         }

@@ -39,7 +39,8 @@ import { createdTransfer, marketRate } from "@/lib/transfer-create";
 
 import { targetInstant } from "../goals/model";
 import { AccountPick, Chips, DayField, FOOTER_PILL, LABEL, PersonField, Pick, matchPerson } from "./fields";
-import type { DebtFlow, NewVerb } from "./flow-context";
+import { useDebtFlows } from "./flow-context";
+import type { DebtFlow, MoveValues, NewDebtValues, NewVerb, OweValues, PayDay } from "./flow-context";
 import { planAsk, plansOf, standingOf, takesPayoffPlan } from "./model";
 import type { DebtRow } from "./model";
 import { liveLine, peopleOf, useDebts, useRemovePlan } from "./parts";
@@ -67,6 +68,18 @@ type Problem = "rateMissing" | "saveFailed" | null;
 const sameDayAt = (ledger: Pick<Ledger, "offsetAt">, day: string, at: number) =>
     `${day}${wallText(at, ledger).slice(10)}`;
 
+// Seeded outside the components, which sit at the lint complexity cap.
+const planDaySeed = (seed?: NewDebtValues) => seed?.planDay ?? null;
+
+const oweStart = (seed?: OweValues) => ({
+    amount: seed?.amount ?? null,
+    categoryId: seed?.categoryId ?? null,
+    move: seed?.move,
+    name: seed?.name ?? "",
+    note: seed?.note ?? "",
+    payDay: seed?.payDay ?? null,
+});
+
 const instantOf = (ledger: Pick<Ledger, "offsetAt" | "today">, day: string, at: number) =>
     day === ledger.today ? at : wallInstant(sameDayAt(ledger, day, at), ledger);
 
@@ -82,12 +95,13 @@ const signedBy = (verb: DebtVerb | NewVerb, amount: number) =>
 function useWrite() {
     const committer = useLedgerCommitter();
     const { form } = useIntlayer("dashboard-debts");
-    return (rows: readonly CommitRow[], text: string, undoable = false) => {
-        if (undoable) {
-            committer.commitWithUndo(rows, { failed: form.saveFailed.value, text });
-            return;
+    return (rows: readonly CommitRow[], text: string, undoable = false): Promise<boolean> => {
+        if (!undoable) {
+            return committer.commit(rows, { failed: form.saveFailed.value, saved: text });
         }
-        void committer.commit(rows, { failed: form.saveFailed.value, saved: text });
+        const { settled } = committer.commitWithUndo(rows, { failed: form.saveFailed.value, text });
+        // An undone commit was never sent, so only a failure is worth reopening the form for.
+        return settled.then((outcome) => outcome.status !== "failed");
     };
 }
 
@@ -134,15 +148,15 @@ interface MoveState {
     usd: number | null;
 }
 
-function useMoveState() {
+function useMoveState(initial?: MoveValues) {
     const { ledger } = useDashboard();
     const dateInvalid = useRef(false);
     const [state, setState] = useState<MoveState>({
-        accountId: undefined,
-        cross: undefined,
+        accountId: initial?.accountId,
+        cross: initial?.cross,
         dateInvalid: false,
-        day: ledger.today,
-        usd: null,
+        day: initial?.day ?? ledger.today,
+        usd: initial?.usd ?? null,
     });
     const set = (patch: Partial<MoveState>) => setState((last) => ({ ...last, ...patch }));
     const setDateInvalid = (invalid: boolean) => {
@@ -758,18 +772,18 @@ function PlanSection({
     );
 }
 
-function useNewDebtDraft(personId: string | null, startVerb: NewVerb) {
+function useNewDebtDraft(personId: string | null, startVerb: NewVerb, seed?: NewDebtValues) {
     const { ledger } = useDashboard();
     const accounts = useMoneyAccounts();
     const people = usePeopleChoices();
     const preset = people.people.find((row) => row.account.id === personId) ?? null;
-    const [verb, setVerb] = useState<NewVerb>(startVerb);
-    const [typed, setTyped] = useState<number | null>(null);
-    const [name, setName] = useState(preset?.account.name ?? "");
-    const [currencyPick, setCurrencyPick] = useState(ledger.currency);
-    const [categoryId, setCategoryId] = useState<string | null>(null);
-    const [note, setNote] = useState("");
-    const [state, setMove, setDateInvalid, dateInvalid] = useMoveState();
+    const [verb, setVerb] = useState<NewVerb>(seed?.verb ?? startVerb);
+    const [typed, setTyped] = useState<number | null>(seed?.amount ?? null);
+    const [name, setName] = useState(seed?.name ?? preset?.account.name ?? "");
+    const [currencyPick, setCurrencyPick] = useState(seed?.currency ?? ledger.currency);
+    const [categoryId, setCategoryId] = useState<string | null>(seed?.categoryId ?? null);
+    const [note, setNote] = useState(seed?.note ?? "");
+    const [state, setMove, setDateInvalid, dateInvalid] = useMoveState(seed?.move);
     const matched = matchPerson(people.choices, name);
     const person = people.people.find((row) => row.account.id === matched?.id) ?? null;
     const onCredit = isOnCredit(verb);
@@ -821,10 +835,12 @@ function useNewDebtDraft(personId: string | null, startVerb: NewVerb) {
 }
 
 function NewDebt({
+    draft: seed,
     onClose,
     personId,
     verb: startVerb,
 }: {
+    draft?: NewDebtValues;
     onClose: () => void;
     personId: string | null;
     verb: NewVerb;
@@ -833,13 +849,23 @@ function NewDebt({
     const db = useLedgerDb();
     const { form, newForm } = useIntlayer("dashboard-debts");
     const write = useWrite();
+    const { reopen } = useDebtFlows();
     const settledText = useSettledToast();
     const formId = useId();
     const caps = useAccountCaps();
     const payoff = usePayoffPlanGate();
-    const { accounts, askCurrency, draft, nameText, people, preset, set, typed } = useNewDebtDraft(personId, startVerb);
-    const { amount, currency, move, person, verb } = draft;
-    const [planDay, setPlanDay] = useState<string | null>(null);
+    const {
+        accounts,
+        askCurrency,
+        draft: entry,
+        nameText,
+        people,
+        preset,
+        set,
+        typed,
+    } = useNewDebtDraft(personId, startVerb, seed);
+    const { amount, currency, move, person, verb } = entry;
+    const [planDay, setPlanDay] = useState<string | null>(planDaySeed(seed));
     const [payoffBlocked, setPayoffBlocked] = useState(false);
     const [tried, setTried] = useState(false);
     const [problem, setProblem] = useState<Problem>(null);
@@ -849,8 +875,8 @@ function NewDebt({
     const problems = {
         ...moveProblems(move, !onCredit),
         amount: !(amount > 0),
-        category: onCredit && draft.categoryId === null,
-        name: draft.name === "",
+        category: onCredit && entry.categoryId === null,
+        name: entry.name === "",
         plan: planDay !== null && planDay <= ledger.today,
     };
     const shown = tried ? problems : null;
@@ -868,7 +894,7 @@ function NewDebt({
         }
         const current = { ...ledger, books: ledgerBooks(db) };
         const id = person?.account.id ?? crypto.randomUUID();
-        const made = newDebtRows(current, draft, id, at);
+        const made = newDebtRows(current, entry, id, at);
         if ("problem" in made) {
             setProblem(made.problem);
             return;
@@ -878,7 +904,7 @@ function NewDebt({
                 ? null
                 : payoffPlanRows(
                       current.books,
-                      { accountId: id, balance: after, currency, name: draft.name },
+                      { accountId: id, balance: after, currency, name: entry.name },
                       planFor(current, person),
                       targetInstant(ledger, planDay),
                       crypto.randomUUID(),
@@ -889,11 +915,30 @@ function NewDebt({
             return;
         }
         const settles = person !== null && before !== 0 && after === 0;
-        write(
+        const values: NewDebtValues = {
+            amount: typed,
+            categoryId: entry.categoryId,
+            currency,
+            move: {
+                accountId: move.state.accountId,
+                cross: move.state.cross,
+                day: move.state.day,
+                usd: move.state.usd,
+            },
+            name: nameText,
+            note: entry.note,
+            planDay,
+            verb,
+        };
+        void write(
             [...made.rows, ...(planned ?? [])],
-            settles ? settledText(draft.name) : newForm.saved({ name: draft.name }).value,
+            settles ? settledText(entry.name) : newForm.saved({ name: entry.name }).value,
             settles
-        );
+        ).then((saved) => {
+            if (!saved) {
+                reopen({ draft: values, kind: "new", personId, verb });
+            }
+        });
         onClose();
     };
     const categoryError = verb === "sold" ? newForm.soldNeedsCategory : newForm.boughtNeedsCategory;
@@ -948,7 +993,7 @@ function NewDebt({
                             error={shown?.category ? categoryError : null}
                             income={verb === "sold"}
                             onPick={set.categoryId}
-                            value={draft.categoryId}
+                            value={entry.categoryId}
                         />
                     ) : (
                         <MoveFields
@@ -968,7 +1013,7 @@ function NewDebt({
                     />
                     {onCredit ? null : (
                         <>
-                            <NoteField onText={set.note} text={draft.note} />
+                            <NoteField onText={set.note} text={entry.note} />
                             <PlanSection
                                 after={amount > 0 ? after : null}
                                 currency={currency}
@@ -1022,8 +1067,6 @@ function usePlanAsk() {
     };
 }
 
-type PayDay = "endOfMonth" | "friday" | "tomorrow";
-
 function payDays(today: string): Record<PayDay, string> {
     const tomorrow = addDays(today, 1);
     const weekday = new Date(`${today}T12:00:00Z`).getUTCDay();
@@ -1049,24 +1092,26 @@ function useWeekdayDay() {
     };
 }
 
-function SomethingIOwe({ onClose }: { onClose: () => void }) {
+function SomethingIOwe({ draft: seed, onClose }: { draft?: OweValues; onClose: () => void }) {
     const { ledger } = useDashboard();
     const db = useLedgerDb();
     const { form, kinds, owe } = useIntlayer("dashboard-debts");
     const write = useWrite();
+    const { reopen } = useDebtFlows();
     const caps = useAccountCaps();
     const payoff = usePayoffPlanGate();
     const { money } = useDisplayFormat();
     const weekdayDay = useWeekdayDay();
     const formId = useId();
     const { choices, people } = usePeopleChoices();
-    const [typed, setTyped] = useState<number | null>(null);
-    const [name, setName] = useState("");
-    const [note, setNote] = useState("");
-    const [categoryId, setCategoryId] = useState<string | null>(null);
-    const [payDay, setPayDay] = useState<PayDay | null>(null);
+    const start = oweStart(seed);
+    const [typed, setTyped] = useState<number | null>(start.amount);
+    const [name, setName] = useState(start.name);
+    const [note, setNote] = useState(start.note);
+    const [categoryId, setCategoryId] = useState<string | null>(start.categoryId);
+    const [payDay, setPayDay] = useState<PayDay | null>(start.payDay);
     const [payoffBlocked, setPayoffBlocked] = useState(false);
-    const [moveState, setMove, setDateInvalid, dateInvalid] = useMoveState();
+    const [moveState, setMove, setDateInvalid, dateInvalid] = useMoveState(start.move);
     const [tried, setTried] = useState(false);
     const [problem, setProblem] = useState<Problem>(null);
     const matched = matchPerson(choices, name);
@@ -1144,7 +1189,27 @@ function SomethingIOwe({ onClose }: { onClose: () => void }) {
             setProblem("rateMissing");
             return;
         }
-        write([...made.rows, ...planned], owe.saved({ amount: money(amount, currency), name: trimmed }).value);
+        const values: OweValues = {
+            amount: typed,
+            categoryId,
+            move: {
+                accountId: moveState.accountId,
+                cross: moveState.cross,
+                day: moveState.day,
+                usd: moveState.usd,
+            },
+            name,
+            note,
+            payDay,
+        };
+        void write(
+            [...made.rows, ...planned],
+            owe.saved({ amount: money(amount, currency), name: trimmed }).value
+        ).then((saved) => {
+            if (!saved) {
+                reopen({ draft: values, kind: "owe" });
+            }
+        });
         onClose();
     };
     const dim = (shown !== null && Object.values(shown).some(Boolean)) || typed === null;
@@ -1344,7 +1409,7 @@ function PayBack({ onClose, row, start }: { onClose: () => void; row: DebtRow; s
             return;
         }
         const settles = roundMoney(liveBalance - amount, decimals) === 0;
-        write(
+        void write(
             moved.rows,
             settles
                 ? settledText(person.name)
@@ -1478,7 +1543,7 @@ function Settle({ onClose, onSwitch, row }: { onClose: () => void; onSwitch: (fl
             setProblem(moved.problem);
             return;
         }
-        write(moved.rows, settledText(person.name), true);
+        void write(moved.rows, settledText(person.name), true);
         onClose();
     };
     const figure = money(amount, currency);
@@ -1572,7 +1637,7 @@ function PlanDialog({ onClose, row }: { onClose: () => void; row: DebtRow }) {
             setProblem("noRate");
             return;
         }
-        write(rows, plan.saved.value);
+        void write(rows, plan.saved.value);
         onClose();
     };
     return (
@@ -1665,7 +1730,7 @@ function Rename({ onClose, row }: { onClose: () => void; row: DebtRow }) {
             return;
         }
         if (name.trim() !== account.name) {
-            write([renamedPerson(account, name, at)], rename.saved.value);
+            void write([renamedPerson(account, name, at)], rename.saved.value);
         }
         onClose();
     };
@@ -1754,7 +1819,8 @@ export function DebtDialogs({
     if (flow.kind === "new") {
         return (
             <NewDebt
-                key={`${flow.personId}-${flow.verb}`}
+                draft={flow.draft}
+                key={`${flow.personId}-${flow.verb}-${flow.draft ? "draft" : "fresh"}`}
                 onClose={onClose}
                 personId={flow.personId}
                 verb={flow.verb}
@@ -1762,7 +1828,7 @@ export function DebtDialogs({
         );
     }
     if (flow.kind === "owe") {
-        return <SomethingIOwe onClose={onClose} />;
+        return <SomethingIOwe draft={flow.draft} key={flow.draft ? "draft" : "fresh"} onClose={onClose} />;
     }
     // Rename and delete belong to a person: a card or loan is renamed and removed from its account page.
     if (flow.kind === "rename" || flow.kind === "delete") {

@@ -89,7 +89,11 @@ export function useRunImport() {
     return (
         draft: Draft,
         model: FileModel,
-        on: { failed: (reason: "commit" | "storage") => void; saved: (finished: Finished) => void },
+        on: {
+            capped: () => void;
+            failed: (reason: "commit" | "storage") => void;
+            saved: (finished: Finished) => void;
+        },
         pending?: Pending
     ) => {
         if (draft.source === "notion" && !notionAllowed) {
@@ -114,6 +118,7 @@ export function useRunImport() {
               });
         const { entryOf, plan } = made;
         if (!pending && locked && importCapsPassed(plan, outlayrLedgerState(ledger, presetLabel)).length > 0) {
+            on.capped();
             openPaywall("import");
             return;
         }
