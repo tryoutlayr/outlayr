@@ -113,7 +113,7 @@ export function RowMenu({
                 aria-label={words.menu({ name }).value}
                 render={
                     <Button
-                        className="-my-2 opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 data-popup-open:opacity-100 pointer-coarse:opacity-100"
+                        className="text-muted-foreground hover:text-app-ink -my-2 size-6"
                         size="icon-sm"
                         variant="ghost"
                     />
@@ -170,20 +170,24 @@ export function CategoryPicker({ color, label, row, uncategorized, writes }: Cat
     const query = needle.trim().toLocaleLowerCase();
     return (
         <Menu onOpenChange={(open) => (open ? null : setNeedle(""))}>
-            <Menu.Trigger className="rounded-app-sm focus-visible:ring-ring/30 text-app-label relative z-1 flex min-h-8 max-w-full min-w-0 items-center gap-1.5 outline-none focus-visible:ring-3">
+            <Menu.Trigger className="rounded-app-sm focus-visible:ring-ring/30 text-app-label relative z-1 flex min-h-8 max-w-full min-w-0 items-start gap-1.5 text-start outline-none focus-visible:ring-3">
                 {uncategorized ? (
                     <span className="text-app-tint font-medium">{pickCategory}</span>
                 ) : (
                     <>
-                        <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-current" style={{ color }} />
-                        <span className="truncate">{label}</span>
+                        <span
+                            aria-hidden
+                            className="rounded-app-xs mt-1.5 size-2 shrink-0 bg-current"
+                            style={{ color }}
+                        />
+                        <span className="min-w-0 py-1 wrap-anywhere whitespace-normal">{label}</span>
                     </>
                 )}
                 <HugeiconsIcon
+                    aria-hidden
+                    className="text-muted-foreground mt-1 shrink-0"
                     icon={ArrowDown01Icon}
                     size={13}
-                    aria-hidden
-                    className="text-muted-foreground shrink-0"
                 />
             </Menu.Trigger>
             <MenuContent align="start" className="w-64" sideOffset={4}>
@@ -214,7 +218,7 @@ export function CategoryPicker({ color, label, row, uncategorized, writes }: Cat
                                 onClick={() => writes.categorize(row, option.value)}
                             >
                                 {option.icon}
-                                <span className="min-w-0 truncate">{option.label}</span>
+                                <span className="min-w-0 wrap-anywhere whitespace-normal">{option.label}</span>
                                 {option.parent && query !== "" ? (
                                     <Menu.Description className="max-w-[45%] shrink-0">
                                         {option.parent}

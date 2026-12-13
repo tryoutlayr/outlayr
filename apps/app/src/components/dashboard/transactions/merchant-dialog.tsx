@@ -103,8 +103,8 @@ function LogoStatus({ domain }: { domain: string | null }) {
     const copy = useIntlayer("dashboard-merchant");
     if (domain === null) {
         return (
-            <div className="border-border rounded-app-md flex items-center gap-3 border p-3">
-                <span className="bg-muted text-muted-foreground rounded-app-sm flex size-8 shrink-0 items-center justify-center">
+            <div className="border-border flex items-center gap-3 border-y py-3">
+                <span className="text-muted-foreground flex size-8 shrink-0 items-center justify-center">
                     <HugeiconsIcon icon={Image01Icon} size={16} strokeWidth={2} />
                 </span>
                 <span className="min-w-0">
@@ -115,10 +115,10 @@ function LogoStatus({ domain }: { domain: string | null }) {
         );
     }
     return (
-        <div className="border-border rounded-app-md flex items-center gap-3 border p-3">
+        <div className="border-border flex items-center gap-3 border-y py-3">
             <img
                 alt=""
-                className="rounded-app-sm size-8 shrink-0 bg-white object-cover"
+                className="rounded-app-sm bg-card size-8 shrink-0 object-cover"
                 loading="lazy"
                 src={logoUrl(domain)}
             />

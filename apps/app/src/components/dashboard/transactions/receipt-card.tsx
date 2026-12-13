@@ -1,4 +1,3 @@
-import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
 import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
 import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -45,11 +44,12 @@ export function FilesLabel({ children }: { children?: ReactNode }) {
 
 /** The Add form's way in: click to pick, or drop a photo or PDF straight on it. */
 export function ScanCard({ onScan }: { onScan: (file?: File) => void }) {
-    const { limit, title } = useIntlayer("dashboard-receipt");
+    const { choose, drop, limit, title } = useIntlayer("dashboard-receipt");
     const [over, setOver] = useState(false);
     return (
         <button
-            className={`${CARD} hover:bg-muted/40 transition-colors ${over ? "border-primary bg-primary/5" : ""}`}
+            aria-label={title.value}
+            className={`rounded-app-lg bg-app-fill flex w-full flex-col items-center gap-2.5 border border-dashed px-4 py-9 text-center transition-colors ${over ? "border-app-tint bg-app-tint/5" : "border-app-ghost hover:border-app-edge"}`}
             onClick={() => onScan()}
             onDragLeave={() => setOver(false)}
             onDragOver={(event) => {
@@ -66,10 +66,13 @@ export function ScanCard({ onScan }: { onScan: (file?: File) => void }) {
             }}
             type="button"
         >
-            <span aria-hidden className="bg-muted rounded-app-xs flex size-11 flex-none items-center justify-center">
-                <HugeiconsIcon className="text-muted-foreground" icon={Add01Icon} size={18} />
+            <ReceiptTile />
+            <span className="text-app-title font-semibold">{title}</span>
+            <span className="text-app-label text-muted-foreground">{drop}</span>
+            <span className="app-control text-app-label rounded-app-sm bg-app-bg mt-1 inline-flex h-8 items-center border px-2.5 font-medium">
+                {choose}
             </span>
-            <CardText subtitle={limit} title={title} />
+            <span className="text-app-caption text-muted-foreground">{limit}</span>
         </button>
     );
 }

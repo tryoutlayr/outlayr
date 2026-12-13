@@ -453,7 +453,7 @@ export function TransferDialog({
                     </Slot>
                 </form>
             </Dialog.Body>
-            <Dialog.Footer>
+            <Dialog.Footer className="max-sm:grid max-sm:grid-cols-1 max-sm:gap-2 max-sm:*:w-full">
                 <Button onClick={onClose} variant="secondary">
                     {flows.cancel}
                 </Button>
@@ -487,11 +487,9 @@ export function TransferNoAccounts({
                 {onKind ? (
                     <KindTabs onPick={(next) => onKind(next === "income")} transfer value="transfer" wide />
                 ) : null}
-                <p className="border-border text-app-label text-muted-foreground rounded-app-md border px-3 py-2.5">
-                    {transfer.intro}
-                </p>
+                <p className="border-border text-app-label text-muted-foreground border-y py-2.5">{transfer.intro}</p>
             </Dialog.Body>
-            <Dialog.Footer>
+            <Dialog.Footer className="max-sm:grid max-sm:grid-cols-1 max-sm:gap-2 max-sm:*:w-full">
                 <Button onClick={onClose} variant="secondary">
                     {flows.cancel}
                 </Button>
