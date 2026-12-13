@@ -40,7 +40,7 @@ export function RegionalPrices({ visitor }: { visitor: string | null }) {
                     {listed.map((region) => {
                         const prices = proPrices(region, locale);
                         const country = new Intl.DisplayNames(lang, { type: "region" }).of(region) ?? region;
-                        // A visitor's own row skips Pro + Banking, which links banks only in the US and Canada.
+                        // A visitor's appended row skips Pro + Banking, which links banks only in the US and Canada.
                         const banking = PRICED_REGIONS.some((priced) => priced === region);
                         return (
                             <tbody key={region}>
