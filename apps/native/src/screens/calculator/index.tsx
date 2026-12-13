@@ -8,9 +8,10 @@ import Share01Icon from "@hugeicons-pro/core-stroke-rounded/Share01Icon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Stack } from "expo-router";
+import { HeaderHeightContext } from "expo-router/react-navigation";
 import { Button } from "panelui-native/components/button";
-import { useRef, useState } from "react";
-import { Clipboard, Pressable, ScrollView, useWindowDimensions, View } from "react-native";
+import { use, useRef, useState } from "react";
+import { Clipboard, Platform, Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AmountNumpad } from "@/components/amount-numpad";
@@ -19,7 +20,7 @@ import { CurrencyPickerSheet } from "@/components/currency-picker-sheet";
 import { Text } from "@/components/text";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useGlobalCurrency } from "@/data/app-meta";
-import { pairRateSource, useTransferRates } from "@/data/transfer-rates";
+import { useTransferRates } from "@/data/transfer-rates";
 import { useNow } from "@/data/use-now";
 import {
     amountTextFor,
@@ -36,7 +37,6 @@ import type { CalculatorOperator, CalculatorRateQuote, CalculatorSide } from "@/
 import { formatDayMonth } from "@/domain/dates";
 import { currencySymbol, symbolPrefix, minorUnitsFor } from "@/domain/money";
 import type { NumpadKey } from "@/domain/numpad";
-import { marketRateFor } from "@/domain/transfer-rate-options";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { useOnMount, useTimers } from "@/lib/lifecycle";
 import { useHaptics } from "@/lib/use-haptics";
@@ -47,7 +47,7 @@ import type { CalculatorActionStart } from "./actions-sheet";
 import { calculatorAmountText, conversionLine, rateLineText, rateTypeKey } from "./format";
 import type { CalculatorRateType } from "./format";
 import { RateSheet } from "./rate-sheet";
-import type { RateOption } from "./rate-sheet";
+import { referenceRates } from "./rates";
 import { useCalculatorProfiles } from "./use-profiles";
 
 const NOTICE_KEY = "outlayr.calculator.payment-notice";
@@ -62,7 +62,7 @@ const OPERATORS: readonly { glyph: string; key: CalculatorOperator | "equals" }[
 
 interface RateState {
     base: string;
-    customRate: number | null;
+    customRate: string | null;
     quote: string;
     type: CalculatorRateType;
 }
@@ -72,14 +72,28 @@ function defaultRate(top: string, bottom: string): RateState {
     return { base: reverse ? bottom : top, customRate: null, quote: reverse ? top : bottom, type: "official" };
 }
 
-export function CalculatorScreen() {
+function useCalculatorRates(rate: RateState) {
     const db = useDatabase();
     const now = useNow();
+    const rateTables = useTransferRates(db, [rate.base, rate.quote], ["official", "eur_reference"]);
+    const rateOptions = referenceRates(rate.base, rate.quote, new Date(now), rateTables);
+    rateOptions.push({ date: null, type: "custom", value: rate.customRate });
+
+    const selected = rateOptions.find((option) => option.type === rate.type);
+    const rateValue = selected?.value ?? null;
+    const quote: CalculatorRateQuote | null =
+        rateValue === null ? null : { base: rate.base, quote: rate.quote, value: rateValue };
+    return { rateOptions, rateValue, quote, sourceDate: selected?.date ?? null };
+}
+
+export function CalculatorScreen() {
+    const db = useDatabase();
     const t = useTranslation();
     const { language } = useLanguage();
     const colors = useColors();
     const haptics = useHaptics();
     const insets = useSafeAreaInsets();
+    const headerHeight = use(HeaderHeightContext) ?? 0;
     const { height: windowHeight } = useWindowDimensions();
     const compact = windowHeight < 700;
     const timers = useTimers();
@@ -119,14 +133,7 @@ export function CalculatorScreen() {
         };
     });
 
-    const rateTables = useTransferRates(db, [rate.base, rate.quote], ["official", "eur_reference"]);
-    const date = new Date(now);
-    const table = rate.type === "custom" ? undefined : rateTables[rate.type];
-    const marketValue = table === undefined ? null : marketRateFor(rate.base, rate.quote, date, table);
-    const rateValue = effectiveRate(rate, marketValue);
-    const quote: CalculatorRateQuote | null =
-        rateValue === null ? null : { base: rate.base, quote: rate.quote, value: rateValue };
-
+    const { rateOptions, rateValue, quote, sourceDate } = useCalculatorRates(rate);
     const activeCode = currencies[active];
     const inactive = otherSide(sourceSide);
     const inactiveCode = currencies[inactive];
@@ -145,9 +152,8 @@ export function CalculatorScreen() {
                   code: currencies.top,
                   rate: quote,
               });
-    const source = table === undefined ? null : pairRateSource(rate.base, rate.quote, date, table);
-    const typeLabel = t(rateTypeKey(rate.type, rate.quote));
-    const rateMeta = source === null ? typeLabel : `${formatDayMonth(source.date, language)} · ${typeLabel}`;
+    const typeLabel = t(rateTypeKey(rate.type, rate.base, rate.quote));
+    const rateMeta = sourceDate === null ? typeLabel : `${formatDayMonth(sourceDate, language)} · ${typeLabel}`;
     const mainRate =
         rateValue === null ? t("calculator.rate.set") : rateLineText(rate.base, rate.quote, rateValue, language);
     const rateLine = rateValue === null ? mainRate : `${mainRate} · ${rateMeta}`;
@@ -157,18 +163,6 @@ export function CalculatorScreen() {
         inactiveValue !== null &&
         failure === null &&
         arithmetic.pending === null;
-    const allowEurReference = rate.base === "USD" && rate.quote === "VES";
-
-    const rateOptions: RateOption[] = (
-        allowEurReference ? (["official", "eur_reference"] as const) : (["official"] as const)
-    ).map((type) => {
-        const held = rateTables[type];
-        const value = held === undefined ? null : marketRateFor(rate.base, rate.quote, date, held);
-        const heldSource = held === undefined ? null : pairRateSource(rate.base, rate.quote, date, held);
-        return { date: heldSource?.date ?? null, type, value };
-    });
-    rateOptions.push({ date: null, type: "custom", value: rate.customRate });
-
     const selectSide = (side: CalculatorSide) => {
         if (side === active) {
             return;
@@ -226,8 +220,8 @@ export function CalculatorScreen() {
         haptics("keyTap");
         const outcome =
             operator === "equals"
-                ? pressEquals(arithmetic, activeAmount)
-                : pressOperator(arithmetic, operator, activeAmount);
+                ? pressEquals(arithmetic, activeAmount, minorUnitsFor(activeCode))
+                : pressOperator(arithmetic, operator, activeAmount, minorUnitsFor(activeCode));
         if (outcome.error !== null) {
             setFailure(
                 t(outcome.error === "divideByZero" ? "calculator.error.divideByZero" : "calculator.error.notFinite")
@@ -241,7 +235,7 @@ export function CalculatorScreen() {
         setOperand((index) => index + 1);
         if (outcome.value !== null) {
             setSourceSide(active);
-            setEntry(amountTextFor(roundToCurrency(outcome.value, activeCode), activeCode));
+            setEntry(amountTextFor(outcome.value, activeCode));
         }
     };
 
@@ -274,15 +268,21 @@ export function CalculatorScreen() {
 
     return (
         <View className="bg-background flex-1">
-            <Stack.Screen options={{ title: t("nav.calculator") }} />
-            <View className="flex-1" style={{ paddingBottom: insets.bottom + 8, paddingTop: 8 }}>
+            <Stack.Screen options={{ headerTransparent: Platform.OS === "ios", title: t("nav.calculator") }} />
+            <View
+                className="flex-1"
+                style={{
+                    paddingBottom: insets.bottom + (compact ? 2 : 8),
+                    paddingTop: (Platform.OS === "ios" ? headerHeight : 0) + (compact ? 0 : 8),
+                }}
+            >
                 <View className="w-full flex-1 self-center px-5" style={{ maxWidth: 440 }}>
                     <ScrollView
                         contentContainerStyle={{ flexGrow: 1 }}
                         showsVerticalScrollIndicator={false}
                         keyboardShouldPersistTaps="handled"
                     >
-                        <View className="grow justify-evenly" style={{ minHeight: compact ? 243 : 292 }}>
+                        <View className="grow justify-evenly" style={{ minHeight: compact ? 178 : 292 }}>
                             <AmountBlock
                                 active={active === "top"}
                                 code={currencies.top}
@@ -452,21 +452,13 @@ export function CalculatorScreen() {
                 onSaveProfile={profiles.save}
                 profiles={profiles.profiles ?? []}
                 profilesFailed={profiles.failed}
-                rateLine={rateLine}
+                rateLine={rateMeta}
                 ref={actionsSheet}
                 session={actionSession}
                 start={actionStart}
             />
         </View>
     );
-}
-
-function effectiveRate(rate: RateState, marketValue: number | null): number | null {
-    if (rate.type !== "custom") {
-        return marketValue;
-    }
-    const custom = rate.customRate;
-    return custom !== null && Number.isFinite(custom) && custom > 0 ? custom : null;
 }
 
 function AmountBlock({
@@ -490,11 +482,12 @@ function AmountBlock({
     const { width, fontScale } = useWindowDimensions();
     const shown = value === null ? "·" : calculatorAmountText(value, code, language);
     return (
-        <View className="items-center gap-1">
+        <View className={compact ? "items-center" : "items-center gap-1"}>
             <Pressable
                 accessibilityLabel={t("calculator.a11y.currency", { currency: code })}
                 accessibilityRole="button"
-                className="flex-row items-center gap-1 py-1 active:opacity-60"
+                className="flex-row items-center gap-1 active:opacity-60"
+                style={{ paddingVertical: compact ? 0 : 4 }}
                 hitSlop={8}
                 onPress={onPressCurrency}
             >
@@ -522,7 +515,7 @@ function AmountBlock({
                         still={active}
                         className="text-foreground font-sans-semibold tabular-nums"
                         size={fittedHeroSize(
-                            compact ? 34 : 46,
+                            compact ? 30 : 46,
                             value,
                             minorUnitsFor(code),
                             Math.min(440, width) - 80,
@@ -551,7 +544,7 @@ function SwapRow({ compact, onPress }: { compact: boolean; onPress: () => void }
     const t = useTranslation();
     const colors = useColors();
     return (
-        <View className="flex-row items-center gap-3 py-1">
+        <View className="flex-row items-center gap-3" style={{ paddingVertical: compact ? 0 : 4 }}>
             <View style={{ backgroundColor: colors.border, flex: 1, height: 1 }} />
             <Pressable
                 accessibilityLabel={t("calculator.a11y.swap")}

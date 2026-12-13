@@ -71,11 +71,7 @@ function draw(canvas: SkCanvas, layout: DayCardLayout, typefaces: CardTypefaces)
     for (const text of layout.texts) {
         const font = Skia.Font(typefaces[text.weight], text.size);
         const paint = paintFor(text.tone);
-        let { width } = font.measureText(text.text);
-        if (text.maxWidth !== undefined && width > text.maxWidth) {
-            font.setSize((text.size * text.maxWidth) / width);
-            ({ width } = font.measureText(text.text));
-        }
+        const { width } = font.measureText(text.text);
         const x = text.align === "right" ? text.x - width : text.x;
         canvas.drawText(text.text, x, text.y, paint, font);
     }

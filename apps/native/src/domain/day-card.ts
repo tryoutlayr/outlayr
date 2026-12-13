@@ -23,7 +23,6 @@ export type CardWeight = "mono" | "regular" | "medium" | "semibold";
 export type CardTone = "ink" | "muted";
 
 interface CardText {
-    maxWidth?: number;
     align: "left" | "right";
     size: number;
     text: string;

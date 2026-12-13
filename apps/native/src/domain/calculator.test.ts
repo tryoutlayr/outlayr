@@ -15,7 +15,7 @@ const USD_VES = { base: "USD", quote: "VES", value: 1200 };
 
 function equals(left: number, operator: "add" | "divide" | "multiply" | "subtract", right: number) {
     const armed = pressOperator(INITIAL_ARITHMETIC, operator, left);
-    return pressEquals(armed.state, right);
+    return pressEquals({ ...armed.state, replace: false }, right);
 }
 
 describe("calculator arithmetic", () => {
@@ -30,8 +30,29 @@ describe("calculator arithmetic", () => {
         // Typing 7 commits the operand; the next operator may now consume it.
         const multiplied = pressOperator({ ...plus.state, replace: false }, "multiply", 7);
         expect(multiplied.value).toBe(25);
-        expect(multiplied.state.accumulator).toBe(25);
-        expect(multiplied.state.pending).toBe("multiply");
+        expect(pressEquals({ ...multiplied.state, replace: false }, 4).value).toBe(100);
+    });
+
+    it("rounds only the display when chaining division and multiplication", () => {
+        const division = pressOperator(INITIAL_ARITHMETIC, "divide", 10);
+        const product = pressOperator({ ...division.state, replace: false }, "multiply", 3);
+        expect(product.value).toBe(3.33);
+        expect(pressEquals({ ...product.state, replace: false }, 3).value).toBe(10);
+    });
+
+    it("keeps repeating fractions exact at both half-cent ties", () => {
+        const division = pressOperator(INITIAL_ARITHMETIC, "divide", 1);
+        const product = pressOperator({ ...division.state, replace: false }, "multiply", 6);
+        expect(pressEquals({ ...product.state, replace: false }, 0.75).value).toBe(0.12);
+        expect(pressEquals({ ...product.state, replace: false }, 2.25).value).toBe(0.38);
+    });
+
+    it("uses the full quotient when equals supplies the missing operand and repeats it", () => {
+        const division = pressOperator(INITIAL_ARITHMETIC, "divide", 10);
+        const product = pressOperator({ ...division.state, replace: false }, "multiply", 3);
+        const square = pressEquals(product.state, 3.33);
+        expect(square.value).toBe(11.11);
+        expect(pressEquals(square.state, 11.11).value).toBe(37.04);
     });
 
     it("repeats the last operation when equals is pressed again", () => {
@@ -50,6 +71,11 @@ describe("calculator arithmetic", () => {
         expect(overflow.error).toBe("notFinite");
     });
 
+    it("keeps the half-cent tie exact when adding a ten percent tip", () => {
+        expect(equals(14.55, "multiply", 1.1).value).toBe(16);
+        expect(equals(14.65, "multiply", 1.1).value).toBe(16.12);
+    });
+
     it("rounds a binary sum at the currency's minor units", () => {
         const result = equals(0.1, "add", 0.2);
         expect(result.error).toBeNull();
@@ -60,6 +86,12 @@ describe("calculator arithmetic", () => {
 describe("calculator rate direction", () => {
     it("multiplies dollars into bolívares at the quoted rate", () => {
         expect(convertAmount(25, "USD", "VES", USD_VES)).toBe(30_000);
+    });
+
+    it("preserves the entered digits of a custom rate until the last cent", () => {
+        const quote = { ...USD_VES, value: "9876543.0001234567" };
+        expect(convertAmount(100_075.58, "USD", "VES", quote)).toBe(988_400_769_132.3);
+        expect(convertAmount(1_000_000, "USD", "VES", { ...quote, value: "0.000038" })).toBe(38);
     });
 
     it("divides bolívares back into dollars with the same quote", () => {

@@ -3,12 +3,10 @@ import Add01Icon from "@hugeicons-pro/core-stroke-rounded/Add01Icon";
 import Copy01Icon from "@hugeicons-pro/core-stroke-rounded/Copy01Icon";
 import Edit02Icon from "@hugeicons-pro/core-stroke-rounded/Edit02Icon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
-import * as Effect from "effect/Effect";
-import { File, Paths } from "expo-file-system";
 import { Button } from "panelui-native/components/button";
 import { useState } from "react";
 import type { Ref } from "react";
-import { Alert, Clipboard, Pressable, Share, View } from "react-native";
+import { Alert, Clipboard, Platform, Pressable, Share, View } from "react-native";
 
 import { AppSymbol } from "@/components/app-symbol";
 import { SheetGestureRoot } from "@/components/sheet-gesture-root";
@@ -18,27 +16,14 @@ import { useSheetBottomPadding } from "@/components/use-sheet-insets";
 import type { CalculatorProfile } from "@/data/calculator-profiles";
 import { calculatorCardLayout } from "@/domain/calculator-card";
 import { amountOnlyShareText, paymentRequestShareText } from "@/domain/calculator-share";
-import { newId } from "@/domain/ids";
 import { useTranslation } from "@/i18n/context";
 import type { TranslateFn } from "@/i18n/context";
 import { expectHandoff } from "@/lib/app-handoff";
-import { shareCard as shareCardEffect } from "@/lib/day-card-image";
+import { shareImage } from "@/lib/calculator-image";
 import { useTimers } from "@/lib/lifecycle";
 import { useColors } from "@/theme/use-colors";
 
 import { ProfileEditor } from "./profile-editor";
-
-async function shareImage(layout: ReturnType<typeof calculatorCardLayout>, title: string) {
-    const name = `outlayr-${newId()}.png`;
-    try {
-        await Effect.runPromise(shareCardEffect(layout, name, title));
-    } finally {
-        const file = new File(Paths.cache, name);
-        if (file.exists) {
-            file.delete();
-        }
-    }
-}
 
 export interface CalculatorActionStart {
     intent: "request" | "share";
@@ -71,7 +56,7 @@ export function CalculatorActionsSheet({ ref, ...body }: ActionsSheetProps) {
             enableDynamicSizing={false}
             enablePanDownToClose
             ref={ref}
-            snapPoints={["88%", "100%"]}
+            snapPoints={Platform.OS === "ios" && body.start.step === "share" ? [510, "100%"] : ["100%"]}
         >
             <SheetGestureRoot fill>
                 <View className="bg-background flex-1">
@@ -169,13 +154,14 @@ function ActionsSheetBody({
         setBusy(false);
     };
 
+    const afterSelection = start.intent === "request" ? "preview" : "share";
     const save = async (profile: CalculatorProfile) => {
         setSaving(true);
         setError(null);
         try {
             await onSaveProfile(profile);
             setSelectedId(profile.id);
-            setStep(start.intent === "request" ? "preview" : "share");
+            setStep(afterSelection);
         } catch {
             setError(t("calculator.payment.saveFailed"));
         }
@@ -244,7 +230,7 @@ function ActionsSheetBody({
                         error={error}
                         failed={profilesFailed}
                         noticeSeen={noticeSeen}
-                        onContinue={() => setStep(start.intent === "request" ? "preview" : "share")}
+                        onContinue={() => setStep(afterSelection)}
                         onNew={() => {
                             setError(null);
                             setEditing(null);

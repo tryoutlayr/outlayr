@@ -1,10 +1,16 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, test } from "vite-plus/test";
 
-import { calculatorAmountText } from "./format";
+import { calculatorAmountText, rateValueText } from "./format";
 
 describe("calculator amount display", () => {
     it("keeps the sign a subtraction leaves, unlike the ledger's amount formatter", () => {
         expect(calculatorAmountText(-12.5, "USD", "en")).toBe("-$12.50");
         expect(calculatorAmountText(12.5, "USD", "en")).toBe("$12.50");
     });
+});
+
+test("keeps small and high-precision rates legible in the local number format", () => {
+    expect(rateValueText("0.000038", "USD", "en")).toContain("0.000038");
+    expect(rateValueText(0.00000001, "USD", "en")).toContain("0.00000001");
+    expect(rateValueText("9876543.0001234567", "VES", "en")).toContain("9,876,543.0001234567");
 });

@@ -1,6 +1,9 @@
 import { decimalsFor } from "@outlayr/money/currency";
 import { roundMoney } from "@outlayr/money/round";
-import { NO_FEES, solveTransfer } from "@outlayr/money/transfer-reconcile";
+import { divideHalfEven } from "@outlayr/money/scaled-int";
+import * as BigDecimal from "effect/BigDecimal";
+import { gcd } from "effect/BigInt";
+import * as Option from "effect/Option";
 
 import { AMOUNT_CEILING } from "./numpad";
 
@@ -14,7 +17,7 @@ export interface CalculatorRateQuote {
     base: string;
     quote: string;
     /** Quote units for one base unit. */
-    value: number;
+    value: number | string;
 }
 
 export interface CalculatorCurrencies {
@@ -27,9 +30,14 @@ export interface SwapResult {
     currencies: CalculatorCurrencies;
 }
 
+interface Fraction {
+    numerator: bigint;
+    denominator: bigint;
+}
+
 export interface ArithmeticState {
-    accumulator: number | null;
-    lastOperand: number | null;
+    accumulator: Fraction | null;
+    lastOperand: Fraction | null;
     lastOperator: CalculatorOperator | null;
     pending: CalculatorOperator | null;
     /** The next digit starts a new number instead of appending to the result. */
@@ -86,25 +94,19 @@ export function roundToCurrency(value: number, code: string): number {
 export function convertAmount(amount: number, from: string, to: string, rate: CalculatorRateQuote): number | null {
     const forward = from === rate.base && to === rate.quote;
     const reverse = from === rate.quote && to === rate.base;
-    if (!(forward || reverse) || !Number.isFinite(rate.value) || rate.value <= 0) {
+    if (!(forward || reverse) || !Number.isFinite(amount)) {
         return null;
     }
-    // Solve the inverse with the original decimal quote. Rounding its reciprocal first can move a half-cent tie.
-    const magnitude = Math.abs(amount);
-    const converted = solveTransfer(
-        { arrived: magnitude, fees: NO_FEES, rate: rate.value, sent: magnitude },
-        forward ? "arrived" : "sent",
-        decimalsFor(to)
+    const factor = BigDecimal.fromString(String(rate.value));
+    if (Option.isNone(factor) || !BigDecimal.isPositive(factor.value)) {
+        return null;
+    }
+    const value = calculate(
+        fraction(BigDecimal.fromNumberUnsafe(amount)),
+        forward ? "multiply" : "divide",
+        fraction(factor.value)
     );
-    if (converted === null || converted >= AMOUNT_CEILING) {
-        return null;
-    }
-    return amount < 0 && converted > 0 ? -converted : converted;
-}
-
-interface Evaluation {
-    error: CalculatorError | null;
-    value: number | null;
+    return displayAmount(value, decimalsFor(to));
 }
 
 // Preserve the typed side as the source. Converting a rounded result back can lose the entire original amount.
@@ -115,21 +117,78 @@ export function swapCalculator(active: CalculatorSide, currencies: CalculatorCur
     };
 }
 
-function evaluate(left: number, operator: CalculatorOperator, right: number): Evaluation {
-    if (operator === "divide" && right === 0) {
-        return { error: "divideByZero", value: null };
+// A repeating decimal can land on the wrong side of a half-cent tie after a later operation.
+function fraction(decimal: BigDecimal.BigDecimal): Fraction {
+    const power = 10n ** BigInt(Math.abs(decimal.scale));
+    return decimal.scale < 0
+        ? { numerator: decimal.value * power, denominator: 1n }
+        : { numerator: decimal.value, denominator: power };
+}
+
+function calculate(left: Fraction, operator: CalculatorOperator, right: Fraction): Fraction {
+    const { numerator: a, denominator: b } = left;
+    const { numerator: c, denominator: d } = right;
+    switch (operator) {
+        case "add": {
+            return reduce(a * d + b * c, b * d);
+        }
+        case "subtract": {
+            return reduce(a * d - b * c, b * d);
+        }
+        case "multiply": {
+            return reduce(a * c, b * d);
+        }
+        default: {
+            return reduce(a * d, b * c);
+        }
     }
-    let value: number;
-    if (operator === "add") {
-        value = left + right;
-    } else if (operator === "multiply") {
-        value = left * right;
-    } else if (operator === "subtract") {
-        value = left - right;
-    } else {
-        value = left / right;
+}
+
+function reduce(numerator: bigint, denominator: bigint): Fraction {
+    const divisor = gcd(numerator, denominator) * (denominator < 0n ? -1n : 1n);
+    return { numerator: numerator / divisor, denominator: denominator / divisor };
+}
+
+function displayAmount({ numerator, denominator }: Fraction, scale: number) {
+    const minor = divideHalfEven(numerator * 10n ** BigInt(scale), denominator);
+    const value = BigDecimal.toNumberUnsafe(BigDecimal.make(minor, scale));
+    return Math.abs(value) < AMOUNT_CEILING ? value : null;
+}
+
+function entered(value: number) {
+    return Number.isFinite(value) ? fraction(BigDecimal.fromNumberUnsafe(value)) : null;
+}
+
+function evaluate(
+    state: ArithmeticState,
+    operator: CalculatorOperator,
+    right: Fraction | null,
+    pending: CalculatorOperator | null,
+    scale: number
+): ArithmeticOutcome {
+    if (operator === "divide" && right?.numerator === 0n) {
+        return { error: "divideByZero", state, value: null };
     }
-    return Math.abs(value) < AMOUNT_CEILING ? { error: null, value } : { error: "notFinite", value: null };
+    if (state.accumulator === null || right === null) {
+        return { error: "notFinite", state, value: null };
+    }
+    const accumulator = calculate(state.accumulator, operator, right);
+    // Repeatedly squaring a fraction doubles the denominator’s bit length on each tap.
+    const value = accumulator.denominator > 2n ** 4096n ? null : displayAmount(accumulator, scale);
+    if (value === null) {
+        return { error: "notFinite", state, value: null };
+    }
+    return {
+        error: null,
+        state: {
+            accumulator,
+            lastOperand: pending === null ? right : null,
+            lastOperator: pending === null ? operator : null,
+            pending,
+            replace: true,
+        },
+        value,
+    };
 }
 
 /**
@@ -139,31 +198,20 @@ function evaluate(left: number, operator: CalculatorOperator, right: number): Ev
 export function pressOperator(
     state: ArithmeticState,
     operator: CalculatorOperator,
-    current: number
+    current: number,
+    scale = 2
 ): ArithmeticOutcome {
-    if (state.pending !== null && !state.replace && state.accumulator !== null) {
-        const result = evaluate(state.accumulator, state.pending, current);
-        if (result.error !== null) {
-            return { error: result.error, state, value: null };
-        }
-        return {
-            error: null,
-            state: {
-                accumulator: result.value,
-                lastOperand: null,
-                lastOperator: null,
-                pending: operator,
-                replace: true,
-            },
-            value: result.value,
-        };
+    if (state.pending !== null && !state.replace) {
+        return evaluate(state, state.pending, entered(current), operator, scale);
+    }
+    if (!Number.isFinite(current)) {
+        return { error: "notFinite", state, value: null };
     }
     return {
         error: null,
         state: {
-            accumulator: state.pending === null ? current : (state.accumulator ?? current),
-            lastOperand: null,
-            lastOperator: null,
+            ...INITIAL_ARITHMETIC,
+            accumulator: state.accumulator ?? entered(current),
             pending: operator,
             replace: true,
         },
@@ -172,35 +220,12 @@ export function pressOperator(
 }
 
 /** `=` repeats its last operation when pressed again, as a pocket calculator does. */
-export function pressEquals(state: ArithmeticState, current: number): ArithmeticOutcome {
+export function pressEquals(state: ArithmeticState, current: number, scale = 2): ArithmeticOutcome {
     if (state.pending !== null) {
-        const left = state.accumulator ?? current;
-        const result = evaluate(left, state.pending, current);
-        if (result.error !== null) {
-            return { error: result.error, state, value: null };
-        }
-        return {
-            error: null,
-            state: {
-                accumulator: result.value,
-                lastOperand: current,
-                lastOperator: state.pending,
-                pending: null,
-                replace: true,
-            },
-            value: result.value,
-        };
+        return evaluate(state, state.pending, state.replace ? state.accumulator : entered(current), null, scale);
     }
     if (state.lastOperator !== null && state.lastOperand !== null) {
-        const result = evaluate(current, state.lastOperator, state.lastOperand);
-        if (result.error !== null) {
-            return { error: result.error, state, value: null };
-        }
-        return {
-            error: null,
-            state: { ...state, accumulator: result.value, replace: true },
-            value: result.value,
-        };
+        return evaluate(state, state.lastOperator, state.lastOperand, null, scale);
     }
     return { error: null, state: { ...state, replace: true }, value: null };
 }

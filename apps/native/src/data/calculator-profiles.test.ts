@@ -1,7 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { expect, test, vi } from "vite-plus/test";
+import { beforeEach, expect, test, vi } from "vite-plus/test";
 
-import { loadCalculatorProfiles, saveCalculatorProfiles } from "./calculator-profiles";
+import { loadCalculatorProfiles, updateCalculatorProfiles } from "./calculator-profiles";
 
 const keychain = vi.hoisted(() => new Map<string, string>());
 
@@ -22,6 +22,11 @@ vi.mock("expo-secure-store", () => ({
     WHEN_UNLOCKED_THIS_DEVICE_ONLY: 1,
 }));
 
+beforeEach(async () => {
+    await AsyncStorage.clear();
+    keychain.clear();
+});
+
 test("payment details cannot be read from a backup without the device key", async () => {
     const profile = {
         fields: [{ label: "Cédula", value: "V-00000000" }],
@@ -29,12 +34,12 @@ test("payment details cannot be read from a backup without the device key", asyn
         method: "Pago Móvil",
         name: "Personal",
     };
-    await saveCalculatorProfiles([profile]);
+    await updateCalculatorProfiles(() => [profile]);
     const backup = await AsyncStorage.multiGet(await AsyncStorage.getAllKeys());
     expect(JSON.stringify(backup)).not.toContain("V-00000000");
     await expect(loadCalculatorProfiles()).resolves.toStrictEqual([profile]);
 
-    await saveCalculatorProfiles([]);
+    await updateCalculatorProfiles(() => []);
     await expect(loadCalculatorProfiles()).resolves.toStrictEqual([]);
     for (const [key, value] of backup) {
         if (value !== null) {
@@ -42,4 +47,18 @@ test("payment details cannot be read from a backup without the device key", asyn
         }
     }
     await expect(loadCalculatorProfiles()).resolves.toStrictEqual([]);
+});
+
+test("two sheets saving together keep both payment profiles", async () => {
+    const profile = {
+        id: "first",
+        name: "Personal",
+        method: "Transfer",
+        fields: [{ label: "Alias", value: "example" }],
+    };
+    await Promise.all([
+        updateCalculatorProfiles((all) => [...all, profile]),
+        updateCalculatorProfiles((all) => [...all, { ...profile, id: "second" }]),
+    ]);
+    expect((await loadCalculatorProfiles()).map(({ id }) => id).sort()).toStrictEqual(["first", "second"]);
 });

@@ -66,6 +66,7 @@
         "./recurrence": "./src/recurrence.ts",
         "./round": "./src/round.ts",
         "./savings-goal": "./src/savings-goal.ts",
+        "./scaled-int": "./src/scaled-int.ts",
         "./split": "./src/split.ts",
         "./split-draft": "./src/split-draft.ts",
         "./stats": "./src/stats.ts",

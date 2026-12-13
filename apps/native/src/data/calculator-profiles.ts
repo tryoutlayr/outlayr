@@ -2,6 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import * as Semaphore from "effect/Semaphore";
 import { aesDecryptAsync, AESEncryptionKey, aesEncryptAsync, AESSealedData } from "expo-crypto";
 
 import { layer, PAYMENT_PROFILES_KEY, SecureStorage } from "@/lib/secure-storage";
@@ -74,10 +75,15 @@ const writeProfiles = Effect.fn("CalculatorProfiles.write")(function* writeProfi
     });
 });
 
+// A sheet may reopen during a save. Lock the read as well as the write so a stale list cannot undo a deletion.
+const serial = Semaphore.makeUnsafe(1).withPermits(1);
+
 export function loadCalculatorProfiles() {
-    return Effect.runPromise(readProfiles.pipe(Effect.provide(layer)));
+    return Effect.runPromise(readProfiles.pipe(serial, Effect.provide(layer)));
 }
 
-export function saveCalculatorProfiles(profiles: CalculatorProfile[]) {
-    return Effect.runPromise(writeProfiles(profiles).pipe(Effect.provide(layer)));
+export function updateCalculatorProfiles(change: (profiles: CalculatorProfile[]) => CalculatorProfile[]) {
+    return Effect.runPromise(
+        readProfiles.pipe(Effect.map(change), Effect.tap(writeProfiles), serial, Effect.provide(layer))
+    );
 }
