@@ -45,7 +45,7 @@ Every route is one of five shapes. A new screen picks one; it never invents a si
 | Settings | Settings nav beside cards of key-value rows. | Settings and its sub pages |
 | Metrics | KPI band, then chart panels. | Home, Insights |
 
-The page bar is `PageBar` (`apps/app/src/components/dashboard/shell/page-bar.tsx`) on the List, Detail and Metrics templates: an optional back link, the title at `text-app-heading`, an optional subline, actions on the right. Home uses `PeriodPickerTitle` for the active range under the workspace breadcrumb. Settings, auth, onboarding, import, the Money Manager importer, the paywall and printed reports still draw their own heading.
+The page bar is `PageBar` (`apps/app/src/components/dashboard/shell/page-bar.tsx`) on the List, Detail and Metrics templates: an optional back link, the title at `text-app-heading`, an optional subline, actions on the right. For a range heading, pair `PeriodPickerTitle` with the page’s own primary action. On compact screens the title replaces the mobile bar and opens navigation, where Search and Account remain available. Settings, auth, onboarding, import, the Money Manager importer, the paywall and printed reports still draw their own heading.
 
 ## Done
 

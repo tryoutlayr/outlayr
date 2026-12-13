@@ -15,7 +15,6 @@ import { useIntlayer } from "react-intlayer";
 
 import { useAccountFlows } from "@/components/dashboard/accounts/flows";
 import { useDateFormat, usePeriodHeading, usePeriodTitle } from "@/components/dashboard/home/format";
-import { useWide } from "@/components/dashboard/insights/use-wide";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { LazyPeriodPicker, warmPeriodPicker } from "@/components/dashboard/shell/lazy-period-picker";
 import { periodKeysOf } from "@/components/dashboard/shell/period-keys";
@@ -55,7 +54,7 @@ function PeriodMenu({ children }: { children: ReactNode }) {
     return (
         <Menu onOpenChange={setOpen} open={open}>
             <Menu.Trigger
-                className="rounded-app-sm flex min-w-0 items-center gap-2"
+                className="rounded-app-sm hidden min-w-0 items-center gap-2 lg:flex"
                 onFocus={warmPeriodPicker}
                 onPointerEnter={warmPeriodPicker}
             >
@@ -132,7 +131,9 @@ function PeriodSheet({ children }: { children: ReactNode }) {
     const [open, setOpen] = useState(false);
     return (
         <Sheet onOpenChange={setOpen} open={open}>
-            <Sheet.Trigger className="rounded-app-sm flex min-w-0 items-center gap-2">{children}</Sheet.Trigger>
+            <Sheet.Trigger className="rounded-app-sm min-h-app-control-lg flex min-w-0 items-center gap-2 lg:hidden">
+                {children}
+            </Sheet.Trigger>
             <SheetContent bar={{ title: copy.period }}>
                 <div className="mx-4 mb-2 flex items-center justify-between gap-2">
                     <span aria-live="polite" className="text-app-body truncate font-medium">
@@ -174,8 +175,12 @@ function PeriodSheet({ children }: { children: ReactNode }) {
 }
 
 function PeriodTrigger({ children }: { children: ReactNode }) {
-    const wide = useWide();
-    return wide ? <PeriodMenu>{children}</PeriodMenu> : <PeriodSheet>{children}</PeriodSheet>;
+    return (
+        <>
+            <PeriodMenu>{children}</PeriodMenu>
+            <PeriodSheet>{children}</PeriodSheet>
+        </>
+    );
 }
 
 function MonthTitle({ periodKey }: { periodKey: string }) {
@@ -206,8 +211,15 @@ function PeriodSteps() {
     };
     return (
         <div className="text-app-muted flex shrink-0 items-center">
-            <IconButton icon={ArrowLeft01Icon} label={previous.value} onClick={() => move(-1)} size="sm" />
             <IconButton
+                className="max-lg:size-app-control-lg"
+                icon={ArrowLeft01Icon}
+                label={previous.value}
+                onClick={() => move(-1)}
+                size="sm"
+            />
+            <IconButton
+                className="max-lg:size-app-control-lg"
                 disabled={range.to >= ledger.today}
                 icon={ArrowRight01Icon}
                 label={next.value}
@@ -227,7 +239,7 @@ export function PeriodPickerTitle() {
     return (
         <div className="app-period-title flex min-w-0 items-center gap-1">
             <Sidebar.Trigger
-                className="-ms-2 size-10 lg:hidden"
+                className="size-app-control-lg -ms-2 lg:hidden"
                 collapseLabel={nav.close.value}
                 expandLabel={nav.open.value}
             />
