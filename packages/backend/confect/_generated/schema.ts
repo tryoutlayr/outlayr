@@ -39,6 +39,7 @@ import outsideMovesTable from "./tables/outsideMoves";
 import outsidePaymentsTable from "./tables/outsidePayments";
 import photoObjectsTable from "./tables/photoObjects";
 import photoSizesTable from "./tables/photoSizes";
+import planChecksTable from "./tables/planChecks";
 import profileInvitesTable from "./tables/profileInvites";
 import profileMembersTable from "./tables/profileMembers";
 import profilesTable from "./tables/profiles";
@@ -116,6 +117,7 @@ const databaseSchema: DatabaseSchema_.DatabaseSchema<{
   readonly outsidePayments: typeof outsidePaymentsTable;
   readonly photoObjects: typeof photoObjectsTable;
   readonly photoSizes: typeof photoSizesTable;
+  readonly planChecks: typeof planChecksTable;
   readonly profileInvites: typeof profileInvitesTable;
   readonly profileMembers: typeof profileMembersTable;
   readonly profiles: typeof profilesTable;
@@ -181,6 +183,7 @@ const databaseSchema: DatabaseSchema_.DatabaseSchema<{
   outsidePayments: outsidePaymentsTable,
   photoObjects: photoObjectsTable,
   photoSizes: photoSizesTable,
+  planChecks: planChecksTable,
   profileInvites: profileInvitesTable,
   profileMembers: profileMembersTable,
   profiles: profilesTable,

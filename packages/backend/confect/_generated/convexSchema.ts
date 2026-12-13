@@ -40,6 +40,7 @@ import outsideMovesTable from "./tables/outsideMoves";
 import outsidePaymentsTable from "./tables/outsidePayments";
 import photoObjectsTable from "./tables/photoObjects";
 import photoSizesTable from "./tables/photoSizes";
+import planChecksTable from "./tables/planChecks";
 import profileInvitesTable from "./tables/profileInvites";
 import profileMembersTable from "./tables/profileMembers";
 import profilesTable from "./tables/profiles";
@@ -117,6 +118,7 @@ export default defineSchema_({
   outsidePayments: Table_.tableDefinition(outsidePaymentsTable),
   photoObjects: Table_.tableDefinition(photoObjectsTable),
   photoSizes: Table_.tableDefinition(photoSizesTable),
+  planChecks: Table_.tableDefinition(planChecksTable),
   profileInvites: Table_.tableDefinition(profileInvitesTable),
   profileMembers: Table_.tableDefinition(profileMembersTable),
   profiles: Table_.tableDefinition(profilesTable),

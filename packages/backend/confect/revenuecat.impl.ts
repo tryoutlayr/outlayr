@@ -12,7 +12,6 @@ import refs from "./_generated/refs";
 import { FunctionImpl, GroupImpl } from "./_generated/server";
 import {
     ActionCtx,
-    ActionRunner,
     Auth,
     DatabaseReader,
     MutationCtx,
@@ -22,21 +21,22 @@ import {
     Scheduler,
 } from "./_generated/services";
 import analyticsChoicesTable from "./_generated/tables/analyticsChoices";
-import { sharesAnalytics } from "./lib/analyticsSharing";
+import { setPlanCheck, sharesAnalytics } from "./lib/analyticsSharing";
 import { optionalBillingId } from "./lib/auth";
 import { revenueCatSecretKey } from "./lib/config";
 import { outboundHttp } from "./lib/http";
 import { capturePostHogEvent } from "./lib/posthog";
+import { refuseWhileDeleting } from "./lib/syncGuards";
 import { planEventBody, planProperties } from "./proAnalytics";
 import { forgetRevokedGrant } from "./referrals";
 import { grantedPro, isPro, listsEntitlement, revenuecat, storeSubscriber, syncLimiter } from "./revenuecat";
 import spec from "./revenuecat.spec";
-import type { ReportPage } from "./revenuecat.spec";
 
 const decodeSubscriber = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
 const encodeSubscriber = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 
 const PLAN_CAPTURE_TIMEOUT = Duration.seconds(5);
+const PLAN_CHECK_DELAY_MS = Duration.toMillis(Duration.minutes(5));
 const REPORT_PAGE = 200;
 
 const mirrorSubscriber = FunctionImpl.make(
@@ -90,23 +90,46 @@ const sessionUserId = FunctionImpl.make(
 const planReport = FunctionImpl.make(
     spec,
     "planReport",
-    Effect.fn("RevenueCat.planReport")(function* planReport({ appUserId }) {
-        if (!(yield* sharesAnalytics(appUserId))) {
-            return null;
-        }
-        const ctx = yield* QueryCtx;
-        const active = yield* Effect.promise(() => revenuecat.getActiveEntitlements(ctx, { appUserId }));
-        const entitlement = active.find(({ entitlementId }) => entitlementId === PRO_ENTITLEMENT_ID) ?? null;
-        if (entitlement === null) {
-            return planProperties(null, null, yield* grantedPro(ctx, appUserId));
-        }
-        const subscriptions = yield* Effect.promise(() => revenuecat.getActiveSubscriptions(ctx, { appUserId }));
-        // RevenueCat keys a Play subscription without its base plan, so productIds can differ from the entitlement's.
-        const subscription =
-            subscriptions.find(({ entitlementIds }) => entitlementIds?.includes(PRO_ENTITLEMENT_ID)) ??
-            subscriptions.find(({ productId }) => productId === entitlement.productId) ??
-            null;
-        return planProperties(entitlement, subscription, false);
+    Effect.fn("RevenueCat.planReport")(
+        function* planReport({ appUserId }) {
+            yield* refuseWhileDeleting(appUserId);
+            if (!(yield* sharesAnalytics(appUserId))) {
+                return null;
+            }
+            const ctx = yield* QueryCtx;
+            const active = yield* Effect.promise(() => revenuecat.getActiveEntitlements(ctx, { appUserId }));
+            const entitlement = active.find(({ entitlementId }) => entitlementId === PRO_ENTITLEMENT_ID) ?? null;
+            if (entitlement === null) {
+                return planProperties(null, null, yield* grantedPro(ctx, appUserId));
+            }
+            const subscriptions = yield* Effect.promise(() => revenuecat.getActiveSubscriptions(ctx, { appUserId }));
+            // A Play subscription key can omit the base plan in the entitlement's productId.
+            const subscription =
+                subscriptions.find(({ productId }) => productId === entitlement.productId) ??
+                subscriptions.find(({ entitlementIds }) => entitlementIds?.includes(PRO_ENTITLEMENT_ID)) ??
+                null;
+            return planProperties(entitlement, subscription, false);
+        },
+        Effect.catchTags({ AccountDeleting: () => Effect.succeed(null) }),
+        Effect.orDie
+    )
+);
+
+// An expiration webhook can arrive after both transition snapshots already exclude the entitlement.
+// Read and schedule in one transaction so an older report cannot replace a renewed subscription's check.
+const preparePlanReport = FunctionImpl.make(
+    spec,
+    "preparePlanReport",
+    Effect.fn("RevenueCat.preparePlanReport")(function* preparePlanReport({ appUserId }) {
+        const { runQuery } = yield* QueryRunner;
+        const report = yield* runQuery(refs.internal.revenuecat.planReport, { appUserId });
+        const expiry = report?.pro_expires_at;
+        yield* setPlanCheck(
+            yield* MutationCtx,
+            appUserId,
+            expiry == null ? null : Date.parse(expiry) + PLAN_CHECK_DELAY_MS
+        );
+        return report;
     }, Effect.orDie)
 );
 
@@ -119,8 +142,8 @@ const reportPlan = FunctionImpl.make(
     spec,
     "reportPlan",
     Effect.fn("RevenueCat.reportPlan")(function* reportPlan({ appUserId }) {
-        const { runQuery } = yield* QueryRunner;
-        const report = yield* runQuery(refs.internal.revenuecat.planReport, { appUserId });
+        const { runMutation } = yield* MutationRunner;
+        const report = yield* runMutation(refs.internal.revenuecat.preparePlanReport, { appUserId });
         if (report === null) {
             return false;
         }
@@ -186,32 +209,19 @@ const planReportUsers = FunctionImpl.make(
 const backfillPlans = FunctionImpl.make(
     spec,
     "backfillPlans",
-    Effect.fn("RevenueCat.backfillPlans")(function* backfillPlans() {
+    Effect.fn("RevenueCat.backfillPlans")(function* backfillPlans({ cursor }) {
         const { runQuery } = yield* QueryRunner;
-        const { runAction } = yield* ActionRunner;
-        const seen = new Set<string>();
-        let sent = 0;
-        let cursor: string | null = null;
-        let isDone = false;
-        while (!isDone) {
-            const {
-                continueCursor,
-                isDone: done,
-                userIds,
-            }: ReportPage = yield* runQuery(refs.internal.revenuecat.planReportUsers, { cursor });
-            isDone = done;
-            cursor = continueCursor;
-            for (const userId of userIds) {
-                if (seen.has(userId)) {
-                    continue;
-                }
-                seen.add(userId);
-                if (yield* runAction(refs.internal.revenuecat.reportPlan, { appUserId: userId })) {
-                    sent += 1;
-                }
-            }
+        const scheduler = yield* Scheduler;
+        const page = yield* runQuery(refs.internal.revenuecat.planReportUsers, { cursor: cursor ?? null });
+        for (const appUserId of new Set(page.userIds)) {
+            yield* scheduler.runAfter(Duration.zero, refs.internal.revenuecat.reportPlan, { appUserId });
         }
-        return { sent, users: seen.size };
+        if (!page.isDone) {
+            yield* scheduler.runAfter(Duration.zero, refs.internal.revenuecat.backfillPlans, {
+                cursor: page.continueCursor,
+            });
+        }
+        return null;
     }, Effect.orDie)
 );
 
@@ -236,18 +246,18 @@ const syncFromStore = FunctionImpl.make(
             return false;
         }
         const mirrored = runQuery(refs.internal.revenuecat.mirroredEntitlement, { appUserId: userId });
-        const schedulePlanReport = (yield* Scheduler).runAfter(Duration.zero, refs.internal.revenuecat.reportPlan, {
-            appUserId: userId,
-        });
-        if (Option.isNone(yield* revenueCatSecretKey)) {
-            yield* schedulePlanReport;
-            return yield* mirrored;
-        }
         const allowed = yield* Effect.promise(() =>
             syncLimiter.limit(ctx, "revenuecatSync", { key: identity.tokenIdentifier })
         );
         // The limiter bounds the PostHog capture too, since a client can call this action in a loop.
         if (!allowed.ok) {
+            return yield* mirrored;
+        }
+        const schedulePlanReport = (yield* Scheduler).runAfter(Duration.zero, refs.internal.revenuecat.reportPlan, {
+            appUserId: userId,
+        });
+        if (Option.isNone(yield* revenueCatSecretKey)) {
+            yield* schedulePlanReport;
             return yield* mirrored;
         }
         const subscriber = yield* storeSubscriber(userId).pipe(Effect.provide(outboundHttp));
@@ -268,6 +278,7 @@ export default GroupImpl.make(spec).pipe(
     Layer.provide(mirroredEntitlement),
     Layer.provide(sessionUserId),
     Layer.provide(planReport),
+    Layer.provide(preparePlanReport),
     Layer.provide(reportPlan),
     Layer.provide(entitlementActivated),
     Layer.provide(entitlementDeactivated),

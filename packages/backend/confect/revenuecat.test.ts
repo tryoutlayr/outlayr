@@ -6,7 +6,7 @@ import revenuecatTest from "convex-revenuecat/test";
 import { convexTest } from "convex-test";
 import { afterEach, describe, expect, it, test, vi } from "vite-plus/test";
 
-import { api, components } from "../convex/_generated/api";
+import { api, components, internal } from "../convex/_generated/api";
 import schema from "../convex/schema";
 import { runEdge } from "./lib/runEdge";
 import { isPro } from "./revenuecat";
@@ -118,14 +118,16 @@ describe("the plan in PostHog", () => {
         vi.stubEnv("POSTHOG_PROJECT_TOKEN", "phc_test");
         const captures = stubPostHog();
 
+        const purchase = initialPurchase(identity.userId, { environment: "PRODUCTION", store: "STRIPE" });
         const response = await t.fetch(WEBHOOK_PATH, {
-            body: JSON.stringify(initialPurchase(identity.userId, { environment: "PRODUCTION", store: "STRIPE" })),
+            body: JSON.stringify(purchase),
             headers: { Authorization: `Bearer ${process.env.REVENUECAT_WEBHOOK_AUTH}` },
             method: "POST",
         });
-        await t.finishAllScheduledFunctions(vi.runAllTimers);
+        // Drain the purchase hooks without advancing to tomorrow's plan check.
+        await t.finishAllScheduledFunctions(() => vi.advanceTimersByTime(1000));
         expect(response.status).toBe(200);
-        return { captures, t, userId: identity.userId };
+        return { captures, purchase, t, userId: identity.userId };
     };
 
     it("carries a Stripe purchase to the person once a device shares analytics", async () => {
@@ -139,18 +141,90 @@ describe("the plan in PostHog", () => {
         });
     });
 
-    it("unsets the old plan once the subscription expires", async () => {
-        const { captures, t, userId } = await stripePurchaseFromSharingUser();
-        const purchase = initialPurchase(userId, { environment: "PRODUCTION", store: "STRIPE" });
-        const now = Date.now();
+    it("clears Pro after the original expiry even without another webhook", async () => {
+        const { captures, purchase, t } = await stripePurchaseFromSharingUser();
 
-        await t.fetch(WEBHOOK_PATH, {
+        vi.advanceTimersByTime(purchase.event.expiration_at_ms - Date.now() + 5 * 60_000);
+        await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+        expect(captures.at(-1)?.body).toMatchObject({
+            properties: { $set: { plan: "free" }, $unset: expect.arrayContaining(["pro_source"]) },
+        });
+        await expect(t.run((ctx) => ctx.db.query("planChecks").unique())).resolves.toBeNull();
+    });
+
+    it("keeps one pending check when a second report sees the same expiry", async () => {
+        const { t, userId } = await stripePurchaseFromSharingUser();
+        const check = await t.run((ctx) => ctx.db.query("planChecks").unique());
+
+        await t.action(internal.revenuecat.reportPlan, { appUserId: userId });
+
+        const pending = await t.run(async (ctx) =>
+            (await ctx.db.system.query("_scheduled_functions").collect()).filter(
+                (job) => job.state.kind === "pending" && job.name.includes("reportPlan")
+            )
+        );
+        expect(pending.map((job) => job._id)).toStrictEqual([check?.scheduledId]);
+    });
+
+    it("reports a renewal at the old expiry and checks again at the new one", async () => {
+        const { captures, purchase, t, userId } = await stripePurchaseFromSharingUser();
+        const renewedUntil = purchase.event.expiration_at_ms + 86_400_000;
+        const response = await t.fetch(WEBHOOK_PATH, {
             body: JSON.stringify({
                 ...purchase,
                 event: {
                     ...purchase.event,
-                    event_timestamp_ms: now,
-                    expiration_at_ms: now - 1000,
+                    event_timestamp_ms: Date.now(),
+                    expiration_at_ms: renewedUntil,
+                    id: `evt-renewed-${userId}`,
+                    transaction_id: `tx-renewed-${userId}`,
+                    type: "RENEWAL",
+                },
+            }),
+            headers: { Authorization: `Bearer ${process.env.REVENUECAT_WEBHOOK_AUTH}` },
+            method: "POST",
+        });
+        expect(response.status).toBe(200);
+
+        vi.advanceTimersByTime(purchase.event.expiration_at_ms - Date.now() + 5 * 60_000);
+        await t.finishAllScheduledFunctions(() => vi.advanceTimersByTime(1000));
+        expect(captures.at(-1)?.body).toMatchObject({
+            properties: { $set: { plan: "pro", pro_expires_at: new Date(renewedUntil).toISOString() } },
+        });
+
+        await t.finishAllScheduledFunctions(vi.runAllTimers);
+        expect(captures.at(-1)?.body).toMatchObject({ properties: { $set: { plan: "free" } } });
+    });
+
+    it("suppresses a plan report once deletion starts even before the analytics choices are purged", async () => {
+        const { t, userId } = await stripePurchaseFromSharingUser();
+        await t.run((ctx) =>
+            ctx.db.insert("accountDeletionJobs", {
+                errorCode: null,
+                expiresAt: Date.now() + 60_000,
+                googleReceiptChallengeHash: null,
+                googleReceiptDigest: null,
+                phase: "providersRevoked",
+                provider: "credentialOnly",
+                secretHash: "hash",
+                userId,
+            })
+        );
+
+        await expect(t.query(internal.revenuecat.planReport, { appUserId: userId })).resolves.toBeNull();
+    });
+
+    it("unsets the old plan when EXPIRATION arrives after the original expiry", async () => {
+        const { captures, purchase, t, userId } = await stripePurchaseFromSharingUser();
+        vi.advanceTimersByTime(purchase.event.expiration_at_ms - Date.now() + 1000);
+
+        const response = await t.fetch(WEBHOOK_PATH, {
+            body: JSON.stringify({
+                ...purchase,
+                event: {
+                    ...purchase.event,
+                    event_timestamp_ms: Date.now(),
                     expiration_reason: "UNSUBSCRIBE",
                     id: `evt-expired-${userId}`,
                     type: "EXPIRATION",
@@ -159,6 +233,7 @@ describe("the plan in PostHog", () => {
             headers: { Authorization: `Bearer ${process.env.REVENUECAT_WEBHOOK_AUTH}` },
             method: "POST",
         });
+        expect(response.status).toBe(200);
         await t.finishAllScheduledFunctions(vi.runAllTimers);
 
         expect(captures.at(-1)?.body).toMatchObject({

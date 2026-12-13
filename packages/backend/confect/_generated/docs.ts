@@ -275,6 +275,13 @@ export type PhotoObjectsDoc = Document.Document<typeof schemaDefinition, "photoO
  */
 export type PhotoSizesDoc = Document.Document<typeof schemaDefinition, "photoSizes">;
 /**
+ * Decoded document from `planChecks`, including the system fields `_id` and
+ * `_creationTime`.
+ *
+ * @category models
+ */
+export type PlanChecksDoc = Document.Document<typeof schemaDefinition, "planChecks">;
+/**
  * Decoded document from `profileInvites`, including the system fields `_id` and
  * `_creationTime`.
  *
@@ -496,6 +503,7 @@ export interface Docs {
   outsidePayments: OutsidePaymentsDoc;
   photoObjects: PhotoObjectsDoc;
   photoSizes: PhotoSizesDoc;
+  planChecks: PlanChecksDoc;
   profileInvites: ProfileInvitesDoc;
   profileMembers: ProfileMembersDoc;
   profiles: ProfilesDoc;

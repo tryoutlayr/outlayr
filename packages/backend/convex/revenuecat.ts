@@ -7,6 +7,7 @@ export const mirrorSubscriber = registeredFunctions.mirrorSubscriber;
 export const mirroredEntitlement = registeredFunctions.mirroredEntitlement;
 export const planReport = registeredFunctions.planReport;
 export const planReportUsers = registeredFunctions.planReportUsers;
+export const preparePlanReport = registeredFunctions.preparePlanReport;
 export const reportPlan = registeredFunctions.reportPlan;
 export const sessionUserId = registeredFunctions.sessionUserId;
 export const syncFromStore = registeredFunctions.syncFromStore;

@@ -20,6 +20,7 @@ export default {
 ["sessionUserId"]: RegisteredConvexFunction.register({ ...definitions["sessionUserId"], handler: forward(definitions["sessionUserId"].handler) }),
 ["syncFromStore"]: RegisteredConvexFunction.register({ ...definitions["syncFromStore"], handler: forward(definitions["syncFromStore"].handler) }),
 ["planReport"]: RegisteredConvexFunction.register({ ...definitions["planReport"], handler: forward(definitions["planReport"].handler) }),
+["preparePlanReport"]: RegisteredConvexFunction.register({ ...definitions["preparePlanReport"], handler: forward(definitions["preparePlanReport"].handler) }),
 ["reportPlan"]: RegisteredConvexFunction.register({ ...definitions["reportPlan"], handler: forward(definitions["reportPlan"].handler) }),
 ["entitlementActivated"]: RegisteredConvexFunction.register({ ...definitions["entitlementActivated"], handler: forward(definitions["entitlementActivated"].handler) }),
 ["entitlementDeactivated"]: RegisteredConvexFunction.register({ ...definitions["entitlementDeactivated"], handler: forward(definitions["entitlementDeactivated"].handler) }),

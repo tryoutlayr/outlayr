@@ -4,15 +4,11 @@ import * as Schema from "effect/Schema";
 import { EntitlementHook } from "./mail.spec";
 import { PlanProperties } from "./proAnalytics";
 
-const BackfillResult = Schema.Struct({ sent: Schema.Number, users: Schema.Number });
-
 const ReportPage = Schema.Struct({
     continueCursor: Schema.String,
     isDone: Schema.Boolean,
     userIds: Schema.Array(Schema.String),
 });
-
-export type ReportPage = typeof ReportPage.Type;
 
 export default GroupSpec.make()
     .addFunction(
@@ -51,6 +47,13 @@ export default GroupSpec.make()
         })
     )
     .addFunction(
+        FunctionSpec.internalMutation({
+            name: "preparePlanReport",
+            args: () => ({ appUserId: Schema.String }),
+            returns: () => Schema.NullOr(PlanProperties),
+        })
+    )
+    .addFunction(
         FunctionSpec.internalAction({
             name: "reportPlan",
             args: () => ({ appUserId: Schema.String }),
@@ -79,9 +82,9 @@ export default GroupSpec.make()
         })
     )
     .addFunction(
-        FunctionSpec.internalAction({
+        FunctionSpec.internalMutation({
             name: "backfillPlans",
-            args: () => ({}),
-            returns: () => BackfillResult,
+            args: () => ({ cursor: Schema.optional(Schema.String) }),
+            returns: () => Schema.Null,
         })
     );

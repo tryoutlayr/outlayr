@@ -1,5 +1,9 @@
 import * as Effect from "effect/Effect";
 
+import { internal } from "../../convex/_generated/api";
+import type { Doc } from "../../convex/_generated/dataModel";
+import type { MutationCtx } from "../../convex/_generated/server";
+import type { Id } from "../_generated/id";
 import { DatabaseReader } from "../_generated/services";
 import analyticsChoicesTable from "../_generated/tables/analyticsChoices";
 
@@ -10,4 +14,47 @@ export const sharesAnalytics = Effect.fn("AnalyticsChoices.sharesAnalytics")(fun
         .index("by_userId", (q) => q.eq("userId", userId))
         .collect();
     return rows.length > 0 && rows.every((row) => row.share);
+});
+
+const isPending = Effect.fn("AnalyticsChoices.isPending")(function* isPending(
+    ctx: MutationCtx,
+    check: Doc<"planChecks">
+) {
+    const job = yield* Effect.promise(() => ctx.db.system.get("_scheduled_functions", check.scheduledId));
+    return job?.state.kind === "pending";
+});
+
+export const removePlanCheck = Effect.fn("AnalyticsChoices.removePlanCheck")(function* removePlanCheck(
+    ctx: MutationCtx,
+    check: Doc<"planChecks">
+) {
+    if (yield* isPending(ctx, check)) {
+        yield* Effect.promise(() => ctx.scheduler.cancel(check.scheduledId));
+    }
+    yield* Effect.promise(() => ctx.db.delete("planChecks", check._id));
+});
+
+export const setPlanCheck = Effect.fn("AnalyticsChoices.setPlanCheck")(function* setPlanCheck(
+    ctx: MutationCtx,
+    userId: string,
+    atMs: number | null
+) {
+    const check = yield* Effect.promise(() =>
+        ctx.db
+            .query("planChecks")
+            .withIndex("by_userId", (q) => q.eq("userId", userId))
+            .unique()
+    );
+    if (check !== null) {
+        if (check.atMs === atMs && (yield* isPending(ctx, check))) {
+            return;
+        }
+        yield* removePlanCheck(ctx, check);
+    }
+    if (atMs !== null) {
+        const scheduledId = yield* Effect.promise((): Promise<Id<"_scheduled_functions">> =>
+            ctx.scheduler.runAt(atMs, internal.revenuecat.reportPlan, { appUserId: userId })
+        );
+        yield* Effect.promise(() => ctx.db.insert("planChecks", { atMs, scheduledId, userId }));
+    }
 });

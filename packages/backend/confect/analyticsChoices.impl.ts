@@ -9,7 +9,7 @@ import { DatabaseReader, DatabaseWriter, MutationCtx, QueryCtx } from "./_genera
 import analyticsChoicesTable from "./_generated/tables/analyticsChoices";
 import spec, { SharedBy } from "./analyticsChoices.spec";
 import { MAX_ID_LENGTH } from "./captureLookup.spec";
-import { sharesAnalytics } from "./lib/analyticsSharing";
+import { setPlanCheck, sharesAnalytics } from "./lib/analyticsSharing";
 import { requireUserId } from "./lib/auth";
 import { dieAsConvexError } from "./lib/convexError";
 import { refuseWhileDeleting } from "./lib/syncGuards";
@@ -47,6 +47,9 @@ const set = FunctionImpl.make(
             if (deleting) {
                 return false;
             }
+            if (!share) {
+                yield* setPlanCheck(ctx, userId, null);
+            }
             const existing = yield* choiceFor(userId, deviceId, profileId);
             if (existing !== null) {
                 if (existing.share !== share) {
@@ -76,6 +79,9 @@ const clear = FunctionImpl.make(
             const writer = yield* DatabaseWriter;
             for (const row of rows) {
                 yield* writer.table(analyticsChoicesTable).delete(row._id);
+            }
+            if (!(yield* sharesAnalytics(userId))) {
+                yield* setPlanCheck(ctx, userId, null);
             }
             return null;
         },

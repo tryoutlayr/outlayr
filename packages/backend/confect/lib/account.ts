@@ -4,6 +4,7 @@ import * as Effect from "effect/Effect";
 import { components } from "../../convex/_generated/api";
 import type { MutationCtx } from "../../convex/_generated/server";
 import { COPY_BATCH } from "../sharedReports";
+import { removePlanCheck } from "./analyticsSharing";
 import { componentProvider, storageSetup } from "./storageSetup";
 import { SYNCED_TABLES } from "./syncTables";
 
@@ -21,6 +22,7 @@ export const purgeUserBatch = Effect.fn("Account.purgeUserBatch")(function* purg
 ) {
     for (const table of [
         "analyticsChoices",
+        "planChecks",
         "ledgerWindows",
         "webhookDeliveries",
         "webhookEvents",
@@ -39,7 +41,9 @@ export const purgeUserBatch = Effect.fn("Account.purgeUserBatch")(function* purg
         );
         if (queued.length > 0) {
             yield* Effect.all(
-                queued.map((row) => Effect.promise(() => ctx.db.delete(row._id))),
+                queued.map((row) =>
+                    "scheduledId" in row ? removePlanCheck(ctx, row) : Effect.promise(() => ctx.db.delete(row._id))
+                ),
                 { concurrency: "unbounded", discard: true }
             );
             return { done: false, removed: queued.length };
