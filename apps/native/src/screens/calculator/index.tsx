@@ -38,13 +38,14 @@ import { formatDayMonth } from "@/domain/dates";
 import { currencySymbol, symbolPrefix, minorUnitsFor } from "@/domain/money";
 import type { NumpadKey } from "@/domain/numpad";
 import { useLanguage, useTranslation } from "@/i18n/context";
+import { clearExpiredCalculatorImages } from "@/lib/calculator-image";
 import { useOnMount, useTimers } from "@/lib/lifecycle";
 import { useHaptics } from "@/lib/use-haptics";
 import { useColors } from "@/theme/use-colors";
 
 import { CalculatorActionsSheet } from "./actions-sheet";
 import type { CalculatorActionStart } from "./actions-sheet";
-import { calculatorAmountText, conversionLine, rateLineText, rateTypeKey } from "./format";
+import { calculatorAmountText, rateLineText, rateTypeKey } from "./format";
 import type { CalculatorRateType } from "./format";
 import { RateSheet } from "./rate-sheet";
 import { referenceRates } from "./rates";
@@ -120,6 +121,7 @@ export function CalculatorScreen() {
     const actionsSheet = useRef<BottomSheetModal>(null);
 
     useOnMount(() => {
+        clearExpiredCalculatorImages();
         let live = true;
         AsyncStorage.getItem(NOTICE_KEY)
             .then((seen) => {
@@ -144,14 +146,6 @@ export function CalculatorScreen() {
     const bottomValue = sourceSide === "bottom" ? typedAmount : inactiveValue;
     const topValue = sourceSide === "top" ? typedAmount : inactiveValue;
     const bottomAmountLine = bottomValue === null ? "" : calculatorAmountText(bottomValue, currencies.bottom, language);
-    const conversion =
-        topValue === null || quote === null
-            ? ""
-            : conversionLine(t, language, {
-                  amount: topValue,
-                  code: currencies.top,
-                  rate: quote,
-              });
     const typeLabel = t(rateTypeKey(rate.type, rate.base, rate.quote));
     const rateMeta = sourceDate === null ? typeLabel : `${formatDayMonth(sourceDate, language)} · ${typeLabel}`;
     const mainRate =
@@ -206,6 +200,9 @@ export function CalculatorScreen() {
     };
 
     const pressKey = (next: string, key: NumpadKey) => {
+        if (key === "back" && (arithmetic.replace || sourceSide !== active)) {
+            return;
+        }
         setFailure(null);
         setSourceSide(active);
         setEntry(next);
@@ -443,8 +440,11 @@ export function CalculatorScreen() {
             />
 
             <CalculatorActionsSheet
-                amountLine={bottomAmountLine}
-                conversionLine={conversion}
+                pair={{
+                    top: { amount: topValue ?? 0, code: currencies.top },
+                    bottom: { amount: bottomValue ?? 0, code: currencies.bottom },
+                }}
+                quote={quote}
                 noticeSeen={noticeSeen}
                 onClose={() => actionsSheet.current?.dismiss()}
                 onDeleteProfile={profiles.remove}

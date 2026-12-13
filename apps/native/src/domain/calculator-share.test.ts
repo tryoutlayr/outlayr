@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import type { CalculatorProfile } from "@/data/calculator-profiles";
 
 import { calculatorCardLayout } from "./calculator-card";
-import { amountOnlyShareText, paymentRequestShareText } from "./calculator-share";
+import { amountOnlyShareText, paymentRequestShareText, shareAmounts } from "./calculator-share";
 
 const PROFILE: CalculatorProfile = {
     fields: [
@@ -24,6 +24,16 @@ const LINES = {
 };
 
 describe("calculator sharing", () => {
+    it("keeps Pago Móvil in bolívares after swapping without changing an amount-only or global share", () => {
+        const dollars = { amount: 25, code: "USD" };
+        const bolivars = { amount: 30_000, code: "VES" };
+        const swapped = { top: bolivars, bottom: dollars };
+        expect(shareAmounts(swapped, PROFILE.method)).toStrictEqual({ payment: bolivars, equivalent: dollars });
+        expect(shareAmounts({ top: dollars, bottom: bolivars }, PROFILE.method).payment).toStrictEqual(bolivars);
+        expect(shareAmounts(swapped).payment).toStrictEqual(dollars);
+        expect(shareAmounts(swapped, "Bank transfer").payment).toStrictEqual(dollars);
+    });
+
     it("shares only the amount and its quote by default", () => {
         const text = amountOnlyShareText(LINES.amountLine, LINES.conversionLine);
         expect(text).toBe("Bs. 30.000,00\n25,00 USD a Bs. 1.200,00 por USD");

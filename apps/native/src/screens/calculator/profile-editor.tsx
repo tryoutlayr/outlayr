@@ -9,30 +9,44 @@ import { Pressable, View } from "react-native";
 
 import { Text, ROUNDED } from "@/components/text";
 import type { CalculatorProfile } from "@/data/calculator-profiles";
+import { PAGO_MOVIL } from "@/domain/calculator-share";
 import { newId } from "@/domain/ids";
 import { useTranslation } from "@/i18n/context";
 import { useColors } from "@/theme/use-colors";
 
-const PAGO_MOVIL = "Pago Móvil";
 const DOCUMENT_TYPES = ["V", "E", "J", "G", "P"] as const;
 
 const BANKS = [
-    "100% Banco",
-    "Bancamiga",
-    "Banco de Venezuela",
-    "Banco Mercantil",
-    "Banesco",
-    "Banplus",
-    "BBVA Provincial",
-    "BNC",
-    "Banco Exterior",
-    "Banco Nacional de Crédito",
-    "Banco Venezolano de Crédito",
-    "BFC Banco Fondo Común",
-    "DelSur",
-    "Mi Banco",
-    "Sofitasa",
-];
+    ["0102", "Banco de Venezuela", "BDV"],
+    ["0104", "Banco Venezolano de Crédito", "BVC"],
+    ["0105", "Banco Mercantil"],
+    ["0108", "BBVA Provincial"],
+    ["0114", "Bancaribe"],
+    ["0115", "Banco Exterior"],
+    ["0128", "Banco Caroní"],
+    ["0134", "Banesco"],
+    ["0137", "Sofitasa"],
+    ["0138", "Banco Plaza"],
+    ["0146", "Bangente"],
+    ["0151", "Banco Fondo Común", "BFC"],
+    ["0156", "100% Banco"],
+    ["0157", "DelSur"],
+    ["0163", "Banco del Tesoro"],
+    ["0168", "Bancrecer"],
+    ["0169", "R4", "Mi Banco"],
+    ["0171", "Banco Activo"],
+    ["0172", "Bancamiga"],
+    ["0173", "Banco Internacional de Desarrollo"],
+    ["0174", "Banplus"],
+    ["0175", "Banco Digital de los Trabajadores", "BDT Bicentenario"],
+    ["0177", "Banfanb"],
+    ["0178", "N58"],
+    ["0191", "Banco Nacional de Crédito", "BNC"],
+] as const;
+
+function searchText(value: string) {
+    return value.trim().toLowerCase().normalize("NFD").replaceAll(/\p{M}/gu, "");
+}
 
 interface ProfileEditorProps {
     onCancel: () => void;
@@ -94,9 +108,9 @@ export function ProfileEditor({ onCancel, onDelete, onSave, profile, saving, sav
     const [error, setError] = useState<string | null>(null);
 
     const [choosingBank, setChoosingBank] = useState(false);
-    const bankMatches = choosingBank
-        ? BANKS.filter((held) => bank.trim() === "" || held.toLowerCase().includes(bank.trim().toLowerCase()))
-        : [];
+    const query = searchText(bank);
+    const bankMatches =
+        choosingBank && query ? BANKS.filter((item) => searchText(item.join(" ")).includes(query)).slice(0, 4) : [];
 
     const cleanExtras = extras
         .map((field) => ({ label: field.label.trim(), value: field.value.trim() }))
@@ -191,7 +205,7 @@ export function ProfileEditor({ onCancel, onDelete, onSave, profile, saving, sav
                 <>
                     <Field
                         label={t("calculator.profile.bank")}
-                        onFocus={() => setChoosingBank(true)}
+                        onBlur={() => setChoosingBank(false)}
                         onChange={(value) => {
                             setBank(value);
                             setChoosingBank(true);
@@ -201,20 +215,22 @@ export function ProfileEditor({ onCancel, onDelete, onSave, profile, saving, sav
                     />
                     {bankMatches.length > 0 ? (
                         <View className="bg-surface -mt-2 overflow-hidden rounded-xl">
-                            {bankMatches.map((held, index) => (
+                            {bankMatches.map(([code, held], index) => (
                                 <Pressable
                                     accessibilityRole="button"
                                     className={[
                                         "px-3.5 py-2.5 active:opacity-60",
                                         index === 0 ? "" : "border-border border-t",
                                     ].join(" ")}
-                                    key={held}
+                                    key={code}
                                     onPress={() => {
                                         setBank(held);
                                         setChoosingBank(false);
                                     }}
                                 >
-                                    <Text className="text-foreground text-callout">{held}</Text>
+                                    <Text className="text-foreground text-callout">
+                                        {code} · {held}
+                                    </Text>
                                 </Pressable>
                             ))}
                         </View>
@@ -375,7 +391,7 @@ function Field({
     keyboardType,
     label,
     onChange,
-    onFocus,
+    onBlur,
     placeholder,
     value,
 }: {
@@ -383,7 +399,7 @@ function Field({
     keyboardType?: "default" | "phone-pad";
     label: string;
     onChange: (value: string) => void;
-    onFocus?: () => void;
+    onBlur?: () => void;
     placeholder?: string;
     value: string;
 }) {
@@ -397,7 +413,7 @@ function Field({
                 autoCorrect={false}
                 keyboardType={keyboardType}
                 onChangeText={onChange}
-                onFocus={onFocus}
+                onBlur={onBlur}
                 placeholder={placeholder}
                 placeholderTextColor={colors.muted}
                 style={{ color: colors.foreground, fontFamily: ROUNDED, fontSize: 17, padding: 0 }}

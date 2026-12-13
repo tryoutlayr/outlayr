@@ -14,15 +14,18 @@ import { SheetTitleBar } from "@/components/sheet-title-bar";
 import { Text } from "@/components/text";
 import { useSheetBottomPadding } from "@/components/use-sheet-insets";
 import type { CalculatorProfile } from "@/data/calculator-profiles";
+import type { CalculatorRateQuote } from "@/domain/calculator";
 import { calculatorCardLayout } from "@/domain/calculator-card";
-import { amountOnlyShareText, paymentRequestShareText } from "@/domain/calculator-share";
-import { useTranslation } from "@/i18n/context";
+import { amountOnlyShareText, paymentRequestShareText, shareAmounts } from "@/domain/calculator-share";
+import type { SharePair } from "@/domain/calculator-share";
+import { useLanguage, useTranslation } from "@/i18n/context";
 import type { TranslateFn } from "@/i18n/context";
 import { expectHandoff } from "@/lib/app-handoff";
 import { shareImage } from "@/lib/calculator-image";
 import { useTimers } from "@/lib/lifecycle";
 import { useColors } from "@/theme/use-colors";
 
+import { calculatorAmountText, conversionLine as formatConversion } from "./format";
 import { ProfileEditor } from "./profile-editor";
 
 export interface CalculatorActionStart {
@@ -31,8 +34,8 @@ export interface CalculatorActionStart {
 }
 
 interface ActionsSheetProps {
-    amountLine: string;
-    conversionLine: string;
+    pair: SharePair;
+    quote: CalculatorRateQuote | null;
     noticeSeen: boolean;
     onClose: () => void;
     onDeleteProfile: (id: string) => Promise<void>;
@@ -81,8 +84,8 @@ function stepTitle(step: Step, editing: CalculatorProfile | null, t: TranslateFn
 }
 
 function ActionsSheetBody({
-    amountLine,
-    conversionLine,
+    pair,
+    quote,
     noticeSeen,
     onClose,
     onDeleteProfile,
@@ -106,6 +109,10 @@ function ActionsSheetBody({
     const [copied, setCopied] = useState(false);
 
     const selected = selectedId === null ? null : (profiles.find((profile) => profile.id === selectedId) ?? null);
+    const { language } = useLanguage();
+    const { payment, equivalent } = shareAmounts(pair, selected?.method);
+    const amountLine = calculatorAmountText(payment.amount, payment.code, language);
+    const conversionLine = quote === null ? "" : formatConversion(t, language, { ...equivalent, rate: quote });
     const heading = selected === null ? t("calculator.share.amountTitle") : t("calculator.request.title");
     const text =
         selected === null
@@ -231,6 +238,7 @@ function ActionsSheetBody({
                         failed={profilesFailed}
                         noticeSeen={noticeSeen}
                         onContinue={() => setStep(afterSelection)}
+                        requesting={start.intent === "request"}
                         onNew={() => {
                             setError(null);
                             setEditing(null);
@@ -344,8 +352,8 @@ function ProfileDetails({ profile }: { profile: CalculatorProfile }) {
     return (
         <View className="gap-2 pt-1">
             <Text className="text-foreground font-sans-semibold text-callout">{profile.method}</Text>
-            {profile.fields.map((field) => (
-                <View className="flex-row items-baseline justify-between gap-4" key={`${field.label}:${field.value}`}>
+            {profile.fields.map((field, index) => (
+                <View className="flex-row items-baseline justify-between gap-4" key={`detail-${index}`}>
                     <Text className="text-muted text-caption max-w-[42%]">{field.label}</Text>
                     <Text className="text-foreground text-callout flex-1 text-right" selectable>
                         {field.value}
@@ -446,6 +454,7 @@ function DetailsStep({
     onNoticeSeen,
     onSelect,
     profiles,
+    requesting,
     selectedId,
 }: {
     amountLine: string;
@@ -457,6 +466,7 @@ function DetailsStep({
     onNoticeSeen: () => void;
     onSelect: (id: string | null) => void;
     profiles: readonly CalculatorProfile[];
+    requesting: boolean;
     selectedId: string | null;
 }) {
     const t = useTranslation();
@@ -483,12 +493,14 @@ function DetailsStep({
             <Text className="text-muted text-callout font-sans">{t("calculator.payment.choose")}</Text>
 
             <View className="bg-surface overflow-hidden rounded-2xl">
-                <ChoiceRow
-                    checked={selectedId === null}
-                    label={t("calculator.payment.amountOnly")}
-                    onPress={() => onSelect(null)}
-                    suffix={t("calculator.payment.noDetails")}
-                />
+                {requesting ? null : (
+                    <ChoiceRow
+                        checked={selectedId === null}
+                        label={t("calculator.payment.amountOnly")}
+                        onPress={() => onSelect(null)}
+                        suffix={t("calculator.payment.noDetails")}
+                    />
+                )}
                 {profiles.map((profile) => (
                     <ChoiceRow
                         checked={selectedId === profile.id}
@@ -521,7 +533,14 @@ function DetailsStep({
                 <Text className="text-muted text-caption font-sans">{t("calculator.payment.empty")}</Text>
             ) : null}
 
-            <Button className="rounded-full" fullWidth onPress={onContinue} size="lg" variant="primary">
+            <Button
+                className="rounded-full"
+                disabled={requesting && selectedId === null}
+                fullWidth
+                onPress={onContinue}
+                size="lg"
+                variant="primary"
+            >
                 {t("common.continue")}
             </Button>
         </View>

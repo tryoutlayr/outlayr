@@ -1,3 +1,21 @@
+export const PAGO_MOVIL = "Pago Móvil";
+
+interface ShareAmount {
+    amount: number;
+    code: string;
+}
+
+export interface SharePair {
+    top: ShareAmount;
+    bottom: ShareAmount;
+}
+
+export function shareAmounts(pair: SharePair, method?: string) {
+    return method === PAGO_MOVIL && pair.top.code === "VES"
+        ? { payment: pair.top, equivalent: pair.bottom }
+        : { payment: pair.bottom, equivalent: pair.top };
+}
+
 export interface ShareablePaymentDetails {
     fields: readonly { label: string; value: string }[];
     method: string;
