@@ -222,6 +222,7 @@ export const DEFAULT_PROJECT: ProjectState = {
     iphone: makeStarterSlides(),
     "iphone-treatment": makeStarterSlides(),
     android: makeStarterSlides(),
+    "android-treatment": makeStarterSlides(),
     ipad: ipadStarter(),
     "ipad-landscape": ipadLandscapeStarter(),
     tvos: tvStarter(),

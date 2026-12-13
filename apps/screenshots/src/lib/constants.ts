@@ -25,6 +25,7 @@ export const CANVAS: Record<Device, { w: number; h: number; wL?: number; hL?: nu
   // slot is an exact 16:10 downscale.
   mac:           { w: 2880, h: 1800 },
   android:       { w: 1080, h: 1920 },
+  "android-treatment": { w: 1080, h: 1920 },
   // Play's large-screen guidance asks for 16:9 tablet shots; other ratios upload but miss its promotion slots.
   "android-7":   { w: 1080, h: 1920, wL: 1920, hL: 1080 },
   "android-10":  { w: 1620, h: 2880, wL: 2880, hL: 1620 },
@@ -98,6 +99,7 @@ export const EXPORT_SIZES: Record<Device, ExportSize[]> = {
     { label: "1280 x 800",  w: 1280, h: 800 },
   ],
   android:       [{ label: "Phone",          w: 1080, h: 1920 }],
+  "android-treatment": [{ label: "Phone",    w: 1080, h: 1920 }],
   "android-7":   [{ label: '7" Portrait',    w: 1080, h: 1920 }],
   "android-10":  [{ label: '10" Portrait',   w: 1620, h: 2880 }],
   "feature-graphic": [{ label: "Feature Graphic", w: 1024, h: 500 }],
@@ -574,7 +576,7 @@ export const PLATFORM_DEVICES: Record<Platform, Device[]> = {
     "creative-universal", "creative-header", "creative-search",
   ],
   macos: ["mac"],
-  android: ["android", "android-7", "android-10", "feature-graphic"],
+  android: ["android", "android-treatment", "android-7", "android-10", "feature-graphic"],
 };
 
 export const DEVICE_LABEL: Record<Device, string> = {
@@ -591,6 +593,7 @@ export const DEVICE_LABEL: Record<Device, string> = {
   carplay: "CarPlay (iPhone slot)",
   mac: "Mac",
   android: "Android Phone",
+  "android-treatment": "Android Phone · listing experiment",
   "android-7": 'Android 7" Tablet',
   "android-10": 'Android 10" Tablet',
   "feature-graphic": "Feature Graphic",

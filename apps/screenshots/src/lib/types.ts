@@ -15,6 +15,8 @@ export type Device =
   | "carplay"
   | "mac"
   | "android"
+  // Store listing experiment deck: Android phone canvas, frame and captures.
+  | "android-treatment"
   | "android-7"
   | "android-10"
   | "feature-graphic"
