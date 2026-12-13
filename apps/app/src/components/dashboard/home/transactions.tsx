@@ -55,7 +55,9 @@ export function Transactions({ quiet, setup }: { quiet: boolean; setup: SetupSta
     const [tab, setTab] = useState<Tab>("all");
 
     const [rowsEnter, setRowsEnter] = useState(false);
-    useOnMount(() => setRowsEnter(true));
+    useOnMount(() => {
+        setRowsEnter(true);
+    });
     const tableId = useId();
     const catalog = catalogOf(ledger);
     const every = foldFees(
