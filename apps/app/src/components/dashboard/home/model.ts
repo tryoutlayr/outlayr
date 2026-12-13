@@ -136,16 +136,11 @@ export function categorySpend(ledger: Ledger, period: Period, scope: Scope, cate
     const now = split(period.from, ledger.today < period.to ? ledger.today : period.to);
     const slice = priorSlice(period, ledger.today, ledger.firstDayOfMonth);
     const before = split(slice.from, slice.to);
-    const finished = sparkPeriods(ledger, period)
-        .filter((each) => each.to < ledger.today)
-        .map((each) => split(each.from, each.to));
     return {
         delta: change(now.value, before.value),
         prior: before.value,
         share: now.share,
         shareChange: now.share - before.share,
-        sharePoints: finished.map((each) => each.share),
-        spentPoints: finished.map((each) => each.value),
         value: now.value,
     };
 }

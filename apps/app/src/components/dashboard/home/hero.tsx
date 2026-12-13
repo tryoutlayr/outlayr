@@ -1,168 +1,257 @@
-import { Frame } from "panelui-web/frame";
-import type { CSSProperties, ReactNode } from "react";
-import { useIntlayer } from "react-intlayer";
+import ArrowRight02Icon from "@hugeicons/core-free-icons/ArrowRight02Icon";
+import Calendar03Icon from "@hugeicons/core-free-icons/Calendar03Icon";
+import ChartLineData01Icon from "@hugeicons/core-free-icons/ChartLineData01Icon";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { Link } from "@tanstack/react-router";
+import { Button } from "panelui-web/button";
+import type { ReactNode } from "react";
+import { useState } from "react";
+import { useIntlayer, useLocale } from "react-intlayer";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
-import { kpis } from "@/lib/dashboard-series";
+import { searchPatch } from "@/components/dashboard/shell/filters";
+import { IconButton } from "@/components/ui/icon-button";
 import { NEUTRAL_COLOR } from "@/lib/dashboard-series-ledger";
-import type { LedgerCategory } from "@/lib/dashboard-series-ledger";
-import { rangeKindOf } from "@/lib/dashboard-series-period";
+import { isPeriodKey, priorSlice } from "@/lib/dashboard-series-period";
+import type { Period } from "@/lib/dashboard-series-period";
+import { useNumberLocale } from "@/lib/exchange-locale";
 import { useDisplayFormat } from "@/lib/ledger-settings";
+import { viewTransition } from "@/lib/motion";
 
+import { PANEL, COMPACT } from "./card-frame";
 import { Empty } from "./empty";
 import { EveryDayPanel } from "./every-day";
-import { percentChange, useCategoryName, usePeriodHeading } from "./format";
-import { categorySpend, everyDay, spendSplit } from "./model";
+import { titled, useCategoryName, useDateFormat, useRangeTitle } from "./format";
+import { everyDayKind, spendSplit } from "./model";
 import type { SetupState, SpendSlice } from "./model";
+import { spendingPace } from "./pace";
+import { PaceChart } from "./pace-chart";
 
-const TREND = "dash-figure text-app-caption flex h-auto rounded-full border-0 px-2 py-0.5 font-medium";
-const TREND_FLAT = `${TREND} bg-app-fill text-muted-foreground`;
-const TREND_POOR = `${TREND} text-app-spend bg-[color-mix(in_oklab,var(--color-app-spend)_16%,transparent)]!`;
-const TREND_GOOD = `${TREND} text-app-income bg-[color-mix(in_oklab,var(--color-app-income)_14%,transparent)]!`;
-const SEGMENT = "block min-w-0 rounded-full";
+const CHART_PANEL = `${PANEL} ${COMPACT} flex min-h-[306px] flex-col p-5 @max-[40rem]:min-h-0 @max-[40rem]:p-0`;
+const HEADING = "text-app-title min-h-6 font-semibold tracking-tight";
+const ROW = "hover:bg-app-hover -mx-2 flex text-start flex-col gap-2 rounded-app-sm px-2 py-1";
 
-function useHeroTitle() {
-    const { filters, ledger } = useDashboard();
-    const copy = useIntlayer("dashboard-home").hero;
-    const period = usePeriodHeading();
-    const kind = rangeKindOf(filters.range.key);
-    const current = filters.range.from <= ledger.today && ledger.today <= filters.range.to;
-    if (current && kind === "quarter") {
-        return copy.thisQuarter.value;
-    }
-    if (current && kind === "year") {
-        return copy.thisYear.value;
-    }
-    return copy.spentIn({ period }).value;
+interface LegendName {
+    long: string;
+    short: string;
 }
 
-/** The period's spending, narrowed to the picked categories when there are any. */
-export function useSpentFigures() {
+function usePaceLegend() {
     const { filters, ledger } = useDashboard();
-    const scope = { accounts: filters.accounts };
-    const figures = kpis(ledger, filters.range, scope);
-    const picked =
-        filters.categories.length > 0 ? categorySpend(ledger, filters.range, scope, filters.categories) : null;
-    return { figures, picked, scope, spent: picked ?? figures.spent };
-}
-
-const catColor = (category: LedgerCategory | undefined) => (category ? category.color : undefined);
-
-function Segment({ index, ink, slice }: { index: number; ink: boolean; slice: SpendSlice }) {
-    const { ledger } = useDashboard();
-    const rest = slice.id === "rest";
-    const category = rest ? undefined : ledger.categories.get(slice.id);
-    let tone = "";
-    if (ink) {
-        tone = "bg-app-ink";
-    } else if (rest) {
-        tone = "bg-app-strong";
-    }
-    const style: CSSProperties & { "--i": number } = {
-        backgroundColor: ink || rest ? undefined : (catColor(category) ?? NEUTRAL_COLOR),
-        "--i": index,
-        flex: slice.amount,
+    const { locale } = useLocale();
+    const date = useDateFormat();
+    const rangeTitle = useRangeTitle();
+    const prior = priorSlice(filters.range, ledger.today, ledger.firstDayOfMonth);
+    const calendar = isPeriodKey(filters.range.key) && ledger.firstDayOfMonth === 1;
+    const name = (period: Period): LegendName =>
+        calendar
+            ? {
+                  long: titled(date.month(period.key), locale),
+                  short: titled(date.monthShort(period.key), locale),
+              }
+            : { long: rangeTitle(period), short: rangeTitle(period) };
+    return {
+        current: name({ ...filters.range, to: ledger.today < filters.range.to ? ledger.today : filters.range.to }),
+        previous: name(prior),
     };
-    return <span className={`${SEGMENT} app-segment-in ${tone}`} style={style} />;
 }
 
-export function SpentHero({ quiet, setup }: { quiet: boolean; setup: SetupState | null }) {
-    const { filters, ledger } = useDashboard();
-    const copy = useIntlayer("dashboard-home").hero;
-    const { money } = useDisplayFormat();
+function LegendItem({ name, tone }: { name: LegendName; tone: "trace" | "ghost" }) {
+    return (
+        <span className="flex items-center gap-1.5">
+            <span
+                aria-hidden
+                className={
+                    tone === "trace"
+                        ? "h-0.5 w-4 rounded-full bg-(--color-app-trace)"
+                        : "border-app-ghost w-4 border-t-2 border-dashed"
+                }
+            />
+            <span className="text-muted-foreground text-app-caption">
+                <span className="@max-xl:hidden">{name.long}</span>
+                <span className="hidden @max-xl:inline">{name.short}</span>
+            </span>
+        </span>
+    );
+}
+
+function PacePanel({ quiet, setup }: { quiet: boolean; setup: SetupState | null }) {
+    const { filters, ledger, setFilters } = useDashboard();
+    const copy = useIntlayer("dashboard-home");
+    const { empty } = useIntlayer("dashboard-ledger");
+    const [days, setDays] = useState(false);
+    const legend = usePaceLegend();
+    const points = spendingPace(ledger, filters.range, filters, filters.categories);
+    const end = points.at(-1);
+    const compare = (end?.previous ?? 0) > 0;
+    const noSpending = quiet || !end?.spent;
+    const filtered = filters.accounts.length > 0 || filters.categories.length > 0;
+    const daysLabel = everyDayKind(filters.range) === "year" ? copy.everyDay.monthTitle : copy.everyDay.title;
+    const calendar = days && !noSpending;
+    return (
+        <section className={CHART_PANEL}>
+            <div className="flex min-h-6 flex-wrap items-center gap-x-3 gap-y-1">
+                {calendar ? null : <h2 className={HEADING}>{copy.pace.title}</h2>}
+                {!calendar && !noSpending && compare ? (
+                    <div className="ms-auto flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <LegendItem name={legend.current} tone="trace" />
+                        <LegendItem name={legend.previous} tone="ghost" />
+                    </div>
+                ) : null}
+                {noSpending ? null : (
+                    <IconButton
+                        className={calendar || !compare ? "ms-auto" : ""}
+                        icon={calendar ? ChartLineData01Icon : Calendar03Icon}
+                        label={(calendar ? copy.pace.title : daysLabel).value}
+                        onClick={() => setDays(!calendar)}
+                        size="sm"
+                    />
+                )}
+            </div>
+            {noSpending ? (
+                <Empty
+                    action={
+                        filtered ? (
+                            <Button variant="outline" onClick={() => setFilters({ accounts: [], categories: [] })}>
+                                {empty.clearAll}
+                            </Button>
+                        ) : null
+                    }
+                    body={quiet && !filtered ? copy.hero.quietLine : copy.hero.emptyLine}
+                    kind="panel"
+                    title={quiet && !filtered ? copy.hero.quietTitle : copy.hero.emptyTitle}
+                />
+            ) : null}
+            {calendar ? <EveryDayPanel quiet={quiet} setup={setup} /> : null}
+            {!calendar && !noSpending ? <PaceChart compare={compare} points={points} /> : null}
+        </section>
+    );
+}
+
+function RowBody({
+    amount,
+    color,
+    name,
+    percent,
+    share,
+}: {
+    amount: string;
+    color: string;
+    name: ReactNode;
+    percent: string;
+    share: number;
+}) {
+    return (
+        <>
+            <span className="flex min-w-0 items-baseline gap-2">
+                <span className="text-app-label min-w-0 flex-1 truncate font-medium">{name}</span>
+                <span className="dash-figure text-app-label shrink-0 whitespace-nowrap">{amount}</span>
+                <span className="dash-figure text-muted-foreground text-app-caption min-w-9 shrink-0 text-right @max-[40rem]:hidden">
+                    {percent}
+                </span>
+            </span>
+            <span aria-hidden className="bg-app-fill block h-[9px] overflow-hidden rounded-[3px] @max-xl:h-2">
+                <span
+                    className="app-bar-grow-in block h-full rounded-[3px]"
+                    style={{ backgroundColor: color, width: `${share * 100}%` }}
+                />
+            </span>
+        </>
+    );
+}
+
+function CategoriesPanel({ setup }: { setup: SetupState | null }) {
+    const { filters, ledger, setFilters } = useDashboard();
+    const copy = useIntlayer("dashboard-home");
     const categoryName = useCategoryName();
-    const title = useHeroTitle();
-    const { scope, spent: figure } = useSpentFigures();
-    const split = spendSplit(ledger, filters.range, scope, filters.categories);
-    const days = everyDay(ledger, filters.range, scope, filters.categories);
-    const empty = quiet || figure.value <= 0;
+    const { money } = useDisplayFormat();
+    const numberLocale = useNumberLocale();
+    const percent = new Intl.NumberFormat(numberLocale, { maximumFractionDigits: 0, style: "percent" });
+    const split = spendSplit(ledger, filters.range, { accounts: filters.accounts }, filters.categories);
     const slices = [...split.slices, ...(split.rest ? [split.rest] : [])];
+    const firstEntry = setup !== null && setup.spent === 0 && !setup.done.entry;
+    const search = searchPatch({
+        accounts: filters.accounts,
+        categories: filters.categories,
+        period: filters.period.key,
+        range: filters.choice,
+    });
     const nameOf = (slice: SpendSlice) => {
         if (slice.id === "rest") {
-            return copy.rest.value;
+            return copy.hero.rest;
         }
         const category = ledger.categories.get(slice.id);
         return category ? categoryName(category) : "";
     };
-    const aDay =
-        days.entries === 1
-            ? copy.aDayOne({ amount: money(days.average, ledger.currency) }).value
-            : copy.aDayMany({ amount: money(days.average, ledger.currency), count: String(days.entries) }).value;
-    const { delta } = figure;
-    let tone = TREND_FLAT;
-    if (delta !== null && delta > 0) {
-        tone = TREND_POOR;
-    } else if (delta !== null && delta < 0) {
-        tone = TREND_GOOD;
-    }
-    const firstEntry = setup !== null && setup.spent === 0 && !setup.done.entry;
-    let body: ReactNode;
-    if (empty) {
-        body = firstEntry ? (
-            <Empty body={copy.emptyLine} kind="panel" title={copy.emptyTitle} />
-        ) : (
-            <Empty body={copy.quietLine} kind="panel" title={copy.quietTitle} />
-        );
-    } else {
-        body = (
-            <>
-                <div className="mt-2 flex flex-wrap items-baseline gap-x-3">
-                    <span className="text-[40px] leading-none font-semibold tracking-tight wrap-anywhere tabular-nums @min-[28rem]:text-[56px]">
-                        {money(figure.value, ledger.currency)}
-                    </span>
-                    {delta === null ? null : <span className={tone}>{percentChange(delta)}</span>}
-                </div>
-                <p className="text-muted-foreground text-app-label mt-2">{aDay}</p>
-                <div className="mt-4 flex h-2.5 gap-0.5 overflow-hidden">
-                    {slices.map((slice, index) => (
-                        <Segment index={index} ink={index === 0} key={slice.id} slice={slice} />
-                    ))}
-                </div>
-                <div className="mt-3 grid grid-cols-2 gap-y-3 @min-[28rem]:grid-cols-4">
-                    {slices.map((slice, index) => {
-                        const category = ledger.categories.get(slice.id);
-                        const ink = index === 0;
-                        let color: string | undefined = NEUTRAL_COLOR;
-                        if (ink) {
-                            color = undefined;
-                        } else if (slice.id !== "rest") {
-                            color = catColor(category) ?? NEUTRAL_COLOR;
-                        }
-                        return (
-                            <div
-                                className="border-app-rule min-w-0 even:border-s even:ps-3 @min-[28rem]:not-first:border-s @min-[28rem]:not-first:ps-3"
-                                key={slice.id}
-                            >
-                                <div className="text-muted-foreground text-app-caption flex items-center gap-1.5">
-                                    <span
-                                        aria-hidden
-                                        className={`size-1.5 shrink-0 rounded-full ${ink ? "bg-app-ink" : ""}`}
-                                        style={ink ? undefined : { backgroundColor: color }}
-                                    />
-                                    <span className="dash-figure">{slice.percent}%</span>
-                                </div>
-                                <div className="text-app-label mt-1 truncate font-medium">{nameOf(slice)}</div>
-                                <div className="dash-figure text-app-label mt-0.5 whitespace-nowrap">
-                                    {money(slice.amount, ledger.currency)}
-                                </div>
-                            </div>
-                        );
-                    })}
-                </div>
-            </>
-        );
-    }
+    const colorOf = (slice: SpendSlice) =>
+        slice.id === "rest" ? "var(--color-app-strong)" : (ledger.categories.get(slice.id)?.color ?? NEUTRAL_COLOR);
+    const toggle = (id: string) => {
+        if (filters.categories.includes(id)) {
+            setFilters({ categories: filters.categories.filter((each) => each !== id) });
+            return;
+        }
+        setFilters({ categories: [...filters.categories, id] });
+    };
+    const body = (slice: SpendSlice) => (
+        <RowBody
+            amount={money(slice.amount, ledger.currency)}
+            color={colorOf(slice)}
+            name={nameOf(slice)}
+            percent={percent.format(slice.percent / 100)}
+            share={slice.share}
+        />
+    );
     return (
-        <Frame className="rounded-app-xl mt-4 min-w-0" variant="band">
-            <Frame.Panel className="grid min-w-0 grid-cols-1 overflow-visible @4xl:grid-cols-2">
-                <div className="@container flex min-w-0 flex-col p-4 @4xl:px-5 @4xl:pb-5">
-                    <h2 className="text-app-title font-semibold">{title}</h2>
-                    {body}
+        <section className={CHART_PANEL}>
+            <Link
+                className="flex min-h-6 min-w-0 items-center gap-1.5"
+                search={search}
+                to="/insights/breakdown"
+                viewTransition={viewTransition("push-left")}
+            >
+                <h2 className={`${HEADING} truncate`}>{copy.pace.categories}</h2>
+                <HugeiconsIcon className="text-app-tint shrink-0" icon={ArrowRight02Icon} size={16} strokeWidth={2} />
+            </Link>
+            {slices.length === 0 ? (
+                <p className="text-muted-foreground text-app-label mt-[21px] max-w-80">
+                    {firstEntry ? copy.hero.emptyLine : copy.hero.quietLine}
+                </p>
+            ) : (
+                <div className="mt-4 flex flex-1 flex-col justify-between gap-3">
+                    {slices.map((slice) =>
+                        slice.id === "rest" ? (
+                            <Link
+                                className={ROW}
+                                key={slice.id}
+                                search={search}
+                                to="/insights/breakdown"
+                                viewTransition={viewTransition("push-left")}
+                            >
+                                {body(slice)}
+                            </Link>
+                        ) : (
+                            <button
+                                aria-pressed={filters.categories.includes(slice.id)}
+                                className={ROW}
+                                key={slice.id}
+                                onClick={() => toggle(slice.id)}
+                                type="button"
+                            >
+                                {body(slice)}
+                            </button>
+                        )
+                    )}
                 </div>
-                <div className="border-app-rule min-w-0 border-t @4xl:border-s @4xl:border-t-0">
-                    <EveryDayPanel quiet={quiet} setup={setup} />
-                </div>
-            </Frame.Panel>
-        </Frame>
+            )}
+        </section>
+    );
+}
+
+export function SpentHero({ quiet, setup }: { quiet: boolean; setup: SetupState | null }) {
+    return (
+        <div className="grid min-w-0 grid-cols-1 gap-4 @4xl:grid-cols-[minmax(0,63fr)_minmax(0,37fr)]">
+            <PacePanel quiet={quiet} setup={setup} />
+            <CategoriesPanel setup={setup} />
+        </div>
     );
 }
