@@ -2107,7 +2107,7 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
                     label: "Funktionsvorschläge speichert jetzt Outlayr",
                 },
                 {
-                    detail: "Entdecken › Rechner rechnet Beträge auf deinem Gerät um. Zahlungsprofile, die du speicherst, etwa Bank, Telefonnummer, Ausweis oder ein Zahlungslink, bleiben verschlüsselt auf diesem Gerät und werden nicht synchronisiert. Beim Teilen entscheidest du, ob du sie mitschickst. Wir erhalten weder Beträge noch Zahlungsdaten und können verschickte Kopien nicht löschen.",
+                    detail: "Entdecken › Rechner rechnet Beträge auf deinem Gerät um. Zahlungsprofile, die du speicherst, etwa Bank, Telefonnummer, Art und Nummer deines Ausweises oder ein Zahlungslink, bleiben verschlüsselt auf diesem Gerät und werden nicht synchronisiert. Beim Teilen entscheidest du, ob du Zahlungsdaten mitschickst. Wir erhalten weder Beträge noch Zahlungsdaten und können verschickte Kopien nicht löschen.",
                     label: "Der Rechner behält Zahlungsdaten auf deinem Gerät",
                 },
             ],
@@ -2117,7 +2117,7 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
                     label: "Feature requests are now kept by Outlayr",
                 },
                 {
-                    detail: "Explore › Calculator converts amounts on your device. Payment profiles you save, such as your bank, phone number, ID or a payment link, stay encrypted on this device and don’t sync. When you share, you choose whether to include them. We don’t receive your amounts or payment details, and we can’t delete copies you send.",
+                    detail: "Explore › Calculator converts amounts on your device. Payment profiles you save, such as your bank, phone number, ID type and number, or a payment link, stay encrypted on this device and don’t sync. When you share, you choose whether to include payment details. We don’t receive your amounts or payment details, and we can’t delete copies you send.",
                     label: "The calculator keeps payment details on your device",
                 },
             ],
@@ -2127,7 +2127,7 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
                     label: "Outlayr ahora guarda las solicitudes de funciones",
                 },
                 {
-                    detail: "Explorar › Calculadora convierte montos en tu dispositivo. Los perfiles de cobro que guardes, como tu banco, teléfono, documento o un enlace de pago, quedan cifrados en este dispositivo y no se sincronizan. Al compartir, tú decides si los incluyes. No recibimos los montos ni los datos de cobro y no podemos borrar las copias que envíes.",
+                    detail: "Explorar › Calculadora convierte montos en tu dispositivo. Los perfiles de cobro que guardes, como tu banco, teléfono, tipo y número de documento o un enlace de pago, quedan cifrados en este dispositivo y no se sincronizan. Al compartir, tú decides si incluyes los datos de cobro. No recibimos los montos ni los datos de cobro y no podemos borrar las copias que envíes.",
                     label: "La calculadora guarda tus datos de cobro en tu dispositivo",
                 },
             ],
@@ -2137,7 +2137,7 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
                     label: "Outlayr conserve désormais les demandes de fonctionnalités",
                 },
                 {
-                    detail: "Explorer › Calculatrice convertit les montants sur votre appareil. Les profils de paiement que vous enregistrez, comme votre banque, votre numéro de téléphone, votre pièce d’identité ou un lien de paiement, restent chiffrés sur cet appareil et ne se synchronisent pas. Au moment du partage, vous décidez de les joindre ou non. Nous ne recevons ni les montants ni vos coordonnées de paiement et ne pouvons pas supprimer les copies envoyées.",
+                    detail: "Explorer › Calculatrice convertit les montants sur votre appareil. Les profils de paiement que vous enregistrez, comme votre banque, votre numéro de téléphone, le type et le numéro de votre pièce d’identité ou un lien de paiement, restent chiffrés sur cet appareil et ne se synchronisent pas. Au moment du partage, vous décidez de joindre ou non vos coordonnées de paiement. Nous ne recevons ni les montants ni vos coordonnées de paiement et ne pouvons pas supprimer les copies envoyées.",
                     label: "La calculatrice garde vos coordonnées de paiement sur votre appareil",
                 },
             ],
@@ -2147,14 +2147,14 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
                     label: "O Outlayr agora guarda os pedidos de recursos",
                 },
                 {
-                    detail: "Explorar › Calculadora converte valores no seu dispositivo. Os perfis de cobrança que você salva, como banco, telefone, documento ou um link de pagamento, ficam criptografados neste dispositivo e não são sincronizados. Ao compartilhar, você escolhe se quer incluí-los. Não recebemos os valores nem os dados de cobrança e não podemos apagar as cópias enviadas.",
+                    detail: "Explorar › Calculadora converte valores no seu dispositivo. Os perfis de cobrança que você salva, como banco, telefone, tipo e número do documento ou um link de pagamento, ficam criptografados neste dispositivo e não são sincronizados. Ao compartilhar, você escolhe se quer incluir os dados de cobrança. Não recebemos os valores nem os dados de cobrança e não podemos apagar as cópias enviadas.",
                     label: "A calculadora guarda seus dados de cobrança no dispositivo",
                 },
             ],
         },
         document: "privacy",
         effectiveAtMs: FREE_ALLOWANCE_NOTICE_AT_MS,
-        postedAtMs: Date.UTC(2026, 11, 14),
+        postedAtMs: FREE_ALLOWANCE_NOTICE_AT_MS,
     },
 ];
 
