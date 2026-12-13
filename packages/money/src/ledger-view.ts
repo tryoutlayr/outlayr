@@ -207,11 +207,7 @@ const live = <Row extends { deletedAt: number | null }>(rows: readonly Row[]) =>
 const happened = <Row extends { date: number; deletedAt: number | null }>(rows: readonly Row[], now: number) =>
     rows.filter((row) => row.deletedAt === null && row.date <= now);
 
-export function zoneOf(timeZone: string | null, transactions: readonly Transaction[], now: number): OffsetAt {
-    const zone = storedZoneOf(timeZone);
-    if (zone !== null) {
-        return zone;
-    }
+const latestEntryZone = lastBy((transactions: readonly Transaction[], now: number): OffsetAt => {
     let latest: Transaction | undefined;
     for (const row of happened(transactions, now)) {
         if (latest === undefined || row.date > latest.date) {
@@ -219,6 +215,10 @@ export function zoneOf(timeZone: string | null, transactions: readonly Transacti
         }
     }
     return fixedOffset(latest === undefined ? 0 : utcOffsetOf(latest.day));
+});
+
+export function zoneOf(timeZone: string | null, transactions: readonly Transaction[], now: number): OffsetAt {
+    return storedZoneOf(timeZone) ?? latestEntryZone(transactions, now);
 }
 
 // The P2P rows price the pegged coins in their quote, alongside the official ledger currency rates; any other type

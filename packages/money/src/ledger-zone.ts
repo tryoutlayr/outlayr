@@ -8,11 +8,16 @@ const LATEST_PAYDAY = 28;
 export type OffsetAt = (instant: number) => number;
 
 const fixedOffsets = new Map<number, OffsetAt>();
+const MAX_FIXED_OFFSETS = 256;
 
 // The same offset is the same function, so a ledger keyed on its clock stays cached.
+// Capped: the offset can come from a stored day, which a long-lived server reads for every user.
 export function fixedOffset(offsetMs: number): OffsetAt {
     let offsetAt = fixedOffsets.get(offsetMs);
     if (offsetAt === undefined) {
+        if (fixedOffsets.size >= MAX_FIXED_OFFSETS) {
+            fixedOffsets.clear();
+        }
         offsetAt = () => offsetMs;
         fixedOffsets.set(offsetMs, offsetAt);
     }
@@ -23,6 +28,8 @@ export const deviceOffset: OffsetAt = (instant) => -new Date(instant).getTimezon
 
 const OFFSET_BUCKET_MS = DAY_MS;
 const CACHED_RANGE_MS = 8_000_000_000_000_000;
+// About 22 years of days per zone; a longer history refills the cache rather than growing it.
+const MAX_CACHED_DAYS = 8192;
 
 // One per zone for the life of the module: its day cache is what keeps revaluing a ledger cheap.
 // Capped, since Intl accepts endless spellings of a zone and a long-lived server reads them from user settings.
@@ -81,6 +88,9 @@ function buildZoneOffsets(timeZone: string): OffsetAt | null {
         const bucket = Math.floor(instant / OFFSET_BUCKET_MS);
         let offset = steady.get(bucket);
         if (offset === undefined) {
+            if (steady.size >= MAX_CACHED_DAYS) {
+                steady.clear();
+            }
             const first = exact(bucket * OFFSET_BUCKET_MS);
             offset = first === exact((bucket + 1) * OFFSET_BUCKET_MS - 1) ? first : null;
             steady.set(bucket, offset);
