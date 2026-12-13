@@ -3,6 +3,7 @@ import type { Device, Orientation, Platform, ScreenshotFontId, SlideLayout, Them
 // ---------- Canvas dimensions (design at largest required resolution) ----------
 export const CANVAS: Record<Device, { w: number; h: number; wL?: number; hL?: number }> = {
   iphone:        { w: 1320, h: 2868 },
+  "iphone-treatment": { w: 1320, h: 2868 },
   ipad:          { w: 2064, h: 2752 },
   "ipad-landscape": { w: 2752, h: 2064 },
   // iPhone Duo, exactly as App Store Connect lists them (checked 7 Oct 2026).
@@ -44,6 +45,8 @@ export const EXPORT_SIZES: Record<Device, ExportSize[]> = {
     { label: '6.3"', w: 1206, h: 2622 },
     { label: '6.1"', w: 1125, h: 2436 },
   ],
+  // The live page only has the APP_IPHONE_61 set, and a treatment replaces sets the page already has.
+  "iphone-treatment": [{ label: '6.3"', w: 1206, h: 2622 }],
   ipad: [
     { label: '13" iPad',       w: 2064, h: 2752 },
     { label: '12.9" iPad Pro', w: 2048, h: 2732 },
@@ -565,7 +568,7 @@ export const PROJECT_SCHEMA_VERSION = 3;
 // Store Connect lists macOS as a separate platform with its own screenshot set.
 export const PLATFORM_DEVICES: Record<Platform, Device[]> = {
   ios: [
-    "iphone", "ipad", "ipad-landscape",
+    "iphone", "iphone-treatment", "ipad", "ipad-landscape",
     "duo-outer", "duo-outer-landscape", "duo-inner", "duo-inner-landscape",
     "tvos", "watchos", "carplay",
     "creative-universal", "creative-header", "creative-search",
@@ -576,6 +579,7 @@ export const PLATFORM_DEVICES: Record<Platform, Device[]> = {
 
 export const DEVICE_LABEL: Record<Device, string> = {
   iphone: "iPhone",
+  "iphone-treatment": "iPhone · PPO treatment",
   ipad: "iPad",
   "ipad-landscape": "iPad (landscape)",
   "duo-outer": "iPhone Duo outer",

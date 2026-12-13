@@ -49,6 +49,14 @@ function makeStarterSlides(): Slide[] {
   ];
 }
 
+function iphoneTreatmentStarter(): Slide[] {
+  return [
+    { id: nid(), layout: "device-bottom", label: en(""), headline: en("One list.\nEvery cent."), screenshot: "" },
+    { id: nid(), layout: "device-bottom", label: en(""), headline: en("Stay\non pace."), screenshot: "" },
+    { id: nid(), layout: "device-bottom", label: en(""), headline: en("No surprise\nbills."), screenshot: "" },
+  ];
+}
+
 function ipadStarter(): Slide[] {
   return [
     {
@@ -220,6 +228,7 @@ export const DEFAULT_PROJECT: ProjectState = {
   appIcon: "",
   slidesByDevice: {
     iphone: makeStarterSlides(),
+    "iphone-treatment": iphoneTreatmentStarter(),
     android: makeStarterSlides(),
     ipad: ipadStarter(),
     "ipad-landscape": ipadLandscapeStarter(),

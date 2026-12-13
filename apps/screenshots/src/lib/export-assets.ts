@@ -19,7 +19,7 @@ export function exportAssetPaths(state: ProjectState): string[] {
       }
     } else if (slide.layout !== "no-device" || slide.transforms?.device || slide.transforms?.deviceSecondary) {
       // Creatives draw the iPhone frame too.
-      if (state.device === "iphone" || isCreative(state.device)) add("/mockup.png");
+      if (state.device === "iphone" || state.device === "iphone-treatment" || isCreative(state.device)) add("/mockup.png");
       for (const path of frameAssetPaths(state.device)) add(path);
       for (const locale of state.locales) {
         add(resolveScreenshot(slide.screenshot, locale));

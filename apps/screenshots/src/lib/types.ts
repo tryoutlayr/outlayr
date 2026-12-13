@@ -1,5 +1,7 @@
 export type Device =
   | "iphone"
+  // Product Page Optimization treatment deck: iPhone canvas, frame and captures.
+  | "iphone-treatment"
   | "ipad"
   | "ipad-landscape"
   // iPhone Duo's two displays. Each orientation is its own target with its own

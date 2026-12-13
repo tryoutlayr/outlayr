@@ -39,6 +39,7 @@ const DUO_SOURCES: Record<DuoDevice, { file: FrameFile; rotateFrom?: FrameFile }
  */
 const FRAME_SOURCES: Partial<Record<Device, { file?: FrameFile; rotateFrom?: FrameFile }>> = {
   iphone: { file: "iphone-portrait" },
+  "iphone-treatment": { file: "iphone-portrait" },
   ipad: { file: "ipad-portrait" },
   "ipad-landscape": { rotateFrom: "ipad-portrait" },
   watchos: { file: "watch" },
