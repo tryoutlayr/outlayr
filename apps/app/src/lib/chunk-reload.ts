@@ -47,30 +47,42 @@ function reloadOncePerBuild(page: Page) {
     page.reload();
 }
 
-let preloading = 0;
-
-async function speculate<T>(load: () => Promise<T>) {
-    preloading += 1;
-    try {
-        return await load();
-    } finally {
-        preloading -= 1;
-    }
-}
+// Each import() rejects with its own error, which Vite hands to the event as its payload, so a warm-up
+// can claim exactly its failure and a load that needs the same chunk at the same time still reloads.
+const warmFailures = new WeakSet<Error>();
 
 /** Starts a chunk the visitor will probably need without letting its failure reload the page. */
 export function warmChunk<T>(load: () => Promise<T>) {
-    speculate(load).catch(() => undefined);
+    load().catch((error) => {
+        if (error instanceof Error) {
+            warmFailures.add(error);
+        }
+    });
 }
 
 export function guardChunkLoads(router: Preloader, page: Page = browserPage()) {
+    let preloading = 0;
     const { preloadRoute } = router;
-    router.preloadRoute = (options) => speculate(() => preloadRoute(options));
-    page.events.addEventListener("vite:preloadError", () => {
-        // A failed warm-up only logs; the load that needs the chunk asks for it again and decides.
+    router.preloadRoute = async (options) => {
+        preloading += 1;
+        try {
+            return await preloadRoute(options);
+        } finally {
+            preloading -= 1;
+        }
+    };
+    page.events.addEventListener("vite:preloadError", (event) => {
+        const payload = "payload" in event ? event.payload : undefined;
         if (preloading > 0 && !router.state.isLoading) {
+            // A failed intent preload only logs; the navigation that follows asks for the chunk again and decides.
             return;
         }
-        reloadOncePerBuild(page);
+        // Vite rejects the import right after this event, so wait for warmChunk's catch to claim it.
+        setTimeout(() => {
+            if (payload instanceof Error && warmFailures.has(payload)) {
+                return;
+            }
+            reloadOncePerBuild(page);
+        }, 0);
     });
 }
