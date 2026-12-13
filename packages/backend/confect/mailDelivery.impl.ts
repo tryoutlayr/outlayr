@@ -110,6 +110,7 @@ const notifyPolicy = FunctionImpl.make(
                         "Policy emails from an earlier run are still sending; run notifyPolicy again once they finish",
                 });
             }
+            const sentAtMs = yield* Clock.currentTimeMillis;
             const page = yield* runQuery(refs.internal.mail.noticeRecipients, {
                 cursor: cursor ?? null,
                 keys: batch.map(noticeKey),
@@ -130,6 +131,7 @@ const notifyPolicy = FunctionImpl.make(
                             email,
                             framing: framing?.[language],
                             language,
+                            sentAtMs,
                         })
                     ).pipe(
                         Effect.flatMap((message) =>

@@ -23,6 +23,7 @@ interface PolicyChangeEmailProps {
     email: string;
     framing?: NoticeFraming;
     language: Language;
+    sentAtMs: number;
     timeZone?: string;
 }
 
@@ -43,6 +44,7 @@ interface PolicyChangeCopy {
     link: Record<LegalDocument, string>;
     preview: string;
     reply: string;
+    inEffectSince: (date: string) => ReactNode;
     takesEffect: (date: string) => ReactNode;
 }
 
@@ -68,6 +70,11 @@ const COPY = {
         link: { privacy: "Read the Privacy Policy", terms: "Read the Terms of Use" },
         preview: "What changed, and from when.",
         reply: "Questions? Reply to this email.",
+        inEffectSince: (date) => (
+            <>
+                These changes have been in effect since <strong>{date}</strong>.
+            </>
+        ),
         takesEffect: (date) => (
             <>
                 These changes take effect on <strong>{date}</strong>.
@@ -95,6 +102,11 @@ const COPY = {
         link: { privacy: "Datenschutzerklärung lesen", terms: "Nutzungsbedingungen lesen" },
         preview: "Was sich geändert hat und ab wann.",
         reply: "Fragen? Antworte auf diese E-Mail.",
+        inEffectSince: (date) => (
+            <>
+                Diese Änderungen gelten seit dem <strong>{date}</strong>.
+            </>
+        ),
         takesEffect: (date) => (
             <>
                 Diese Änderungen gelten ab dem <strong>{date}</strong>.
@@ -122,6 +134,11 @@ const COPY = {
         link: { privacy: "Leer la Política de privacidad", terms: "Leer los Términos de uso" },
         preview: "Qué cambió y desde cuándo.",
         reply: "¿Preguntas? Responde a este correo.",
+        inEffectSince: (date) => (
+            <>
+                Estos cambios están vigentes desde el <strong>{date}</strong>.
+            </>
+        ),
         takesEffect: (date) => (
             <>
                 Estos cambios entran en vigencia el <strong>{date}</strong>.
@@ -152,6 +169,11 @@ const COPY = {
         },
         preview: "Ce qui a changé, et à partir de quand.",
         reply: "Des questions ? Répondez à cet e-mail.",
+        inEffectSince: (date) => (
+            <>
+                Ces changements sont en vigueur depuis le <strong>{date}</strong>.
+            </>
+        ),
         takesEffect: (date) => (
             <>
                 Ces changements prennent effet le <strong>{date}</strong>.
@@ -179,6 +201,11 @@ const COPY = {
         link: { privacy: "Ler a Política de Privacidade", terms: "Ler os Termos de Uso" },
         preview: "O que mudou e a partir de quando.",
         reply: "Dúvidas? Responda a este e-mail.",
+        inEffectSince: (date) => (
+            <>
+                Essas mudanças estão em vigor desde <strong>{date}</strong>.
+            </>
+        ),
         takesEffect: (date) => (
             <>
                 Essas mudanças entram em vigor em <strong>{date}</strong>.
@@ -199,6 +226,7 @@ export default function PolicyChangeEmail({
     email,
     framing,
     language,
+    sentAtMs,
     timeZone,
 }: PolicyChangeEmailProps) {
     const copy = COPY[language];
@@ -210,7 +238,7 @@ export default function PolicyChangeEmail({
             footer={copy.footer(email)}
             heading={framing?.subject ?? announcement(copy, documents).subject}
             language={language}
-            lead={[...(framing?.lead ?? []), copy.takesEffect(date)]}
+            lead={[...(framing?.lead ?? []), (effectiveAtMs <= sentAtMs ? copy.inEffectSince : copy.takesEffect)(date)]}
             preview={framing?.preview ?? copy.preview}
             sections={[
                 ...(framing?.aside ? [framing.aside] : []),
@@ -241,6 +269,7 @@ PolicyChangeEmail.PreviewProps = {
     effectiveAtMs: Date.UTC(2026, 11, 16),
     email: "ana@example.com",
     language: "en",
+    sentAtMs: Date.UTC(2026, 11, 12),
 } satisfies PolicyChangeEmailProps;
 
 export const policyChangeEmail = (props: PolicyChangeEmailProps) =>

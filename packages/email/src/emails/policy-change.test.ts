@@ -8,6 +8,7 @@ const render = (document: "privacy" | "terms", language: "en" | "fr") =>
         effectiveAtMs: Date.UTC(2027, 0, 1),
         email: "ana@example.com",
         language,
+        sentAtMs: Date.UTC(2026, 11, 13),
         timeZone: "UTC",
     });
 
@@ -23,6 +24,7 @@ test("a framed notice keeps the effective date and the policy link", async () =>
         email: "ana@example.com",
         framing: { lead: ["We moved our servers."], preview: "Why.", subject: "Your data moved" },
         language: "en",
+        sentAtMs: Date.UTC(2026, 11, 13),
         timeZone: "UTC",
     });
     expect(subject).toBe("Your data moved");
