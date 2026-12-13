@@ -115,6 +115,7 @@ export function Transactions({ quiet, setup }: { quiet: boolean; setup: SetupSta
                         </>
                     }
                     body={active ? setupCopy.entryLast : setupCopy.entryLine}
+                    messageClassName="[&>div:last-child]:max-w-full [&>div:last-child]:flex-wrap"
                     kind="dock"
                     title={setupCopy.entryTitle}
                 />

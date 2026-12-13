@@ -72,10 +72,11 @@ export function HomePending() {
                     <section
                         className={`${PANEL} ${COMPACT} flex min-h-[306px] min-w-0 flex-col p-5 @max-[40rem]:min-h-0 @max-[40rem]:p-0`}
                     >
-                        <Block className="h-4 w-28" />
-                        <Block className="mt-4 h-12 w-52" />
-                        <Block className="mt-3 h-3 w-40" />
-                        <Block className="mt-5 flex-1 opacity-60" />
+                        <div className="flex h-6 items-center justify-between gap-3">
+                            <Block className="h-4 w-36" />
+                            <Block className="h-3 w-24" />
+                        </div>
+                        <Block className="mt-4 h-32 opacity-60 @[640px]:h-[221px]" />
                     </section>
                     <section
                         className={`${PANEL} ${COMPACT} flex min-h-[306px] min-w-0 flex-col p-5 @max-[40rem]:min-h-0 @max-[40rem]:p-0`}
@@ -86,9 +87,12 @@ export function HomePending() {
                         </div>
                         <div className="mt-5 flex flex-1 flex-col justify-between gap-3">
                             {CHART_BARS.map((width) => (
-                                <div className="flex items-center gap-3" key={width}>
-                                    <Block className={`h-3 shrink-0 ${width}`} />
-                                    <Block className="h-[9px] flex-1 rounded-full" />
+                                <div className="flex flex-col gap-2" key={width}>
+                                    <div className="flex justify-between gap-2">
+                                        <Block className={`h-3 ${width}`} />
+                                        <Block className="h-3 w-16" />
+                                    </div>
+                                    <Block className="rounded-app-xs h-[9px]" />
                                 </div>
                             ))}
                         </div>
@@ -134,24 +138,24 @@ export function HomePending() {
                             </div>
                         </div>
                     </section>
-                    <section className={`${PANEL} ${COMPACT} divide-app-rule divide-y`}>
+                    <section className={`${PANEL} ${COMPACT} divide-app-rule divide-y @max-[40rem]:space-y-4`}>
                         <div className={`min-w-0 ${PANEL_PAD}`}>
                             <div className="flex items-baseline justify-between gap-3">
                                 <Block className="h-4 w-24" />
                                 <Block className="h-3 w-4" />
                             </div>
-                            <div className="mt-2.25 flex flex-col gap-2.25">
+                            <div className="mt-2.25 flex flex-col">
                                 <Row widths={UPCOMING} />
                             </div>
                         </div>
-                        <div className={`min-w-0 ${PANEL_PAD}`}>
+                        <div className="min-w-0 p-5 @max-[40rem]:px-0">
                             <div className="flex items-center justify-between gap-3">
                                 <Block className="h-4 w-20" />
                                 <Block className="rounded-app-sm h-6 w-24" />
                             </div>
                             <div className="mt-3 flex flex-col gap-3">
-                                {BUDGETS.map((width, index) => (
-                                    <div className="flex flex-col gap-1.5" key={index}>
+                                {BUDGETS.map((width) => (
+                                    <div className="flex flex-col gap-1.5" key={width}>
                                         <div className="flex justify-between">
                                             <Block className={`h-3 ${width}`} />
                                             <Block className="h-3 w-16" />
