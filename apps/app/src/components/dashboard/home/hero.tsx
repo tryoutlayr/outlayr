@@ -99,7 +99,11 @@ function PacePanel({ quiet, setup }: { quiet: boolean; setup: SetupState | null 
     const calendar = days && !noSpending;
     return (
         <section className={`${CHART_PANEL} @container/pace`}>
-            <div className="flex min-h-6 flex-wrap items-center gap-x-3 gap-y-1">
+            <div
+                className={
+                    calendar ? "relative flex h-0 justify-end" : "flex min-h-6 flex-wrap items-center gap-x-3 gap-y-1"
+                }
+            >
                 {calendar ? null : <h2 className={HEADING}>{copy.pace.title}</h2>}
                 {!calendar && !noSpending && compare ? (
                     <div className="ms-auto flex flex-wrap items-center gap-x-3 gap-y-1 @max-sm/pace:order-last @max-sm/pace:w-full">
@@ -159,9 +163,9 @@ function RowBody({
                     {percent}
                 </span>
             </span>
-            <span aria-hidden className="bg-app-fill block h-[9px] overflow-hidden rounded-[3px] @max-xl:h-2">
+            <span aria-hidden className="bg-app-fill rounded-app-xs block h-[9px] overflow-hidden @max-xl:h-2">
                 <span
-                    className="app-bar-grow-in block h-full rounded-[3px]"
+                    className="app-bar-grow-in rounded-app-xs block h-full"
                     style={{ backgroundColor: color, width: `${share * 100}%` }}
                 />
             </span>
@@ -176,7 +180,9 @@ function CategoriesPanel({ setup }: { setup: SetupState | null }) {
     const { money } = useDisplayFormat();
     const numberLocale = useNumberLocale();
     const percent = new Intl.NumberFormat(numberLocale, { maximumFractionDigits: 0, style: "percent" });
-    const split = spendSplit(ledger, filters.range, { accounts: filters.accounts }, filters.categories);
+    // Keep the denominator stable while a person selects more than one category.
+    const split = spendSplit(ledger, filters.range, filters, []);
+    const { empty } = useIntlayer("dashboard-ledger");
     const slices = [...split.slices, ...(split.rest ? [split.rest] : [])];
     const firstEntry = setup !== null && setup.spent === 0 && !setup.done.entry;
     const search = searchPatch({
@@ -222,9 +228,20 @@ function CategoriesPanel({ setup }: { setup: SetupState | null }) {
                 <HugeiconsIcon className="text-app-tint shrink-0" icon={ArrowRight02Icon} size={16} strokeWidth={2} />
             </Link>
             {slices.length === 0 ? (
-                <p className="text-muted-foreground text-app-label mt-[21px] max-w-80">
-                    {firstEntry ? copy.hero.emptyLine : copy.hero.quietLine}
-                </p>
+                <div className="mt-5">
+                    <p className="text-muted-foreground text-app-label max-w-80">
+                        {firstEntry ? copy.hero.emptyLine : copy.hero.quietLine}
+                    </p>
+                    {filters.accounts.length || filters.categories.length ? (
+                        <Button
+                            className="mt-3"
+                            variant="outline"
+                            onClick={() => setFilters({ accounts: [], categories: [] })}
+                        >
+                            {empty.clearAll}
+                        </Button>
+                    ) : null}
+                </div>
             ) : (
                 <div className="mt-4 flex flex-1 flex-col justify-between gap-3">
                     {slices.map((slice) =>
@@ -241,7 +258,7 @@ function CategoriesPanel({ setup }: { setup: SetupState | null }) {
                         ) : (
                             <button
                                 aria-pressed={filters.categories.includes(slice.id)}
-                                className={ROW}
+                                className={`${ROW} aria-pressed:bg-app-selected`}
                                 key={slice.id}
                                 onClick={() => toggle(slice.id)}
                                 type="button"

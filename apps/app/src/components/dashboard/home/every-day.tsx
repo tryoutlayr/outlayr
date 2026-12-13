@@ -187,7 +187,7 @@ function Days({ days, quiet }: { days: ReturnType<typeof everyDay>; quiet: boole
 
 function PanelHead({ action, title }: { action?: ReactNode; title: ReactNode }) {
     return (
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-4 pt-4">
+        <div className="flex min-h-7 flex-wrap items-center justify-between gap-x-3 gap-y-1 pe-10">
             <h2 className="text-app-title font-semibold">{title}</h2>
             {action ? (
                 <span className="dash-figure text-muted-foreground text-app-label min-w-0 truncate">{action}</span>
@@ -211,7 +211,7 @@ function EveryMonth() {
     return (
         <section className="flex min-w-0 flex-col">
             <PanelHead action={copy.aDay({ amount: money(months.average, ledger.currency) })} title={copy.monthTitle} />
-            <div className="flex flex-1 flex-col p-4" style={bar}>
+            <div className="flex flex-1 flex-col py-4" style={bar}>
                 <div className="flex min-h-40 flex-1 items-end gap-1.5">
                     {months.months.map((month) => (
                         <span
@@ -234,7 +234,7 @@ function EveryMonth() {
                     ))}
                 </div>
             </div>
-            <div className="text-app-caption flex flex-wrap items-baseline gap-x-4 gap-y-1 px-4 pb-4">
+            <div className="text-app-caption flex flex-wrap items-baseline gap-x-4 gap-y-1">
                 {months.highest ? (
                     <span className="flex items-baseline gap-1.5">
                         <span className="text-muted-foreground">{copy.highest}</span>
@@ -322,20 +322,18 @@ export function EveryDayPanel({ quiet, setup }: { quiet: boolean; setup: SetupSt
     return (
         <section className="flex min-w-0 flex-col">
             <PanelHead action={aDay} title={copy.title} />
-            <div className="flex flex-1 flex-wrap gap-4 px-4 pt-3 pb-2">
+            <div className="flex flex-1 flex-wrap gap-4 pt-3 pb-2">
                 <div className={`min-w-0 grow self-start ${quarter ? "max-w-72 basis-48" : "max-w-56 basis-36"}`}>
                     <Days days={days} quiet={false} />
                 </div>
                 <div className="min-w-24 flex-1">{stats}</div>
             </div>
-            <div className="px-4 pb-4">
-                <DayGrid.Legend
-                    className={`${LEGEND} ${DOTS}`}
-                    less={copy.less}
-                    more={copy.more}
-                    style={categoryTone(filters.category ? ledger.categories.get(filters.category)?.color : undefined)}
-                />
-            </div>
+            <DayGrid.Legend
+                className={`${LEGEND} ${DOTS}`}
+                less={copy.less}
+                more={copy.more}
+                style={categoryTone(filters.category ? ledger.categories.get(filters.category)?.color : undefined)}
+            />
         </section>
     );
 }

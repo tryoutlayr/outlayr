@@ -177,7 +177,7 @@ function Cursor({ ceiling, compare, points }: PlotProps) {
                     style={{
                         left: `${x}%`,
                         transform: `translateX(-${x}%)`,
-                        ...(point.spent > ceiling / 2 ? { bottom: 0 } : { top: 0 }),
+                        ...(Math.max(point.spent, point.previous) > ceiling / 2 ? { bottom: 0 } : { top: 0 }),
                     }}
                 >
                     <strong className="font-semibold">{copy.day({ day: point.number })}</strong>

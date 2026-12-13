@@ -113,7 +113,7 @@ function Cell({ accent, amount, compare, delta, icon, label, note, prior, ruler,
                     {label}
                 </span>
                 {note ? (
-                    <span className="text-app-caption text-app-muted hidden min-w-0 truncate @[640px]:block">
+                    <span className="text-app-caption text-app-muted min-w-0 truncate @max-[640px]:sr-only">
                         {note}
                     </span>
                 ) : null}
@@ -130,7 +130,7 @@ function Cell({ accent, amount, compare, delta, icon, label, note, prior, ruler,
                 </div>
             </div>
             {ruler ? <Ruler fill={tone} prior={prior} value={value} /> : null}
-            <div className="mt-auto hidden min-w-0 items-center gap-1.5 @[640px]:flex">
+            <div className="mt-auto flex min-w-0 items-center gap-1.5 @max-[640px]:sr-only">
                 {ruler ? delta : null}
                 <span className="text-app-caption text-app-muted min-w-0 truncate">{compare}</span>
             </div>

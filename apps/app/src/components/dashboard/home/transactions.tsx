@@ -35,10 +35,8 @@ const isTab = (value: unknown): value is Tab => TABS.some((each) => each === val
 const TYPE_OF = { expenses: "expenses", incomeTab: "income" } as const;
 
 const ROW =
-    "relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 border-app-rule py-3.5 [--tile-ring:var(--color-app-group)] @[640px]:min-h-9 @[640px]:py-1 hover:bg-app-hover focus-within:bg-app-hover";
-const ROW_5 = "@[640px]:grid-cols-[1.25fr_1.05fr_1fr_0.55fr_minmax(6rem,0.65fr)]";
-const ROW_4 = "@[640px]:grid-cols-[1.25fr_1.05fr_0.55fr_minmax(6rem,0.65fr)]";
-const HEAD = "hidden h-8 items-center gap-x-2 border-app-rule border-b text-app-caption text-app-muted @[640px]:grid";
+    "relative border-app-rule [--tile-ring:var(--color-app-group)] hover:bg-app-hover focus-within:bg-app-hover [&>td]:py-3.5 @[640px]:[&>td]:h-9 @[640px]:[&>td]:py-1";
+const SIDE = "hidden truncate @[640px]:table-cell";
 const SUB = "dash-figure text-app-caption text-app-muted";
 const AMOUNT = "dash-figure text-app-label text-app-ink font-medium wrap-anywhere";
 const LINK = "block truncate outline-none after:absolute after:inset-0 focus-visible:underline";
@@ -213,19 +211,31 @@ export function Transactions({ quiet, setup }: { quiet: boolean; setup: SetupSta
                 role="tabpanel"
             >
                 <table
-                    className="block w-full text-start [&_th]:text-start [&_th]:font-normal [&_th:last-child]:text-end"
+                    className="relative w-full table-fixed text-start [&_td:not(:last-child)]:pe-2 [&_th]:text-start [&_th]:font-normal [&_th:last-child]:text-end"
                     aria-label={copy.title.value}
                 >
-                    <thead className="block">
-                        <tr className={`${HEAD} ${showAccount ? ROW_5 : ROW_4}`}>
-                            <th className="min-w-0 truncate">{copy.columns.merchant}</th>
-                            <th className="min-w-0 truncate">{copy.columns.category}</th>
-                            {showAccount ? <th className="min-w-0 truncate">{copy.columns.account}</th> : null}
-                            <th className="min-w-0 truncate">{copy.columns.date}</th>
-                            <th className="min-w-0 truncate text-end">{copy.columns.amount}</th>
+                    <thead className="@max-[640px]:sr-only">
+                        <tr className="border-app-rule text-app-caption text-app-muted h-8 border-b">
+                            <th scope="col" className="truncate">
+                                {copy.columns.merchant}
+                            </th>
+                            <th scope="col" className={`${SIDE} w-[22%]`}>
+                                {copy.columns.category}
+                            </th>
+                            {showAccount ? (
+                                <th scope="col" className={`${SIDE} w-[21%]`}>
+                                    {copy.columns.account}
+                                </th>
+                            ) : null}
+                            <th scope="col" className={`${SIDE} w-[13%]`}>
+                                {copy.columns.date}
+                            </th>
+                            <th scope="col" className="w-[17%] truncate">
+                                {copy.columns.amount}
+                            </th>
                         </tr>
                     </thead>
-                    <tbody className="divide-app-rule block divide-y">
+                    <tbody className="divide-app-rule divide-y">
                         {rows.map((row) => {
                             const figure = figureOf(ledger, row);
                             const line = second(row, figure);
@@ -233,37 +243,36 @@ export function Transactions({ quiet, setup }: { quiet: boolean; setup: SetupSta
                             if ("fromId" in row) {
                                 const names = `${accountName(row.fromId)} → ${accountName(row.toId)}`;
                                 return (
-                                    <tr className={`${ROW} ${showAccount ? ROW_5 : ROW_4}`} key={row.id}>
-                                        <td className="flex min-w-0 items-center gap-2.5">
-                                            <TransferTile
-                                                from={catalog.account(row.fromId)}
-                                                to={catalog.account(row.toId)}
-                                            />
-                                            <div className="min-w-0">
-                                                <Link
-                                                    className={`${LINK} text-app-label font-medium`}
-                                                    search={{ ...search, entry: row.id }}
-                                                    to="/transactions"
-                                                    viewTransition={viewTransition("push-left")}
-                                                >
-                                                    {names}
-                                                </Link>
-                                                <span
-                                                    className={`${SUB} mt-0.5 flex items-center gap-1.5 truncate @[640px]:hidden`}
-                                                >
-                                                    <span className="truncate">{copy.transfer}</span>
-                                                    <span className="shrink-0">· {day}</span>
-                                                </span>
+                                    <tr className={ROW} key={row.id}>
+                                        <td>
+                                            <div className="flex min-w-0 items-center gap-2.5">
+                                                <TransferTile
+                                                    from={catalog.account(row.fromId)}
+                                                    to={catalog.account(row.toId)}
+                                                />
+                                                <div className="min-w-0">
+                                                    <Link
+                                                        className={`${LINK} text-app-label font-medium`}
+                                                        search={{ ...search, entry: row.id }}
+                                                        to="/transactions"
+                                                        viewTransition={viewTransition("push-left")}
+                                                    >
+                                                        {names}
+                                                    </Link>
+                                                    <span
+                                                        className={`${SUB} mt-0.5 flex items-center gap-1.5 truncate @[640px]:hidden`}
+                                                    >
+                                                        <span className="truncate">{copy.transfer}</span>
+                                                        <span className="shrink-0">· {day}</span>
+                                                    </span>
+                                                </div>
                                             </div>
                                         </td>
-                                        <td className="text-app-label hidden min-w-0 truncate @[640px]:block">
+                                        <td className={`${SIDE} text-app-label`} colSpan={showAccount ? 2 : 1}>
                                             {copy.transfer}
                                         </td>
-                                        {showAccount ? (
-                                            <td aria-label={names} className="hidden @[640px]:block" />
-                                        ) : null}
-                                        <td className={`${SUB} hidden whitespace-nowrap @[640px]:block`}>{day}</td>
-                                        <td className="min-w-0 text-end">
+                                        <td className={`${SUB} ${SIDE}`}>{day}</td>
+                                        <td className="w-[40%] text-end @[640px]:w-[17%]">
                                             <div className={AMOUNT}>{money(figure.amount, ledger.currency)}</div>
                                             {line}
                                         </td>
@@ -278,58 +287,62 @@ export function Transactions({ quiet, setup }: { quiet: boolean; setup: SetupSta
                             const feeKind = catalog.transaction(row.id)?.feeForId ? copy.cardFee : copy.transferFee;
                             const category = standsAlone ? feeKind : name;
                             return (
-                                <tr className={`${ROW} ${showAccount ? ROW_5 : ROW_4}`} key={row.id}>
-                                    <td className="flex min-w-0 items-center gap-2.5">
-                                        {standsAlone ? (
-                                            <FeeTile />
-                                        ) : (
-                                            <MerchantTile imageUrl={photoSrc(imageKey)} name={merchant} size="md" />
-                                        )}
-                                        <div className="min-w-0">
-                                            <Link
-                                                className={`${LINK} text-app-label font-medium`}
-                                                search={{ ...search, entry: row.id }}
-                                                to="/transactions"
-                                                viewTransition={viewTransition("push-left")}
-                                            >
-                                                {merchant}
-                                            </Link>
-                                            <span
-                                                className={`${SUB} mt-0.5 flex items-center gap-1.5 truncate @[640px]:hidden`}
-                                            >
-                                                {standsAlone ? null : (
+                                <tr className={ROW} key={row.id}>
+                                    <td>
+                                        <div className="flex min-w-0 items-center gap-2.5">
+                                            {standsAlone ? (
+                                                <FeeTile />
+                                            ) : (
+                                                <MerchantTile imageUrl={photoSrc(imageKey)} name={merchant} size="md" />
+                                            )}
+                                            <div className="min-w-0">
+                                                <Link
+                                                    className={`${LINK} text-app-label font-medium`}
+                                                    search={{ ...search, entry: row.id }}
+                                                    to="/transactions"
+                                                    viewTransition={viewTransition("push-left")}
+                                                >
+                                                    {merchant}
+                                                </Link>
+                                                <span
+                                                    className={`${SUB} mt-0.5 flex items-center gap-1.5 truncate @[640px]:hidden`}
+                                                >
+                                                    {standsAlone ? null : (
+                                                        <span
+                                                            aria-hidden
+                                                            className="size-[7px] shrink-0 rounded-full"
+                                                            style={{ backgroundColor: top?.color }}
+                                                        />
+                                                    )}
+                                                    <span className="truncate">{category}</span>
+                                                    <span className="shrink-0">· {day}</span>
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td className={`${SIDE} text-app-label`}>
+                                        <div className="flex items-center gap-2">
+                                            {standsAlone ? (
+                                                <span className="text-app-muted">{feeKind}</span>
+                                            ) : (
+                                                <>
                                                     <span
                                                         aria-hidden
                                                         className="size-[7px] shrink-0 rounded-full"
                                                         style={{ backgroundColor: top?.color }}
                                                     />
-                                                )}
-                                                <span className="truncate">{category}</span>
-                                                <span className="shrink-0">· {day}</span>
-                                            </span>
+                                                    <span className="truncate">{name}</span>
+                                                </>
+                                            )}
                                         </div>
                                     </td>
-                                    <td className="text-app-label hidden min-w-0 items-center gap-2 @[640px]:flex">
-                                        {standsAlone ? (
-                                            <span className="text-app-muted">{feeKind}</span>
-                                        ) : (
-                                            <>
-                                                <span
-                                                    aria-hidden
-                                                    className="size-[7px] shrink-0 rounded-full"
-                                                    style={{ backgroundColor: top?.color }}
-                                                />
-                                                <span className="truncate">{name}</span>
-                                            </>
-                                        )}
-                                    </td>
                                     {showAccount ? (
-                                        <td className="text-app-muted hidden truncate @[640px]:block">
+                                        <td className={`${SIDE} text-app-muted`}>
                                             {row.accountId ? accountName(row.accountId) : copy.noAccount}
                                         </td>
                                     ) : null}
-                                    <td className={`${SUB} hidden whitespace-nowrap @[640px]:block`}>{day}</td>
-                                    <td className="min-w-0 text-end">
+                                    <td className={`${SUB} ${SIDE}`}>{day}</td>
+                                    <td className="w-[40%] text-end @[640px]:w-[17%]">
                                         <div className={AMOUNT}>
                                             {money(
                                                 row.income ? figure.amount : -figure.amount,

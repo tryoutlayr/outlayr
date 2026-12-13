@@ -16,7 +16,7 @@ import { accountEntries, accountRows, accountsCovered, earlierEntries, statement
 import { budgetsOverview } from "../budgets/model";
 import { periodKeysOf } from "../shell/period-keys";
 import { listCovered, queryRows, tally } from "../transactions/model";
-import { accountBalances, budgetRows, everyDay, homeCovered, sparks } from "./model";
+import { accountBalances, budgetRows, everyDay, homeCovered } from "./model";
 import { spendingPace } from "./pace";
 
 const NOW = Date.parse("2026-10-10T15:00:00Z");
@@ -176,7 +176,6 @@ const home = (ledger: ReturnType<typeof prepareLedger>, glance: ReturnType<typeo
     days: everyDay(ledger, october, SCOPE, []),
     pace: spendingPace(ledger, october, SCOPE, []),
     figures: kpis(ledger, october, SCOPE),
-    lines: sparks(ledger, october, SCOPE),
     net: glance.balances.net,
     owed: glance.balances.owed,
     rows: glance.balances.accounts.map((account) => account.balanceInMainCurrency),
@@ -270,7 +269,7 @@ describe("Home on the rows since thirteen months back", () => {
         const { opening, recent } = opened(books());
         const carrying = opened(books({ rollover: true }));
 
-        expect(homeCovered(prepareLedger(recent, NOW, opening), periodOf("2026-07", 1))).toBe(false);
+        expect(homeCovered(prepareLedger(recent, NOW, opening), periodOf("2025-09", 1))).toBe(false);
         expect(homeCovered(prepareLedger(recent, NOW, opening), periodOf("2026-10/year", 1))).toBe(false);
         expect(homeCovered(prepareLedger(carrying.recent, NOW, carrying.opening), october)).toBe(false);
     });

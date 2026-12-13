@@ -1,7 +1,9 @@
+import { useContext } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { DashboardContext } from "@/components/dashboard/shell/dashboard";
 import { useSample } from "@/components/dashboard/shell/sampled";
+import { LedgerSettingsContext } from "@/lib/ledger-settings";
 
 import { COMPACT, PANEL } from "./card-frame";
 
@@ -36,6 +38,10 @@ export function HomePending() {
     const { loadingLabel } = useIntlayer("dashboard");
     const copy = useIntlayer("dashboard-home");
     const sample = useSample();
+    const { incomeTracking } = useContext(LedgerSettingsContext);
+    const metrics = incomeTracking
+        ? [copy.kpi.netWorth, copy.kpi.income, copy.kpi.spent, copy.kpi.kept]
+        : [copy.kpi.netWorth, copy.kpi.spent];
     return (
         <DashboardContext value={sample}>
             <main
@@ -52,8 +58,10 @@ export function HomePending() {
                     </div>
                     <Block className="rounded-app-sm h-9 w-9 @[28rem]:w-24" />
                 </div>
-                <div className="grid grid-cols-2 gap-2.5 @[640px]:gap-3.5 @4xl:grid-cols-4">
-                    {[copy.kpi.netWorth, copy.kpi.income, copy.kpi.spent, copy.kpi.kept].map((label) => (
+                <div
+                    className={`grid grid-cols-2 gap-2.5 @[640px]:gap-3.5 ${incomeTracking ? "@4xl:grid-cols-4" : ""}`}
+                >
+                    {metrics.map((label) => (
                         <div
                             className="rounded-app-lg border-app-rule bg-app-group flex min-w-0 flex-col border px-3.5 py-3 shadow-(--shadow-app-panel) @[640px]:min-h-[140px] @[640px]:px-4.5 @[640px]:py-4"
                             key={label.value}
