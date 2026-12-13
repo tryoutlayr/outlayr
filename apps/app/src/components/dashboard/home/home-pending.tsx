@@ -7,7 +7,7 @@ import { COMPACT, PANEL } from "./card-frame";
 
 const CHIPS = ["w-20", "w-24"] as const;
 const CHART_BARS = ["w-20", "w-28", "w-16", "w-24"] as const;
-const TABLE_ROWS = ["w-14", "w-10", "w-16", "w-14", "w-10", "w-12"] as const;
+const TABLE_ROWS = ["w-14", "w-10", "w-16", "w-20", "w-24", "w-12"] as const;
 const BUDGETS = ["w-16", "w-24", "w-20"] as const;
 const UPCOMING = ["w-14", "w-12", "w-16", "w-10"] as const;
 const PANEL_PAD = "p-5 @max-[40rem]:p-0";
@@ -43,7 +43,7 @@ export function HomePending() {
                 aria-label={loadingLabel.value}
                 className="@container flex min-w-0 flex-col gap-4.5 px-4 pt-4 pb-6 lg:px-6 lg:pt-[22px]"
             >
-                <div className="flex min-h-10 flex-wrap items-center gap-2.5">
+                <div className="app-period-title flex min-h-10 flex-wrap items-center gap-2.5">
                     <Block className="me-auto h-6 w-36" />
                     <div className="order-last flex w-full gap-2 @4xl:order-0 @4xl:w-auto">
                         {CHIPS.map((width) => (
