@@ -28,9 +28,26 @@ export function playStoreUrl(search: URLSearchParams): string {
     return url.toString();
 }
 
+// Team provider token from App Store Connect's campaign link generator; ct is capped at 40 characters.
+const APP_STORE_PROVIDER = "127956703";
+const CAMPAIGN_TOKEN_MAX = 40;
+
+/** App Analytics counts installs per ct, so an ad's name (or campaign) becomes the campaign token. */
+export function appStoreUrl(search: URLSearchParams): string {
+    const token = search.get("utm_content") ?? search.get("utm_campaign");
+    if (!token) {
+        return APP_STORE_URL;
+    }
+    const url = new URL(APP_STORE_URL);
+    url.searchParams.set("pt", APP_STORE_PROVIDER);
+    url.searchParams.set("ct", token.slice(0, CAMPAIGN_TOKEN_MAX));
+    url.searchParams.set("mt", "8");
+    return url.toString();
+}
+
 export function downloadTarget(userAgent: string, search: URLSearchParams, home: string): string {
     if (IOS.test(userAgent)) {
-        return APP_STORE_URL;
+        return appStoreUrl(search);
     }
     if (ANDROID.test(userAgent)) {
         return playStoreUrl(search);

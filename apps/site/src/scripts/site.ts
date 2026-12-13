@@ -2,7 +2,7 @@ import { referralParams } from "@outlayr/shared/referral";
 import { chooseTheme, readTheme, subscribeTheme } from "@outlayr/shared/theme";
 import { APP_STORE_URL, PLAY_STORE_URL } from "@outlayr/shared/urls";
 
-import { campaignParams, GET_APP_ID, isIpadAsMac, opensStore, playStoreUrl } from "@/lib/download";
+import { appStoreUrl, campaignParams, GET_APP_ID, isIpadAsMac, opensStore, playStoreUrl } from "@/lib/download";
 import { startMotion } from "@/lib/motion";
 import { track } from "@/lib/track";
 
@@ -25,7 +25,7 @@ function onGetApp(event: MouseEvent, placement: string | undefined) {
     }
     event.preventDefault();
     if (onIpad()) {
-        location.assign(APP_STORE_URL);
+        location.assign(appStoreUrl(new URLSearchParams(location.search)));
         return;
     }
     openDialog("get-app");
@@ -140,10 +140,13 @@ function carryCampaign() {
     for (const link of document.querySelectorAll<HTMLAnchorElement>(`a[href="${PLAY_STORE_URL}"]`)) {
         link.href = playStoreUrl(campaign);
     }
+    for (const link of document.querySelectorAll<HTMLAnchorElement>(`a[href="${APP_STORE_URL}"]`)) {
+        link.href = appStoreUrl(campaign);
+    }
 }
 
 if (location.hash === `#${GET_APP_ID}` && onIpad()) {
-    location.replace(APP_STORE_URL);
+    location.replace(appStoreUrl(new URLSearchParams(location.search)));
 }
 startMotion();
 watchSections();

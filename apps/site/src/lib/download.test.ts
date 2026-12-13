@@ -12,8 +12,20 @@ const DESKTOP =
 
 const ad = new URLSearchParams({ fbclid: "x1", utm_campaign: "boost-factura", utm_source: "tiktok" });
 
-it("sends an iPhone in TikTok's browser to the App Store", () => {
-    expect(downloadTarget(TIKTOK_IPHONE, ad, "/es")).toBe(APP_STORE_URL);
+it("sends an iPhone to the App Store with the campaign as Apple's ct", () => {
+    const url = new URL(downloadTarget(TIKTOK_IPHONE, ad, "/es"));
+    expect(`${url.origin}${url.pathname}`).toBe(APP_STORE_URL);
+    expect(Object.fromEntries(url.searchParams)).toEqual({ ct: "boost-factura", mt: "8", pt: "127956703" });
+});
+
+it("prefers the ad name over the campaign and keeps ct within Apple's 40 characters", () => {
+    const meta = new URLSearchParams({ utm_campaign: "VE_LANZ_2612", utm_content: `VE_A1_${"x".repeat(60)}` });
+    const ct = new URL(downloadTarget(TIKTOK_IPHONE, meta, "/es")).searchParams.get("ct");
+    expect(ct).toBe(`VE_A1_${"x".repeat(34)}`);
+});
+
+it("sends an iPhone without a campaign to the bare App Store link", () => {
+    expect(downloadTarget(TIKTOK_IPHONE, new URLSearchParams({ utm_source: "site" }), "/es")).toBe(APP_STORE_URL);
 });
 
 it("sends Android to Play with only the utm pairs in the referrer", () => {
