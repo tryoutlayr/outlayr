@@ -88,6 +88,16 @@ describe("guardChunkLoads", () => {
         expect(page.reloads).toBe(1);
     });
 
+    it("lets a later load reload when it fails with the warm-up's error", async () => {
+        const { fail, page } = setup();
+        const shared = new Error("module threw while evaluating");
+        warmChunk(() => Promise.reject(shared));
+        await fail(shared);
+        expect(page.reloads).toBe(0);
+        await fail(shared);
+        expect(page.reloads).toBe(1);
+    });
+
     it("reloads for a failed load once no preload is in flight", async () => {
         const { fail, finishPreload, page, router } = setup();
         const preload = router.preloadRoute(undefined as never);

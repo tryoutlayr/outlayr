@@ -47,8 +47,9 @@ function reloadOncePerBuild(page: Page) {
     page.reload();
 }
 
-// Each import() rejects with its own error, which Vite hands to the event as its payload, so a warm-up
-// can claim exactly its failure and a load that needs the same chunk at the same time still reloads.
+// Vite hands the event the error the import rejects with, so a warm-up claims its own failure. A module that
+// throws while evaluating, or a shared CSS preload, rejects every caller with one error, so a claim covers
+// one event and the next load that fails with it still reloads.
 const warmFailures = new WeakSet<Error>();
 
 /** Starts a chunk the visitor will probably need without letting its failure reload the page. */
@@ -79,7 +80,7 @@ export function guardChunkLoads(router: Preloader, page: Page = browserPage()) {
         }
         // Vite rejects the import right after this event, so wait for warmChunk's catch to claim it.
         setTimeout(() => {
-            if (payload instanceof Error && warmFailures.has(payload)) {
+            if (payload instanceof Error && warmFailures.delete(payload)) {
                 return;
             }
             reloadOncePerBuild(page);
