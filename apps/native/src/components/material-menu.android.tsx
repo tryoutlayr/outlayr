@@ -42,11 +42,12 @@ function MenuRow({ action, onChoose }: { action: MenuAction; onChoose: (id: stri
     const m3 = useMaterialColors();
     const icon = SYMBOL_ICONS.get(action.image);
     const selected = action.state === "on";
+    const destructive = action.attributes?.destructive === true;
     return (
         <DropdownMenuItem
             elementColors={{
-                leadingIconColor: m3.onSurfaceVariant,
-                textColor: m3.onSurface,
+                leadingIconColor: destructive ? m3.error : m3.onSurfaceVariant,
+                textColor: destructive ? m3.error : m3.onSurface,
                 trailingIconColor: m3.primary,
             }}
             enabled={action.attributes?.disabled !== true}

@@ -123,15 +123,16 @@ export function Accounts({ addMenu, onAddGoal, onSelect, selectedId, toggle }: A
     } = useAccountList();
     const sortMenu = useSortMenu(rows.length);
     const rowGround = groupedRows(colors);
-    // The order the list draws: assets, then what people owe, then what is owed, then settled.
-    // Everything else leads elsewhere.
+    // The order the list draws, minus the settled rows under the collapsed section: tapping a settled row can
+    // select it, but it is never the fallback that lands where nothing shows.
     const selectableIds = [
         ...assets.map((account) => account.id),
         ...debts.owedToYou.map((row) => row.account.id),
         ...goingOutRows(debts).map((row) => row.account.id),
-        ...debts.settled.map((row) => row.account.id),
     ];
-    const selected = wide ? selectedOrFirst(selectedId, selectableIds) : null;
+    const settledIds = new Set(debts.settled.map((row) => row.account.id));
+    const settledPick = selectedId !== null && settledIds.has(selectedId) ? selectedId : null;
+    const selected = wide ? (settledPick ?? selectedOrFirst(selectedId, selectableIds)) : null;
 
     const list = (
         <>

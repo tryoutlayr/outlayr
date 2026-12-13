@@ -1,7 +1,6 @@
 import { Alert } from "react-native";
 
 import type { ToolbarAction } from "@/components/toolbar-action";
-import { stackMenuActions } from "@/components/toolbar-menu";
 import type { Account } from "@/data/accounts-core";
 import type { Database } from "@/db/client";
 import { interestRateText, readInterestRate } from "@/domain/interest-rate";
@@ -59,6 +58,6 @@ export function useInterestRateAction(account: Account, db: Database) {
         onPress: edit,
     };
 
-    // `action` is the header's menu element for the Android build, which type-checks against this file.
-    return { action: stackMenuActions([item]), dialog: null, item };
+    // iOS edits in an alert, so there is no dialog: the key keeps both builds' shapes the same.
+    return { dialog: null, item };
 }

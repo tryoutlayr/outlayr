@@ -6,10 +6,10 @@ import {
     useNativeState,
 } from "@expo/ui/jetpack-compose";
 import { fillMaxWidth } from "@expo/ui/jetpack-compose/modifiers";
-import { Stack } from "expo-router";
 import { useState } from "react";
 
 import { MaterialHost } from "@/components/material-host";
+import type { ToolbarAction } from "@/components/toolbar-action";
 import type { Account } from "@/data/accounts-core";
 import type { Database } from "@/db/client";
 import { interestRateText, readInterestRate } from "@/domain/interest-rate";
@@ -38,15 +38,18 @@ export function useInterestRateAction(account: Account, db: Database) {
         updateAccount({ db, id: account.id, patch: { interestRate } });
     };
 
+    const item: ToolbarAction = {
+        icon: "percent",
+        id: "interest",
+        label: t("debts.interest.title"),
+        onPress: () => setEditing(true),
+    };
+
     return {
-        action: (
-            <Stack.Toolbar.MenuAction key="interest" onPress={() => setEditing(true)}>
-                {t("debts.interest.title")}
-            </Stack.Toolbar.MenuAction>
-        ),
         dialog: editing ? (
             <InterestRateDialog account={account} onCancel={() => setEditing(false)} onSave={save} />
         ) : null,
+        item,
     };
 }
 
