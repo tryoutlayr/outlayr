@@ -1091,6 +1091,560 @@
             "iconBackground": "#000000"
           }
         ]
+      },
+      {
+        "id": "b-autolog",
+        "layout": "device-bottom",
+        "label": {
+          "en": "",
+          "es": "",
+          "es-ES": "",
+          "fr": "",
+          "pt-BR": "",
+          "pt-PT": "",
+          "de": ""
+        },
+        "headline": {
+          "en": "Never type\nan expense.",
+          "es": "Nunca escribas\nun gasto.",
+          "es-ES": "Nunca escribas\nun gasto.",
+          "fr": "Ne tapez plus\naucune dépense.",
+          "pt-BR": "Nunca digite\num gasto.",
+          "pt-PT": "Nunca escreva\numa despesa.",
+          "de": "Nie wieder\nAusgaben tippen."
+        },
+        "screenshot": "/screenshots/apple/iphone/{locale}/12.png",
+        "backgroundColor": "#F7F2E9",
+        "headlineAccentColor": "#C2371B",
+        "typography": {
+          "headlineScale": 1.08
+        },
+        "glow": {
+          "color": "#FFE29A",
+          "x": 0.5,
+          "y": 0.42,
+          "size": 1.35
+        },
+        "transforms": {
+          "caption": {
+            "x": 88,
+            "y": 96,
+            "width": 1192,
+            "height": 600
+          },
+          "device": {
+            "x": 66,
+            "y": 590,
+            "width": 1188,
+            "height": 2497.6
+          }
+        },
+        "imageElements": [
+          {
+            "id": "ori-0",
+            "src": "/mascot/ori-cheer.png",
+            "transform": {
+              "x": 1060,
+              "y": 0,
+              "width": 240,
+              "height": 240
+            },
+            "fit": "contain"
+          }
+        ],
+        "cardElements": [
+          {
+            "id": "card-taps",
+            "variant": "stat",
+            "transform": {
+              "x": 560,
+              "y": 2240,
+              "width": 700,
+              "height": 230,
+              "rotation": -4
+            },
+            "label": {
+              "en": "TAPS NEEDED",
+              "es": "TOQUES NECESARIOS",
+              "es-ES": "TOQUES NECESARIOS",
+              "fr": "TOUCHERS REQUIS",
+              "pt-BR": "TOQUES NECESSÁRIOS",
+              "pt-PT": "TOQUES NECESSÁRIOS",
+              "de": "TIPPS NÖTIG"
+            },
+            "title": {
+              "en": "0",
+              "es": "0",
+              "es-ES": "0",
+              "fr": "0",
+              "pt-BR": "0",
+              "pt-PT": "0",
+              "de": "0"
+            }
+          }
+        ]
+      },
+      {
+        "id": "b-voice",
+        "layout": "device-bottom",
+        "label": {
+          "en": "",
+          "es": "",
+          "es-ES": "",
+          "fr": "",
+          "pt-BR": "",
+          "pt-PT": "",
+          "de": ""
+        },
+        "headline": {
+          "en": "Just say it.\nIt's logged.",
+          "es": "Solo dilo.\nYa quedó anotado.",
+          "es-ES": "Solo dilo.\nYa está anotado.",
+          "fr": "Dites-le.\nC'est noté.",
+          "pt-BR": "É só falar.\nJá está anotado.",
+          "pt-PT": "Basta dizer.\nFica registado.",
+          "de": "Sag es einfach.\nSchon erfasst."
+        },
+        "screenshot": "/screenshots/apple/iphone/{locale}/02.png",
+        "backgroundColor": "#F7F2E9",
+        "headlineAccentColor": "#C2371B",
+        "typography": {
+          "headlineScale": 1.08
+        },
+        "glow": {
+          "color": "#BFE6CC",
+          "x": 0.5,
+          "y": 0.42,
+          "size": 1.35
+        },
+        "transforms": {
+          "caption": {
+            "x": 88,
+            "y": 96,
+            "width": 1192,
+            "height": 600
+          },
+          "device": {
+            "x": 66,
+            "y": 860,
+            "width": 1188,
+            "height": 2497.6
+          }
+        },
+        "imageElements": [
+          {
+            "id": "ori-0",
+            "src": "/mascot/ori-mic.png",
+            "transform": {
+              "x": 1060,
+              "y": 0,
+              "width": 240,
+              "height": 240
+            },
+            "fit": "contain"
+          }
+        ],
+        "cardElements": [
+          {
+            "id": "card-voice",
+            "variant": "bubble",
+            "transform": {
+              "x": 70,
+              "y": 640,
+              "width": 640,
+              "height": 208,
+              "rotation": -3
+            },
+            "body": {
+              "en": "“Coffee 4.50\nand a cab 12”",
+              "es": "“Café 4.50\ny un taxi 12”",
+              "es-ES": "“Café 4,50\ny un taxi 12”",
+              "fr": "« Café 4,50\net un taxi 12 »",
+              "pt-BR": "“Café 4,50\ne um táxi 12”",
+              "pt-PT": "“Café 4,50\ne um táxi 12”",
+              "de": "„Kaffee 4,50\nund Taxi 12“"
+            }
+          }
+        ]
+      },
+      {
+        "id": "b-snap",
+        "layout": "device-bottom",
+        "label": {
+          "en": "",
+          "es": "",
+          "es-ES": "",
+          "fr": "",
+          "pt-BR": "",
+          "pt-PT": "",
+          "de": ""
+        },
+        "headline": {
+          "en": "Just snap it.\nIt's logged.",
+          "es": "Tómale una foto.\nYa quedó anotado.",
+          "es-ES": "Hazle una foto.\nYa está anotado.",
+          "fr": "Prenez-le en photo.\nC'est noté.",
+          "pt-BR": "Tire uma foto.\nJá está anotado.",
+          "pt-PT": "Tire uma foto.\nFica registado.",
+          "de": "Foto machen.\nSchon erfasst."
+        },
+        "screenshot": "/screenshots/apple/iphone/{locale}/03.png",
+        "backgroundColor": "#F7F2E9",
+        "headlineAccentColor": "#C2371B",
+        "glow": {
+          "color": "#FFC9B3",
+          "x": 0.5,
+          "y": 0.42,
+          "size": 1.35
+        },
+        "transforms": {
+          "caption": {
+            "x": 88,
+            "y": 96,
+            "width": 1192,
+            "height": 600
+          },
+          "device": {
+            "x": 66,
+            "y": 590,
+            "width": 1188,
+            "height": 2497.6
+          },
+          "callout": {
+            "x": 110,
+            "y": 1230,
+            "width": 1060,
+            "height": 400,
+            "rotation": -3
+          }
+        },
+        "imageElements": [
+          {
+            "id": "ori-0",
+            "src": "/mascot/ori-happy.png",
+            "transform": {
+              "x": 1060,
+              "y": 0,
+              "width": 240,
+              "height": 240
+            },
+            "fit": "contain"
+          }
+        ],
+        "callout": {
+          "focusX": 0.62,
+          "focusY": 0.74,
+          "zoom": 1.7,
+          "shape": "rounded"
+        }
+      },
+      {
+        "id": "c-pan-1",
+        "layout": "device-bottom",
+        "label": {
+          "en": "",
+          "es": "",
+          "es-ES": "",
+          "fr": "",
+          "pt-BR": "",
+          "pt-PT": "",
+          "de": ""
+        },
+        "headline": {
+          "en": "All your",
+          "es": "Todo tu",
+          "es-ES": "Todo tu",
+          "fr": "Tout votre",
+          "pt-BR": "Todo o seu",
+          "pt-PT": "Todo o seu",
+          "de": "Dein ganzes"
+        },
+        "screenshot": "/screenshots/apple/iphone/{locale}/01.png",
+        "backgroundColor": "#FFD5C0",
+        "typography": {
+          "headlineScale": 1.08
+        },
+        "transforms": {
+          "caption": {
+            "x": 88,
+            "y": 96,
+            "width": 1192,
+            "height": 600
+          },
+          "device": {
+            "x": 66,
+            "y": 1180,
+            "width": 1188,
+            "height": 2497.6,
+            "rotation": -3
+          }
+        },
+        "imageElements": [
+          {
+            "id": "ground",
+            "src": "/ppo/ground-1.png",
+            "transform": {
+              "x": 0,
+              "y": 0,
+              "width": 1320,
+              "height": 2868,
+              "zIndex": 0
+            },
+            "fit": "cover"
+          },
+          {
+            "id": "path",
+            "src": "/ppo/path-1.png",
+            "transform": {
+              "x": 0,
+              "y": 0,
+              "width": 1320,
+              "height": 2868,
+              "zIndex": 2
+            },
+            "fit": "cover"
+          },
+          {
+            "id": "flag-us",
+            "src": "/flags/us.png",
+            "transform": {
+              "x": 180,
+              "y": 850,
+              "width": 300,
+              "height": 300,
+              "zIndex": 6
+            },
+            "fit": "contain"
+          },
+          {
+            "id": "ori-0",
+            "src": "/mascot/ori-happy.png",
+            "transform": {
+              "x": 840,
+              "y": 440,
+              "width": 300,
+              "height": 300,
+              "zIndex": 6
+            },
+            "fit": "contain"
+          }
+        ]
+      },
+      {
+        "id": "c-pan-2",
+        "layout": "device-bottom",
+        "label": {
+          "en": "",
+          "es": "",
+          "es-ES": "",
+          "fr": "",
+          "pt-BR": "",
+          "pt-PT": "",
+          "de": ""
+        },
+        "headline": {
+          "en": "money in",
+          "es": "dinero en",
+          "es-ES": "dinero en",
+          "fr": "argent au",
+          "pt-BR": "dinheiro em",
+          "pt-PT": "dinheiro num",
+          "de": "Geld an"
+        },
+        "screenshot": "/screenshots/apple/iphone/{locale}/09.png",
+        "backgroundColor": "#FFEBC0",
+        "typography": {
+          "headlineScale": 1.08
+        },
+        "transforms": {
+          "caption": {
+            "x": 88,
+            "y": 96,
+            "width": 1192,
+            "height": 600
+          },
+          "device": {
+            "x": 66,
+            "y": 1180,
+            "width": 1188,
+            "height": 2497.6,
+            "rotation": 3
+          }
+        },
+        "imageElements": [
+          {
+            "id": "ground",
+            "src": "/ppo/ground-2.png",
+            "transform": {
+              "x": 0,
+              "y": 0,
+              "width": 1320,
+              "height": 2868,
+              "zIndex": 0
+            },
+            "fit": "cover"
+          },
+          {
+            "id": "path",
+            "src": "/ppo/path-2.png",
+            "transform": {
+              "x": 0,
+              "y": 0,
+              "width": 1320,
+              "height": 2868,
+              "zIndex": 2
+            },
+            "fit": "cover"
+          },
+          {
+            "id": "flag-eu",
+            "src": "/flags/eu.png",
+            "transform": {
+              "x": 180,
+              "y": 850,
+              "width": 300,
+              "height": 300,
+              "zIndex": 6
+            },
+            "fit": "contain"
+          },
+          {
+            "id": "ori-0",
+            "src": "/mascot/ori-cheer.png",
+            "transform": {
+              "x": 840,
+              "y": 440,
+              "width": 300,
+              "height": 300,
+              "zIndex": 6
+            },
+            "fit": "contain"
+          }
+        ]
+      },
+      {
+        "id": "c-pan-3",
+        "layout": "device-bottom",
+        "label": {
+          "en": "",
+          "es": "",
+          "es-ES": "",
+          "fr": "",
+          "pt-BR": "",
+          "pt-PT": "",
+          "de": ""
+        },
+        "headline": {
+          "en": "\none place.",
+          "es": "\nun solo lugar.",
+          "es-ES": "\nun solo lugar.",
+          "fr": "\nmême endroit.",
+          "pt-BR": "\num só lugar.",
+          "pt-PT": "\nsó lugar.",
+          "de": "\neinem Ort."
+        },
+        "screenshot": "/screenshots/apple/iphone/{locale}/06.png",
+        "backgroundColor": "#C9EBDB",
+        "headlineAccentColor": "#C2371B",
+        "typography": {
+          "headlineScale": 1.08
+        },
+        "transforms": {
+          "caption": {
+            "x": 88,
+            "y": 96,
+            "width": 1192,
+            "height": 600
+          },
+          "device": {
+            "x": 66,
+            "y": 1180,
+            "width": 1188,
+            "height": 2497.6,
+            "rotation": -3
+          }
+        },
+        "imageElements": [
+          {
+            "id": "ground",
+            "src": "/ppo/ground-3.png",
+            "transform": {
+              "x": 0,
+              "y": 0,
+              "width": 1320,
+              "height": 2868,
+              "zIndex": 0
+            },
+            "fit": "cover"
+          },
+          {
+            "id": "path",
+            "src": "/ppo/path-3.png",
+            "transform": {
+              "x": 0,
+              "y": 0,
+              "width": 1320,
+              "height": 2868,
+              "zIndex": 2
+            },
+            "fit": "cover"
+          },
+          {
+            "id": "flag-mx",
+            "src": "/flags/mx.png",
+            "transform": {
+              "x": 180,
+              "y": 850,
+              "width": 300,
+              "height": 300,
+              "zIndex": 6
+            },
+            "fit": "contain"
+          },
+          {
+            "id": "ori-0",
+            "src": "/mascot/ori-celebrating.png",
+            "transform": {
+              "x": 840,
+              "y": 440,
+              "width": 300,
+              "height": 300,
+              "zIndex": 6
+            },
+            "fit": "contain"
+          }
+        ],
+        "cardElements": [
+          {
+            "id": "card-total",
+            "variant": "stat",
+            "transform": {
+              "x": -40,
+              "y": 1770,
+              "width": 960,
+              "height": 230,
+              "rotation": -4
+            },
+            "label": {
+              "en": "ONE TOTAL",
+              "es": "UN SOLO TOTAL",
+              "es-ES": "UN SOLO TOTAL",
+              "fr": "UN SEUL TOTAL",
+              "pt-BR": "UM SÓ TOTAL",
+              "pt-PT": "UM SÓ TOTAL",
+              "de": "EIN GESAMTBETRAG"
+            },
+            "title": {
+              "en": "$31,815.05",
+              "es": "MX$52,380.00",
+              "es-ES": "€30.991,52",
+              "fr": "€30 991,52",
+              "pt-BR": "R$149.174,20",
+              "pt-PT": "€30 991,52",
+              "de": "€30.991,52"
+            }
+          }
+        ]
       }
     ],
     "android": [
