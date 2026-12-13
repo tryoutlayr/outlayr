@@ -1,15 +1,26 @@
 import { useState } from "react";
 
-const focusRow = (node: HTMLElement | null) => node?.focus();
+interface ShowMore {
+    shown: number;
+    revealed: number | null;
+    pending: boolean;
+}
 
-/** A list that shows `page` rows and grows by `page` per click, handing focus to the first row each click reveals. */
 export function useShowMore(page: number) {
-    const [state, setState] = useState<{ shown: number; revealed: number | null }>({ shown: page, revealed: null });
+    const [state, setState] = useState<ShowMore>({ pending: false, revealed: null, shown: page });
+    // One focus per click: rows shift as the list filters or syncs, and a lasting ref would grab whichever lands here.
+    const focusOnce = (node: HTMLElement | null) => {
+        if (node) {
+            node.focus();
+            setState((current) => ({ ...current, pending: false }));
+        }
+    };
     return {
-        more: () => setState({ revealed: state.shown, shown: state.shown + page }),
-        reset: () => setState({ revealed: null, shown: page }),
+        more: () => setState((current) => ({ pending: true, revealed: current.shown, shown: current.shown + page })),
+        reset: () => setState({ pending: false, revealed: null, shown: page }),
         // The last click removes the button that held focus, so the keyboard would land on the page instead.
-        rowProps: (index: number) => (index === state.revealed ? { ref: focusRow, tabIndex: -1 } : {}),
+        rowProps: (index: number) =>
+            index === state.revealed ? { ref: state.pending ? focusOnce : undefined, tabIndex: -1 } : {},
         shown: state.shown,
     };
 }
