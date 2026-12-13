@@ -742,7 +742,7 @@ function VoiceThreadScreen() {
         const accountLive =
             draft.accountId === null ||
             live.accountIds.has(draft.accountId) ||
-            getAccountById(db, draft.accountId) !== null;
+            getAccountById(db, draft.accountId)?.archivedAt === null;
         router.replace(
             entryHref({
                 accountId: accountLive ? (draft.accountId ?? undefined) : undefined,

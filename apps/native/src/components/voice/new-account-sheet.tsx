@@ -55,7 +55,7 @@ export function NewAccountSheet({ currency, entryName, onCreate, ref, saveEntry 
     const [name, setName] = useState(entryName);
     const [kind, setKind] = useState(ASSET);
     const [code, setCode] = useState(currency);
-    const [balanceText, setBalanceText] = useState("0");
+    const [balanceText, setBalanceText] = useState("");
     const [busy, setBusy] = useState(false);
     // Re-seeded on the closed-to-open edge, so a second spoken name never inherits the first one's edits.
     const [seed, setSeed] = useState({ currency, name: entryName });
@@ -64,14 +64,14 @@ export function NewAccountSheet({ currency, entryName, onCreate, ref, saveEntry 
         setName(entryName);
         setKind(ASSET);
         setCode(currency);
-        setBalanceText("0");
+        setBalanceText("");
     }
 
     const reset = () => {
         setName(entryName);
         setKind(ASSET);
         setCode(currency);
-        setBalanceText("0");
+        setBalanceText("");
         setBusy(false);
     };
 
@@ -97,109 +97,107 @@ export function NewAccountSheet({ currency, entryName, onCreate, ref, saveEntry 
     };
 
     return (
-        <>
-            <BottomSheetModal
-                backgroundStyle={{ backgroundColor: sheetSurface }}
-                enableDynamicSizing
-                enablePanDownToClose={!busy}
-                keyboardBehavior="interactive"
-                keyboardBlurBehavior="restore"
-                onDismiss={reset}
-                ref={setRefs}
-            >
-                <BottomSheetView style={{ paddingBottom: sheetBottom }}>
-                    <SheetGestureRoot style={FIT_CONTENT}>
-                        <View className="h-11 justify-center px-4">
-                            <Text
-                                accessibilityRole="header"
-                                className="font-sans-semibold text-callout text-foreground text-center"
-                            >
-                                {t("accounts.nav.new")}
-                            </Text>
-                            <Pressable
-                                accessibilityRole="button"
-                                className="absolute top-0 right-4 bottom-0 justify-center active:opacity-60"
-                                disabled={busy}
-                                hitSlop={8}
-                                onPress={() => sheetRef.current?.dismiss()}
-                            >
-                                <Text className="font-sans-semibold text-callout text-tint">{t("common.cancel")}</Text>
-                            </Pressable>
-                        </View>
+        <BottomSheetModal
+            backgroundStyle={{ backgroundColor: sheetSurface }}
+            enableDynamicSizing
+            enablePanDownToClose={!busy}
+            keyboardBehavior="interactive"
+            keyboardBlurBehavior="restore"
+            onDismiss={reset}
+            ref={setRefs}
+        >
+            <BottomSheetView style={{ paddingBottom: sheetBottom }}>
+                <SheetGestureRoot style={FIT_CONTENT}>
+                    <View className="h-11 justify-center px-4">
+                        <Text
+                            accessibilityRole="header"
+                            className="font-sans-semibold text-callout text-foreground text-center"
+                        >
+                            {t("accounts.nav.new")}
+                        </Text>
+                        <Pressable
+                            accessibilityRole="button"
+                            className="absolute top-0 right-4 bottom-0 justify-center active:opacity-60"
+                            disabled={busy}
+                            hitSlop={8}
+                            onPress={() => sheetRef.current?.dismiss()}
+                        >
+                            <Text className="font-sans-semibold text-callout text-tint">{t("common.cancel")}</Text>
+                        </Pressable>
+                    </View>
 
-                        <View className="bg-surface mx-4 overflow-hidden rounded-xl">
-                            <Row label={t("accounts.field.name")}>
-                                <BottomSheetTextInput
-                                    accessibilityLabel={t("accounts.field.name")}
-                                    autoCapitalize="words"
-                                    autoCorrect={false}
-                                    maxLength={NAME_MAX}
-                                    onChangeText={setName}
-                                    returnKeyType="done"
-                                    style={[FIELD, { color: colors.foreground }]}
-                                    value={name}
+                    <View className="bg-surface mx-4 overflow-hidden rounded-xl">
+                        <Row label={t("accounts.field.name")}>
+                            <BottomSheetTextInput
+                                accessibilityLabel={t("accounts.field.name")}
+                                autoCapitalize="words"
+                                autoCorrect={false}
+                                maxLength={NAME_MAX}
+                                onChangeText={setName}
+                                returnKeyType="done"
+                                style={[FIELD, { color: colors.foreground }]}
+                                value={name}
+                            />
+                        </Row>
+                        <Hairline />
+                        <Row label={t("voice.account.kind")}>
+                            <View style={{ width: TYPE_WIDTH }}>
+                                <SegmentedControl
+                                    onChange={setKind}
+                                    options={[
+                                        { label: t("transaction.account.title"), value: ASSET },
+                                        { label: t("voice.account.liability"), value: LIABILITY },
+                                    ]}
+                                    value={kind}
                                 />
-                            </Row>
-                            <Hairline />
-                            <Row label={t("voice.account.kind")}>
-                                <View style={{ width: TYPE_WIDTH }}>
-                                    <SegmentedControl
-                                        onChange={setKind}
-                                        options={[
-                                            { label: t("transaction.account.title"), value: ASSET },
-                                            { label: t("voice.account.liability"), value: LIABILITY },
-                                        ]}
-                                        value={kind}
-                                    />
-                                </View>
-                            </Row>
-                            <Hairline />
-                            <Row label={t("accounts.field.currency")} onPress={() => currencyRef.current?.present()}>
-                                <Text className="text-body text-muted">{code}</Text>
-                            </Row>
-                            <Hairline />
-                            <Row label={t("voice.account.balance")}>
-                                <BottomSheetTextInput
-                                    accessibilityLabel={t("voice.account.balance")}
-                                    keyboardType="decimal-pad"
-                                    onChangeText={(next) => {
-                                        if (BALANCE_TEXT.test(next)) {
-                                            setBalanceText(next);
-                                        }
-                                    }}
-                                    placeholder="0"
-                                    placeholderTextColor={colors.muted}
-                                    style={[FIELD, { color: colors.foreground }]}
-                                    value={balanceText}
-                                />
-                            </Row>
-                        </View>
+                            </View>
+                        </Row>
+                        <Hairline />
+                        <Row label={t("accounts.field.currency")} onPress={() => currencyRef.current?.present()}>
+                            <Text className="text-body text-muted">{code}</Text>
+                        </Row>
+                        <Hairline />
+                        <Row label={t("voice.account.balance")}>
+                            <BottomSheetTextInput
+                                accessibilityLabel={t("voice.account.balance")}
+                                keyboardType="decimal-pad"
+                                onChangeText={(next) => {
+                                    if (BALANCE_TEXT.test(next)) {
+                                        setBalanceText(next);
+                                    }
+                                }}
+                                placeholder="0"
+                                placeholderTextColor={colors.muted}
+                                style={[FIELD, { color: colors.foreground }]}
+                                value={balanceText}
+                            />
+                        </Row>
+                    </View>
 
-                        <View className="px-4 pt-5">
-                            <Button
-                                className="rounded-full"
-                                disabled={busy || name.trim() === ""}
-                                fullWidth
-                                onPress={submit}
-                                size="md"
-                                variant="primary"
-                            >
-                                {saveEntry ? t("voice.account.createAndSave") : t("voice.account.create")}
-                            </Button>
-                        </View>
-                    </SheetGestureRoot>
-                </BottomSheetView>
-            </BottomSheetModal>
-
-            <CurrencyPickerSheet
-                onSelect={(next) => {
-                    currencyRef.current?.dismiss();
-                    setCode(next);
-                }}
-                ref={currencyRef}
-                selected={code}
-            />
-        </>
+                    <View className="px-4 pt-5">
+                        <Button
+                            className="rounded-full"
+                            disabled={busy || name.trim() === ""}
+                            fullWidth
+                            onPress={submit}
+                            size="md"
+                            variant="primary"
+                        >
+                            {saveEntry ? t("voice.account.createAndSave") : t("voice.account.create")}
+                        </Button>
+                    </View>
+                    {/* Nested like split-sheet: an iOS sibling presenter takes this sheet down. */}
+                    <CurrencyPickerSheet
+                        onSelect={(next) => {
+                            currencyRef.current?.dismiss();
+                            setCode(next);
+                        }}
+                        ref={currencyRef}
+                        selected={code}
+                    />
+                </SheetGestureRoot>
+            </BottomSheetView>
+        </BottomSheetModal>
     );
 }
 
