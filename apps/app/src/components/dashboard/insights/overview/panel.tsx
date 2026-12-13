@@ -191,7 +191,7 @@ function usePanelData(finding: Finding, usual: Usual | null, budgets: ReadonlyMa
     const categoryId = categoryOf(finding);
     const color =
         (categoryId === null ? undefined : ledger.categories.get(categoryId)?.color) ??
-        (finding.kind === "kept" ? "var(--color-app-income)" : "var(--color-app-tint)");
+        (finding.kind === "kept" ? "var(--color-app-kept)" : "var(--color-app-trace)");
     const { income, rows } = entryRows(ledger, finding, scope, span);
     const nameOf = (row: LedgerRow) => {
         const note = row.note.trim();
@@ -254,7 +254,7 @@ function MonthBars({ chart, color, label }: { chart: ChartData; color: string; l
                                 background:
                                     index === chart.bars.length - 1
                                         ? color
-                                        : `color-mix(in oklab, ${color} 45%, var(--color-card))`,
+                                        : `color-mix(in oklab, ${color} 45%, var(--color-app-group))`,
                                 height: `${bar.value <= 0 ? 0 : Math.max((bar.value / max) * PERCENT, 2)}%`,
                             })}
                         />
@@ -320,7 +320,7 @@ function Entries({ data }: { data: PanelData }) {
             <div className="mt-1">
                 {data.entries.map((entry) => (
                     <div
-                        className="border-border flex items-center gap-3 border-t py-2 first:border-t-0"
+                        className="border-app-rule flex items-center gap-3 border-t py-2 first:border-t-0"
                         key={entry.id}
                     >
                         <span className="min-w-0 flex-1">
@@ -490,7 +490,7 @@ function PanelBar({
 }) {
     const copy = useIntlayer("dashboard-insights-overview").panel;
     return (
-        <div className="border-border flex h-12 shrink-0 items-center gap-1 border-b px-4">
+        <div className="border-app-rule flex h-12 shrink-0 items-center gap-1 border-b px-4">
             <span className="text-muted-foreground text-app-caption min-w-0 truncate font-mono tabular-nums">
                 {copy.position({ at: String(at), total: String(total) })}
             </span>

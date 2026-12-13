@@ -1,6 +1,6 @@
 import ArrowLeft01Icon from "@hugeicons/core-free-icons/ArrowLeft01Icon";
 import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
-import { Link, useLocation } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { Button } from "panelui-web/button";
 import { Tabs } from "panelui-web/tabs";
 import { createContext, use, useState } from "react";
@@ -16,6 +16,7 @@ import type { Period, PeriodKind } from "@/lib/dashboard-series-period";
 import { viewTransition } from "@/lib/motion";
 
 import { useInsightsFormat } from "./format";
+import { useInsightsLayout } from "./use-wide";
 
 const TABS = [
     { id: "overview", to: "/insights" },
@@ -28,50 +29,60 @@ const TABS = [
 
 const KINDS = ["week", "month", "year"] as const satisfies readonly PeriodKind[];
 
-const SLOT = "flex min-w-0 items-center gap-2";
+const SLOT = "flex flex-wrap min-w-0 items-center gap-2";
 
 function BarFrame({ children, slotRef }: { children?: ReactNode; slotRef?: Ref<HTMLDivElement> }) {
     const { nav } = useIntlayer("dashboard");
-    const { sections, tabs } = useIntlayer("dashboard-insights-bar");
-    const pathname = useLocation({ select: (location) => location.pathname });
-    const active = TABS.findLast(({ to }) => pathname === to || pathname.startsWith(`${to}/`))?.id ?? "overview";
     return (
-        <header className="border-border -mx-4 border-b px-4 sm:-mx-6 sm:px-6">
+        <header className="-mx-4 px-4 sm:-mx-6 sm:px-6 max-lg:[&_h1]:hidden">
             <PageBar title={nav.insights}>
                 {slotRef ? <div className={SLOT} inert ref={slotRef} /> : null}
                 {children ? <div className={SLOT}>{children}</div> : null}
             </PageBar>
-            <Tabs className="min-w-0" value={active} variant="underline">
-                <Tabs.List
-                    aria-label={sections.value}
-                    className="h-11 [scrollbar-width:none] overflow-x-auto"
-                    render={<nav />}
-                >
-                    {TABS.map(({ id, to }) => (
-                        <Tabs.Trigger
-                            key={id}
-                            nativeButton={false}
-                            render={
-                                <Link
-                                    search={(prev) => ({ accounts: prev.accounts, period: prev.period })}
-                                    to={to}
-                                    viewTransition={viewTransition("dissolve")}
-                                />
-                            }
-                            value={id}
-                        >
-                            {tabs[id]}
-                        </Tabs.Trigger>
-                    ))}
-                </Tabs.List>
-            </Tabs>
+            <InsightsTabs />
         </header>
+    );
+}
+
+const PHONE_TABS = TABS.filter(({ id }) => id === "overview" || id === "reports");
+
+export function InsightsTabs() {
+    const { sections, tabs } = useIntlayer("dashboard-insights-bar");
+    const { phone, tab } = useInsightsLayout();
+    const visible = phone ? PHONE_TABS : TABS;
+    const active = visible.find(({ to }) => to === `/insights/${tab}`)?.id ?? "overview";
+    return (
+        <Tabs className="[&_[data-slot=tabs-indicator]]:bg-app-tint min-w-0" value={active} variant="underline">
+            <Tabs.List
+                aria-label={sections.value}
+                className="h-11 [scrollbar-width:none] gap-[25px] overflow-x-auto [--border:var(--color-app-rule)]"
+                render={<nav />}
+            >
+                {visible.map(({ id, to }) => (
+                    <Tabs.Trigger
+                        className="text-app-label h-11 px-0 font-medium"
+                        key={id}
+                        nativeButton={false}
+                        render={
+                            <Link
+                                search={(prev) => ({ accounts: prev.accounts, period: prev.period })}
+                                to={to}
+                                viewTransition={viewTransition("dissolve")}
+                            />
+                        }
+                        value={id}
+                    >
+                        {tabs[id]}
+                    </Tabs.Trigger>
+                ))}
+            </Tabs.List>
+        </Tabs>
     );
 }
 
 const HeldSlot = createContext<HTMLElement | null | undefined>(undefined);
 
-/** The page header every Insights tab shares: title, the six tabs and whatever that tab steers with. */
+/** The page header every Insights tab shares: title, the tabs and whatever that tab steers with. */
 export function InsightsBar({ children }: { children?: ReactNode }) {
     const held = use(HeldSlot);
     if (held === undefined) {

@@ -33,7 +33,7 @@ export interface FlowMap {
 
 const IN_PREFIX = "in:";
 const OUT_PREFIX = "out:";
-const KEPT_COLOR = "var(--color-app-income)";
+const KEPT_COLOR = "var(--color-app-kept)";
 const SAVINGS_COLOR = "var(--color-app-spend)";
 
 const shareOf = (amount: number, whole: number) => (whole > 0 ? amount / whole : 0);
@@ -84,7 +84,7 @@ export function flowMap(ledger: Ledger, span: Period, scope: Scope): FlowMap {
             {
                 amount: link.value,
                 categoryId: link.target.slice(OUT_PREFIX.length),
-                color: node?.color ?? KEPT_COLOR,
+                color: node?.color ?? "var(--color-app-trace)",
                 id: link.target,
                 label: node?.label ?? "",
                 share: shareOf(link.value, whole),

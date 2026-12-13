@@ -78,7 +78,7 @@ export function MonthChart({ compact, label, layout, months, netColor, selected 
                             <g key={value}>
                                 <path
                                     d={`M${left} ${yOf(value)}H${left + plot}`}
-                                    stroke="var(--color-border)"
+                                    stroke="var(--color-app-rule)"
                                     strokeWidth={1}
                                 />
                             </g>
@@ -94,7 +94,7 @@ export function MonthChart({ compact, label, layout, months, netColor, selected 
                             return (
                                 <g key={month.key}>
                                     <rect
-                                        fill="var(--color-app-strong)"
+                                        fill="var(--color-app-trace)"
                                         fillOpacity={lit ? 1 : DIM}
                                         height={Math.max(Math.abs(zero - yOf(month.spent)), 1)}
                                         rx={3}

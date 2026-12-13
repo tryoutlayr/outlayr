@@ -337,6 +337,17 @@ const dashboardInsightsBreakdown = {
             }),
         },
         table: {
+            groups: t({
+                en: "Groups",
+                de: "Gruppen",
+                es: "Grupos",
+                fr: "Groupes",
+                pt: "Grupos",
+                it: "Gruppi",
+                nl: "Groepen",
+                ja: "グループ",
+                ko: "그룹",
+            }),
             shareOf: insert(
                 t({
                     en: "Share of {{span}}",

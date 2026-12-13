@@ -6,7 +6,7 @@ import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { LedgerSettingsContext } from "@/lib/ledger-settings";
 import { viewTransition } from "@/lib/motion";
 
-import { KEPT_COLOR, flowOf } from "./flow";
+import { KEPT_COLOR, OTHER_COLOR, flowOf } from "./flow";
 import type { Band, FlowRow } from "./flow";
 import { useInsightsFormat } from "./format";
 import type { InsightsModel } from "./model";
@@ -14,10 +14,11 @@ import { FIGURE } from "./parts";
 import { Aside, Key, MONO, Nothing, PhoneCard } from "./phone/card";
 import { Sankey } from "./phone/sankey";
 
-const CELL = "border-border border-b p-0 group-last/row:border-b-0";
+const CELL = "border-app-rule border-b py-2 group-last/row:border-b-0";
+const ROW = "group/row @max-[360px]:grid @max-[360px]:grid-cols-2";
 const AMOUNT = `${CELL} ${MONO} pl-2.5 text-right whitespace-nowrap`;
-// Zero max-width lets the name truncate while the money columns grow to fit a longer language.
-const NAME = `${CELL} max-w-0 text-left font-normal`;
+// Zero max-width lets the name wrap while the money columns grow to fit a longer language.
+const NAME = `${CELL} max-w-0 text-left font-normal align-middle @max-[360px]:col-span-2 @max-[360px]:max-w-none @max-[360px]:border-0 @max-[360px]:pb-0`;
 
 type Copy = ReturnType<typeof useIntlayer<"dashboard-insights">>;
 type Format = ReturnType<typeof useInsightsFormat>;
@@ -36,7 +37,7 @@ function Legend({ bands, fmt }: { bands: readonly Band[]; fmt: Format }) {
             {bands.map((band) => (
                 <li className="flex min-w-0 items-center gap-2" key={band.id}>
                     <Key color={band.color} />
-                    <span className="truncate">
+                    <span className="[overflow-wrap:anywhere]">
                         {`${bandName(band, copy)} `}
                         <span className={FIGURE}>{fmt.whole(band.amount)}</span>
                     </span>
@@ -66,13 +67,13 @@ function CategoryRow({ fmt, model, row }: { fmt: Format; model: InsightsModel; r
     const { ledger } = useDashboard();
     const category = ledger.categories.get(row.id);
     return (
-        <tr className="group/row hover:bg-app-hover relative h-9.5">
+        <tr className={`${ROW} hover:bg-app-hover relative`}>
             <th className={NAME} scope="row">
                 <span className="flex min-w-0 items-center gap-2.25">
-                    <Key color={category?.color ?? KEPT_COLOR} />
+                    <Key color={category?.color ?? OTHER_COLOR} />
                     <Link
                         viewTransition={viewTransition("push-left")}
-                        className="truncate before:absolute before:inset-0"
+                        className="leading-4 [overflow-wrap:anywhere] before:absolute before:inset-0"
                         search={(previous) => ({ ...previous, category: row.id })}
                         to="/"
                     >
@@ -90,11 +91,11 @@ function KeptRow({ fmt, model, row }: { fmt: Format; model: InsightsModel; row: 
     const { measures } = useIntlayer("dashboard-insights");
     const share = model.flow.income > 0 ? Math.round((row.amount / model.flow.income) * 100) : 0;
     return (
-        <tr className="group/row h-9.5">
+        <tr className={ROW}>
             <th className={NAME} scope="row">
                 <span className="flex min-w-0 items-center gap-2.25">
                     <Key color={KEPT_COLOR} />
-                    <span className="truncate">{measures.kept}</span>
+                    <span className="leading-4 [overflow-wrap:anywhere]">{measures.kept}</span>
                 </span>
             </th>
             <td className={AMOUNT}>{fmt.amount(row.amount)}</td>
@@ -106,17 +107,23 @@ function KeptRow({ fmt, model, row }: { fmt: Format; model: InsightsModel; row: 
 function FlowTable({ fmt, model, rows }: { fmt: Format; model: InsightsModel; rows: readonly FlowRow[] }) {
     const { table } = useIntlayer("dashboard-insights");
     return (
-        <div className="px-3.75">
-            <table className="text-app-body w-full border-separate border-spacing-0">
+        <div className="@container px-3.75">
+            <table className="text-app-body w-full border-separate border-spacing-0 @max-[360px]:block @max-[360px]:[&>tbody]:block @max-[360px]:[&>thead]:block">
                 <thead>
-                    <tr className="text-muted-foreground text-app-label h-7">
-                        <th className="border-border w-full border-b p-0 text-left font-normal" scope="col">
+                    <tr className="text-muted-foreground text-app-label min-h-7 @max-[360px]:grid @max-[360px]:grid-cols-2">
+                        <th
+                            className="border-app-rule w-full border-b p-0 text-left font-normal @max-[360px]:sr-only"
+                            scope="col"
+                        >
                             {table.category}
                         </th>
-                        <th className="border-border min-w-22.5 border-b p-0 pl-2.5 text-right font-normal" scope="col">
+                        <th
+                            className="border-app-rule min-w-22.5 border-b p-0 pl-2.5 text-right font-normal"
+                            scope="col"
+                        >
                             {table.spent}
                         </th>
-                        <th className="border-border min-w-24 border-b p-0 pl-2.5 text-right font-normal" scope="col">
+                        <th className="border-app-rule min-w-24 border-b p-0 pl-2.5 text-right font-normal" scope="col">
                             {model.budgeted ? table.left : null}
                         </th>
                     </tr>

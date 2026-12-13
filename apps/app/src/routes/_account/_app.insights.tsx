@@ -1,13 +1,13 @@
 import { Outlet, createFileRoute } from "@tanstack/react-router";
 
 import { PhoneInsights } from "@/components/dashboard/insights/insights-screen";
-import { usePhone } from "@/components/dashboard/insights/use-wide";
+import { useInsightsLayout } from "@/components/dashboard/insights/use-wide";
 
 export const Route = createFileRoute("/_account/_app/insights")({ component: Insights });
 
 function Insights() {
-    const phone = usePhone();
-    if (phone) {
+    const { aggregate } = useInsightsLayout();
+    if (aggregate) {
         return <PhoneInsights />;
     }
     return (

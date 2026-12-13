@@ -1,7 +1,11 @@
 import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
+import ArrowDown02Icon from "@hugeicons/core-free-icons/ArrowDown02Icon";
 import ArrowLeft01Icon from "@hugeicons/core-free-icons/ArrowLeft01Icon";
 import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
+import CalendarCheck01Icon from "@hugeicons/core-free-icons/CalendarCheck01Icon";
+import GaugeIcon from "@hugeicons/core-free-icons/GaugeIcon";
 import Share01Icon from "@hugeicons/core-free-icons/Share01Icon";
+import Wallet01Icon from "@hugeicons/core-free-icons/Wallet01Icon";
 import { useLoaderData } from "@tanstack/react-router";
 import { Button } from "panelui-web/button";
 import { useState } from "react";
@@ -17,11 +21,10 @@ import type { Period } from "@/lib/dashboard-series-period";
 import { paywallPrices } from "@/lib/paywall-prices";
 
 import { InsightsBar } from "../bar";
-import { Strip } from "../breakdown/parts";
-import type { StripFigure } from "../breakdown/parts";
 import { useInsightsFormat } from "../format";
-import { Card, Pill, toneOf } from "../parts";
-import { BudgetsButton, CAUGHT_ICONS, Caught, DaysLogged, Movers, WhereItWent } from "./cards";
+import { Card, MeasureStrip, Pill, toneOf } from "../parts";
+import type { Measure } from "../parts";
+import { BudgetsButton, CAUGHT_ICONS, Caught, DailySpending, DaysLogged, Movers, WhereItWent } from "./cards";
 import type { CaughtLine, RecapFormat } from "./cards";
 import { proCostIfWorth, recapOf } from "./model";
 import { RecapOfferFooter } from "./offer-footer";
@@ -137,34 +140,41 @@ export function RecapScreen({ offer = false }: { offer?: boolean }) {
     );
     const topCategory = savings.drop;
 
-    const figures: StripFigure[] = [
+    const figures: Measure[] = [
         {
-            foot: versus,
+            change: empty || recap.spentChange === null ? undefined : <WholePill delta={recap.spentChange} />,
+            compare: versus,
+            gauge: recap.priorSpent > 0 ? recap.spent / recap.priorSpent : null,
+            icon: Wallet01Icon,
             label: copy.kpi.spent,
-            pill: empty || recap.spentChange === null ? undefined : <WholePill delta={recap.spentChange} />,
-            tone: empty ? "muted" : undefined,
+            tone: empty ? "muted" : "spend",
             value: fmt.whole(recap.spent),
         },
         {
-            foot: daysFoot(copy, empty, missing),
+            compare: daysFoot(copy, empty, missing),
+            gauge: recap.days.length === 0 ? null : logged / recap.days.length,
+            icon: CalendarCheck01Icon,
             label: copy.kpi.days,
             tone: empty ? "muted" : undefined,
             value: copy.kpi.daysOf({ logged: String(logged), total: String(recap.days.length) }),
         },
         {
-            foot:
+            compare:
                 savings.budgetsTotal === 0
                     ? copy.kpi.noBudgets
                     : copy.kpi.budgetsKept({
                           kept: String(savings.budgetsKept),
                           total: String(savings.budgetsTotal),
                       }),
+            gauge: savings.budgetsTotal === 0 ? null : savings.budgetsKept / savings.budgetsTotal,
+            icon: GaugeIcon,
             label: copy.kpi.under,
-            tone: savings.underBudgets > 0 ? undefined : "muted",
+            tone: savings.underBudgets > 0 ? "income" : "muted",
             value: fmt.whole(savings.underBudgets),
         },
         {
-            foot: topCategory ? copy.kpi.average({ amount: fmt.whole(topCategory.average) }) : copy.kpi.noAverage,
+            compare: topCategory ? copy.kpi.average({ amount: fmt.whole(topCategory.average) }) : copy.kpi.noAverage,
+            icon: ArrowDown02Icon,
             label: topCategory ? copy.kpi.below({ name: topCategory.name }) : copy.kpi.belowPlain,
             tone: topCategory ? undefined : "muted",
             value: fmt.whole(topCategory?.amount ?? 0),
@@ -232,7 +242,7 @@ export function RecapScreen({ offer = false }: { offer?: boolean }) {
                 <MonthControls empty={empty} month={month} onShare={() => setSharing(true)} />
             </InsightsBar>
             <div className="mt-4 flex flex-col gap-4 pb-6">
-                <Strip figures={figures} />
+                <MeasureStrip measures={figures} />
                 {empty ? (
                     <Card panelClassName="p-0">
                         <Empty
@@ -248,16 +258,17 @@ export function RecapScreen({ offer = false }: { offer?: boolean }) {
                         />
                     </Card>
                 ) : (
-                    <>
-                        <div className="grid grid-cols-1 gap-4 xl:grid-cols-3 xl:grid-rows-[366px]">
+                    <div className="grid min-w-0 grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)]">
+                        <div className="flex min-w-0 flex-col gap-4">
+                            <DailySpending recap={recap} />
                             <WhereItWent format={format} recap={recap} versus={versus} />
-                            <Movers format={format} recap={recap} versus={versus} />
                         </div>
-                        <div className="grid grid-cols-1 gap-4 xl:grid-cols-3 xl:grid-rows-[352px]">
-                            <DaysLogged format={format} recap={recap} />
+                        <div className="flex min-w-0 flex-col gap-4">
                             <Caught lines={lines} />
+                            <Movers format={format} recap={recap} versus={versus} />
+                            <DaysLogged format={format} recap={recap} />
                         </div>
-                    </>
+                    </div>
                 )}
             </div>
             {offer ? <RecapOfferFooter month={month} /> : null}

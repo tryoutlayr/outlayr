@@ -165,14 +165,14 @@ export function ShareDialog({ onClose, open, ...rest }: ShareDialogProps) {
                         )}
                     </div>
                     <div className="flex flex-col">
-                        <div className="border-border flex min-h-14 items-center justify-between gap-3 border-y">
+                        <div className="border-app-rule flex min-h-14 items-center justify-between gap-3 border-y">
                             <label className="text-app-body flex flex-col" htmlFor="recap-amounts">
                                 <span>{dialog.amounts}</span>
                                 <span className="text-muted-foreground text-app-caption">{dialog.amountsHint}</span>
                             </label>
                             <Switch checked={amounts} id="recap-amounts" onCheckedChange={setAmounts} />
                         </div>
-                        <div className="border-border flex min-h-14 items-center justify-between gap-3 border-b">
+                        <div className="border-app-rule flex min-h-14 items-center justify-between gap-3 border-b">
                             <span className="text-app-body">{dialog.size}</span>
                             <Tabs onValueChange={(next: CardSize) => setSize(next)} value={size} variant="segmented">
                                 <Tabs.List aria-label={dialog.size.value}>

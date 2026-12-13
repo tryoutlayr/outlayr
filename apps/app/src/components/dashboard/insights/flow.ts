@@ -1,7 +1,7 @@
 import type { SankeyLink, SankeyNode } from "panelui-web/sankey-chart";
 
 export const HUB_COLOR = "var(--color-foreground)";
-export const KEPT_COLOR = "color-mix(in oklab, var(--color-foreground) 32%, var(--color-card))";
+export const KEPT_COLOR = "var(--color-app-kept)";
 export const OTHER_COLOR = "var(--color-muted-foreground)";
 export const SAVINGS_COLOR = "var(--color-app-spend)";
 

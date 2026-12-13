@@ -109,7 +109,7 @@ function DayBars({ color, days, biggest }: { color: string; days: readonly DaySp
                     key={day.day}
                     style={stepStyle(index, {
                         background:
-                            day.day === biggest ? color : `color-mix(in oklab, ${color} 35%, var(--color-card))`,
+                            day.day === biggest ? color : `color-mix(in oklab, ${color} 35%, var(--color-app-group))`,
                         height: `${Math.max((day.spent / max) * PERCENT, 6)}%`,
                     })}
                 />
@@ -237,7 +237,7 @@ function FindingVisual({ finding }: { finding: Finding }) {
 }
 
 const ROW =
-    "relative grid w-full grid-cols-[1.5rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-4 py-2.5 text-left outline-none before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-app-tint before:opacity-0 hover:bg-muted/40 focus-visible:bg-muted/40 data-[selected=true]:bg-muted/50 data-[selected=true]:before:opacity-100 sm:grid-cols-[1.5rem_minmax(0,1fr)_7rem_auto]";
+    "relative grid w-full grid-cols-[1.5rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-4 py-2.5 text-left outline-none before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-app-tint before:opacity-0 hover:bg-app-hover focus-visible:bg-app-hover data-[selected=true]:bg-app-hover data-[selected=true]:before:opacity-100 sm:grid-cols-[1.5rem_minmax(0,1fr)_7rem_auto]";
 
 interface RowProps {
     chip: { text: string; tone: "bad" | "flat" | "good" };
@@ -254,8 +254,8 @@ function FindingRow({ chip, detail, onPick, rank, selected = false, title, visua
         <button className={ROW} data-selected={selected} onClick={onPick} type="button">
             <span className={`${FIGURE} text-app-label text-muted-foreground`}>{rank}</span>
             <span className="min-w-0">
-                <span className="text-app-label block truncate font-medium">{title}</span>
-                <span className="text-muted-foreground text-app-caption block truncate">{detail}</span>
+                <span className="text-app-label block font-medium [overflow-wrap:anywhere]">{title}</span>
+                <span className="text-muted-foreground text-app-caption block [overflow-wrap:anywhere]">{detail}</span>
             </span>
             <span className="hidden justify-self-end sm:block">{visual}</span>
             <span className="flex items-center justify-end gap-1.5">
@@ -276,8 +276,8 @@ function QuietRow({ band }: { band: PaceBand }) {
                 <Glyph icon={CheckmarkCircle02Icon} size={16} />
             </span>
             <span className="min-w-0">
-                <span className="text-app-label block truncate font-medium">{copy.title}</span>
-                <span className="text-muted-foreground text-app-caption block truncate">
+                <span className="text-app-label block font-medium [overflow-wrap:anywhere]">{copy.title}</span>
+                <span className="text-muted-foreground text-app-caption block [overflow-wrap:anywhere]">
                     {copy.detail({ spent: fmt.amount(band.spent), usual: fmt.amount(band.usual) })}
                 </span>
             </span>
@@ -292,7 +292,7 @@ function QuietRow({ band }: { band: PaceBand }) {
 }
 
 const STEADY_ROW =
-    "border-border grid grid-cols-[minmax(0,1fr)_auto_auto_auto] items-center gap-x-4 border-t px-4 py-2 md:grid-cols-[minmax(0,1fr)_auto_auto_auto_minmax(6rem,14rem)]";
+    "border-app-rule grid grid-cols-[minmax(0,1fr)_auto_auto_auto] items-center gap-x-4 border-t px-4 py-2 md:grid-cols-[minmax(0,1fr)_auto_auto_auto_minmax(6rem,14rem)]";
 
 function SteadyRows({ finding }: { finding: SteadyFinding }) {
     const { ledger } = useDashboard();
@@ -300,7 +300,7 @@ function SteadyRows({ finding }: { finding: SteadyFinding }) {
     const fmt = useInsightsFormat(ledger);
     const { held } = copy;
     return (
-        <div className="border-border border-t">
+        <div className="border-app-rule border-t">
             <div className="flex items-center gap-3 px-4 py-2.5">
                 <span className="text-app-label font-semibold">{held.title}</span>
                 <span className="text-muted-foreground text-app-caption ml-auto">
@@ -317,7 +317,7 @@ function SteadyRows({ finding }: { finding: SteadyFinding }) {
                                 className="size-2 shrink-0 rounded-full"
                                 style={{ background: category?.color ?? NEUTRAL_COLOR }}
                             />
-                            <span className="text-app-label truncate">{category?.name ?? ""}</span>
+                            <span className="text-app-label [overflow-wrap:anywhere]">{category?.name ?? ""}</span>
                         </span>
                         <span className={`${FIGURE} text-app-label justify-self-end whitespace-nowrap`}>
                             {fmt.amount(row.spent)}
@@ -409,7 +409,7 @@ export function FindingsList({
                 ) : null}
                 <span className="text-muted-foreground text-app-caption ml-auto max-sm:hidden">{copy.ranked}</span>
             </div>
-            <div className="border-border bg-card rounded-app-xl min-w-0 overflow-hidden border">
+            <div className="app-panel min-w-0 overflow-hidden">
                 <ol className="m-0 list-none p-0">
                     {quiet === null ? null : (
                         <li>
@@ -420,7 +420,7 @@ export function FindingsList({
                         const style = stepStyle(index);
                         return (
                             <li
-                                className="app-row-in border-border border-t first:border-t-0"
+                                className="app-row-in border-app-rule border-t first:border-t-0"
                                 key={finding.id}
                                 style={style}
                             >
@@ -440,7 +440,7 @@ export function FindingsList({
                         <li className="text-muted-foreground text-app-label px-4 py-6">{copy.empty}</li>
                     ) : null}
                     {historyLine === null ? null : (
-                        <li className="border-border text-muted-foreground text-app-caption border-t px-4 py-3">
+                        <li className="border-app-rule text-muted-foreground text-app-caption border-t px-4 py-3">
                             {historyLine}
                         </li>
                     )}

@@ -1,4 +1,3 @@
-import { useLocation } from "@tanstack/react-router";
 import { useIntlayer } from "react-intlayer";
 
 import { Sampled, useSample } from "@/components/dashboard/shell/sampled";
@@ -10,7 +9,7 @@ import { PhoneInsights } from "./insights-screen";
 import { OverviewScreen } from "./overview/screen";
 import { RecapScreen } from "./recap/screen";
 import { ReportsScreen } from "./reports/screen";
-import { usePhone } from "./use-wide";
+import { useInsightsLayout } from "./use-wide";
 import { YearScreen } from "./year/screen";
 
 const SCREENS = {
@@ -26,10 +25,9 @@ const isScreen = (tab: string): tab is keyof typeof SCREENS => Object.hasOwn(SCR
 export function InsightsPending() {
     const { loadingLabel } = useIntlayer("dashboard");
     const sample = useSample();
-    const phone = usePhone();
-    const tab = useLocation({ select: (location) => location.pathname.split("/")[2] ?? "" });
+    const { aggregate, tab } = useInsightsLayout();
     const Screen = isScreen(tab) ? SCREENS[tab] : OverviewScreen;
-    if (phone) {
+    if (aggregate) {
         return (
             <Sampled label={loadingLabel.value} sample={sample}>
                 <PhoneInsights />
