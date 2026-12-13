@@ -19,7 +19,6 @@ import type { SetupState } from "./model";
 const WEEK = 7;
 const PERCENT = 100;
 const CARD_ENTRIES = 3;
-const EDGE = 0.25;
 // 2023-12-31 was a Sunday, the day firstWeekday 1 means.
 // The parts size and tint their dots by level with no per-level hook, so these key off the level's own class.
 const DOTS = [
@@ -46,9 +45,9 @@ function useMonthName(width: "narrow" | "short") {
 
 function Stat({ amount, day, label }: { amount: string; day?: string; label: string }) {
     return (
-        <div className="not-first:mt-4">
-            <div className="text-muted-foreground text-app-label w-0 min-w-full truncate">{label}</div>
-            <div className="dash-figure text-app-title font-medium whitespace-nowrap">{amount}</div>
+        <div className="wrap-anywhere not-first:mt-4">
+            <div className="text-muted-foreground text-app-label">{label}</div>
+            <div className="dash-figure text-app-title font-medium">{amount}</div>
             {day ? <div className="dash-figure text-muted-foreground text-app-caption">{day}</div> : null}
         </div>
     );
@@ -57,7 +56,6 @@ function Stat({ amount, day, label }: { amount: string; day?: string; label: str
 interface Pointed {
     index: number;
     left: number;
-    share: number;
     top: number;
 }
 
@@ -68,32 +66,29 @@ function DayCard({ amount, day, pointed }: { amount: number; day: string; pointe
     const categoryName = useCategoryName();
     const { money } = useDisplayFormat();
     const entries = dayEntries(ledger, day, { accounts: filters.accounts }, filters.categories);
-    let shift = "-50%";
-    if (pointed.share < EDGE) {
-        shift = "-12%";
-    } else if (pointed.share > 1 - EDGE) {
-        shift = "-88%";
-    }
     return (
         <div
             aria-hidden
-            className="bg-popover text-popover-foreground border-border rounded-app-lg pointer-events-none absolute z-30 mt-1.5 w-56 border p-3 shadow-(--shadow-app-popover)"
-            style={{ left: pointed.left, top: pointed.top, translate: `${shift} 0` }}
+            className="bg-popover text-popover-foreground border-border rounded-app-lg pointer-events-none absolute z-30 mt-1.5 w-56 max-w-full border p-3 wrap-anywhere shadow-(--shadow-app-popover)"
+            style={{ left: `clamp(0px, ${pointed.left}px - 7rem, 100% - 14rem)`, top: pointed.top }}
         >
             <div className="text-app-caption text-muted-foreground flex justify-between gap-2">
                 <span className="dash-figure">{date.weekday(day)}</span>
                 <span>{entries.length === 1 ? copy.oneEntry : copy.manyEntries({ count: entries.length })}</span>
             </div>
-            <div className="dash-figure text-app-heading mt-1 font-semibold">{money(amount, ledger.currency)}</div>
+            <div className="dash-figure text-app-title mt-1 font-semibold">{money(amount, ledger.currency)}</div>
             {entries.slice(0, CARD_ENTRIES).map((entry) => {
                 const category = ledger.categories.get(entry.topId);
                 return (
-                    <div className="text-app-label mt-1.5 flex items-center gap-2" key={entry.id}>
-                        <u
-                            className="size-1.5 shrink-0 rounded-full"
-                            style={{ backgroundColor: category?.color ?? "var(--color-app-strong)" }}
-                        />
-                        <span className="min-w-0 truncate">
+                    <div
+                        className="text-app-label mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5"
+                        key={entry.id}
+                    >
+                        <span>
+                            <u
+                                className="me-2 inline-block size-1.5 rounded-full align-middle"
+                                style={{ backgroundColor: category?.color ?? "var(--color-app-strong)" }}
+                            />
                             {entry.note || (category ? categoryName(category) : "")}
                         </span>
                         <span className="dash-figure ms-auto">{money(entry.amount, ledger.currency)}</span>
@@ -116,19 +111,16 @@ function Days({ days, quiet }: { days: ReturnType<typeof everyDay>; quiet: boole
     const quarter = everyDayKind(filters.range) === "quarter";
     const tone = categoryTone(filters.category ? ledger.categories.get(filters.category)?.color : undefined);
     const point = (button: HTMLElement | null | undefined) => {
-        const wide = box.current?.offsetWidth ?? 0;
         const index = button
             ? [...(button.parentElement?.querySelectorAll(":scope > button") ?? [])].indexOf(button)
             : -1;
-        if (!button || index < 0 || (days.cells[index]?.amount ?? 0) <= 0 || wide === 0) {
+        if (!button || index < 0 || (days.cells[index]?.amount ?? 0) <= 0) {
             setPointed(null);
             return;
         }
         const left = button.offsetLeft + button.offsetWidth / 2;
         setPointed((last) =>
-            last?.index === index
-                ? last
-                : { index, left, share: left / wide, top: button.offsetTop + button.offsetHeight }
+            last?.index === index ? last : { index, left, top: button.offsetTop + button.offsetHeight }
         );
     };
     const pointedCell = pointed ? days.cells[pointed.index] : undefined;
@@ -190,7 +182,7 @@ function PanelHead({ action, title }: { action?: ReactNode; title: ReactNode }) 
         <div className="flex min-h-7 flex-wrap items-center justify-between gap-x-3 gap-y-1 pe-10">
             <h2 className="text-app-title font-semibold">{title}</h2>
             {action ? (
-                <span className="dash-figure text-muted-foreground text-app-label min-w-0 truncate">{action}</span>
+                <span className="dash-figure text-muted-foreground text-app-label min-w-0 wrap-anywhere">{action}</span>
             ) : null}
         </div>
     );
@@ -326,7 +318,7 @@ export function EveryDayPanel({ quiet, setup }: { quiet: boolean; setup: SetupSt
                 <div className={`min-w-0 grow self-start ${quarter ? "max-w-72 basis-48" : "max-w-56 basis-36"}`}>
                     <Days days={days} quiet={false} />
                 </div>
-                <div className="min-w-24 flex-1">{stats}</div>
+                <div className="min-w-0 flex-[1_1_9rem]">{stats}</div>
             </div>
             <DayGrid.Legend
                 className={`${LEGEND} ${DOTS}`}

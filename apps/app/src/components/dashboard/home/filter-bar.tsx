@@ -36,6 +36,7 @@ type LiveAccount = Dashboard["ledger"]["books"]["accounts"][number];
 interface CheckRowProps {
     children: ReactNode;
     figure: string;
+    home: boolean;
     on: boolean;
     onToggle: () => void;
 }
@@ -44,23 +45,33 @@ const InSheet = createContext(false);
 const NO_CHECK = "[&>[data-slot=chip-check]]:hidden";
 const SHEET_LABEL = "text-muted-foreground text-app-caption px-2 pt-1.5 pb-0.5";
 
-const SHEET_ROW = "hover:bg-app-hover rounded-app-sm text-app-body flex h-11 w-full shrink-0 items-center gap-2 px-2";
-const FIGURE = "dash-figure text-muted-foreground text-app-label min-w-0 flex-1 pl-2 text-right whitespace-nowrap";
-function CheckRow({ children, figure, on, onToggle }: CheckRowProps) {
+const SHEET_ROW = "hover:bg-app-hover rounded-app-sm text-app-body flex w-full shrink-0 items-center gap-2 px-2";
+function CheckRow({ children, figure, home, on, onToggle }: CheckRowProps) {
     const inSheet = useContext(InSheet);
+    const content = home ? (
+        <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5 wrap-anywhere whitespace-normal">
+            <span className="flex items-center gap-2">{children}</span>
+            <span className="dash-figure text-muted-foreground text-app-label ms-auto text-end">{figure}</span>
+        </span>
+    ) : (
+        <>
+            {children}
+            <span className="dash-figure text-muted-foreground text-app-label min-w-0 flex-1 pl-2 text-right whitespace-nowrap">
+                {figure}
+            </span>
+        </>
+    );
     if (inSheet) {
         return (
-            <label className={SHEET_ROW}>
+            <label className={`${SHEET_ROW} ${home ? "min-h-11 py-1.5" : "h-11"}`}>
                 <Checkbox checked={on} onCheckedChange={onToggle} />
-                {children}
-                <span className={FIGURE}>{figure}</span>
+                {content}
             </label>
         );
     }
     return (
         <Menu.CheckboxItem checked={on} className="shrink-0" onCheckedChange={onToggle}>
-            {children}
-            <span className={FIGURE}>{figure}</span>
+            {content}
         </Menu.CheckboxItem>
     );
 }
@@ -211,10 +222,12 @@ export function FilterMenu({
 
 function AccountRows({
     accounts,
+    home,
     matches,
     quiet,
 }: {
     accounts: readonly LiveAccount[];
+    home: boolean;
     matches: (name: string) => boolean;
     quiet: boolean;
 }) {
@@ -230,12 +243,13 @@ function AccountRows({
                 .map((account) => (
                     <CheckRow
                         figure={money(balances.get(account.localId) ?? 0, ledger.currency)}
+                        home={home}
                         key={account.localId}
                         on={filters.accounts.includes(account.localId)}
                         onToggle={() => setFilters({ accounts: toggledAccounts(filters.accounts, account.localId) })}
                     >
                         <AccountTile account={accountLook(account)} size="sm" />
-                        <span className="min-w-0 truncate">{account.name}</span>
+                        <span className={home ? undefined : "min-w-0 truncate"}>{account.name}</span>
                     </CheckRow>
                 ))}
         </div>
@@ -268,7 +282,7 @@ export function AccountMenu({
             searchLabel={copy.searchAccounts.value}
             width="w-80"
         >
-            {(matches) => <AccountRows accounts={accounts} matches={matches} quiet={quiet} />}
+            {(matches) => <AccountRows accounts={accounts} home={home} matches={matches} quiet={quiet} />}
         </FilterMenu>
     );
 }
@@ -330,6 +344,7 @@ export function CategoryMenu({ compact = false, home = false }: { compact?: bool
         return (
             <CheckRow
                 figure={money(each.total, ledger.currency)}
+                home={home}
                 key={each.id}
                 on={on}
                 onToggle={() =>
@@ -341,7 +356,7 @@ export function CategoryMenu({ compact = false, home = false }: { compact?: bool
                 }
             >
                 <u aria-hidden className="size-2 shrink-0 rounded-full" style={{ backgroundColor: each.color }} />
-                <span className="truncate">{categoryName(each)}</span>
+                <span className={home ? undefined : "truncate"}>{categoryName(each)}</span>
             </CheckRow>
         );
     };

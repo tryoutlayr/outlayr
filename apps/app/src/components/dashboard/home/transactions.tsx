@@ -36,10 +36,11 @@ const TYPE_OF = { expenses: "expenses", incomeTab: "income" } as const;
 
 const ROW =
     "relative border-app-rule [--tile-ring:var(--color-app-group)] hover:bg-app-hover focus-within:bg-app-hover [&>td]:py-3.5 @[640px]:[&>td]:h-9 @[640px]:[&>td]:py-1";
-const SIDE = "hidden truncate @[640px]:table-cell";
+const SIDE = "hidden @[640px]:table-cell";
 const SUB = "dash-figure text-app-caption text-app-muted";
-const AMOUNT = "dash-figure text-app-label text-app-ink font-medium wrap-anywhere";
-const LINK = "block truncate outline-none after:absolute after:inset-0 focus-visible:underline";
+const AMOUNT =
+    "dash-figure text-app-label text-app-ink ms-auto w-max max-w-[60cqi] font-medium @max-[24rem]:text-app-caption";
+const LINK = "block outline-none after:absolute after:inset-0 focus-visible:underline";
 
 export function Transactions({ quiet, setup }: { quiet: boolean; setup: SetupState | null }) {
     const { filters, ledger, setFilters } = useDashboard();
@@ -211,14 +212,12 @@ export function Transactions({ quiet, setup }: { quiet: boolean; setup: SetupSta
                 role="tabpanel"
             >
                 <table
-                    className="relative w-full table-fixed text-start [&_td:not(:last-child)]:pe-2 [&_th]:text-start [&_th]:font-normal [&_th:last-child]:text-end"
+                    className="relative w-full text-start wrap-anywhere [&_td:not(:last-child)]:pe-2 [&_th]:text-start [&_th]:font-normal [&_th:last-child]:text-end"
                     aria-label={copy.title.value}
                 >
                     <thead className="@max-[640px]:sr-only">
                         <tr className="border-app-rule text-app-caption text-app-muted h-8 border-b">
-                            <th scope="col" className="truncate">
-                                {copy.columns.merchant}
-                            </th>
+                            <th scope="col">{copy.columns.merchant}</th>
                             <th scope="col" className={`${SIDE} w-[22%]`}>
                                 {copy.columns.category}
                             </th>
@@ -230,7 +229,7 @@ export function Transactions({ quiet, setup }: { quiet: boolean; setup: SetupSta
                             <th scope="col" className={`${SIDE} w-[13%]`}>
                                 {copy.columns.date}
                             </th>
-                            <th scope="col" className="w-[17%] truncate">
+                            <th scope="col" className="w-[17%]">
                                 {copy.columns.amount}
                             </th>
                         </tr>
@@ -259,11 +258,8 @@ export function Transactions({ quiet, setup }: { quiet: boolean; setup: SetupSta
                                                     >
                                                         {names}
                                                     </Link>
-                                                    <span
-                                                        className={`${SUB} mt-0.5 flex items-center gap-1.5 truncate @[640px]:hidden`}
-                                                    >
-                                                        <span className="truncate">{copy.transfer}</span>
-                                                        <span className="shrink-0">· {day}</span>
+                                                    <span className={`${SUB} mt-0.5 block @[640px]:hidden`}>
+                                                        {copy.transfer} <span className="inline-block">· {day}</span>
                                                     </span>
                                                 </div>
                                             </div>
@@ -272,7 +268,7 @@ export function Transactions({ quiet, setup }: { quiet: boolean; setup: SetupSta
                                             {copy.transfer}
                                         </td>
                                         <td className={`${SUB} ${SIDE}`}>{day}</td>
-                                        <td className="w-[40%] text-end @[640px]:w-[17%]">
+                                        <td className="w-px text-end @[640px]:w-[17%]">
                                             <div className={AMOUNT}>{money(figure.amount, ledger.currency)}</div>
                                             {line}
                                         </td>
@@ -304,18 +300,21 @@ export function Transactions({ quiet, setup }: { quiet: boolean; setup: SetupSta
                                                 >
                                                     {merchant}
                                                 </Link>
-                                                <span
-                                                    className={`${SUB} mt-0.5 flex items-center gap-1.5 truncate @[640px]:hidden`}
-                                                >
+                                                <span className={`${SUB} mt-0.5 block @[640px]:hidden`}>
                                                     {standsAlone ? null : (
                                                         <span
                                                             aria-hidden
-                                                            className="size-[7px] shrink-0 rounded-full"
+                                                            className="me-1.5 inline-block size-[7px] rounded-full align-middle"
                                                             style={{ backgroundColor: top?.color }}
                                                         />
                                                     )}
-                                                    <span className="truncate">{category}</span>
-                                                    <span className="shrink-0">· {day}</span>
+                                                    {category && category !== merchant ? (
+                                                        <>
+                                                            {category} <span className="inline-block">· {day}</span>
+                                                        </>
+                                                    ) : (
+                                                        day
+                                                    )}
                                                 </span>
                                             </div>
                                         </div>
@@ -331,7 +330,7 @@ export function Transactions({ quiet, setup }: { quiet: boolean; setup: SetupSta
                                                         className="size-[7px] shrink-0 rounded-full"
                                                         style={{ backgroundColor: top?.color }}
                                                     />
-                                                    <span className="truncate">{name}</span>
+                                                    <span>{name}</span>
                                                 </>
                                             )}
                                         </div>
@@ -342,7 +341,7 @@ export function Transactions({ quiet, setup }: { quiet: boolean; setup: SetupSta
                                         </td>
                                     ) : null}
                                     <td className={`${SUB} ${SIDE}`}>{day}</td>
-                                    <td className="w-[40%] text-end @[640px]:w-[17%]">
+                                    <td className="w-px text-end @[640px]:w-[17%]">
                                         <div className={AMOUNT}>
                                             {money(
                                                 row.income ? figure.amount : -figure.amount,

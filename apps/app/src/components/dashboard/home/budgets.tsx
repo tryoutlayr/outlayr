@@ -50,16 +50,16 @@ function BudgetRow({ category, standing }: { category: BudgetTarget; standing: C
             onClick={() => setFilters({ category: category.topId })}
             type="button"
         >
-            <span className="flex items-baseline gap-2">
-                <span className="text-app-label min-w-0 flex-1 truncate font-medium">{name}</span>
-                <span className="dash-figure text-app-muted text-app-caption whitespace-nowrap">
+            <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 wrap-anywhere">
+                <span className="text-app-label font-medium">{name}</span>
+                <span className="dash-figure text-app-muted text-app-caption ms-auto text-end">
                     <b className={`font-medium ${over ? "text-app-spend" : "text-app-ink"}`}>{whole(standing.spent)}</b>
                     {" / "}
                     {whole(standing.effectiveLimit)}
                 </span>
             </span>
             {over ? (
-                <span className="text-app-spend text-app-caption mt-0.5 block">
+                <span className="text-app-spend text-app-caption mt-0.5 block wrap-anywhere">
                     {copy.overAmount({ amount: money(-standing.remaining, ledger.currency) })}
                 </span>
             ) : null}
@@ -112,7 +112,7 @@ function NoBudgets({ setup }: { setup: SetupState | null }) {
             <PanelHeading action={<AddBudget categoryId={biggest?.id ?? null} />}>{copy.budgets}</PanelHeading>
             <div className="mt-3 min-w-0">
                 <p className="text-app-body text-app-ink font-medium">{copy.budgetsEmptyTitle}</p>
-                <p className="text-app-caption text-app-muted mt-1 max-w-96">{line}</p>
+                <p className="text-app-caption text-app-muted mt-1 max-w-96 wrap-anywhere">{line}</p>
             </div>
             <FadedBars />
         </section>
@@ -138,7 +138,7 @@ export function Budgets({ setup }: { setup: SetupState | null }) {
                     <BudgetRow category={category} key={category.id} standing={standing} />
                 ))}
             </div>
-            <div className="border-app-rule text-app-caption mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 border-t pt-3">
+            <div className="border-app-rule text-app-caption mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 border-t pt-3 wrap-anywhere">
                 <span className="text-app-muted">{left < 0 ? copy.budgetOverTotal : copy.budgetLeft}</span>
                 <span className={`dash-figure font-medium ${left < 0 ? "text-app-spend" : "text-app-ink"}`}>
                     {whole(Math.abs(left))}

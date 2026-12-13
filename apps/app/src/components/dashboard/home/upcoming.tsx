@@ -52,7 +52,7 @@ export function Upcoming() {
                             ? { amount: charge.amount, currency: charge.currency }
                             : { amount: charge.valued, currency: overview.upcoming.currency };
                     return (
-                        <div className="flex h-10 min-w-0 items-center gap-2.5" key={charge.id}>
+                        <div className="flex min-h-10 items-center gap-2.5 py-1" key={charge.id}>
                             <span className={LOGO}>
                                 {charge.look.icon || charge.look.emoji ? (
                                     <LookTile look={charge.look} plain size="md" />
@@ -64,17 +64,21 @@ export function Upcoming() {
                                     />
                                 )}
                             </span>
-                            <span className="text-app-label min-w-0 flex-1 truncate font-medium">{charge.note}</span>
-                            <span className="dash-figure text-app-caption text-app-muted shrink-0 whitespace-nowrap">
-                                {date.day(charge.nextCharge)}
-                            </span>
-                            <span
-                                className={`dash-figure text-app-label shrink-0 font-medium whitespace-nowrap ${
-                                    charge.kind === "income" ? "text-app-income" : "text-app-ink"
-                                }`}
-                            >
-                                {money(value.amount, value.currency)}
-                            </span>
+                            <div className="flex flex-1 flex-wrap items-baseline gap-x-2.5 gap-y-0.5 wrap-anywhere">
+                                <span className="text-app-label font-medium">{charge.note}</span>
+                                <span className="dash-figure ms-auto flex flex-wrap items-baseline justify-end gap-x-2.5 text-end">
+                                    <span className="text-app-caption text-app-muted">
+                                        {date.day(charge.nextCharge)}
+                                    </span>
+                                    <span
+                                        className={`text-app-label font-medium ${
+                                            charge.kind === "income" ? "text-app-income" : "text-app-ink"
+                                        }`}
+                                    >
+                                        {money(value.amount, value.currency)}
+                                    </span>
+                                </span>
+                            </div>
                         </div>
                     );
                 })}

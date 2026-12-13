@@ -156,11 +156,11 @@ function RowBody({
 }) {
     return (
         <>
-            <span className="flex min-w-0 items-baseline gap-2">
-                <span className="text-app-label min-w-0 flex-1 truncate font-medium">{name}</span>
-                <span className="dash-figure text-app-label shrink-0 whitespace-nowrap">{amount}</span>
-                <span className="dash-figure text-muted-foreground text-app-caption min-w-9 shrink-0 text-right @max-[40rem]:hidden">
-                    {percent}
+            <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 wrap-anywhere">
+                <span className="text-app-label font-medium">{name}</span>
+                <span className="dash-figure ms-auto flex flex-wrap items-baseline justify-end gap-x-2 text-end">
+                    <span className="text-app-label">{amount}</span>
+                    <span className="text-muted-foreground text-app-caption min-w-9">{percent}</span>
                 </span>
             </span>
             <span aria-hidden className="bg-app-fill rounded-app-xs block h-[9px] overflow-hidden @max-xl:h-2">
@@ -224,7 +224,7 @@ function CategoriesPanel({ setup }: { setup: SetupState | null }) {
                 to="/insights/breakdown"
                 viewTransition={viewTransition("push-left")}
             >
-                <h2 className={`${HEADING} truncate`}>{copy.pace.categories}</h2>
+                <h2 className={`${HEADING} wrap-anywhere`}>{copy.pace.categories}</h2>
                 <HugeiconsIcon className="text-app-tint shrink-0" icon={ArrowRight02Icon} size={16} strokeWidth={2} />
             </Link>
             {slices.length === 0 ? (

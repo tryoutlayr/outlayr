@@ -23,6 +23,7 @@ import { LedgerSettingsContext, useDisplayFormat } from "@/lib/ledger-settings";
 import { categorySpend } from "./model";
 
 const PERCENT = 100;
+const COMPACT_CHARACTERS = 15;
 export const TWO_BY_TWO =
     "@max-3xl:grid @max-3xl:grid-cols-2 @max-3xl:gap-y-5 @max-3xl:divide-x-0 @max-3xl:*:odd:border-e @max-3xl:*:odd:ps-0 @max-3xl:*:odd:pe-3 @max-3xl:*:even:ps-3 @max-3xl:*:even:pe-0";
 export const STACKED =
@@ -99,6 +100,7 @@ function Cell({ accent, amount, compare, delta, icon, label, note, prior, ruler,
     return (
         <div
             className="rounded-app-lg bg-app-group flex min-w-0 flex-col border px-3.5 py-3 shadow-(--shadow-app-panel) @[640px]:min-h-[140px] @[640px]:px-4.5 @[640px]:py-4"
+            data-long-amount={amount.length > COMPACT_CHARACTERS ? "" : undefined}
             style={{
                 backgroundImage: `linear-gradient(125deg, color-mix(in srgb, ${tone} 5%, transparent), transparent 86%)`,
                 borderColor: `color-mix(in srgb, ${tone} 12%, var(--color-app-group))`,
@@ -113,7 +115,7 @@ function Cell({ accent, amount, compare, delta, icon, label, note, prior, ruler,
                     {label}
                 </span>
                 {note ? (
-                    <span className="text-app-caption text-app-muted min-w-0 truncate @max-[640px]:sr-only">
+                    <span className="text-app-caption text-app-muted min-w-0 wrap-anywhere @max-[640px]:sr-only">
                         {note}
                     </span>
                 ) : null}
@@ -122,7 +124,7 @@ function Cell({ accent, amount, compare, delta, icon, label, note, prior, ruler,
                 <div
                     className="dash-figure text-app-ink font-medium tracking-[-0.065em] wrap-anywhere"
                     style={{
-                        fontSize: `clamp(var(--text-app-label), ${166 / amount.length}cqi, var(--amount-size))`,
+                        fontSize: `clamp(var(--text-app-caption), ${166 / amount.length}cqi, var(--amount-size))`,
                         lineHeight: 1.25,
                     }}
                 >
@@ -130,9 +132,9 @@ function Cell({ accent, amount, compare, delta, icon, label, note, prior, ruler,
                 </div>
             </div>
             {ruler ? <Ruler fill={tone} prior={prior} value={value} /> : null}
-            <div className="mt-auto flex min-w-0 items-center gap-1.5 @max-[640px]:sr-only">
+            <div className="mt-auto flex min-w-0 flex-wrap items-baseline gap-x-1.5 @max-[640px]:sr-only">
                 {ruler ? delta : null}
-                <span className="text-app-caption text-app-muted min-w-0 truncate">{compare}</span>
+                <span className="text-app-caption text-app-muted min-w-0 wrap-anywhere">{compare}</span>
             </div>
         </div>
     );
@@ -190,7 +192,9 @@ export function KpiGroup({ quiet }: { quiet: boolean }) {
         });
 
     return (
-        <div className={`grid grid-cols-2 gap-2.5 @[640px]:gap-3.5 ${incomeTracking ? "@4xl:grid-cols-4" : ""}`}>
+        <div
+            className={`grid grid-cols-2 gap-2.5 @max-[24rem]:has-[[data-long-amount]]:grid-cols-1 @[640px]:gap-3.5 ${incomeTracking ? "@4xl:grid-cols-4" : ""}`}
+        >
             <Cell
                 accent="worth"
                 amount={shown(netWorth)}
