@@ -4,6 +4,8 @@ import type { ComponentProps } from "react";
 
 import { cn } from "@/lib/utils";
 
+import "./close-press";
+
 type ContentProps = ComponentProps<typeof Dialog.Content>;
 
 /** Where focus goes once the dialog is gone, read by the popup when it unmounts. */

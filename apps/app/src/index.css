@@ -187,8 +187,8 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
     );
 }
 
-/* A dialog stays mounted through its exit, and a second click on Save in that moment must not submit twice. */
-:is([role="dialog"], [role="alertdialog"])[data-ending-style] {
+/* A closing overlay and its backdrop take no presses, so a click meant for the page lands now; close-press.ts stops a double press. */
+:is([role="dialog"], [role="alertdialog"], [role="presentation"])[data-ending-style] {
     pointer-events: none;
 }
 
