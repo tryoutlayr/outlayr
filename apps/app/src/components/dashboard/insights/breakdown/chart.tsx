@@ -20,6 +20,8 @@ export interface SpanSeries {
 }
 
 interface SpanChartProps {
+    /** The same baseline as the heat table, absent until the ledger covers the full comparison window. */
+    average?: number | null;
     /** The span the columns end on, used as the legend's heading. */
     legend: string;
     format: (value: number) => string;
@@ -63,7 +65,7 @@ function stacksOf(rows: readonly SpanSeries[], index: number): Stack[] {
 }
 
 /** Columns of the dimension's groups across the last spans, the selected column lit over the rest. */
-export function SpanChart({ format, label, layout, legend, rows, selected }: SpanChartProps) {
+export function SpanChart({ average = null, format, label, layout, legend, rows, selected }: SpanChartProps) {
     const [ref, { width }] = useBox(UNMEASURED);
     const columns = rows[0]?.values.length ?? 0;
     const left = layout.first;
@@ -98,6 +100,24 @@ export function SpanChart({ format, label, layout, legend, rows, selected }: Spa
                     {peakDown > 0 ? (
                         <path d={`M${left} ${zero}H${left + plot}`} stroke="var(--color-border)" strokeWidth={1} />
                     ) : null}
+                    {average === null ? null : (
+                        <g>
+                            <path
+                                d={`M${left} ${yOf(average)}H${left + plot}`}
+                                stroke="var(--color-app-ghost)"
+                                strokeDasharray="4 4"
+                                strokeWidth={1}
+                            />
+                            <text
+                                className="dash-figure fill-muted-foreground text-app-caption"
+                                style={{ textAnchor: "end" }}
+                                x={left - 6}
+                                y={yOf(average) - 4}
+                            >
+                                {format(average)}
+                            </text>
+                        </g>
+                    )}
                     {Array.from({ length: columns }, (_, index) => {
                         const x = left + index * slot + (slot - bar) / 2;
                         const total = rows.reduce((all, row) => all + (row.values[index] ?? 0), 0);
@@ -141,10 +161,10 @@ export function SpanChart({ format, label, layout, legend, rows, selected }: Spa
                 </svg>
             ) : null}
             <div
-                className="absolute inset-y-0 right-0 flex flex-col justify-center gap-0.5 overflow-hidden"
+                className="absolute inset-y-0 right-0 flex flex-col gap-0.5 overflow-y-auto px-1 py-1"
                 style={{ width: trailingWidthOf(layout) }}
             >
-                <span className="text-muted-foreground text-app-caption mb-1 truncate">{legend}</span>
+                <span className="text-muted-foreground text-app-caption mb-1 [overflow-wrap:anywhere]">{legend}</span>
                 {legendRows.map((row) => (
                     <span className="text-app-caption flex min-w-0 items-center gap-1.5 leading-4" key={row.id}>
                         <span
@@ -152,7 +172,7 @@ export function SpanChart({ format, label, layout, legend, rows, selected }: Spa
                             className="size-1.5 shrink-0 rounded-full"
                             style={{ background: row.color || "var(--color-app-strong)" }}
                         />
-                        <span className="min-w-0 truncate">{row.name}</span>
+                        <span className="min-w-0 [overflow-wrap:anywhere]">{row.name}</span>
                         <span className={`${FIGURE} ml-auto shrink-0`}>{format(row.values[selected] ?? 0)}</span>
                     </span>
                 ))}

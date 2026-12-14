@@ -4,13 +4,16 @@ import ArrowUpRight01Icon from "@hugeicons/core-free-icons/ArrowUpRight01Icon";
 import CheckmarkBadge01Icon from "@hugeicons/core-free-icons/CheckmarkBadge01Icon";
 import SecurityCheckIcon from "@hugeicons/core-free-icons/SecurityCheckIcon";
 import { Link } from "@tanstack/react-router";
+import { BarChart } from "panelui-web/bar-chart";
 import { Button } from "panelui-web/button";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { Glyph } from "@/components/dashboard/accounts/glyph";
+import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { viewTransition } from "@/lib/motion";
 
+import { useInsightsFormat } from "../format";
 import { Card, FIGURE, Pill, Swatch, toneOf } from "../parts";
 import type { CategoryRow, Recap } from "./model";
 
@@ -25,10 +28,48 @@ export interface RecapFormat {
 }
 
 const HEADING = "text-muted-foreground h-10 px-3 text-app-caption font-medium first:ps-4 last:pe-4";
-const BODY = "h-11.5 border-border border-t px-3 text-app-body first:ps-4 last:pe-4";
+const BODY = "h-11.5 border-app-rule border-t px-3 text-app-body first:ps-4 last:pe-4";
 const MONO = "dash-figure whitespace-nowrap text-right font-normal";
 const SHARE_COLUMN = "w-53.5";
 const MUTED_FIGURE = "text-muted-foreground text-app-label leading-4.25";
+
+export function DailySpending({ recap }: { recap: Recap }) {
+    const { ledger } = useDashboard();
+    const fmt = useInsightsFormat(ledger);
+    const { measures, months } = useIntlayer("dashboard-insights");
+    const daily = recap.days.map(({ day, spent }) => ({ day: fmt.date(day), spent }));
+    const average = fmt.amount(recap.spent / daily.length);
+    return (
+        <Card
+            title={measures.byDay}
+            action={
+                <span className="text-app-label">
+                    {months.averageLabel} <span className={FIGURE}>{average}</span>
+                </span>
+            }
+            panelClassName="px-4 pb-3"
+        >
+            <BarChart
+                animationDuration={0}
+                aspectRatio={3}
+                data={daily}
+                domainDuration={0}
+                label={measures.spent.value}
+                xDataKey="day"
+            >
+                <BarChart.Grid rows={3} />
+                <BarChart.Bar color="chart-1" dataKey="spent" />
+                <BarChart.XAxis ticks={5} />
+                <BarChart.YAxis format={fmt.axis} ticks={3} />
+                <BarChart.Tooltip
+                    className="app-tip"
+                    formatValue={fmt.amount}
+                    labels={{ spent: measures.spent.value }}
+                />
+            </BarChart>
+        </Card>
+    );
+}
 
 export function WhereItWent({ format, recap, versus }: { format: RecapFormat; recap: Recap; versus: string }) {
     const { where } = useIntlayer("dashboard-insights-recap");
@@ -39,7 +80,6 @@ export function WhereItWent({ format, recap, versus }: { format: RecapFormat; re
                     {where.categories({ count: recap.rows.length })}
                 </span>
             }
-            className="xl:col-span-2"
             panelClassName="p-0"
             title={where.title}
         >
@@ -58,7 +98,7 @@ export function WhereItWent({ format, recap, versus }: { format: RecapFormat; re
                         {recap.rows.map((row) => (
                             <tr key={row.id}>
                                 <td className={`${BODY} font-medium`}>
-                                    <span className="inline-flex items-center gap-2.25">
+                                    <span className="inline-flex items-center gap-2.25 [overflow-wrap:anywhere]">
                                         <Swatch color={row.color} />
                                         {format.categoryName(row)}
                                     </span>
@@ -106,10 +146,10 @@ export function Movers({ format, recap, versus }: { format: RecapFormat; recap: 
                     const tone = down ? "var(--color-app-income)" : "var(--color-app-spend)";
                     return (
                         <li
-                            className="border-border text-app-label grid h-11.75 grid-cols-[96px_1fr_58px] items-center gap-2 border-t px-5 first:border-t-0"
+                            className="border-app-rule text-app-label grid min-h-11.75 grid-cols-[minmax(0,1fr)_minmax(2rem,1fr)_auto] items-center gap-2 border-t px-5 py-2 first:border-t-0"
                             key={row.id}
                         >
-                            <span className="truncate font-medium">{format.categoryName(row)}</span>
+                            <span className="font-medium [overflow-wrap:anywhere]">{format.categoryName(row)}</span>
                             <span aria-hidden className="relative h-2">
                                 <span className="bg-app-strong absolute -inset-y-1.5 left-1/2 w-px" />
                                 {width === 0 ? null : (
@@ -147,7 +187,7 @@ export function DaysLogged({ format, recap }: { format: RecapFormat; recap: Reca
                     {days.logged({ logged: String(logged), total: String(recap.days.length) })}
                 </span>
             }
-            panelClassName="px-5 py-0"
+            panelClassName="px-4 pb-4"
             title={days.title}
         >
             <div className="grid grid-cols-7 gap-1">
@@ -165,7 +205,7 @@ export function DaysLogged({ format, recap }: { format: RecapFormat; recap: Reca
                 {recap.days.map(({ day, logged: done }) => (
                     <span
                         className={`${FIGURE} rounded-app-sm text-app-micro flex h-9.75 items-center justify-center leading-4 font-normal ${
-                            done ? "text-foreground" : "bg-muted text-muted-foreground"
+                            done ? "text-foreground" : "bg-app-fill text-muted-foreground"
                         }`}
                         key={day}
                         style={
@@ -194,22 +234,22 @@ interface CaughtLine {
 export function Caught({ lines }: { lines: readonly CaughtLine[] }) {
     const { caught } = useIntlayer("dashboard-insights-recap");
     return (
-        <Card className="xl:col-span-2" panelClassName="p-0" title={caught.title}>
+        <Card panelClassName="p-0" title={caught.title}>
             {lines.length === 0 ? (
                 <p className="text-muted-foreground text-app-label p-6">{caught.none}</p>
             ) : (
                 <ul>
                     {lines.map((line) => (
                         <li
-                            className="border-border flex h-18.75 items-center gap-3 border-t px-5 first:border-t-0"
+                            className="border-app-rule flex min-h-18.75 items-center gap-3 border-t px-4 py-3 first:border-t-0"
                             key={line.key}
                         >
-                            <span className="bg-muted text-muted-foreground rounded-app-sm flex size-6.5 shrink-0 items-center justify-center">
+                            <span className="bg-app-fill text-muted-foreground rounded-app-sm flex size-6.5 shrink-0 items-center justify-center">
                                 <Glyph icon={line.icon} size={14} />
                             </span>
                             <span className="text-app-body min-w-0 flex-1 font-medium">
                                 {line.title}
-                                <small className="text-muted-foreground text-app-caption block truncate font-normal">
+                                <small className="text-muted-foreground text-app-caption block font-normal [overflow-wrap:anywhere]">
                                     {line.line}
                                 </small>
                             </span>

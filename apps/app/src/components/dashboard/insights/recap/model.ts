@@ -40,7 +40,7 @@ export interface Recap {
     /** Blanks before the first day when weeks start on Monday. */
     lead: number;
     month: Period;
-    days: { day: string; logged: boolean }[];
+    days: { day: string; logged: boolean; spent: number }[];
     entries: number;
     mostChange: CategoryRow[];
     priorSpent: number;
@@ -149,10 +149,15 @@ export function recapOf(ledger: Ledger, scope: Scope, month: Period): Recap {
             };
         })
         .toSorted((a, b) => b.amount - a.amount);
+    const spendingByDay = Map.groupBy(spentRows, (row) => row.day);
     const loggedDays = new Set(everyRow.map((row) => row.day));
     const weekday = new Date(`${month.from}T12:00:00Z`).getUTCDay();
     return {
-        days: daysFrom(month.from, through).map((day) => ({ day, logged: loggedDays.has(day) })),
+        days: daysFrom(month.from, through).map((day) => ({
+            day,
+            logged: loggedDays.has(day),
+            spent: total(ledger, spendingByDay.get(day) ?? []),
+        })),
         entries: everyRow.length,
         lead: (weekday + DAYS_IN_WEEK - 1) % DAYS_IN_WEEK,
         month,

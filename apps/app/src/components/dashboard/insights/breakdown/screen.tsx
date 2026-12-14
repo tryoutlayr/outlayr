@@ -1,5 +1,7 @@
 import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
 import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
+import ChartLineData01Icon from "@hugeicons/core-free-icons/ChartLineData01Icon";
+import Coins01Icon from "@hugeicons/core-free-icons/Coins01Icon";
 import { getRouteApi } from "@tanstack/react-router";
 import { Button } from "panelui-web/button";
 import { Chip } from "panelui-web/chip";
@@ -26,7 +28,8 @@ import { useInsightsFormat } from "../format";
 import type { HeatLayout } from "../heat";
 import { HeatShare, HeatTable } from "../heat-table";
 import type { HeatColumn } from "../heat-table";
-import { Card, FIGURE, toneOf } from "../parts";
+import { Card, Change, FIGURE, MeasureStrip, toneOf } from "../parts";
+import type { Measure } from "../parts";
 import { TagWeeks } from "./cards";
 import { SpanChart } from "./chart";
 import {
@@ -100,11 +103,15 @@ function Controls({ heat, onHeat, setCategory, setView, view }: ControlsProps) {
     return (
         <div className="mt-2.5 flex flex-wrap items-center gap-2">
             <Tabs
+                className="max-w-full min-w-0"
                 onValueChange={(by: Dimension) => setView({ by: by === "category" ? null : by, tag: null })}
                 value={view.dimension}
                 variant="segmented"
             >
-                <Tabs.List aria-label={copy.by.label.value}>
+                <Tabs.List
+                    aria-label={copy.by.label.value}
+                    className="max-w-full [scrollbar-width:none] overflow-x-auto"
+                >
                     {DIMENSIONS.map((dimension) => (
                         <Tabs.Trigger key={dimension} value={dimension}>
                             {copy.by[dimension]}
@@ -142,7 +149,7 @@ function Controls({ heat, onHeat, setCategory, setView, view }: ControlsProps) {
                     <span className="sr-only">{copy.cards.clearTag}</span>
                 </Chip>
             ) : null}
-            <div className="ml-auto flex items-center gap-4">
+            <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-2">
                 {incomeTracking ? (
                     <Tabs
                         onValueChange={(metric: Metric) => setView({ show: metric === "spent" ? null : metric })}
@@ -381,18 +388,44 @@ function Body({ data, heat, setCategory, setView, view }: BodyProps) {
         return weeksOf(ledger, span, split.byTag.get(view.tag) ?? [], ledger.firstWeekday);
     })();
     const firstLabel = copy.by[dimension];
+    const groups = matrix.rows.filter((row) => row.values.some((value) => value !== null && value !== 0)).length;
+    const versus = usualTotal === null || usualTotal <= 0 ? null : (last - usualTotal) / usualTotal;
+    const metricTone = metric === "spent" ? "spend" : "income";
+    const measures: Measure[] = [
+        {
+            change:
+                versus === null ? undefined : (
+                    <Change delta={versus} goodDirection={metric === "spent" ? "down" : "up"} />
+                ),
+            gauge: usualTotal !== null && usualTotal > 0 ? last / usualTotal : null,
+            icon: metric === "net" ? ChartLineData01Icon : Coins01Icon,
+            label: copy.metric[metric],
+            tone: metric === "net" ? undefined : metricTone,
+            value: money(last),
+        },
+    ];
+    if (usualTotal !== null) {
+        measures.push({ icon: ChartLineData01Icon, label: copy.table.usual, value: money(usualTotal) });
+    }
+    measures.push({ icon: Coins01Icon, label: copy.table.groups, value: String(groups) });
     return (
         <>
-            <section className="mt-4">
-                <h2 className="text-app-title font-semibold">
-                    {copy.chart.title({
-                        kind: copy.chart.period[kind].value,
-                        metric: copy.metric[metric].value,
-                    })}
-                </h2>
-                <div className="mt-1 overflow-x-auto">
+            <div className="mt-4">
+                <MeasureStrip measures={measures} />
+            </div>
+            <Card
+                action={<span className={`${FIGURE} text-app-label whitespace-nowrap`}>{money(last)}</span>}
+                className="mt-4"
+                panelClassName="p-3"
+                title={copy.chart.title({
+                    kind: copy.chart.period[kind].value,
+                    metric: copy.metric[metric].value,
+                })}
+            >
+                <div className="overflow-x-auto">
                     <div style={{ minWidth: LAYOUT.minWidth }}>
                         <SpanChart
+                            average={usualTotal}
                             format={fmt.axis}
                             label={
                                 copy.chart.title({
@@ -428,13 +461,10 @@ function Body({ data, heat, setCategory, setView, view }: BodyProps) {
                         />
                     </div>
                 </div>
-            </section>
+            </Card>
             {chosenTag ? (
-                <section className="mt-5">
-                    <h2 className="text-app-title font-semibold">
-                        {copy.cards.tagByWeek({ tag: `#${chosenTag.name}` })}
-                    </h2>
-                    <div className="mt-2 max-w-2xl">
+                <Card className="mt-4" panelClassName="p-3" title={copy.cards.tagByWeek({ tag: `#${chosenTag.name}` })}>
+                    <div className="max-w-2xl">
                         <TagWeeks
                             color={chosenTag.color ?? tagColor(null, 0)}
                             compact={fmt.compact}
@@ -449,7 +479,7 @@ function Body({ data, heat, setCategory, setView, view }: BodyProps) {
                             whole={fmt.whole}
                         />
                     </div>
-                </section>
+                </Card>
             ) : null}
         </>
     );

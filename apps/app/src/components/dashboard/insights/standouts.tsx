@@ -8,7 +8,7 @@ import { LedgerSettingsContext } from "@/lib/ledger-settings";
 import { viewTransition } from "@/lib/motion";
 
 import type { Standout } from "./answers";
-import { KEPT_COLOR } from "./flow";
+import { KEPT_COLOR, OTHER_COLOR } from "./flow";
 import { useInsightsFormat } from "./format";
 import type { InsightsModel } from "./model";
 import { FIGURE, NOTE } from "./parts";
@@ -62,9 +62,9 @@ interface LinesProps {
 function Lines({ color, figure, name, note, tone }: LinesProps) {
     return (
         <>
-            <span className="text-app-body flex h-5 items-center gap-2.25 font-medium">
+            <span className="text-app-body flex min-h-5 items-center gap-2.25 font-medium">
                 <Key color={color} />
-                <span className="min-w-0 truncate">{name}</span>
+                <span className="min-w-0 leading-4.5 [overflow-wrap:anywhere]">{name}</span>
                 <span className={`${FIGURE} ml-auto pl-2 whitespace-nowrap ${tone}`}>{figure}</span>
             </span>
             {note ? <span className={`${NOTE} mt-0.5 block first-letter:uppercase`}>{note}</span> : null}
@@ -88,11 +88,11 @@ function StandoutRow({ card, closed }: { card: Standout; closed: boolean }) {
                 to="/"
             >
                 <Lines
-                    color={category?.color ?? KEPT_COLOR}
+                    color={category?.color ?? OTHER_COLOR}
                     figure={figureOf(card, copy, fmt)}
                     name={category?.name}
                     note={sentenceOf(card, copy, fmt, closed)}
-                    tone={under ? "text-success" : "text-destructive"}
+                    tone={under ? "text-app-income" : "text-app-spend"}
                 />
             </Link>
         </li>

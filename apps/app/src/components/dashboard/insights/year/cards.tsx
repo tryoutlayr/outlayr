@@ -11,7 +11,8 @@ import type { useInsightsFormat } from "../format";
 import { Card, Pill } from "../parts";
 import type { Kept, YearChange } from "./model";
 
-const LINE = "border-border flex h-11 items-center gap-2 border-t px-5 text-app-label font-medium first:border-t-0";
+const LINE =
+    "border-app-rule flex min-h-11 items-center gap-2 border-t px-4 py-2 text-app-label font-medium first:border-t-0";
 const GOOD = "text-app-income";
 const POOR = "text-app-spend";
 const PERCENT = 100;
@@ -46,7 +47,7 @@ function Bar({
                 <span>{label}</span>
                 <span className="dash-figure">{value}</span>
             </div>
-            <div className="bg-muted mt-1.5 mb-3 flex h-2 overflow-hidden rounded-full" aria-hidden>
+            <div className="bg-app-strong/40 mt-1.5 mb-3 flex h-2 overflow-hidden rounded-full" aria-hidden>
                 <span
                     className={cn("block h-full rounded-full", muted && "opacity-45")}
                     style={{ background: color, width: `${Math.min(Math.max(width, 0), 1) * PERCENT}%` }}
@@ -152,7 +153,7 @@ export function KeptCard({ choiceLabel, fmt, here, pro, recent }: KeptProps) {
     const copy = useIntlayer("dashboard-insights-year");
     return (
         <Card panelClassName="p-0" title={copy.card.kept}>
-            <div className="dash-figure text-app-figure flex items-baseline gap-2 px-5 pb-3.5 font-semibold">
+            <div className="dash-figure text-app-figure flex items-baseline gap-2 px-4 pb-3 font-semibold">
                 {here === null ? (
                     <span className="text-muted-foreground text-app-body">{copy.noBudgets}</span>
                 ) : (
@@ -210,7 +211,9 @@ export function BelowAverage({
                 })();
                 return (
                     <div className={cn(LINE, each.delta >= 0 && "text-muted-foreground font-normal")} key={each.id}>
-                        <span className="min-w-0 truncate">{categoryName({ id: each.id, name: each.label })}</span>
+                        <span className="min-w-0 [overflow-wrap:anywhere]">
+                            {categoryName({ id: each.id, name: each.label })}
+                        </span>
                         <span className={cn("dash-figure ml-auto font-normal", tone)}>
                             {each.delta === 0 ? "0" : fmt.signedWhole(each.delta)}
                         </span>

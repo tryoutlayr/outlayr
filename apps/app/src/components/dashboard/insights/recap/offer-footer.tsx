@@ -71,9 +71,9 @@ export function RecapOfferFooter({ month }: { month: Period }) {
             <div className="flex flex-col gap-3 @[640px]:flex-row @[640px]:items-center @[640px]:justify-between">
                 <div className="min-w-0">
                     <p className="text-app-label font-semibold">{copy.pitch}</p>
-                    <p className="text-muted-foreground text-app-label mt-0.5">{line}</p>
+                    <p className="text-app-muted text-app-label mt-0.5 [overflow-wrap:anywhere]">{line}</p>
                 </div>
-                <div className="flex shrink-0 items-center justify-end gap-2">
+                <div className="flex flex-wrap items-center justify-end gap-2">
                     <Button onClick={dismiss} variant="ghost">
                         {copy.notNow}
                     </Button>

@@ -22,10 +22,10 @@ import { useDisplayFormat } from "@/lib/ledger-settings";
 import { useInsightsFormat } from "../format";
 import { FIGURE } from "../parts";
 
-// The pill is 34px tall; the pseudo-element takes the tap out to 44.
+// Extend the compact controls to a 44px tap target.
 const CHIP =
-    "border-border hover:bg-app-hover relative flex h-8.5 shrink-0 items-center gap-1.5 rounded-full border px-3.25 text-app-body font-medium whitespace-nowrap after:absolute after:inset-x-0 after:-inset-y-1.25";
-const ROW = "hover:bg-app-hover flex h-11 w-full shrink-0 items-center gap-2 rounded-app-sm px-2 text-app-body";
+    "app-control relative flex min-w-0 max-w-full items-center gap-1.5 px-3 text-app-body font-medium after:absolute after:inset-x-0 after:-inset-y-1.25";
+const ROW = "hover:bg-app-hover flex min-h-11 w-full shrink-0 items-center gap-2 rounded-app-sm px-2 text-app-body";
 
 function Chevron() {
     return <HugeiconsIcon className="text-muted-foreground" icon={ArrowDown01Icon} size={16} strokeWidth={2} />;
@@ -97,7 +97,7 @@ export function AccountsChip({ quiet }: { quiet: boolean }) {
         <Sheet>
             {/* oxlint-disable-next-line jsx-a11y/control-has-associated-label -- the trigger fills this button with its children. */}
             <Sheet.Trigger render={<button className={CHIP} type="button" />}>
-                {chosen.length === 0 ? copy.allAccounts : named}
+                <span className="truncate">{chosen.length === 0 ? copy.allAccounts : named}</span>
                 <Chevron />
             </Sheet.Trigger>
             <SheetContent>
@@ -112,7 +112,7 @@ export function AccountsChip({ quiet }: { quiet: boolean }) {
                                 }
                             />
                             <AccountTile account={accountLook(account)} size="sm" />
-                            <span className="min-w-0 truncate">{account.name}</span>
+                            <span className="min-w-0 [overflow-wrap:anywhere]">{account.name}</span>
                             <span
                                 className={`${FIGURE} text-muted-foreground text-app-label ml-auto pl-2 whitespace-nowrap`}
                             >

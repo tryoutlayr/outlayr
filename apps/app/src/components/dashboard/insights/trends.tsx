@@ -4,7 +4,6 @@ import { useIntlayer, useLocale } from "react-intlayer";
 import { titled } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 
-import { KEPT_COLOR } from "./flow";
 import { useInsightsFormat } from "./format";
 import type { InsightsModel } from "./model";
 import { Aside, Nothing, PhoneCard } from "./phone/card";
@@ -12,18 +11,16 @@ import { AXIS, AXIS_NOW, Curves, Plot, Stroke } from "./phone/plot";
 import { axisFromZero, bumpArea, bumpLine, floatingAxis, labelled, mirrorAxis, waterfall } from "./phone/scale";
 
 const INCOME = "var(--color-app-income)";
-const SPEND = "var(--color-app-spend)";
-const NOW = "color-mix(in oklab, var(--color-foreground) 85%, transparent)";
-const NOW_BAR = "color-mix(in oklab, var(--color-foreground) 92%, transparent)";
-const AVERAGE =
-    "repeating-linear-gradient(90deg, color-mix(in oklab, var(--color-foreground) 70%, transparent) 0 4px, transparent 4px 7px)";
+const SPEND = "var(--color-app-trace)";
+const GHOST = "var(--color-app-ghost)";
+const AVERAGE = `repeating-linear-gradient(90deg, ${GHOST} 0 4px, transparent 4px 7px)`;
 const GUTTER = 58;
 const WORTH_GUTTER = 64;
-const BARS_HEIGHT = 156;
+const BARS_HEIGHT = 128;
 const BAR_ROWS = 3;
-const MIRROR_HEIGHT = 176;
+const MIRROR_HEIGHT = 136;
 const MIRROR_ROWS = 2;
-const WORTH_HEIGHT = 168;
+const WORTH_HEIGHT = 132;
 const WORTH_ROWS = 4;
 const MIN_BAR = 2;
 
@@ -82,19 +79,19 @@ export function ChangesCard({ model }: { model: InsightsModel }) {
         if (step.kind === "move") {
             return step.amount > 0 ? SPEND : INCOME;
         }
-        return step.id === "usual" ? KEPT_COLOR : NOW;
+        return step.id === "usual" ? GHOST : SPEND;
     };
     return (
         <PhoneCard aside={<Aside value={fmt.whole(changes.usual)} />} title={title}>
             <ol className="flex flex-col gap-3.25 pt-5 pr-3.75 pb-5.75">
                 {steps.map((step) => (
-                    <li className="text-app-label relative flex h-5 items-center" key={step.id}>
-                        <span className="w-24 shrink-0 truncate text-right">
+                    <li className="text-app-label relative flex min-h-5 items-center" key={step.id}>
+                        <span className="w-24 shrink-0 text-right leading-4 [overflow-wrap:anywhere]">
                             {step.kind === "move"
                                 ? (ledger.categories.get(step.id)?.name ?? named.get("other"))
                                 : named.get(step.id)}
                         </span>
-                        <span aria-hidden className="absolute inset-y-0 right-1 left-26.75">
+                        <span aria-hidden className="absolute top-1/2 right-1 left-26.75 h-5 -translate-y-1/2">
                             <span
                                 className="absolute inset-y-0 rounded"
                                 style={{
@@ -137,7 +134,7 @@ export function MonthsCard({ model }: { model: InsightsModel }) {
             aside={average > 0 ? <Aside label={copy.months.averageLabel.value} value={fmt.whole(average)} /> : null}
             title={copy.months.title}
         >
-            <Chart className="h-55.25" label={copy.months.title.value}>
+            <Chart className="h-46" label={copy.months.title.value}>
                 <Plot
                     gutter={GUTTER}
                     height={BARS_HEIGHT}
@@ -152,7 +149,7 @@ export function MonthsCard({ model }: { model: InsightsModel }) {
                                 <span
                                     className="w-5/9 max-w-10 rounded-xs"
                                     style={{
-                                        background: index === last ? NOW_BAR : KEPT_COLOR,
+                                        background: index === last ? SPEND : GHOST,
                                         height: percent(month.spent / axis.top),
                                     }}
                                 />
@@ -214,7 +211,7 @@ export function IncomeSpendingCard({ model }: { model: InsightsModel }) {
             aside={kept === null ? null : <Aside label={copy.measures.kept.value} value={`${kept}%`} />}
             title={copy.trend.title}
         >
-            <Chart className="h-62.5" label={copy.trend.title.value}>
+            <Chart className="h-52" label={copy.trend.title.value}>
                 <Plot
                     gutter={GUTTER}
                     height={MIRROR_HEIGHT}
@@ -234,7 +231,7 @@ export function IncomeSpendingCard({ model }: { model: InsightsModel }) {
                         <span className="bg-muted-foreground absolute inset-y-0 right-0 w-px" />
                         {ends.map((end) => (
                             <span
-                                className="border-card absolute right-0 size-2.5 translate-x-1/2 -translate-y-1/2 rounded-full border-2"
+                                className="border-app-group absolute right-0 size-2.5 translate-x-1/2 -translate-y-1/2 rounded-full border-2"
                                 key={end.color}
                                 style={{ background: end.color, top: end.y }}
                             />
@@ -281,7 +278,7 @@ export function NetWorthCard({ model }: { model: InsightsModel }) {
     const shown = labelled(values.length);
     return (
         <PhoneCard aside={<Aside value={fmt.whole(worth)} />} title={copy.netWorth.title}>
-            <Chart className="h-57.5" label={copy.netWorth.title.value}>
+            <Chart className="h-47" label={copy.netWorth.title.value}>
                 <Plot
                     gutter={WORTH_GUTTER}
                     height={WORTH_HEIGHT}
@@ -292,15 +289,11 @@ export function NetWorthCard({ model }: { model: InsightsModel }) {
                 >
                     <Points>
                         <Curves height={WORTH_HEIGHT}>
-                            <path
-                                d={bumpArea(points, WORTH_HEIGHT)}
-                                fill="var(--color-foreground)"
-                                fillOpacity={0.12}
-                            />
-                            <Stroke color="var(--color-foreground)" d={bumpLine(points)} />
+                            <path d={bumpArea(points, WORTH_HEIGHT)} fill="var(--color-app-worth)" fillOpacity={0.14} />
+                            <Stroke color="var(--color-app-worth)" d={bumpLine(points)} />
                         </Curves>
                         <span
-                            className="bg-foreground absolute right-0 size-1.5 translate-x-1/2 -translate-y-1/2 rounded-full"
+                            className="bg-app-worth absolute right-0 size-1.5 translate-x-1/2 -translate-y-1/2 rounded-full"
                             style={{ top: points.at(-1)?.y }}
                         />
                         {model.netWorth.map((month, index) =>
