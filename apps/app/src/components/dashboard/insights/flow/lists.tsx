@@ -1,8 +1,10 @@
 import { Link } from "@tanstack/react-router";
 
+import { useNumberLocale } from "@/lib/exchange-locale";
 import { viewTransition } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
+import { wholePercentFormat } from "../format";
 import { onwardSearch, Card } from "../parts";
 
 export interface ListRow {
@@ -31,7 +33,8 @@ const ROW =
 const HOT = "bg-foreground/[0.04]";
 
 function Row({ active, onActive, row }: { active: boolean; onActive: ListProps["onActive"]; row: ListRow }) {
-    const percent = row.share === null ? "" : `${Math.round(row.share * 100)}%`;
+    const share = wholePercentFormat(useNumberLocale());
+    const percent = row.share === null ? "" : share(row.share);
     const body = (
         <>
             <span className="text-app-label flex items-center gap-2.5 font-medium">
@@ -45,7 +48,7 @@ function Row({ active, onActive, row }: { active: boolean; onActive: ListProps["
                 >
                     {row.amount}
                 </span>
-                <span className="dash-figure text-muted-foreground text-app-caption w-8.5 shrink-0 text-right font-normal">
+                <span className="dash-figure text-muted-foreground text-app-caption min-w-8.5 shrink-0 text-right font-normal">
                     {percent}
                 </span>
             </span>

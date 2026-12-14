@@ -36,15 +36,18 @@ interface ShareDialogProps {
 function headlineOf(
     card: ReturnType<typeof useIntlayer<"dashboard-insights-recap">>["card"],
     change: number | null,
-    { monthLabel, priorName }: { monthLabel: string; priorName: string }
+    { format, monthLabel, priorName }: { format: RecapFormat; monthLabel: string; priorName: string }
 ) {
     if (change === null) {
         return card.firstPlain({ month: monthLabel }).value;
     }
-    if (change === 0) {
+    // Rounded before the sign drops, so the headline matches the pill's signed whole percent.
+    const points = Math.round(change * PERCENT);
+    if (points === 0) {
         return card.same({ month: priorName }).value;
     }
-    return (change < 0 ? card.less : card.more)({ month: priorName, percent: String(Math.abs(change)) }).value;
+    const percent = format.shareNumber(Math.abs(points) / PERCENT);
+    return (points < 0 ? card.less : card.more)({ month: priorName, percent }).value;
 }
 
 function useCardInput(
@@ -52,15 +55,14 @@ function useCardInput(
     { amounts, categories }: { amounts: boolean; categories: boolean }
 ) {
     const { card } = useIntlayer("dashboard-insights-recap");
-    const change = recap.spentChange === null ? null : Math.round(recap.spentChange * PERCENT);
-    const headline = headlineOf(card, change, { monthLabel, priorName });
+    const headline = headlineOf(card, recap.spentChange, { format, monthLabel, priorName });
     return {
         categories: (categories ? recap.rows : []).map((row) => ({
             amount: amounts ? format.amount(row.amount) : null,
             color: row.color === "" ? null : row.color,
             fraction: row.share,
             name: format.categoryName(row),
-            percent: `${Math.round(row.share * PERCENT)}%`,
+            percent: format.share(row.share),
         })),
         daysLine: card.days({
             logged: String(recap.days.filter((day) => day.logged).length),

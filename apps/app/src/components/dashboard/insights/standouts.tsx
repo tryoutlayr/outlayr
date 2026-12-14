@@ -118,16 +118,14 @@ function KeptRow({ model }: { model: InsightsModel }) {
     const copy = useIntlayer("dashboard-insights");
     const fmt = useInsightsFormat(ledger);
     const usual =
-        model.usualKept === null
-            ? null
-            : copy.standsOut.keptUsual({ percent: String(Math.round(model.usualKept * 100)) }).value;
+        model.usualKept === null ? null : copy.standsOut.keptUsual({ percent: fmt.shareNumber(model.usualKept) }).value;
     const { income, kept } = model.flow;
     return (
         <li className={ITEM}>
             <div className={ROW}>
                 <Lines
                     color={KEPT_COLOR}
-                    figure={copy.standsOut.kept({ percent: String(Math.round((kept / income) * 100)) })}
+                    figure={copy.standsOut.kept({ percent: fmt.shareNumber(kept / income) })}
                     name={copy.measures.kept}
                     note={[usual, streakOf(model, copy, fmt)].filter(Boolean).join(", ")}
                     tone="text-muted-foreground"

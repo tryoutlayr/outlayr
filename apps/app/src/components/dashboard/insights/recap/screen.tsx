@@ -59,9 +59,8 @@ function daysFoot(copy: Copy, empty: boolean, missing: number) {
     return copy.kpi.daysMissing({ count: missing });
 }
 
-function WholePill({ delta }: { delta: number }) {
-    const percent = Math.round(delta * PERCENT);
-    return <Pill tone={toneOf(percent, "down")}>{`${percent > 0 ? "+" : ""}${percent}%`}</Pill>;
+function WholePill({ delta, label }: { delta: number; label: string }) {
+    return <Pill tone={toneOf(Math.round(delta * PERCENT), "down")}>{label}</Pill>;
 }
 
 function useFormat(): RecapFormat {
@@ -73,6 +72,8 @@ function useFormat(): RecapFormat {
     return {
         amount: fmt.whole,
         categoryName: (row) => name({ id: row.id, name: row.name }),
+        share: fmt.share,
+        shareNumber: fmt.shareNumber,
         signed: fmt.signedWhole,
         weekday: (day) => weekday.format(new Date(Date.parse(MONDAY_2024) + (day - 1) * DAY_MS)),
     };
@@ -142,7 +143,10 @@ export function RecapScreen({ offer = false }: { offer?: boolean }) {
 
     const figures: Measure[] = [
         {
-            change: empty || recap.spentChange === null ? undefined : <WholePill delta={recap.spentChange} />,
+            change:
+                empty || recap.spentChange === null ? undefined : (
+                    <WholePill delta={recap.spentChange} label={fmt.signedShare(recap.spentChange)} />
+                ),
             compare: versus,
             gauge: recap.priorSpent > 0 ? recap.spent / recap.priorSpent : null,
             icon: Wallet01Icon,

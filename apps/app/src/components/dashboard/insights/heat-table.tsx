@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
 
+import { useNumberLocale } from "@/lib/exchange-locale";
 import { cn } from "@/lib/utils";
 
+import { wholePercentFormat } from "./format";
 import { heatColumnWidth, heatRangeOf, heatTint, NEUTRAL_TINT } from "./heat";
 import type { HeatLayout } from "./heat";
 import { FIGURE } from "./parts";
@@ -56,13 +58,14 @@ export interface HeatTableProps {
 
 /** A share as a bar and a percent, the cell the share column holds. */
 export function HeatShare({ color, share }: { color: string; share: number }) {
+    const label = wholePercentFormat(useNumberLocale())(share);
     const percent = Math.round(share * PERCENT);
     return (
         <span className="flex items-center gap-2">
             <span aria-hidden className="bg-app-strong/40 block h-1.5 min-w-0 flex-1 overflow-hidden rounded-full">
                 <span className="block h-full rounded-full" style={{ background: color, width: `${percent}%` }} />
             </span>
-            <span className={`${FIGURE} w-9 shrink-0 text-right`}>{percent}%</span>
+            <span className={`${FIGURE} min-w-9 shrink-0 text-right`}>{label}</span>
         </span>
     );
 }
