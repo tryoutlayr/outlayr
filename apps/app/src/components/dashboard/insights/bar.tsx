@@ -75,7 +75,7 @@ function BarFrame({ children, slotRef }: { children?: ReactNode; slotRef?: Ref<H
         );
     }
     return (
-        <header className="-mx-4 px-4 sm:-mx-6 sm:px-6 max-lg:[&_h1]:hidden">
+        <header className="-mx-4 px-4 sm:-mx-6 sm:px-6 max-lg:[&_h1]:sr-only">
             <PageBar title={nav.insights}>{slots}</PageBar>
             <InsightsTabs />
         </header>

@@ -32,7 +32,7 @@ export function SettingsLayout({ children }: { children: ReactNode }) {
             <div className="flex min-h-full min-w-0">
                 {/* The shell fills 62px with its workspace bar and 12px with its bottom inset. */}
                 <aside className="border-app-rule sticky top-0 flex h-[calc(100dvh-4.625rem)] w-52 shrink-0 flex-col self-start border-r pr-4.5 max-lg:hidden">
-                    <h1 className="text-app-compact flex h-15.5 shrink-0 items-center px-3 font-semibold">{title}</h1>
+                    <p className="text-app-compact flex h-15.5 shrink-0 items-center px-3 font-semibold">{title}</p>
                     <div className="min-h-0 flex-1 overflow-y-auto pb-5">
                         <SettingsNav />
                     </div>

@@ -1,5 +1,6 @@
 import { Navigate, createFileRoute, redirect } from "@tanstack/react-router";
 import { useSyncExternalStore } from "react";
+import { useIntlayer } from "react-intlayer";
 
 import { SettingsNav } from "@/components/dashboard/settings/nav";
 import { pageHead } from "@/lib/route-title";
@@ -24,6 +25,7 @@ export const Route = createFileRoute("/_account/_app/settings/")({
 
 // The server cannot see the width, so a desktop load of this page moves on once it hydrates.
 function SettingsIndex() {
+    const { title } = useIntlayer("dashboard-settings");
     const desktop = useSyncExternalStore(
         onWidthChange,
         () => matchMedia(DESKTOP).matches,
@@ -34,6 +36,7 @@ function SettingsIndex() {
     }
     return (
         <div className="pb-6 lg:hidden">
+            <h1 className="sr-only">{title}</h1>
             <SettingsNav list />
         </div>
     );
