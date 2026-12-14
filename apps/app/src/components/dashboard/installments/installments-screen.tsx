@@ -24,7 +24,6 @@ import { Cell, DataTable } from "@/components/dashboard/accounts/accounts-ui";
 import { useAccountFlows } from "@/components/dashboard/accounts/flows";
 import { Glyph } from "@/components/dashboard/accounts/glyph";
 import { inMain } from "@/components/dashboard/accounts/model";
-import { Empty } from "@/components/dashboard/home/empty";
 import { useDateFormat } from "@/components/dashboard/home/format";
 import { useDocked } from "@/components/dashboard/insights/use-wide";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
@@ -35,7 +34,7 @@ import { SelectContent } from "@/components/ui/select-content";
 import { daysBetween } from "@/lib/ledger";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 
-import { EmptyList, Stat, Stats } from "../debts/figures";
+import { Stat, Stats } from "../debts/figures";
 import { PanelBar, useDockedKeys } from "../recurring/dock";
 import { useInstallmentFlows } from "./flow-context";
 import { InstallmentDock } from "./installment-detail";
@@ -52,7 +51,7 @@ import {
     visibleRows,
 } from "./model";
 import type { ComingRow, InstallmentsSummary, InstallmentView, MonthTotal, PlanView } from "./model";
-import { BADGE, OrderTile, OverdueBadge, PlanMenu, PlanSummary, usePlanTerms, useRowLabel } from "./parts";
+import { BADGE, EmptyNote, OrderTile, OverdueBadge, PlanMenu, PlanSummary, usePlanTerms, useRowLabel } from "./parts";
 import type { InstallmentsSearch, SetInstallmentsSearch } from "./search";
 
 type Tab = "coming" | "orders" | "paidOff";
@@ -78,7 +77,7 @@ function useModel() {
     return { summary: installmentsSummary(ledger, views), views };
 }
 
-function Kpis({ summary }: { summary: InstallmentsSummary }) {
+function Kpis({ free, summary }: { free: string | null; summary: InstallmentsSummary }) {
     const { ledger } = useDashboard();
     const { kpi, v2 } = useIntlayer("dashboard-installments");
     const { money: format } = useDisplayFormat();
@@ -89,7 +88,14 @@ function Kpis({ summary }: { summary: InstallmentsSummary }) {
         <Stats>
             <Stat
                 label={kpi.leftToPay}
-                note={summary.active.length === 1 ? kpi.ordersOne : kpi.orders({ count: summary.active.length })}
+                note={
+                    <>
+                        <span className="block">
+                            {summary.active.length === 1 ? kpi.ordersOne : kpi.orders({ count: summary.active.length })}
+                        </span>
+                        {free ? <span className="block">{v2.debtFree({ date: date.day(free) })}</span> : null}
+                    </>
+                }
                 value={<span className="app-rise-in">{money(left)}</span>}
             />
             <Stat
@@ -278,25 +284,16 @@ function NewPurchase() {
 }
 
 function EmptyOrders() {
-    const { columns, empty, newPurchase } = useIntlayer("dashboard-installments");
+    const { empty, newPurchase } = useIntlayer("dashboard-installments");
     const { open } = useAccountFlows();
     return (
-        <EmptyList
+        <EmptyNote
             action={
                 <Button onClick={() => open({ kind: "purchase" })} variant="secondary">
                     {newPurchase}
                 </Button>
             }
             body={empty.line}
-            columns={[
-                { bar: "w-16" },
-                { bar: "w-32", lead: true },
-                { bar: "w-24" },
-                { align: "end", bar: "w-20" },
-                { align: "end", bar: "w-20" },
-            ]}
-            head={[columns.date, columns.order, columns.status, columns.amount, columns.leftAfter]}
-
             title={empty.title}
         />
     );
@@ -851,18 +848,9 @@ function Section({
                     );
                 }
                 return (
-                    <EmptyList
+                    <EmptyNote
                         action={action}
                         body={empty.comingLine}
-                        columns={[
-                            { bar: "w-32", lead: true },
-                            { bar: "w-24" },
-                            { bar: "w-20" },
-                            { bar: "w-16" },
-                            { align: "end", bar: "w-20" },
-                        ]}
-                        head={[columns.order, columns.account, columns.installment, columns.due, columns.amount]}
-
                         title={current ? v2.nothingDue : empty.comingTitle({ month: date.month(month) })}
                     />
                 );
@@ -900,28 +888,13 @@ function Section({
         }
         if (tab === "orders") {
             if (active.length === 0) {
-                return (
-                    <EmptyList
-                        action={clearAction}
-                        body={empty.ordersLine}
-                        columns={[
-                            { bar: "w-32", lead: true },
-                            { bar: "w-24" },
-                            { bar: "w-20" },
-                            { align: "end", bar: "w-20" },
-                            { align: "end", bar: "w-20" },
-                        ]}
-                        head={[columns.order, columns.plan, columns.progress, columns.next, columns.leftToPay]}
-
-                        title={empty.ordersTitle}
-                    />
-                );
+                return <EmptyNote action={clearAction} body={empty.ordersLine} title={empty.ordersTitle} />;
             }
             return <OrdersTable onOpen={onOpen} selected={dock} views={active} />;
         }
         if (shownOff.length === 0) {
             return (
-                <EmptyList
+                <EmptyNote
                     action={
                         accountId === ALL ? undefined : (
                             <Button onClick={() => onAccount(ALL)} variant="secondary">
@@ -930,15 +903,6 @@ function Section({
                         )
                     }
                     body={empty.paidOffLine}
-                    columns={[
-                        { bar: "w-24", lead: true },
-                        { bar: "w-28" },
-                        { bar: "w-24" },
-                        { bar: "w-20" },
-                        { align: "end", bar: "w-20" },
-                    ]}
-                    head={[columns.order, columns.plan, columns.account, columns.paidOff, columns.price]}
-
                     title={empty.paidOffTitle}
                 />
             );
@@ -1020,11 +984,11 @@ function InstallmentsList({ search, setSearch }: { search: InstallmentsSearch; s
     const { title, v2 } = useIntlayer("dashboard-installments");
     const { ledger } = useDashboard();
     const { summary, views } = useModel();
-    const date = useDateFormat();
     const [tab, setTab] = useState<Tab>(
         summary.active.length === 0 && summary.paidOff.length > 0 ? "paidOff" : "coming"
     );
     const [enter, setEnter] = useState(true);
+    const list = useRef<HTMLDivElement>(null);
     // Only the rows painted on first load animate in; sync can add more while the screen is open.
     const [enterIds] = useState(() => new Set(comingRows(views).map((item) => item.row.id)));
     // A plan deleted or gone from a stale link leaves its id in the URL; clear it for the next visit.
@@ -1080,13 +1044,17 @@ function InstallmentsList({ search, setSearch }: { search: InstallmentsSearch; s
                   }
               }
             : null;
-    let subline: string | undefined;
-    if (free) {
-        subline =
-            free < ledger.today
-                ? v2.overdueSince({ date: date.day(shownSummary.overdue?.since ?? free) }).value
-                : v2.debtFree({ date: date.day(free) }).value;
-    }
+    const closeDock = () => {
+        setSearch({ plan: null });
+        // The close button unmounts with the plan, so focus returns to its row, or to the list when that row is gone.
+        const opener =
+            dock === null
+                ? undefined
+                : [...document.querySelectorAll<HTMLElement>(`[data-recurring-opener="${CSS.escape(dock)}"]`)].find(
+                      (each) => each.offsetParent !== null
+                  );
+        (opener ?? list.current)?.focus();
+    };
     const onAccount = (id: string) => {
         setEnter(false);
         setSearch({ account: id === ALL ? null : id }, { replace: true });
@@ -1098,15 +1066,15 @@ function InstallmentsList({ search, setSearch }: { search: InstallmentsSearch; s
     return (
         <main className="@container min-h-dvh min-w-0 px-4 pb-5 sm:px-6 sm:pb-6">
             <div className="flex min-w-0 flex-col gap-4.5">
-                <PageBar subline={subline} title={title}>
+                <PageBar title={title}>
                     <span className="hidden @[42rem]:contents">
                         <ImportButton />
                     </span>
                     <NewPurchase />
                 </PageBar>
-                <Kpis summary={shownSummary} />
+                <Kpis free={free !== null && free >= ledger.today ? free : null} summary={shownSummary} />
                 <div className={`grid min-w-0 grid-cols-1 gap-4.5 ${empty ? "" : "xl:grid-cols-[1.9fr_1fr]"}`}>
-                    <div className="@container flex min-w-0 flex-col gap-4.5">
+                    <div className="@container flex min-w-0 flex-col gap-4.5 outline-none" ref={list} tabIndex={-1}>
                         {empty ? (
                             <Frame className="app-rise-in min-w-0 flex-1" variant="plain">
                                 <Frame.Panel className={`rounded-app-xl ${TABLE}`}>
@@ -1143,8 +1111,9 @@ function InstallmentsList({ search, setSearch }: { search: InstallmentsSearch; s
                     </div>
                     {empty ? null : (
                         <InstallmentsSidebar
-                            onClose={() => setSearch({ plan: null })}
+                            onClose={closeDock}
                             onStep={onStep}
+                            pickable={order.length > 0}
                             position={at === -1 ? null : v2.position({ at: at + 1, total: order.length })}
                             view={dockPlan}
                         />
@@ -1167,11 +1136,13 @@ function InstallmentsList({ search, setSearch }: { search: InstallmentsSearch; s
 function InstallmentsSidebar({
     onClose,
     onStep,
+    pickable,
     position,
     view,
 }: {
     onClose: () => void;
     onStep: ((by: 1 | -1) => void) | null;
+    pickable: boolean;
     position: string | null;
     view: PlanView | null;
 }) {
@@ -1179,7 +1150,8 @@ function InstallmentsSidebar({
     const surface = useRef<HTMLElement>(null);
     const docked = useDocked();
     useDockedKeys({ active: docked && view !== null, onClose, onStep, surface });
-    if (!docked) {
+    // With nothing to pick the prompt goes, but its grid column stays so the list never resizes under the cursor.
+    if (!docked || (view === null && !pickable)) {
         return null;
     }
     return (
@@ -1201,7 +1173,7 @@ function InstallmentsSidebar({
                         <PlanSummary view={view} />
                     </>
                 ) : (
-                    <Empty body={detail.pickPurchaseLine} kind="dock" title={detail.pickPurchase} />
+                    <EmptyNote body={detail.pickPurchaseLine} className="px-4 py-3" title={detail.pickPurchase} />
                 )}
             </section>
         </aside>
