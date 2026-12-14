@@ -26,6 +26,11 @@ describe(measureMicros, () => {
         );
     });
 
+    it("prices searches at Firecrawl's rate once its key replaces Claude's hosted search", async () => {
+        vi.stubEnv("FIRECRAWL_API_KEY", "fc-test");
+        await expect(runEdge(measureMicros({ inputTokens: 0, outputTokens: 0 }, 2))).resolves.toBe(2 * 2000);
+    });
+
     it("undefined token counts contribute zero rather than throwing", async () => {
         await expect(runEdge(measureMicros({ inputTokens: undefined, outputTokens: undefined }, 0))).resolves.toBe(0);
     });

@@ -4,6 +4,7 @@ import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
+import { firecrawlSearch } from "./firecrawl";
 import { parseModelRef, setting, TextProviderName } from "./provider";
 import type { ProviderOptions, TextProvider, WebSearch } from "./provider";
 import { textProviders } from "./registry";
@@ -55,6 +56,7 @@ export const resolveTextModel = Effect.fn("Ai.resolveTextModel")(function* resol
         Option.orElse(() => defaultModelId(provider, route))
     );
     const connected = yield* provider.connect;
+    const firecrawl = yield* firecrawlSearch;
     return Option.all({ connect: connected, modelId: chosenModelId }).pipe(
         Option.map(({ connect, modelId }): TextModel => ({
             adapter: connect(modelId),
@@ -62,7 +64,7 @@ export const resolveTextModel = Effect.fn("Ai.resolveTextModel")(function* resol
             modelOptions: modelOptions(provider, route),
             provider: providerName,
             route,
-            webSearch: provider.webSearch,
+            webSearch: Option.getOrUndefined(firecrawl) ?? provider.webSearch,
         }))
     );
 });

@@ -72,6 +72,7 @@ export const generateObject = Effect.fn("Ai.generateObject")(function* generateO
 interface GroundedPrompt extends Prompt {
     readonly maxSearches: number;
     readonly maxTurns: number;
+    readonly regionCode?: string;
 }
 
 export interface Source {
@@ -94,6 +95,10 @@ const SearchMetadata = Schema.Union([
 ]);
 
 const decodeSearch = Schema.decodeUnknownOption(SearchMetadata);
+// A search run on our side, like Firecrawl's, reports its sources and query count in the tool result.
+const decodeOwnSearch = Schema.decodeUnknownOption(
+    Schema.fromJsonString(Schema.Struct({ searches: Schema.Number, sources: SearchResults }))
+);
 
 const GROUNDING_REDIRECT_HOST = "vertexaisearch.cloud.google.com";
 const isGroundingRedirect = (url: string) => URL.canParse(url) && new URL(url).hostname === GROUNDING_REDIRECT_HOST;
@@ -118,6 +123,15 @@ class GroundedRun {
             );
             for (const source of found.filter(({ url }) => !isGroundingRedirect(url))) {
                 this.sources.set(source.url, { url: source.url });
+            }
+        }
+        if (chunk.type === "TOOL_CALL_RESULT") {
+            const search = decodeOwnSearch(chunk.content);
+            if (Option.isSome(search)) {
+                this.searchCalls += search.value.searches;
+                for (const source of search.value.sources) {
+                    this.sources.set(source.url, { url: source.url });
+                }
             }
         }
         if (chunk.type === "RUN_FINISHED") {
@@ -148,7 +162,7 @@ const runGrounded = async (model: TextModel, webSearch: WebSearch, prompt: Groun
         ...callOptions(model, prompt, abort),
         agentLoopStrategy: maxIterations(prompt.maxTurns),
         stream: true,
-        tools: [webSearch(prompt.maxSearches)],
+        tools: [webSearch(prompt.maxSearches, prompt.regionCode)],
     });
     for await (const chunk of chunks) {
         run.read(chunk);

@@ -100,7 +100,7 @@ function groundedInstructions(data: MerchantInput, hasHint: boolean): string {
     return [
         "Identify the real business, venue or organisation behind name. The transaction is income when income is true, otherwise an expense.",
         ...MERCHANT_RULES,
-        "For a personal payment, private note or bare reference, skip search and return null for merchantName and domain. You may still categorize the stated purpose. Never search for a person's name, private text, category labels, account numbers or reference codes.",
+        "For a personal payment, private note, bare reference, or a name that only describes what was bought (carne, helados, aceite del carro), skip search and return null for merchantName and domain. You may still categorize the stated purpose. Never search for a person's name, private text, category labels, account numbers or reference codes.",
         ...(hasHint
             ? [
                   "catalogSite is a search lead only. If the seller and market match, search site:<domain> with the brand name first. Verify the site from a result URL and its content. If verified, prefer the catalog storefront over old corporate sites and return its bare domain. Ignore the lead for other sellers and personal payments. If a purchase names only a marketplace, verify the marketplace itself. If it names a specific seller, a marketplace listing cannot prove that seller's website.",
@@ -205,11 +205,12 @@ export const runGroundedLookupCall = Effect.fn("GroundedLookup.runCall")(functio
         maxSearches: WORST_CASE_SEARCH_CALLS,
         maxTurns: GROUNDED_MAX_TURNS,
         messages: [{ content: encodePromptData(data), role: "user" }],
+        regionCode: args.regionCode,
         system: groundedInstructions(data, data.catalogSite !== undefined),
         timeout: GROUNDED_REQUEST_TIMEOUT_MS,
     }).pipe(Effect.mapError((cause) => new GroundedLookupError({ cause })));
     if (Option.isNone(called)) {
-        return yield* new GroundedLookupError({ cause: new Error(`${model.provider} has no hosted web search`) });
+        return yield* new GroundedLookupError({ cause: new Error(`${model.provider} has no web search`) });
     }
     const result = called.value;
 

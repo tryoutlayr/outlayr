@@ -19,7 +19,7 @@ export type ProviderOptions = Readonly<Record<string, number | boolean>>;
 
 export type Connect = (modelId: string) => AnyTextAdapter;
 
-export type WebSearch = (maxSearches: number) => Tool;
+export type WebSearch = (maxSearches: number, regionCode?: string) => Tool;
 
 export interface TextProvider {
     readonly connect: Config.Config<Option.Option<Connect>>;

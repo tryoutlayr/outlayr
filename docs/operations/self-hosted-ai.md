@@ -26,6 +26,8 @@ npx convex env set ANTHROPIC_API_KEY <key>
 
 **Merchant lookups** search the web through the provider's own search tool. Spend limits default to Claude's prices; on another provider set `GROUNDED_SEARCH_PRICE_MICROS`, `GROUNDED_INPUT_PRICE_MICROS_PER_TOKEN` and `GROUNDED_OUTPUT_PRICE_MICROS_PER_TOKEN`, and `GROUNDED_BUDGET_MICROS` for the ceiling per 30 days. Only Anthropic caps searches per lookup, so budget for more on the others. `openai-compatible` has no search, so lookups are skipped and expenses keep their ordinary enrichment.
 
+Set `FIRECRAWL_API_KEY` to search through [Firecrawl](https://www.firecrawl.dev) instead, on any provider, `openai-compatible` included if its model can call tools. The model sends up to two queries per lookup, and merchant names go to Firecrawl. Searches are priced at $0.002 each unless `GROUNDED_SEARCH_PRICE_MICROS` says otherwise; Firecrawl's free plan allows 10 searches a minute, and a lookup that hits the limit answers without results.
+
 ## Speech
 
 | `STT_PROVIDER` | Key | Live transcript | Clip model / live model |
