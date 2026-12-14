@@ -1,160 +1,140 @@
-import { SUGGESTED_CATEGORY_PRESETS } from "@outlayr/money/category-rules";
 import { useState } from "react";
 import type { CSSProperties } from "react";
-import { useIntlayer } from "react-intlayer";
+import { useIntlayer, useLocale } from "react-intlayer";
 
 import { logoUrl } from "@/components/dashboard/accounts/identity-picker";
-import { useDateFormat } from "@/components/dashboard/home/format";
+import { titled, useDateFormat, useWholeMoney } from "@/components/dashboard/home/format";
 import { usePresetLabel } from "@/components/dashboard/settings/categories/preset-label";
 import { MerchantTile } from "@/components/ledger/tiles";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 
-const BALANCE = 1214.6;
 const CURRENCY = "USD";
-const DAY_MS = 86_400_000;
-const MONTH_LENGTH = 7;
+const SPENT = 1684.2;
+// Five earlier months, then this month so far, which ends the trace on the figure above it.
+const TRACE = [2010, 2150, 2140, 1910, 1950, SPENT] as const;
+const CEILING = 2400;
+const TICKS = [2400, 1800, 1200, 600, 0] as const;
+
+const ROWS = [
+    { amount: -68.25, category: "Groceries", domain: "gamaenlinea.com", merchant: "Gama Supermercados" },
+    { amount: -12.75, category: "Transport", domain: "uber.com", merchant: "Uber" },
+    { amount: -39, category: "Subscriptions", domain: "figma.com", merchant: "Figma" },
+] as const;
 
 type Stagger = CSSProperties & { "--i": number };
 
 const stagger = (index: number): Stagger => ({ "--i": index });
 
-const PRESET_COLOR = new Map(
-    [...SUGGESTED_CATEGORY_PRESETS.expense, ...SUGGESTED_CATEGORY_PRESETS.income].map((preset) => [
-        preset.name,
-        preset.color,
-    ])
-);
-const colorOf = (name: string) => PRESET_COLOR.get(name) ?? "var(--color-app-strong)";
+// Points sit in the middle of each month's column so the labels below line up under them.
+const pointX = (index: number) => ((index + 0.5) / TRACE.length) * 100;
+const pointY = (value: number) => (1 - value / CEILING) * 100;
+const POINTS = TRACE.map((value, index) => ({ x: pointX(index), y: pointY(value) }));
+const LINE = POINTS.map((point, index) => `${index === 0 ? "M" : "L"}${point.x} ${point.y}`).join(" ");
+const AREA = `${LINE} L${POINTS.at(-1)?.x ?? 0} 100 L${POINTS[0]?.x ?? 0} 100 Z`;
 
-const KPIS = [
-    { key: "netWorth", previous: 23_568.15, tone: "text-app-worth", value: 24_180.55 },
-    { key: "income", previous: 5980, tone: "text-app-income", value: 6240 },
-    { key: "spent", previous: 3122.4, tone: "text-app-trace", value: 3410.2 },
-    { key: "left", previous: 1048.35, tone: "text-app-kept", value: BALANCE },
-] as const;
-
-const ROWS = [
-    {
-        account: "Visa ·· 4821",
-        amount: -186.77,
-        category: "Groceries",
-        daysAgo: 0,
-        domain: "costco.com",
-        merchant: "Costco",
-    },
-    { account: "Visa ·· 4821", amount: -14.6, category: "Transport", daysAgo: 0, domain: "uber.com", merchant: "Uber" },
-    {
-        account: "Amex ·· 1005",
-        amount: -24,
-        category: "Shopping",
-        daysAgo: 1,
-        domain: "amazon.com",
-        merchant: "Amazon",
-    },
-    {
-        account: "Visa ·· 4821",
-        amount: -11,
-        category: "Dining Out",
-        daysAgo: 2,
-        domain: "chipotle.com",
-        merchant: "Chipotle",
-    },
-    {
-        account: "Amex ·· 1005",
-        amount: -15.49,
-        category: "Subscriptions",
-        daysAgo: 4,
-        domain: "netflix.com",
-        merchant: "Netflix",
-    },
-    {
-        account: "Wise ·· 4402",
-        amount: 2400,
-        category: "Freelance",
-        daysAgo: 6,
-        domain: "stripe.com",
-        merchant: "Stripe",
-    },
-] as const;
-
-const dayAgo = (now: number, monthStart: number, days: number) =>
-    new Date(Math.max(monthStart, now - days * DAY_MS)).toISOString().slice(0, 10);
-
-const startOfMonth = (now: number) => {
+const monthKeys = (now: number) => {
     const date = new Date(now);
-    return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1);
+    return TRACE.map((_, index) =>
+        new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() - (TRACE.length - 1 - index), 1))
+            .toISOString()
+            .slice(0, 7)
+    );
 };
-
-const kpiCell = (index: number) =>
-    ["py-3", index % 2 === 0 ? "pr-4" : "border-app-rule border-l pl-4", index < 2 ? "" : "border-app-rule border-t"]
-        .filter((part) => part !== "")
-        .join(" ");
 
 export function LedgerPreview() {
     const copy = useIntlayer("sign-in");
-    const { transactions } = useIntlayer("dashboard").nav;
+    const { locale } = useLocale();
     const { money } = useDisplayFormat();
+    const { compact } = useWholeMoney(CURRENCY);
     const date = useDateFormat();
     const presetLabel = usePresetLabel();
     const [now] = useState(() => Date.now());
-    const monthKey = new Date(now).toISOString().slice(0, MONTH_LENGTH);
-    const monthStart = startOfMonth(now);
-    const kpis = [
-        { label: copy.netWorth, ...KPIS[0] },
-        { label: copy.income, ...KPIS[1] },
-        { label: copy.spent, ...KPIS[2] },
-        { label: copy.leftThisMonth, ...KPIS[3] },
-    ];
+    const months = monthKeys(now);
     return (
-        <div className="app-rise-in border-app-rule bg-background rounded-app-xl w-full border p-5">
-            <div className="flex items-baseline gap-3">
+        <div className="app-rise-in border-app-rule bg-background rounded-app-xl w-full border p-6">
+            {/* Server and browser clocks can sit on different UTC months. */}
+            <div className="border-app-rule flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b pb-4">
                 <p className="text-app-heading font-semibold" suppressHydrationWarning>
-                    {date.month(monthKey)}
+                    {titled(date.month(months.at(-1) ?? ""), locale)}
                 </p>
                 <span className="text-muted-foreground text-app-caption">{copy.example}</span>
             </div>
-            <div className="border-app-rule mt-4 grid grid-cols-2 border-y">
-                {kpis.map((cell, index) => (
-                    <div className={kpiCell(index)} key={cell.key}>
-                        <p className="text-muted-foreground text-app-caption">{cell.label}</p>
-                        <p className={`dash-figure text-app-title mt-1 font-semibold ${cell.tone}`}>
-                            {money(cell.value, CURRENCY)}
-                        </p>
-                        <p className="text-muted-foreground text-app-caption mt-0.5">
-                            {copy.lastMonth} <span className="dash-figure">{money(cell.previous, CURRENCY)}</span>
-                        </p>
-                    </div>
-                ))}
+            <p className="text-muted-foreground text-app-caption mt-4">{copy.spentSoFar}</p>
+            <p className="dash-figure text-app-figure mt-1 font-semibold">{money(SPENT, CURRENCY)}</p>
+            <div className="text-muted-foreground text-app-caption dash-figure mt-5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3">
+                {/* Labels share one grid cell so the column takes the widest one, each offset to its gridline. */}
+                <div className="grid h-28 text-right">
+                    {TICKS.map((tick) => (
+                        <span
+                            className="relative col-start-1 row-start-1 h-4 -translate-y-1/2 leading-4 whitespace-nowrap"
+                            key={tick}
+                            style={{ top: `${pointY(tick)}%` }}
+                        >
+                            {compact(tick)}
+                        </span>
+                    ))}
+                </div>
+                <div className="app-chart-in relative h-28">
+                    <svg
+                        className="absolute inset-0 size-full overflow-visible"
+                        preserveAspectRatio="none"
+                        viewBox="0 0 100 100"
+                    >
+                        {TICKS.map((tick) => (
+                            <line
+                                className="stroke-app-rule"
+                                key={tick}
+                                strokeDasharray={tick === 0 ? undefined : "3 3"}
+                                vectorEffect="non-scaling-stroke"
+                                x1={0}
+                                x2={100}
+                                y1={pointY(tick)}
+                                y2={pointY(tick)}
+                            />
+                        ))}
+                        <path className="fill-app-trace/8" d={AREA} />
+                        <path
+                            className="stroke-app-trace"
+                            d={LINE}
+                            fill="none"
+                            strokeLinejoin="round"
+                            strokeWidth={2}
+                            vectorEffect="non-scaling-stroke"
+                        />
+                    </svg>
+                    {/* Dots stay round in HTML; the stretched SVG would squash them. */}
+                    {POINTS.map((point) => (
+                        <span
+                            className="bg-app-trace ring-background absolute size-1.5 -translate-1/2 rounded-full ring-2"
+                            key={point.x}
+                            style={{ left: `${point.x}%`, top: `${point.y}%` }}
+                        />
+                    ))}
+                </div>
+                <div className="col-start-2 mt-2 grid grid-cols-6 text-center">
+                    {months.map((key) => (
+                        <span className="min-w-0 truncate" key={key} suppressHydrationWarning>
+                            {date.monthShort(key)}
+                        </span>
+                    ))}
+                </div>
             </div>
-            <p className="text-app-label mt-5 mb-1 font-medium">{transactions}</p>
-            <div>
+            <div className="border-app-rule mt-5 border-t pt-1">
                 {ROWS.map((row, index) => (
                     <div
-                        className="app-row-in border-app-rule grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-3 border-b py-2.5 last:border-b-0"
+                        className="app-row-in grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 py-2.5"
                         key={row.domain}
                         style={stagger(index)}
                     >
                         <MerchantTile imageUrl={logoUrl(row.domain)} name={row.merchant} size="logo" />
                         <span className="min-w-0">
-                            <span className="text-app-body block truncate font-medium">{row.merchant}</span>
-                            <span className="text-muted-foreground text-app-caption flex min-w-0 flex-wrap items-center gap-x-1.5">
-                                <span
-                                    aria-hidden
-                                    className="size-1.5 shrink-0 rounded-full"
-                                    style={{ backgroundColor: colorOf(row.category) }}
-                                />
-                                <span className="min-w-0 flex-1 wrap-anywhere">{presetLabel(row.category)}</span>
-                                <span className="basis-full">{row.account}</span>
+                            <span className="text-app-body block font-medium wrap-anywhere">{row.merchant}</span>
+                            <span className="text-muted-foreground text-app-caption block wrap-anywhere">
+                                {presetLabel(row.category)}
                             </span>
                         </span>
-                        {/* Server and browser clocks can sit on different UTC days. */}
-                        <span className="dash-figure text-muted-foreground text-app-caption" suppressHydrationWarning>
-                            {date.day(dayAgo(now, monthStart, row.daysAgo))}
-                        </span>
-                        <span
-                            className={`dash-figure text-app-body text-right font-medium whitespace-nowrap ${row.amount > 0 ? "text-app-income" : "text-app-spend"}`}
-                        >
-                            {money(row.amount, CURRENCY, row.amount > 0 ? "always" : "auto")}
+                        <span className="dash-figure text-app-body text-app-spend text-right font-medium whitespace-nowrap">
+                            {money(row.amount, CURRENCY)}
                         </span>
                     </div>
                 ))}

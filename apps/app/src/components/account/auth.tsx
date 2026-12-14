@@ -128,17 +128,13 @@ export function HeaderWho({ children, email }: { children: ReactNode; email: str
 export function PasswordField({
     error,
     label,
-    labelAction,
     ...input
-}: Omit<InputProps, "type"> & { error?: ReactNode; label: ReactNode; labelAction?: ReactNode }) {
+}: Omit<InputProps, "type"> & { error?: ReactNode; label: ReactNode }) {
     const copy = useIntlayer("sign-in");
     const [shown, setShown] = useState(false);
     return (
         <Field invalid={Boolean(error)}>
-            <div className="flex w-full flex-wrap items-center justify-between gap-2">
-                <Field.Label className="w-auto">{label}</Field.Label>
-                {labelAction ? <span className="min-w-0">{labelAction}</span> : null}
-            </div>
+            <Field.Label>{label}</Field.Label>
             <Input.Group size="lg">
                 <Input {...input} type={shown ? "text" : "password"} />
                 <Input.Addon align="end">

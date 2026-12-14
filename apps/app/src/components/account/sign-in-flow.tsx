@@ -227,19 +227,23 @@ export function SignInFlow({ onDone, target }: { onDone: (method: SignInMethod) 
         error !== null && !FIELD_FAILURES.has(error) ? <FormError className="mb-1">{failure}</FormError> : null;
     const fieldFailure = (key: FailureKey) => (error === key ? failure : undefined);
     const label = (action: Action, idle: ReactNode, working: ReactNode) => (pending === action ? working : idle);
-    const passwordAction = sendingCode ? (
-        <output className="text-muted-foreground text-app-label">{copy.sendingCode}</output>
-    ) : (
-        <Button
-            className="text-muted-foreground h-auto px-0 font-normal"
-            disabled={busy}
-            onClick={requestReset}
-            size="sm"
-            type="button"
-            variant="link"
-        >
-            {copy.forgot}
-        </Button>
+    const forgotRow = (
+        <div className="-mt-1 flex min-h-6 items-center">
+            {sendingCode ? (
+                <output className="text-muted-foreground text-app-label">{copy.sendingCode}</output>
+            ) : (
+                <Button
+                    className="h-auto px-0 font-medium"
+                    disabled={busy}
+                    onClick={requestReset}
+                    size="sm"
+                    type="button"
+                    variant="link"
+                >
+                    {copy.forgot}
+                </Button>
+            )}
+        </div>
     );
     const resendRow = (onResend: () => void) => (
         <p className="text-muted-foreground text-app-label mt-3">
@@ -395,15 +399,7 @@ export function SignInFlow({ onDone, target }: { onDone: (method: SignInMethod) 
     }
 
     return (
-        <AuthSplit
-            actions={
-                <Button disabled={busy} onClick={() => go("create")} size="sm" type="button" variant="ghost">
-                    {copy.createAccount}
-                </Button>
-            }
-            footer={<Agreement />}
-            step={step}
-        >
+        <AuthSplit footer={<Agreement />} step={step}>
             <AuthHead title={copy.title} />
             <SocialRow disabled={busy} onApple={() => social("apple")} onGoogle={() => social("google")} />
             <Divider>{copy.or}</Divider>
@@ -422,10 +418,10 @@ export function SignInFlow({ onDone, target }: { onDone: (method: SignInMethod) 
                     autoComplete="current-password"
                     error={fieldFailure("credentials")}
                     label={copy.password}
-                    labelAction={passwordAction}
                     onChange={(event) => setPassword(event.target.value)}
                     value={password}
                 />
+                {forgotRow}
                 {band}
                 <Button
                     aria-busy={pending === "sign-in"}
@@ -437,6 +433,19 @@ export function SignInFlow({ onDone, target }: { onDone: (method: SignInMethod) 
                     {label("sign-in", copy.signIn, copy.signingIn)}
                 </Button>
             </form>
+            <p className="text-muted-foreground text-app-label mt-4 flex flex-wrap items-baseline justify-center gap-x-1.5 text-center">
+                {copy.newTo}
+                <Button
+                    className="text-foreground h-auto px-0 font-medium"
+                    disabled={busy}
+                    onClick={() => go("create")}
+                    size="sm"
+                    type="button"
+                    variant="link"
+                >
+                    {copy.createAccount}
+                </Button>
+            </p>
         </AuthSplit>
     );
 }
