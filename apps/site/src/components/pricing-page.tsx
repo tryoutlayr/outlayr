@@ -10,8 +10,6 @@ import { proPrices } from "@/lib/pro-prices";
 import { Pricing } from "./pricing";
 
 const WEB_CHECKOUT = `${APP_URL}/pro?plan=annual&from=pricing`;
-// Cards issued in Venezuela are rarely accepted by Stripe, so its buyers only see the stores.
-const STORES_ONLY: ReadonlySet<string> = new Set(["VE"]);
 
 export function PricingPage({ visitor }: { visitor: string | null }) {
     const { bank, cancel, capture, country, lead, localCountry, prices, title, web, webNote } = useCopy("pricing");
@@ -45,20 +43,16 @@ export function PricingPage({ visitor }: { visitor: string | null }) {
                 </div>
                 <div className="mt-10 delay-200" data-reveal>
                     <StoreBadges lead="app-store" placement="pricing" />
-                    {visitor !== null && STORES_ONLY.has(visitor) ? null : (
-                        <>
-                            <a
-                                className="mt-5 inline-block underline underline-offset-4 hover:no-underline"
-                                data-placement="pricing"
-                                data-track="web_checkout_clicked"
-                                data-web-checkout
-                                href={WEB_CHECKOUT}
-                            >
-                                {web({ yearly: local.webYearly })} →
-                            </a>
-                            <p className="text-muted mt-2 text-sm">{webNote}</p>
-                        </>
-                    )}
+                    <a
+                        className="mt-5 inline-block underline underline-offset-4 hover:no-underline"
+                        data-placement="pricing"
+                        data-track="web_checkout_clicked"
+                        data-web-checkout
+                        href={WEB_CHECKOUT}
+                    >
+                        {web({ yearly: local.webYearly })} →
+                    </a>
+                    <p className="text-muted mt-2 text-sm">{webNote}</p>
                 </div>
             </header>
             <Pricing visitor={visitor} />
