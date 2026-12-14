@@ -1,9 +1,10 @@
 import { reportAffiliateSignup } from "@outlayr/shared/affiliate";
+import { useMirror } from "@outlayr/shared/lifecycle";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import { Button } from "panelui-web/button";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
@@ -28,7 +29,13 @@ const EMAIL_ADDRESS = /^[^\s@]+@[^\s@]+\.[^\s@]+$/u;
 type Step = "create" | "reset" | "sign-in" | "verify";
 type Action = "create" | "other" | "reset" | "sign-in" | "verify";
 
-const FIELD_FAILURES: ReadonlySet<FailureKey> = new Set(["code", "credentials", "email"]);
+// A failure with no field on the current step, like a refused sign-in right after a reset, shows as a notice instead.
+const STEP_FIELDS: Record<Step, ReadonlySet<FailureKey>> = {
+    create: new Set(["email"]),
+    reset: new Set(["code"]),
+    "sign-in": new Set(["credentials", "email"]),
+    verify: new Set(["code"]),
+};
 
 const signInWithEmail = Effect.fn("SignIn.signIn")(function* signInWithEmail(
     email: string,
@@ -129,13 +136,40 @@ export function SignInFlow({ onDone, target }: { onDone: (method: SignInMethod) 
     const [error, setError] = useState<FailureKey | null>(null);
     const [resent, setResent] = useState(false);
     const [sendingCode, setSendingCode] = useState(false);
+    const [fromCreate, setFromCreate] = useState(false);
+    const emailInput = useRef<HTMLInputElement>(null);
+    const passwordInput = useRef<HTMLInputElement>(null);
+    const codeInput = useRef<HTMLInputElement>(null);
+    const newCodeButton = useRef<HTMLButtonElement>(null);
+    const [focusTo, setFocusTo] = useState<{ key: FailureKey } | null>(null);
 
-    const go = (next: Step) => {
+    // After the render, so the field already says why it is invalid when a screen reader lands on it.
+    useMirror([focusTo], ([request]) => {
+        const fields: Partial<Record<FailureKey, HTMLElement | null>> = {
+            // Locked, the code input is disabled and would drop focus to the page.
+            attempts: newCodeButton.current,
+            code: codeInput.current,
+            credentials: passwordInput.current,
+            email: emailInput.current,
+        };
+        if (request) {
+            fields[request.key]?.focus();
+        }
+        return undefined;
+    });
+
+    const go = (next: Step, viaCreate = false) => {
         setError(null);
         setResent(false);
         setCode("");
         setPassword("");
+        setFromCreate(viaCreate);
         setStep(next);
+    };
+
+    const fail = (key: FailureKey) => {
+        setError(key);
+        setFocusTo({ key });
     };
 
     const run = (program: Effect.Effect<void, AuthFailure>, action: Action = "other") => {
@@ -143,7 +177,7 @@ export function SignInFlow({ onDone, target }: { onDone: (method: SignInMethod) 
         setPending(action);
         Effect.runFork(
             program.pipe(
-                Effect.catchTags({ AuthFailure: (failure) => Effect.sync(() => setError(failureKey(failure))) }),
+                Effect.catchTags({ AuthFailure: (failure) => Effect.sync(() => fail(failureKey(failure))) }),
                 Effect.ensuring(Effect.sync(() => setPending(null)))
             )
         );
@@ -156,6 +190,9 @@ export function SignInFlow({ onDone, target }: { onDone: (method: SignInMethod) 
 
     const signIn = (event: FormEvent) => {
         event.preventDefault();
+        if (busy) {
+            return;
+        }
         run(
             signInWithEmail(email, password, onDone).pipe(
                 Effect.catchIf(
@@ -169,23 +206,31 @@ export function SignInFlow({ onDone, target }: { onDone: (method: SignInMethod) 
 
     const create = (event: FormEvent) => {
         event.preventDefault();
+        if (busy) {
+            return;
+        }
         if (!EMAIL_ADDRESS.test(email)) {
-            setError("email");
+            fail("email");
             return;
         }
         run(
-            createAccount(email, password, () => go("verify")),
+            createAccount(email, password, () => go("verify", true)),
             "create"
         );
     };
 
-    const verify = (otp: string) => run(verifyEmail(email, otp, onDone), "verify");
+    const verify = (otp: string) => {
+        if (!busy) {
+            run(verifyEmail(email, otp, onDone), "verify");
+        }
+    };
 
     const resendVerification = () =>
         run(
             resendVerificationCode(email, () => {
                 setCode("");
                 setResent(true);
+                setFocusTo({ key: "code" });
             })
         );
 
@@ -196,11 +241,15 @@ export function SignInFlow({ onDone, target }: { onDone: (method: SignInMethod) 
             resendResetCode(email, () => {
                 setCode("");
                 setResent(true);
+                setFocusTo({ key: "code" });
             })
         );
 
     const reset = (event: FormEvent) => {
         event.preventDefault();
+        if (busy) {
+            return;
+        }
         run(resetPassword(email, code, password, onDone), "reset");
     };
 
@@ -224,9 +273,18 @@ export function SignInFlow({ onDone, target }: { onDone: (method: SignInMethod) 
     const shownFailure = error === null ? null : copy.failures[error].value;
     const failure = error === "unknown" ? genericOf().value : shownFailure;
     const band =
-        error !== null && !FIELD_FAILURES.has(error) ? <FormError className="mb-1">{failure}</FormError> : null;
+        error !== null && !STEP_FIELDS[step].has(error) ? (
+            <FormError className={step === "verify" ? "mb-4" : "mb-1"}>{failure}</FormError>
+        ) : null;
     const fieldFailure = (key: FailureKey) => (error === key ? failure : undefined);
     const label = (action: Action, idle: ReactNode, working: ReactNode) => (pending === action ? working : idle);
+    // A native disable drops focus to the page; pending, the button stays focusable and the handler ignores presses.
+    const sendable = (action: Action, ready: boolean) => ({
+        "aria-busy": pending === action,
+        "aria-disabled": pending === action || undefined,
+        className: "w-full aria-disabled:opacity-50",
+        disabled: (busy && pending !== action) || !ready,
+    });
     const forgotRow = (
         <div className="-mt-1 flex min-h-6 items-center">
             {sendingCode ? (
@@ -264,6 +322,7 @@ export function SignInFlow({ onDone, target }: { onDone: (method: SignInMethod) 
     if (step === "create") {
         return (
             <AuthSplit
+                anchored
                 actions={
                     <Button disabled={busy} onClick={() => go("sign-in")} size="sm" type="button" variant="ghost">
                         {copy.signIn}
@@ -281,6 +340,7 @@ export function SignInFlow({ onDone, target }: { onDone: (method: SignInMethod) 
                         label={copy.email}
                         onChange={(event) => setEmail(event.target.value.trim())}
                         readOnly={busy}
+                        ref={emailInput}
                         size="lg"
                         value={email}
                     />
@@ -292,13 +352,7 @@ export function SignInFlow({ onDone, target }: { onDone: (method: SignInMethod) 
                         value={password}
                     />
                     {band}
-                    <Button
-                        aria-busy={pending === "create"}
-                        className="w-full"
-                        disabled={busy || !email || !newPasswordReady}
-                        size="lg"
-                        type="submit"
-                    >
+                    <Button {...sendable("create", Boolean(email) && newPasswordReady)} size="lg" type="submit">
                         {label("create", copy.createAccount, copy.creating)}
                     </Button>
                 </form>
@@ -309,15 +363,18 @@ export function SignInFlow({ onDone, target }: { onDone: (method: SignInMethod) 
     if (step === "verify") {
         const locked = error === "attempts";
         return (
-            <AuthSplit step={step}>
+            <AuthSplit anchored step={step}>
                 <BackLink disabled={busy} label={copy.back.value} onClick={() => go("sign-in")} />
                 <AuthHead
-                    body={copy.codeSent({ email: <span className="text-foreground font-medium">{email}</span> })}
+                    body={(fromCreate ? copy.signupSent : copy.codeSent)({
+                        email: <span className="text-foreground font-medium">{email}</span>,
+                    })}
                     title={copy.verifyTitle}
                 />
                 <CodeField
                     disabled={locked}
                     error={fieldFailure("code")}
+                    inputRef={codeInput}
                     label={copy.codeLabel}
                     onChange={(next) => {
                         // A keystroke past six digits normalizes back to the same code; resending it burns an attempt.
@@ -328,7 +385,7 @@ export function SignInFlow({ onDone, target }: { onDone: (method: SignInMethod) 
                         if (error === "code") {
                             setError(null);
                         }
-                        if (next.length === CODE_LENGTH && !busy) {
+                        if (next.length === CODE_LENGTH) {
                             verify(next);
                         }
                     }}
@@ -336,15 +393,20 @@ export function SignInFlow({ onDone, target }: { onDone: (method: SignInMethod) 
                 />
                 {band}
                 {locked ? (
-                    <Button className="w-full" disabled={busy} onClick={resendVerification} size="lg" type="button">
+                    <Button
+                        className="w-full"
+                        disabled={busy}
+                        onClick={resendVerification}
+                        ref={newCodeButton}
+                        size="lg"
+                        type="button"
+                    >
                         {copy.resend}
                     </Button>
                 ) : (
                     <>
                         <Button
-                            aria-busy={pending === "verify"}
-                            className="w-full"
-                            disabled={busy || code.length < CODE_LENGTH}
+                            {...sendable("verify", code.length === CODE_LENGTH)}
                             onClick={() => verify(code)}
                             size="lg"
                             type="button"
@@ -360,12 +422,13 @@ export function SignInFlow({ onDone, target }: { onDone: (method: SignInMethod) 
 
     if (step === "reset") {
         return (
-            <AuthSplit step={step}>
+            <AuthSplit anchored step={step}>
                 <BackLink disabled={busy} label={copy.back.value} onClick={() => go("sign-in")} />
                 <AuthHead body={copy.resetBody({ email })} title={copy.resetTitle} />
                 <form className="flex flex-col gap-4" onSubmit={reset}>
                     <CodeField
                         error={fieldFailure("code")}
+                        inputRef={codeInput}
                         label={copy.codeLabel}
                         onChange={(next) => {
                             setCode(next);
@@ -384,9 +447,7 @@ export function SignInFlow({ onDone, target }: { onDone: (method: SignInMethod) 
                     />
                     {band}
                     <Button
-                        aria-busy={pending === "reset"}
-                        className="w-full"
-                        disabled={busy || code.length < CODE_LENGTH || !newPasswordReady}
+                        {...sendable("reset", code.length === CODE_LENGTH && newPasswordReady)}
                         size="lg"
                         type="submit"
                     >
@@ -399,7 +460,7 @@ export function SignInFlow({ onDone, target }: { onDone: (method: SignInMethod) 
     }
 
     return (
-        <AuthSplit footer={<Agreement />} step={step}>
+        <AuthSplit anchored footer={<Agreement />} step={step}>
             <AuthHead title={copy.title} />
             <SocialRow disabled={busy} onApple={() => social("apple")} onGoogle={() => social("google")} />
             <Divider>{copy.or}</Divider>
@@ -411,6 +472,7 @@ export function SignInFlow({ onDone, target }: { onDone: (method: SignInMethod) 
                     label={copy.email}
                     onChange={(event) => setEmail(event.target.value.trim())}
                     readOnly={busy}
+                    ref={emailInput}
                     size="lg"
                     value={email}
                 />
@@ -419,17 +481,12 @@ export function SignInFlow({ onDone, target }: { onDone: (method: SignInMethod) 
                     error={fieldFailure("credentials")}
                     label={copy.password}
                     onChange={(event) => setPassword(event.target.value)}
+                    ref={passwordInput}
                     value={password}
                 />
                 {forgotRow}
                 {band}
-                <Button
-                    aria-busy={pending === "sign-in"}
-                    className="w-full"
-                    disabled={busy || !email || !password}
-                    size="lg"
-                    type="submit"
-                >
+                <Button {...sendable("sign-in", Boolean(email && password))} size="lg" type="submit">
                     {label("sign-in", copy.signIn, copy.signingIn)}
                 </Button>
             </form>
