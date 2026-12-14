@@ -900,6 +900,18 @@ export const features = {
             { see: "Payment details" },
         ],
     },
+    "password-reset-new-code": {
+        link: "/onboarding/email?step=new-password&email=verify-reset%40example.com&otp=000000",
+        proves: "A reset refused on its code offers a new code from the new-password step.",
+        says: ["reset my password", "forgot password", "the reset code expired"],
+        steps: [
+            { see: "Choose a new password" },
+            { fill: ['label="New password"', "new-password-123"] },
+            { press: 'label="Set password"' },
+            { see: "That code is wrong or expired." },
+            { see: "Send a new code" },
+        ],
+    },
 } as const satisfies Record<string, Feature>;
 
 export type FeatureId = keyof typeof features;
