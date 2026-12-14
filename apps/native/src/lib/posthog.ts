@@ -3,7 +3,6 @@ import PostHog, { PostHogPersistedProperty } from "posthog-react-native";
 import type { PostHogCustomStorage, PostHogOptions } from "posthog-react-native";
 import { Platform } from "react-native";
 
-import { META } from "@/data/app-meta-registry";
 import { groupStacklessExceptions } from "@/domain/exception-grouping";
 import { scrubQueryParams } from "@/domain/exception-scrub";
 import { dropLaunchUrl } from "@/domain/launch-url-scrub";
@@ -28,40 +27,39 @@ const options = {
     host: ENV.EXPO_PUBLIC_POSTHOG_REGION === "eu" ? "https://eu.i.posthog.com" : "https://us.i.posthog.com",
 } satisfies PostHogOptions;
 
-export const posthog =
-    !__DEV__ && ENV.EXPO_PUBLIC_POSTHOG_PROJECT_TOKEN
-        ? new PostHog(ENV.EXPO_PUBLIC_POSTHOG_PROJECT_TOKEN, {
-              ...options,
-              defaultOptIn: META.shareAnalytics.default,
-          })
-        : null;
+// oxlint-disable-next-line import/no-mutable-exports -- callers need a live binding that stays null until the device choices load.
+export let posthog: PostHog | null = null;
+// oxlint-disable-next-line import/no-mutable-exports -- the independent crash client waits for the same device read.
+export let crashReporter: PostHog | null = null;
 
-export const crashReporter =
-    !__DEV__ && ENV.EXPO_PUBLIC_POSTHOG_PROJECT_TOKEN
-        ? new PostHog(ENV.EXPO_PUBLIC_POSTHOG_PROJECT_TOKEN, {
-              ...options,
-              captureAppLifecycleEvents: false,
-              customStorage: crashStorage,
-              defaultOptIn: META.shareCrashReports.default,
-              disableGeoip: true,
-              disableRemoteFeatureFlags: true,
-              errorTracking: {
-                  autocapture: { uncaughtExceptions: true, unhandledRejections: true },
-                  exceptionSteps: { enabled: false },
-              },
-              personProfiles: "never",
-              setDefaultPersonProperties: false,
-          })
-        : null;
-
-if (crashReporter) {
-    void crashReporter.ready().then(() => {
-        crashReporter.reset([PostHogPersistedProperty.OptedOut]);
+// The SDK can send launch events immediately, and its stored opt-outs are scoped to the project token.
+export function startPostHog(share: boolean, crash: boolean) {
+    const token = ENV.EXPO_PUBLIC_POSTHOG_PROJECT_TOKEN;
+    if (__DEV__ || !token || posthog !== null) {
+        return;
+    }
+    posthog = new PostHog(token, { ...options, defaultOptIn: share });
+    const reporter = new PostHog(token, {
+        ...options,
+        captureAppLifecycleEvents: false,
+        customStorage: crashStorage,
+        defaultOptIn: crash,
+        disableGeoip: true,
+        disableRemoteFeatureFlags: true,
+        errorTracking: {
+            autocapture: { uncaughtExceptions: true, unhandledRejections: true },
+            exceptionSteps: { enabled: false },
+        },
+        personProfiles: "never",
+        setDefaultPersonProperties: false,
     });
-}
-
-if (purchaseListener) {
-    posthog?.setPersonProperties({ autolog_enabled: purchaseListener.apps().length > 0 });
+    crashReporter = reporter;
+    void reporter.ready().then(() => {
+        reporter.reset([PostHogPersistedProperty.OptedOut]);
+    });
+    if (purchaseListener) {
+        posthog.setPersonProperties({ autolog_enabled: purchaseListener.apps().length > 0 });
+    }
 }
 
 // A bare reset() also clears the stored opt-out, so analytics would restart for someone who turned them off.

@@ -3,8 +3,8 @@ import { useMeta } from "@/data/app-meta";
 import { activeProfileId, ledgerKey } from "@/lib/active-profile";
 import { reportAnalyticsChoiceCommand } from "@/lib/analytics-choice";
 import { useCloudAccount } from "@/lib/convex";
-import { useMirror } from "@/lib/lifecycle";
-import { crashReporter, posthog } from "@/lib/posthog";
+import { useLayoutMirror, useMirror } from "@/lib/lifecycle";
+import { crashReporter, posthog, startPostHog } from "@/lib/posthog";
 import { SILENT } from "@/state/atom-command";
 import { appAtomRegistry } from "@/state/atom-registry";
 import { fireAtomCommand } from "@/state/use-atom-action";
@@ -14,6 +14,11 @@ export function useAnalyticsConsent() {
     const share = useMeta(db, "shareAnalytics");
     const crash = useMeta(db, "shareCrashReports");
     const account = useCloudAccount();
+    useLayoutMirror([db, share, crash], () => {
+        if (db !== null) {
+            startPostHog(share, crash);
+        }
+    });
     useMirror([db, share], () => {
         if (posthog === null || db === null) {
             return;
@@ -37,4 +42,5 @@ export function useAnalyticsConsent() {
             );
         }
     });
+    return db !== null;
 }

@@ -3,34 +3,63 @@ import type * as Schema from "effect/Schema";
 import type { CaptureResult, Properties } from "posthog-js";
 
 import { dropNoiseExceptions } from "./exception-noise";
+import { pathWithoutLocale } from "./i18n";
 
 export type Surface = "app" | "site";
 
+const LEGACY_CONSENT = "__ph_opt_in_out_";
+
+// A visitor may skip the build that introduces the stable key. Never import another token's grant.
+export function migrateConsent(storage: Storage, token: string, key: string) {
+    if (storage.getItem(key) !== null) {
+        return;
+    }
+    const previous = storage.getItem(LEGACY_CONSENT + token);
+    if (previous === "0" || previous === "1") {
+        storage.setItem(key, previous);
+        return;
+    }
+    for (let i = 0; i < storage.length; i += 1) {
+        const name = storage.key(i);
+        if (name?.startsWith(LEGACY_CONSENT) && storage.getItem(name) === "0") {
+            storage.setItem(key, "0");
+            return;
+        }
+    }
+}
+
 const PUBLIC_PAGE =
-    /^\/(?:(?:de|es|fr|pt)(?:\/|$))?(?:(?:about|brand|delete-account|faq|open|pricing|privacy|support|terms|(?:blog|compare|countries|guides|help)(?:\/[\w-]+)?)\/?)?$/;
-const PRIVATE_PATH =
-    /^\/(?:(?:de|es|fr|pt)\/)?(?:api|auth|checkout|connect|i|join|login|photos|plaid|r|reset-password|verify)(?:\/|$)/i;
+    /^\/(?:(?:about|brand|delete-account|faq|open|pricing|privacy|support|terms|(?:blog|compare|countries|guides|help)(?:\/[\w-]+)?)\/?)?$/;
+const PRIVATE_PATH = /^\/(?:api|auth|checkout|connect|i|join|login|photos|plaid|r|reset-password|verify)(?:\/|$)/i;
 const PRIVATE_PARAM =
     /^(?:checkout|code|state|token|access_token|id_token|session_id|oauth_state_id|redirect_uri|redirect_url|callbackurl)$/i;
 
 function sensitive(url: URL) {
-    return PRIVATE_PATH.test(url.pathname) || [...url.searchParams.keys()].some((key) => PRIVATE_PARAM.test(key));
+    return (
+        PRIVATE_PATH.test(pathWithoutLocale(url.pathname)) ||
+        [...url.searchParams.keys()].some((key) => PRIVATE_PARAM.test(key))
+    );
 }
 
 export function publicPage(surface: Surface, url: URL) {
     return (
         surface === "site" &&
-        PUBLIC_PAGE.test(url.pathname) &&
+        PUBLIC_PAGE.test(pathWithoutLocale(url.pathname)) &&
         !/[=?&]/.test(url.hash) &&
         [...url.searchParams.keys()].every((key) => /^(?:utm_\w+|gclid|fbclid|ttclid)$/i.test(key))
     );
 }
 
 function pagePath(path: string) {
-    if (PRIVATE_PATH.test(path) || /(?:\/|%2f)transaction-photos(?:\/|%2f)/i.test(path)) {
+    const normalized = pathWithoutLocale(path);
+    if (PRIVATE_PATH.test(normalized) || /(?:\/|%2f)transaction-photos(?:\/|%2f)/i.test(path)) {
         return "/redacted";
     }
-    return path.replace(/^(\/(?:accounts|budgets|debts|goals|installments|settings\/categories))\/.+/, "$1");
+    const redacted = normalized.replace(
+        /^(\/(?:accounts|budgets|debts|goals|installments|settings\/categories))\/.+/,
+        "$1"
+    );
+    return redacted === normalized ? path : redacted;
 }
 
 function parseUrl(value: string, base?: string) {
@@ -73,7 +102,7 @@ function clean(key: string, value: Schema.Json): Schema.Json {
 function cleanProperties(properties: Properties): Schema.JsonObject {
     return Object.fromEntries(
         Object.entries(properties)
-            .filter(([key]) => !/title$/i.test(key))
+            .filter(([key]) => !/title$|^\$mcp_(?:error_message|intent|intent_source)$/i.test(key))
             .map(([key, value]) => [key, clean(key, value)])
     );
 }
@@ -84,7 +113,7 @@ export function protectEvent(
     url: URL,
     consented: boolean
 ): CaptureResult | null {
-    if (!event || !dropNoiseExceptions(event)) {
+    if (!event || event.properties.$exception_source === "mcp.tool_call" || !dropNoiseExceptions(event)) {
         return null;
     }
     // Replay chunks may already be compressed. Prevent private recordings at the source and reject stale chunks.

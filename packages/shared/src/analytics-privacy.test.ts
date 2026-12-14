@@ -1,7 +1,8 @@
 import type { CaptureResult } from "posthog-js";
 import { expect, test } from "vite-plus/test";
 
-import { protectEvent, safeUrl } from "./analytics-privacy";
+import { migrateConsent, protectEvent, safeUrl } from "./analytics-privacy";
+import { SITE_LOCALES } from "./i18n";
 
 const site = new URL("https://tryoutlayr.com/es/guides/expenses?utm_source=community");
 const snapshot: CaptureResult = { event: "$snapshot", properties: { $snapshot_data: ["chunk"] }, uuid: "replay" };
@@ -70,4 +71,53 @@ test("discards errors on sensitive pages, keeping clean stacks on the next SPA r
     expect(JSON.stringify(result)).not.toContain("secret");
     const delayed = { ...event, properties: { $current_url: "/login?code=secret" } };
     expect(protectEvent(delayed, "app", new URL("/accounts", site), true)).toBeNull();
+});
+
+test("hides localized reports and invites in pageviews and URL properties", () => {
+    const page = { event: "$pageview", properties: {}, uuid: "page" };
+    for (const locale of SITE_LOCALES) {
+        for (const path of ["r", "join"]) {
+            const url = new URL(`/${locale}/${path}/secret`, site);
+            expect(protectEvent(page, "site", url, true)).toBeNull();
+            expect(safeUrl(url.href)).not.toContain("secret");
+        }
+    }
+    expect(safeUrl("/ja/pricing")).toBe("/ja/pricing");
+});
+
+test("keeps tool outcomes without financial input echoed in agent intent or errors", () => {
+    const tool = {
+        event: "$mcp_tool_call",
+        properties: { $mcp_intent: "secret", $mcp_error_message: "secret", $mcp_is_error: true },
+        uuid: "tool",
+    };
+    expect(protectEvent(tool, "site", site, false)?.properties).toStrictEqual({ $mcp_is_error: true });
+    const error = {
+        event: "$exception",
+        properties: { $exception_source: "mcp.tool_call", $exception_list: [{ value: "secret" }] },
+        uuid: "error",
+    };
+    expect(protectEvent(error, "site", site, false)).toBeNull();
+});
+
+test("honors a legacy refusal even when a visitor skips straight to a new project", () => {
+    const entries = new Map([["__ph_opt_in_out_us", "0"]]);
+    const storage = {
+        clear: () => entries.clear(),
+        getItem: (key: string) => entries.get(key) ?? null,
+        key: (index: number) => [...entries.keys()][index] ?? null,
+        get length() {
+            return entries.size;
+        },
+        removeItem: (key: string) => entries.delete(key),
+        setItem: (key: string, value: string) => entries.set(key, value),
+    };
+    migrateConsent(storage, "eu", "site");
+    expect(entries.get("site")).toBe("0");
+    entries.set("site", "1");
+    migrateConsent(storage, "us", "site");
+    expect(entries.get("site")).toBe("1");
+    entries.set("__ph_opt_in_out_us", "1");
+    migrateConsent(storage, "eu", "app");
+    expect(entries.has("app")).toBeFalsy();
 });

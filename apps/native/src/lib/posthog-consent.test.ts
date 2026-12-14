@@ -15,6 +15,7 @@ const mockState: { account: boolean; crash: boolean; db: object | null; share: b
     db: null,
     share: true,
 };
+const mockStart = vi.fn();
 const mockOptIn = vi.fn(async () => undefined);
 const mockOptOut = vi.fn(async () => undefined);
 const mockCrashOptIn = vi.fn(async () => undefined);
@@ -30,11 +31,13 @@ vi.mock("@/lib/analytics-choice", () => ({ reportAnalyticsChoiceCommand: report.
 vi.mock("@/state/atom-registry", () => ({ appAtomRegistry: {} }));
 vi.mock("@/state/use-atom-action", () => ({ fireAtomCommand: report.fire }));
 vi.mock("@/lib/posthog", () => ({
+    startPostHog: (share: boolean, crash: boolean) => mockStart(share, crash),
     crashReporter: { optIn: () => mockCrashOptIn(), optOut: () => mockCrashOptOut() },
     posthog: { optIn: () => mockOptIn(), optOut: () => mockOptOut() },
 }));
 
 beforeEach(() => {
+    mockStart.mockClear();
     mockOptIn.mockClear();
     mockOptOut.mockClear();
     mockCrashOptIn.mockClear();
@@ -47,11 +50,16 @@ beforeEach(() => {
 });
 
 describe("useAnalyticsConsent", () => {
-    it("leaves the SDK's persisted choice alone until the database is open", async () => {
-        await renderHook(useAnalyticsConsent);
+    it("waits for both device choices before the SDK can send launch events", async () => {
+        const { rerender } = await renderHook(useAnalyticsConsent);
+        expect(mockStart).not.toHaveBeenCalled();
         expect(mockOptIn).not.toHaveBeenCalled();
         expect(mockOptOut).not.toHaveBeenCalled();
         expect(report.fire).not.toHaveBeenCalled();
+        mockState.db = {};
+        mockState.share = false;
+        await rerender(undefined);
+        expect(mockStart).toHaveBeenCalledWith(false, true);
     });
 
     it("opts out once the stored setting is off", async () => {

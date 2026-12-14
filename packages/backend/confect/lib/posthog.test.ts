@@ -56,9 +56,12 @@ describe("regional PostHog routing", () => {
     it("retries a legacy failure even when both regions use the same project number", async () => {
         migration();
         let refuseLegacy = true;
-        const requests = new Map<string, string | null>();
+        const requests = new Map<string, { authorization: string | null; body: string }>();
         vi.stubGlobal("fetch", async (input: URL, init: RequestInit) => {
-            requests.set(input.hostname, new Headers(init.headers).get("authorization"));
+            requests.set(input.hostname, {
+                authorization: new Headers(init.headers).get("authorization"),
+                body: await new Response(init.body).text(),
+            });
             const refused = refuseLegacy && input.hostname === "us.posthog.com";
             return Response.json({ deletion_errors: refused ? [{}] : [] });
         });
@@ -67,10 +70,11 @@ describe("regional PostHog routing", () => {
         refuseLegacy = false;
         requests.clear();
         await erase();
+        const body = JSON.stringify({ delete_events: true, delete_recordings: true, distinct_ids: ["account-1"] });
         expect(requests).toStrictEqual(
             new Map([
-                ["eu.posthog.com", "Bearer test-posthog-personal-api-key"],
-                ["us.posthog.com", "Bearer old-key"],
+                ["eu.posthog.com", { authorization: "Bearer test-posthog-personal-api-key", body }],
+                ["us.posthog.com", { authorization: "Bearer old-key", body }],
             ])
         );
     });

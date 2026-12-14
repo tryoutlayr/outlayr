@@ -131,13 +131,13 @@ function ScreenView() {
 }
 
 function Analytics() {
-    useAnalyticsConsent();
     return <ScreenView key={usePathname()} />;
 }
 
 function ActivatedCloudRuntime({ children }: { children: ReactNode }) {
     const { accountId, billingId } = useAuthSession();
-    usePostHogIdentity();
+    const analyticsReady = useAnalyticsConsent();
+    usePostHogIdentity(analyticsReady);
     if (cloudRuntime === null) {
         return children;
     }

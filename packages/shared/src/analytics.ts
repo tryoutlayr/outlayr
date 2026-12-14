@@ -3,7 +3,7 @@ import * as Schema from "effect/Schema";
 import type { PostHog, Properties } from "posthog-js";
 
 import type { Surface } from "./analytics-privacy";
-import { protectEvent, publicPage, safeUrl } from "./analytics-privacy";
+import { migrateConsent, protectEvent, publicPage, safeUrl } from "./analytics-privacy";
 
 export type Consent = "denied" | "granted" | "pending";
 
@@ -129,6 +129,13 @@ export const startAnalytics = Effect.fn("Analytics.start")(function* startAnalyt
     });
     site = surface === "site";
     const marketing = publicPage(surface, new URL(location.href));
+    const consentKey = `outlayr.posthog.consent.${surface}`;
+    let storageAvailable = true;
+    try {
+        migrateConsent(localStorage, token, consentKey);
+    } catch {
+        storageAvailable = false;
+    }
     client.init(token, {
         advanced_disable_feature_flags: true,
         api_host: "https://relay.tryoutlayr.com",
@@ -137,8 +144,9 @@ export const startAnalytics = Effect.fn("Analytics.start")(function* startAnalyt
             protectEvent(event, surface, new URL(location.href), event?.event === "$snapshot" && allowsReplay(client)),
         capture_dead_clicks: marketing,
         capture_exceptions: true,
-        capture_performance: { network_timing: false, web_vitals: true, web_vitals_attribution: marketing },
-        capture_webmcp: surface === "site",
+        capture_performance: { network_timing: false, web_vitals_attribution: marketing },
+        capture_webmcp: site ? { intent: false } : false,
+        consent_persistence_name: consentKey,
         cookieless_mode: "on_reject",
         defaults: "2026-08-30",
         disable_capture_url_hashes: true,
@@ -169,7 +177,7 @@ export const startAnalytics = Effect.fn("Analytics.start")(function* startAnalyt
         recordOnFirstInteraction(client);
     }
     const sendsGpc = "globalPrivacyControl" in navigator && navigator.globalPrivacyControl === true;
-    const asksFirst = country === null || ASK_FIRST.has(country) || sendsGpc;
+    const asksFirst = !storageAvailable || country === null || ASK_FIRST.has(country) || sendsGpc;
     if (!asksFirst && client.get_explicit_consent_status() === "pending") {
         client.opt_in_capturing({ captureEventName: false });
     }

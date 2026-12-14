@@ -101,7 +101,7 @@ const eraseInProject = Effect.fn("PostHog.eraseInProject")(
     function* eraseInProject(config: PostHogConfig, distinctId: string) {
         const request = yield* HttpClientRequest.post(`${postHogProjectUrl(config)}/persons/bulk_delete/`).pipe(
             HttpClientRequest.bearerToken(config.personalApiKey),
-            HttpClientRequest.bodyJson({ delete_events: true, distinct_ids: [distinctId] }),
+            HttpClientRequest.bodyJson({ delete_events: true, delete_recordings: true, distinct_ids: [distinctId] }),
             Effect.catchTags({ HttpBodyError: transport })
         );
         const response = yield* HttpClient.execute(request).pipe(Effect.catchTags({ HttpClientError: transport }));

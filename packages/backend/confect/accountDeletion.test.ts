@@ -173,7 +173,7 @@ describe("billing erasure", () => {
             })
         );
         expect(requests).toContainEqual({
-            body: JSON.stringify({ delete_events: true, distinct_ids: [owner.userId] }),
+            body: JSON.stringify({ delete_events: true, delete_recordings: true, distinct_ids: [owner.userId] }),
             method: "POST",
             url: "https://us.posthog.com/api/projects/12345/persons/bulk_delete/",
         });

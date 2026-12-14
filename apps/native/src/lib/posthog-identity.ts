@@ -12,11 +12,11 @@ const posthogReadyCommand = createCommand({
     label: "posthog:ready",
 });
 
-export function usePostHogIdentity() {
+export function usePostHogIdentity(ready: boolean) {
     const { accountId, gate } = useAuthSession();
-    useMirror([accountId, gate], () => {
+    useMirror([accountId, gate, ready], () => {
         const client = posthog;
-        if (client === null || (accountId === null && gate !== "signed-out")) {
+        if (!ready || client === null || (accountId === null && gate !== "signed-out")) {
             return;
         }
         let live = true;
