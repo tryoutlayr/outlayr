@@ -12,7 +12,7 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
-import { AuthHead, AuthSplit, HeaderWho, TintAvatar } from "@/components/account/auth";
+import { AuthHead, AuthSplit, ContextPanel, HeaderWho, TintAvatar } from "@/components/account/auth";
 import { LookTile } from "@/components/ledger/tiles";
 import { FormError } from "@/components/ui/form-error";
 import { authClient } from "@/lib/auth-client";
@@ -83,20 +83,49 @@ function InvalidInvite({ code, signedIn }: { code: string | null; signedIn: bool
     const copy = useIntlayer("invite-claim");
     const invite = useIntlayer("dashboard-invite");
     return (
-        <AuthSplit actions={<HeaderAction code={code} signedIn={signedIn} />}>
+        <AuthSplit actions={<HeaderAction code={code} signedIn={signedIn} />} rail={false}>
             <div className="flex flex-col items-start">
                 <span className="opacity-55">
                     <LookTile look={INVALID_LOOK} size="2xl" />
                 </span>
-                <h1 className="text-app-hero sm:text-app-hero-lg pt-5 font-semibold tracking-tight">
-                    {copy.invalidTitle}
-                </h1>
+                <h1 className="text-app-figure pt-5 font-semibold tracking-tight">{copy.invalidTitle}</h1>
                 <p className="text-muted-foreground text-app-body pt-2">{invite.refusal.invalid}</p>
-                <Button className="mt-6 w-full" render={<Link to="/" />} size="lg" variant="outline">
+                <Button className="mt-6 w-full" render={<Link to="/" />} size="lg">
                     {copy.goHome}
                 </Button>
             </div>
         </AuthSplit>
+    );
+}
+
+/** The friend and the code, for the rail: the referral itself, never a sample ledger. */
+function ReferralPanel({ code, name }: { code: string; name: string | null }) {
+    const copy = useIntlayer("invite-claim");
+    const invite = useIntlayer("dashboard-invite");
+    return (
+        <ContextPanel>
+            <div className="flex items-center gap-3">
+                {name === null ? (
+                    <span className="bg-app-tint/12 text-app-tint flex size-10 shrink-0 items-center justify-center rounded-full">
+                        <HugeiconsIcon icon={GiftIcon} size={20} strokeWidth={1.8} />
+                    </span>
+                ) : (
+                    <TintAvatar name={name} size={40} />
+                )}
+                <div className="min-w-0">
+                    <p className="text-app-title font-semibold wrap-anywhere">{name ?? copy.fromFriend}</p>
+                    {name === null ? null : (
+                        <p className="text-muted-foreground text-app-caption">{copy.from({ name })}</p>
+                    )}
+                </div>
+            </div>
+            <div className="border-app-rule mt-5 flex items-baseline justify-between gap-4 border-t pt-4">
+                <span className="text-muted-foreground text-app-caption">{invite.codeLabel}</span>
+                <span className="dash-figure text-app-title tracking-[0.18em] select-all">
+                    {formatReferralCode(code)}
+                </span>
+            </div>
+        </ContextPanel>
     );
 }
 
@@ -197,6 +226,7 @@ function ValidInvite({ code, name, signedIn }: { code: string; name: string | nu
         <AuthSplit
             actions={<HeaderAction code={code} signedIn={signedIn} />}
             footer={<StoreLinks />}
+            panel={<ReferralPanel code={code} name={name} />}
             step={claimed ? "claimed" : "claim"}
         >
             <div className="ph-no-capture">

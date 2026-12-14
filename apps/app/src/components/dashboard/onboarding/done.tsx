@@ -46,6 +46,7 @@ export function Done({
     };
     return (
         <Frame
+            current="done"
             band={<LedgerBand currency={currency} draft={null} step="done" />}
             footer={
                 <div className="flex flex-col gap-2">
@@ -56,7 +57,6 @@ export function Done({
                 </div>
             }
             panel={<LedgerPanel currency={currency} draft={null} reminder={reminderMinute} step="done" />}
-            width="max-w-100"
         >
             <div className="text-app-income app-rise-in mb-3">
                 <HugeiconsIcon icon={CheckmarkCircle02Icon} size={28} strokeWidth={1.8} />

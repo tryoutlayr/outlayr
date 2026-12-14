@@ -64,10 +64,10 @@ export function RefusedPaywall({ onClose, trigger }: { onClose: () => void; trig
         >
             <DialogContent size="md">
                 <Dialog.Header>
-                    <Dialog.Title className="flex items-baseline justify-between gap-3">
+                    <Dialog.Title className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                         <CapTitle trigger={trigger} />
                         {cap === null || count === null ? null : (
-                            <span className="text-app-muted text-app-label font-mono font-normal tabular-nums">
+                            <span className="text-app-muted text-app-label shrink-0 font-mono font-normal whitespace-nowrap tabular-nums">
                                 {count} / {cap}
                             </span>
                         )}

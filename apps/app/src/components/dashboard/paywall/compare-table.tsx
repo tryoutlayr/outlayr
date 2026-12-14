@@ -3,7 +3,6 @@ import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import type { Period, SoldTier } from "@outlayr/money/pro-catalog";
 import { RollingNumber } from "panelui-web/rolling-number";
-import { useId } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
@@ -11,8 +10,6 @@ import { FREE_AUTO_LOG, FREE_LIMITS } from "@/lib/free-limits";
 import type { FreeLimits } from "@/lib/free-limits";
 import type { PaywallFigure } from "@/lib/paywall-prices";
 import { cn } from "@/lib/utils";
-
-import { SegmentedControl } from "./pro-offer";
 
 type Prices = ReturnType<typeof import("@/lib/paywall-prices").paywallPrices>;
 
@@ -90,7 +87,7 @@ const FIGURE_FORMAT = { style: "currency", trailingZeroDisplay: "stripIfInteger"
 const SELECTED = "app-compare-sel";
 const SELECTED_TOP = "app-compare-sel app-compare-sel-top";
 const TABLE = "w-full table-fixed border-separate border-spacing-0";
-const HEAD_CELL = "border-app-rule border-b px-2 pt-1 pb-3 text-center align-top";
+const HEAD_CELL = "border-app-rule border-b px-1 pt-2 pb-3 text-center align-top";
 
 function stagger(index: number): CSSProperties & { "--i": number } {
     return { "--i": index };
@@ -114,11 +111,11 @@ function PriceFigure({ figure }: { figure: PaywallFigure }) {
     );
 }
 
-function PriceBlock({ period, price }: { period: Period; price: Prices["pro"] }) {
+export function PriceBlock({ period, price }: { period: Period; price: Prices["pro"] }) {
     const copy = useIntlayer("paywall");
     const figure = period === "monthly" ? price.figures.monthly : price.figures.annual;
     return (
-        <span className="flex min-w-0 flex-col items-center gap-0.5">
+        <span className="ml-auto flex min-w-0 flex-col items-end gap-0.5">
             <span className="flex items-baseline gap-1">
                 <PriceFigure figure={figure} />
                 <span className="text-app-caption text-muted-foreground">
@@ -137,7 +134,7 @@ function HeldPriceBlock({ amount, currency, period }: { amount: number; currency
     const copy = useIntlayer("paywall");
     const { locale } = useLocale();
     return (
-        <span className="flex min-w-0 flex-col items-center gap-0.5">
+        <span className="ml-auto flex min-w-0 flex-col items-end gap-0.5">
             <span className="flex items-baseline gap-1">
                 <PriceFigure figure={{ amount, currency, locale }} />
                 {period === null ? null : (
@@ -146,20 +143,6 @@ function HeldPriceBlock({ amount, currency, period }: { amount: number; currency
                     </span>
                 )}
             </span>
-        </span>
-    );
-}
-
-function RadioDot({ checked }: { checked: boolean }) {
-    return (
-        <span
-            aria-hidden="true"
-            className={cn(
-                "flex size-3.5 items-center justify-center rounded-full border-2",
-                checked ? "border-app-tint" : "border-app-strong"
-            )}
-        >
-            <span className={cn("bg-app-tint size-1.5 rounded-full", checked ? "opacity-100" : "opacity-0")} />
         </span>
     );
 }
@@ -218,7 +201,7 @@ function RowLabel({ rowKey }: { rowKey: CompareRowKey }) {
     }
     return (
         <th className="border-app-rule border-t text-start align-middle" scope="row">
-            <div className="flex min-h-10 flex-col justify-center py-2 pr-3 @[640px]:min-h-9">
+            <div className="flex min-h-10 flex-col justify-center py-2 pr-3">
                 <span className="text-app-label wrap-break-word hyphens-auto">{label}</span>
                 {sub ? <span className="text-app-caption text-muted-foreground">{sub}</span> : null}
             </div>
@@ -226,16 +209,27 @@ function RowLabel({ rowKey }: { rowKey: CompareRowKey }) {
     );
 }
 
-function DataCell({ children, last, selected }: { children: ReactNode; last: boolean; selected: boolean }) {
+function DataCell({
+    children,
+    last,
+    selected,
+    secondary,
+}: {
+    children: ReactNode;
+    last: boolean;
+    selected: boolean;
+    secondary?: boolean;
+}) {
     return (
         <td
             className={cn(
                 "border-app-rule border-t align-middle",
+                secondary && "hidden @[440px]:table-cell",
                 selected && SELECTED,
-                last && selected && "rounded-b-[12px]"
+                last && selected && "rounded-b-app-lg"
             )}
         >
-            <div className="flex min-h-10 items-center justify-center px-2 @[640px]:min-h-9 @[640px]:px-3">
+            <div className="flex min-h-10 items-center justify-center px-1 py-1 text-center wrap-anywhere">
                 {children}
             </div>
         </td>
@@ -246,7 +240,7 @@ function HeldSwitch({ onSwitch, switching }: { onSwitch: () => void; switching: 
     const copy = useIntlayer("paywall");
     return (
         <button
-            className="border-app-rule text-app-label hover:bg-app-fill inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-medium disabled:cursor-default"
+            className="border-app-rule text-app-label hover:bg-app-fill rounded-app-sm inline-flex items-center gap-1 border px-2 py-0.5 font-medium disabled:cursor-default"
             disabled={switching}
             onClick={onSwitch}
             type="button"
@@ -257,180 +251,60 @@ function HeldSwitch({ onSwitch, switching }: { onSwitch: () => void; switching: 
     );
 }
 
-function HeaderCell({
-    checked,
-    children,
-    name,
-    onSelect,
-    radio,
-    selected,
-    value,
-}: {
-    checked: boolean;
-    children: ReactNode;
-    name: string;
-    onSelect?: () => void;
-    radio: boolean;
-    selected: boolean;
-    value: string;
-}) {
-    return (
-        <th className={cn(HEAD_CELL, selected && SELECTED_TOP, selected && "rounded-t-[12px]")} scope="col">
-            {radio ? (
-                <label className="has-[:focus-visible]:ring-app-tint relative flex cursor-pointer flex-col items-center gap-1 has-[:focus-visible]:ring-2">
-                    <input
-                        checked={checked}
-                        className="sr-only"
-                        name={name}
-                        onChange={onSelect}
-                        type="radio"
-                        value={value}
-                    />
-                    {children}
-                </label>
-            ) : (
-                <div className="flex flex-col items-center gap-1">{children}</div>
-            )}
-        </th>
-    );
-}
-
-function OfferPrice({ period, tier, prices }: { period: Period | null; tier: SoldTier; prices: Prices }) {
-    if (period === null) {
-        return null;
-    }
-    return <PriceBlock period={period} price={tier === "pro" ? prices.pro : prices.proBanking} />;
-}
-
-function ColumnPrice({
-    held,
-    heldPrice,
-    mode,
-    period,
-    price,
-}: {
-    held: boolean;
-    heldPrice?: { amount: number; currency: string } | null;
-    mode: "held" | "offer";
-    period: Period | null;
-    price: Prices["pro"];
-}) {
-    if (mode === "offer") {
-        if (period === null) {
-            return null;
-        }
-        return <PriceBlock period={period} price={price} />;
-    }
-    if (!held || !heldPrice) {
-        return null;
-    }
-    return <HeldPriceBlock amount={heldPrice.amount} currency={heldPrice.currency} period={period} />;
-}
-
-function TopPrice({
-    heldPrice,
-    mode,
-    period,
-    prices,
-    tier,
-}: {
-    heldPrice?: { amount: number; currency: string } | null;
-    mode: "held" | "offer";
-    period: Period | null;
-    prices: Prices;
-    tier: SoldTier | null;
-}) {
-    if (mode === "held") {
-        if (!heldPrice) {
-            return null;
-        }
-        return <HeldPriceBlock amount={heldPrice.amount} currency={heldPrice.currency} period={period} />;
-    }
-    if (tier === null) {
-        return null;
-    }
-    return <OfferPrice period={period} prices={prices} tier={tier} />;
-}
-
 export function CompareTable({
     heldPrice,
     mode,
     onSwitch,
-    onTier,
-    period,
-    prices,
+    period = null,
     switching = false,
     tier,
 }: {
     heldPrice?: { amount: number; currency: string } | null;
     mode: "held" | "offer";
     onSwitch?: () => void;
-    onTier?: (tier: SoldTier) => void;
-    period: Period | null;
-    prices: Prices;
+    period?: Period | null;
     switching?: boolean;
     tier: SoldTier | null;
 }) {
     const copy = useIntlayer("paywall");
-    const radioName = useId();
     const rows = compareRows(FREE_LIMITS);
-    const proSelected = tier === "pro";
-    const selectedRowCell = (row: CompareRow) => (tier === "pro" ? row.pro : row.banking);
-    const heldColumn = (key: SoldTier) => mode === "held" && key === tier;
-    const tierLabel = (key: SoldTier | null) => {
-        if (key === null) {
-            return copy.compare.header.banking;
-        }
-        if (heldColumn(key)) {
-            return copy.yourPlan;
-        }
-        return key === "pro" ? copy.compare.header.pro : copy.compare.header.banking;
-    };
-
+    const tiers = ["pro", "pro_banking"] as const;
+    const labels = { pro: copy.compare.header.pro, pro_banking: copy.compare.header.banking };
+    const secondary = (key: SoldTier) => key !== (tier ?? "pro_banking");
     return (
-        <div className="mt-5">
-            <table className={cn(TABLE, "hidden @[640px]:table")}>
-                <colgroup>
-                    <col />
-                    <col className="w-[132px]" />
-                    <col className="w-[160px]" />
-                    <col className="w-[160px]" />
-                </colgroup>
+        <div className="@container">
+            {heldPrice || onSwitch ? (
+                <div className="mb-4 flex flex-wrap items-center justify-end gap-3">
+                    {heldPrice ? (
+                        <HeldPriceBlock amount={heldPrice.amount} currency={heldPrice.currency} period={period} />
+                    ) : null}
+                    {onSwitch ? <HeldSwitch onSwitch={onSwitch} switching={switching} /> : null}
+                </div>
+            ) : null}
+            <table className={TABLE}>
                 <thead>
                     <tr>
-                        <th aria-hidden="true" className={cn(HEAD_CELL, "pb-3")} scope="col" />
-                        <HeaderCell checked={false} name={radioName} radio={false} selected={false} value="free">
-                            <span className="text-app-label font-semibold">
-                                {mode === "held" ? copy.compare.header.before : copy.compare.header.free}
-                            </span>
-                        </HeaderCell>
-                        {(["pro", "pro_banking"] as const).map((key) => (
-                            <HeaderCell
-                                checked={key === tier}
+                        <th aria-hidden="true" className={HEAD_CELL} scope="col" />
+                        <th
+                            className={cn(HEAD_CELL, "text-app-label w-[24%] font-semibold @[440px]:w-1/5")}
+                            scope="col"
+                        >
+                            {mode === "held" ? copy.compare.header.before : copy.compare.header.free}
+                        </th>
+                        {tiers.map((key) => (
+                            <th
                                 key={key}
-                                name={radioName}
-                                onSelect={mode === "offer" ? () => onTier?.(key) : undefined}
-                                radio={mode === "offer"}
-                                selected={key === tier}
-                                value={key}
+                                className={cn(
+                                    HEAD_CELL,
+                                    "text-app-label w-[34%] font-semibold @[440px]:w-[23%]",
+                                    secondary(key) && "hidden @[440px]:table-cell",
+                                    key === tier && SELECTED_TOP,
+                                    key === tier && "rounded-t-app-lg"
+                                )}
+                                scope="col"
                             >
-                                {mode === "offer" ? <RadioDot checked={key === tier} /> : null}
-                                <span
-                                    className={cn("text-app-label font-semibold", heldColumn(key) && "text-app-tint")}
-                                >
-                                    {tierLabel(key)}
-                                </span>
-                                <ColumnPrice
-                                    held={heldColumn(key)}
-                                    heldPrice={heldPrice}
-                                    mode={mode}
-                                    period={period}
-                                    price={key === "pro" ? prices.pro : prices.proBanking}
-                                />
-                                {mode === "held" && !heldColumn(key) && onSwitch ? (
-                                    <HeldSwitch onSwitch={onSwitch} switching={switching} />
-                                ) : null}
-                            </HeaderCell>
+                                {mode === "held" && key === tier ? copy.yourPlan : labels[key]}
+                            </th>
                         ))}
                     </tr>
                 </thead>
@@ -441,73 +315,20 @@ export function CompareTable({
                             <DataCell last={index === rows.length - 1} selected={false}>
                                 <Cell cell={row.free} />
                             </DataCell>
-                            <DataCell last={index === rows.length - 1} selected={proSelected}>
-                                <Cell cell={row.pro} />
-                            </DataCell>
-                            <DataCell last={index === rows.length - 1} selected={!proSelected}>
-                                <Cell cell={row.banking} />
-                            </DataCell>
+                            {tiers.map((key) => (
+                                <DataCell
+                                    key={key}
+                                    last={index === rows.length - 1}
+                                    selected={tier === key}
+                                    secondary={secondary(key)}
+                                >
+                                    <Cell cell={key === "pro" ? row.pro : row.banking} />
+                                </DataCell>
+                            ))}
                         </tr>
                     ))}
                 </tbody>
             </table>
-            <div className="@[640px]:hidden">
-                <div className="flex items-center justify-between gap-3">
-                    {mode === "offer" && onTier && tier !== null ? (
-                        <SegmentedControl
-                            label={copy.plans.label.value}
-                            onChange={onTier}
-                            options={[
-                                { label: copy.compare.header.pro, value: "pro" },
-                                { label: copy.compare.header.banking, value: "pro_banking" },
-                            ]}
-                            value={tier}
-                        />
-                    ) : null}
-                    <span className="ml-auto flex flex-col items-end gap-1">
-                        <TopPrice heldPrice={heldPrice} mode={mode} period={period} prices={prices} tier={tier} />
-                        {mode === "held" && onSwitch ? <HeldSwitch onSwitch={onSwitch} switching={switching} /> : null}
-                    </span>
-                </div>
-                <table className={cn(TABLE, "mt-3")}>
-                    <colgroup>
-                        <col />
-                        <col className="w-[24%]" />
-                        <col className="w-[34%]" />
-                    </colgroup>
-                    <thead>
-                        <tr>
-                            <th aria-hidden="true" className={cn(HEAD_CELL, "border-b-0 pb-2")} scope="col" />
-                            <th className={cn(HEAD_CELL, "text-app-label border-b-0 pb-2 font-semibold")} scope="col">
-                                {copy.compare.header.free}
-                            </th>
-                            <th
-                                className={cn(
-                                    HEAD_CELL,
-                                    "text-app-label rounded-t-[12px] border-b-0 pb-2 font-semibold",
-                                    SELECTED_TOP
-                                )}
-                                scope="col"
-                            >
-                                {tierLabel(tier)}
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {rows.map((row, index) => (
-                            <tr className="app-row-in" key={row.key} style={stagger(index)}>
-                                <RowLabel rowKey={row.key} />
-                                <DataCell last={index === rows.length - 1} selected={false}>
-                                    <Cell cell={row.free} />
-                                </DataCell>
-                                <DataCell last={index === rows.length - 1} selected>
-                                    <Cell cell={selectedRowCell(row)} />
-                                </DataCell>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
-            </div>
         </div>
     );
 }
