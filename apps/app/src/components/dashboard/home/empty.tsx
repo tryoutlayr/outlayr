@@ -8,6 +8,8 @@ export interface EmptyProps {
     body?: ReactNode;
     /** Extra content under the message, such as real figures or a Details panel. */
     children?: ReactNode;
+    /** Drops the side padding, for an empty with no border around it that lines up with the page heading. */
+    flush?: boolean;
     /** `row` sits inside a table body; `list` replaces a whole table; `dock` fits a side panel. */
     kind?: "row" | "list" | "panel" | "dock";
     /** Enter motion for the message, when it replaces a load rather than an empty list. */
@@ -46,7 +48,7 @@ function Message({
 }
 
 /** A settled empty: one title, one line and the screen's real action. Outlines belong to the pending view only. */
-export function Empty({ children, kind = "panel", messageClassName, span = 1, ...message }: EmptyProps) {
+export function Empty({ children, flush = false, kind = "panel", messageClassName, span = 1, ...message }: EmptyProps) {
     if (kind === "row") {
         return (
             <>
@@ -67,7 +69,7 @@ export function Empty({ children, kind = "panel", messageClassName, span = 1, ..
         );
     }
     return (
-        <div className={PAD[kind]}>
+        <div className={cn(PAD[kind], flush && "px-0")}>
             <Message {...message} className={messageClassName} />
             {children}
         </div>
