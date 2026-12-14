@@ -31,18 +31,11 @@ const EASE = "ease-[cubic-bezier(0.32,0.72,0,1)]";
 const COLLAPSED_WIDTH = "3.5rem";
 
 const ROOT = cn(
-    "group/sidebar bg-app-rail relative isolate z-10 flex h-full w-(--sidebar-width) shrink-0 flex-col px-3.5",
-    "text-foreground",
-    `transition-[width,opacity,visibility] duration-300 motion-reduce:transition-none ${EASE}`,
-    // The folded rail keeps enough room for a 32px control inside its 56px width.
-    "data-[collapsed]:px-3",
-    "data-[mobile]:h-full data-[mobile]:w-full data-[mobile]:px-4.5 data-[mobile]:py-3"
+    "bg-app-rail text-foreground relative isolate z-10 flex h-full shrink-0 flex-col",
+    `transition-[width] duration-300 ${EASE}`
 );
 
-const HEADER = cn(
-    "bg-app-rail flex h-16 shrink-0 items-center gap-2 px-2.25",
-    "group-data-[collapsed]/sidebar:h-auto group-data-[collapsed]/sidebar:flex-col group-data-[collapsed]/sidebar:gap-1 group-data-[collapsed]/sidebar:py-2"
-);
+const HEADER = "bg-app-rail flex shrink-0 items-center px-2.25";
 
 const CONTENT = "flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain [scrollbar-width:thin]";
 
@@ -57,12 +50,10 @@ const GROUP_LABEL_TEXT =
 
 const ITEM = cn(
     // A row without `href` is a button, which centres its text by default.
-    "group/item rounded-app-sm text-app-body relative z-10 flex h-9 w-full shrink-0 cursor-pointer items-center gap-3 px-3 text-start font-[450] tracking-[-0.018em] outline-none select-none",
+    "group/item rounded-app-sm text-app-body relative z-10 flex h-9 w-full shrink-0 cursor-pointer items-center text-start font-[450] tracking-[-0.018em] outline-none select-none",
     "text-app-ink hover:bg-app-hover transition-colors duration-150",
     "data-active:bg-app-selected data-active:text-app-tint data-active:hover:bg-app-selected data-active:font-[550]",
-    "data-disabled:pointer-events-none data-disabled:opacity-40",
-    "focus-visible:ring-ring focus-visible:ring-2 focus-visible:ring-inset",
-    "data-[icons-only]:justify-center data-[icons-only]:gap-0 data-[icons-only]:px-0"
+    "focus-visible:ring-ring focus-visible:ring-2 focus-visible:ring-inset"
 );
 
 const ICON = cn(
@@ -72,24 +63,12 @@ const ICON = cn(
 
 const ICON_IDLE = "text-app-quiet group-hover/item:text-app-ink";
 
-const LABEL = cn(
-    "max-w-full min-w-0 flex-1 truncate",
-    `transition-[opacity,translate,max-width] duration-300 motion-reduce:transition-none ${EASE}`,
-    "group-data-[icons-only]/item:pointer-events-none group-data-[icons-only]/item:max-w-0 group-data-[icons-only]/item:-translate-x-1 group-data-[icons-only]/item:opacity-0"
-);
-
-const BADGES = cn(
-    "pointer-events-none ms-auto flex shrink-0 items-center gap-1",
-    "group-data-[icons-only]/item:absolute group-data-[icons-only]/item:end-0.5 group-data-[icons-only]/item:top-0.5 group-data-[icons-only]/item:ms-0",
-    "group-data-[icons-only]/item:[&>*+*]:hidden"
-);
+const LABEL = `min-w-0 flex-1 truncate transition-[opacity,translate,max-width] duration-300 ${EASE}`;
 
 const BADGE = cn(
     "rounded-app-xs inline-flex h-5 min-w-5 shrink-0 items-center justify-center overflow-hidden px-1.5",
-    "bg-app-fill text-muted-foreground text-app-micro font-medium tabular-nums",
-    "group-data-[active]/item:bg-app-selected group-data-[active]/item:text-app-tint transition-colors duration-150",
-    // Folded, the count is a dot: the label is gone and a number would have nowhere to sit.
-    "group-data-[icons-only]/item:bg-app-tint group-data-[icons-only]/item:size-2 group-data-[icons-only]/item:min-w-0 group-data-[icons-only]/item:p-0 group-data-[icons-only]/item:text-[0px] group-data-[icons-only]/item:text-transparent"
+    "bg-app-fill text-muted-foreground text-app-micro font-medium tabular-nums transition-colors duration-150",
+    "group-data-[active]/item:bg-app-selected group-data-[active]/item:text-app-tint"
 );
 
 const TOOLTIP =
@@ -98,15 +77,15 @@ const TOOLTIP =
 const TRIGGER = cn(
     "text-muted-foreground inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg outline-none",
     "hover:bg-foreground/[0.06] hover:text-foreground transition-[background-color,color,scale] duration-150",
-    "focus-visible:ring-ring focus-visible:ring-2 focus-visible:ring-inset active:scale-95 motion-reduce:transition-none"
+    "focus-visible:ring-ring focus-visible:ring-2 focus-visible:ring-inset active:scale-95"
 );
 
-const TRIGGER_GLYPH = `size-4 transition-transform duration-300 motion-reduce:transition-none ${EASE}`;
+const TRIGGER_GLYPH = `size-4 transition-transform duration-300 ${EASE}`;
 
 const RAIL = cn(
     "absolute inset-y-6 end-0 z-30 hidden w-2 cursor-ew-resize touch-none rounded-full bg-transparent outline-none",
-    "hover:bg-primary/30 focus-visible:bg-primary/30 transition-colors duration-150 motion-reduce:transition-none",
-    "group-data-[mobile]/sidebar:hidden sm:block"
+    "hover:bg-primary/30 focus-visible:bg-primary/30 transition-colors duration-150",
+    "sm:block"
 );
 
 export interface SidebarState {
@@ -287,7 +266,12 @@ function SidebarRoot({
         <nav
             {...props}
             aria-label={ariaLabel}
-            className={cn(ROOT, className)}
+            className={cn(
+                ROOT,
+                mobile ? "w-full px-4.5 py-3" : "w-(--sidebar-width) px-3.5",
+                collapsed && "px-3",
+                className
+            )}
             data-collapsed={collapsed ? "" : undefined}
             data-mobile={mobile ? "" : undefined}
             data-slot="sidebar"
@@ -322,8 +306,13 @@ export interface SidebarHeaderProps extends Omit<ComponentProps<"div">, "classNa
 }
 
 function SidebarHeader({ className, children, ...props }: SidebarHeaderProps) {
+    const { collapsed } = useSidebar();
     return (
-        <div {...props} className={cn(HEADER, className)} data-slot="sidebar-header">
+        <div
+            {...props}
+            className={cn(HEADER, collapsed ? "flex-col gap-1 py-2" : "h-16 gap-2", className)}
+            data-slot="sidebar-header"
+        >
             {children}
         </div>
     );
@@ -460,7 +449,10 @@ export interface SidebarRailProps extends Omit<ComponentProps<"button">, "classN
  * order: the trigger is the one a keyboard uses.
  */
 function SidebarRail({ label = "Toggle navigation", className, ...props }: SidebarRailProps) {
-    const { toggle } = useSidebar();
+    const { mobile, toggle } = useSidebar();
+    if (mobile) {
+        return null;
+    }
     return (
         <button
             {...props}
@@ -490,10 +482,10 @@ function SidebarBadge({ className, children, ...props }: SidebarBadgeProps) {
         <span
             {...props}
             aria-hidden={collapsed || undefined}
-            className={cn(BADGE, className)}
+            className={collapsed ? "rounded-app-xs bg-app-tint size-2" : cn(BADGE, className)}
             data-slot="sidebar-badge"
         >
-            {children}
+            {collapsed ? null : children}
         </span>
     );
 }
@@ -635,12 +627,25 @@ function SidebarItem({
                                 {icon}
                             </span>
                         ) : null}
-                        <span aria-hidden={iconsOnly || undefined} className={LABEL} data-slot="sidebar-label">
+                        <span
+                            aria-hidden={iconsOnly || undefined}
+                            className={cn(
+                                LABEL,
+                                iconsOnly ? "pointer-events-none max-w-0 -translate-x-1 opacity-0" : "max-w-full"
+                            )}
+                            data-slot="sidebar-label"
+                        >
                             {labelChildren}
                         </span>
                         {badges.length > 0 ? (
-                            <span className={BADGES} data-slot="sidebar-badges">
-                                {badges}
+                            <span
+                                className={cn(
+                                    "pointer-events-none flex shrink-0 items-center gap-1",
+                                    iconsOnly ? "absolute end-0.5 top-0.5" : "ms-auto"
+                                )}
+                                data-slot="sidebar-badges"
+                            >
+                                {iconsOnly ? badges[0] : badges}
                             </span>
                         ) : null}
                         {iconsOnly && name && tooltipAt ? (
@@ -650,7 +655,13 @@ function SidebarItem({
                         ) : null}
                     </>
                 ),
-                className: cn(ITEM, className),
+                className: cn(
+                    ITEM,
+                    "gap-3 px-3",
+                    className,
+                    iconsOnly && "justify-center gap-0 px-0",
+                    disabled && "pointer-events-none opacity-40"
+                ),
                 "data-active": active ? "" : undefined,
                 "data-disabled": disabled ? "" : undefined,
                 "data-icons-only": iconsOnly ? "" : undefined,
