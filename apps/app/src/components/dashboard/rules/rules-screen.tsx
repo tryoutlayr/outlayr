@@ -40,7 +40,7 @@ import { ConflictList } from "./conflicts";
 import type { ConflictChoices } from "./conflicts";
 import { useRuleWrites, useRulesData } from "./data";
 import type { RuleWrites, RulesData } from "./data";
-import { DeleteDialog, RunDialog } from "./dialogs";
+import { DeleteDialog, DuplicateDialog, RunDialog } from "./dialogs";
 import { useCategoryLook, useConditionText } from "./parts";
 import { RuleList } from "./rule-list";
 import type { Moving, RuleActions } from "./rule-list";
@@ -293,6 +293,29 @@ function useRuleFilter(data: RulesData, raw: string | undefined, setSearch: SetR
     return { filtered, query, setQuery, shown };
 }
 
+/** The copy is saved only on confirm, right after its source's current position. */
+function useDuplication(rules: readonly Rule[], writes: RuleWrites, setSearch: SetRulesSearch) {
+    const [pending, setPending] = useState<string | null>(null);
+    const source = pending === null ? undefined : rules.find((each) => each.id === pending);
+    if (pending !== null && source === undefined) {
+        setPending(null);
+    }
+    const close = () => setPending(null);
+    const confirm = ({ name, on }: Pick<Rule, "name" | "on">) => {
+        const id = crypto.randomUUID();
+        close();
+        const next = writes.update((current) => {
+            const at = current.rules.findIndex((each) => each.id === pending);
+            const latest = current.rules[at];
+            return latest === undefined ? current : saved(current, { ...latest, id, name, on }, at + 1);
+        });
+        if (next.rules.some((each) => each.id === id)) {
+            setSearch({ rule: id, view: null });
+        }
+    };
+    return { close, confirm, open: (rule: Rule) => setPending(rule.id), source };
+}
+
 interface ScreenProps {
     data: RulesData;
     search: RulesSearch;
@@ -315,16 +338,11 @@ export function RulesScreen({ data, search, setSearch, writes }: ScreenProps) {
     const closeSheet = () => setSearch({ from: null, rule: null, view: null });
     const create = () => setSearch({ from: null, rule: NEW_RULE, view: null });
     const { filtered, query, setQuery, shown } = useRuleFilter(data, search.q, setSearch);
+    const duplication = useDuplication(rules, writes, setSearch);
 
     const actions: RuleActions = {
         onDelete: setDeleting,
-        onDuplicate: (rule) => {
-            const copied = { ...rule, id: crypto.randomUUID(), name: copy.copyOf({ name: rule.name }).value };
-            writes.update((current) =>
-                saved(current, copied, current.rules.findIndex((each) => each.id === rule.id) + 1)
-            );
-            setSearch({ rule: copied.id, view: null });
-        },
+        onDuplicate: duplication.open,
         onEdit: (rule) => setSearch({ rule: rule.id, view: null }),
         onMove: (rule, position) => {
             writes.update((current) => reordered(current, rule.id, position));
@@ -538,6 +556,13 @@ export function RulesScreen({ data, search, setSearch, writes }: ScreenProps) {
                     onClose={() => setRunning(null)}
                     onRun={(changes) => writes.apply(changes, categoryName)}
                     rule={running === "all" ? null : running}
+                />
+            ) : null}
+            {duplication.source ? (
+                <DuplicateDialog
+                    onClose={duplication.close}
+                    onDuplicate={duplication.confirm}
+                    rule={duplication.source}
                 />
             ) : null}
             {deleting ? (

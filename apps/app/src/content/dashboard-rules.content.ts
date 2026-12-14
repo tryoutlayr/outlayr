@@ -529,6 +529,17 @@ const dashboardRules = {
                 })
             ),
         },
+        duplicateRule: t({
+            en: "Duplicate rule",
+            de: "Regel duplizieren",
+            es: "Duplicar regla",
+            fr: "Dupliquer la règle",
+            pt: "Duplicar regra",
+            it: "Duplica regola",
+            nl: "Regel dupliceren",
+            ja: "ルールを複製",
+            ko: "규칙 복제",
+        }),
         empty: {
             clear: t({
                 en: "Clear search",
