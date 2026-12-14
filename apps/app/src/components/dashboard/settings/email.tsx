@@ -21,7 +21,6 @@ export function Email() {
         { key: "signIn", label: copy.signIn },
         { key: "welcome", label: copy.welcome },
         { key: "billing", label: copy.billing },
-        { key: "policy", label: copy.policy },
     ];
     return (
         <>

@@ -22,7 +22,6 @@ import { DialogContent } from "@/components/ui/dialog-content";
 import { LoadError, StaleLine, useKeptFailure } from "@/components/ui/load-error";
 import { connectionsQuery } from "@/lib/account-state";
 import { convexClient } from "@/lib/convex";
-import { webhooksOpen } from "@/lib/webhooks";
 
 import { Banks } from "./banks";
 import { Row, SectionHead, SettingsCard } from "./parts";
@@ -180,7 +179,6 @@ export function Connections() {
     const [disconnecting, setDisconnecting] = useState(false);
     const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
     const [thisYear] = useState(() => new Date().getFullYear());
-    const [webhooksOn] = useState(() => webhooksOpen(Date.now()));
     const query = useQuery(connectionsQuery);
     const { data } = query;
     const firstLoad = useKeptFailure(query.error, query.isPending);
@@ -318,23 +316,21 @@ export function Connections() {
                         )}
                     </Skeleton>
                 </SettingsCard>
-                {webhooksOn ? (
-                    <SettingsCard title={webhooks.webhooks}>
-                        <Link
-                            className="hover:bg-app-hover flex min-h-11 w-full items-center gap-3 py-3.5 text-left"
-                            to="/settings/connections/webhooks"
-                        >
-                            <span className="bg-app-fill text-app-muted rounded-app-sm grid size-7 shrink-0 place-items-center">
-                                <HugeiconsIcon icon={WebhookIcon} size={15} />
-                            </span>
-                            <span className="min-w-0 flex-1">
-                                <span className="text-app-body block font-medium">{webhooks.rowTitle}</span>
-                                <span className="text-app-muted text-app-label block">{webhooks.rowHint}</span>
-                            </span>
-                            <HugeiconsIcon className="text-app-muted size-4.5" icon={ArrowRight01Icon} />
-                        </Link>
-                    </SettingsCard>
-                ) : null}
+                <SettingsCard title={webhooks.webhooks}>
+                    <Link
+                        className="hover:bg-app-hover flex min-h-11 w-full items-center gap-3 py-3.5 text-left"
+                        to="/settings/connections/webhooks"
+                    >
+                        <span className="bg-app-fill text-app-muted rounded-app-sm grid size-7 shrink-0 place-items-center">
+                            <HugeiconsIcon icon={WebhookIcon} size={15} />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                            <span className="text-app-body block font-medium">{webhooks.rowTitle}</span>
+                            <span className="text-app-muted text-app-label block">{webhooks.rowHint}</span>
+                        </span>
+                        <HugeiconsIcon className="text-app-muted size-4.5" icon={ArrowRight01Icon} />
+                    </Link>
+                </SettingsCard>
             </Banks>
             <ConnectDialog onClose={() => setConnecting(false)} open={connecting} />
             <DisconnectDialog

@@ -3,13 +3,13 @@ import type { Dictionary } from "intlayer";
 
 const policyNotice = {
     content: {
-        "policyNotice.accept": t({
-            en: "These changes are already in effect. Using Outlayr means you accept them.",
-            de: "Diese Änderungen gelten bereits. Wenn du Outlayr weiter nutzt, stimmst du ihnen zu.",
-            es: "Estos cambios ya están vigentes. Si sigues usando Outlayr, los aceptas.",
-            fr: "Ces changements sont déjà en vigueur. Utiliser Outlayr vaut acceptation de ces changements.",
-            pt: "Essas mudanças já estão em vigor. Usar o Outlayr significa aceitá-las.",
-            "pt-PT": "Estas alterações já estão em vigor. Usar o Outlayr significa aceitá-las.",
+        "policyNotice.inEffect": t({
+            en: "These changes are already in effect.",
+            de: "Diese Änderungen gelten bereits.",
+            es: "Estos cambios ya están vigentes.",
+            fr: "Ces changements sont déjà en vigueur.",
+            pt: "Essas mudanças já estão em vigor.",
+            "pt-PT": "Estas alterações já estão em vigor.",
         }),
         "policyNotice.both": t({
             en: "Updates to our Privacy Policy and Terms of Use",

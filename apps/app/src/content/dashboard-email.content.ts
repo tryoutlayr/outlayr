@@ -58,17 +58,6 @@ const dashboardEmail = {
             ja: "Proと請求",
             ko: "Pro 및 결제",
         }),
-        policy: t({
-            en: "Policy changes",
-            de: "Änderungen der Richtlinien",
-            es: "Cambios en las políticas",
-            fr: "Changements de politique",
-            pt: "Mudanças nas políticas",
-            it: "Modifiche alle informative",
-            nl: "Wijzigingen in ons beleid",
-            ja: "ポリシーの変更",
-            ko: "정책 변경",
-        }),
     },
     key: "dashboard-email",
 } satisfies Dictionary;

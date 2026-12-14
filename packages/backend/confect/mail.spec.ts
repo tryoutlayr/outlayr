@@ -75,19 +75,4 @@ export default GroupSpec.make()
             args: () => ({ userId: Schema.String }),
             returns: () => Schema.NullOr(Recipient),
         })
-    )
-
-    .addFunction(
-        FunctionSpec.internalQuery({
-            name: "noticeRecipients",
-            args: () => ({ cursor: Schema.NullOr(Schema.String), keys: Schema.Array(Schema.String) }),
-            returns: () =>
-                Schema.Struct({
-                    continueCursor: Schema.String,
-                    isDone: Schema.Boolean,
-                    recipients: Schema.Array(
-                        Schema.Struct({ ...Recipient.fields, pending: Schema.Array(Schema.String) })
-                    ),
-                }),
-        })
     );

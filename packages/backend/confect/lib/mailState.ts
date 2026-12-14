@@ -1,4 +1,3 @@
-import type { Language } from "@outlayr/email/language";
 import * as Effect from "effect/Effect";
 
 import { DatabaseReader, DatabaseWriter } from "../_generated/services";
@@ -27,18 +26,5 @@ export const saveState = Effect.fn("Mail.saveState")(function* saveState(
     }
     yield* writer
         .table(mailStateTable)
-        .insert({ language: "en", notices: [], proSentAt: null, welcomedAt: null, ...fields, userId });
-});
-
-export const recordNotices = Effect.fn("Mail.recordNotices")(function* recordNotices(
-    userId: string,
-    keys: readonly string[],
-    language: Language
-) {
-    const state = yield* stateOf(userId);
-    const added = keys.filter((key) => !state?.notices.includes(key));
-    if (added.length > 0) {
-        yield* saveState(userId, state, { language, notices: [...(state?.notices ?? []), ...added] });
-    }
-    return added;
+        .insert({ language: "en", proSentAt: null, welcomedAt: null, ...fields, userId });
 });

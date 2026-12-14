@@ -1,5 +1,3 @@
-import { AUTOLOG_ANALYTICS_AT_MS } from "@outlayr/backend/confect/legal";
-
 import { posthog } from "@/lib/posthog";
 
 export type AutologTrigger = "notification_access" | "bank_texts" | "wallet_shortcut" | "bank_shortcut";
@@ -18,7 +16,5 @@ export function trackAutologSetup(event: AutologSetup): void {
     if (event.outcome === "started") {
         started.add(event.trigger);
     }
-    if (Date.now() >= AUTOLOG_ANALYTICS_AT_MS) {
-        posthog?.capture("autolog_setup", event);
-    }
+    posthog?.capture("autolog_setup", event);
 }

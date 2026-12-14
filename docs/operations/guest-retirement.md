@@ -15,7 +15,7 @@ Once the cause is fixed, the next daily attempt finishes the job. Nothing else n
 
 ## Finish it now
 
-The dashboard's Schedules page lists the pending `guests:retire` job with its `guestId` and `attempt`. To skip the wait, cancel that job, then run it yourself with the same arguments, so one retry chain remains and it does not alert again. It only deletes, so a duplicate pass does no harm. Get the admin key from Daniel as a file and run it from a scratch directory whose `package.json` lists `convex`, as in [policy-change.md](./policy-change.md), because `packages/backend` picks up the local `.env.local`:
+The dashboard's Schedules page lists the pending `guests:retire` job with its `guestId` and `attempt`. To skip the wait, cancel that job, then run it yourself with the same arguments, so one retry chain remains and it does not alert again. It only deletes, so a duplicate pass does no harm. Get the admin key from Daniel as a file and run it from a scratch directory whose `package.json` lists `convex`, because `packages/backend` picks up the local `.env.local`:
 
 ```sh
 CONVEX_SELF_HOSTED_URL=https://api.tryoutlayr.com CONVEX_SELF_HOSTED_ADMIN_KEY="$(cat <key file>)" \

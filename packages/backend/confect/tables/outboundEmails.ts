@@ -4,16 +4,9 @@ import * as Schema from "effect/Schema";
 
 import { Id } from "../_generated/id";
 
-export const Notice = Schema.Struct({
-    keys: Schema.Array(Schema.String),
-    language: Schema.Literals(LANGUAGES),
-    userId: Schema.String,
-});
-
 export const OutboundEmail = Schema.Struct({
     expiresAt: Schema.optional(Schema.Number),
     html: Schema.optional(Schema.String),
-    notice: Schema.optional(Notice),
     replyTo: Schema.optional(Schema.String),
     subject: Schema.String,
     text: Schema.String,
@@ -21,5 +14,16 @@ export const OutboundEmail = Schema.Struct({
 });
 
 export default Table.make(() =>
-    Schema.Struct({ ...OutboundEmail.fields, expiry: Schema.optional(Id("_scheduled_functions")) })
-).index("by_notice", ["notice.userId"]);
+    Schema.Struct({
+        ...OutboundEmail.fields,
+        expiry: Schema.optional(Id("_scheduled_functions")),
+        // Old workpool jobs may still reference these rows. Delivery skips them.
+        notice: Schema.optional(
+            Schema.Struct({
+                keys: Schema.Array(Schema.String),
+                language: Schema.Literals(LANGUAGES),
+                userId: Schema.String,
+            })
+        ),
+    })
+);

@@ -179,23 +179,9 @@ export const CALCULATORS_UPDATED = new Date(Date.UTC(2026, 11, 3));
 
 export const LEGAL_DAYS = {
     "delete-account": new Date(Date.UTC(2026, 11, 11)),
-    privacy: new Date(Date.UTC(2027, 0, 15)),
-    terms: new Date(Date.UTC(2027, 0, 15)),
-} as const;
-
-// The day an upcoming version went up: the page changed then, though it takes effect later.
-const LEGAL_ANNOUNCED: Partial<Record<keyof typeof LEGAL_DAYS, Date>> = {
     privacy: new Date(Date.UTC(2026, 11, 14)),
     terms: new Date(Date.UTC(2026, 11, 14)),
-};
-
-export function legalInForce(document: keyof typeof LEGAL_DAYS): Date | null {
-    return LEGAL_DAYS[document].getTime() > Date.now() ? null : LEGAL_DAYS[document];
-}
-
-export function legalRevised(document: keyof typeof LEGAL_DAYS): Date | null {
-    return legalInForce(document) ?? LEGAL_ANNOUNCED[document] ?? null;
-}
+} as const;
 
 export function legalDate(document: keyof typeof LEGAL_DAYS, dateLocale: string): string {
     return longDate(LEGAL_DAYS[document], dateLocale);

@@ -18,7 +18,6 @@ const POOL_OPTIONS = {
 };
 
 export const pool = new Workpool(components.emailPool, POOL_OPTIONS);
-export const noticePool = new Workpool(components.noticePool, POOL_OPTIONS);
 
 const decodeFailure = Schema.decodeUnknownOption(Schema.String);
 
@@ -31,23 +30,6 @@ function failureOf(result: RunResult) {
     }
     return Option.getOrUndefined(decodeFailure(result.returnValue));
 }
-
-const forgetNotices = Effect.fn("EmailOutbox.forgetNotices")(function* forgetNotices(
-    ctx: MutationCtx,
-    userId: string,
-    keys: readonly string[]
-) {
-    const state = yield* Effect.promise(() =>
-        ctx.db
-            .query("mailState")
-            .withIndex("by_userId", (q) => q.eq("userId", userId))
-            .unique()
-    );
-    if (state !== null) {
-        const notices = state.notices.filter((key) => !keys.includes(key));
-        yield* Effect.promise(() => ctx.db.patch("mailState", state._id, { notices }));
-    }
-});
 
 const settle = Effect.fn("EmailOutbox.settled")(function* settle(
     ctx: MutationCtx,
@@ -68,9 +50,6 @@ const settle = Effect.fn("EmailOutbox.settled")(function* settle(
         return null;
     }
     yield* Effect.logError("[mail] not sent", failure);
-    if (row.notice !== undefined) {
-        yield* forgetNotices(ctx, row.notice.userId, row.notice.keys);
-    }
     return null;
 });
 

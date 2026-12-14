@@ -28,13 +28,6 @@ export default GroupSpec.makeNode()
     )
     .addFunction(
         FunctionSpec.internalNodeAction({
-            name: "notifyPolicy",
-            args: () => ({ cursor: Schema.optional(Schema.String), effectiveAtMs: Schema.optional(Schema.Number) }),
-            returns: () => Schema.Struct({ failed: Schema.Number, sent: Schema.Number }),
-        })
-    )
-    .addFunction(
-        FunctionSpec.internalNodeAction({
             name: "deliver",
             args: () => ({ emailId: Id("outboundEmails") }),
             returns: () => Schema.NullOr(Schema.String),

@@ -112,13 +112,9 @@ export function needsSignIn(overview: BankOverviewResult): LinkedBankAccount | n
         : null;
 }
 
-/** The bank account to sign in again for balances: one active account filing into it, once the notice opens. */
-export function balanceSignInFor(
-    overview: BankOverviewResult,
-    accountId: string,
-    nowMs: number
-): LinkedBankAccount | null {
-    if (overview.kind !== "ready" || nowMs < overview.overview.balancesOpenAt) {
+/** The bank account to sign in again for balances: one active account filing into it. */
+export function balanceSignInFor(overview: BankOverviewResult, accountId: string): LinkedBankAccount | null {
+    if (overview.kind !== "ready") {
         return null;
     }
     const filing = overview.overview.accounts.filter(

@@ -73,7 +73,7 @@ export const CardPaymentResult = Schema.Union([
 export const BankOverview = Schema.Struct({
     access: BankAccess,
     accounts: Schema.Array(BankAccountView),
-    // When the privacy notice allowing balances takes effect; the phone compares it with its own clock.
+    // Older clients expect this timestamp and compare it with their clock.
     balancesOpenAt: Schema.Number,
 });
 

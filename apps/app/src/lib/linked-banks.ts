@@ -1,5 +1,4 @@
 import type { BankAccountView, InstitutionView } from "@outlayr/backend/confect/banking.spec";
-import { BANK_ANALYTICS_AT_MS } from "@outlayr/backend/confect/legal";
 import { api } from "@outlayr/backend/convex/_generated/api";
 
 import { convexClient } from "./convex";
@@ -50,7 +49,7 @@ export async function linkBank(
 ): Promise<BankLinkOutcome> {
     const outcome = await attemptLink(institution, repair, language);
     const result = linkResult(outcome);
-    if (result !== null && Date.now() >= BANK_ANALYTICS_AT_MS) {
+    if (result !== null) {
         track({ event: "bank_link_finished", properties: { ...result, relink: repair !== null } });
     }
     return outcome;

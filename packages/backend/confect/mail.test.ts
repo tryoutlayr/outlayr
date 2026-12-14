@@ -5,28 +5,12 @@ import { convexTest } from "convex-test";
 import type { FunctionArgs } from "convex/server";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { components, internal } from "../convex/_generated/api";
+import { internal } from "../convex/_generated/api";
 import schema from "../convex/schema";
-import type { PolicyNotice } from "./legal";
 import { authComponent } from "./lib/betterAuth";
 import { seedAuthUser } from "./test.helpers";
 
 const modules = import.meta.glob("../convex/**/*.ts");
-
-const DAY = vi.hoisted(() => Date.UTC(2026, 10, 4));
-
-vi.mock(import("./legal"), async (original) => {
-    const legal = await original();
-    const changes = { de: [], en: [], es: [], fr: [], pt: [] };
-    return {
-        ...legal,
-        POLICY_NOTICES: [
-            { changes, document: "terms", effectiveAtMs: Date.UTC(2026, 10, 3), postedAtMs: Date.UTC(2026, 10, 3) },
-            { changes, document: "privacy", effectiveAtMs: DAY, postedAtMs: DAY },
-            { changes, document: "terms", effectiveAtMs: DAY, postedAtMs: DAY },
-        ] satisfies PolicyNotice[],
-    };
-});
 
 afterEach(() => {
     vi.restoreAllMocks();
@@ -38,11 +22,10 @@ afterEach(() => {
 function mailTest() {
     const t = convexTest(schema, modules);
     workpoolTest.register(t, "emailPool");
-    workpoolTest.register(t, "noticePool");
     return t;
 }
 
-function stubCloudflare(refuse: (to: string) => boolean = () => false, bounce: (to: string) => boolean = () => false) {
+function stubCloudflare() {
     const sent: { subject: string; to: string }[] = [];
     vi.stubGlobal(
         "fetch",
@@ -51,12 +34,6 @@ function stubCloudflare(refuse: (to: string) => boolean = () => false, bounce: (
                 subject,
                 to: [to = ""],
             }: { subject: string; to: string[] } = JSON.parse(String(init?.body));
-            if (refuse(to)) {
-                return new Response("busy", { status: 502 });
-            }
-            if (bounce(to)) {
-                return Response.json({ result: { delivered: [], permanent_bounces: [to] }, success: true });
-            }
             sent.push({ subject, to });
             return Response.json({ errors: [], success: true });
         })
@@ -161,80 +138,24 @@ describe("a retried email", () => {
 
         expect(send).not.toHaveBeenCalled();
     });
-});
 
-describe("a policy notice", () => {
-    it("queues one email per account for every document changing that day, and again only for a bounced one", async () => {
-        vi.useFakeTimers();
+    it("skips a policy email queued by an earlier deployment", async () => {
+        vi.stubEnv("EMAIL_PROVIDER", "resend");
+        vi.stubEnv("RESEND_API_KEY", "re_test");
         const t = mailTest();
-        const ana = await seedAuthUser(t);
-        const ben = await seedAuthUser(t);
-        const cleo = await seedAuthUser(t);
-        const dana = await seedAuthUser(t);
-        await t.run((ctx) =>
-            ctx.runMutation(components.betterAuth.adapter.create, {
-                input: {
-                    data: {
-                        createdAt: 0,
-                        email: "unverified@example.com",
-                        emailVerified: false,
-                        name: "",
-                        updatedAt: 0,
-                    },
-                    model: "user",
-                },
+        const send = vi.fn(async () => Response.json({ id: "sent" }));
+        vi.stubGlobal("fetch", send);
+        const emailId = await t.run((ctx) =>
+            ctx.db.insert("outboundEmails", {
+                notice: { keys: ["privacy:1795824000000"], language: "en", userId: "existing" },
+                subject: "Privacy update",
+                text: "Updated policy",
+                to: "existing@example.com",
             })
         );
-        await t.mutation(internal.mail.rememberLanguage, { language: "es", userId: ana.userId });
-        await t.run((ctx) =>
-            ctx.db.insert("mailState", {
-                language: "en",
-                notices: [`privacy:${DAY}`],
-                proSentAt: null,
-                welcomedAt: null,
-                userId: cleo.userId,
-            })
-        );
-        let benRefused = false;
-        const bounced: string[] = [];
-        const sent = stubCloudflare(
-            (to) => {
-                const refuse = to === ben.email && !benRefused;
-                benRefused ||= refuse;
-                return refuse;
-            },
-            (to) => {
-                const bounce = to === dana.email;
-                if (bounce) {
-                    bounced.push(to);
-                }
-                return bounce;
-            }
-        );
-        const notify = () => t.action(internal.mailDelivery.notifyPolicy, {});
 
-        await expect(notify()).resolves.toStrictEqual({ failed: 0, sent: 4 });
-        await expect(notify()).rejects.toThrow("still sending");
-        await expect(
-            t.mutation(internal.emailOutbox.enqueue, {
-                notice: { keys: [`privacy:${DAY}`, `terms:${DAY}`], language: "en", userId: ana.userId },
-                subject: "stale run",
-                text: "stale run",
-                to: ana.email,
-            })
-        ).resolves.toBeFalsy();
-        await t.finishAllScheduledFunctions(vi.runAllTimers);
+        await t.action(internal.mailDelivery.deliver, { emailId });
 
-        expect(sent).toHaveLength(3);
-        expect(sent).toStrictEqual(
-            expect.arrayContaining([
-                { subject: "Cambios en nuestra Política de privacidad y nuestros Términos de uso", to: ana.email },
-                { subject: "Updates to our Terms of Use", to: cleo.email },
-                { subject: "Updates to our Privacy Policy and Terms of Use", to: ben.email },
-            ])
-        );
-        expect(bounced).toStrictEqual([dana.email]);
-        await expect(t.run((ctx) => ctx.db.query("outboundEmails").collect())).resolves.toStrictEqual([]);
-        await expect(notify()).resolves.toStrictEqual({ failed: 0, sent: 1 });
+        expect(send).not.toHaveBeenCalled();
     });
 });

@@ -1,26 +1,20 @@
 import * as ConvexConfigProvider from "@confect/server/ConvexConfigProvider";
 import { featureShippedEmail } from "@outlayr/email/feature-shipped";
-import { policyChangeEmail } from "@outlayr/email/policy-change";
 import { proEmail } from "@outlayr/email/pro";
 import { welcomeEmail } from "@outlayr/email/welcome";
 import * as Clock from "effect/Clock";
 import * as Console from "effect/Console";
-import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
 import refs from "./_generated/refs";
 import { FunctionImpl, GroupImpl } from "./_generated/server";
-import { QueryRunner, Scheduler } from "./_generated/services";
-import { noticeKey, POLICY_NOTICES } from "./legal";
+import { QueryRunner } from "./_generated/services";
 import { deliverEmail } from "./lib/deliverEmail";
-import { EmailError, NoticesStillSending, SUPPORT_EMAIL } from "./lib/email";
+import { EmailError, SUPPORT_EMAIL } from "./lib/email";
 import { emailSetup } from "./lib/emailSetup";
 import { sendEmail } from "./lib/sendEmail";
 import spec from "./mailDelivery.spec";
-import { NOTICE_FRAMINGS } from "./noticeEmails";
-
-const NOTICE_CONCURRENCY = 5;
 
 const unsent = (error: EmailError) => Console.error("[mail] not sent", error.message).pipe(Effect.as(null));
 
@@ -88,82 +82,6 @@ const sendFeatureShipped = FunctionImpl.make(
     )
 );
 
-const notifyPolicy = FunctionImpl.make(
-    spec,
-    "notifyPolicy",
-    Effect.fn("Mail.notifyPolicy")(
-        function* notifyPolicy({ cursor, effectiveAtMs }) {
-            const batchMs = effectiveAtMs ?? Math.max(...POLICY_NOTICES.map((notice) => notice.effectiveAtMs));
-            const batch = POLICY_NOTICES.filter((notice) => notice.effectiveAtMs === batchMs);
-            if (batch.length === 0) {
-                return yield* Effect.die(new Error(`No policy notice takes effect at ${batchMs}`));
-            }
-            const setup = yield* emailSetup;
-            if (setup.provider === "log" || setup.provider === "unconfigured") {
-                const provider = setup.provider === "log" ? setup.provider : setup.requested;
-                return yield* new EmailError({ provider, reason: "unconfigured" });
-            }
-            const { runQuery } = yield* QueryRunner;
-            if (cursor === undefined && (yield* runQuery(refs.internal.emailOutbox.noticesSending, {}))) {
-                return yield* new NoticesStillSending({
-                    message:
-                        "Policy emails from an earlier run are still sending; run notifyPolicy again once they finish",
-                });
-            }
-            const sentAtMs = yield* Clock.currentTimeMillis;
-            const page = yield* runQuery(refs.internal.mail.noticeRecipients, {
-                cursor: cursor ?? null,
-                keys: batch.map(noticeKey),
-            });
-
-            const outcomes = yield* Effect.all(
-                page.recipients.map(({ email, language, pending, userId }) => {
-                    const notices = batch.filter((notice) => pending.includes(noticeKey(notice)));
-                    const [only] = notices;
-                    const framing = notices.length === 1 && only ? NOTICE_FRAMINGS.get(noticeKey(only)) : undefined;
-                    return Effect.promise(() =>
-                        policyChangeEmail({
-                            documents: notices.map(({ changes, document }) => ({
-                                changes: changes[language],
-                                document,
-                            })),
-                            effectiveAtMs: batchMs,
-                            email,
-                            framing: framing?.[language],
-                            language,
-                            sentAtMs,
-                        })
-                    ).pipe(
-                        Effect.flatMap((message) =>
-                            sendEmail(
-                                email,
-                                { ...message, replyTo: SUPPORT_EMAIL },
-                                { keys: pending, language, userId }
-                            )
-                        ),
-                        Effect.map((queued) => (queued ? "sent" : "skipped")),
-                        Effect.catchTags({ EmailError: (error) => unsent(error).pipe(Effect.as("failed" as const)) })
-                    );
-                }),
-                { concurrency: NOTICE_CONCURRENCY }
-            );
-            if (!page.isDone) {
-                const scheduler = yield* Scheduler;
-                yield* scheduler.runAfter(Duration.zero, refs.internal.mailDelivery.notifyPolicy, {
-                    cursor: page.continueCursor,
-                    effectiveAtMs,
-                });
-            }
-            return {
-                failed: outcomes.filter((outcome) => outcome === "failed").length,
-                sent: outcomes.filter((outcome) => outcome === "sent").length,
-            };
-        },
-        Effect.provide(ConvexConfigProvider.layer),
-        Effect.orDie
-    )
-);
-
 const deliver = FunctionImpl.make(
     spec,
     "deliver",
@@ -172,7 +90,11 @@ const deliver = FunctionImpl.make(
             const { runQuery } = yield* QueryRunner;
             const email = yield* runQuery(refs.internal.emailOutbox.email, { emailId });
             const now = yield* Clock.currentTimeMillis;
-            if (email === null || (email.expiresAt !== undefined && now >= email.expiresAt)) {
+            if (
+                email === null ||
+                email.notice !== undefined ||
+                (email.expiresAt !== undefined && now >= email.expiresAt)
+            ) {
                 return null;
             }
             const setup = yield* emailSetup;
@@ -198,7 +120,6 @@ export default GroupImpl.make(spec).pipe(
     Layer.provide(sendWelcome),
     Layer.provide(sendFeatureShipped),
     Layer.provide(sendPro),
-    Layer.provide(notifyPolicy),
     Layer.provide(deliver),
     GroupImpl.finalize
 );

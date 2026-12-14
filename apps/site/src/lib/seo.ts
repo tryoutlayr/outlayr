@@ -25,8 +25,7 @@ import type {
 import { copyFor } from "./copy";
 import { OG_HEIGHT, OG_WIDTH, ogCard, ogImagePath } from "./og";
 import { PRICED_REGIONS } from "./pro-prices";
-import { APP_LANGUAGES, BRAND_NOTE, SOURCE_URL, WEB_APP_LANGUAGES, WIKIDATA_URL, X_URL, legalInForce } from "./site";
-import type { LEGAL_DAYS } from "./site";
+import { APP_LANGUAGES, BRAND_NOTE, SOURCE_URL, WEB_APP_LANGUAGES, WIKIDATA_URL, X_URL, LEGAL_DAYS } from "./site";
 
 export type MetaTag = Readonly<{ content?: string; name?: string; property?: string; title?: string }>;
 
@@ -209,7 +208,7 @@ export function webApp(description: string): WebApplication {
 
 export function legalPage(locale: SiteLocale, slug: keyof typeof LEGAL_DAYS, name: string) {
     return webPage(locale, `/${slug}`, {
-        dateModified: legalInForce(slug)?.toISOString().slice(0, 10),
+        dateModified: LEGAL_DAYS[slug].toISOString().slice(0, 10),
         name,
         publisher: { "@id": ORGANIZATION_ID },
     });

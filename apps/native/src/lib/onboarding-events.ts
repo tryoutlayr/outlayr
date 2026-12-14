@@ -1,5 +1,3 @@
-import { ONBOARDING_ANALYTICS_AT_MS } from "@outlayr/backend/confect/legal";
-
 import type { MoneyGoal } from "@/domain/money-goal";
 import { posthog } from "@/lib/posthog";
 
@@ -9,13 +7,9 @@ interface OnboardingEvents {
     onboarding_goal_chosen: { goal: typeof MoneyGoal.Type };
 }
 
-const disclosed = () => Date.now() >= ONBOARDING_ANALYTICS_AT_MS;
-
 export function trackOnboarding<Event extends keyof OnboardingEvents>(
     event: Event,
     properties: OnboardingEvents[Event]
 ): void {
-    if (disclosed()) {
-        posthog?.capture(event, properties);
-    }
+    posthog?.capture(event, properties);
 }

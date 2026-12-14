@@ -1,5 +1,4 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react/Hooks";
-import { TOUR_ANALYTICS_AT_MS } from "@outlayr/backend/confect/legal";
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useWindowDimensions } from "react-native";
@@ -37,9 +36,7 @@ interface ResolvedTarget {
 }
 
 const report = (...[event, properties]: TourEvent) => {
-    if (Date.now() >= TOUR_ANALYTICS_AT_MS) {
-        posthog?.capture(event, properties);
-    }
+    posthog?.capture(event, properties);
 };
 
 export function TourProvider({ children }: { children: ReactNode }) {

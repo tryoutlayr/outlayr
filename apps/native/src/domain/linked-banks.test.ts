@@ -1,4 +1,3 @@
-import { DECEMBER_NOTICE_AT_MS } from "@outlayr/backend/confect/legal";
 import { describe, expect, it } from "vite-plus/test";
 
 import { balanceSignInFor, banksScreen, repairFailure, repairTarget } from "./linked-banks";
@@ -32,7 +31,7 @@ function input(overview: Partial<BankOverviewView>, overrides: Partial<BanksScre
         mode: "list",
         overview: {
             kind: "ready",
-            overview: { access: "allowed", accounts: [], balancesOpenAt: DECEMBER_NOTICE_AT_MS, ...overview },
+            overview: { access: "allowed", accounts: [], balancesOpenAt: 0, ...overview },
         },
         bankingReady: true,
         personal: true,
@@ -75,24 +74,12 @@ describe("banksScreen", () => {
 });
 
 describe("balanceSignInFor", () => {
-    const OPEN = DECEMBER_NOTICE_AT_MS;
-
-    it("offers a sign in only once the phone's clock reaches the notice", () => {
-        const lacking = account({ filesInto: "checking" });
-        expect(balanceSignInFor(input({ accounts: [lacking] }).overview, "checking", OPEN - 1)).toBeNull();
-        expect(
-            balanceSignInFor(input({ accounts: [lacking], balancesOpenAt: OPEN + 1000 }).overview, "checking", OPEN)
-        ).toBeNull();
-        expect(balanceSignInFor({ kind: "loading" }, "checking", OPEN)).toBeNull();
-        expect(balanceSignInFor(input({ accounts: [lacking] }).overview, "checking", OPEN)).toBe(lacking);
-    });
-
     it("stays quiet when two active accounts file into the ledger account", () => {
         const lacking = account({ filesInto: "checking" });
         const granted = account({ balances: true, filesInto: "checking", id: "bank-2" as LinkedBankAccount["id"] });
-        expect(balanceSignInFor(input({ accounts: [lacking, granted] }).overview, "checking", OPEN)).toBeNull();
+        expect(balanceSignInFor(input({ accounts: [lacking, granted] }).overview, "checking")).toBeNull();
         const expired = account({ filesInto: "checking", id: "bank-3" as LinkedBankAccount["id"], status: "relink" });
-        expect(balanceSignInFor(input({ accounts: [lacking, expired] }).overview, "checking", OPEN)).toBe(lacking);
+        expect(balanceSignInFor(input({ accounts: [lacking, expired] }).overview, "checking")).toBe(lacking);
     });
 });
 

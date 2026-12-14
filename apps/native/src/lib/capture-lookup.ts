@@ -1,6 +1,4 @@
-import { CAPTURE_PUSH_EFFECTIVE_AT_MS } from "@outlayr/backend/confect/legal";
 import { api } from "@outlayr/backend/convex/_generated/api";
-import * as Clock from "effect/Clock";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -79,7 +77,7 @@ const mintKey = Effect.fn("CaptureLookup.mintKey")(function* mintKey(store: Stor
 let pushRefused = false;
 
 const registerPush = Effect.fn("CaptureLookup.registerPush")(function* registerPush(store: Store) {
-    if (Platform.OS !== "ios" || pushRefused || (yield* Clock.currentTimeMillis) < CAPTURE_PUSH_EFFECTIVE_AT_MS) {
+    if (Platform.OS !== "ios" || pushRefused) {
         return;
     }
     // On demand: importing expo-notifications starts its token side effects in every suite that reaches this file.

@@ -6,7 +6,6 @@ import type { Profile } from "./account-state";
 import type { AccountView } from "./account-view";
 import type { LightPath } from "./ledger-window";
 
-// Local opt-in until a privacy notice and its effective day are approved.
 export function historyKey(url: string, headers: Headers, token: string, profile?: Profile) {
     if (process.env.OUTLAYR_LOCAL_LEDGER !== "1" || new URL(url).hostname !== "127.0.0.1" || !profile?.sessionId) {
         return undefined;

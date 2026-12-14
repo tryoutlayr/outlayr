@@ -72,7 +72,7 @@ export function supportEmail(row: RequestRow, requestId: string, account: Accoun
         `App: ${row.appVersion} on ${row.osName} ${row.osVersion}, ${row.locale}`,
         `Request: ${requestId}`,
         "",
-        "Mark it shipped (emails them if they asked), on production as in docs/operations/policy-change.md:",
+        "Mark it shipped on the self-hosted production backend (emails them if they asked):",
         `convex run featureRequests:setStatus '{"requestId":"${requestId}","status":"shipped"}'`,
     ].join("\n");
     return {

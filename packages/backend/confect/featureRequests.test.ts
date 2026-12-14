@@ -35,7 +35,6 @@ function setup() {
     const t = convexTest(schema, modules);
     rateLimiterTest.register(t);
     workpoolTest.register(t, "emailPool");
-    workpoolTest.register(t, "noticePool");
     return t;
 }
 

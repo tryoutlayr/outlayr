@@ -1,13 +1,8 @@
-import { WEBHOOKS_EFFECTIVE_AT_MS } from "@outlayr/backend/confect/legal";
 import type { WebhookStatus } from "@outlayr/backend/confect/webhooks.spec";
 
 export type WebhookStatusView = typeof WebhookStatus.Type;
 export type WebhookEndpoint = WebhookStatusView["endpoints"][number];
 export type WebhookEndpointId = WebhookEndpoint["_id"];
-
-export function webhooksOpen(now: number): boolean {
-    return now >= WEBHOOKS_EFFECTIVE_AT_MS;
-}
 
 export const INBOUND_TOKEN_PREFIX = "olh_";
 export const SIGNING_SECRET_PREFIX = "whsec_";

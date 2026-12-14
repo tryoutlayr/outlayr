@@ -12,7 +12,6 @@ import { currentProfileId } from "./profile";
 import { keepKnownJoined } from "./profile-access";
 import { profilesQuery } from "./profile-registry";
 import { currentPush } from "./web-push";
-import { webhooksOpen } from "./webhooks";
 
 const FOR_THE_SESSION = Number.POSITIVE_INFINITY;
 const PLAN_FRESH_MS = 5 * 60_000;
@@ -224,7 +223,5 @@ export function warmSettingsState(client: QueryClient) {
 }
 
 export function warmWebhooksState(client: QueryClient) {
-    if (webhooksOpen(Date.now())) {
-        void client.prefetchQuery({ ...webhooksQuery, ...unlessKnown });
-    }
+    void client.prefetchQuery({ ...webhooksQuery, ...unlessKnown });
 }

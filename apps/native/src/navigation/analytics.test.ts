@@ -20,7 +20,6 @@ vi.mock("expo-router", () => ({
     useRouter: () => ({ navigate: vi.fn(), push }),
 }));
 vi.mock("@/hooks/use-bank-overview", () => ({ useBankEntry: () => ({ shown: false }) }));
-vi.mock("@/hooks/use-webhooks-open", () => ({ useWebhooksOpen: () => false }));
 vi.mock("@/lib/support-link", () => ({ emailSupport: vi.fn() }));
 vi.mock("@/lib/use-purchase-listener", () => ({ usePurchaseListener: () => [{ enabled: false }] }));
 vi.mock("@/lib/wallet-shortcut", () => ({ TRIGGERS_IN_SHORTCUTS: false }));

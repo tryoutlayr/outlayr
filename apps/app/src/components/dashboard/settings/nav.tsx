@@ -16,7 +16,7 @@ import UserIcon from "@hugeicons/core-free-icons/UserIcon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useState, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 import { Skeleton } from "skullet/react";
@@ -24,7 +24,7 @@ import { Skeleton } from "skullet/react";
 import { bankOverviewQuery, limitsQuery, pushConfigQuery, webhooksQuery } from "@/lib/account-state";
 import { viewTransition } from "@/lib/motion";
 import { cn } from "@/lib/utils";
-import { endpointState, webhooksOpen } from "@/lib/webhooks";
+import { endpointState } from "@/lib/webhooks";
 import type { WebhookStatusView } from "@/lib/webhooks";
 
 const SECTIONS = {
@@ -77,15 +77,13 @@ export function SettingsNav({ list = false }: { list?: boolean }) {
     const { data: push } = useQuery(pushConfigQuery);
     const { data: limits } = useQuery(limitsQuery);
     const { data: banks } = useQuery(bankOverviewQuery);
-    const [webhooksOn] = useState(() => webhooksOpen(Date.now()));
     const webhooks = useCachedWebhooks();
     let tier: ReactNode = null;
     if (limits !== undefined && limits !== null) {
         tier = limits.pro ? usage.pro : usage.free;
     }
     const failing = webhooks?.endpoints.filter((endpoint) => endpointState(endpoint) === "failing").length ?? 0;
-    const attention =
-        (banks?.accounts.filter((account) => account.status === "relink").length ?? 0) + (webhooksOn ? failing : 0);
+    const attention = (banks?.accounts.filter((account) => account.status === "relink").length ?? 0) + failing;
     const valueOf = (key: keyof typeof SECTIONS) => {
         if (key === "plan" && tier !== null) {
             return <span className={cn(VALUE, "text-app-muted")}>{tier}</span>;

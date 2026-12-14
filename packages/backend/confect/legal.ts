@@ -13,66 +13,27 @@ export const PolicyNotice = Schema.Struct({
 
 export type PolicyNotice = typeof PolicyNotice.Type;
 
-export const NOVEMBER_NOTICE_AT_MS = Date.UTC(2026, 10, 19);
-
-export const CAPTURE_PUSH_EFFECTIVE_AT_MS = NOVEMBER_NOTICE_AT_MS;
-
-export const LATE_NOVEMBER_NOTICE_AT_MS = Date.UTC(2026, 10, 27);
-
-export const US_HOSTING_AT_MS = Date.UTC(2026, 10, 28);
-
-// Nothing is received or sent for a user webhook before the privacy notice that announces them takes effect.
-export const WEBHOOKS_EFFECTIVE_AT_MS = LATE_NOVEMBER_NOTICE_AT_MS;
-
-// Bank linking ships as an optional feature, so it goes live on deploy and is listed in the next monthly email.
-export const END_OF_NOVEMBER_NOTICE_AT_MS = Date.UTC(2026, 10, 30);
-
-// The gate opens the day both 1.25.0 store builds were approved.
-export const DECEMBER_NOTICE_AT_MS = Date.UTC(2026, 11, 1);
-
-// Everything left unemailed since the November 30 notice, sent in one email on this day.
+const NOVEMBER_NOTICE_AT_MS = Date.UTC(2026, 10, 19);
+const LATE_NOVEMBER_NOTICE_AT_MS = Date.UTC(2026, 10, 27);
+const END_OF_NOVEMBER_NOTICE_AT_MS = Date.UTC(2026, 10, 30);
 const DECEMBER_6_NOTICE_AT_MS = Date.UTC(2026, 11, 6);
-
-export const DECEMBER_7_NOTICE_AT_MS = Date.UTC(2026, 11, 7);
-
-// Everything in it was live from the December 10 deploy, so it takes effect the day its email went out.
-const DECEMBER_11_NOTICE_AT_MS = Date.UTC(2026, 11, 11);
-
-// The free allowance drops to 10 on deploy; feature requests and the calculator ride in the same email.
-export const FREE_ALLOWANCE_NOTICE_AT_MS = Date.UTC(2026, 11, 12);
-
-// The December 13 email used up that month's send, so the next one can go out from January 13.
-export const CANCEL_REASON_NOTICE_AT_MS = Date.UTC(2027, 0, 15);
-
-export const REMINDER_ANALYTICS_AT_MS = LATE_NOVEMBER_NOTICE_AT_MS;
-
-export const TOUR_ANALYTICS_AT_MS = LATE_NOVEMBER_NOTICE_AT_MS;
-
-export const AUTOLOG_ANALYTICS_AT_MS = LATE_NOVEMBER_NOTICE_AT_MS;
-
-export const ONBOARDING_ANALYTICS_AT_MS = LATE_NOVEMBER_NOTICE_AT_MS;
-
-export const WEB_ANALYTICS_AT_MS = LATE_NOVEMBER_NOTICE_AT_MS;
-
-export const BANK_ANALYTICS_AT_MS = END_OF_NOVEMBER_NOTICE_AT_MS;
-
-export const USAGE_ANALYTICS_AT_MS = END_OF_NOVEMBER_NOTICE_AT_MS;
-
-const PROFILES_AT_MS = LATE_NOVEMBER_NOTICE_AT_MS;
+const FREE_ALLOWANCE_NOTICE_AT_MS = Date.UTC(2026, 11, 12);
+// Clients compare both fields to the install instant. Include the publication day even on older builds.
+const DECEMBER_14_NOTICE_AT_MS = Date.UTC(2026, 11, 14, 23, 59, 59, 999);
 
 export const POLICY_NOTICES: readonly PolicyNotice[] = [
     {
         changes: {
             en: [
                 {
-                    detail: "A welcome note when you sign up, a note when Pro starts, and notices like this one before a policy changes.",
+                    detail: "A welcome note when you sign up and a note when Pro starts.",
                     label: "Emails about your account",
                 },
                 { detail: "Kept with your account so those emails arrive in it.", label: "Your app's language" },
             ],
             de: [
                 {
-                    detail: "Eine Willkommensnachricht bei der Anmeldung, eine Nachricht, wenn Pro beginnt, und Hinweise wie dieser, bevor sich eine Richtlinie ändert.",
+                    detail: "Eine Willkommensnachricht bei der Anmeldung und eine Nachricht zum Start von Pro.",
                     label: "E-Mails zu deinem Konto",
                 },
                 {
@@ -82,7 +43,7 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
             ],
             es: [
                 {
-                    detail: "Una nota de bienvenida al registrarte, otra cuando empieza Pro y avisos como este antes de que cambie una política.",
+                    detail: "Una nota de bienvenida al registrarte y otra cuando empieza Pro.",
                     label: "Correos sobre tu cuenta",
                 },
                 {
@@ -92,7 +53,7 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
             ],
             fr: [
                 {
-                    detail: "Un mot de bienvenue à l'inscription, un autre quand Pro commence, et des avis comme celui-ci avant qu'une politique change.",
+                    detail: "Un mot de bienvenue à l'inscription et un autre quand Pro commence.",
                     label: "Des e-mails sur votre compte",
                 },
                 {
@@ -102,7 +63,7 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
             ],
             pt: [
                 {
-                    detail: "Uma nota de boas-vindas ao criar a conta, outra quando o Pro começa e avisos como este antes de uma política mudar.",
+                    detail: "Uma mensagem de boas-vindas ao criar a conta e outra quando o Pro começa.",
                     label: "E-mails sobre a sua conta",
                 },
                 {
@@ -436,19 +397,11 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
                     detail: "A website you add for a merchant, with its name and a general category, joins our shared merchant list so others see the logo. It isn't linked to you.",
                     label: "Adding a merchant's website",
                 },
-                {
-                    detail: "We now email you before a material change to this policy or our Terms. Other changes, such as clearer wording, are only posted on the website.",
-                    label: "When we email you about changes",
-                },
             ],
             de: [
                 {
                     detail: "Eine Website, die du für einen Händler hinzufügst, kommt mit seinem Namen und einer allgemeinen Kategorie in unsere geteilte Händlerliste, damit andere das Logo sehen. Sie ist nicht mit dir verknüpft.",
                     label: "Website eines Händlers hinzufügen",
-                },
-                {
-                    detail: "Wir schreiben dir jetzt per E-Mail, bevor sich diese Richtlinie oder unsere Bedingungen wesentlich ändern. Andere Änderungen, etwa klarere Formulierungen, veröffentlichen wir nur auf der Website.",
-                    label: "Wann wir dir wegen Änderungen schreiben",
                 },
             ],
             es: [
@@ -456,29 +409,17 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
                     detail: "El sitio web que agregues para un comercio, con su nombre y una categoría general, entra en nuestra lista compartida para que otros vean el logo. No está vinculado a ti.",
                     label: "Agregar el sitio web de un comercio",
                 },
-                {
-                    detail: "Ahora te enviamos un correo antes de un cambio importante en esta política o nuestros Términos. Otros cambios, como una redacción más clara, solo se publican en el sitio web.",
-                    label: "Cuándo te avisamos de cambios por correo",
-                },
             ],
             fr: [
                 {
                     detail: "Le site que vous ajoutez pour un commerçant, avec son nom et une catégorie générale, rejoint notre liste partagée pour que d'autres voient le logo. Il n'est pas lié à vous.",
                     label: "Ajouter le site d'un commerçant",
                 },
-                {
-                    detail: "Nous vous envoyons désormais un e-mail avant un changement important de cette politique ou de nos Conditions. Les autres changements, comme une formulation plus claire, sont seulement publiés sur le site.",
-                    label: "Quand nous vous écrivons au sujet des changements",
-                },
             ],
             pt: [
                 {
                     detail: "O site que você adicionar para um comerciante, com o nome e uma categoria geral, entra na nossa lista compartilhada para que outros vejam o logo. Ele não fica vinculado a você.",
                     label: "Adicionar o site de um comerciante",
-                },
-                {
-                    detail: "Agora enviamos um e-mail antes de uma mudança importante nesta política ou nos nossos Termos. Outras mudanças, como uma redação mais clara, são apenas publicadas no site.",
-                    label: "Quando avisamos sobre mudanças por e-mail",
                 },
             ],
         },
@@ -661,10 +602,6 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
         changes: {
             en: [
                 {
-                    detail: "Changes that affect your data or rights get at least 30 days' notice in the app and by email, with at most one email a month unless a change can't wait. New optional features are described here from the day they ship and listed in the next email.",
-                    label: "How we tell you about changes",
-                },
-                {
                     detail: "If you turn on the daily reminder in a web browser, our servers check whether you logged anything that day and send it through that browser's push service. It holds no amounts or entries.",
                     label: "Reminders on the web",
                 },
@@ -722,10 +659,6 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
                 },
             ],
             de: [
-                {
-                    detail: "Änderungen, die deine Daten oder Rechte betreffen, kündigen wir mindestens 30 Tage vorher in der App und per E-Mail an, mit höchstens einer E-Mail im Monat, außer eine Änderung kann nicht warten. Neue optionale Funktionen werden hier ab dem Tag ihrer Veröffentlichung beschrieben und in der nächsten E-Mail aufgeführt.",
-                    label: "Wie wir dich über Änderungen informieren",
-                },
                 {
                     detail: "Wenn du die tägliche Erinnerung in einem Webbrowser einschaltest, prüfen unsere Server, ob du an diesem Tag etwas erfasst hast, und senden sie über den Push-Dienst dieses Browsers. Sie enthält keine Beträge oder Einträge.",
                     label: "Erinnerungen im Web",
@@ -785,10 +718,6 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
             ],
             es: [
                 {
-                    detail: "Los cambios que afectan tus datos o derechos se avisan con al menos 30 días en la app y por correo, con un máximo de un correo al mes salvo que un cambio no pueda esperar. Las nuevas funciones opcionales se describen aquí desde el día en que se lanzan y se incluyen en el siguiente correo.",
-                    label: "Cómo te avisamos de los cambios",
-                },
-                {
                     detail: "Si activas el recordatorio diario en un navegador web, nuestros servidores comprueban si registraste algo ese día y lo envían por el servicio push de ese navegador. No incluye montos ni movimientos.",
                     label: "Recordatorios en la web",
                 },
@@ -847,10 +776,6 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
             ],
             fr: [
                 {
-                    detail: "Les modifications qui touchent vos données ou vos droits sont annoncées au moins 30 jours à l'avance dans l'app et par e-mail, avec au plus un e-mail par mois sauf si une modification ne peut pas attendre. Les nouvelles fonctions facultatives sont décrites ici dès leur sortie et mentionnées dans le prochain e-mail.",
-                    label: "Comment nous vous informons des modifications",
-                },
-                {
                     detail: "Si vous activez le rappel quotidien dans un navigateur web, nos serveurs vérifient si vous avez saisi quelque chose ce jour-là et l'envoient via le service push de ce navigateur. Il ne contient ni montants ni opérations.",
                     label: "Rappels sur le web",
                 },
@@ -908,10 +833,6 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
                 },
             ],
             pt: [
-                {
-                    detail: "Mudanças que afetam seus dados ou direitos são avisadas com pelo menos 30 dias no app e por e-mail, com no máximo um e-mail por mês, a menos que uma mudança não possa esperar. Novos recursos opcionais são descritos aqui desde o dia em que são lançados e incluídos no próximo e-mail.",
-                    label: "Como avisamos sobre mudanças",
-                },
                 {
                     detail: "Se você ativar o lembrete diário em um navegador web, nossos servidores verificam se você registrou algo naquele dia e enviam pelo serviço push desse navegador. Não inclui valores nem lançamentos.",
                     label: "Lembretes na web",
@@ -978,10 +899,6 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
         changes: {
             en: [
                 {
-                    detail: "A material change gets at least 30 days' notice in the app and by email. A new optional feature can apply from the day it ships, and a new account follows the version posted when it signs up.",
-                    label: "How these terms change",
-                },
-                {
                     detail: "If you paste a link to an image, you confirm you have the right to share it. We show it to everyone who logs that merchant and may remove it at any time.",
                     label: "Images you paste",
                 },
@@ -995,10 +912,6 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
                 },
             ],
             de: [
-                {
-                    detail: "Eine wesentliche Änderung kündigen wir mindestens 30 Tage vorher in der App und per E-Mail an. Eine neue optionale Funktion kann ab dem Tag ihrer Veröffentlichung gelten, und ein neues Konto folgt der Fassung, die bei der Anmeldung veröffentlicht ist.",
-                    label: "Wie sich diese Bedingungen ändern",
-                },
                 {
                     detail: "Wenn du einen Link zu einem Bild einfügst, bestätigst du, dass du das Recht hast, es zu teilen. Wir zeigen es allen, die diesen Händler erfassen, und können es jederzeit entfernen.",
                     label: "Eingefügte Bilder",
@@ -1014,10 +927,6 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
             ],
             es: [
                 {
-                    detail: "Un cambio sustancial se avisa con al menos 30 días en la app y por correo. Una nueva función opcional puede aplicarse desde el día en que se lanza, y una cuenta nueva se rige por la versión publicada al registrarse.",
-                    label: "Cómo cambian estos términos",
-                },
-                {
                     detail: "Si pegas un enlace a una imagen, confirmas que tienes derecho a compartirla. La mostramos a todas las personas que registren ese comercio y podemos eliminarla en cualquier momento.",
                     label: "Imágenes que pegas",
                 },
@@ -1032,10 +941,6 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
             ],
             fr: [
                 {
-                    detail: "Une modification importante est annoncée au moins 30 jours à l'avance dans l'app et par e-mail. Une nouvelle fonction facultative peut s'appliquer dès sa sortie, et un nouveau compte suit la version publiée au moment de son inscription.",
-                    label: "Comment ces conditions changent",
-                },
-                {
                     detail: "Si vous collez un lien vers une image, vous confirmez avoir le droit de la partager. Nous la montrons à toutes les personnes qui enregistrent ce commerçant et pouvons la supprimer à tout moment.",
                     label: "Les images que vous collez",
                 },
@@ -1049,10 +954,6 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
                 },
             ],
             pt: [
-                {
-                    detail: "Uma mudança relevante é avisada com pelo menos 30 dias no app e por e-mail. Um novo recurso opcional pode valer desde o dia em que é lançado, e uma conta nova segue a versão publicada ao ser criada.",
-                    label: "Como estes termos mudam",
-                },
                 {
                     detail: "Se você colar um link para uma imagem, confirma que tem direito de compartilhá-la. Nós a mostramos a todos que registram esse estabelecimento e podemos removê-la a qualquer momento.",
                     label: "Imagens que você cola",
@@ -1114,10 +1015,6 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
                     detail: "We no longer email you before a Pro free trial you started on the web turns paid.",
                     label: "A reminder before a trial ends",
                 },
-                {
-                    detail: "A change that needs notice takes effect the day we email you about it.",
-                    label: "How we tell you about changes",
-                },
             ],
             de: [
                 {
@@ -1159,10 +1056,6 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
                 {
                     detail: "Wir senden dir keine E-Mail mehr, bevor eine im Web gestartete kostenlose Pro-Testphase kostenpflichtig wird.",
                     label: "Eine Erinnerung vor dem Ende einer Testphase",
-                },
-                {
-                    detail: "Eine Änderung, die eine Mitteilung erfordert, tritt an dem Tag in Kraft, an dem wir dir die E-Mail dazu senden.",
-                    label: "Wie wir dich über Änderungen informieren",
                 },
             ],
             es: [
@@ -1206,10 +1099,6 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
                     detail: "Ya no te enviamos un correo antes de que una prueba gratis de Pro que empezaste en la web pase a ser de pago.",
                     label: "Un recordatorio antes de que termine la prueba",
                 },
-                {
-                    detail: "Un cambio que requiere aviso entra en vigor el día en que te enviamos el correo sobre ese cambio.",
-                    label: "Cómo te avisamos de los cambios",
-                },
             ],
             fr: [
                 {
@@ -1251,10 +1140,6 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
                 {
                     detail: "Nous ne vous envoyons plus d'e-mail avant qu'un essai gratuit de Pro commencé sur le web devienne payant.",
                     label: "Un rappel avant la fin de l'essai",
-                },
-                {
-                    detail: "Une modification soumise à préavis entre en vigueur le jour où nous vous envoyons l'e-mail qui l'annonce.",
-                    label: "Comment nous vous informons des modifications",
                 },
             ],
             pt: [
@@ -1298,10 +1183,6 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
                     detail: "Não enviamos mais um e-mail antes de um teste grátis do Pro iniciado na web passar a ser pago.",
                     label: "Um lembrete antes do fim do teste",
                 },
-                {
-                    detail: "Uma mudança que exige aviso entra em vigor no dia em que enviamos o e-mail sobre ela.",
-                    label: "Como avisamos sobre mudanças",
-                },
             ],
         },
         document: "privacy",
@@ -1315,15 +1196,11 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
                 {
                     label: "Shared profiles: everyone in one can change its ledger, only the owner invites or removes people, members can leave once their changes sync, and it is deleted from our servers if the owner deletes their account.",
                 },
-                { label: "A material change takes effect the day we email you about it." },
             ],
             de: [
                 { label: "Profile gehören zu Pro. Der kostenlose Plan behält ein Haushaltsbuch." },
                 {
                     label: "Geteilte Profile: Alle darin können das Haushaltsbuch ändern, nur der Eigentümer lädt ein oder entfernt Personen, Mitglieder können austreten, sobald ihre Änderungen synchronisiert sind, und es wird von unseren Servern gelöscht, wenn der Eigentümer sein Konto löscht.",
-                },
-                {
-                    label: "Eine wesentliche Änderung tritt an dem Tag in Kraft, an dem wir dir die E-Mail dazu senden.",
                 },
             ],
             es: [
@@ -1331,15 +1208,11 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
                 {
                     label: "Perfiles compartidos: todos en uno pueden cambiar su registro, solo el propietario invita o quita personas, los miembros pueden salirse cuando sus cambios se sincronicen, y se elimina de nuestros servidores si el propietario elimina su cuenta.",
                 },
-                { label: "Un cambio sustancial entra en vigor el día en que te enviamos el correo sobre ese cambio." },
             ],
             fr: [
                 { label: "Les profils font partie de Pro. L'offre gratuite garde un registre." },
                 {
                     label: "Profils partagés : tous les membres peuvent modifier le registre, seul le propriétaire invite ou retire des personnes, les membres peuvent partir une fois leurs modifications synchronisées, et il est supprimé de nos serveurs si le propriétaire supprime son compte.",
-                },
-                {
-                    label: "Une modification importante entre en vigueur le jour où nous vous envoyons l'e-mail qui l'annonce.",
                 },
             ],
             pt: [
@@ -1347,11 +1220,10 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
                 {
                     label: "Perfis compartilhados: todos nele podem alterar o registro, só o proprietário convida ou remove pessoas, os membros podem sair quando as alterações sincronizarem, e ele é excluído dos nossos servidores se o proprietário excluir a conta.",
                 },
-                { label: "Uma mudança relevante entra em vigor no dia em que enviamos o e-mail sobre ela." },
             ],
         },
         document: "terms",
-        effectiveAtMs: PROFILES_AT_MS,
+        effectiveAtMs: LATE_NOVEMBER_NOTICE_AT_MS,
         postedAtMs: Date.UTC(2026, 10, 28),
     },
     {
@@ -1408,7 +1280,7 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
             ],
         },
         document: "privacy",
-        effectiveAtMs: US_HOSTING_AT_MS,
+        effectiveAtMs: Date.UTC(2026, 10, 28),
         postedAtMs: Date.UTC(2026, 10, 29),
     },
     {
@@ -1903,7 +1775,7 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
             ],
         },
         document: "privacy",
-        effectiveAtMs: DECEMBER_7_NOTICE_AT_MS,
+        effectiveAtMs: Date.UTC(2026, 11, 7),
         postedAtMs: Date.UTC(2026, 11, 8),
     },
     {
@@ -2060,7 +1932,7 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
             ],
         },
         document: "privacy",
-        effectiveAtMs: DECEMBER_11_NOTICE_AT_MS,
+        effectiveAtMs: Date.UTC(2026, 11, 11),
         postedAtMs: Date.UTC(2026, 11, 11),
     },
     {
@@ -2169,7 +2041,7 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
                     label: "Webkäufe nennen die Werbekampagne, über die du kamst",
                 },
                 {
-                    detail: "Änderungen an dieser Datenschutzerklärung gelten jetzt ab dem Tag ihrer Veröffentlichung, statt erst nach einer Mitteilung. Die App zeigt, was sich geändert hat, und unsere nächste monatliche E-Mail zu Änderungen nennt sie.",
+                    detail: "Wichtige Änderungen erklären wir in der App. Wir senden dazu keine E-Mails mehr.",
                     label: "Änderungen gelten ab ihrer Veröffentlichung",
                 },
                 {
@@ -2187,7 +2059,7 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
                     label: "Web purchases record the ad campaign that brought you",
                 },
                 {
-                    detail: "Changes to this policy now apply from the day they ship, instead of after a notice. The app shows what changed, and our next monthly email about changes lists them.",
+                    detail: "We explain important changes in the app. We no longer send policy updates by email.",
                     label: "Changes apply from the day they ship",
                 },
                 {
@@ -2205,7 +2077,7 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
                     label: "Las compras en la web registran la campaña publicitaria que te trajo",
                 },
                 {
-                    detail: "Los cambios en esta política ahora se aplican desde el día en que se lanzan, en lugar de después de un aviso. La app muestra qué cambió, y nuestro próximo correo mensual sobre cambios los incluye.",
+                    detail: "Te explicamos los cambios importantes en la app. Ya no enviamos estos avisos por correo.",
                     label: "Los cambios se aplican desde el día en que se lanzan",
                 },
                 {
@@ -2223,7 +2095,7 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
                     label: "Les achats sur le web indiquent la campagne publicitaire qui vous a amené",
                 },
                 {
-                    detail: "Les modifications de cette politique s’appliquent désormais dès leur sortie, et non plus après un préavis. L’app indique ce qui a changé, et notre prochain e-mail mensuel sur les modifications les mentionne.",
+                    detail: "Nous vous expliquons les modifications importantes dans l’app. Nous n’envoyons plus ces avis par e-mail.",
                     label: "Les modifications s’appliquent dès leur sortie",
                 },
                 {
@@ -2241,7 +2113,7 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
                     label: "Compras na web registram a campanha publicitária que trouxe você",
                 },
                 {
-                    detail: "As mudanças nesta política agora valem desde o dia em que são lançadas, em vez de depois de um aviso. O app mostra o que mudou, e nosso próximo e-mail mensal sobre mudanças as inclui.",
+                    detail: "Explicamos as mudanças importantes no app. Não enviamos mais esses avisos por e-mail.",
                     label: "As mudanças valem desde o dia em que são lançadas",
                 },
                 {
@@ -2251,52 +2123,44 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
             ],
         },
         document: "privacy",
-        effectiveAtMs: CANCEL_REASON_NOTICE_AT_MS,
-        postedAtMs: Date.UTC(2026, 11, 15),
+        effectiveAtMs: DECEMBER_14_NOTICE_AT_MS,
+        postedAtMs: DECEMBER_14_NOTICE_AT_MS,
     },
     {
         changes: {
             de: [
                 {
-                    detail: "Änderungen an diesen Bedingungen gelten jetzt ab dem Tag ihrer Veröffentlichung, statt erst nach einer Mitteilung. Die App zeigt, was sich geändert hat, und unsere nächste monatliche E-Mail zu Änderungen nennt sie.",
+                    detail: "Wichtige Änderungen erklären wir in der App. Wir senden dazu keine E-Mails mehr.",
                     label: "Änderungen gelten ab ihrer Veröffentlichung",
                 },
             ],
             en: [
                 {
-                    detail: "Changes to these terms now apply from the day they ship, instead of after a notice. The app shows what changed, and our next monthly email about changes lists them.",
+                    detail: "We explain important changes in the app. We no longer send policy updates by email.",
                     label: "Changes apply from the day they ship",
                 },
             ],
             es: [
                 {
-                    detail: "Los cambios en estos términos ahora se aplican desde el día en que se lanzan, en lugar de después de un aviso. La app muestra qué cambió, y nuestro próximo correo mensual sobre cambios los incluye.",
+                    detail: "Te explicamos los cambios importantes en la app. Ya no enviamos estos avisos por correo.",
                     label: "Los cambios se aplican desde el día en que se lanzan",
                 },
             ],
             fr: [
                 {
-                    detail: "Les modifications de ces conditions s’appliquent désormais dès leur sortie, et non plus après un préavis. L’app indique ce qui a changé, et notre prochain e-mail mensuel sur les modifications les mentionne.",
+                    detail: "Nous vous expliquons les modifications importantes dans l’app. Nous n’envoyons plus ces avis par e-mail.",
                     label: "Les modifications s’appliquent dès leur sortie",
                 },
             ],
             pt: [
                 {
-                    detail: "As mudanças nestes termos agora valem desde o dia em que são lançadas, em vez de depois de um aviso. O app mostra o que mudou, e nosso próximo e-mail mensal sobre mudanças as inclui.",
+                    detail: "Explicamos as mudanças importantes no app. Não enviamos mais esses avisos por e-mail.",
                     label: "As mudanças valem desde o dia em que são lançadas",
                 },
             ],
         },
         document: "terms",
-        effectiveAtMs: CANCEL_REASON_NOTICE_AT_MS,
-        postedAtMs: Date.UTC(2026, 11, 15),
+        effectiveAtMs: DECEMBER_14_NOTICE_AT_MS,
+        postedAtMs: DECEMBER_14_NOTICE_AT_MS,
     },
 ];
-
-// Emails dedupe on this key, and the December 11 privacy notice went out dated December 14, so it keeps that key.
-const EMAILED_AS = new Map([[`privacy:${DECEMBER_11_NOTICE_AT_MS}`, `privacy:${Date.UTC(2026, 11, 14)}`]]);
-
-export const noticeKey = ({ document, effectiveAtMs }: Pick<PolicyNotice, "document" | "effectiveAtMs">) => {
-    const key = `${document}:${effectiveAtMs}`;
-    return EMAILED_AS.get(key) ?? key;
-};

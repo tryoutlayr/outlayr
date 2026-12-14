@@ -12,7 +12,7 @@ A rule a lint, test or hook can enforce becomes one. This file holds only what n
 
 `docs/internals/` keeps decisions, constraints and traps the source does not explain; `docs/operations/` keeps runbooks. Most changes need neither. Mocks, screenshots and plans go in the PR, never the repo.
 
-Before filing a PR, merging, or deploying, run the `policy-notice` skill and report its verdict.
+Publish Terms and Privacy changes with the feature, including new subprocessors. Initial acceptance is enough for routine updates. Never schedule a policy email, wait for a notice date, or gate a feature on acknowledgment. Use the `policy-notice` skill when practices or terms change. Keep separate feature permissions intact.
 
 ## Comments
 

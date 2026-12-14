@@ -20,5 +20,4 @@ export default {
 ["welcomeRecipient"]: RegisteredConvexFunction.register({ ...definitions["welcomeRecipient"], handler: forward(definitions["welcomeRecipient"].handler) }),
 ["claimPro"]: RegisteredConvexFunction.register({ ...definitions["claimPro"], handler: forward(definitions["claimPro"].handler) }),
 ["recipient"]: RegisteredConvexFunction.register({ ...definitions["recipient"], handler: forward(definitions["recipient"].handler) }),
-["noticeRecipients"]: RegisteredConvexFunction.register({ ...definitions["noticeRecipients"], handler: forward(definitions["noticeRecipients"].handler) }),
 } as RegisteredFunctions.FromGroupSpec<typeof import("../../mail.spec")["default"]>;

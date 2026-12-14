@@ -2,7 +2,7 @@ import { BottomSheetModal, BottomSheetTextInput, BottomSheetView } from "@expo/u
 import Copy01Icon from "@hugeicons-pro/core-stroke-rounded/Copy01Icon";
 import PlusSignIcon from "@hugeicons-pro/core-stroke-rounded/PlusSignIcon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
-import { Redirect, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { Button } from "panelui-native/components/button";
 import { useRef, useState } from "react";
 import type { RefObject } from "react";
@@ -25,7 +25,6 @@ import { useOpenPaywall } from "@/hooks/use-pro-gate";
 import { useProEntitled } from "@/hooks/use-pro-locked";
 import { useSheetSurface } from "@/hooks/use-sheet-surface";
 import { useWebhookStatus } from "@/hooks/use-webhook-status";
-import { useWebhooksOpen } from "@/hooks/use-webhooks-open";
 import { useTranslation } from "@/i18n/context";
 import type { TranslateFn } from "@/i18n/context";
 import { useAuthSession } from "@/lib/auth-session";
@@ -75,10 +74,6 @@ function agoText(t: TranslateFn, at: number, now: number): string {
 }
 
 export function Webhooks() {
-    return useWebhooksOpen() ? <WebhookSettings /> : <Redirect href="/settings/integrations" />;
-}
-
-function WebhookSettings() {
     const db = useDatabase();
     const { accountId } = useAuthSession();
     const entitled = useProEntitled();

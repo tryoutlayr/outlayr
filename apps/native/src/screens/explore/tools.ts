@@ -28,7 +28,6 @@ import { BALANCES_ACCOUNTS, BALANCES_CATEGORIES } from "@/domain/balances";
 import type { ToolId } from "@/domain/explore";
 import { matchSettings } from "@/domain/settings-search";
 import { useBankEntry } from "@/hooks/use-bank-overview";
-import { useWebhooksOpen } from "@/hooks/use-webhooks-open";
 import { useTranslation } from "@/i18n/context";
 import { emailSupport } from "@/lib/support-link";
 import { usePurchaseListener } from "@/lib/use-purchase-listener";
@@ -49,7 +48,6 @@ export function useExploreSections(query: string) {
     const t = useTranslation();
     const router = useRouter();
     const banks = useBankEntry();
-    const webhooks = useWebhooksOpen();
     const [listener] = usePurchaseListener();
     const recordVisit = useRecordVisit();
 
@@ -98,9 +96,7 @@ export function useExploreSections(query: string) {
             tool("messages", t("settings.wallet.messages"), Message02Icon, "/settings/integrations/messages")
         );
     }
-    if (webhooks) {
-        automation.push(tool("webhooks", t("nav.settings.webhooks"), WebhookIcon, "/settings/integrations/webhooks"));
-    }
+    automation.push(tool("webhooks", t("nav.settings.webhooks"), WebhookIcon, "/settings/integrations/webhooks"));
 
     const sections: { kind: "money" | "grid" | "rows" | "data"; title: string; tools: Tool[] }[] = [
         {

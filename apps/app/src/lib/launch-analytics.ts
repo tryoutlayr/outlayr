@@ -1,5 +1,4 @@
 import type { Campaign } from "@outlayr/backend/confect/checkout";
-import { WEB_ANALYTICS_AT_MS } from "@outlayr/backend/confect/legal";
 import type { SoldPeriod, SoldTier } from "@outlayr/money/pro-catalog";
 import { analyticsStarted, captureConsented, identify, resetIdentity } from "@outlayr/shared/analytics";
 
@@ -37,13 +36,11 @@ type LaunchEvent =
 
 const PENDING = "outlayr:pending-sign-in";
 
-const live = () => Date.now() >= WEB_ANALYTICS_AT_MS;
-
 let account: string | undefined;
 
 export function track(launch: LaunchEvent) {
     const owner = account;
-    if (!live() || owner === undefined) {
+    if (owner === undefined) {
         return;
     }
     identify(owner);
@@ -65,9 +62,6 @@ function takePending() {
 }
 
 export function rememberSignIn(method: SignInMethod) {
-    if (!live()) {
-        return false;
-    }
     try {
         sessionStorage.setItem(PENDING, method);
         return true;
@@ -84,9 +78,6 @@ export function followSession(id: string | undefined) {
         return;
     }
     const method = takePending();
-    if (!live()) {
-        return;
-    }
     identify(id);
     if (method !== null) {
         track({ event: "signed_in", properties: { method } });

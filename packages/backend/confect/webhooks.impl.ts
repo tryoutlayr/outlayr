@@ -24,7 +24,6 @@ import webhookDeliveriesTable from "./_generated/tables/webhookDeliveries";
 import webhookEndpointsTable from "./_generated/tables/webhookEndpoints";
 import webhookEventsTable from "./_generated/tables/webhookEvents";
 import webhookTokensTable from "./_generated/tables/webhookTokens";
-import { WEBHOOKS_EFFECTIVE_AT_MS } from "./legal";
 import { requireUserId } from "./lib/auth";
 import { dieAsConvexError } from "./lib/convexError";
 import { sha256Hex } from "./lib/sha256Hex";
@@ -52,10 +51,6 @@ const refusals = {
 const validSecret = (secret: string) => secret.length >= MIN_SECRET_LENGTH && secret.length <= MAX_SECRET_LENGTH;
 
 const isOk = (status: number) => status >= 200 && status < 300;
-
-const opened = Effect.fn("Webhooks.opened")(function* opened() {
-    return (yield* Clock.currentTimeMillis) >= WEBHOOKS_EFFECTIVE_AT_MS;
-});
 
 const proUser = Effect.fn("Webhooks.proUser")(function* proUser() {
     const ctx = yield* MutationCtx;
@@ -156,7 +151,7 @@ const setInboundToken = FunctionImpl.make(
     Effect.fn("Webhooks.setInboundToken")(
         function* setInboundToken({ token }) {
             const userId = yield* proUser();
-            if (!TOKEN_FORMAT.test(token) || !(yield* opened())) {
+            if (!TOKEN_FORMAT.test(token)) {
                 return false;
             }
             const tokenHash = yield* sha256Hex(token);
@@ -205,9 +200,6 @@ const addEndpointFor = Effect.fn("Webhooks.addEndpointFor")(function* addEndpoin
     userId: string,
     args: { readonly connectionId?: string; readonly secret: string; readonly url: string }
 ) {
-    if (!(yield* opened())) {
-        return { kind: "unavailable" as const };
-    }
     const url = endpointUrl(args.url);
     if (Option.isNone(url)) {
         return { kind: "invalidUrl" as const };
@@ -409,7 +401,7 @@ const receive = FunctionImpl.make(
         }
         const token = found.value;
         const ctx = yield* MutationCtx;
-        if ((yield* accountDeleting(token.userId)) || !(yield* opened()) || !(yield* isPro(ctx, token.userId))) {
+        if ((yield* accountDeleting(token.userId)) || !(yield* isPro(ctx, token.userId))) {
             return { kind: "refused" as const };
         }
         const queued = yield* reader
@@ -431,9 +423,6 @@ const pump = FunctionImpl.make(
     spec,
     "pump",
     Effect.fn("Webhooks.pump")(function* pump() {
-        if (!(yield* opened())) {
-            return null;
-        }
         const now = yield* Clock.currentTimeMillis;
         const due = yield* (yield* DatabaseReader)
             .table(webhookDeliveriesTable)

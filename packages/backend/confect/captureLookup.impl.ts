@@ -11,7 +11,6 @@ import { DatabaseReader, DatabaseWriter, MutationCtx, MutationRunner, QueryRunne
 import captureKeysTable from "./_generated/tables/captureKeys";
 import enrichmentJobsTable from "./_generated/tables/enrichmentJobs";
 import spec, { MAX_ID_LENGTH, MAX_KEY_LENGTH, MIN_KEY_LENGTH } from "./captureLookup.spec";
-import { CAPTURE_PUSH_EFFECTIVE_AT_MS } from "./legal";
 import { requireBillingId } from "./lib/auth";
 import { capturePushRequest, DEVICE_TOKEN, isDeadToken, PUSH_SECRET, rejectionReason } from "./lib/capturePush";
 import { apnsConfig } from "./lib/config";
@@ -19,15 +18,8 @@ import { dieAsConvexError } from "./lib/convexError";
 import { insertJob, queueWork } from "./lib/queueJob";
 import { sha256Hex } from "./lib/sha256Hex";
 
-// Nothing about a push is stored or sent before the privacy notice that announces it takes effect.
 // Convex actions have no HttpClient layer, so the runtime's own fetch is the transport.
 const sendPush = (url: string, init: Parameters<typeof fetch>[1]) => fetch(url, init);
-
-const pushLive = Effect.fn("CaptureLookup.pushLive")(function* pushLive() {
-    const config = yield* apnsConfig;
-    const now = yield* Clock.currentTimeMillis;
-    return now >= CAPTURE_PUSH_EFFECTIVE_AT_MS ? config : Option.none();
-});
 
 const deviceKey = Effect.fn("CaptureLookup.deviceKey")(function* deviceKey(userId: string, deviceId: string) {
     const reader = yield* DatabaseReader;
@@ -131,7 +123,7 @@ const setPush = FunctionImpl.make(
             const ctx = yield* MutationCtx;
             const userId = yield* requireBillingId(ctx);
             const valid = PUSH_SECRET.test(push.secret) && DEVICE_TOKEN.test(push.token);
-            const existing = valid && Option.isSome(yield* pushLive()) ? yield* deviceKey(userId, deviceId) : null;
+            const existing = valid && Option.isSome(yield* apnsConfig) ? yield* deviceKey(userId, deviceId) : null;
             if (existing === null) {
                 return false;
             }
@@ -168,7 +160,7 @@ const push = FunctionImpl.make(
     "push",
     Effect.fn("CaptureLookup.push")(
         function* push({ deviceId, userId, ...answer }) {
-            const credentials = yield* pushLive();
+            const credentials = yield* apnsConfig;
             if (Option.isNone(credentials)) {
                 return null;
             }

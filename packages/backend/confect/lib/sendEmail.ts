@@ -3,24 +3,19 @@ import * as Effect from "effect/Effect";
 
 import refs from "../_generated/refs";
 import { MutationRunner } from "../_generated/services";
-import type { Notice } from "../tables/outboundEmails";
 import { EmailError } from "./email";
 import type { Email } from "./email";
 import { emailSetup } from "./emailSetup";
 
-export const sendEmail = Effect.fn("Email.send")(function* sendEmail(
-    to: string,
-    email: Email,
-    notice?: typeof Notice.Type
-) {
+export const sendEmail = Effect.fn("Email.send")(function* sendEmail(to: string, email: Email) {
     const setup = yield* emailSetup;
     if (setup.provider === "log") {
         yield* Console.log(`[mail] to ${to}: ${email.subject}\n\n${email.text}`);
-        return true;
+        return null;
     }
     if (setup.provider === "unconfigured") {
         return yield* new EmailError({ provider: setup.requested, reason: "unconfigured" });
     }
     const { runMutation } = yield* MutationRunner;
-    return yield* runMutation(refs.internal.emailOutbox.enqueue, { ...email, notice, to }).pipe(Effect.orDie);
+    return yield* runMutation(refs.internal.emailOutbox.enqueue, { ...email, to }).pipe(Effect.orDie);
 });

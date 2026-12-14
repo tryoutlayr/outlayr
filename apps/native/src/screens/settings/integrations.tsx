@@ -16,7 +16,6 @@ import { monthlyResetDate } from "@/domain/free-plan";
 import { FREE_FILLED_PER_MONTH } from "@/domain/pro-limits";
 import { useMcpConnections } from "@/hooks/use-mcp-connections";
 import { useProLocked } from "@/hooks/use-pro-locked";
-import { useWebhooksOpen } from "@/hooks/use-webhooks-open";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import type { Language } from "@/i18n/languages";
 import { useAuthSession } from "@/lib/auth-session";
@@ -54,7 +53,6 @@ export function Integrations() {
     const { accountId } = useAuthSession();
     const rows = useHubAutologRows(db);
     const connections = useMcpConnections();
-    const webhooksOn = useWebhooksOpen();
     const locked = useProLocked();
     const usage = useAutologUsage(db);
     const now = useNow();
@@ -140,15 +138,13 @@ export function Integrations() {
                 />
             </SettingsSection>
 
-            {webhooksOn ? (
-                <SettingsSection title={t("settings.hub.automations")}>
-                    <LinkRow
-                        icon="Plug"
-                        onPress={() => router.push("/settings/integrations/webhooks")}
-                        title={t("nav.settings.webhooks")}
-                    />
-                </SettingsSection>
-            ) : null}
+            <SettingsSection title={t("settings.hub.automations")}>
+                <LinkRow
+                    icon="Plug"
+                    onPress={() => router.push("/settings/integrations/webhooks")}
+                    title={t("nav.settings.webhooks")}
+                />
+            </SettingsSection>
 
             <CardsSection db={db} showEmpty={walletOn} />
 

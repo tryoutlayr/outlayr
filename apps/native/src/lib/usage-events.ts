@@ -1,5 +1,3 @@
-import { USAGE_ANALYTICS_AT_MS } from "@outlayr/backend/confect/legal";
-
 import { posthog } from "@/lib/posthog";
 
 interface UsageEvents {
@@ -12,10 +10,6 @@ interface UsageEvents {
 
 export type DeletedItemKind = UsageEvents["item_deleted"]["kind"];
 
-const disclosed = () => Date.now() >= USAGE_ANALYTICS_AT_MS;
-
 export function trackUsage<Event extends keyof UsageEvents>(event: Event, properties: UsageEvents[Event]): void {
-    if (disclosed()) {
-        posthog?.capture(event, properties);
-    }
+    posthog?.capture(event, properties);
 }

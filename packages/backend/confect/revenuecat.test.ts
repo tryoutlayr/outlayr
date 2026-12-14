@@ -87,7 +87,6 @@ describe("the plan in PostHog", () => {
         rateLimiterTest.register(t);
         revenuecatTest.register(t);
         workpoolTest.register(t, "emailPool");
-        workpoolTest.register(t, "noticePool");
         return t;
     };
 

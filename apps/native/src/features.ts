@@ -789,7 +789,7 @@ export const features = {
     "terms-notice-sheet": {
         link: "/dev/sheets?sheet=terms",
         proves: "The last button of the terms notice sits above the navigation bar even with long content.",
-        says: ["accept the terms notice", "the policy update sheet", "a long terms notice"],
+        says: ["dismiss the terms notice", "the policy update sheet", "a long terms notice"],
         steps: [{ see: "Updates to our Terms of Use" }, { see: "Got it" }],
     },
     "update-sheet": {

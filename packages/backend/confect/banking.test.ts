@@ -1,13 +1,7 @@
 /// <reference types="vite/client" />
 
 import workpoolTest from "@convex-dev/workpool/test";
-import type {
-    BankAccount,
-    BankAccountRef,
-    BankingProviderName,
-    Institution,
-    LinkRequest,
-} from "@outlayr/banking/provider";
+import type { BankAccount, BankAccountRef, BankingProviderName, Institution } from "@outlayr/banking/provider";
 import { BankingError } from "@outlayr/banking/provider";
 import { bankingProviders } from "@outlayr/banking/registry";
 import { PRO_ENTITLEMENT_ID } from "@outlayr/money/contract";
@@ -26,7 +20,6 @@ import type { Doc } from "../convex/_generated/dataModel";
 import schema from "../convex/schema";
 import { toBankEntry, forgetBankUser } from "./banking";
 import { nextBalance, openingFromBank } from "./banking.impl";
-import { DECEMBER_NOTICE_AT_MS } from "./legal";
 import { PURGE_BATCH } from "./lib/account";
 import { sealGrant } from "./lib/bankGrant";
 import { outboundHttp } from "./lib/http";
@@ -3932,42 +3925,6 @@ describe("bank link", () => {
             bankingProviders.stripe = original;
         };
     };
-
-    it("asks the bank for balances only once the privacy notice naming them is in force", async () => {
-        configureStripe();
-        const t = setup();
-        const owner = await seedProUser(t);
-        await t.run((ctx) =>
-            ctx.db.insert("bankHolders", { holder: "cus_1", provider: "stripe", userId: owner.userId })
-        );
-        const institution = await t.run((ctx) => ctx.db.insert("bankInstitutions", institutionRow({})));
-        const asked: boolean[] = [];
-        const original = bankingProviders.stripe;
-        bankingProviders.stripe = {
-            connect: original.connect.pipe(
-                Config.map((client) =>
-                    client.pipe(
-                        Option.map((value) => ({
-                            ...value,
-                            startLink: (request: LinkRequest) => {
-                                asked.push(request.balances);
-                                return Effect.succeed({ clientSecret: "secret", id: "fcs_1", kind: "sdk" as const });
-                            },
-                        }))
-                    )
-                )
-            ),
-        };
-        try {
-            await authenticatedAs(t, owner).action(api.banking.startLink, { institution, repair: null });
-            vi.setSystemTime(DECEMBER_NOTICE_AT_MS);
-            await authenticatedAs(t, owner).action(api.banking.startLink, { institution, repair: null });
-        } finally {
-            bankingProviders.stripe = original;
-        }
-
-        expect(asked).toStrictEqual([false, true]);
-    });
 
     it("reports only the accounts a link inserted, so relinking the same one adds none", async () => {
         configureStripe();

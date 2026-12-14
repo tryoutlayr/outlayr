@@ -1,4 +1,3 @@
-import { REMINDER_ANALYTICS_AT_MS } from "@outlayr/backend/confect/legal";
 import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
 import {
@@ -48,7 +47,6 @@ export function useSubscriptionReminderTaps(db: Database, ready: boolean): void 
                             return;
                         }
                         router.navigate(target);
-                        const reported = Date.now() >= REMINDER_ANALYTICS_AT_MS;
                         let kind: string | undefined;
                         if ("open" in decoded) {
                             if (decoded.open === "week_recap") {
@@ -58,7 +56,7 @@ export function useSubscriptionReminderTaps(db: Database, ready: boolean): void 
                                 kind = createKind;
                             }
                         }
-                        if (reported && kind !== undefined) {
+                        if (kind !== undefined) {
                             posthog?.capture("notification_opened", { kind });
                         }
                         handled = tap;

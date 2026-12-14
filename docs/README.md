@@ -38,7 +38,7 @@ Start with the [README](../README.md). Internal notes keep decisions, constraint
 
 ### Runbooks
 
-- [Announcing a policy change](./operations/policy-change.md)
+- [Publishing a policy change](./operations/policy-change.md)
 - [Web billing](./operations/web-billing.md)
 - [Merchant logos](./operations/merchant-logos.md)
 - [Photo files](./operations/photo-files.md)

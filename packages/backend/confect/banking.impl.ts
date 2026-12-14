@@ -69,7 +69,6 @@ import transfersTable from "./_generated/tables/transfers";
 import { BANK_DEVICE_ID, configuredClients, isAlreadyDisconnected, toBankEntry } from "./banking";
 import type { BankEntry } from "./banking";
 import spec from "./banking.spec";
-import { DECEMBER_NOTICE_AT_MS } from "./legal";
 import { PURGE_BATCH } from "./lib/account";
 import { optionalUserId, requireUserId } from "./lib/auth";
 import { authUserById, sessionUser } from "./lib/authUser";
@@ -408,7 +407,7 @@ const overviewFor = Effect.fn("Banking.overviewFor")(function* overviewFor(ctx: 
     return {
         access: yield* accessForUser(ctx, userId, configured),
         accounts,
-        balancesOpenAt: DECEMBER_NOTICE_AT_MS,
+        balancesOpenAt: 0,
     };
 });
 
@@ -643,8 +642,7 @@ const startLink = FunctionImpl.make(
             const repairRef =
                 repaired !== null && repaired.provider === match.name ? yield* accountRef(repaired) : null;
             const session = yield* match.client.startLink({
-                // Balances open with the privacy notice dated this day, which adds them.
-                balances: (yield* Clock.currentTimeMillis) >= DECEMBER_NOTICE_AT_MS,
+                balances: true,
                 holder,
                 institution: institution.institution,
                 language: language ?? "en",

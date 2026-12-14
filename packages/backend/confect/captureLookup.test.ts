@@ -15,7 +15,6 @@ import { api, internal } from "../convex/_generated/api";
 import schema from "../convex/schema";
 import { captureEnrich } from "./captureLookup";
 import { rateLimiter } from "./enrichment";
-import { CAPTURE_PUSH_EFFECTIVE_AT_MS } from "./legal";
 import { purgeUserBatch } from "./lib/account";
 import { runEdge } from "./lib/runEdge";
 import { authenticatedAs, seedAuthUser } from "./test.helpers";
@@ -183,7 +182,6 @@ describe("capture lookup", () => {
 });
 
 const PHONE_TOKEN = "a".repeat(64);
-const DAY_MS = 24 * 60 * 60 * 1000;
 const ANSWER = {
     categoryName: "Groceries",
     domain: "care4bag.gr",
@@ -231,8 +229,8 @@ describe("capture push", () => {
         vi.unstubAllGlobals();
     });
 
-    async function live(now = CAPTURE_PUSH_EFFECTIVE_AT_MS) {
-        vi.useFakeTimers({ now });
+    async function live() {
+        vi.useFakeTimers();
         const { privateKey } = await generateKeyPair("ES256", { extractable: true });
         vi.stubEnv("APNS_KEY_ID", "KEY1234567");
         vi.stubEnv("APNS_PRIVATE_KEY", await exportPKCS8(privateKey));
@@ -295,16 +293,5 @@ describe("capture push", () => {
         });
 
         expect(sent).not.toHaveBeenCalled();
-    });
-
-    it("stores no push token before the privacy notice announcing it takes effect", async () => {
-        await live(CAPTURE_PUSH_EFFECTIVE_AT_MS - DAY_MS);
-        const t = setup();
-
-        const { stored } = await pushReady(t);
-
-        expect(stored).toBeFalsy();
-        const keys = await t.run((ctx) => ctx.db.query("captureKeys").collect());
-        expect(keys.map((row) => row.push)).toStrictEqual([undefined]);
     });
 });

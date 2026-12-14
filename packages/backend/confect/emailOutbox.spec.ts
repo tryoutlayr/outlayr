@@ -11,7 +11,7 @@ export default GroupSpec.make()
         FunctionSpec.internalMutation({
             args: () => OutboundEmail.fields,
             name: "enqueue",
-            returns: () => Schema.Boolean,
+            returns: () => Schema.Null,
         })
     )
     .addFunction(
@@ -26,13 +26,6 @@ export default GroupSpec.make()
             args: () => ({ emailId: Id("outboundEmails") }),
             name: "expire",
             returns: () => Schema.Null,
-        })
-    )
-    .addFunction(
-        FunctionSpec.internalQuery({
-            args: () => ({}),
-            name: "noticesSending",
-            returns: () => Schema.Boolean,
         })
     )
     .addFunction(FunctionSpec.convexInternalMutation<typeof settled>()("settled"));

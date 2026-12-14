@@ -1,13 +1,17 @@
 import type { PolicyNotice } from "@outlayr/backend/confect/legal";
 
-const RETIRED_NOTICE_MS = Date.UTC(2026, 10, 16);
-const LAST_NOTICE_BEFORE_RETIRED_MS = Date.UTC(2026, 10, 2);
+// Some installs saved a planned email date when they dismissed an earlier version of the sheet.
+const retiredNotices = new Map([
+    [Date.UTC(2026, 10, 16), Date.UTC(2026, 10, 2)],
+    [Date.UTC(2027, 0, 15), Date.UTC(2026, 11, 12)],
+]);
 
 function seenThrough(notices: readonly PolicyNotice[], document: PolicyNotice["document"], seenMs: number): number {
-    const retired =
-        seenMs === RETIRED_NOTICE_MS &&
-        !notices.some((notice) => notice.document === document && notice.effectiveAtMs === seenMs);
-    return retired ? LAST_NOTICE_BEFORE_RETIRED_MS : seenMs;
+    const replacement = retiredNotices.get(seenMs);
+    return replacement !== undefined &&
+        !notices.some((notice) => notice.document === document && notice.effectiveAtMs === seenMs)
+        ? replacement
+        : seenMs;
 }
 
 function isUnseen(notices: readonly PolicyNotice[], notice: PolicyNotice, seenMs: number): boolean {

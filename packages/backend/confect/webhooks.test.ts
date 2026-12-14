@@ -11,7 +11,6 @@ import { afterEach, beforeEach, describe, expect, it, vi, test } from "vite-plus
 import { api, internal } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
 import schema from "../convex/schema";
-import { WEBHOOKS_EFFECTIVE_AT_MS } from "./legal";
 import { purgeUserBatch } from "./lib/account";
 import { runEdge } from "./lib/runEdge";
 import { sha256Hex } from "./lib/sha256Hex";
@@ -25,7 +24,7 @@ const modules = import.meta.glob("../convex/**/*.ts");
 
 const TOKEN = "t".repeat(40);
 const SECRET = "s".repeat(40);
-const OPEN_AT = WEBHOOKS_EFFECTIVE_AT_MS + 86_400_000;
+const NOW = Date.UTC(2026, 10, 28);
 
 type TestClient = ReturnType<typeof setup>;
 type TransactionRow = Extract<FunctionArgs<typeof api.sync.push>["rows"][number], { table: "transactions" }>;
@@ -115,7 +114,7 @@ function only<T>(rows: readonly T[]): T {
 }
 
 beforeEach(() => {
-    vi.useFakeTimers({ now: OPEN_AT });
+    vi.useFakeTimers({ now: NOW });
 });
 
 afterEach(() => {
@@ -174,18 +173,6 @@ describe("inbound webhooks", () => {
         await expect(authenticatedAs(t, owner).query(api.webhooks.inbox, {})).resolves.toHaveLength(1);
     });
 
-    it("takes no token and no POST before the privacy notice takes effect", async () => {
-        vi.useRealTimers();
-        vi.useFakeTimers({ now: WEBHOOKS_EFFECTIVE_AT_MS - 86_400_000 });
-        const t = setup();
-        const owner = await seedProUser(t);
-        await expect(
-            authenticatedAs(t, owner).mutation(api.webhooks.setInboundToken, { token: TOKEN })
-        ).resolves.toBeFalsy();
-        await plantToken(t, owner, TOKEN);
-        await expect(post(t, { amount: 1 })).resolves.toBe(403);
-    });
-
     it("reads an ISO date and refuses a body it cannot file", () => {
         const at = Date.UTC(2026, 10, 20, 15, 30);
         expect(
@@ -207,11 +194,11 @@ describe("outbound webhooks", () => {
         await endpointFor(t, user);
         const push = (rows: TransactionRow[]) =>
             authenticatedAs(t, user).mutation(api.sync.push, { deviceId: "phone", rows });
-        const fresh = entry("imported", OPEN_AT + 1);
-        const imported = { ...fresh, fields: { ...fresh.fields, date: OPEN_AT - 30 * 86_400_000 } };
+        const fresh = entry("imported", NOW + 1);
+        const imported = { ...fresh, fields: { ...fresh.fields, date: NOW - 30 * 86_400_000 } };
 
-        await push([entry("old", OPEN_AT - 86_400_000), entry("new", OPEN_AT + 1), imported]);
-        await push([entry("new", OPEN_AT + 2)]);
+        await push([entry("old", NOW - 86_400_000), entry("new", NOW + 1), imported]);
+        await push([entry("new", NOW + 2)]);
 
         const sent = only(await events(t));
         expect(sent.eventId).toBe("evt_new");
@@ -226,13 +213,13 @@ describe("outbound webhooks", () => {
         const t = setup();
         const user = await seedProUser(t);
         await endpointFor(t, user);
-        const filed = entry("edited", OPEN_AT + 1);
-        const edited = { ...filed, fields: { ...filed.fields, amount: 40 }, updatedAt: OPEN_AT + 2 };
-        const dropped = entry("dropped", OPEN_AT + 1);
+        const filed = entry("edited", NOW + 1);
+        const edited = { ...filed, fields: { ...filed.fields, amount: 40 }, updatedAt: NOW + 2 };
+        const dropped = entry("dropped", NOW + 1);
 
         await authenticatedAs(t, user).mutation(api.sync.push, {
             deviceId: "phone",
-            rows: [filed, edited, dropped, { ...dropped, deletedAt: OPEN_AT + 2, updatedAt: OPEN_AT + 2 }],
+            rows: [filed, edited, dropped, { ...dropped, deletedAt: NOW + 2, updatedAt: NOW + 2 }],
         });
 
         const sent = only(await events(t));

@@ -1,5 +1,4 @@
 import { useAtomValue } from "@effect/atom-react/Hooks";
-import { noticeKey } from "@outlayr/backend/confect/legal";
 import type { PolicyNotice } from "@outlayr/backend/confect/legal";
 import { utcDateString } from "@outlayr/money/dates";
 import * as Cause from "effect/Cause";
@@ -39,7 +38,8 @@ const noticeLanguage = (language: Language) => {
 
 const LIST_MAX_SCREEN_SHARE = 0.5;
 
-const pendingKey = (notices: readonly PolicyNotice[]) => notices.map(noticeKey).join(",");
+const pendingKey = (notices: readonly PolicyNotice[]) =>
+    notices.map(({ document, effectiveAtMs }) => `${document}:${effectiveAtMs}`).join(",");
 
 export function PolicyNoticeSheet() {
     const db = useDatabase();
@@ -165,7 +165,9 @@ export function PolicyNoticeSheetView({
                             );
                         })}
                     </BottomSheet.Body>
-                    <Text className="text-footnote text-muted pt-3 pb-5 leading-snug">{t("policyNotice.accept")}</Text>
+                    <Text className="text-footnote text-muted pt-3 pb-5 leading-snug">
+                        {t("policyNotice.inEffect")}
+                    </Text>
                     <View className="flex-row gap-2.5">
                         {notices.map(({ document }) => (
                             <Button

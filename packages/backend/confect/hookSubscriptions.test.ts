@@ -9,13 +9,11 @@ import { api, components, internal } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
 import schema from "../convex/schema";
 import { subscribe, unsubscribe } from "./hookSubscriptions";
-import { WEBHOOKS_EFFECTIVE_AT_MS } from "./legal";
 import { runEdge } from "./lib/runEdge";
 import { authenticatedAs, seedAuthUser, seedProUser } from "./test.helpers";
 
 const modules = import.meta.glob("../convex/**/*.ts");
 
-const OPEN_AT = WEBHOOKS_EFFECTIVE_AT_MS + 86_400_000;
 const SECRET = "s".repeat(40);
 const URL = "https://hooks.example.com/outlayr";
 const APP_URL = "https://hooks.example.com/outlayr-app";
@@ -67,7 +65,7 @@ async function remove(t: Client, token: string, endpointId: string): Promise<Rep
 
 beforeEach(() => {
     vi.stubEnv("CONVEX_SITE_URL", SITE);
-    vi.useFakeTimers({ now: OPEN_AT });
+    vi.useFakeTimers();
 });
 
 afterEach(() => {

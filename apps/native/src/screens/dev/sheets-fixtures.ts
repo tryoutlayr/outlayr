@@ -32,7 +32,7 @@ const termChanges: PolicyNotice["changes"]["en"] = [
         label: "Deleting your account",
     },
     {
-        detail: "We post a notice in the app before a change takes effect. Using the app after that date means you accept the change.",
+        detail: "Changes apply when we publish them. We explain important changes in the app.",
         label: "Changes to this policy",
     },
 ];
@@ -47,7 +47,7 @@ export const TERMS_NOTICE_FIXTURE: PolicyNotice = {
     },
     document: "terms",
     effectiveAtMs: Date.UTC(2026, 11, 1),
-    postedAtMs: Date.UTC(2026, 10, 30),
+    postedAtMs: Date.UTC(2026, 11, 1),
 };
 
 export const UPDATE_FIXTURE = {

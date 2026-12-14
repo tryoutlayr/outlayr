@@ -55,7 +55,7 @@ The session uses separate portal configurations, a comma-separated list in `STRI
 3. Live events reach Convex through the `Convex | Production (Stripe)` webhook, scoped to the Stripe app. RevenueCat refuses two webhooks with one URL, so it adds `?app=stripe`.
 4. Set the two Convex variables on production.
 5. In Stripe, set the support email, which is where refund requests escalate, and add the Terms and Privacy links in Checkout settings. A refund request left unanswered for 48 hours can be refunded by Stripe without us.
-6. Merge the legal changes after UTC midnight on their effective date and send that day's [policy email](./policy-change.md).
+6. Publish the [legal changes](./policy-change.md) with the billing change.
 
 ### Turning on the banking entitlement
 

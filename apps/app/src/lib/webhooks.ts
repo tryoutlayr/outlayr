@@ -1,4 +1,3 @@
-import { WEBHOOKS_EFFECTIVE_AT_MS } from "@outlayr/backend/confect/legal";
 import type { WebhookStatus } from "@outlayr/backend/confect/webhooks.spec";
 
 export type WebhookStatusView = typeof WebhookStatus.Type;
@@ -10,10 +9,6 @@ export const SIGNING_SECRET_PREFIX = "whsec_";
 const BASE64_PADDING = /[=]+$/;
 const SECRET_BYTES = 32;
 const INBOUND_PATH = "/hooks/in";
-
-export function webhooksOpen(now: number): boolean {
-    return now >= WEBHOOKS_EFFECTIVE_AT_MS;
-}
 
 function encodeBase64Url(bytes: Uint8Array): string {
     return btoa(String.fromCodePoint(...bytes))

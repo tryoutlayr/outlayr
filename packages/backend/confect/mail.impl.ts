@@ -1,4 +1,3 @@
-import type { Language } from "@outlayr/email/language";
 import { PRO_ENTITLEMENT_ID } from "@outlayr/money/contract";
 import * as Clock from "effect/Clock";
 import * as Duration from "effect/Duration";
@@ -15,11 +14,8 @@ import { recipientOf, verifiedUser } from "./lib/mailRecipient";
 import { saveState, stateOf } from "./lib/mailState";
 import spec from "./mail.spec";
 
-const NOTICE_PAGE = 50;
 const ANONYMOUS_PREFIX = "$RCAnonymousID:";
 
-const AuthUser = Schema.Struct({ _id: Schema.String, email: Schema.String, emailVerified: Schema.Boolean });
-const decodeAuthUser = Schema.decodeUnknownOption(AuthUser);
 const decodeProviders = Schema.decodeUnknownOption(Schema.Array(Schema.Struct({ providerId: Schema.String })));
 
 const claimWelcome = FunctionImpl.make(
@@ -110,36 +106,11 @@ const recipient = FunctionImpl.make(
     }, Effect.orDie)
 );
 
-const noticeRecipients = FunctionImpl.make(
-    spec,
-    "noticeRecipients",
-    Effect.fn("Mail.noticeRecipients")(function* noticeRecipients({ cursor, keys }) {
-        const ctx = yield* QueryCtx;
-        const users = yield* Effect.promise(() =>
-            ctx.runQuery(components.betterAuth.adapter.findMany, {
-                model: "user",
-                paginationOpts: { cursor, numItems: NOTICE_PAGE },
-            })
-        );
-        const recipients: { email: string; language: Language; pending: string[]; userId: string }[] = [];
-        for (const user of users.page.map(decodeAuthUser).filter(Option.isSome)) {
-            const { _id: userId, email, emailVerified } = user.value;
-            const state = yield* stateOf(userId);
-            const pending = keys.filter((key) => !state?.notices.includes(key));
-            if (emailVerified && pending.length > 0) {
-                recipients.push({ email, language: state?.language ?? "en", pending, userId });
-            }
-        }
-        return { continueCursor: users.continueCursor, isDone: users.isDone, recipients };
-    }, Effect.orDie)
-);
-
 export default GroupImpl.make(spec).pipe(
     Layer.provide(claimWelcome),
     Layer.provide(rememberLanguage),
     Layer.provide(welcomeRecipient),
     Layer.provide(claimPro),
     Layer.provide(recipient),
-    Layer.provide(noticeRecipients),
     GroupImpl.finalize
 );

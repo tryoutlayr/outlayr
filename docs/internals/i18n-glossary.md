@@ -91,7 +91,6 @@ A money account (cash, card, bank) and a person's sign-in account are different 
 | Sign in / Sign out | Accedi / Esci | Inloggen / Uitloggen | ログイン / ログアウト | 로그인 / 로그아웃 |
 | Create account | Crea account | Account aanmaken | アカウント作成 | 계정 만들기 |
 | Delete account | Elimina account | Account verwijderen | アカウント削除 | 계정 삭제 |
-| Policy changes | Modifiche alle informative | Wijzigingen in ons beleid | ポリシーの変更 | 정책 변경 |
 | Privacy policy | Informativa sulla privacy | Privacybeleid | プライバシーポリシー | 개인정보 처리방침 |
 | Terms | Termini di servizio | Gebruiksvoorwaarden | 利用規約 | 이용약관 |
 

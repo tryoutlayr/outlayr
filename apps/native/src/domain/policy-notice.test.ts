@@ -85,3 +85,12 @@ test("someone who tapped Got it on a future notice still sees one posted before 
 
     expect(pendingNotices([january, february], { privacy: january.effectiveAtMs, terms: 0 })).toStrictEqual([february]);
 });
+
+test("someone who saw the January email promise sees its replacement without repeating earlier changes", () => {
+    const earlier = notice(Date.UTC(2026, 11, 12));
+    const correction = notice(Date.UTC(2026, 11, 14));
+
+    expect(pendingNotices([earlier, correction], { privacy: Date.UTC(2027, 0, 15), terms: 0 })).toStrictEqual([
+        correction,
+    ]);
+});

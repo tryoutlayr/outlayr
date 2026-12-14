@@ -1,6 +1,4 @@
-import { BANK_ANALYTICS_AT_MS } from "@outlayr/backend/confect/legal";
 import { api } from "@outlayr/backend/convex/_generated/api";
-import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import { Platform } from "react-native";
 
@@ -92,14 +90,12 @@ function linkResult(outcome: BankLinkOutcome, repair: LinkedBankAccount["id"] | 
     }
 }
 
-const trackLink = Effect.fn("Banking.trackLink")(function* trackLink(
-    result: LinkResult | null,
-    repair: LinkedBankAccount["id"] | null
-) {
-    if (result !== null && (yield* Clock.currentTimeMillis) >= BANK_ANALYTICS_AT_MS) {
-        posthog?.capture("bank_link_finished", { ...result, relink: repair !== null });
-    }
-});
+const trackLink = (result: LinkResult | null, repair: LinkedBankAccount["id"] | null) =>
+    Effect.sync(() => {
+        if (result !== null) {
+            posthog?.capture("bank_link_finished", { ...result, relink: repair !== null });
+        }
+    });
 
 export const linkBankCommand = createCommand({
     execute: ({

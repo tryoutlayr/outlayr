@@ -1,4 +1,3 @@
-import { REMINDER_ANALYTICS_AT_MS } from "@outlayr/backend/confect/legal";
 import { addDays, addMonths, firstOfMonth, startOfWeek } from "@outlayr/money/calendar";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -151,7 +150,7 @@ export const reconcileDailyReminder = Effect.fn("ReminderSync.reconcileDailyRemi
     const nudge = notices.find(({ data }) => data.kind === "second_entry");
     if (nudge !== undefined && nudge.fireAt.getTime() !== armedAt) {
         yield* Meta.set(db, "secondEntryNudgeArmedAt", nudge.fireAt.getTime());
-        if (armedAt === 0 && now.getTime() >= REMINDER_ANALYTICS_AT_MS) {
+        if (armedAt === 0) {
             posthog?.capture("second_entry_nudge_armed");
         }
     }
