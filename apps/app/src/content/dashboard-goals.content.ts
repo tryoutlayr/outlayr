@@ -332,6 +332,17 @@ const dashboardGoals = {
             }),
         },
         columns: {
+            projected: t({
+                en: "Projected finish",
+                de: "Voraussichtliches Ende",
+                es: "Fecha estimada",
+                fr: "Fin estimée",
+                pt: "Conclusão prevista",
+                it: "Fine prevista",
+                nl: "Verwachte einddatum",
+                ja: "達成予定",
+                ko: "예상 달성일",
+            }),
             added: t({
                 en: "Added",
                 de: "Hinzugefügt",

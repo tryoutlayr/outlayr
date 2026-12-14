@@ -294,11 +294,17 @@ export function resumedSchedule(ledger: Ledger, schedule: Schedule, at: number):
     };
 }
 
+/** The first charge a restart brings back: the chain without its end, from tomorrow. */
+export function restartCharge(ledger: Pick<Ledger, "offsetAt" | "today">, schedule: Schedule): Charge | null {
+    const seed = { ...schedule.seed, recurringEndDate: null };
+    return firstFrom(chainOf(seed, ledger.offsetAt), addDays(ledger.today, 1), ledger.offsetAt);
+}
+
 /** A chain that ran past its end starts again from its next charge, with no end. */
 export function restartedSchedule(ledger: Ledger, schedule: Schedule, at: number): CommitRow[] {
     const { carrier } = schedule;
     const seed = { ...schedule.seed, recurringEndDate: null };
-    const resume = firstFrom(chainOf(seed, ledger.offsetAt), addDays(ledger.today, 1), ledger.offsetAt);
+    const resume = restartCharge(ledger, schedule);
     return carrier && resume ? [retired(carrier, at), ...chargeRows(ledger, seed, resume, true, at)] : [];
 }
 

@@ -39,6 +39,7 @@ import type { DraftProblem, ScheduleDraft } from "@/lib/recurring-writes";
 import { amountText, FlowDialog } from "../accounts/fields";
 import { Glyph } from "../accounts/glyph";
 import { NoteSlot, Pick, useCategoryNoun, useCategoryOptions } from "../transactions/entry-form";
+import { ScheduleAsk } from "./ask";
 import { ScheduleTile, useDay, useRepeatText } from "./parts";
 
 const NO_ACCOUNT = "none";
@@ -318,7 +319,7 @@ function CustomView({
                     <Dialog.Title>{copy.form.customTitle}</Dialog.Title>
                 </div>
             </Dialog.Header>
-            <Dialog.Body className="gap-3.5">
+            <Dialog.Body className="min-w-0! gap-3.5">
                 <p aria-live="polite" className="text-app-figure mb-0.5 font-medium">
                     {sentence.map((part, index) => (
                         // Odd parts are the values the sentence was built around.
@@ -369,7 +370,7 @@ function CustomView({
                     {clamps ? <p className="text-muted-foreground text-app-caption">{copy.form.shortNote}</p> : null}
                 </Slot>
             </Dialog.Body>
-            <Dialog.Footer>
+            <Dialog.Footer className="flex-wrap">
                 <Button className="flex-1" onClick={onBack} variant="secondary">
                     {copy.form.back}
                 </Button>
@@ -468,12 +469,12 @@ function AmountSlot({
     return (
         <Field className="min-w-0 sm:col-span-2" invalid={error}>
             <MoneyField
-                className={error ? "border-destructive max-w-none" : "max-w-none"}
+                label={copy.fields.amount}
+                className={`[&_input]:text-app-compact min-h-9.5 max-w-none py-1.5 [&_input]:leading-6 [&>div]:flex-row-reverse ${error ? "border-destructive" : ""}`}
                 codes={[currency]}
                 describedBy={error ? errorId : undefined}
                 initialDraft={draftText}
                 invalid={error}
-                label={copy.fields.amount}
                 onDraft={onDraft}
                 onDraftText={onDraftText}
                 onValueChange={(next) => onAmount(next.amount)}
@@ -512,12 +513,13 @@ function FormView({
     onClose: () => void;
     onCustom: () => void;
     onSave: (draft: ScheduleDraft) => void;
-    onStop: (() => void) | null;
+    onStop: ((schedule: Schedule) => void) | null;
     schedule: Schedule | null;
     setValues: (values: Values) => void;
     values: Values;
 }) {
     const copy = useIntlayer("dashboard-recurring");
+    const [stopping, setStopping] = useState(false);
     const { ledger } = useDashboard();
     const { money } = useDisplayFormat();
     const numberLocale = useNumberLocale();
@@ -592,7 +594,7 @@ function FormView({
             head={schedule ? <ScheduleTile name={schedule.name} seed={schedule.seed} size="md" /> : null}
             label={schedule ? copy.form.editTitle({ name: schedule.name }) : copy.form.addTitle}
         >
-            <Dialog.Body className="gap-3.5">
+            <Dialog.Body className="min-w-0! gap-3.5">
                 {schedule ? null : (
                     <Tabs
                         onValueChange={(next: string) => set({ categoryId: null, income: next === "income" })}
@@ -609,6 +611,7 @@ function FormView({
                         <Input
                             aria-invalid={problems.has("name") || undefined}
                             autoFocus={schedule === null}
+                            className="h-9.5"
                             onChange={(event) => set({ note: event.target.value })}
                             placeholder={copy.form.namePlaceholder.value}
                             value={values.note}
@@ -616,6 +619,7 @@ function FormView({
                     </Slot>
                     <Slot error={problems.has("category") ? errors.category : null} label={copy.fields.category}>
                         <Pick
+                            className="h-auto min-h-9.5 py-1.5 [&>span]:wrap-anywhere [&>span]:whitespace-normal"
                             invalid={problems.has("category")}
                             noun={categoryNoun}
                             onPick={(categoryId) => set({ categoryId })}
@@ -695,9 +699,9 @@ function FormView({
                     {schedule ? <p className="text-muted-foreground text-app-caption">{copy.form.keepNote}</p> : null}
                 </Slot>
             </Dialog.Body>
-            <Dialog.Footer className="items-center">
-                {onStop ? (
-                    <Button className="me-auto" onClick={onStop} variant="outline">
+            <Dialog.Footer className="flex-wrap items-center">
+                {onStop && schedule?.state === "active" ? (
+                    <Button className="me-auto max-sm:w-full" onClick={() => setStopping(true)} variant="outline">
                         <Glyph icon={CalendarRemove01Icon} size={16} />
                         {copy.actions.stop}
                     </Button>
@@ -727,26 +731,71 @@ function FormView({
                     {copy.form.save}
                 </Button>
             </Dialog.Footer>
+            {/* Stays while the schedule does, so a stop from elsewhere shows as a change instead of vanishing. */}
+            {onStop ? (
+                <ScheduleAsk
+                    kind="stop"
+                    onApprove={onStop}
+                    onClose={() => setStopping(false)}
+                    open={stopping}
+                    schedule={schedule}
+                />
+            ) : null}
         </FlowDialog>
     );
 }
 
 export function ScheduleForm({
+    addFocus,
+    editFocus,
     onClose,
     onSave,
     onStop,
     target,
 }: {
+    addFocus: () => HTMLElement | null;
+    /** Null keeps the default return to the Edit opener. */
+    editFocus: () => HTMLElement | null;
     onClose: () => void;
     onSave: (schedule: Schedule | null, draft: ScheduleDraft) => void;
     onStop: (schedule: Schedule) => void;
     target: FormTarget | null;
 }) {
+    const open = target !== null;
+    const [session, setSession] = useState({ open, revision: 0, target });
+    // Keep the draft through exit, but remount it if the same URL reopens before exit completes.
+    if (open !== session.open || (target && target !== session.target)) {
+        setSession({
+            open,
+            revision: open && !session.open ? session.revision + 1 : session.revision,
+            target: target ?? session.target,
+        });
+    }
+    const shown = session.target;
     return (
-        <Dialog onOpenChange={(open) => (open ? undefined : onClose())} open={target !== null}>
-            <DialogContent className="max-w-130 has-[[data-view=custom]]:max-w-md" size="md">
-                {target ? (
-                    <FormBody key={target.key} onClose={onClose} onSave={onSave} onStop={onStop} target={target} />
+        <Dialog
+            onOpenChange={(next) => (next ? undefined : onClose())}
+            onOpenChangeComplete={(visible) => {
+                if (!visible && !open) {
+                    setSession({ open: false, revision: 0, target: null });
+                }
+            }}
+            open={open}
+        >
+            <DialogContent
+                finalFocus={shown?.schedule === null ? addFocus : editFocus}
+                inert={!open}
+                size="md"
+                variant="plain"
+            >
+                {shown ? (
+                    <FormBody
+                        key={`${session.revision}:${shown.key}`}
+                        onClose={onClose}
+                        onSave={onSave}
+                        onStop={onStop}
+                        target={shown}
+                    />
                 ) : null}
             </DialogContent>
         </Dialog>
@@ -789,7 +838,7 @@ function FormBody({
             onClose={onClose}
             onCustom={() => setCustom(true)}
             onSave={(draft) => onSave(schedule, draft)}
-            onStop={schedule && schedule.state === "active" ? () => onStop(schedule) : null}
+            onStop={schedule ? onStop : null}
             schedule={schedule}
             setValues={setValues}
             values={values}
