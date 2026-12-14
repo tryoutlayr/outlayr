@@ -12,6 +12,7 @@ import { FormScrollItem } from "./form-scroll";
 import type { NoteField as NoteFieldBase } from "./note-field";
 
 export const NoteField: typeof NoteFieldBase = ({
+    autoFocus,
     defaultValue,
     label,
     onChange,
@@ -39,6 +40,7 @@ export const NoteField: typeof NoteFieldBase = ({
             <Animated.View entering={revealEntering()} style={{ width }}>
                 <TextInput
                     accessibilityLabel={label}
+                    autoFocus={autoFocus}
                     // Capped while typing so the text view scrolls to its own caret and the whole field fits above
                     // the keyboard.
                     className={cn("text-body text-foreground min-h-24", focused ? "max-h-36" : null)}

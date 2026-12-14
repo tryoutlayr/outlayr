@@ -1095,6 +1095,7 @@ export function TransactionForm(props: TransactionFormProps) {
 
     const sentenceProps = {
         moveNote: move.note,
+        notePrompt: note.prompt,
         coach: showCoach ? (
             <Pressable
                 accessibilityLabel={t("transaction.sentence.coachDismiss")}
@@ -1142,7 +1143,6 @@ export function TransactionForm(props: TransactionFormProps) {
             split.verb,
             ...(peopleSplit.verb === null ? [] : [peopleSplit.verb]),
             schedule.verb,
-            note.verb,
             attachmentDraft.verb,
             ...(move.selection === null ? cardFee.verbs : []),
             ...rate.verbs,

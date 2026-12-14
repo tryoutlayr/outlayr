@@ -11,6 +11,7 @@ const LARGE_TEXT_LINES = 3;
 const LARGE_TEXT_SCALE = 1.5;
 
 export interface NoteFieldProps {
+    autoFocus: boolean;
     defaultValue: string;
     label: string;
     onChange: (text: string) => void;
@@ -24,13 +25,14 @@ export interface NoteFieldProps {
 // A SwiftUI field, not a React Native one: the form's SwiftUI ScrollView keeps only its own focused fields clear of
 // the keyboard. It does not re-scroll as the field grows, so the field holds four lines and scrolls its own caret.
 // At large text the form's viewport ends above the stage, so a fourth line would sit under the keyboard.
-export function NoteField({ defaultValue, label, onChange, onFocusChange, placeholder }: NoteFieldProps) {
+export function NoteField({ autoFocus, defaultValue, label, onChange, onFocusChange, placeholder }: NoteFieldProps) {
     const colors = useColors();
     const text = useNativeState(defaultValue);
     const lines = PixelRatio.getFontScale() > LARGE_TEXT_SCALE ? LARGE_TEXT_LINES : LINES;
 
     return (
         <TextField
+            autoFocus={autoFocus}
             axis="vertical"
             modifiers={[
                 BODY,

@@ -1460,6 +1460,14 @@ const transaction = {
             fr: "note",
             pt: "nota",
         }),
+        "transaction.sentence.notePrompt": t({
+            en: "add a note",
+            de: "Notiz hinzufügen",
+            es: "agregar una nota",
+            "es-ES": "añadir una nota",
+            fr: "ajouter une note",
+            pt: "adicionar uma nota",
+        }),
         "transaction.sentence.add.repeat": t({
             en: "repeat",
             de: "Wiederholung",

@@ -157,6 +157,18 @@ export const features = {
             { see: "Groceries" },
         ],
     },
+    "add-note": {
+        link: "/transactions/create",
+        proves: "The note sits under the sentence without opening a menu and opens a field to type in.",
+        says: ["add a note to an expense", "describe a transaction", "where do I write a note"],
+        steps: [
+            { press: 'label="1"' },
+            { press: 'label="2"' },
+            { press: 'label="Add note"' },
+            { fill: ['label="Notes"', "Dinner with Ana"] },
+            { see: "Dinner with Ana" },
+        ],
+    },
     "split-with-people": {
         link: "/debts/new?verb=lent",
         proves: "A dinner's total is split with a person: they owe their part, I keep mine, and the account shows what I paid.",

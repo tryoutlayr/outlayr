@@ -50,6 +50,7 @@ interface SentenceBodyProps {
     moveNote?: string;
     onAccountPress: () => void;
     coach?: ReactNode;
+    notePrompt?: ReactNode;
     onAmountPress: () => void;
     onCategoryPress: () => void;
     onCurrencyPress: () => void;
@@ -82,6 +83,7 @@ export function TransactionSentenceBody({
     categoryShake,
     categoryTile,
     coach,
+    notePrompt,
     column = false,
     contentWidth,
     extras,
@@ -202,6 +204,8 @@ export function TransactionSentenceBody({
                     {coach}
                 </Animated.View>
             )}
+
+            {notePrompt == null ? null : <View className="mt-5">{notePrompt}</View>}
 
             <FactChips chips={chips} oneRow={column} />
         </View>
