@@ -115,7 +115,7 @@ function record(event: MouseEvent, target: Element): Pressed<Element> | null {
     // A scrim press closes its dialog too, and the fading scrim lets the second press through.
     const backdrop = target.closest<HTMLElement>(BACKDROP);
     const layer = backdrop?.closest(LAYER);
-    if (!backdrop || !layer || backdrop.closest(SURFACE)) {
+    if (!backdrop || !layer || target.closest(SURFACE)) {
         return null;
     }
     const { clientX: x, clientY: y } = event;
