@@ -114,6 +114,10 @@ const prepareJob = Effect.fn("AccountDeletion.prepareJob")(function* prepareJob(
     if (source === "guest" && open.some((job) => job.expiresAt > now)) {
         return yield* new DeletionRefused({ reason: "inProgress" });
     }
+    // Guests can't call `prepare`, so this flow owns their jobs and keeps at most one.
+    if (source === "guest" && open.length > 1) {
+        return yield* new DeletionRefused({ reason: "tooManyOpen" });
+    }
     const receiptChallenge = randomSecret();
     const resumeSecret = randomSecret();
     const credentials = {
@@ -162,6 +166,26 @@ const prepare = FunctionImpl.make(
     )
 );
 
+/** Credential, Notion and Google go with the account in `advance`; any other provider needs its own revocation step. */
+const hasProviderToRevoke = Effect.fn("AccountDeletion.hasProviderToRevoke")(function* hasProviderToRevoke(
+    userId: string
+) {
+    const ctx = yield* MutationCtx;
+    const accounts = yield* Effect.promise(() =>
+        ctx.runQuery(components.betterAuth.adapter.findMany, {
+            model: "account",
+            paginationOpts: { cursor: null, numItems: AUTH_DELETE_PAGE },
+            where: [{ field: "userId", operator: "eq", value: userId }],
+        })
+    );
+    return accounts.page.some(
+        (account: { providerId: string }) =>
+            account.providerId !== "credential" &&
+            account.providerId !== NOTION_PROVIDER_ID &&
+            account.providerId !== GOOGLE_PROVIDER_ID
+    );
+});
+
 const isAnonymousUser = Schema.is(Schema.Struct({ isAnonymous: Schema.Literal(true) }));
 
 const prepareForGuest = FunctionImpl.make(
@@ -181,6 +205,9 @@ const prepareForGuest = FunctionImpl.make(
             }
             if (!isAnonymousUser(user)) {
                 return yield* new DeletionRefused({ reason: "notGuest" });
+            }
+            if (yield* hasProviderToRevoke(userId)) {
+                return yield* new DeletionRefused({ reason: "providerLinked" });
             }
             const issuer = Option.getOrUndefined(yield* convexSiteUrl);
             const tokenIdentifier = issuer === undefined ? undefined : `${issuer}|${userId}`;
@@ -287,7 +314,6 @@ const recordCredentialOnly = FunctionImpl.make(
     "recordCredentialOnly",
     Effect.fn("AccountDeletion.recordCredentialOnly")(
         function* recordCredentialOnly(args) {
-            const ctx = yield* MutationCtx;
             const writer = yield* DatabaseWriter;
             const job = yield* jobForSecret(args.resumeSecret);
             if (!job) {
@@ -302,21 +328,7 @@ const recordCredentialOnly = FunctionImpl.make(
             if (!userId) {
                 return yield* new DeletionRefused({ reason: "missingUserLinkage" });
             }
-            const accounts = yield* Effect.promise(() =>
-                ctx.runQuery(components.betterAuth.adapter.findMany, {
-                    model: "account",
-                    paginationOpts: { cursor: null, numItems: AUTH_DELETE_PAGE },
-                    where: [{ field: "userId", operator: "eq", value: userId }],
-                })
-            );
-            if (
-                accounts.page.some(
-                    (account: { providerId: string }) =>
-                        account.providerId !== "credential" &&
-                        account.providerId !== NOTION_PROVIDER_ID &&
-                        account.providerId !== GOOGLE_PROVIDER_ID
-                )
-            ) {
+            if (yield* hasProviderToRevoke(userId)) {
                 return yield* new DeletionRefused({ reason: "providerLinked" });
             }
             yield* writer

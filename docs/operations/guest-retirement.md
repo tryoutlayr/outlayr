@@ -26,7 +26,7 @@ It prints `null` either way. Check the Schedules page afterwards: no new `guests
 
 ## Deleting a guest by ID
 
-`accountDeletion:startForGuest` deletes an anonymous account through the same job the app's own deletion runs: app data, Stripe, RevenueCat, PostHog, bank links, usage, sessions and the user. It refuses a registered account with `notGuest`, answers `inProgress` while another deletion for that guest is running, and returns `{"deleted": false}` for an ID that is already gone. Run it the same way as above:
+`accountDeletion:startForGuest` deletes an anonymous account through the same job the app's own deletion runs: app data, Stripe, RevenueCat, PostHog, bank links, usage, sessions and the user. It refuses a registered account with `notGuest` and a guest linked to Apple with `providerLinked`, before writing anything. It returns `{"deleted": false}` for an ID that is already gone. A run that fails partway, such as on an upstream outage, keeps its place, and the same command answers `inProgress` for 24 hours, then resumes it. Run it the same way as above:
 
 ```sh
 CONVEX_SELF_HOSTED_URL=https://api.tryoutlayr.com CONVEX_SELF_HOSTED_ADMIN_KEY="$(cat <key file>)" \

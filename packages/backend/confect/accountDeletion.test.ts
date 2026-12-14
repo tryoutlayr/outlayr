@@ -313,7 +313,7 @@ describe("deleting a guest by ID", () => {
         vi.unstubAllGlobals();
     });
 
-    async function seed(guest: boolean) {
+    async function seed(guest: boolean, link?: (t: TestConvex<typeof schema>, userId: string) => Promise<void>) {
         const t = convexTest(schema, modules);
         mcpTest.register(t);
         rateLimiterTest.register(t);
@@ -330,6 +330,7 @@ describe("deleting a guest by ID", () => {
             await ctx.db.insert("convertedPayments", { localId: "row", transferId: "transfer", userId });
             await ctx.db.insert("analyticsChoices", { deviceId: "phone", profileId: "personal", share: true, userId });
         });
+        await link?.(t, userId);
         const rows = async () => ({
             accounts: await authRows(t, "account", userId),
             choices: await t.run((ctx) => ctx.db.query("analyticsChoices").collect()),
@@ -348,6 +349,16 @@ describe("deleting a guest by ID", () => {
 
         await expect(start()).rejects.toMatchObject({ data: { _tag: "DeletionRefused", reason: "notGuest" } });
         await expect(rows()).resolves.toStrictEqual(before);
+    });
+
+    it("refuses a guest with an Apple link before creating a job or erasing anything upstream", async () => {
+        const upstream = stubUpstream(200);
+        const { rows, start } = await seed(true, linkAppleAccount);
+        const before = await rows();
+
+        await expect(start()).rejects.toMatchObject({ data: { _tag: "DeletionRefused", reason: "providerLinked" } });
+        await expect(rows()).resolves.toStrictEqual(before);
+        expect(upstream).not.toHaveBeenCalled();
     });
 
     it("finishes purging a guest and its sign-in records even without a billing customer", async () => {
