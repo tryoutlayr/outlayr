@@ -7,6 +7,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { Pressable, View } from "react-native";
 
 import { SettingsSection } from "@/components/list/list-row";
+import { ProFirstMonthRows } from "@/components/settings/pro-first-month-rows";
 import { Text } from "@/components/text";
 import { useRevenueCat } from "@/contexts/revenuecat-context";
 import { formatSentenceDate } from "@/domain/dates";
@@ -89,6 +90,7 @@ export function ProPlanSection() {
                     <Text className="text-muted text-subtitle shrink text-right">{statusOf(product, t, language)}</Text>
                 </View>
             ))}
+            <ProFirstMonthRows />
         </SettingsSection>
     );
 }

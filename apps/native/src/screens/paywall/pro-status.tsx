@@ -17,6 +17,7 @@ import { BANKING_ROWS, FeatureRow, PRO_ROWS } from "./feature-rows";
 import type { FeatureIconName } from "./paywall-icons";
 import { FeatureIcon } from "./paywall-icons";
 import { PAYWALL } from "./paywall-palette";
+import { ProSetupBlock } from "./pro-setup-block";
 import { DEVICE_STORE } from "./use-paywall-flow";
 import type { PaywallFlow } from "./use-paywall-flow";
 
@@ -318,6 +319,7 @@ export function ProStatusBody({ flow }: { flow: PaywallFlow }) {
                     )}
                 </View>
             )}
+            <ProSetupBlock flow={flow} />
             <View style={{ marginTop: status === null ? 0 : 26 }}>
                 <Included flow={flow} language={language} />
             </View>

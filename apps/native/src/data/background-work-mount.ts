@@ -16,6 +16,7 @@ import { syncInstallmentReminders } from "@/lib/installment-reminder-sync";
 import { subscribeJoinedReconcile } from "@/lib/joined-profiles";
 import { replateLogos } from "@/lib/logo-replate";
 import { photoFiles } from "@/lib/photo-storage";
+import { syncProSetupReminders } from "@/lib/pro-setup-reminder-sync";
 import { watchJoinedProfiles } from "@/lib/profile-sharing";
 import { reconcileDailyReminder } from "@/lib/reminder-sync";
 import { appRuntime } from "@/lib/runtime";
@@ -33,7 +34,13 @@ import { runPhotoSync } from "./photo-sync-core";
 import { deviceHasProfiles } from "./profile-registry";
 
 const backgroundSurfaces = Layer.mergeAll(
-    Layer.succeed(DailyReminderSteps, DailyReminderSteps.of({ arm: armChosenReminder, sync: reconcileDailyReminder })),
+    Layer.succeed(
+        DailyReminderSteps,
+        DailyReminderSteps.of({
+            arm: armChosenReminder,
+            sync: (db) => reconcileDailyReminder(db).pipe(Effect.andThen(syncProSetupReminders(db))),
+        })
+    ),
     Layer.succeed(
         DueReminderPasses,
         DueReminderPasses.of({ installment: syncInstallmentReminders, subscription: syncSubscriptionReminders })

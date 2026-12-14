@@ -14,7 +14,9 @@ import { getTransactionById, transactionsRepo } from "@/data/transactions-core";
 import { cardAccount, cardStillAsks, fileWaitingPurchases } from "@/data/wallet-state-core";
 import type { Database } from "@/db/client";
 import type { NotificationDebt } from "@/domain/meta-values";
+import { ProSetupStep } from "@/domain/pro-setup";
 import { activeProfileId } from "@/lib/active-profile";
+import { PRO_SETUP_ROUTE } from "@/lib/pro-setup-routes";
 import { trackUsage } from "@/lib/usage-events";
 
 import type { ChargeAction } from "./charge-actions";
@@ -44,6 +46,7 @@ const ReminderTap = Schema.Union([
         open: Schema.Literal("week_recap"),
         week: Schema.String,
     }),
+    Schema.Struct({ open: Schema.Literal("pro_setup"), step: ProSetupStep }),
 ]);
 const WalletPushTap = Schema.Struct({
     card: Schema.optional(Schema.String),
@@ -121,6 +124,8 @@ export const resolveReminderTap = Effect.fn("NotificationTaps.resolveReminder")(
         target = { params: { month: tap.month }, pathname: "/recap" };
     } else if (tap.open === "week_recap") {
         target = { params: { week: tap.week }, pathname: "/recap/week" };
+    } else if (tap.open === "pro_setup") {
+        target = PRO_SETUP_ROUTE[tap.step];
     } else if (tap.open === "create") {
         target = yield* createTarget(db, tap);
     }

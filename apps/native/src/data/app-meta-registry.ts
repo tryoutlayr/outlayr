@@ -92,6 +92,8 @@ const SETTINGS = defineMeta({
     numberEntryType: { default: 2, schema: NumberText, scope: "device" },
     paymentAlerts: { default: false, schema: BoolText, scope: "device" },
     privacyNoticeSeen: { default: 0, schema: NumberText, scope: "device" },
+    // Epoch ms of the first Pro purchase: dates month one for the setup checklist and its two reminders.
+    proSetupStartedAt: { default: 0, schema: NumberText, scope: "device" },
     recapOfferSeen: { default: 0, schema: NumberText, scope: "device" },
     secondEntryNudgeArmedAt: { default: 0, schema: NumberText, scope: "device" },
     secondEntryNudgeSavedAt: { default: 0, schema: NumberText, scope: "device" },

@@ -1,5 +1,5 @@
 import * as Effect from "effect/Effect";
-import type { CustomerInfo } from "react-native-purchases";
+import type { CustomerInfo, PurchasesPackage } from "react-native-purchases";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 vi.mock("react-native-purchases", () => ({
@@ -12,6 +12,7 @@ vi.mock("react-native-purchases", () => ({
     LOG_LEVEL: { ERROR: "ERROR", WARN: "WARN" },
     __esModule: true,
     default: {
+        STORE_REPLACEMENT_MODE: { DEFERRED: "DEFERRED", WITH_TIME_PRORATION: "WITH_TIME_PRORATION" },
         addCustomerInfoUpdateListener: vi.fn(),
         checkTrialOrIntroductoryPriceEligibility: vi.fn(),
         configure: vi.fn(),
@@ -31,9 +32,12 @@ vi.mock("react-native-purchases", () => ({
 
 import Purchases, { INTRO_ELIGIBILITY_STATUS } from "react-native-purchases";
 
-import { logOutUser, trialIneligible, trialMetadataOf } from "./revenuecat";
+import { logOutUser, replacementModeOf, trialIneligible, trialMetadataOf } from "./revenuecat";
 
 const purchases = vi.mocked(Purchases);
+
+// SAFETY: `replacementModeOf` reads only the product identifier.
+const packOf = (identifier: string) => ({ product: { identifier } }) as PurchasesPackage;
 
 beforeEach(() => {
     vi.clearAllMocks();
@@ -81,6 +85,23 @@ describe("trialIneligible", () => {
         const ineligible = await Effect.runPromise(trialIneligible(["pro"]));
 
         expect(ineligible).toStrictEqual(new Set());
+    });
+});
+
+describe("replacementModeOf", () => {
+    it("defers a yearly plan changing to monthly, so Play renews into it", () => {
+        expect(replacementModeOf("outlayr_pro_v2:yearly", packOf("outlayr_pro_v2:monthly"))).toBe(
+            Purchases.STORE_REPLACEMENT_MODE.DEFERRED
+        );
+    });
+
+    it("keeps time proration for an upgrade, which must start now", () => {
+        expect(replacementModeOf("outlayr_pro_v2:monthly", packOf("outlayr_pro_v2:yearly"))).toBe(
+            Purchases.STORE_REPLACEMENT_MODE.WITH_TIME_PRORATION
+        );
+        expect(replacementModeOf("pro:monthly", packOf("outlayr_pro_v2:yearly"))).toBe(
+            Purchases.STORE_REPLACEMENT_MODE.WITH_TIME_PRORATION
+        );
     });
 });
 

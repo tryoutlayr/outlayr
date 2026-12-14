@@ -26,6 +26,7 @@ import { cancelAskAvailable } from "./cancel-ask";
 import type { CancelAskState, CancelReason } from "./cancel-ask";
 import { purchaseNext, restoreNext } from "./purchase-result";
 import { buyableTiers, entryModeOf, paywallModeOf, saleStateOf, tiersOf } from "./sale-state";
+import { useProSetupStart } from "./use-pro-setup-start";
 
 function purchaseProperties(plan: Plan | null, trigger: typeof PaywallTrigger.Type) {
     return {
@@ -94,6 +95,7 @@ export function usePaywallFlow(options: PaywallFlowOptions = {}) {
     const router = useRouter();
     const navigation = useNavigation();
     const entitlement = useRevenueCat();
+    const startSetup = useProSetupStart();
     const isPro = entitlement.kind === "pro";
     const isMirrored = isPro && entitlement.mirrored;
     const term = AsyncResult.getOrElse(
@@ -182,13 +184,18 @@ export function usePaywallFlow(options: PaywallFlowOptions = {}) {
             onSettled: () => setBusy(null),
             onSuccess: ({ mirrored, outcome }) => {
                 posthog?.capture("purchase_finished", { ...sale.current, outcome });
+                if (outcome === "pro" && mode === "buy") {
+                    startSetup();
+                    setOfferOpen(false);
+                }
                 const next = purchaseNext(outcome, mirrored);
                 if (next.failure !== null) {
                     setFailure(next.failure);
                 } else if (outcome === "cancelled" && cancelAskAvailable()) {
                     setCancelAsk("asking");
                 }
-                if (next.leave) {
+                // A new subscriber stays: the screen flips to the owned status page with the setup checklist.
+                if (next.leave && !(mode === "buy" && options.onLeave === undefined)) {
                     leave(sale.current.tier === null || sale.current.tier === "pro" ? "pro" : "pro_banking");
                 }
             },

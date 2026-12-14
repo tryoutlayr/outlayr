@@ -218,8 +218,13 @@ const basePlanOf = (pack: PurchasesPackage) =>
     pack.product.subscriptionOptions?.find((option) => option.isBasePlan) ?? null;
 
 // Play keeps both subscriptions unless told which one replaces which; the App Store swaps within a group itself.
-// Time proration, because CHARGE_PRORATED_PRICE fails when the new plan costs less per month (yearly in Canada).
+// Time proration, because CHARGE_PRORATED_PRICE fails when the new plan costs less per month; yearly to monthly defers.
 // Play also offers a free phase by itself, so Android names its option: the trial on a buy, the base plan otherwise.
+export const replacementModeOf = (replaces: string, pack: PurchasesPackage) =>
+    planOfProduct(replaces)?.period === "annual" && planOfProduct(pack.product.identifier)?.period === "monthly"
+        ? Purchases.STORE_REPLACEMENT_MODE.DEFERRED
+        : Purchases.STORE_REPLACEMENT_MODE.WITH_TIME_PRORATION;
+
 export const purchaseAndCheck = Effect.fn("RevenueCat.purchaseAndCheck")(function* purchaseAndCheck(
     pack: PurchasesPackage,
     replaces: string | null = null,
@@ -229,8 +234,9 @@ export const purchaseAndCheck = Effect.fn("RevenueCat.purchaseAndCheck")(functio
         replaces === null || Platform.OS !== "android"
             ? null
             : {
-                  oldProductIdentifier: replaces,
-                  replacementMode: Purchases.STORE_REPLACEMENT_MODE.WITH_TIME_PRORATION,
+                  // Play names the old subscription without its base plan; the full id still tells the period.
+                  oldProductIdentifier: replaces.split(":")[0] ?? replaces,
+                  replacementMode: replacementModeOf(replaces, pack),
               };
     const option = Platform.OS === "android" ? (trialOption ?? basePlanOf(pack)) : null;
     const purchase =

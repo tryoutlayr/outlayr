@@ -22,6 +22,7 @@ const DAILY_REMINDER_SETTINGS = [
     "currency",
     "weeklyRecap",
     "firstWeekday",
+    "proSetupStartedAt",
 ] as const;
 
 const RESYNC_DEBOUNCE = Duration.millis(PUBLISH_DEBOUNCE_MS);
