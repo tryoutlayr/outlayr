@@ -1,6 +1,6 @@
 # Production origin lockdown
 
-Cloudflare reaches production only through the `outlayr` Cloudflare Tunnel. Every public hostname (apex, `www`, `app`, `api`, `edge`, `atlas`) is a proxied CNAME to the tunnel, whose ingress sends it to `http://coolify-proxy:80` over the `coolify` Docker network. Nothing legitimate uses the box's public ports 80 and 443, so the box drops them. While they were open, anyone could call the origin directly with a forged `cf-connecting-ip` and get around the auth rate limiter (`packages/backend/confect/lib/callerAddress.ts`).
+Cloudflare reaches production only through the `outlayr` Cloudflare Tunnel. Every public hostname (apex, `www`, `app`, `api`, `edge`, `atlas`) is a proxied CNAME to the tunnel, whose ingress sends it to `http://coolify-proxy:80` over the `coolify` Docker network. Nothing legitimate uses the box's public ports 80 and 443, so the box drops them, along with SSH on 22 (see [SSH](#ssh)). While they were open, anyone could call the origin directly with a forged `cf-connecting-ip` and get around the auth rate limiter (`packages/backend/confect/lib/callerAddress.ts`).
 
 Keep Coolify FQDNs on `http://`. Cloudflare serves the edge certificate and Traefik issues none; with port 80 closed, a Let's Encrypt HTTP-01 challenge would fail.
 
@@ -12,13 +12,13 @@ Keep Coolify FQDNs on `http://`. Cloudflare serves the edge certificate and Trae
 
 ```sh
 #!/bin/sh
-# Drop public 80/443/8080 (v4+v6): Cloudflare reaches Traefik through the tunnel container, never host ports.
+# Drop public 22/80/443/8080 (v4+v6): Cloudflare reaches Traefik through the tunnel container, and SSH goes over Tailscale.
 set -eu
 PUB=$(ip route show default | awk '{print $5; exit}')
 [ -n "$PUB" ] || { echo "no default route interface" >&2; exit 1; }
 for t in iptables ip6tables; do
   $t -N OUTLAYR-EDGE 2>/dev/null || $t -F OUTLAYR-EDGE
-  $t -A OUTLAYR-EDGE -i "$PUB" -p tcp -m multiport --dports 80,443,8080 -m conntrack --ctstate NEW -j DROP
+  $t -A OUTLAYR-EDGE -i "$PUB" -p tcp -m multiport --dports 22,80,443,8080 -m conntrack --ctstate NEW -j DROP
   $t -A OUTLAYR-EDGE -i "$PUB" -p udp --dport 443 -m conntrack --ctstate NEW -j DROP
   $t -C INPUT -j OUTLAYR-EDGE 2>/dev/null || $t -I INPUT 1 -j OUTLAYR-EDGE
   if $t -L DOCKER-USER -n >/dev/null 2>&1; then
@@ -43,7 +43,7 @@ true
 
 ```ini
 [Unit]
-Description=Drop public 80/443/8080; prod traffic arrives via the Cloudflare tunnel
+Description=Drop public 22/80/443/8080; web via the Cloudflare tunnel, SSH via Tailscale
 After=docker.service network-online.target
 Wants=network-online.target
 PartOf=docker.service
@@ -99,7 +99,7 @@ systemctl stop outlayr-fw-rollback.timer
 
 Coolify reaches the box over Tailscale: the server's IP in Coolify is the box's tailnet address. sshd takes keys only. `sshd_config.d/00-hardening.conf` is the only drop-in, and `/etc/cloud/cloud.cfg.d/99-outlayr-ssh-pwauth.cfg` (`ssh_pwauth: false`) stops cloud-init from writing `PasswordAuthentication yes` back.
 
-To make SSH Tailscale-only, first disable key expiry for the `outlayr` machine in the Tailscale admin: an expired node key with port 22 closed locks everyone out. Then add `22` to `--dports` as above. Before stopping the rollback timer, check from a new session that `ssh root@outlayr` works, that public port 22 times out, and that Coolify's Validate is green.
+SSH is Tailscale-only: the firewall drops public port 22, so `ssh root@outlayr` over the tailnet is the only way in. Key expiry is off for the `outlayr` machine in the Tailscale admin and must stay off, because an expired node key locks everyone out. Before turning it back on, reopen 22 as above.
 
 ## Break-glass
 
