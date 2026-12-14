@@ -2,7 +2,7 @@ import ArrowUpRight01Icon from "@hugeicons/core-free-icons/ArrowUpRight01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Badge } from "panelui-web/badge";
 import { Button } from "panelui-web/button";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { ConfirmCancel } from "./confirm-cancel";
@@ -25,6 +25,7 @@ export function Term({ plan }: { plan: Held }) {
     const { date, day, money } = useFormat();
     const portal = usePortal();
     const [confirming, setConfirming] = useState(false);
+    const cancelLink = useRef<HTMLButtonElement>(null);
     const expires = plan.expiresAtMs === null ? null : date(plan.expiresAtMs);
     const stripe = plan.store === "stripe";
     const trial = plan.state === "trial";
@@ -157,6 +158,7 @@ export function Term({ plan }: { plan: Held }) {
                                     <Button
                                         className="text-foreground h-auto p-0 font-medium underline-offset-4 hover:underline"
                                         onClick={() => setConfirming(true)}
+                                        ref={cancelLink}
                                         variant="link"
                                     >
                                         {trial ? copy.cancelTrial : copy.cancelSubscription}
@@ -192,7 +194,12 @@ export function Term({ plan }: { plan: Held }) {
                 )}
                 <Fact label={copy.billedBy}>{store ? copy.store[store].name : copy.store.stripe}</Fact>
             </SettingsCard>
-            <ConfirmCancel expiresAtMs={plan.expiresAtMs} onClose={() => setConfirming(false)} open={confirming} />
+            <ConfirmCancel
+                expiresAtMs={plan.expiresAtMs}
+                finalFocus={() => cancelLink.current}
+                onClose={() => setConfirming(false)}
+                open={confirming}
+            />
         </>
     );
 }
