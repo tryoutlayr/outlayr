@@ -23,13 +23,15 @@ To rotate, set the new value on both sides and redeploy the app. Between the two
 
 ## Checking it
 
-The limiter keys are HMACs of the address, so counting them shows nothing personal. From `packages/backend` with the deployment's credentials:
+Guest sign-ins allow 10 per caller, then answer 429 "Too many guest sign-ins". Send them through the web app from one network until one is refused, then send one from a second network (a phone hotspot will do):
 
 ```sh
-npx convex data --component rateLimiter rateLimits --format jsonl --limit 1000 \
-  | jq -r 'select(.name == "guestSignInPerCaller") | .key' | sort -u | wc -l
+curl -s -o /dev/null -w '%{http_code}\n' -X POST https://app.tryoutlayr.com/api/auth/sign-in/anonymous \
+  -H 'content-type: application/json' -H 'origin: https://app.tryoutlayr.com' --data '{}'
 ```
 
-While the secret is missing or mismatched, web guest sign-ins all land on one key, the app server's. Once it works, the count grows with distinct web visitors.
+Working, the second network gets 200. Missing or mismatched, it gets 429 too: every web request still lands in the app server's bucket. Each 200 makes a guest account, so keep it to the dozen or so the check needs. Counting limiter keys proves nothing here, since native guests fill the same buckets.
+
+Leave the Better Auth component's `verbose` option off in production. It logs request headers, and its redaction list does not include `x-outlayr-proxy-secret`.
 
 Both hops trust a `cf-connecting-ip` header: Convex for native calls, the app route for web ones. That holds only while the origins take traffic from Cloudflare alone. A request that reaches an origin directly can name any address, so keep the app and Convex origins closed to everything but Cloudflare.

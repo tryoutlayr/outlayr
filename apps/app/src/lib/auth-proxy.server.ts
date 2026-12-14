@@ -1,4 +1,5 @@
-// Cloudflare names this server in `cf-connecting-ip` on the hop to Convex, so the visitor travels in a signed header.
+// Cloudflare names this server in `cf-connecting-ip` on the hop to Convex, so the visitor rides in a header
+// the shared secret vouches for.
 export async function forAuthProxy(request: Request, secret: string | undefined): Promise<Request> {
     const headers = new Headers(request.headers);
     for (const name of request.headers.keys()) {
