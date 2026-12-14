@@ -34,10 +34,12 @@ export default function TransferCreateScreen() {
     const assets = bankAccounts.filter((account) => toAccountKind(account.kind) !== "liability");
     const asset = (id: string | undefined) => assets.find((account) => account.id === id);
     const fromAccount = asset(params.fromAccountId);
-    // Without a source, sell what the amount is in when an account holds it, else dollars.
+    // Without a source, sell what the amount is in when an account holds it, else dollars. Bolívares only arrive.
     const fromCurrency =
         fromAccount?.currency ??
-        (assets.some((account) => account.currency === params.currency) ? params.currency : undefined) ??
+        (params.currency !== "VES" && assets.some((account) => account.currency === params.currency)
+            ? params.currency
+            : undefined) ??
         "USD";
     const exchangeFrom = fromAccount ?? assets.find((account) => account.currency === fromCurrency);
     const exchangeTo =

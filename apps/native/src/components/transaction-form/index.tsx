@@ -864,17 +864,20 @@ export function TransactionForm(props: TransactionFormProps) {
     const exchangeOffered = mode === "create" && !income && canExchange && onHandOff !== undefined;
     const handOffExchange = (amountNumber: number, merchant: string) => {
         const merchantNote = merchant.trim();
+        const held =
+            account !== null && account.currency === currency && toAccountKind(account.kind) !== "liability"
+                ? account
+                : null;
         const href: Href = {
             params: {
                 amount: amountNumber > 0 ? String(amountNumber) : undefined,
                 currency,
                 date: String(date.getTime()),
                 exchange: "1",
-                fromAccountId:
-                    account !== null && account.currency === currency && toAccountKind(account.kind) !== "liability"
-                        ? account.id
-                        : undefined,
+                fromAccountId: held !== null && held.currency !== "VES" ? held.id : undefined,
                 note: merchantNote === "" ? undefined : merchantNote,
+                // A sale in bolívares names what arrived, so that account receives.
+                toAccountId: held !== null && held.currency === "VES" ? held.id : undefined,
             },
             pathname: "/transactions/transfers/create",
         };
