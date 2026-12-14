@@ -117,9 +117,17 @@ const uniformCodeFailures = {
         if (Option.isNone(decodeHiddenCodeFailure(body))) {
             return;
         }
+        // Serialized the way Better Auth serializes its own errors, so the bytes and status text match too.
+        const invalid = APIError.from("BAD_REQUEST", { code: "INVALID_OTP", message: "Invalid OTP" });
         const headers = new Headers(response.headers);
         headers.delete("content-length");
-        return { response: Response.json({ code: "INVALID_OTP", message: "Invalid OTP" }, { headers, status: 400 }) };
+        return {
+            response: Response.json(invalid.body, {
+                headers,
+                status: invalid.statusCode,
+                statusText: invalid.status.toString(),
+            }),
+        };
     },
 } satisfies BetterAuthPlugin;
 

@@ -188,8 +188,16 @@ function emailAuth() {
             },
             method: "POST",
         });
-        const json: { code?: string; message?: string; token?: string | null } = await response.json();
-        return { ...json, cookie: response.headers.get("set-cookie"), status: response.status };
+        const raw = await response.text();
+        const json: { code?: string; token?: string | null } = JSON.parse(raw);
+        return {
+            ...json,
+            cookie: response.headers.get("set-cookie"),
+            headers: [...response.headers].toSorted(([a], [b]) => a.localeCompare(b)),
+            raw,
+            status: response.status,
+            statusText: response.statusText,
+        };
     };
     return { drain, post, t };
 }
