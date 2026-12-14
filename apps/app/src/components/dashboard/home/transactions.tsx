@@ -88,6 +88,7 @@ export function Transactions({ quiet, setup }: { quiet: boolean; setup: SetupSta
                         )
                     }
                     body={copy.quietLine({ from: date.day(filters.range.from), to: date.day(filters.range.to) })}
+                    flush
                     kind="dock"
                     title={copy.quietTitle}
                 />
@@ -117,6 +118,7 @@ export function Transactions({ quiet, setup }: { quiet: boolean; setup: SetupSta
                     }
                     body={active ? setupCopy.entryLast : setupCopy.entryLine}
                     messageClassName="[&>div:last-child]:max-w-full [&>div:last-child]:flex-wrap"
+                    flush
                     kind="dock"
                     title={setupCopy.entryTitle}
                 />

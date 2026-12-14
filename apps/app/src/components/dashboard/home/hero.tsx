@@ -176,6 +176,7 @@ function PacePanel({ quiet }: { quiet: boolean }) {
                         ) : null
                     }
                     body={filtered ? empty.noResultsLine : placeholder.body}
+                    flush
                     kind="panel"
                     title={filtered ? empty.noResults : placeholder.title}
                 />
