@@ -11,10 +11,8 @@ import { useNumberLocale } from "@/lib/exchange-locale";
 import { money as moneyIn } from "@/lib/ledger";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 
-import { Empty } from "./empty";
 import { categoryTone, useCategoryName, useDateFormat, useWeekLetters, useWholeMoney } from "./format";
 import { dayEntries, everyDay, everyMonth, monthsOf, everyDayKind } from "./model";
-import type { SetupState } from "./model";
 
 const WEEK = 7;
 const PERCENT = 100;
@@ -99,7 +97,7 @@ function DayCard({ amount, day, pointed }: { amount: number; day: string; pointe
     );
 }
 
-function Days({ days, quiet }: { days: ReturnType<typeof everyDay>; quiet: boolean }) {
+function Days({ days }: { days: ReturnType<typeof everyDay> }) {
     const { filters, ledger } = useDashboard();
     const copy = useIntlayer("dashboard-home").everyDay;
     const date = useDateFormat();
@@ -134,7 +132,7 @@ function Days({ days, quiet }: { days: ReturnType<typeof everyDay>; quiet: boole
     const columns: CSSProperties = { gridTemplateColumns: `repeat(${weeks}, minmax(0, 1fr))` };
     const cells = days.cells.map((cell, index) => ({
         label: `${date.day(cell.day)} · ${money(cell.amount, ledger.currency)}`,
-        level: index < days.measured.length && !quiet ? cell.level : 0,
+        level: index < days.measured.length ? cell.level : 0,
     }));
     return (
         <div className="flex flex-col gap-1">
@@ -164,7 +162,7 @@ function Days({ days, quiet }: { days: ReturnType<typeof everyDay>; quiet: boole
                         const { target } = event;
                         point(target instanceof Element ? target.closest("button") : null);
                     }}
-                    onValueChange={quiet ? undefined : (index) => point(box.current?.querySelectorAll("button")[index])}
+                    onValueChange={(index) => point(box.current?.querySelectorAll("button")[index])}
                     rows={quarter ? WEEK : undefined}
                     style={tone}
                     value={pointed?.index ?? null}
@@ -246,44 +244,25 @@ function EveryMonth() {
     );
 }
 
-export function EveryDayPanel({ quiet, setup }: { quiet: boolean; setup: SetupState | null }) {
+export function EveryDayPanel() {
+    const { filters } = useDashboard();
+    return everyDayKind(filters.range) === "year" ? <EveryMonth /> : <DayBreakdown />;
+}
+
+function DayBreakdown() {
     const { filters, ledger } = useDashboard();
-    const { everyDay: copy, setup: setupCopy } = useIntlayer("dashboard-home");
+    const { everyDay: copy } = useIntlayer("dashboard-home");
     const categoryName = useCategoryName();
     const date = useDateFormat();
     const numberLocale = useNumberLocale();
     const { money } = useDisplayFormat();
     const days = everyDay(ledger, filters.range, { accounts: filters.accounts }, filters.categories);
-    if (setup && !setup.done.entry) {
-        return (
-            <section className="flex min-w-0 flex-col">
-                <PanelHead title={copy.title} />
-                <Empty body={setupCopy.fillsIn} kind="panel" title={setupCopy.daysTitle} />
-            </section>
-        );
-    }
-    if (!quiet && everyDayKind(filters.range) === "year") {
-        return <EveryMonth />;
-    }
     const trimmed = (amount: number) => moneyIn(amount, ledger.currency, "auto", amount % 1 !== 0, numberLocale);
     const nameOf = (id: string | null) => {
         const category = id ? ledger.categories.get(id) : undefined;
         return category ? categoryName(category) : "";
     };
     const aDay = copy.aDay({ amount: money(days.average, ledger.currency) });
-    if (quiet) {
-        return (
-            <section className="flex min-w-0 flex-col">
-                <PanelHead action={aDay} title={copy.title} />
-                <div className="mx-auto mt-3 w-full max-w-56 px-4 pb-2">
-                    <Days days={days} quiet />
-                </div>
-                <p className="text-muted-foreground text-app-label px-4 pb-4">
-                    {copy.quietDays({ count: days.measured.length })}
-                </p>
-            </section>
-        );
-    }
     const picked = filters.categories.length > 0;
     let stats = (
         <>
@@ -316,7 +295,7 @@ export function EveryDayPanel({ quiet, setup }: { quiet: boolean; setup: SetupSt
             <PanelHead action={aDay} title={copy.title} />
             <div className="flex flex-1 flex-wrap gap-4 pt-3 pb-2">
                 <div className={`min-w-0 grow self-start ${quarter ? "max-w-72 basis-48" : "max-w-56 basis-36"}`}>
-                    <Days days={days} quiet={false} />
+                    <Days days={days} />
                 </div>
                 <div className="min-w-0 flex-[1_1_9rem]">{stats}</div>
             </div>
