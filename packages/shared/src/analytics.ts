@@ -3,7 +3,7 @@ import * as Schema from "effect/Schema";
 import type { PostHog, Properties } from "posthog-js";
 
 import type { Surface } from "./analytics-privacy";
-import { consentStorageKey, LEGACY_CONSENT, protectEvent, publicPage, safeUrl } from "./analytics-privacy";
+import { LEGACY_CONSENT, protectEvent, publicPage, safeUrl, syncRefusals } from "./analytics-privacy";
 
 export type Consent = "denied" | "granted" | "pending";
 
@@ -79,6 +79,7 @@ function notify() {
 const INTERACTIONS = ["keydown", "pointerdown", "scroll"] as const;
 const REPLAY_CHOICE = "outlayr.replayAllowed";
 let site = false;
+let consentKey: string | undefined;
 
 // PostHog also reports automatic opt-in as granted. Only a visitor's own choice can allow replay.
 function allowsReplay(client: PostHog) {
@@ -129,9 +130,10 @@ export const startAnalytics = Effect.fn("Analytics.start")(function* startAnalyt
     });
     site = surface === "site";
     const marketing = publicPage(surface, new URL(location.href));
-    let consentKey: string | undefined;
     try {
-        consentKey = consentStorageKey(localStorage, token, surface);
+        const key = LEGACY_CONSENT + token;
+        syncRefusals(localStorage, key);
+        consentKey = key;
     } catch {
         // Without a readable choice, leave consent pending.
     }
@@ -175,10 +177,6 @@ export const startAnalytics = Effect.fn("Analytics.start")(function* startAnalyt
     window.addEventListener("storage", ({ key, newValue }) => {
         if (!key?.startsWith(LEGACY_CONSENT) || newValue !== "0") {
             return;
-        }
-        if (key !== consentKey) {
-            consentKey = key;
-            client.set_config({ consent_persistence_name: key });
         }
         chooseConsent(false);
     });
@@ -275,6 +273,13 @@ export function chooseConsent(granted: boolean) {
         }
     }
     if (granted) {
+        if (consentKey) {
+            try {
+                syncRefusals(localStorage, consentKey, true);
+            } catch {
+                // A previous refusal will take precedence on reload if the new choice cannot persist.
+            }
+        }
         posthog?.opt_in_capturing();
         applyIdentity();
     } else {

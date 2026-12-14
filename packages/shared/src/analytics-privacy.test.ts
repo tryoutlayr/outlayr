@@ -1,7 +1,7 @@
 import type { CaptureResult } from "posthog-js";
 import { expect, test } from "vite-plus/test";
 
-import { consentStorageKey, protectEvent, safeUrl } from "./analytics-privacy";
+import { protectEvent, safeUrl, syncRefusals } from "./analytics-privacy";
 import { SITE_LOCALES } from "./i18n";
 
 const site = new URL("https://tryoutlayr.com/es/guides/expenses?utm_source=community");
@@ -112,14 +112,19 @@ test("honors a legacy refusal even when a visitor skips straight to a new projec
         removeItem: (key: string) => entries.delete(key),
         setItem: (key: string, value: string) => entries.set(key, value),
     };
-    const key = consentStorageKey(storage, "eu", "site");
-    expect(entries.get(key)).toBe("0");
-    entries.set(key, "1");
-    expect(entries.get(consentStorageKey(storage, "next", "site"))).toBe("1");
-    expect(entries.get(consentStorageKey(storage, "eu", "app"))).toBeUndefined();
-    entries.set("__ph_opt_in_out_us", "0");
-    expect(entries.get(key)).toBe("0");
-    expect(entries.get(consentStorageKey(storage, "eu", "site"))).toBe("0");
-    entries.set("__ph_opt_in_out_eu", "1");
-    expect(entries.get(consentStorageKey(storage, "eu", "app"))).toBe("0");
+    const current = "__ph_opt_in_out_eu";
+    const prior = "__ph_opt_in_out_us";
+    syncRefusals(storage, current);
+    expect(entries.get(current)).toBe("0");
+    entries.set(prior, "1");
+    syncRefusals(storage, current);
+    expect(entries.get(current)).toBe("0");
+    entries.set(prior, "0");
+    syncRefusals(storage, current, true);
+    entries.set(current, "1");
+    syncRefusals(storage, current);
+    expect(entries.get(current)).toBe("1");
+    entries.set("__ph_opt_in_out_us_out_at", "123456");
+    syncRefusals(storage, current);
+    expect(entries.get(current)).toBe("0");
 });

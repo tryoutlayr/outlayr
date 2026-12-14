@@ -21,7 +21,6 @@ test("never starts replay from the automatic cookie grant and stops it on withdr
     vi.stubGlobal("navigator", {});
     let optedIn = false;
     let recording = false;
-    vi.spyOn(posthog, "set_config").mockImplementation(() => {});
     vi.spyOn(posthog, "init").mockReturnValue(posthog);
     vi.spyOn(posthog, "get_explicit_consent_status").mockReturnValue("pending");
     vi.spyOn(posthog, "has_opted_in_capturing").mockImplementation(() => optedIn);

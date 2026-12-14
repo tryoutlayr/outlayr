@@ -9,23 +9,27 @@ export type Surface = "app" | "site";
 
 export const LEGACY_CONSENT = "__ph_opt_in_out_";
 
-// Pin the key, not a copy of the choice. An older open tab can still change the same value.
-export function consentStorageKey(storage: Storage, token: string, surface: Surface) {
-    const binding = `outlayr.posthog.consentKey.${surface}`;
-    const saved = storage.getItem(binding);
-    let key = saved?.startsWith(LEGACY_CONSENT) ? saved : LEGACY_CONSENT + token;
-    // An older build can revoke a prior grant even after this origin starts using another project.
-    if (storage.getItem(key) !== "0") {
-        for (let i = 0; i < storage.length; i += 1) {
-            const name = storage.key(i);
-            if (name?.startsWith(LEGACY_CONSENT) && storage.getItem(name) === "0") {
-                key = name;
-                break;
-            }
+// Carry withdrawals into the current project without letting an older tab grant consent for it.
+// A fresh explicit grant can supersede a refusal already seen, even if the old client is never opened again.
+export function syncRefusals(storage: Storage, key: string, explicitGrant = false) {
+    const seen = `outlayr.refusals.${key}`;
+    const refusals: string[] = [];
+    for (let i = 0; i < storage.length; i += 1) {
+        const name = storage.key(i);
+        if (name?.startsWith(LEGACY_CONSENT) && name !== key && storage.getItem(name) === "0") {
+            refusals.push(`${name}:${storage.getItem(`${name}_out_at`) ?? ""}`);
         }
     }
-    storage.setItem(binding, key);
-    return key;
+    if (refusals.length === 0) {
+        storage.removeItem(seen);
+        return;
+    }
+    const fingerprint = JSON.stringify(refusals.toSorted());
+    if (explicitGrant) {
+        storage.setItem(seen, fingerprint);
+    } else if (storage.getItem(seen) !== fingerprint) {
+        storage.setItem(key, "0");
+    }
 }
 
 const PUBLIC_PAGE =
