@@ -100,7 +100,7 @@ export function CategoryDetail({ categoryId }: { categoryId: string }) {
                     <div className="flex min-h-16 items-center">{back}</div>
                     <StatusBars />
                 </div>
-                <p className="text-muted-foreground text-app-body py-8 text-center">{copy.notFound}</p>
+                <h1 className="text-muted-foreground text-app-body py-8 text-center">{copy.notFound}</h1>
             </>
         );
     }
