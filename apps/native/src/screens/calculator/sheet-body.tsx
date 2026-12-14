@@ -20,7 +20,7 @@ export function CalculatorSheet({ children, title }: { children: ReactNode; titl
     const { height } = useWindowDimensions();
     const insets = useSafeAreaInsets();
     return (
-        <View className="ios:bg-background">
+        <View>
             <SheetHeader title={title} />
             <CloseToolbar placement="right" />
             <ScrollView

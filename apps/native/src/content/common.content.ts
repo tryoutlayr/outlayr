@@ -454,6 +454,15 @@ const common = {
             pt: "Buscar ferramentas e ajustes",
             "pt-PT": "Pesquisar ferramentas e definições",
         }),
+        "explore.openSettings": t({
+            en: "Open Settings",
+            de: "Einstellungen öffnen",
+            es: "Abrir Configuración",
+            "es-ES": "Abrir Ajustes",
+            fr: "Ouvrir Réglages",
+            pt: "Abrir Ajustes",
+            "pt-PT": "Abrir Definições",
+        }),
         "explore.pinned": t({ en: "Pinned", de: "Angeheftet", es: "Fijados", fr: "Épinglés", pt: "Fixados" }),
         "explore.unavailable": t({
             en: "Unavailable",

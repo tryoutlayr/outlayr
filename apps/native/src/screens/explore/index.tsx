@@ -2,7 +2,7 @@ import Cancel01Icon from "@hugeicons-pro/core-stroke-rounded/Cancel01Icon";
 import Search01Icon from "@hugeicons-pro/core-stroke-rounded/Search01Icon";
 import Settings01Icon from "@hugeicons-pro/core-stroke-rounded/Settings01Icon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
-import { useRouter } from "expo-router";
+import { Stack, useRouter } from "expo-router";
 import { useState } from "react";
 import type { ViewStyle, StyleProp } from "react-native";
 import { Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
@@ -186,30 +186,21 @@ function ExploreHeader({
     const t = useTranslation();
     const colors = useColors();
     const m3 = useMaterialColors();
-    const settings = t("settings.screenTitle");
-    const gear = (
-        <Pressable
-            accessibilityLabel={settings}
-            accessibilityRole="button"
-            hitSlop={4}
-            onPress={() => {
-                trackExploreItem("settings", "gear");
-                router.push("/settings");
-            }}
-            style={({ pressed }) => [android ? styles.gearAndroid : styles.gearIos, pressed && styles.pressed]}
-            testID="explore-settings"
-        >
-            <HugeiconsIcon
-                color={android ? m3.onSurface : colors.foreground}
-                icon={Settings01Icon}
-                size={android ? 24 : 21}
-            />
-        </Pressable>
-    );
+    const openLabel = t("explore.openSettings");
+    const openSettings = () => {
+        trackExploreItem("settings", "gear");
+        router.push("/settings");
+    };
 
     return (
         <>
-            {android ? null : <View style={styles.bar}>{gear}</View>}
+            {android ? null : (
+                <Stack.Toolbar placement="right">
+                    <Stack.Toolbar.Button accessibilityLabel={openLabel} onPress={openSettings}>
+                        <Stack.Toolbar.Icon sf="gearshape" />
+                    </Stack.Toolbar.Button>
+                </Stack.Toolbar>
+            )}
             <View style={android ? styles.titleRowAndroid : styles.titleRow}>
                 <Text
                     accessibilityRole="header"
@@ -220,7 +211,18 @@ function ExploreHeader({
                 >
                     {t("nav.tab.explore")}
                 </Text>
-                {android ? gear : null}
+                {android ? (
+                    <Pressable
+                        accessibilityLabel={openLabel}
+                        accessibilityRole="button"
+                        hitSlop={4}
+                        onPress={openSettings}
+                        style={({ pressed }) => [styles.gearAndroid, pressed && styles.pressed]}
+                        testID="explore-settings"
+                    >
+                        <HugeiconsIcon color={m3.onSurface} icon={Settings01Icon} size={24} />
+                    </Pressable>
+                ) : null}
                 {stacked ? null : (
                     <View pointerEvents="none" style={android ? styles.oriAndroid : styles.oriIos}>
                         <Ori pose="point" size={android ? 67 : 68} />
@@ -363,18 +365,9 @@ export function Explore() {
 }
 
 const styles = StyleSheet.create({
-    bar: { alignItems: "flex-end", height: 42, justifyContent: "center" },
     cells: { flexDirection: "row", flexWrap: "wrap" },
     clear: { alignItems: "center", height: 32, justifyContent: "center", width: 32 },
     gearAndroid: { alignItems: "center", flexDirection: "row", height: 44, justifyContent: "center", width: 42 },
-    gearIos: {
-        alignItems: "center",
-        borderRadius: 19,
-        boxShadow: "0 2px 6px #33241222",
-        height: 38,
-        justifyContent: "center",
-        width: 38,
-    },
     gridCell: { alignItems: "center", paddingHorizontal: 3, paddingBottom: 8 },
     gridLabel: { maxWidth: "100%", textAlign: "center" },
     gridSheet: { paddingHorizontal: 5, paddingVertical: 3 },

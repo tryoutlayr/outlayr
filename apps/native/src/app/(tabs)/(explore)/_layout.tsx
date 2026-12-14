@@ -1,4 +1,5 @@
 import { Stack } from "expo-router";
+import { View } from "react-native";
 
 import { useTranslation } from "@/i18n/context";
 import { isPad } from "@/lib/is-pad";
@@ -8,6 +9,11 @@ import { useWideSplit } from "@/navigation/wide-split";
 
 export const unstable_settings = { anchor: "explore" };
 
+// An empty view, not an empty string: the native title stays "Explore" for the back button of pushed screens.
+function BlankTitle() {
+    return <View />;
+}
+
 export default function ExploreTabLayout() {
     const t = useTranslation();
     // A split's bar follows the detail pane, so a large title would never collapse as the list scrolls under it.
@@ -16,7 +22,11 @@ export default function ExploreTabLayout() {
     return (
         <TabPauseProvider>
             <Stack screenLayout={screenFrameLayout}>
-                <Stack.Screen name="explore" options={{ headerShown: false, title: t("nav.tab.explore") }} />
+                {/* The bar carries only the gear; the screen draws its own large title beside Ori. */}
+                <Stack.Screen
+                    name="explore"
+                    options={{ headerTitle: BlankTitle, headerTransparent: true, title: t("nav.tab.explore") }}
+                />
                 <Stack.Screen name="goals" options={{ title: t("explore.goals") }} />
                 <Stack.Screen name="goals/[id]">
                     <Stack.Header transparent />
