@@ -7,15 +7,19 @@ import { isDynamicBaseURLConfig, resolveDynamicBaseURL } from "better-auth";
 import { verifyProviderIdToken } from "better-auth/oauth2";
 import { apple as appleProvider } from "better-auth/social-providers";
 import { convexTest } from "convex-test";
+import * as Schema from "effect/Schema";
 import { decodeJwt, exportJWK, generateKeyPair, SignJWT } from "jose";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import schema from "../../convex/schema";
+import { authLimiter, CallerLimit } from "./authLimits";
 import { createAuth } from "./betterAuth";
 import { EMAIL_CODE_TTL_SECONDS } from "./email";
 import { guestLimiter } from "./guestLimits";
 
 const modules = import.meta.glob("../../convex/**/*.ts");
+
+const isCallerBucket = Schema.is(Schema.Struct({ key: Schema.String, name: CallerLimit }));
 
 /** A throwaway P-256 key, only so `generateAppleClientSecret` has something to sign with. */
 const APPLE_TEST_KEY = `-----BEGIN PRIVATE KEY-----
@@ -178,11 +182,12 @@ function emailAuth() {
     rateLimiterTest.register(t);
     workpoolTest.register(t, "emailPool");
     const drain = () => t.finishAllScheduledFunctions(() => vi.advanceTimersByTime(1000));
-    const post = async (path: string, body: Record<string, string>, language = "en") => {
+    const post = async (path: string, body: Record<string, string>, language = "en", caller = "198.51.100.1") => {
         const response = await t.fetch(`/api/auth${path}`, {
             body: JSON.stringify(body),
             headers: {
                 "accept-language": language,
+                "cf-connecting-ip": caller,
                 "content-type": "application/json",
                 origin: "http://localhost:3000",
             },
@@ -347,6 +352,8 @@ describe("failed codes", () => {
     const password = "correct horse";
     const nobody = "nobody@example.com";
     const otherThan = (code: string) => (code === "000000" ? "111111" : "000000");
+    // Callers of their own, so each guess reaches the code instead of a caller's limit.
+    const guessers = ["192.0.2.1", "192.0.2.2", "192.0.2.3", "192.0.2.4", "192.0.2.5"];
 
     function codeAuth() {
         const sent = stubEmail();
@@ -365,9 +372,9 @@ describe("failed codes", () => {
 
         await post("/sign-up/email", { email: "ana@example.com", name: "", password });
         const code = await latestCode();
-        for (let attempt = 0; attempt < 4; attempt += 1) {
+        for (const caller of guessers) {
             await expect(
-                post("/email-otp/verify-email", { email: "ana@example.com", otp: otherThan(code) })
+                post("/email-otp/verify-email", { email: "ana@example.com", otp: otherThan(code) }, "en", caller)
             ).resolves.toStrictEqual(none);
         }
         await expect(post("/email-otp/verify-email", { email: "ana@example.com", otp: code })).resolves.toStrictEqual(
@@ -390,10 +397,10 @@ describe("failed codes", () => {
     it("answers a wrong, expired or used-up reset code like one never sent", async () => {
         const { latestCode, post } = codeAuth();
         const email = "cy@example.com";
-        const reset = (otp: string, to = email) =>
-            post("/email-otp/reset-password", { email: to, otp, password: "new password!" });
-        const check = (otp: string, to = email) =>
-            post("/email-otp/check-verification-otp", { email: to, otp, type: "forget-password" });
+        const reset = (otp: string, to = email, caller?: string) =>
+            post("/email-otp/reset-password", { email: to, otp, password: "new password!" }, "en", caller);
+        const check = (otp: string, to = email, caller?: string) =>
+            post("/email-otp/check-verification-otp", { email: to, otp, type: "forget-password" }, "en", caller);
         const none = await reset("000000", nobody);
         expect(none).toMatchObject({ code: "INVALID_OTP", status: 400 });
         await expect(check("000000", nobody)).resolves.toStrictEqual(none);
@@ -402,8 +409,9 @@ describe("failed codes", () => {
         await post("/email-otp/verify-email", { email, otp: await latestCode() });
         await post("/email-otp/request-password-reset", { email });
         const code = await latestCode();
-        for (const guess of [check, reset, check, reset]) {
-            await expect(guess(otherThan(code))).resolves.toStrictEqual(none);
+        for (const [index, caller] of guessers.entries()) {
+            const guess = index % 2 === 0 ? check : reset;
+            await expect(guess(otherThan(code), email, caller)).resolves.toStrictEqual(none);
         }
         await expect(reset(code)).resolves.toStrictEqual(none);
 
@@ -420,6 +428,130 @@ describe("failed codes", () => {
             status: 200,
             token: expect.any(String),
         });
+    });
+});
+
+describe("email limits per caller", () => {
+    const owner = { email: "ana@example.com", name: "", password: "correct horse" };
+    const stranger = "203.0.113.9";
+
+    // A sign-in with no password spends the limits like a guess but skips hashing one, which keeps these tests fast.
+    const spendPasswordTries = async (
+        post: ReturnType<typeof emailAuth>["post"],
+        email: string,
+        caller: string,
+        count: number
+    ) => {
+        const responses = [];
+        for (let attempt = 0; attempt < count; attempt += 1) {
+            responses.push(await post("/sign-in/email", { email }, "en", caller));
+        }
+        return responses;
+    };
+
+    async function verifiedOwner() {
+        const sent = stubEmail();
+        const auth = emailAuth();
+        await auth.post("/sign-up/email", owner);
+        await auth.post("/email-otp/verify-email", { email: owner.email, otp: await nthCode(auth.drain, sent, 1) });
+        return auth;
+    }
+
+    it("lets the owner sign in after a stranger spends that address's code requests and password tries", async () => {
+        const { post } = await verifiedOwner();
+        for (let attempt = 0; attempt < 10; attempt += 1) {
+            await post("/email-otp/request-password-reset", { email: owner.email }, "en", stranger);
+        }
+        await spendPasswordTries(post, owner.email, stranger, 10);
+
+        await expect(post("/sign-in/email", { ...owner, password: "guess" }, "en", stranger)).resolves.toMatchObject({
+            status: 429,
+        });
+        await expect(post("/sign-in/email", owner)).resolves.toMatchObject({ status: 200, token: expect.any(String) });
+    });
+
+    it("still caps password tries for one address spread over many callers", async () => {
+        const { post } = await verifiedOwner();
+        for (const caller of ["192.0.2.1", "192.0.2.2", "192.0.2.3"]) {
+            await spendPasswordTries(post, owner.email, caller, 10);
+        }
+
+        await expect(post("/sign-in/email", owner, "en", "192.0.2.4")).resolves.toMatchObject({ status: 429 });
+    });
+
+    it("keeps the owner's pending code alive while a stranger guesses it", async () => {
+        const sent = stubEmail();
+        const { drain, post } = emailAuth();
+        await post("/sign-up/email", owner);
+        const code = await nthCode(drain, sent, 1);
+        const wrong = code === "000000" ? "111111" : "000000";
+
+        const strangerTries: number[] = [];
+        for (let attempt = 0; attempt < 6; attempt += 1) {
+            strangerTries.push(
+                (await post("/email-otp/verify-email", { email: owner.email, otp: wrong }, "en", stranger)).status
+            );
+        }
+
+        await expect(post("/email-otp/verify-email", { email: owner.email, otp: code })).resolves.toMatchObject({
+            status: 200,
+            token: expect.any(String),
+        });
+        expect(strangerTries.at(-1)).toBe(429);
+    });
+
+    it("answers a limited address with an account the same as one without", async () => {
+        const sent = stubEmail();
+        const { drain, post } = emailAuth();
+        await post("/sign-up/email", owner);
+        await nthCode(drain, sent, 1);
+        const limited = async (email: string) => {
+            const responses = await spendPasswordTries(post, email, stranger, 10);
+            responses.push(await post("/sign-in/email", { email, password: "guess" }, "en", stranger));
+            for (let attempt = 0; attempt < 4; attempt += 1) {
+                responses.push(await post("/email-otp/verify-email", { email, otp: "000000" }, "en", stranger));
+            }
+            return responses.map(({ cookie, headers, raw, status, statusText }) => ({
+                cookie,
+                headers,
+                raw,
+                status,
+                statusText,
+            }));
+        };
+
+        const taken = await limited(owner.email);
+
+        expect(taken.map(({ status }) => status)).toStrictEqual([
+            ...Array.from({ length: 10 }, () => 400),
+            429,
+            400,
+            400,
+            400,
+            429,
+        ]);
+        await expect(limited("nobody@example.com")).resolves.toStrictEqual(taken);
+    });
+
+    it("drops a caller's buckets an hour after its last try", async () => {
+        const sent = stubEmail();
+        const { drain, post, t } = emailAuth();
+        await post("/sign-up/email", owner);
+        await nthCode(drain, sent, 1);
+        await post("/sign-in/email", { ...owner, password: "guess" }, "en", stranger);
+        await post("/email-otp/verify-email", { email: owner.email, otp: "000000" }, "en", stranger);
+        const jobs = await t.run(async (ctx) => ctx.db.system.query("_scheduled_functions").collect());
+        const buckets = jobs.flatMap(({ args: [arg] }) => (isCallerBucket(arg) ? [arg] : []));
+        expect(buckets.map(({ name }) => name).toSorted()).toStrictEqual([
+            "codeFailuresPerCaller",
+            "passwordPerCaller",
+        ]);
+
+        await t.finishAllScheduledFunctions(() => vi.advanceTimersByTime(60 * 60 * 1000));
+
+        for (const { key, name } of buckets) {
+            await expect(t.run(async (ctx) => (await authLimiter.getValue(ctx, name, { key })).ts)).resolves.toBe(0);
+        }
     });
 });
 

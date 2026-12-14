@@ -13,6 +13,14 @@ describe("callerAddress", () => {
         expect(keyFor("::1")).toBe("0:0:0:0::/64");
     });
 
+    it("can cut IPv6 to the /48 a site is given", () => {
+        const headers = new Headers({ "cf-connecting-ip": "2001:db8:7:a::1" });
+        expect(Option.getOrNull(callerAddress(headers, 48))).toBe("2001:db8:7::/48");
+        expect(Option.getOrNull(callerAddress(new Headers({ "cf-connecting-ip": "2001:db8:7:b::9" }), 48))).toBe(
+            "2001:db8:7::/48"
+        );
+    });
+
     it("keeps IPv4 whole and ignores what is not an address", () => {
         expect(keyFor(" 203.0.113.7 ")).toBe("203.0.113.7");
         expect(keyFor("1:2:3:4:5:6:7:8:9")).toBeNull();

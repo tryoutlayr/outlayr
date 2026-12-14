@@ -4,9 +4,9 @@ import { createClient } from "@convex-dev/better-auth";
 import type { GenericCtx } from "@convex-dev/better-auth";
 import { convex, crossDomain } from "@convex-dev/better-auth/plugins";
 import { requireActionCtx, requireRunMutationCtx } from "@convex-dev/better-auth/utils";
-import { HOUR, RateLimiter } from "@convex-dev/rate-limiter";
+import type { RateLimiter } from "@convex-dev/rate-limiter";
 import type { BetterAuthPlugin } from "better-auth";
-import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
+import { APIError, createAuthMiddleware, getSessionFromCtx, isAPIError } from "better-auth/api";
 import { makeSignature, symmetricDecrypt } from "better-auth/crypto";
 import { betterAuth } from "better-auth/minimal";
 import { emailOTP } from "better-auth/plugins";
@@ -22,6 +22,8 @@ import { importPKCS8, SignJWT } from "jose";
 import { components, internal } from "../../convex/_generated/api";
 import type { DataModel } from "../../convex/_generated/dataModel";
 import authConfig from "../../convex/auth.config";
+import type { CallerLimit } from "./authLimits";
+import { authLimiter, CALLER_BUCKET_REFILL_MS } from "./authLimits";
 import { callerAddress } from "./callerAddress";
 import { authSettings } from "./config";
 import { accountExistsEmail, codeEmail, EMAIL_CODE_TTL_SECONDS, EmailError, emailLanguage } from "./email";
@@ -40,15 +42,7 @@ function allowedHosts(siteUrl: string, convexSiteUrl: Option.Option<string>) {
 const LONGEST_COOKIE_MAX_AGE_SECONDS = 400 * 24 * 60 * 60;
 const CONVEX_JWT_SECONDS = 24 * 60 * 60;
 
-/** Better Auth limits per IP; these are per address, so one inbox cannot be guessed or flooded from many IPs. */
-const EMAIL_LIMITED_PATHS = new Set([
-    "/email-otp/request-email-change",
-    "/email-otp/request-password-reset",
-    "/email-otp/send-verification-otp",
-    "/sign-in/email",
-    "/sign-up/email",
-]);
-
+/** Codes go out per address, so one inbox cannot be flooded or its codes guessed from many IPs. */
 const EMAIL_SENDING_PATHS = new Set([
     "/email-otp/request-email-change",
     "/email-otp/request-password-reset",
@@ -63,8 +57,96 @@ const emailProblem = Effect.gen(function* emailProblem() {
         : Option.none<string>();
 }).pipe(Effect.catch((error) => Effect.succeed(Option.some(error.message))));
 
-const authLimiter = new RateLimiter(components.rateLimiter, {
-    emailAuth: { capacity: 10, kind: "token bucket", period: HOUR, rate: 10 },
+const CODE_CHECK_PATHS = new Set([
+    "/email-otp/check-verification-otp",
+    "/email-otp/reset-password",
+    "/email-otp/verify-email",
+]);
+
+/** More than a stranger's `codeFailuresPerCaller`, so the owner keeps tries on a code someone else has guessed at. */
+const CODE_TRIES = 5;
+
+interface EmailEndpoint {
+    readonly body: unknown;
+    readonly context: { readonly secret: string };
+    readonly headers?: Headers | undefined;
+    readonly path: string;
+    readonly request?: Request | undefined;
+}
+
+// Both keys come from the request alone, so an address with an account and one without spend and answer alike.
+const emailKeys = Effect.fn("BetterAuth.emailKeys")(function* emailKeys(endpoint: EmailEndpoint) {
+    const body = decodeEmailBody(endpoint.body);
+    if (Option.isNone(body)) {
+        return Option.none<{ perAddress: string; perCaller: string }>();
+    }
+    const address = ("email" in body.value ? body.value.email : body.value.newEmail).trim().toLowerCase();
+    const caller = callerAddress(endpoint.request?.headers ?? endpoint.headers ?? new Headers(), 48);
+    const perCaller = yield* Effect.promise(() =>
+        makeSignature(`${address}|${Option.getOrElse(caller, () => "unknown")}`, endpoint.context.secret)
+    );
+    return Option.some({ perAddress: yield* sha256Hex(address), perCaller });
+});
+
+const limitEmail = (
+    ctx: GenericCtx<DataModel>,
+    name: typeof authLimiter extends RateLimiter<infer Limits> ? keyof Limits & string : never,
+    key: string
+) => Effect.promise(() => authLimiter.limit(requireRunMutationCtx(ctx), name, { key }));
+
+// Any write moves the bucket's refill time, so each one schedules the job that drops it: the privacy policy keeps an
+// IP address only on a session.
+const forgetEmailCallerLater = (ctx: GenericCtx<DataModel>, name: typeof CallerLimit.Type, key: string) =>
+    Effect.promise(() =>
+        requireActionCtx(ctx).scheduler.runAfter(CALLER_BUCKET_REFILL_MS, internal.guests.forgetEmailCaller, {
+            key,
+            name,
+        })
+    );
+
+const limitEmailCaller = Effect.fn("BetterAuth.limitEmailCaller")(function* limitEmailCaller(
+    ctx: GenericCtx<DataModel>,
+    name: typeof CallerLimit.Type,
+    key: string
+) {
+    const { ok } = yield* limitEmail(ctx, name, key);
+    if (ok) {
+        yield* forgetEmailCallerLater(ctx, name, key);
+    }
+    return ok;
+});
+
+const emailAllowed = Effect.fn("BetterAuth.emailAllowed")(function* emailAllowed(
+    ctx: GenericCtx<DataModel>,
+    path: string,
+    { perAddress, perCaller }: { perAddress: string; perCaller: string }
+) {
+    if (path === "/sign-in/email") {
+        return (
+            (yield* limitEmailCaller(ctx, "passwordPerCaller", perCaller)) &&
+            (yield* limitEmail(ctx, "passwordPerAddress", perAddress)).ok
+        );
+    }
+    // Spent up front so parallel guesses can't all pass; a right code is credited back in `hooks.after`.
+    if (CODE_CHECK_PATHS.has(path)) {
+        return yield* limitEmailCaller(ctx, "codeFailuresPerCaller", perCaller);
+    }
+    if (EMAIL_SENDING_PATHS.has(path)) {
+        return (yield* limitEmail(ctx, "emailAuth", perAddress)).ok;
+    }
+    return true;
+});
+
+const creditRightCode = Effect.fn("BetterAuth.creditRightCode")(function* creditRightCode(
+    ctx: GenericCtx<DataModel>,
+    endpoint: EmailEndpoint
+) {
+    const keys = yield* emailKeys(endpoint);
+    if (Option.isSome(keys)) {
+        const key = keys.value.perCaller;
+        yield* Effect.promise(() => authLimiter.credit(requireRunMutationCtx(ctx), "codeFailuresPerCaller", { key }));
+        yield* forgetEmailCallerLater(ctx, "codeFailuresPerCaller", key);
+    }
 });
 
 // The limiter never deletes a bucket, so the address is stored only as an HMAC and `guests.forgetCaller` drops the
@@ -208,6 +290,9 @@ function createAuth(ctx: GenericCtx<DataModel>) {
             updateAccountOnSignIn: false,
         },
         advanced: { trustedProxyHeaders: true },
+        // Its per-IP counts live in one isolate's memory and it reads x-forwarded-for, which Convex doesn't get, so it
+        // would share one bucket between every caller; the limits in `hooks.before` stand in for it.
+        rateLimit: { enabled: false },
         baseURL: {
             allowedHosts: allowedHosts(siteUrl, convexSiteUrl),
             fallback: siteUrl,
@@ -247,6 +332,10 @@ function createAuth(ctx: GenericCtx<DataModel>) {
         },
         hooks: {
             after: createAuthMiddleware(async (endpoint) => {
+                if (CODE_CHECK_PATHS.has(endpoint.path) && !isAPIError(endpoint.context.returned)) {
+                    await runEdge(creditRightCode(ctx, endpoint));
+                    return;
+                }
                 if (endpoint.path !== "/convex/token") {
                     return;
                 }
@@ -302,18 +391,11 @@ function createAuth(ctx: GenericCtx<DataModel>) {
                                 new APIError("SERVICE_UNAVAILABLE", { message: "Email is not set up on this server" })
                             );
                         }
-                        const body = decodeEmailBody(endpoint.body);
-                        if (EMAIL_LIMITED_PATHS.has(endpoint.path) && Option.isSome(body)) {
-                            const address = "email" in body.value ? body.value.email : body.value.newEmail;
-                            const key = yield* sha256Hex(address.trim().toLowerCase());
-                            const { ok } = yield* Effect.promise(() =>
-                                authLimiter.limit(requireRunMutationCtx(ctx), "emailAuth", { key })
+                        const keys = yield* emailKeys(endpoint);
+                        if (Option.isSome(keys) && !(yield* emailAllowed(ctx, endpoint.path, keys.value))) {
+                            return yield* Effect.fail(
+                                new APIError("TOO_MANY_REQUESTS", { message: "Too many attempts for this email" })
                             );
-                            if (!ok) {
-                                return yield* Effect.fail(
-                                    new APIError("TOO_MANY_REQUESTS", { message: "Too many attempts for this email" })
-                                );
-                            }
                         }
                     })
                 )
@@ -346,6 +428,7 @@ function createAuth(ctx: GenericCtx<DataModel>) {
                 }
             ),
             emailOTP({
+                allowedAttempts: CODE_TRIES,
                 changeEmail: { enabled: true },
                 expiresIn: EMAIL_CODE_TTL_SECONDS,
                 overrideDefaultEmailVerification: Option.isNone(emailBlocked),

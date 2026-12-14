@@ -11,6 +11,7 @@ import { MutationCtx, MutationRunner, Scheduler } from "./_generated/services";
 import { forgetUsage } from "./accountDeletion";
 import spec from "./guests.spec";
 import { purgeUserBatch } from "./lib/account";
+import { authLimiter, CALLER_BUCKET_REFILL_MS } from "./lib/authLimits";
 import { convexSiteUrl } from "./lib/config";
 import { GUEST_BUCKET_REFILL_MS, guestLimiter } from "./lib/guestLimits";
 import { outboundHttp } from "./lib/http";
@@ -124,9 +125,25 @@ const forgetCaller = FunctionImpl.make(
     }, Effect.orDie)
 );
 
+// The email sign-in buckets keyed on a caller's IP, dropped the same way.
+const forgetEmailCaller = FunctionImpl.make(
+    spec,
+    "forgetEmailCaller",
+    Effect.fn("Guests.forgetEmailCaller")(function* forgetEmailCaller({ key, name }) {
+        const ctx = yield* MutationCtx;
+        const { ts } = yield* Effect.promise(() => authLimiter.getValue(ctx, name, { key }));
+        const now = yield* Clock.currentTimeMillis;
+        if (now - ts >= CALLER_BUCKET_REFILL_MS) {
+            yield* Effect.promise(() => authLimiter.reset(ctx, name, { key }));
+        }
+        return null;
+    }, Effect.orDie)
+);
+
 export default GroupImpl.make(spec).pipe(
     Layer.provide(retire),
     Layer.provide(forget),
     Layer.provide(forgetCaller),
+    Layer.provide(forgetEmailCaller),
     GroupImpl.finalize
 );
