@@ -1,4 +1,4 @@
-import { insert, t } from "intlayer";
+import { insert, plural, t } from "intlayer";
 import type { Dictionary } from "intlayer";
 
 const dashboardCategories = {
@@ -464,29 +464,170 @@ const dashboardCategories = {
             ja: "削除できませんでした。元に戻っています。",
             ko: "삭제하지 못했어요. 다시 돌아왔어요.",
         }),
-        undoBody: t({
-            en: "Its transactions go with it.",
-            de: "Ihre Einträge gehen mit ihr.",
-            es: "Sus transacciones se borran con ella.",
-            fr: "Ses opérations sont supprimées avec elle.",
-            pt: "Os lançamentos dela vão junto.",
-            "pt-PT": "Os registos vão com ela.",
-            it: "I suoi movimenti vanno con lei.",
-            nl: "De transacties gaan mee.",
-            ja: "この記録も一緒に削除されます。",
-            ko: "이 카테고리의 기록도 함께 삭제돼요.",
+        childrenMoved: t({
+            en: "Its subcategories moved to the top level.",
+            de: "Ihre Unterkategorien sind auf die oberste Ebene gerückt.",
+            es: "Sus subcategorías pasaron al nivel superior.",
+            fr: "Ses sous-catégories sont passées au premier niveau.",
+            pt: "As subcategorias passaram para o nível principal.",
+            it: "Le sue sottocategorie sono passate al livello principale.",
+            nl: "De subcategorieën staan nu op het hoofdniveau.",
+            ja: "サブカテゴリは最上位に移りました。",
+            ko: "하위 카테고리는 최상위로 옮겨졌어요.",
         }),
-        undoBodyWithChildren: t({
-            en: "Its transactions go with it; its subcategories move to the top level.",
-            de: "Ihre Einträge gehen mit ihr; ihre Unterkategorien rücken auf die oberste Ebene.",
-            es: "Sus transacciones se borran con ella; sus subcategorías pasan al nivel superior.",
-            fr: "Ses opérations sont supprimées avec elle ; ses sous-catégories passent au premier niveau.",
-            pt: "Os lançamentos dela vão junto; as subcategorias passam para o nível principal.",
-            "pt-PT": "Os registos vão com ela; as subcategorias passam para o nível principal.",
-            it: "I suoi movimenti vanno con lei; le sue sottocategorie passano al livello principale.",
-            nl: "De transacties gaan mee; de subcategorieën verhuizen naar het hoofdniveau.",
-            ja: "このカテゴリの記録も一緒に削除され、サブカテゴリは最上位に移ります。",
-            ko: "이 카테고리의 기록도 함께 삭제되고, 하위 카테고리는 최상위로 옮겨져요.",
+        deleteTitle: t({
+            en: "Delete category?",
+            de: "Kategorie löschen?",
+            es: "¿Eliminar la categoría?",
+            fr: "Supprimer la catégorie ?",
+            pt: "Apagar a categoria?",
+            it: "Eliminare la categoria?",
+            nl: "Categorie verwijderen?",
+            ja: "カテゴリを削除しますか？",
+            ko: "카테고리를 삭제할까요?",
+        }),
+        deleteLinked: plural({
+            one: insert(
+                t({
+                    en: "Move the {{count}} linked entry before deleting {{name}}.",
+                    de: "Verschiebe den {{count}} verknüpften Eintrag, bevor du {{name}} löschst.",
+                    es: "Mueve la {{count}} transacción vinculada antes de eliminar {{name}}.",
+                    fr: "Déplacez {{count}} opération liée avant de supprimer {{name}}.",
+                    pt: "Mova o {{count}} lançamento vinculado antes de apagar {{name}}.",
+                    it: "Sposta il {{count}} movimento collegato prima di eliminare {{name}}.",
+                    nl: "Verplaats de {{count}} gekoppelde transactie voordat je {{name}} verwijdert.",
+                    ja: "{{name}}を削除する前に、紐づく{{count}}件の記録を移動してください。",
+                    ko: "{{name}}을(를) 삭제하기 전에 연결된 기록 {{count}}개를 옮기세요.",
+                })
+            ),
+            other: insert(
+                t({
+                    en: "Move the {{count}} linked entries before deleting {{name}}.",
+                    de: "Verschiebe die {{count}} verknüpften Einträge, bevor du {{name}} löschst.",
+                    es: "Mueve las {{count}} transacciones vinculadas antes de eliminar {{name}}.",
+                    fr: "Déplacez les {{count}} opérations liées avant de supprimer {{name}}.",
+                    pt: "Mova os {{count}} lançamentos vinculados antes de apagar {{name}}.",
+                    it: "Sposta i {{count}} movimenti collegati prima di eliminare {{name}}.",
+                    nl: "Verplaats de {{count}} gekoppelde transacties voordat je {{name}} verwijdert.",
+                    ja: "{{name}}を削除する前に、紐づく{{count}}件の記録を移動してください。",
+                    ko: "{{name}}을(를) 삭제하기 전에 연결된 기록 {{count}}개를 옮기세요.",
+                })
+            ),
+        }),
+        moveHint: t({
+            en: "Open each entry in Transactions and choose another category, then delete again.",
+            de: "Öffne jeden Eintrag unter Einträge, wähle eine andere Kategorie und lösche dann erneut.",
+            es: "Abre cada transacción en Movimientos, elige otra categoría y vuelve a eliminar.",
+            fr: "Ouvrez chaque opération dans Opérations, choisissez une autre catégorie, puis supprimez à nouveau.",
+            pt: "Abra cada lançamento em Lançamentos, escolha outra categoria e apague de novo.",
+            "pt-PT": "Abra cada registo em Registos, escolha outra categoria e apague de novo.",
+            it: "Apri ogni movimento in Movimenti, scegli un’altra categoria e poi elimina di nuovo.",
+            nl: "Open elke transactie bij Transacties, kies een andere categorie en verwijder daarna opnieuw.",
+            ja: "記録で各記録を開いて別のカテゴリを選び、もう一度削除してください。",
+            ko: "기록에서 각 기록을 열어 다른 카테고리를 고른 뒤 다시 삭제하세요.",
+        }),
+        moveHintChildren: insert(
+            t({
+                en: "Entries in its subcategories show there too and can stay. Only those in {{name}} itself need a new category.",
+                de: "Einträge der Unterkategorien erscheinen dort auch und können bleiben. Nur die direkt in {{name}} brauchen eine neue Kategorie.",
+                es: "Las de sus subcategorías también aparecen y pueden quedarse. Solo las de {{name}} necesitan otra categoría.",
+                fr: "Les opérations de ses sous-catégories s’y affichent aussi et peuvent rester. Seules celles de {{name}} même doivent changer de catégorie.",
+                pt: "Os lançamentos das subcategorias também aparecem e podem ficar. Só os de {{name}} precisam de outra categoria.",
+                it: "Anche i movimenti delle sottocategorie compaiono e possono restare. Solo quelli di {{name}} stessa vanno spostati.",
+                nl: "Transacties in de subcategorieën staan er ook en mogen blijven. Alleen die direct in {{name}} hebben een nieuwe categorie nodig.",
+                ja: "サブカテゴリの記録も表示されますが、そのままで構いません。{{name}}自体の記録だけを移動してください。",
+                ko: "하위 카테고리의 기록도 함께 보이지만 그대로 두어도 돼요. {{name}}에 직접 속한 기록만 옮기면 돼요.",
+            })
+        ),
+        moveHintParent: insert(
+            t({
+                en: "Transactions filters by top-level category, so it lists all of {{parent}}. Only entries in {{name}} need a new category.",
+                de: "Einträge filtert nach Hauptkategorie und zeigt daher ganz {{parent}}. Nur Einträge in {{name}} brauchen eine neue Kategorie.",
+                es: "Movimientos filtra por categoría principal, así que muestra todo {{parent}}. Solo las de {{name}} necesitan otra categoría.",
+                fr: "Opérations filtre par catégorie principale et affiche donc tout {{parent}}. Seules les opérations de {{name}} doivent changer de catégorie.",
+                pt: "Lançamentos filtra por categoria principal, então mostra todo {{parent}}. Só os lançamentos de {{name}} precisam de outra categoria.",
+                "pt-PT":
+                    "Registos filtra por categoria principal, por isso mostra todo {{parent}}. Só os registos de {{name}} precisam de outra categoria.",
+                it: "Movimenti filtra per categoria principale, quindi mostra tutto {{parent}}. Solo i movimenti di {{name}} vanno spostati.",
+                nl: "Transacties filtert op hoofdcategorie en toont dus heel {{parent}}. Alleen transacties in {{name}} hebben een nieuwe categorie nodig.",
+                ja: "記録は最上位カテゴリで絞り込むため、{{parent}}全体が表示されます。{{name}}の記録だけを移動してください。",
+                ko: "기록은 상위 카테고리로 필터링하므로 {{parent}} 전체가 보여요. {{name}}에 속한 기록만 옮기면 돼요.",
+            })
+        ),
+        openTransactions: t({
+            en: "Open in Transactions",
+            de: "In Einträgen öffnen",
+            es: "Abrir en Movimientos",
+            fr: "Ouvrir dans Opérations",
+            pt: "Abrir em Lançamentos",
+            "pt-PT": "Abrir em Registos",
+            it: "Apri in Movimenti",
+            nl: "Openen in Transacties",
+            ja: "記録で開く",
+            ko: "기록에서 열기",
+        }),
+        deleteEmpty: insert(
+            t({
+                en: "No entries are filed under {{name}}.",
+                de: "In {{name}} sind keine Einträge abgelegt.",
+                es: "No hay transacciones en {{name}}.",
+                fr: "Aucune opération n’est classée dans {{name}}.",
+                pt: "Não há lançamentos em {{name}}.",
+                it: "Non ci sono movimenti in {{name}}.",
+                nl: "Er staan geen transacties in {{name}}.",
+                ja: "{{name}}に記録はありません。",
+                ko: "{{name}}에 속한 기록이 없어요.",
+            })
+        ),
+        deleteChildren: plural({
+            one: insert(
+                t({
+                    en: "Its {{count}} subcategory moves to the top level.",
+                    de: "Ihre {{count}} Unterkategorie rückt auf die oberste Ebene.",
+                    es: "Su {{count}} subcategoría pasa al nivel superior.",
+                    fr: "{{count}} sous-catégorie passe au premier niveau.",
+                    pt: "A {{count}} subcategoria passa para o nível principal.",
+                    it: "La sua {{count}} sottocategoria passa al livello principale.",
+                    nl: "De {{count}} subcategorie verhuist naar het hoofdniveau.",
+                    ja: "{{count}}件のサブカテゴリは最上位に移ります。",
+                    ko: "하위 카테고리 {{count}}개는 최상위로 옮겨져요.",
+                })
+            ),
+            other: insert(
+                t({
+                    en: "Its {{count}} subcategories move to the top level.",
+                    de: "Ihre {{count}} Unterkategorien rücken auf die oberste Ebene.",
+                    es: "Sus {{count}} subcategorías pasan al nivel superior.",
+                    fr: "Ses {{count}} sous-catégories passent au premier niveau.",
+                    pt: "As {{count}} subcategorias passam para o nível principal.",
+                    it: "Le sue {{count}} sottocategorie passano al livello principale.",
+                    nl: "De {{count}} subcategorieën verhuizen naar het hoofdniveau.",
+                    ja: "{{count}}件のサブカテゴリは最上位に移ります。",
+                    ko: "하위 카테고리 {{count}}개는 최상위로 옮겨져요.",
+                })
+            ),
+        }),
+        deleteBudget: t({
+            en: "Its budget and monthly amounts are deleted.",
+            de: "Ihr Budget und die Monatsbeträge werden gelöscht.",
+            es: "Su presupuesto y los montos mensuales se eliminan.",
+            fr: "Son budget et ses montants mensuels sont supprimés.",
+            pt: "O orçamento e os valores mensais são apagados.",
+            it: "Il suo budget e gli importi mensili vengono eliminati.",
+            nl: "Het budget en de maandbedragen worden verwijderd.",
+            ja: "予算と月ごとの金額も削除されます。",
+            ko: "예산과 월별 금액도 삭제돼요.",
+        }),
+        deleteChanged: t({
+            en: "This category just changed. Check the details and confirm again.",
+            de: "Diese Kategorie hat sich gerade geändert. Prüfe die Angaben und bestätige erneut.",
+            es: "Esta categoría acaba de cambiar. Revisa los detalles y confirma de nuevo.",
+            fr: "Cette catégorie vient de changer. Vérifiez les détails et confirmez à nouveau.",
+            pt: "Esta categoria acabou de mudar. Confira os detalhes e confirme de novo.",
+            it: "Questa categoria è appena cambiata. Controlla i dettagli e conferma di nuovo.",
+            nl: "Deze categorie is net gewijzigd. Controleer de gegevens en bevestig opnieuw.",
+            ja: "このカテゴリは変更されました。内容を確認して、もう一度確定してください。",
+            ko: "이 카테고리가 방금 바뀌었어요. 내용을 확인하고 다시 확인을 눌러 주세요.",
         }),
         spent: t({
             en: "Spent",

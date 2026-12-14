@@ -179,7 +179,7 @@ function PrivacyCard() {
 }
 
 const HELP_ROW =
-    "border-app-rule hover:bg-app-hover min-h-app-row text-app-body flex w-full items-center gap-3 border-t px-4 text-left font-medium first:border-t-0";
+    "border-app-rule hover:bg-app-hover min-h-11 text-app-body flex w-full items-center gap-3 border-t py-3.5 text-left font-medium first:border-t-0";
 
 function HelpCard() {
     const { help: copy } = useIntlayer("dashboard-settings");

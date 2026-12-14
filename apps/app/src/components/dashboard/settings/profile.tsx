@@ -39,6 +39,7 @@ import type { JoinedProfile, ProfileMember, ProfileMembersView } from "@/lib/pro
 import { removeProfileAndSwitch } from "@/lib/profile-switch";
 import { deleteProfile } from "@/lib/profile-writes";
 import { settleJob } from "@/lib/settle";
+import { cn } from "@/lib/utils";
 
 import { Row, SectionHead, SettingsCard, Tray } from "./parts";
 
@@ -58,6 +59,17 @@ const lookOf = (active: LedgerProfile | null, joined: JoinedProfile | null): Pro
         return joinedLook(joined);
     }
     return PERSONAL_LOOK;
+};
+
+/** A member's net for the month: kept money reads income, overspending reads spend. */
+const splitTone = (total: number) => {
+    if (total === 0) {
+        return "text-app-muted";
+    }
+    if (total < 0) {
+        return "text-app-spend";
+    }
+    return "text-app-income";
 };
 
 const nameOf = (active: LedgerProfile | null, joined: JoinedProfile | null, personal: string) =>
@@ -97,9 +109,13 @@ function InviteCard({
             <Row
                 hint={`${expires === null ? "" : `${expires} · `}${left}. ${copy.invite.anyone.value}`}
                 label={
-                    <span className="flex min-w-0 items-center gap-2">
-                        <HugeiconsIcon className="text-muted-foreground" icon={Link01Icon} strokeWidth={2} />
-                        <span className="text-app-label truncate font-mono">{shown || "-"}</span>
+                    <span className="flex min-w-0 items-start gap-2">
+                        <HugeiconsIcon
+                            className="text-muted-foreground mt-0.5 shrink-0"
+                            icon={Link01Icon}
+                            strokeWidth={2}
+                        />
+                        <span className="text-app-label min-w-0 font-mono wrap-anywhere">{shown || "-"}</span>
                     </span>
                 }
             >
@@ -184,7 +200,12 @@ function MonthSplit({ members, viewerId }: { members: ProfileMembersView; viewer
                         label={split.id === viewerId ? copy.members.you : name}
                         leading={<Avatar name={name} size="sm" />}
                     >
-                        <span className="font-mono font-medium tabular-nums">
+                        <span
+                            className={cn(
+                                "font-mono font-medium whitespace-nowrap tabular-nums",
+                                splitTone(split.total)
+                            )}
+                        >
                             {money(split.total, ledger.currency, "always")}
                         </span>
                     </Row>
@@ -248,16 +269,26 @@ function DetailsCard({
             title={copy.details}
         >
             <Row label={name} leading={<ProfileTile look={look} size="xl" />} />
-            <Row label={sharing.details.currency} hint={ledger.currency} />
+            <Row label={sharing.details.currency}>
+                <span className="text-app-label font-mono tabular-nums">{ledger.currency}</span>
+            </Row>
             {active === null ? null : (
                 <>
-                    <Row label={sharing.details.owner} hint={sharing.details.you} />
-                    <Row label={sharing.details.created} hint={formatDay(locale, active.dateCreated)} />
+                    <Row label={sharing.details.owner}>
+                        <span className="text-app-label">{sharing.details.you}</span>
+                    </Row>
+                    <Row label={sharing.details.created}>
+                        <span className="text-app-label font-mono tabular-nums">
+                            {formatDay(locale, active.dateCreated)}
+                        </span>
+                    </Row>
                 </>
             )}
             {joined === null ? null : (
                 <>
-                    <Row label={sharing.details.owner} hint={owner ?? sharing.memberUnknown} />
+                    <Row label={sharing.details.owner}>
+                        <span className="text-app-label">{owner ?? sharing.memberUnknown}</span>
+                    </Row>
                     <Row label={sharing.details.logged({ count: ownEntries })} />
                 </>
             )}
@@ -360,6 +391,25 @@ function SharingSection({
     const showMembers = profileId !== null && members != null && (enabled || members.role === "member");
     return (
         <>
+            {showMembers ? (
+                <SettingsCard
+                    action={
+                        <span className="text-muted-foreground font-mono text-sm">
+                            {sharing.members.count({ count: String(seats), limit: String(PROFILE_SEAT_LIMIT) })}
+                        </span>
+                    }
+                    title={sharing.members.title}
+                >
+                    {members.members.map((member) => (
+                        <MemberView
+                            key={member.id}
+                            member={member}
+                            onRemove={role === "owner" && !member.owner ? () => setRemoving(member) : null}
+                            you={member.id === viewerId}
+                        />
+                    ))}
+                </SettingsCard>
+            ) : null}
             {canInvite ? (
                 <InviteCard
                     code={invite?.code ?? null}
@@ -381,25 +431,6 @@ function SharingSection({
                     onCopy={() => undefined}
                     seats={0}
                 />
-            ) : null}
-            {showMembers ? (
-                <SettingsCard
-                    action={
-                        <span className="text-muted-foreground font-mono text-sm">
-                            {sharing.members.count({ count: String(seats), limit: String(PROFILE_SEAT_LIMIT) })}
-                        </span>
-                    }
-                    title={sharing.members.title}
-                >
-                    {members.members.map((member) => (
-                        <MemberView
-                            key={member.id}
-                            member={member}
-                            onRemove={role === "owner" && !member.owner ? () => setRemoving(member) : null}
-                            you={member.id === viewerId}
-                        />
-                    ))}
-                </SettingsCard>
             ) : null}
             {enabled && members != null && members.members.length > 1 ? (
                 <MonthSplit members={members} viewerId={viewerId} />

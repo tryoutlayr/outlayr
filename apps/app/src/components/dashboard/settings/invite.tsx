@@ -90,15 +90,13 @@ function CopyRow({ label, mono }: { label: ReactNode; mono: string }) {
         }
     };
     return (
-        <Row label={label}>
-            <span className="flex min-w-0 items-center gap-2 max-sm:w-full">
-                <span className="text-app-ink text-app-label font-app-mono min-w-0 flex-1 truncate select-all">
-                    {mono}
-                </span>
-                <Button className="shrink-0" onClick={write} size="sm" variant="ghost">
-                    {copy.copy}
-                </Button>
-            </span>
+        <Row
+            hint={<span className="text-app-ink text-app-label font-app-mono break-all select-all">{mono}</span>}
+            label={label}
+        >
+            <Button className="shrink-0" onClick={write} size="sm" variant="outline">
+                {copy.copy}
+            </Button>
         </Row>
     );
 }
@@ -206,7 +204,7 @@ function EnterCode() {
     };
     return (
         <SettingsCard title={copy.enter}>
-            <form className="flex items-start gap-2 p-4" id={formId} onSubmit={submit}>
+            <form className="flex flex-wrap items-start gap-2 py-1" id={formId} onSubmit={submit}>
                 <div className="min-w-0 flex-1">
                     <TextField
                         autoCapitalize="characters"
@@ -299,14 +297,18 @@ function FriendsCard({
                             </Button>
                         }
                         body={paid ? copy.emptyBodyPaid : copy.emptyBody({ days: REFERRAL_DAYS_TO_EARN })}
-                        columns={[{ bar: "w-32", lead: true }, { bar: "w-40" }, { align: "end", bar: "w-16" }]}
+                        columns={[
+                            { bar: "w-12 sm:w-32", lead: true },
+                            { bar: "w-14 sm:w-40" },
+                            { align: "end", bar: "w-16", className: "max-sm:hidden" },
+                        ]}
                         head={[copy.name, copy.progress, ""]}
                         kind="list"
                         title={copy.emptyTitle}
                     />
                 </Skeleton>
             ) : (
-                <Table aria-label={copy.friends.value} data-rows-enter framed maxHeight="none">
+                <Table aria-label={copy.friends.value} data-rows-enter maxHeight="none">
                     <Table.Header className="in-data-[sticky]:bg-card">
                         <Table.Row>
                             <Table.Head>{copy.name}</Table.Head>
@@ -326,7 +328,7 @@ function FriendsCard({
                                     <Table.Cell>
                                         <span className="flex items-center gap-2.5 font-medium">
                                             <Avatar name={name} size="xs" />
-                                            <span className="max-w-30 truncate">{name}</span>
+                                            <span className="min-w-0 wrap-anywhere">{name}</span>
                                         </span>
                                     </Table.Cell>
                                     <Table.Cell className="text-app-muted">
@@ -506,7 +508,7 @@ export function Invite() {
                     />
                 ) : null}
                 <Skeleton loading={loading}>
-                    <div className="rounded-app-2xl border-app-rule bg-app-rule [&>*]:bg-app-group grid grid-cols-2 gap-px overflow-hidden border lg:grid-cols-4 [&>*]:p-5">
+                    <div className="rounded-app-xl border-app-rule bg-app-rule [&>*]:bg-app-group grid grid-cols-2 gap-px overflow-hidden border @4xl:grid-cols-4 [&>*]:p-4 sm:[&>*]:p-5">
                         <Stat label={copy.monthsEarned} note={usage.thisYear} value={earned} />
                         <Stat label={copy.lifetime} note={null} value={monthsEarned(friends)} />
                         <Stat

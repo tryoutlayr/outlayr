@@ -53,7 +53,7 @@ export function UsageTable({ endsSoon = false, reason }: { endsSoon?: boolean; r
             footer={<span className="text-app-muted text-app-label">{use.offOnFree}</span>}
             title={endsSoon ? use.onFree : use.title}
         >
-            <Table framed>
+            <Table>
                 <Table.Header>
                     <Table.Row>
                         <Table.Head aria-hidden="true" />

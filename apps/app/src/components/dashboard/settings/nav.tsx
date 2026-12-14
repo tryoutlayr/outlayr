@@ -115,18 +115,18 @@ export function SettingsNav({ list = false }: { list?: boolean }) {
                                     activeProps={{ "data-on": "" }}
                                     className={
                                         list
-                                            ? "border-app-rule text-app-title flex h-12 items-center gap-3 border-b"
-                                            : "group text-app-muted hover:text-app-ink data-on:bg-app-fill data-on:text-app-ink text-app-label rounded-app-md flex h-8.5 items-center gap-2.5 px-2.5 font-medium"
+                                            ? "border-app-rule text-app-title flex min-h-12 items-center gap-3 border-b py-2.5"
+                                            : "group text-app-muted hover:bg-app-hover hover:text-app-ink data-on:bg-app-rail data-on:text-app-ink text-app-label rounded-app-md flex min-h-9 items-center gap-2.5 px-3 py-1.5 font-medium"
                                     }
                                     key={key}
                                     to={to}
                                     viewTransition={viewTransition(list ? "push-left" : "dissolve")}
                                 >
                                     <HugeiconsIcon
-                                        className="text-app-muted group-data-on:text-app-tint size-4 shrink-0"
+                                        className="text-app-muted group-data-on:text-app-tint size-4.5 shrink-0"
                                         icon={Icon}
                                     />
-                                    <span className="min-w-0 flex-1 truncate">{sections[key]}</span>
+                                    <span className="min-w-0 flex-1 wrap-anywhere">{sections[key]}</span>
                                     {valueOf(key)}
                                     {list ? (
                                         <HugeiconsIcon className="text-app-muted size-4.5" icon={ArrowRight01Icon} />

@@ -1,4 +1,3 @@
-import ArrowLeft01Icon from "@hugeicons/core-free-icons/ArrowLeft01Icon";
 import BankIcon from "@hugeicons/core-free-icons/BankIcon";
 import Coins01Icon from "@hugeicons/core-free-icons/Coins01Icon";
 import Infinity01Icon from "@hugeicons/core-free-icons/Infinity01Icon";
@@ -11,26 +10,22 @@ import Wallet01Icon from "@hugeicons/core-free-icons/Wallet01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { api } from "@outlayr/backend/convex/_generated/api";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useLoaderData, useMatch, useSearch } from "@tanstack/react-router";
+import { useLoaderData, useMatch, useSearch } from "@tanstack/react-router";
 import { Badge } from "panelui-web/badge";
 import { Button } from "panelui-web/button";
-import { Frame } from "panelui-web/frame";
 import { useToast } from "panelui-web/toast";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 import { Skeleton } from "skullet/react";
 
 import { BuyPanel } from "@/components/dashboard/paywall/buy-panel";
-import { StatusBars } from "@/components/dashboard/shell/status-bars";
 import { LogoMark } from "@/components/logo-mark";
-import { IconButton } from "@/components/ui/icon-button";
 import { planQuery, useFreePlan } from "@/lib/account-state";
 import { HELD_STATES } from "@/lib/billing";
 import { convexClient } from "@/lib/convex";
 import { useLedgerBooks } from "@/lib/ledger-db";
-import { cn } from "@/lib/utils";
 
-import { SettingsCard } from "./parts";
+import { Row, SectionHead, SettingsCard, Tray } from "./parts";
 import { STORE_URL, Fact, Figure, Footer, isManagedStore, useFormat, usePortal } from "./plan-parts";
 import type { Held } from "./plan-parts";
 import { Term } from "./plan-term";
@@ -73,15 +68,17 @@ function PersonalUsage() {
             title={copy.use.personal}
         >
             {rows.map(({ count, icon, label }) => (
-                <Frame.Row className="text-app-body min-h-app-row gap-3 px-4 py-3" key={label.value}>
-                    <span className="text-app-muted flex shrink-0 items-center">
-                        <HugeiconsIcon icon={icon} size={18} strokeWidth={1.8} />
-                    </span>
-                    <Frame.Content>{label}</Frame.Content>
-                    <Frame.Actions>
-                        <span className="font-mono font-medium tabular-nums">{count}</span>
-                    </Frame.Actions>
-                </Frame.Row>
+                <Row
+                    key={label.value}
+                    label={label}
+                    leading={
+                        <span className="text-app-muted flex shrink-0 items-center">
+                            <HugeiconsIcon icon={icon} size={18} strokeWidth={1.8} />
+                        </span>
+                    }
+                >
+                    <span className="font-mono font-medium tabular-nums">{count}</span>
+                </Row>
             ))}
         </SettingsCard>
     );
@@ -119,9 +116,9 @@ function StoreManaged({ store }: { store: keyof typeof STORE_URL }) {
             }
             title={copy.title}
         >
-            <p className="text-app-muted text-app-label px-5 py-3">{copy.body}</p>
+            <p className="text-app-muted text-app-label py-3">{copy.body}</p>
             {[copy.step1, copy.step2, stores.step3].map((step, index) => (
-                <div className="text-app-label flex items-center gap-3 px-5 py-3" key={step.value}>
+                <div className="text-app-label flex items-center gap-3 py-3" key={step.value}>
                     <span className="bg-app-fill text-app-muted text-app-caption rounded-app-xs flex size-6 shrink-0 items-center justify-center font-mono">
                         {index + 1}
                     </span>
@@ -216,7 +213,7 @@ function BankSyncStore({ store }: { store: keyof typeof STORE_URL }) {
             }
             title={copy.bankSync.title}
         >
-            <p className="text-app-muted text-app-label px-4 py-3">{copy.bankSync.storeSwitch}</p>
+            <p className="text-app-muted text-app-label py-3">{copy.bankSync.storeSwitch}</p>
         </SettingsCard>
     );
 }
@@ -255,7 +252,7 @@ function BankSync({ plan }: { plan: Held }) {
             }
             title={copy.bankSync.title}
         >
-            <div className="flex items-center gap-3 px-4 py-3">
+            <div className="flex items-center gap-3 py-3">
                 <span className="bg-app-fill text-app-muted rounded-app-md flex size-9 shrink-0 items-center justify-center">
                     <HugeiconsIcon icon={BankIcon} size={18} strokeWidth={1.8} />
                 </span>
@@ -345,7 +342,6 @@ export function Plan() {
     const copy = useIntlayer("plan");
     const paywallCopy = useIntlayer("paywall");
     const profiles = useIntlayer("profiles");
-    const { title: settings } = useIntlayer("dashboard-settings");
     const { reason } = useSearch({ from: "/_account/_app/settings/plan" });
     const plan = useQuery({ ...planQuery, refetchOnMount: "always" });
     const free = useFreePlan();
@@ -353,7 +349,6 @@ export function Plan() {
     // A profile's counts are not the person's, so usage only speaks for Personal.
     const personal = (loaded?.profileId ?? null) === null;
     const held = plan.data ?? (plan.isPending ? SAMPLE_PLAN : null);
-    const lifetime = !free && held?.state === "lifetime";
     let usage: ReactNode = null;
     if (personal && held) {
         if (held.state === "ends") {
@@ -369,28 +364,18 @@ export function Plan() {
         status = copy.importOver;
     }
     return (
-        <div className={cn("flex flex-col", lifetime && "mx-auto w-full max-w-145")}>
-            <div className="flex h-16 items-center gap-2 max-lg:h-12">
-                <IconButton
-                    className="text-app-muted -ml-2"
-                    icon={ArrowLeft01Icon}
-                    label={settings.value}
-                    render={<Link to="/settings" />}
-                    size="sm"
-                />
-                <h1 className="text-app-heading font-semibold">{copy.title}</h1>
-            </div>
-            <StatusBars />
+        <Tray>
+            <SectionHead title={copy.title} />
             {free ? (
                 <>
-                    {status ? <p className="text-app-muted text-app-label mb-4">{status}</p> : null}
-                    <div className="grid items-start gap-4 @4xl:grid-cols-[minmax(0,1fr)_360px]">
-                        <div className="flex flex-col gap-4">{personal ? <UsageTable reason={reason} /> : null}</div>
-                        <div className="flex flex-col gap-4">
+                    {status ? <p className="text-app-muted text-app-label">{status}</p> : null}
+                    <div className="grid items-start gap-4.5 @4xl:grid-cols-[minmax(0,1fr)_360px]">
+                        <div className="flex min-w-0 flex-col gap-4.5">
+                            {personal ? <UsageTable reason={reason} /> : null}
+                        </div>
+                        <div className="flex min-w-0 flex-col gap-4.5">
                             <SettingsCard title={paywallCopy.title}>
-                                <div className="px-4 py-4">
-                                    <BuyPanel />
-                                </div>
+                                <BuyPanel />
                             </SettingsCard>
                         </div>
                     </div>
@@ -415,27 +400,23 @@ export function Plan() {
                     {held ? (
                         <Skeleton loading={!plan.data}>
                             {held.state === "lifetime" ? (
-                                <div className="flex flex-col gap-4 pb-8">
+                                <div className="flex flex-col gap-4.5">
                                     <LifetimeBrand store={held.store} />
                                     {usage}
                                     <BankSync plan={held} />
                                     {held.payments.length > 0 ? <Payments plan={held} /> : null}
                                 </div>
                             ) : (
-                                <div className="grid items-start gap-4 @4xl:grid-cols-[minmax(0,1fr)_360px]">
-                                    <div className="flex flex-col gap-4">
-                                        <Term plan={held} />
-                                        {usage}
-                                    </div>
-                                    <div className="flex flex-col gap-4">
-                                        <Aside plan={held} />
-                                    </div>
+                                <div className="flex flex-col gap-4.5">
+                                    <Term plan={held} />
+                                    {usage}
+                                    <Aside plan={held} />
                                 </div>
                             )}
                         </Skeleton>
                     ) : null}
                 </>
             )}
-        </div>
+        </Tray>
     );
 }

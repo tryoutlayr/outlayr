@@ -2,7 +2,7 @@ import { capitalizeCategoryName, detectCategoryCollision } from "@outlayr/money/
 
 import type { LedgerBooks } from "@/lib/ledger-books";
 
-import { liveCategories } from "../../../../lib/category-writes";
+import { deletionOf, liveCategories } from "../../../../lib/category-writes";
 import { foldParts, partsOf, rowsOf, total, UNCATEGORIZED_ID } from "../../../../lib/dashboard-series-ledger";
 import type { Ledger, LedgerRow } from "../../../../lib/dashboard-series-ledger";
 import { periodOf, shiftPeriodKey } from "../../../../lib/dashboard-series-period";
@@ -145,3 +145,39 @@ export function categoryLines(ledger: Ledger, income: boolean, period: Period) {
         ])
     );
 }
+
+/**
+ * What deleting a category would do right now. Entries filed under it block the delete: they would go with it.
+ * `stamp` changes with anything the confirmation describes, so a confirm given before a change never applies.
+ */
+export function categoryDeleteCheck(books: Parameters<typeof deletionOf>[0], id: string) {
+    const deletion = deletionOf(books, id);
+    if (!deletion) {
+        return null;
+    }
+    const { budgets, children, entries, taken, target } = deletion;
+    const linked = entries.length + taken.transactions.length + taken.transfers.length + taken.installmentPlans.length;
+    const parent = target.parentId
+        ? liveCategories(books.categories).find((row) => row.localId === target.parentId)
+        : undefined;
+    const stamp = [
+        target.updatedAt,
+        ...children.map((row) => `c:${row.localId}`).toSorted(),
+        ...budgets.map((row) => `b:${row.localId}`).toSorted(),
+    ].join("|");
+    return {
+        budget: budgets.length > 0,
+        children: children.length,
+        deletion,
+        entries: entries.length,
+        // Transactions filters by top-level category: a subcategory's entries list under its parent, or under
+        // Uncategorized when that parent is gone, as the ledger files them.
+        filterId: parent?.localId ?? (target.parentId ? UNCATEGORIZED_ID : target.localId),
+        linked,
+        parent: parent ?? null,
+        stamp,
+        target,
+    };
+}
+
+export type CategoryDeleteCheck = NonNullable<ReturnType<typeof categoryDeleteCheck>>;

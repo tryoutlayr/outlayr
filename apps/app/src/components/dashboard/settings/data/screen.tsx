@@ -1,6 +1,7 @@
 import AlertCircleIcon from "@hugeicons/core-free-icons/AlertCircleIcon";
 import Download04Icon from "@hugeicons/core-free-icons/Download04Icon";
 import FolderOpenIcon from "@hugeicons/core-free-icons/FolderOpenIcon";
+import Undo02Icon from "@hugeicons/core-free-icons/Undo02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { isoDay, wallNoon } from "@outlayr/money/ledger-zone";
 import { transactionsToCsv } from "@outlayr/money/transaction-csv";
@@ -223,7 +224,7 @@ function ExportTab() {
                         label={copy.archive}
                     />
                 ) : (
-                    <div className="px-4 py-3">
+                    <div className="py-1">
                         <DateRangeField
                             max={ceiling}
                             min={earliest}
@@ -336,7 +337,7 @@ function RestoreTab({ onExport }: { onExport: () => void }) {
     ] as const;
     const restoreFooter = badName ? (
         <div className="flex w-full flex-wrap items-center justify-between gap-2">
-            <span className="dash-figure text-muted-foreground text-app-label truncate">{badName}</span>
+            <span className="dash-figure text-muted-foreground text-app-label break-all">{badName}</span>
             <Button onClick={() => input.current?.click()} size="sm" variant="outline">
                 {copy.another}
             </Button>
@@ -349,7 +350,7 @@ function RestoreTab({ onExport }: { onExport: () => void }) {
         <>
             <Tray>
                 <SettingsCard footer={restoreFooter} title={copy.title}>
-                    <p className="text-muted-foreground text-app-label px-4 py-3">{copy.intro}</p>
+                    <p className="text-muted-foreground text-app-label py-2">{copy.intro}</p>
                     {chooser}
                     {badName ? (
                         <Row
@@ -367,7 +368,7 @@ function RestoreTab({ onExport }: { onExport: () => void }) {
                             hint={
                                 <>
                                     <span className="flex items-baseline justify-between gap-2">
-                                        <span className="min-w-0 truncate font-mono">{picked?.name}</span>
+                                        <span className="min-w-0 font-mono break-all">{picked?.name}</span>
                                         <span className="dash-figure">
                                             {progress.done} / {progress.total}
                                         </span>
@@ -399,7 +400,7 @@ function RestoreTab({ onExport }: { onExport: () => void }) {
                     {badName || picked || restoring ? null : (
                         // PanelUI has no file drop target.
                         <div
-                            className="border-border rounded-app-lg m-4 flex flex-col items-center gap-1 border border-dashed px-4 py-8 text-center"
+                            className="border-border rounded-app-lg mt-1 flex flex-col items-center gap-1 border border-dashed px-4 py-8 text-center"
                             onDragOver={(event) => event.preventDefault()}
                             onDrop={onDrop}
                         >
@@ -533,15 +534,17 @@ function DeletedTab() {
                     />
                 ) : (
                     <Skeleton loading={loading}>
-                        <Table aria-label={copy.title.value} framed maxHeight="none">
+                        <Table aria-label={copy.title.value} maxHeight="none">
                             <Table.Header className="in-data-[sticky]:bg-card">
                                 <Table.Row>
                                     <Table.Head>{copy.merchant}</Table.Head>
-                                    <Table.Head className={WIDE}>{copy.category}</Table.Head>
+                                    <Table.Head className="@max-4xl:hidden">{copy.category}</Table.Head>
                                     <Table.Head className={WIDE}>{copy.account}</Table.Head>
                                     <Table.Head className={WIDE}>{copy.date}</Table.Head>
                                     <Table.Head className={WIDE}>{copy.deletedOn}</Table.Head>
-                                    <Table.Head align="end">{copy.amount}</Table.Head>
+                                    <Table.Head align="end" className="max-sm:hidden">
+                                        {copy.amount}
+                                    </Table.Head>
                                     <Table.Head />
                                 </Table.Row>
                             </Table.Header>
@@ -553,23 +556,32 @@ function DeletedTab() {
                                         Number(row.fields.amount),
                                         String(row.fields.currency ?? ledger.currency)
                                     );
+                                    const signed = (
+                                        <span className={row.fields.income ? "text-app-income" : "text-app-spend"}>
+                                            {row.fields.income ? amount : `-${amount}`}
+                                        </span>
+                                    );
                                     return (
                                         <Table.Row key={row.localId}>
-                                            <Table.Cell className={`${CELL} max-w-56 font-medium`}>
+                                            <Table.Cell className="max-w-56 min-w-32 py-2 font-medium">
                                                 <span className="flex min-w-0 items-center gap-2.5">
                                                     <MerchantTile name={note} />
-                                                    <span className="truncate">{note}</span>
+                                                    <span className="min-w-0 wrap-anywhere">
+                                                        {note}
+                                                        <span className="text-app-caption text-app-muted block font-normal @4xl:hidden">
+                                                            {category}
+                                                        </span>
+                                                        <span className="dash-figure block whitespace-nowrap sm:hidden">
+                                                            {signed}
+                                                        </span>
+                                                    </span>
                                                 </span>
                                             </Table.Cell>
-                                            <Table.Cell className={`${CELL} ${WIDE} text-muted-foreground`}>
-                                                {category ? (
-                                                    <Badge dot variant="outline">
-                                                        {category}
-                                                    </Badge>
-                                                ) : null}
+                                            <Table.Cell className="text-app-muted max-w-44 min-w-28 wrap-anywhere @max-4xl:hidden">
+                                                {category}
                                             </Table.Cell>
                                             <Table.Cell
-                                                className={`${CELL} ${WIDE} text-muted-foreground max-w-44 truncate`}
+                                                className={`${WIDE} text-app-muted max-w-44 min-w-28 wrap-anywhere`}
                                             >
                                                 {ledger.accounts.get(String(row.fields.accountId))?.name}
                                             </Table.Cell>
@@ -586,20 +598,28 @@ function DeletedTab() {
                                                     isoDay(row.deletedAt ?? 0, ledger.offsetAt(row.deletedAt ?? 0))
                                                 )}
                                             </Table.Cell>
-                                            <Table.Cell align="end" className={`${CELL} dash-figure font-medium`}>
-                                                <span className="text-app-body">
-                                                    {row.fields.income ? amount : `-${amount}`}
-                                                </span>
+                                            <Table.Cell
+                                                align="end"
+                                                className={`${CELL} dash-figure font-medium max-sm:hidden`}
+                                            >
+                                                {signed}
                                             </Table.Cell>
                                             <Table.Cell align="end" className={CELL}>
                                                 {loading ? null : (
                                                     <Button
                                                         aria-label={`${copy.restore.value} ${note}`}
+                                                        className="@max-4xl:w-9 @max-4xl:px-0"
                                                         onClick={() => restore(row.localId)}
                                                         size="sm"
+                                                        title={copy.restore.value}
                                                         variant="outline"
                                                     >
-                                                        {copy.restore}
+                                                        <HugeiconsIcon
+                                                            className="@4xl:hidden"
+                                                            icon={Undo02Icon}
+                                                            size={16}
+                                                        />
+                                                        <span className="@max-4xl:sr-only">{copy.restore}</span>
                                                     </Button>
                                                 )}
                                             </Table.Cell>
