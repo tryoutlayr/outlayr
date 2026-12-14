@@ -126,8 +126,10 @@ describe("planOfProduct", () => {
         const sales = [
             [`${APP}.pro.v2.annual.trial3d`, "pro"],
             [`${APP}.pro.v2.annual.trial7d`, "pro"],
+            [`${APP}.pro.v2.annual.trial14d`, "pro"],
             [`${APP}.pro.annual.trial3d`, "pro_banking"],
             [`${APP}.pro.annual.trial7d`, "pro_banking"],
+            [`${APP}.pro.annual.trial14d`, "pro_banking"],
         ] as const;
         for (const [productId, tier] of sales) {
             expect(planOfProduct(productId)).toStrictEqual({ period: "annual", tier });

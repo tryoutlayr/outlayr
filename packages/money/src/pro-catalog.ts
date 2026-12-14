@@ -64,8 +64,10 @@ export const OFFERS = {
 const TRIAL_STORE_PRODUCTS = {
     [`${APP}.pro.annual.trial3d`]: "pro_banking_annual",
     [`${APP}.pro.annual.trial7d`]: "pro_banking_annual",
+    [`${APP}.pro.annual.trial14d`]: "pro_banking_annual",
     [`${APP}.pro.v2.annual.trial3d`]: "pro_annual",
     [`${APP}.pro.v2.annual.trial7d`]: "pro_annual",
+    [`${APP}.pro.v2.annual.trial14d`]: "pro_annual",
 } as const satisfies Record<string, OfferId>;
 
 export const SOLD_STORE_PRODUCTS: readonly string[] = [
