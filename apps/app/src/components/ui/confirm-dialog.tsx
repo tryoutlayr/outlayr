@@ -2,6 +2,8 @@ import { AlertDialog } from "panelui-web/alert-dialog";
 import type { AlertDialogTone } from "panelui-web/alert-dialog";
 import type { ReactNode } from "react";
 
+import { AlertDialogContent } from "./alert-dialog-content";
+
 interface ConfirmDialogProps {
     action: ReactNode;
     actionClassName?: string;
@@ -31,7 +33,7 @@ export function ConfirmDialog({
 }: ConfirmDialogProps) {
     return (
         <AlertDialog onOpenChange={onOpenChange} open={open}>
-            <AlertDialog.Content className="app-shell ph-no-capture" tone={tone}>
+            <AlertDialogContent tone={tone}>
                 <AlertDialog.Title className={titleClassName}>{title}</AlertDialog.Title>
                 <AlertDialog.Description className={bodyClassName}>{body}</AlertDialog.Description>
                 <AlertDialog.Footer>
@@ -40,7 +42,7 @@ export function ConfirmDialog({
                         {action}
                     </AlertDialog.Action>
                 </AlertDialog.Footer>
-            </AlertDialog.Content>
+            </AlertDialogContent>
         </AlertDialog>
     );
 }

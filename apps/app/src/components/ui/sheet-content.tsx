@@ -5,6 +5,8 @@ import { useIntlayer } from "react-intlayer";
 import { useWide } from "@/components/dashboard/insights/use-wide";
 import { cn } from "@/lib/utils";
 
+import "./close-press";
+
 type ContentProps = ComponentProps<typeof Sheet.Content>;
 
 /** Where focus goes once the sheet is gone, read by the popup when it unmounts. */

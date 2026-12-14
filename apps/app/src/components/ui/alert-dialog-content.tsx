@@ -3,6 +3,8 @@ import type { ComponentProps } from "react";
 
 import { cn } from "@/lib/utils";
 
+import "./close-press";
+
 type ContentProps = ComponentProps<typeof AlertDialog.Content>;
 
 /** Where focus goes once the alert is gone, read by the popup when it unmounts. */
