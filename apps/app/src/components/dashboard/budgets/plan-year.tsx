@@ -13,7 +13,7 @@ import { useBox } from "@outlayr/shared/use-box";
 import { Link, useSearch } from "@tanstack/react-router";
 import { Button } from "panelui-web/button";
 import { Frame } from "panelui-web/frame";
-import { useState, useId, useRef, useSyncExternalStore } from "react";
+import { useState, useId, useRef } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
@@ -27,6 +27,7 @@ import { PageBar } from "@/components/dashboard/shell/page-bar";
 import { periodKindOf } from "@/lib/dashboard-series-period";
 import { viewTransition } from "@/lib/motion";
 import { cn } from "@/lib/utils";
+import { useViewport } from "@/lib/viewport";
 
 import { BudgetFlowsProvider } from "./budget-flows";
 import { useBudgetFlows } from "./flow-context";
@@ -48,7 +49,6 @@ const BALANCE_BOTTOM = 26;
 const LAYOUT: HeatLayout = { first: 208, minWidth: 1120, trailing: [108] };
 /** Under `sm` the label column gives its width back to the months rather than crowd them off. */
 const NARROW_FIRST = 132;
-const NARROW = "(width < 40rem)";
 
 const PINNED = "bg-card sticky left-0 z-10";
 const HEAD = "text-muted-foreground text-app-micro h-10 px-2 font-medium";
@@ -61,16 +61,8 @@ const DASH = "-";
 /** A tint alone is not a status cue, so an over-plan cell also carries a spend-toned underline. */
 const OVER_CUE = "inset 0 -2px 0 var(--color-app-spend)";
 
-function subscribeNarrow(onChange: () => void) {
-    const query = window.matchMedia(NARROW);
-    query.addEventListener("change", onChange);
-    return () => query.removeEventListener("change", onChange);
-}
-
-const narrowNow = () => window.matchMedia(NARROW).matches;
-
 function useNarrowLabels() {
-    return useSyncExternalStore(subscribeNarrow, narrowNow, () => false);
+    return useViewport({ below: 40 });
 }
 
 /** The year the plan reads: from `period` when it names one, the running year otherwise. */

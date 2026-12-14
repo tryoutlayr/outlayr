@@ -31,17 +31,18 @@ export function BudgetFlowsProvider({ children }: { children: ReactNode }) {
     return (
         <BudgetFlowsContext value={value}>
             {children}
-            <Dialog onOpenChange={(next) => next || setFlow(null)} open={open}>
-                <DialogContent
-                    className="[&_[data-slot=dialog-title]]:[overflow-wrap:anywhere] [&_[data-slot=dialog-title]]:whitespace-normal"
-                    size="md"
-                    variant="plain"
-                >
-                    <Suspense fallback={null}>
+            {/* Around the dialog, not inside: a first open waits for the form's chunk, never an empty frame. */}
+            <Suspense fallback={null}>
+                <Dialog onOpenChange={(next) => next || setFlow(null)} open={open}>
+                    <DialogContent
+                        className="[&_[data-slot=dialog-title]]:[overflow-wrap:anywhere] [&_[data-slot=dialog-title]]:whitespace-normal"
+                        size="md"
+                        variant="plain"
+                    >
                         {flow ? <BudgetDialogs flow={flow} onClose={() => setFlow(null)} onSwitch={setFlow} /> : null}
-                    </Suspense>
-                </DialogContent>
-            </Dialog>
+                    </DialogContent>
+                </Dialog>
+            </Suspense>
         </BudgetFlowsContext>
     );
 }

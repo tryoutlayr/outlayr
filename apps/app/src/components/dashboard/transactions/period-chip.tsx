@@ -3,12 +3,12 @@ import ArrowLeft01Icon from "@hugeicons/core-free-icons/ArrowLeft01Icon";
 import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
 import Calendar03Icon from "@hugeicons/core-free-icons/Calendar03Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { useWhen } from "@outlayr/shared/lifecycle";
+import { useOnMount } from "@outlayr/shared/lifecycle";
 import { Button } from "panelui-web/button";
 import { Chip } from "panelui-web/chip";
 import { Menu } from "panelui-web/menu";
 import { Sheet } from "panelui-web/sheet";
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { useWide } from "@/components/dashboard/insights/use-wide";
@@ -105,8 +105,8 @@ export function PeriodChip({ search, setSearch }: PeriodChipProps) {
     const { filters: copy } = useIntlayer("dashboard");
     const wide = useWide();
     const [open, setOpen] = useState(false);
-    // A tap has no hover to warm the chunk on, and the sheet would open empty while it downloads.
-    useWhen(!wide, () => {
+    // Menus open instantly, and a tap has no hover to warm the chunk on, so it starts once the chip shows.
+    useOnMount(() => {
         warmPeriodPicker();
     });
     const days = range ?? { from: ledger.today, to: ledger.today };
@@ -134,13 +134,15 @@ export function PeriodChip({ search, setSearch }: PeriodChipProps) {
                 <Sheet.Trigger onFocus={warmPeriodPicker} onPointerEnter={warmPeriodPicker} render={trigger}>
                     {face}
                 </Sheet.Trigger>
-                <SheetContent bar={{ title: copy.period }}>
-                    <Sheet.Body className="px-2 pb-2">
-                        <DashboardContext value={scoped}>
-                            <LazyPeriodPicker onDone={() => setOpen(false)} variant="sheet" />
-                        </DashboardContext>
-                    </Sheet.Body>
-                </SheetContent>
+                <Suspense fallback={null}>
+                    <SheetContent bar={{ title: copy.period }}>
+                        <Sheet.Body className="px-2 pb-2">
+                            <DashboardContext value={scoped}>
+                                <LazyPeriodPicker onDone={() => setOpen(false)} variant="sheet" />
+                            </DashboardContext>
+                        </Sheet.Body>
+                    </SheetContent>
+                </Suspense>
             </Sheet>
         );
     }
@@ -149,11 +151,13 @@ export function PeriodChip({ search, setSearch }: PeriodChipProps) {
             <Menu.Trigger onFocus={warmPeriodPicker} onPointerEnter={warmPeriodPicker} render={trigger}>
                 {face}
             </Menu.Trigger>
-            <MenuContent align="start" sideOffset={8}>
-                <DashboardContext value={scoped}>
-                    <LazyPeriodPicker onDone={() => setOpen(false)} />
-                </DashboardContext>
-            </MenuContent>
+            <Suspense fallback={null}>
+                <MenuContent align="start" sideOffset={8}>
+                    <DashboardContext value={scoped}>
+                        <LazyPeriodPicker onDone={() => setOpen(false)} />
+                    </DashboardContext>
+                </MenuContent>
+            </Suspense>
         </Menu>
     );
     if (!range || (choice !== null && choice !== "quarter" && choice !== "year")) {

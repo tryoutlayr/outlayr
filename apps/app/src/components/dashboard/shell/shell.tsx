@@ -117,7 +117,7 @@ export function DashboardShell({ bare = false, children }: { bare?: boolean; chi
                     collapsed={roomy ? undefined : !unfolded}
                     data-static-charts={staticCharts}
                     defaultCollapsed={savedCollapsed ?? false}
-                    mobileBreakpoint="64rem"
+                    mobileBreakpoint={64}
                     onCollapsedChange={(collapsed) => {
                         if (roomy) {
                             rememberSidebarCollapsed(collapsed);

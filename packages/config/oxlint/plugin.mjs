@@ -205,6 +205,41 @@ const noSheetRepaint = {
     },
 };
 
+// Matches the popup layer of an overlay: `DialogContent`, `Sheet.Content`, `MenuContent`, `Popover.Popup`.
+const OVERLAY_POPUP = /^(?:(?:AlertDialog|Dialog|Drawer|Menu|MenuSub|Popover|Select|Sheet)\.?Content|(?:\w+\.)?Popup)$/;
+const jsxName = (name) =>
+    name.type === "JSXMemberExpression" ? `${jsxName(name.object)}.${name.property.name}` : (name.name ?? "");
+
+// A boundary inside the popup reveals the open frame with nothing in it, then grows when the chunk lands.
+const noSuspenseInPopup = {
+    create(context) {
+        return {
+            JSXOpeningElement(node) {
+                if (jsxName(node.name) !== "Suspense") {
+                    return;
+                }
+                for (let parent = node.parent?.parent; parent; { parent } = parent) {
+                    if (parent.type === "JSXElement" && OVERLAY_POPUP.test(jsxName(parent.openingElement.name))) {
+                        context.report({
+                            data: { popup: jsxName(parent.openingElement.name) },
+                            messageId: "inside",
+                            node,
+                        });
+                        return;
+                    }
+                }
+            },
+        };
+    },
+    meta: {
+        docs: { description: "A Suspense boundary wraps an overlay's popup, never sits inside it." },
+        messages: {
+            inside: "This <Suspense> sits inside <{{popup}}>, so the popup opens empty and grows when its content loads. Move the boundary outside the popup.",
+        },
+        type: "problem",
+    },
+};
+
 const hasWidgetDirective = (fn) =>
     fn?.body?.type === "BlockStatement" && fn.body.body.some((statement) => statement.directive === "widget");
 
@@ -724,6 +759,7 @@ export default {
         "no-react-effects": noReactEffects,
         "no-sheet-repaint": noSheetRepaint,
         "no-slop-comments": noSlopComments,
+        "no-suspense-in-popup": noSuspenseInPopup,
         "no-test-in-loop": noTestInLoop,
         "no-test-timeout-or-retry": noTestTimeoutOrRetry,
         "prefer-catch-tags": preferCatchTags,

@@ -14,7 +14,6 @@ import { Kpi } from "panelui-web/kpi";
 import type { KpiColor } from "panelui-web/kpi";
 import { Menu } from "panelui-web/menu";
 import { Tabs } from "panelui-web/tabs";
-import { useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
@@ -23,6 +22,7 @@ import { MenuContent } from "@/components/ui/menu-content";
 import { viewTransition } from "@/lib/motion";
 import { stretch } from "@/lib/svg-stretch";
 import { cn } from "@/lib/utils";
+import { useViewport } from "@/lib/viewport";
 
 import { useAccountFlows } from "./flows";
 import { Glyph } from "./glyph";
@@ -338,22 +338,9 @@ export function Segments<Value extends string>({
     );
 }
 
-const PHONE = "(max-width: 639px)";
-
-function onPhoneChange(onChange: () => void) {
-    const query = window.matchMedia(PHONE);
-    query.addEventListener("change", onChange);
-    return () => query.removeEventListener("change", onChange);
-}
-
 const PHONE_CHART = 1.6;
 
 /** Wide charts flatten to a sliver on a phone, so they take a taller ratio there. */
 export function useChartRatio(wide: number) {
-    const phone = useSyncExternalStore(
-        onPhoneChange,
-        () => window.matchMedia(PHONE).matches,
-        () => false
-    );
-    return phone ? PHONE_CHART : wide;
+    return useViewport({ below: 40 }) ? PHONE_CHART : wide;
 }

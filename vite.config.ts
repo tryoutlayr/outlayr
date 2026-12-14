@@ -278,6 +278,7 @@ export default defineConfig({
                 files: ["apps/app/src/**"],
                 rules: {
                     "outlayr/app-text-scale": "error",
+                    "outlayr/no-suspense-in-popup": "error",
                 },
             },
             {

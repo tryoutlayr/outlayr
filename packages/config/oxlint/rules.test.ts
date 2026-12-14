@@ -145,3 +145,30 @@ describe("no-polling-loop-in-tests", () => {
         expect(polling(`export async function wait() {\n${body}}\n`)).toHaveLength(1);
     });
 });
+
+describe("no-suspense-in-popup", () => {
+    const popup = (source: string) => messages(lint("no-suspense-in-popup", "apps/app/src/flows.tsx", source));
+
+    it("reports a boundary nested in a popup and passes one wrapped around it", () => {
+        const inside = `export const Flows = () => (
+    <Dialog open>
+        <DialogContent>
+            <div>
+                <Suspense fallback={null}><Form /></Suspense>
+            </div>
+        </DialogContent>
+    </Dialog>
+);
+`;
+        const around = `export const Flows = () => (
+    <Suspense fallback={null}>
+        <Menu.Content><Picker /></Menu.Content>
+    </Suspense>
+);
+`;
+        expect(popup(inside)).toStrictEqual([
+            "This <Suspense> sits inside <DialogContent>, so the popup opens empty and grows when its content loads. Move the boundary outside the popup.",
+        ]);
+        expect(popup(around)).toStrictEqual([]);
+    });
+});

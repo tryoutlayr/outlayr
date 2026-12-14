@@ -5,11 +5,12 @@ import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
 import Calendar03Icon from "@hugeicons/core-free-icons/Calendar03Icon";
 import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
+import { useOnMount } from "@outlayr/shared/lifecycle";
 import { Button } from "panelui-web/button";
 import { Menu } from "panelui-web/menu";
 import { Sheet } from "panelui-web/sheet";
 import { Tabs } from "panelui-web/tabs";
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
@@ -51,6 +52,10 @@ function PeriodMenu({ children }: { children: ReactNode }) {
     const { filters: copy } = useIntlayer("dashboard");
     const { pick, tab } = useRangeTab();
     const [open, setOpen] = useState(false);
+    // Menus open instantly: the picker's chunk starts with the bar, not on the first click.
+    useOnMount(() => {
+        warmPeriodPicker();
+    });
     return (
         <Menu onOpenChange={setOpen} open={open}>
             <Menu.Trigger
@@ -60,24 +65,26 @@ function PeriodMenu({ children }: { children: ReactNode }) {
             >
                 {children}
             </Menu.Trigger>
-            <MenuContent align="start" className="w-fit" sideOffset={8}>
-                <Menu.RadioGroup
-                    className="mb-1 flex flex-row gap-1 border-b pb-1"
-                    onValueChange={(value) => isRangeTab(value) && pick(value)}
-                    value={tab}
-                >
-                    <Menu.RadioItem closeOnClick value="month">
-                        {copy.month}
-                    </Menu.RadioItem>
-                    <Menu.RadioItem closeOnClick value="quarter">
-                        {copy.quarter}
-                    </Menu.RadioItem>
-                    <Menu.RadioItem closeOnClick value="year">
-                        {copy.year}
-                    </Menu.RadioItem>
-                </Menu.RadioGroup>
-                <LazyPeriodPicker onDone={() => setOpen(false)} />
-            </MenuContent>
+            <Suspense fallback={null}>
+                <MenuContent align="start" className="w-fit" sideOffset={8}>
+                    <Menu.RadioGroup
+                        className="mb-1 flex flex-row gap-1 border-b pb-1"
+                        onValueChange={(value) => isRangeTab(value) && pick(value)}
+                        value={tab}
+                    >
+                        <Menu.RadioItem closeOnClick value="month">
+                            {copy.month}
+                        </Menu.RadioItem>
+                        <Menu.RadioItem closeOnClick value="quarter">
+                            {copy.quarter}
+                        </Menu.RadioItem>
+                        <Menu.RadioItem closeOnClick value="year">
+                            {copy.year}
+                        </Menu.RadioItem>
+                    </Menu.RadioGroup>
+                    <LazyPeriodPicker onDone={() => setOpen(false)} />
+                </MenuContent>
+            </Suspense>
         </Menu>
     );
 }

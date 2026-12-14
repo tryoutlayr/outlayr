@@ -3,7 +3,7 @@ import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 import { useEventListener, useLatest, useWhen } from "@outlayr/shared/lifecycle";
 import { Sheet } from "panelui-web/sheet";
-import { createContext, isValidElement, useContext, useId, useState, useSyncExternalStore } from "react";
+import { createContext, isValidElement, useContext, useId, useState } from "react";
 import type {
     ComponentProps,
     CSSProperties,
@@ -18,6 +18,7 @@ import type {
 
 import { SheetContent } from "@/components/ui/sheet-content";
 import { cn } from "@/lib/utils";
+import { useViewport } from "@/lib/viewport";
 
 import { isRovingKey, railWidth, rovingIndex } from "./sidebar-geometry";
 
@@ -111,23 +112,6 @@ export function useSidebar(): SidebarState {
     return context;
 }
 
-/**
- * Whether the viewport is below a breakpoint, read in a way that is safe for a server render: the server
- * draws the wide layout, and the first client frame corrects it without a hydration mismatch.
- */
-function useIsBelow(breakpoint: string): boolean {
-    const subscribe = (onChange: () => void) => {
-        if (typeof window === "undefined") {
-            return () => undefined;
-        }
-        const query = window.matchMedia(`(width < ${breakpoint})`);
-        query.addEventListener("change", onChange);
-        return () => query.removeEventListener("change", onChange);
-    };
-    const read = () => typeof window !== "undefined" && window.matchMedia(`(width < ${breakpoint})`).matches;
-    return useSyncExternalStore(subscribe, read, () => false);
-}
-
 export interface SidebarProviderProps extends Omit<ComponentProps<"div">, "className"> {
     /** Whether the rail is folded. Pass it with `onCollapsedChange` to hold the state yourself. */
     collapsed?: boolean;
@@ -137,8 +121,8 @@ export interface SidebarProviderProps extends Omit<ComponentProps<"div">, "class
     defaultCollapsed?: boolean;
     /** The key that folds the rail from anywhere on the page. `false` turns it off. Default `'b'`. */
     shortcutKey?: string | false;
-    /** The viewport width below which the rail is a drawer. Default `'48rem'`. */
-    mobileBreakpoint?: string;
+    /** The viewport width in rem below which the rail is a drawer. Default `48`. */
+    mobileBreakpoint?: number;
     className?: string;
 }
 
@@ -151,14 +135,14 @@ function SidebarProvider({
     onCollapsedChange,
     defaultCollapsed = false,
     shortcutKey = "b",
-    mobileBreakpoint = "48rem",
+    mobileBreakpoint = 48,
     className,
     children,
     ...props
 }: SidebarProviderProps) {
     const [inner, setInner] = useState(defaultCollapsed);
     const [mobileOpen, setMobileOpen] = useState(false);
-    const mobile = useIsBelow(mobileBreakpoint);
+    const mobile = useViewport({ below: mobileBreakpoint });
     const collapsed = collapsedProp ?? inner;
     // The Ref suffix tells the compiler this is a ref, so `.current` stays out of the callbacks' cache keys.
     const latestRef = useLatest({ collapsed, controlled: collapsedProp !== undefined, onCollapsedChange });

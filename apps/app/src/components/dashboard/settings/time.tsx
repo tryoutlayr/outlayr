@@ -26,10 +26,13 @@ function useRange(type: number) {
     const { date } = LANGUAGES[locale];
     const start = startOfPeriod(new Date(`${today}T12:00:00`), type, { firstDayOfMonth, firstWeekday });
     const last = addDays(periodEnd(start, type), -1);
+    // Node's ICU pads the dash with thin spaces where Chrome's uses plain ones, which fails hydration.
     return new Intl.DateTimeFormat(date === "en-GB" ? "en-US" : date, {
         day: "numeric",
         month: "short",
-    }).formatRange(start, last);
+    })
+        .formatRange(start, last)
+        .replaceAll("\u2009", " ");
 }
 
 export function Time() {

@@ -129,7 +129,7 @@ function Row({ columns, format, row, strong, tint }: RowProps) {
                 );
             })}
             {row.trailing?.map((cell, index) => (
-                <td className={cn(CELL, "text-right")} key={`trailing-${index}`}>
+                <td className={cn(CELL, NUM)} key={`trailing-${index}`}>
                     {cell}
                 </td>
             ))}

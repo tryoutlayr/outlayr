@@ -6,7 +6,7 @@ import { wallNoon } from "@outlayr/money/ledger-zone";
 import { LANGUAGES } from "@outlayr/shared/i18n";
 import { useLayoutMirror } from "@outlayr/shared/lifecycle";
 import { Button } from "panelui-web/button";
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useRef, useState } from "react";
 import type { FocusEvent, KeyboardEvent, ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
@@ -15,23 +15,14 @@ import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { shiftPeriodKey } from "@/lib/dashboard-series-period";
 import { addDays } from "@/lib/ledger";
 import { addMonthsClamped } from "@/lib/typed-day";
+import { useViewport } from "@/lib/viewport";
 
 const WEEK = 7;
 const MONTHS = 12;
 
 // The range popup shows one month under `sm`, two beside it above.
-const NARROW = "(max-width: 639px)";
-
-function subscribeNarrow(onChange: () => void) {
-    const query = window.matchMedia(NARROW);
-    query.addEventListener("change", onChange);
-    return () => query.removeEventListener("change", onChange);
-}
-
-const narrowNow = () => window.matchMedia(NARROW).matches;
-
 function useNarrow() {
-    return useSyncExternalStore(subscribeNarrow, narrowNow, () => false);
+    return useViewport({ below: 40 });
 }
 
 const daysInMonthKey = (month: string) => {

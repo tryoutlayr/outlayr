@@ -1,4 +1,5 @@
 import type { ConvexQueryClient } from "@convex-dev/react-query";
+import geistMono from "@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2?url";
 import geist from "@fontsource-variable/geist/files/geist-latin-wght-normal.woff2?url";
 import { startAffiliateTag } from "@outlayr/shared/affiliate";
 import { startAnalytics } from "@outlayr/shared/analytics";
@@ -55,6 +56,7 @@ export const Route = createRootRouteWithContext<{
         links: [
             { href: appCss, rel: "stylesheet" },
             { as: "font", crossOrigin: "anonymous", href: geist, rel: "preload", type: "font/woff2" },
+            { as: "font", crossOrigin: "anonymous", href: geistMono, rel: "preload", type: "font/woff2" },
             { href: "/manifest.webmanifest", rel: "manifest" },
             { href: "/favicon.svg", rel: "icon", type: "image/svg+xml" },
             {

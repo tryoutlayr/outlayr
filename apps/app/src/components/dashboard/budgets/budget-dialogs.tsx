@@ -532,7 +532,7 @@ function LimitFooter({
                 </Button>
             ) : (
                 <Button
-                    className={`${ready ? "" : "opacity-50"} ${FOOTER_PILL}`}
+                    className={`${ready ? "" : "opacity-50"} ${FOOTER_PILL} tabular-nums`}
                     disabled={onDelete !== null && !dirty}
                     form={formId}
                     type="submit"

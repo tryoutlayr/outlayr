@@ -73,6 +73,7 @@ import { currentToken, onSessionChange, userOf } from "@/lib/session";
 import { currentSidebarCollapsed } from "@/lib/sidebar-state";
 import { watchSync } from "@/lib/sync-status";
 import { forgetProfileUnsent, dropOldCopy, forgetLedger } from "@/lib/unsent";
+import { currentViewportWidth } from "@/lib/viewport";
 
 const Paywall = lazy(async () => {
     const { Paywall: page } = await import("@/components/dashboard/paywall/paywall");
@@ -105,6 +106,7 @@ export const Route = createFileRoute("/_account/_app")({
         context.session.token = token;
         const userId = userOf(token);
         const sidebarCollapsed = currentSidebarCollapsed();
+        const viewportWidth = currentViewportWidth();
         const requestedProfileId = currentProfileId();
         let activeProfileId = requestedProfileId;
         let lostProfileId: string | null = null;
@@ -131,6 +133,7 @@ export const Route = createFileRoute("/_account/_app")({
                         sidebarCollapsed,
                         synced: false,
                         userId,
+                        viewportWidth,
                     };
                 }
                 if (seed.accountView) {
@@ -160,6 +163,7 @@ export const Route = createFileRoute("/_account/_app")({
                     sidebarCollapsed,
                     synced: false,
                     userId,
+                    viewportWidth,
                 };
             }
             throw error;
@@ -174,6 +178,7 @@ export const Route = createFileRoute("/_account/_app")({
             sidebarCollapsed,
             synced: true,
             userId,
+            viewportWidth,
         };
     },
     pendingComponent: Pending,

@@ -25,8 +25,10 @@ import { addDays } from "@/lib/ledger";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { viewTransition } from "@/lib/motion";
 import { wholePercentFormat } from "@/lib/percent-format";
+import { useViewport } from "@/lib/viewport";
 
 import { useDocked } from "../insights/use-wide";
+import { PanelAside } from "../panel-aside";
 import { RollingMoney } from "../transactions/rolling-money";
 import { IME_KEY_CODE } from "../transactions/tag-picker";
 import { AccountDock } from "./account-dock";
@@ -298,6 +300,8 @@ export function AccountsScreen({
     const model = useAccountsModel();
     const { open } = useAccountFlows();
     const docked = useDocked();
+    // Phones stack the chart above the list. The DOM follows, since streamed HTML paints before later blocks arrive.
+    const phone = useViewport({ below: 40 });
     // Tied to the row it moved to, so a Back or tab restore never replays the slide.
     const [step, setStep] = useState<{ dir: "next" | "prev"; id: string } | undefined>(undefined);
     const sort: AccountSort = storedSort(ledger);
@@ -357,7 +361,13 @@ export function AccountsScreen({
     );
 
     return (
-        <main className="flex min-h-dvh min-w-0 items-start gap-4 px-4 pb-6 sm:px-6">
+        // A fixed track (dock 392, less 24 bled into the padding, plus its 8 margin) holds the dock's room while the
+        // streamed HTML paints without it.
+        <main
+            className={`min-h-dvh min-w-0 items-start gap-4 px-4 pb-6 sm:px-6 ${
+                docked && !empty ? "grid grid-cols-[minmax(0,1fr)_376px]" : "flex"
+            }`}
+        >
             <div className="@container flex min-h-dvh min-w-0 flex-1 flex-col gap-4">
                 <PageBar title={list.title}>
                     {empty ? (
@@ -384,7 +394,8 @@ export function AccountsScreen({
                     </div>
                 ) : (
                     <>
-                        <div className="max-sm:order-1">
+                        {phone ? <BalanceHistory /> : null}
+                        <div>
                             <AccountsTable
                                 model={model}
                                 onSelect={select}
@@ -394,8 +405,8 @@ export function AccountsScreen({
                                 onTab={onTab}
                             />
                         </div>
-                        <BalanceHistory />
-                        <div className="empty:hidden max-sm:order-2">
+                        {phone ? null : <BalanceHistory />}
+                        <div className="empty:hidden">
                             <RelatedPanels cards={model.cards} tab={tab} />
                         </div>
                     </>
@@ -411,6 +422,8 @@ export function AccountsScreen({
                     step={step?.id === selected.id ? step.dir : undefined}
                 />
             ) : null}
+            {/* A tab with no rows keeps the dock's width, so the chart and table don't widen under the pointer. */}
+            {docked && !selected && !empty ? <PanelAside animate={false}>{null}</PanelAside> : null}
         </main>
     );
 }

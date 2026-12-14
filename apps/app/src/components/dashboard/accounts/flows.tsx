@@ -175,23 +175,24 @@ export function AccountFlowsProvider({ children }: { children: ReactNode }) {
         // oxlint-disable-next-line react/jsx-no-constructed-context-values -- the compiler caches the object for this provider.
         <FlowsContext value={flows}>
             {children}
-            <Dialog onOpenChange={(next) => next || setFlow(null)} open={open && !targetGone}>
-                <DialogContent
-                    className="min-w-0 transition-none max-sm:max-w-[calc(100dvw-1rem)]! [&_[data-slot=dialog-body]>div>div]:w-full! [&_[data-slot=dialog-body]>div>div]:min-w-0! max-sm:[&_[data-slot=dialog-footer]]:flex-wrap"
-                    size={
-                        flow?.kind === "entry" ||
-                        flow?.kind === "purchase" ||
-                        flow?.kind === "receipt" ||
-                        (flow?.kind === "transfer" && flow.kinds)
-                            ? "lg"
-                            : "md"
-                    }
-                >
-                    <Suspense fallback={null}>
+            {/* Around the dialog, not inside: a first open waits for the form's chunk, never an empty frame. */}
+            <Suspense fallback={null}>
+                <Dialog onOpenChange={(next) => next || setFlow(null)} open={open && !targetGone}>
+                    <DialogContent
+                        className="min-w-0 transition-none max-sm:max-w-[calc(100dvw-1rem)]! [&_[data-slot=dialog-body]>div>div]:w-full! [&_[data-slot=dialog-body]>div>div]:min-w-0! max-sm:[&_[data-slot=dialog-footer]]:flex-wrap"
+                        size={
+                            flow?.kind === "entry" ||
+                            flow?.kind === "purchase" ||
+                            flow?.kind === "receipt" ||
+                            (flow?.kind === "transfer" && flow.kinds)
+                                ? "lg"
+                                : "md"
+                        }
+                    >
                         {flow ? <FlowDialogs flow={flow} onClose={() => setFlow(null)} onSwitch={setFlow} /> : null}
-                    </Suspense>
-                </DialogContent>
-            </Dialog>
+                    </DialogContent>
+                </Dialog>
+            </Suspense>
             {toast ? <ShowToast onDone={clearToast} toast={toast} /> : null}
             {/* Inline, because the portal would leave the shell's tokens and the capture mask behind. The wrapper stays
                 see-through and click-through: the inline viewport keeps its height with no toast showing. */}

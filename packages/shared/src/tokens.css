@@ -7,6 +7,36 @@
 @custom-variant data-horizontal (&:where([data-orientation="horizontal"]));
 @custom-variant data-vertical (&:where([data-orientation="vertical"]));
 
+/* Metric-matched stand-ins while Geist downloads, so the swap keeps every line where it was. Sizes come from
+   each face's average width against the local font's (capsize's method). */
+@font-face {
+    font-family: "Geist Fallback";
+    src: local("Arial"), local("Helvetica");
+    size-adjust: 104.76%;
+    ascent-override: 95.94%;
+    descent-override: 28.16%;
+    line-gap-override: 0%;
+}
+
+/* Android ships Roboto, not Arial, so the face above is skipped there. */
+@font-face {
+    font-family: "Geist Fallback Roboto";
+    src: local("Roboto");
+    size-adjust: 104.99%;
+    ascent-override: 95.73%;
+    descent-override: 28.1%;
+    line-gap-override: 0%;
+}
+
+@font-face {
+    font-family: "Geist Mono Fallback";
+    src: local("Courier New"), local("Courier"), local("Droid Sans Mono"), local("Roboto Mono");
+    size-adjust: 99.98%;
+    ascent-override: 100.52%;
+    descent-override: 29.5%;
+    line-gap-override: 0%;
+}
+
 @theme {
     --color-*: initial;
     --color-white: #ffffff;
@@ -47,10 +77,10 @@
     --color-app-track: #d6d4ce;
     --color-app-chip: #c6d8cc;
 
-    --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
-    --font-mono: "Geist Mono Variable", ui-monospace, monospace;
-    --font-app-sans: "Geist Variable", Geist, sans-serif;
-    --font-app-mono: "Geist Mono Variable", "Geist Mono", monospace;
+    --font-sans: "Geist Variable", "Geist Fallback", "Geist Fallback Roboto", ui-sans-serif, system-ui, sans-serif;
+    --font-mono: "Geist Mono Variable", "Geist Mono Fallback", ui-monospace, monospace;
+    --font-app-sans: "Geist Variable", Geist, "Geist Fallback", "Geist Fallback Roboto", sans-serif;
+    --font-app-mono: "Geist Mono Variable", "Geist Mono", "Geist Mono Fallback", monospace;
 
     --text-app-micro: 11px;
     --text-app-micro--line-height: 16px;
@@ -100,14 +130,16 @@
     /* Geist has no CJK glyphs; naming the system faces keeps Windows off its bitmap-era defaults. */
     :root:lang(ja) {
         --font-sans:
-            "Geist Variable", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", Meiryo, "Noto Sans JP",
-            sans-serif;
+            "Geist Variable", "Geist Fallback", "Geist Fallback Roboto", "Hiragino Sans", "Hiragino Kaku Gothic ProN",
+            "Yu Gothic UI", Meiryo, "Noto Sans JP", sans-serif;
         --font-app-sans: var(--font-sans);
         line-break: strict;
     }
 
     :root:lang(ko) {
-        --font-sans: "Geist Variable", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+        --font-sans:
+            "Geist Variable", "Geist Fallback", "Geist Fallback Roboto", "Apple SD Gothic Neo", "Malgun Gothic",
+            "Noto Sans KR", sans-serif;
         --font-app-sans: var(--font-sans);
         word-break: keep-all;
         overflow-wrap: break-word;
