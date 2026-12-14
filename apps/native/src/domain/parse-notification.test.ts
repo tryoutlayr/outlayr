@@ -123,6 +123,11 @@ describe("parseNotification", () => {
         });
     });
 
+    it("keeps a name whose word starts like a stop word before an accented letter", () => {
+        expect(parseNotification("Compra por Bs 754,00 en PANADERIA VIAÑA")?.merchant).toBe("PANADERIA VIAÑA");
+        expect(parseNotification("Pago de $8.00 a CAFÉ CONÉXITO")?.merchant).toBe("CAFÉ CONÉXITO");
+    });
+
     it("reads space grouping in full without swallowing the digits after it", () => {
         expect(parseNotification("Purchase of 1 234,50 EUR at Shop")?.amount).toBe(1234.5);
         expect(parseNotification("Paid $15 2026-12-04 at Cafe")?.amount).toBe(15);
