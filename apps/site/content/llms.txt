@@ -120,6 +120,9 @@ Outlayr, the app by danestves LLC, is not affiliated with Outlayr, Inc. (outlayr
 
 - [Build log](https://tryoutlayr.com/blog): posts by Daniel Esteves on how Outlayr is built, each listing the pull requests behind it. RSS feed: <https://tryoutlayr.com/blog/rss.xml>. Every English post is also in Spanish: <https://tryoutlayr.com/es/blog>. German, French, and Portuguese readers have posts of their own, listed under those languages below
 - [52 week savings challenge](https://tryoutlayr.com/blog/52-week-savings-challenge): the $1,378 chart, why most of it lands in December, how to reach $5,000, and three versions compared, in 7 steps
+- [How to ask a friend to pay you back](https://tryoutlayr.com/blog/deudas-entre-amigos): when to ask, message examples, a payment request with your details, partial payments and what to do if they don't pay, in 7 steps
+- [How to track free trials before they charge you](https://tryoutlayr.com/blog/pruebas-gratis): finding each first charge date, the real deadline on iPhone and Google Play, reminders and proof of cancellation, in 7 steps
+- [Christmas budget](https://tryoutlayr.com/blog/presupuesto-navideno): starting from what's left after January's bills, splitting by category, gift amounts, logging as you go and next year's fund, in 7 steps
 
 ## Comparisons
 
@@ -167,6 +170,9 @@ Outlayr, the app by danestves LLC, is not affiliated with Outlayr, Inc. (outlayr
 - [Plata prestada a un amigo](https://tryoutlayr.com/es/guides/plata-prestada-a-un-amigo): logging money you lent a friend: the four details to write down, the message that puts the amount and date in writing, each partial repayment, and an app that keeps the balance, in Spanish only
 - [Aguinaldo](https://tryoutlayr.com/es/blog/aguinaldo): days owed by law in Mexico, how it is paid in Argentina and Venezuela, a worked example, and what to do with it in 7 steps, in Spanish only
 - [Cuesta de enero](https://tryoutlayr.com/es/blog/cuesta-de-enero): the charges January brings (card, rent, yearly subscriptions) and how to list them before December 31, in 7 steps, in Spanish only
+- [Cómo cobrar una deuda a un amigo](https://tryoutlayr.com/es/blog/deudas-entre-amigos): asking a friend to pay you back, with message examples, a payment request with your details (Pago Móvil included) and partial payments, in 7 steps
+- [Cancelar pruebas gratis antes del cobro](https://tryoutlayr.com/es/blog/pruebas-gratis): tracking free trials, the real deadline on iPhone and Google Play, reminders and proof of cancellation, in 7 steps
+- [Presupuesto navideño](https://tryoutlayr.com/es/blog/presupuesto-navideno): a Christmas budget that starts from what's left after January's bills, split by category, in 7 steps
 - [Reto de las 52 semanas](https://tryoutlayr.com/es/blog/52-week-savings-challenge): the 52 week savings challenge, with a week-by-week table, 7 steps, and a checklist
 
 ## Pages in Portuguese
@@ -186,6 +192,9 @@ Outlayr, the app by danestves LLC, is not affiliated with Outlayr, Inc. (outlayr
 - [App de orçamento: como montar o orçamento mensal](https://tryoutlayr.com/pt/blog/app-de-orcamento): how to build a monthly budget in an app, step by step
 - [Controle de assinaturas: liste, calcule e cancele](https://tryoutlayr.com/pt/blog/controle-de-assinaturas): finding every subscription, adding up what they cost, and cancelling the ones you do not use
 - [Planilha ou app de controle financeiro: qual escolher](https://tryoutlayr.com/pt/blog/planilha-ou-app-de-controle-financeiro): when a spreadsheet is enough and when an app is the better tool
+- [Como cobrar um amigo sem estragar a amizade: 7 passos](https://tryoutlayr.com/pt/blog/deudas-entre-amigos): asking a friend to pay you back, with message examples, a payment request with your Pix details and partial payments
+- [Como cancelar teste grátis antes da cobrança: 7 passos](https://tryoutlayr.com/pt/blog/pruebas-gratis): tracking free trials, the real deadline on iPhone and Google Play, reminders and proof of cancellation
+- [Orçamento de Natal: como planejar dezembro em 7 passos](https://tryoutlayr.com/pt/blog/presupuesto-navideno): a Christmas budget that starts from what's left after January's bills, split by category, with gift amounts and next year's fund
 
 ## Pages in French
 
@@ -202,6 +211,9 @@ Outlayr, the app by danestves LLC, is not affiliated with Outlayr, Inc. (outlayr
 - [Application de gestion de budget gratuite : mode d'emploi](https://tryoutlayr.com/fr/blog/application-gestion-budget-gratuite): how to run a budget for free in an app, without linking a bank
 - [Suivi des abonnements : les retrouver, les chiffrer, les résilier](https://tryoutlayr.com/fr/blog/suivi-des-abonnements): finding every subscription, adding up what they cost, and cancelling them
 - [Application dépenses sans banque : une alternative open source](https://tryoutlayr.com/fr/blog/application-depenses): tracking expenses without connecting a bank, and where an open source app fits
+- [Un ami me doit de l'argent : comment le récupérer sans gêne](https://tryoutlayr.com/fr/blog/deudas-entre-amigos): asking a friend to pay you back, with message examples, a payment request with your details and partial payments
+- [Résilier un essai gratuit avant le prélèvement : 7 étapes](https://tryoutlayr.com/fr/blog/pruebas-gratis): tracking free trials, the real deadline on iPhone and Google Play, reminders and proof of cancellation
+- [Budget de Noël : prévoir les dépenses de décembre en 7 étapes](https://tryoutlayr.com/fr/blog/presupuesto-navideno): a Christmas budget that starts from what's left after January's bills, split by category, with gift amounts and next year's fund
 
 ## Pages in German
 
@@ -216,6 +228,9 @@ Outlayr, the app by danestves LLC, is not affiliated with Outlayr, Inc. (outlayr
 - [Haushaltsbuch-App: digital führen in 6 Schritten, ohne Bank](https://tryoutlayr.com/de/blog/haushaltsbuch-app): setting up a digital household budget book in six steps, without bank access
 - [Abos verwalten: alle finden, Kosten sehen, kündigen](https://tryoutlayr.com/de/blog/abos-verwalten): finding every subscription, seeing what they cost, and cancelling them
 - [Ausgaben-Tracker-App: worauf du achten solltest (ohne Bank)](https://tryoutlayr.com/de/blog/ausgaben-tracker-app): what to look for in an expense tracker app, and when an open source alternative to Finanzguru or YNAB fits
+- [Freund schuldet mir Geld: so fragst du ohne peinliche Momente](https://tryoutlayr.com/de/blog/deudas-entre-amigos): asking a friend to pay you back, with message examples, a payment request with your details and partial payments
+- [Probeabo kündigen, bevor es kostet: 7 Schritte für Dezember](https://tryoutlayr.com/de/blog/pruebas-gratis): tracking free trials, the real deadline on iPhone and Google Play, reminders and proof of cancellation
+- [Weihnachtsbudget: Ausgaben im Dezember in 7 Schritten planen](https://tryoutlayr.com/de/blog/presupuesto-navideno): a Christmas budget that starts from what's left after January's bills, split by category, with gift amounts and next year's fund
 
 ## Links
 

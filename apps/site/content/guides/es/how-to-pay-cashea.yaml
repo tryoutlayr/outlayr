@@ -69,7 +69,7 @@ more:
       title: Paga solo dentro de la app
     - body:
           - "Outlayr lleva las compras en cuotas de apps como Cashea: la inicial, cada cuota y los recargos por atraso, con un aviso el día antes de cada pago. Para una compra que ya va por la mitad, toma una captura de su plan de pagos y Outlayr llena cada cuota y lo que ya pagaste."
-          - El plan gratis permite 2 apps de cuotas, y cada escaneo usa un cupo de tus 30 registros al mes, aunque subas varias capturas a la vez. Escanear pide iniciar sesión y aceptar el uso de IA. Outlayr no está afiliada a Cashea, y el pago se sigue haciendo en la app de Cashea.
+          - El plan gratis permite 2 apps de cuotas, y cada importación usa uno de los 10 cupos al mes del plan gratis, compartidos con las notificaciones de pago, la voz y los recibos, aunque subas varias capturas a la vez. Escanear pide iniciar sesión y aceptar el uso de IA. Outlayr no está afiliada a Cashea, y el pago se sigue haciendo en la app de Cashea.
       id: outlayr
       title: Lleva el control de tus cuotas de Cashea
 plateAlt: "Una nevera de $600 comprada en cuotas: la inicial del 60%, $360, y la cuota 1 de $80 están pagadas, la cuota 2 de $80 vence el viernes 21 de noviembre y la cuota 3 el 5 de diciembre. Dos días de gracia, luego $4 por cuota."

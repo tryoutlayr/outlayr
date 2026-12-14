@@ -173,7 +173,17 @@ const PAGE_PATHS = [
 
 const STUDENT_BUDGET_POST = "/blog/student-budget-app";
 const GASTOS_HORMIGA_POST = "/blog/gastos-hormiga";
-const BLOG_PATHS = ["/blog", STUDENT_BUDGET_POST, GASTOS_HORMIGA_POST];
+const DEUDAS_ENTRE_AMIGOS_POST = "/blog/deudas-entre-amigos";
+const PRUEBAS_GRATIS_POST = "/blog/pruebas-gratis";
+const PRESUPUESTO_NAVIDENO_POST = "/blog/presupuesto-navideno";
+const BLOG_PATHS = [
+    "/blog",
+    STUDENT_BUDGET_POST,
+    GASTOS_HORMIGA_POST,
+    DEUDAS_ENTRE_AMIGOS_POST,
+    PRUEBAS_GRATIS_POST,
+    PRESUPUESTO_NAVIDENO_POST,
+];
 
 // Posts written for one language's readers, with no other version for hreflang to point at.
 const LOCAL_POSTS = {
