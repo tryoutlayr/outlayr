@@ -6,6 +6,7 @@ import { useLocale } from "react-intlayer";
 
 import { useDateFormat, useWholeMoney } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
+import { useChartMotion } from "@/lib/chart-motion";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 
 import { niceDomain } from "./model";
@@ -67,6 +68,7 @@ export function WorthChart({
     const monthly = range !== "month" && range !== "quarter";
     const ticks = monthly ? MONTHLY_TICKS : DAILY_TICKS;
     const ratio = useChartRatio(aspectRatio);
+    const chartMotion = useChartMotion();
     const fill = useId();
     const domain = niceDomain(data.map((datum) => datum.value));
     const [floor, top] = domain;
@@ -91,7 +93,15 @@ export function WorthChart({
                     </linearGradient>
                 </defs>
             </svg>
-            <Plot aspectRatio={ratio} curve="linear" data={marked} label={label} xDataKey="day" yDomain={domain}>
+            <Plot
+                aspectRatio={ratio}
+                curve="linear"
+                data={marked}
+                label={label}
+                xDataKey="day"
+                yDomain={domain}
+                {...chartMotion}
+            >
                 <Plot.Grid dashArray="" rows={STEPS} />
                 <Plot.Area color={`url(#${fill})`} dataKey="value" opacity={1} />
                 <Plot.Line color={color} dataKey="value" strokeWidth={1.75} />
