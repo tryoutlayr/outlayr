@@ -18,20 +18,29 @@ import { FIELDS, blankAction, blankCondition, fieldChanged, opsOf } from "./draf
 import type { Draft, DraftAction, DraftCondition } from "./draft";
 import { FIGURE, NOTE } from "./parts";
 
-const LABEL = "text-app-label mt-4.5 mb-2 flex items-center gap-2 font-medium";
+const LABEL = "text-app-label mt-4.5 mb-2 flex flex-wrap items-center gap-2 font-medium";
 const ERROR = "text-destructive text-app-caption -mt-0.5 mb-2";
 const PICKS = "[&_button]:text-app-label [&_button]:font-medium";
+const WRAP_PICK = "h-auto! min-w-0 py-2 text-start [&_span]:whitespace-normal! [&_span]:wrap-anywhere";
 const REMOVE = "text-muted-foreground hover:text-foreground -mx-1.5";
 
 type Problems = ReturnType<typeof ruleProblems>;
 
-function Remove({ label, onClick }: { label: string; onClick: () => void }) {
-    return <IconButton className={REMOVE} icon={Cancel01Icon} label={label} onClick={onClick} size="sm" />;
+function Remove({ className = "", label, onClick }: { className?: string; label: string; onClick: () => void }) {
+    return (
+        <IconButton
+            className={`${REMOVE} ${className}`}
+            icon={Cancel01Icon}
+            label={label}
+            onClick={onClick}
+            size="sm"
+        />
+    );
 }
 
 function Add({ children, onClick }: { children: ReactNode; onClick: () => void }) {
     return (
-        <Button onClick={onClick} size="sm" variant="outline">
+        <Button className="text-muted-foreground -ms-2" onClick={onClick} size="sm" variant="ghost">
             <Glyph icon={Add01Icon} size={14} />
             {children}
         </Button>
@@ -53,8 +62,11 @@ function ConditionRow({
     const amount = row.field === "amount";
     return (
         <>
-            <div className={`${PICKS} mb-2 grid grid-cols-[128px_118px_minmax(0,1fr)_20px] items-center gap-2`}>
+            <div
+                className={`${PICKS} mb-2 grid grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)_auto] items-center gap-2 sm:grid-cols-[128px_118px_minmax(0,1fr)_20px]`}
+            >
                 <Pick
+                    className={WRAP_PICK}
                     onPick={(value) => {
                         const field = FIELDS.find((each) => each === value);
                         if (field) {
@@ -66,6 +78,7 @@ function ConditionRow({
                     value={row.field}
                 />
                 <Pick
+                    className={WRAP_PICK}
                     onPick={(value) => {
                         const op = opsOf(row.field).find((each) => each === value);
                         if (op) {
@@ -79,13 +92,17 @@ function ConditionRow({
                 <Input
                     aria-invalid={problem || undefined}
                     aria-label={fields[row.field].value}
-                    className={`${FIGURE} text-app-label!`}
+                    className={`${FIGURE} text-app-label! col-span-3 sm:col-span-1`}
                     inputMode={amount ? "decimal" : undefined}
                     onChange={(event) => onChange({ ...row, text: event.target.value })}
                     placeholder={amount ? "0.00" : sheet.valuePlaceholder.value}
                     value={row.text}
                 />
-                <Remove label={sheet.removeCondition.value} onClick={onRemove} />
+                <Remove
+                    className="col-start-3 row-start-1 sm:col-start-4"
+                    label={sheet.removeCondition.value}
+                    onClick={onRemove}
+                />
             </div>
             {problem ? <p className={ERROR}>{amount ? sheet.errors.amount : sheet.errors.text}</p> : null}
         </>
@@ -118,8 +135,11 @@ function ActionRow({
     ];
     return (
         <>
-            <div className={`${PICKS} mb-2 grid grid-cols-[150px_minmax(0,1fr)_20px] items-center gap-2`}>
+            <div
+                className={`${PICKS} mb-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:grid-cols-[150px_minmax(0,1fr)_20px]`}
+            >
                 <Pick
+                    className={WRAP_PICK}
                     onPick={(value) => {
                         if (value === row.type) {
                             return;
@@ -136,6 +156,7 @@ function ActionRow({
                 />
                 {row.type === "category" ? (
                     <Pick
+                        className={`${WRAP_PICK} col-span-2 sm:col-span-1`}
                         invalid={problem}
                         noun={categoryNoun}
                         onPick={(categoryId) => onChange({ ...row, categoryId })}
@@ -148,6 +169,7 @@ function ActionRow({
                     <Input
                         aria-invalid={problem || undefined}
                         aria-label={sheet.addTag.value}
+                        className="col-span-2 sm:col-span-1"
                         list={tagListId}
                         maxLength={TAG_NAME_LIMIT}
                         onChange={(event) => onChange({ ...row, name: event.target.value })}
@@ -155,7 +177,11 @@ function ActionRow({
                         value={row.name}
                     />
                 )}
-                <Remove label={sheet.removeAction.value} onClick={onRemove} />
+                <Remove
+                    className="col-start-2 row-start-1 sm:col-start-3"
+                    label={sheet.removeAction.value}
+                    onClick={onRemove}
+                />
             </div>
             {problem ? (
                 <p className={ERROR}>{row.type === "category" ? sheet.errors.category : sheet.errors.tag}</p>
@@ -164,14 +190,14 @@ function ActionRow({
     );
 }
 
-export function BandRow({ children, line, title }: { children: ReactNode; line: ReactNode; title: ReactNode }) {
+export function BandRow({ children, line, title }: { children: ReactNode; line?: ReactNode; title: ReactNode }) {
     return (
-        <div className="border-border -mx-6 flex min-h-16 items-center gap-4 border-t px-6 py-3">
+        <div className="border-border -mx-6 flex min-h-14 items-center gap-4 border-t px-6 py-3">
             <div className="flex min-w-0 flex-col">
                 <b className="text-app-body font-medium">{title}</b>
-                <span className={NOTE}>{line}</span>
+                {line ? <span className={NOTE}>{line}</span> : null}
             </div>
-            <div className="ml-auto flex-none">{children}</div>
+            <div className="ms-auto flex-none">{children}</div>
         </div>
     );
 }
@@ -208,7 +234,7 @@ export function RuleForm({
     });
     const hasCategory = draft.actions.some((action) => action.type === "category");
     return (
-        <div className="pb-5">
+        <div className="min-w-0 pb-5">
             <label className={`${LABEL} mt-1`} htmlFor={nameId}>
                 {sheet.name}
             </label>
@@ -290,8 +316,9 @@ export function RuleForm({
             </Add>
 
             <div className={LABEL}>{sheet.position}</div>
-            <div className={PICKS}>
+            <div className={`${PICKS} min-w-0`}>
                 <Pick
+                    className={WRAP_PICK}
                     onPick={(value) => onChange({ ...draft, position: Number(value) })}
                     options={positions}
                     quiet={false}

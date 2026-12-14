@@ -23,7 +23,7 @@ import type { Rule } from "@/lib/rules";
 
 import { Glyph } from "../accounts/glyph";
 import type { RulesData } from "./data";
-import { CELL, CategoryBadge, ConditionChip, FIGURE, HEAD, LIT, NAME, TagMarks, useShortDay } from "./parts";
+import { CELL, CategoryBadge, ConditionList, FIGURE, HEAD, LIT, NAME, TagMarks } from "./parts";
 
 export interface RuleActions {
     onDelete: (rule: Rule) => void;
@@ -43,6 +43,7 @@ export interface Moving {
 const ABOVE = "[&>td]:shadow-[inset_0_2px_0_var(--color-app-tint)]";
 const BELOW = "[&>td]:shadow-[inset_0_-2px_0_var(--color-app-tint)]";
 const OVER = "relative z-1";
+const DIMMED = "opacity-45";
 
 function RowMenu({
     actions,
@@ -60,7 +61,7 @@ function RowMenu({
                 aria-label={menu.more({ name: rule.name }).value}
                 render={<Button className={`text-muted-foreground ${OVER}`} size="icon-sm" variant="ghost" />}
             >
-                <Glyph icon={MoreVerticalIcon} size={16} />
+                <Glyph icon={MoreVerticalIcon} size={17} />
             </Menu.Trigger>
             <MenuContent align="end" className="w-60" sideOffset={6}>
                 <Menu.Item onClick={() => actions.onEdit(rule)}>
@@ -109,20 +110,22 @@ export function RuleList({
     actions,
     data,
     editing,
+    filtered,
     onMoving,
+    rules,
 }: {
     actions: RuleActions;
     data: RulesData;
     editing: string | null;
+    filtered: boolean;
     onMoving: (moving: Moving | null) => void;
+    rules: readonly Rule[];
 }) {
-    const { columns, menu } = useIntlayer("dashboard-rules");
-    const shortDay = useShortDay();
+    const { columns, menu, tabs } = useIntlayer("dashboard-rules");
     const [drag, setDrag] = useState<Drag | null>(null);
     const [menuFor, setMenuFor] = useState<string | null>(null);
-    const { rules } = data.book;
     const conflicted = new Set(data.conflicts.map((conflict) => conflict.first.id));
-    const lastDay = new Map(data.entries.map((entry) => [entry.at, entry.day]));
+    const positions = new Map(data.book.rules.map((rule, index) => [rule.id, index + 1]));
 
     const start = (event: PointerEvent<HTMLButtonElement>, rule: Rule) => {
         if (event.button !== 0) {
@@ -200,19 +203,18 @@ export function RuleList({
     };
 
     return (
-        <Table className="w-full" containerClassName="overflow-x-auto">
-            <Table.Header className="in-data-[sticky]:bg-card">
+        <Table className="w-full table-fixed" containerClassName="overflow-hidden">
+            <Table.Header className="max-sm:hidden">
                 <Table.Row className="border-0 hover:bg-transparent">
-                    <Table.Head className={`${HEAD} w-[5.5%]`}>{columns.order}</Table.Head>
-                    <Table.Head className={`${HEAD} w-[14%]`}>{columns.rule}</Table.Head>
-                    <Table.Head className={`${HEAD} w-[38.5%]`}>{columns.when}</Table.Head>
-                    <Table.Head className={HEAD}>{columns.outcome}</Table.Head>
-                    <Table.Head align="end" className={HEAD}>
+                    <Table.Head className={`${HEAD} w-14 sm:w-28`}>{columns.order}</Table.Head>
+                    <Table.Head className={HEAD}>{columns.rule}</Table.Head>
+                    <Table.Head className={`${HEAD} max-md:hidden md:w-[24%]`}>{columns.when}</Table.Head>
+                    <Table.Head className={`${HEAD} max-md:hidden md:w-[20%]`}>{columns.outcome}</Table.Head>
+                    <Table.Head align="end" className={`${HEAD} max-md:hidden md:w-[7%]`}>
                         {columns.matches}
                     </Table.Head>
-                    <Table.Head className={HEAD}>{columns.lastMatch}</Table.Head>
-                    <Table.Head className={`${HEAD} w-11`}>{columns.on}</Table.Head>
-                    <Table.Head className={`${HEAD} w-10`} />
+                    <Table.Head className={`${HEAD} w-12 px-1!`}>{columns.on}</Table.Head>
+                    <Table.Head className={`${HEAD} w-9 pe-2!`} />
                 </Table.Row>
             </Table.Header>
             <Table.Body>
@@ -221,72 +223,77 @@ export function RuleList({
                     const categoryId = categoryOf(rule);
                     const lifted = drag?.id === rule.id;
                     const lit = editing === rule.id || menuFor === rule.id;
-                    const dim = rule.on ? "" : "opacity-45";
-                    const day = stat?.lastAt ? lastDay.get(stat.lastAt) : undefined;
+                    const dim = rule.on ? "" : DIMMED;
                     return (
                         <Table.Row
-                            className={`relative ${lit ? LIT : "hover:bg-muted/40"} ${lifted ? "bg-app-fill hover:bg-app-fill" : ""} ${lineOf(index)}`}
+                            className={`relative ${lit ? LIT : "hover:bg-app-hover"} ${lifted ? "bg-app-fill hover:bg-app-fill" : ""} ${lineOf(index)}`}
                             data-rule-id={rule.id}
                             key={rule.id}
                         >
-                            <Table.Cell className={CELL}>
-                                <div className={`flex items-center gap-1 ${dim}`}>
-                                    <IconButton
-                                        className={`-mx-1.5 cursor-grab touch-none active:cursor-grabbing ${OVER} ${lifted ? "text-app-tint" : "text-muted-foreground"}`}
-                                        icon={DragDropVerticalIcon}
-                                        label={menu.move({ name: rule.name }).value}
-                                        onKeyDown={(event) => keyMove(event, rule, index)}
-                                        onPointerDown={(event) => start(event, rule)}
-                                        size="sm"
-                                    />
-                                    <span className={`${FIGURE} text-muted-foreground text-app-body`}>{index + 1}</span>
+                            <Table.Cell
+                                className={`${CELL} max-sm:w-10 max-sm:px-2! ${filtered ? "max-sm:hidden" : ""}`}
+                            >
+                                <div className="flex items-center gap-1.5">
+                                    {filtered ? null : (
+                                        <IconButton
+                                            className={`-mx-1.5 cursor-grab touch-none active:cursor-grabbing ${OVER} ${lifted ? "text-app-tint" : "text-muted-foreground"} ${dim}`}
+                                            icon={DragDropVerticalIcon}
+                                            label={menu.move({ name: rule.name }).value}
+                                            onKeyDown={(event) => keyMove(event, rule, index)}
+                                            onPointerDown={(event) => start(event, rule)}
+                                            size="sm"
+                                        />
+                                    )}
+                                    <span
+                                        className={`${FIGURE} text-muted-foreground text-app-label max-sm:hidden ${dim}`}
+                                    >
+                                        {positions.get(rule.id) ?? index + 1}
+                                    </span>
                                 </div>
                             </Table.Cell>
-                            <Table.Cell className={CELL}>
-                                <span className={`inline-flex items-center gap-1.5 ${dim}`}>
-                                    <button
-                                        className={`${NAME} cursor-pointer text-left outline-none after:absolute after:inset-0 focus-visible:underline`}
-                                        onClick={() => actions.onEdit(rule)}
-                                        type="button"
-                                    >
-                                        {rule.name}
-                                    </button>
-                                    {conflicted.has(rule.id) ? (
-                                        <Glyph className="text-app-warn flex-none" icon={AlertCircleIcon} size={14} />
-                                    ) : null}
+                            <Table.Cell className={`${CELL} min-w-0 max-sm:px-1`}>
+                                <span className="flex min-w-0 flex-col gap-0.5">
+                                    <span className="flex min-w-0 items-start gap-1.5">
+                                        <button
+                                            className={`${NAME} ${dim} min-w-0 cursor-pointer text-start wrap-anywhere outline-none after:absolute after:inset-0 focus-visible:underline`}
+                                            onClick={() => actions.onEdit(rule)}
+                                            type="button"
+                                        >
+                                            {rule.name}
+                                        </button>
+                                        {conflicted.has(rule.id) ? (
+                                            <span className="text-app-warn mt-0.5 flex flex-none items-center">
+                                                <span className="sr-only">{tabs.conflicts}</span>
+                                                <Glyph aria-hidden icon={AlertCircleIcon} size={14} />
+                                            </span>
+                                        ) : null}
+                                    </span>
+                                    <span className={`${dim} md:hidden`}>
+                                        <ConditionList conditions={rule.conditions} />
+                                    </span>
                                 </span>
                             </Table.Cell>
-                            <Table.Cell className={CELL}>
-                                <div className={`flex gap-1 ${dim}`}>
-                                    {rule.conditions.map((condition) => (
-                                        <ConditionChip
-                                            condition={condition}
-                                            key={`${condition.field}:${condition.op}:${condition.value}`}
-                                        />
-                                    ))}
-                                </div>
+                            <Table.Cell className={`${CELL} max-md:hidden ${dim}`}>
+                                <ConditionList conditions={rule.conditions} />
                             </Table.Cell>
-                            <Table.Cell className={CELL}>
-                                <div className={`flex items-center gap-1.5 ${dim}`}>
+                            <Table.Cell className={`${CELL} max-md:hidden ${dim}`}>
+                                <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
                                     {categoryId === null ? null : <CategoryBadge id={categoryId} />}
                                     <TagMarks ids={tagsOf(rule)} names={data.tagNames} />
-                                </div>
+                                </span>
                             </Table.Cell>
-                            <Table.Cell align="end" className={`${CELL} ${FIGURE}`}>
+                            <Table.Cell align="end" className={`${CELL} ${FIGURE} max-md:hidden`}>
                                 <span className={`text-app-body ${dim}`}>{stat?.count ?? 0}</span>
                             </Table.Cell>
-                            <Table.Cell className={`${CELL} ${FIGURE} text-muted-foreground`}>
-                                <span className={`text-app-body ${dim}`}>{day ? shortDay(day) : ""}</span>
-                            </Table.Cell>
-                            <Table.Cell className={CELL}>
+                            <Table.Cell className={`${CELL} w-12 px-1!`}>
                                 <Switch
                                     aria-label={menu.toggle({ name: rule.name }).value}
                                     checked={rule.on}
-                                    className={`${OVER} ${dim}`}
+                                    className={OVER}
                                     onCheckedChange={(on) => actions.onToggle(rule, on)}
                                 />
                             </Table.Cell>
-                            <Table.Cell className={`${CELL} ps-0!`}>
+                            <Table.Cell className={`${CELL} w-10 ps-0!`}>
                                 <RowMenu
                                     actions={actions}
                                     onOpenChange={(open) =>

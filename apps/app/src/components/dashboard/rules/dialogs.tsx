@@ -9,23 +9,34 @@ import { Switch } from "@/components/ui/switch";
 import { categoryOf, runOf } from "@/lib/rules";
 import type { Change, Rule } from "@/lib/rules";
 
-import { Fact, FlowDialog } from "../accounts/fields";
+import { FlowDialog } from "../accounts/fields";
 import type { RulesData } from "./data";
 import { useCategoryLook } from "./parts";
 
-function Shell({ children, onClose, size }: { children: ReactNode; onClose: () => void; size: "md" | "sm" }) {
+function Shell({ children, onClose }: { children: ReactNode; onClose: () => void }) {
     return (
         <Dialog onOpenChange={(open) => (open ? undefined : onClose())} open>
-            <DialogContent size={size}>{children}</DialogContent>
+            <DialogContent className="max-w-[min(28rem,calc(100vw-2rem))] wrap-anywhere" size="md">
+                {children}
+            </DialogContent>
         </Dialog>
     );
 }
 
 export function RunDialog(props: Parameters<typeof RunBody>[0]) {
     return (
-        <Shell onClose={props.onClose} size="md">
+        <Shell onClose={props.onClose}>
             <RunBody {...props} />
         </Shell>
+    );
+}
+
+function Fact({ children, label }: { children: number; label: ReactNode }) {
+    return (
+        <div className="text-app-label flex min-h-9 items-baseline justify-between gap-2 border-b py-2 last:border-0">
+            <span className="text-muted-foreground min-w-0 wrap-anywhere">{label}</span>
+            <span className="dash-figure flex-none">{children}</span>
+        </div>
     );
 }
 
@@ -88,7 +99,7 @@ function RunBody({
 
 export function DeleteDialog(props: Parameters<typeof DeleteBody>[0]) {
     return (
-        <Shell onClose={props.onClose} size="sm">
+        <Shell onClose={props.onClose}>
             <DeleteBody {...props} />
         </Shell>
     );
