@@ -27,7 +27,7 @@ interface ListProps {
 }
 
 const ROW =
-    "border-border flex h-12.5 shrink-0 flex-col justify-center border-t px-5 py-2.25 outline-none first:border-t-0 transition-colors duration-150";
+    "border-app-rule flex min-h-12.5 shrink-0 flex-col justify-center border-t px-5 py-2.25 outline-none first:border-t-0 transition-colors duration-150";
 const HOT = "bg-foreground/[0.04]";
 
 function Row({ active, onActive, row }: { active: boolean; onActive: ListProps["onActive"]; row: ListRow }) {
@@ -36,15 +36,20 @@ function Row({ active, onActive, row }: { active: boolean; onActive: ListProps["
         <>
             <span className="text-app-label flex items-center gap-2.5 font-medium">
                 <span aria-hidden className="size-2.5 shrink-0 rounded-xs" style={{ background: row.color }} />
-                <span className="min-w-0 truncate">{row.name}</span>
-                <span className={cn("dash-figure ml-auto font-medium", row.tone === "income" && "text-app-income")}>
+                <span className="min-w-0 leading-4.5 [overflow-wrap:anywhere]">{row.name}</span>
+                <span
+                    className={cn(
+                        "dash-figure ml-auto shrink-0 font-medium whitespace-nowrap",
+                        row.tone === "income" && "text-app-income"
+                    )}
+                >
                     {row.amount}
                 </span>
-                <span className="dash-figure text-muted-foreground text-app-caption w-8.5 text-right font-normal">
+                <span className="dash-figure text-muted-foreground text-app-caption w-8.5 shrink-0 text-right font-normal">
                     {percent}
                 </span>
             </span>
-            <span aria-hidden className="bg-border mt-1.75 ml-5 block h-1 overflow-hidden rounded-full">
+            <span aria-hidden className="bg-app-strong/40 mt-1.75 ml-5 block h-1 overflow-hidden rounded-full">
                 <span
                     className="block h-full rounded-full"
                     style={{ background: row.color, width: `${(row.share ?? 0) * 100}%` }}

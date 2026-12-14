@@ -8,11 +8,11 @@ import { FIGURE } from "./parts";
 
 const HEAD = "text-muted-foreground h-9 px-2 text-app-caption font-medium";
 // The first column stays put while the spans scroll under it, so it needs a fill nothing shows through.
-const PINNED = "sticky left-0 z-10 bg-background";
-const CELL = "h-11 px-2 align-middle";
+const PINNED = "sticky left-0 z-10 bg-app-group";
+const CELL = "min-h-11 px-2 py-2 align-middle";
 const NUM = `${FIGURE} text-right whitespace-nowrap`;
 const LABEL =
-    "focus-visible:ring-ring min-w-0 truncate rounded-sm text-left font-medium outline-none after:absolute after:inset-0 focus-visible:ring-2";
+    "focus-visible:ring-ring min-w-0 rounded-sm text-left font-medium [overflow-wrap:anywhere] outline-none after:absolute after:inset-0 focus-visible:ring-2";
 const PERCENT = 100;
 const NO_ROWS: readonly HeatRow[] = [];
 
@@ -59,7 +59,7 @@ export function HeatShare({ color, share }: { color: string; share: number }) {
     const percent = Math.round(share * PERCENT);
     return (
         <span className="flex items-center gap-2">
-            <span aria-hidden className="bg-muted block h-1.5 min-w-0 flex-1 overflow-hidden rounded-full">
+            <span aria-hidden className="bg-app-strong/40 block h-1.5 min-w-0 flex-1 overflow-hidden rounded-full">
                 <span className="block h-full rounded-full" style={{ background: color, width: `${percent}%` }} />
             </span>
             <span className={`${FIGURE} w-9 shrink-0 text-right`}>{percent}%</span>
@@ -90,12 +90,14 @@ function Row({ columns, format, row, strong, tint }: RowProps) {
             {row.label}
         </button>
     ) : (
-        <span className={cn("min-w-0 truncate", strong ? "font-semibold" : "font-medium")}>{row.label}</span>
+        <span className={cn("min-w-0 [overflow-wrap:anywhere]", strong ? "font-semibold" : "font-medium")}>
+            {row.label}
+        </span>
     );
     return (
         <tr
             className={cn(
-                "border-border border-t",
+                "border-app-rule border-t",
                 strong && "font-semibold",
                 row.onOpen && "hover:bg-app-hover group relative"
             )}

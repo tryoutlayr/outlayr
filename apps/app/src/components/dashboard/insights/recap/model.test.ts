@@ -81,6 +81,23 @@ const months = ["05", "06", "07"].flatMap((month) => [
     entry(`shop-${month}`, `2026-${month}-03T12:00:00Z`, 300, "shopping"),
 ]);
 
+it("nets refunds on their ledger day without counting income as spending", () => {
+    const ledger = prepareLedger(
+        books([
+            entry("food", "2026-08-01T12:00:00Z", 105, "shopping"),
+            entry("refund", "2026-08-01T14:00:00Z", -15, "shopping"),
+            { ...entry("pay", "2026-08-02T10:00:00Z", 500, "rent"), income: true },
+        ]),
+        NOW
+    );
+    const { days } = recapOf(ledger, scope, periodOf("2026-08", 1));
+    expect(days.slice(0, 3)).toEqual([
+        { day: "2026-08-01", logged: true, spent: 90 },
+        { day: "2026-08-02", logged: true, spent: 0 },
+        { day: "2026-08-03", logged: false, spent: 0 },
+    ]);
+});
+
 describe("recapOf savings", () => {
     const ledger = prepareLedger(
         books([

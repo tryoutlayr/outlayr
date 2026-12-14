@@ -63,6 +63,7 @@ const ROW_HEIGHT = 92;
 const BAR_HEIGHT = 24;
 const GAP = 2;
 const LOGO_SIZE = 64;
+const FIGURE_GAP = 32;
 const SANS = "Geist, ui-sans-serif, system-ui, sans-serif";
 const MONO = '"Geist Mono", ui-monospace, monospace';
 
@@ -79,6 +80,18 @@ function wrap(context: CanvasRenderingContext2D, text: string, width: number) {
         }
     }
     return line === "" ? lines : [...lines, line];
+}
+
+/** Shortens text with an ellipsis until it fits, so a long name never runs under its figure. */
+function clip(context: CanvasRenderingContext2D, text: string, width: number) {
+    if (context.measureText(text).width <= width) {
+        return text;
+    }
+    const letters = [...text];
+    while (letters.length > 1 && context.measureText(`${letters.join("").trimEnd()}…`).width > width) {
+        letters.pop();
+    }
+    return `${letters.join("").trimEnd()}…`;
 }
 
 function loadImage(source: string) {
@@ -137,6 +150,26 @@ export async function renderCard(input: CardInput, size: CardSize, logo: string 
     context.fillText(input.daysLine, PAD, y);
     y += 90;
 
+    if (input.categories.length > 0) {
+        drawCategories(context, input.categories, { height, palette, width, y });
+    }
+
+    context.fillStyle = palette.muted;
+    context.font = `400 38px ${MONO}`;
+    context.fillText(input.url, PAD, height - PAD);
+
+    return new Promise<Blob>((resolve, reject) => {
+        canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("The card could not be made"))), "image/png");
+    });
+}
+
+/** The split bar and one row per category that fits above the footer. */
+function drawCategories(
+    context: CanvasRenderingContext2D,
+    categories: CardCategory[],
+    { height, palette, width, y: top }: { height: number; palette: Palette; width: number; y: number }
+) {
+    let y = top;
     const barWidth = width - PAD * 2;
     context.fillStyle = palette.track;
     context.beginPath();
@@ -147,7 +180,7 @@ export async function renderCard(input: CardInput, size: CardSize, logo: string 
     context.beginPath();
     context.roundRect(PAD, y, barWidth, BAR_HEIGHT, BAR_HEIGHT / 2);
     context.clip();
-    for (const category of input.categories) {
+    for (const category of categories) {
         const part = category.fraction * barWidth;
         context.fillStyle = category.color ?? palette.muted;
         context.fillRect(x, y, Math.max(part - GAP, 1), BAR_HEIGHT);
@@ -157,28 +190,22 @@ export async function renderCard(input: CardInput, size: CardSize, logo: string 
     y += BAR_HEIGHT + 56;
 
     const room = Math.floor((height - PAD * 2 - 60 - y + 56) / ROW_HEIGHT);
-    for (const category of input.categories.slice(0, Math.max(room, 1))) {
+    for (const category of categories.slice(0, Math.max(room, 1))) {
         context.fillStyle = category.color ?? palette.muted;
         context.beginPath();
         context.roundRect(PAD + 4, y - 26, 26, 26, 7);
         context.fill();
-        context.fillStyle = palette.foreground;
-        context.font = `500 46px ${SANS}`;
-        context.fillText(category.name, PAD + 64, y);
-        context.textAlign = "right";
+        const figure = category.amount ?? category.percent;
         context.font = `500 42px ${MONO}`;
-        context.fillText(category.amount ?? category.percent, width - PAD, y);
+        const nameRoom = width - PAD * 2 - 64 - context.measureText(figure).width - FIGURE_GAP;
+        context.textAlign = "right";
+        context.fillStyle = palette.foreground;
+        context.fillText(figure, width - PAD, y);
         context.textAlign = "left";
+        context.font = `500 46px ${SANS}`;
+        context.fillText(clip(context, category.name, nameRoom), PAD + 64, y);
         y += ROW_HEIGHT;
     }
-
-    context.fillStyle = palette.muted;
-    context.font = `400 38px ${MONO}`;
-    context.fillText(input.url, PAD, height - PAD);
-
-    return new Promise<Blob>((resolve, reject) => {
-        canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("The card could not be made"))), "image/png");
-    });
 }
 
 function logoSource(markup: string, tint: string) {

@@ -1,3 +1,7 @@
+import Calendar03Icon from "@hugeicons/core-free-icons/Calendar03Icon";
+import Coins01Icon from "@hugeicons/core-free-icons/Coins01Icon";
+import PiggyBankIcon from "@hugeicons/core-free-icons/PiggyBankIcon";
+import Target01Icon from "@hugeicons/core-free-icons/Target01Icon";
 import { useLoaderData } from "@tanstack/react-router";
 import { Tabs } from "panelui-web/tabs";
 import { useIntlayer, useLocale } from "react-intlayer";
@@ -9,13 +13,12 @@ import { periodKindOf } from "@/lib/dashboard-series-period";
 import { paywallPrices } from "@/lib/paywall-prices";
 
 import { InsightsBar } from "../bar";
-import { Strip } from "../flow/strip";
-import type { Cell } from "../flow/strip";
 import { useInsightsFormat } from "../format";
 import type { HeatLayout } from "../heat";
 import { OTHER_ID } from "../heat";
 import { HeatTable } from "../heat-table";
-import { Card, Change } from "../parts";
+import type { Measure } from "../parts";
+import { MeasureStrip, Card, Change } from "../parts";
 import { BelowAverage, KeptCard } from "./cards";
 import { MonthChart } from "./chart";
 import { proMultiple, runsOf, yearOf, yearsWithData } from "./model";
@@ -93,7 +96,7 @@ function useProMultiple(model: YearModel) {
     return times === null ? null : { cost: price.amount, times };
 }
 
-function useCells(model: YearModel, choice: string | null, fmt: Fmt): Cell[] {
+function useCells(model: YearModel, choice: string | null, fmt: Fmt): Measure[] {
     const copy = useIntlayer("dashboard-insights-year");
     const pro = useProMultiple(model);
     const keptText = useKeptNote(model, choice, fmt, pro?.times ?? null);
@@ -102,9 +105,10 @@ function useCells(model: YearModel, choice: string | null, fmt: Fmt): Cell[] {
     const [first] = logged;
     const last = logged.at(-1);
     const perMonth = model.monthsLogged === 0 ? 0 : Math.round(model.entries / model.monthsLogged);
-    const entries: Cell = {
+    const entries: Measure = {
+        icon: Coins01Icon,
         label: copy.kpi.entries,
-        note: copy.sub.aMonth({ count: perMonth }),
+        compare: copy.sub.aMonth({ count: perMonth }),
         value: model.entries,
     };
     const withYear = (key: string) => `${fmt.month(key)} ${key.slice(0, 4)}`;
@@ -120,10 +124,17 @@ function useCells(model: YearModel, choice: string | null, fmt: Fmt): Cell[] {
                 .value;
         })();
         return [
-            { label: copy.kpi.soFar, note: span, value: fmt.whole(model.spent) },
             {
+                gauge: model.monthsLogged / MONTHS_IN_YEAR,
+                icon: Calendar03Icon,
+                label: copy.kpi.soFar,
+                compare: span,
+                value: fmt.whole(model.spent),
+            },
+            {
+                icon: Calendar03Icon,
                 label: copy.kpi.monthsLogged,
-                note: first ? copy.sub.started({ month: fmt.longMonth(`${first.key}-15`) }) : undefined,
+                compare: first ? copy.sub.started({ month: fmt.longMonth(`${first.key}-15`) }) : undefined,
                 value: copy.ofTotal({ count: model.monthsLogged, total: MONTHS_IN_YEAR }),
             },
             entries,
@@ -142,21 +153,26 @@ function useCells(model: YearModel, choice: string | null, fmt: Fmt): Cell[] {
     const kept = model.keptHere;
     return [
         {
-            badge:
+            change:
                 choice !== null && model.prior ? <Change delta={model.prior.delta} goodDirection="down" /> : undefined,
+            icon: Calendar03Icon,
             label: copy.kpi.year,
-            note: choice !== null && model.prior ? copy.sub.vs({ span: range, year: Number(choice) - 1 }) : range,
+            compare: choice !== null && model.prior ? copy.sub.vs({ span: range, year: Number(choice) - 1 }) : range,
             value: fmt.whole(model.spent),
         },
         {
+            gauge: kept && kept.budgeted > 0 ? kept.kept / kept.budgeted : null,
+            icon: PiggyBankIcon,
             label: copy.kpi.kept,
-            note: keptText,
-            tone: kept ? undefined : "muted",
+            compare: keptText,
+            tone: kept ? "kept" : "muted",
             value: kept ? fmt.whole(kept.kept) : copy.noBudgets,
         },
         {
+            gauge: judged === 0 ? null : model.under.length / judged,
+            icon: Target01Icon,
             label: copy.kpi.months,
-            note: runs.length === 0 ? undefined : runs.join(", "),
+            compare: runs.length === 0 ? undefined : runs.join(", "),
             tone: judged === 0 ? "muted" : undefined,
             value: judged === 0 ? copy.noBudgets : copy.ofTotal({ count: model.under.length, total: judged }),
         },
@@ -169,7 +185,7 @@ function Legend({ netColor }: { netColor: string }) {
     return (
         <span className="text-muted-foreground text-app-caption flex items-center gap-3.5">
             <span className="flex items-center gap-1.5">
-                <span aria-hidden className="bg-app-strong size-2 rounded-xs" />
+                <span aria-hidden className="bg-app-trace size-2 rounded-xs" />
                 {copy.table.spent}
             </span>
             <span className="flex items-center gap-1.5">
@@ -239,13 +255,9 @@ function Body({ fmt, model }: { fmt: Fmt; model: YearModel }) {
     }));
     const label = copy.card.where.value;
     return (
-        <div className="mt-5 min-w-0 overflow-x-auto">
-            <div style={{ minWidth: LAYOUT.minWidth }}>
-                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                    <h2 className="text-app-title font-semibold">{copy.card.month}</h2>
-                    <Legend netColor={netColor} />
-                </div>
-                <div className="mt-1">
+        <div className="mt-4 min-w-0 overflow-x-auto">
+            <div className="flex flex-col gap-4" style={{ minWidth: LAYOUT.minWidth }}>
+                <Card action={<Legend netColor={netColor} />} panelClassName="p-3" title={copy.card.month}>
                     <MonthChart
                         compact={fmt.axis}
                         label={copy.chartLabel.value}
@@ -254,9 +266,8 @@ function Body({ fmt, model }: { fmt: Fmt; model: YearModel }) {
                         netColor={netColor}
                         selected={selected}
                     />
-                </div>
-                <h2 className="text-app-title mt-6 font-semibold">{copy.card.where}</h2>
-                <div className="mt-1">
+                </Card>
+                <Card panelClassName="p-3" title={copy.card.where}>
                     <HeatTable
                         after={[net]}
                         columns={columns}
@@ -270,7 +281,7 @@ function Body({ fmt, model }: { fmt: Fmt; model: YearModel }) {
                         total={total}
                         trailingLabels={[copy.table.total, copy.table.average]}
                     />
-                </div>
+                </Card>
             </div>
         </div>
     );
@@ -300,7 +311,7 @@ export function YearScreen() {
                 <Choice choice={choice} years={years} />
             </InsightsBar>
             <div className="mt-4">
-                <Strip cells={cells} dense />
+                <MeasureStrip measures={cells} />
             </div>
             {model.tooEarly ? <Young fmt={fmt} model={model} /> : <Body fmt={fmt} model={model} />}
             {model.tooEarly ? null : (

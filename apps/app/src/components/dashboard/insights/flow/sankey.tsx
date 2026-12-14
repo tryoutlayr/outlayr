@@ -19,7 +19,7 @@ const TIP_WIDTH = 244;
 const TIP_HEIGHT = 168;
 const TIP_GAP = 7;
 const LABEL_GAP = 12;
-const NAME_LIFT = 2;
+const NAME_HEIGHT = 18;
 const NOTE_DROP = 14;
 const HUB_NAME_LIFT = 24;
 const HUB_NOTE_LIFT = 8;
@@ -74,8 +74,8 @@ function Gradient({ id, color, stops }: { color: string; id: string; stops: read
 
 function Tip({ color, tip }: { color: string; tip: ChartTip }) {
     return (
-        <div className="bg-popover border-border rounded-app-lg pointer-events-none flex flex-col border px-3.5 py-3 shadow-lg">
-            <div className="text-app-label flex items-center gap-2 font-medium">
+        <div className="bg-app-group border-app-rule rounded-app-lg pointer-events-none flex flex-col border px-3.5 py-3 shadow-(--shadow-app-popover)">
+            <div className="text-app-label flex items-center gap-2 font-medium [overflow-wrap:anywhere]">
                 <span aria-hidden className="size-2.5 shrink-0 rounded-xs" style={{ background: color }} />
                 {tip.title}
             </div>
@@ -158,8 +158,8 @@ export function Sankey({ active, drawnOn, hub, label, mode, onActive, onOpen, so
         const textX = source ? left - LABEL_GAP : right + NODE_WIDTH + 10;
         const anchor = source ? "end" : "start";
         const openable = !source && onOpen !== undefined && node.tone === "category";
-        const text = dimmed && !on ? "fill-muted-foreground" : "fill-foreground";
-        const named = node.tone === "savings" && !dimmed ? "fill-app-spend" : text;
+        const text = dimmed && !on ? "text-app-muted" : "text-app-ink";
+        const named = node.tone === "savings" && !dimmed ? "text-app-spend" : text;
         return (
             <g
                 aria-label={`${node.name}, ${node.note}`}
@@ -194,18 +194,23 @@ export function Sankey({ active, drawnOn, hub, label, mode, onActive, onOpen, so
                     x={source ? left : right}
                     y={place.y}
                 />
-                <text
-                    className={cn(
-                        "text-app-label font-sans transition-colors duration-150",
-                        named,
-                        on ? "font-semibold" : "font-medium"
-                    )}
-                    style={{ textAnchor: anchor }}
-                    x={textX}
-                    y={centre - NAME_LIFT}
+                <foreignObject
+                    x={source ? 0 : textX}
+                    y={centre - NAME_HEIGHT}
+                    width={Math.max(0, source ? textX : width - textX)}
+                    height={NAME_HEIGHT}
                 >
-                    {node.name}
-                </text>
+                    <div
+                        className={cn(
+                            "text-app-label truncate leading-4.5 transition-colors duration-150",
+                            named,
+                            source && "text-right",
+                            on ? "font-semibold" : "font-medium"
+                        )}
+                    >
+                        {node.name}
+                    </div>
+                </foreignObject>
                 <text
                     className="dash-figure fill-muted-foreground text-app-caption transition-opacity duration-150"
                     opacity={dimmed && !on ? 0.6 : 1}
@@ -243,7 +248,10 @@ export function Sankey({ active, drawnOn, hub, label, mode, onActive, onOpen, so
                 </text>
             </svg>
             {tipped ? (
-                <div className="absolute z-10" style={{ left: tipLeft, top: tipTop, width: TIP_WIDTH }}>
+                <div
+                    className="pointer-events-none absolute z-10"
+                    style={{ left: tipLeft, top: tipTop, width: TIP_WIDTH }}
+                >
                     <Tip color={tipped.color} tip={tipped.tip} />
                 </div>
             ) : null}

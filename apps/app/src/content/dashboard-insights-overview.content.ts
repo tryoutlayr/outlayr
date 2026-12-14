@@ -655,6 +655,32 @@ const dashboardInsightsOverview = {
                 })
             ),
         },
+        change: {
+            title: t({
+                en: "Biggest change",
+                de: "Größte Veränderung",
+                es: "Mayor cambio",
+                fr: "Plus grand changement",
+                pt: "Maior mudança",
+                it: "Cambiamento maggiore",
+                nl: "Grootste verandering",
+                ja: "最も大きな変化",
+                ko: "가장 큰 변화",
+            }),
+            line: insert(
+                t({
+                    en: "{{now}} this period, {{usual}} usually.",
+                    de: "{{now}} in diesem Zeitraum, sonst {{usual}}.",
+                    es: "{{now}} en este periodo, normalmente {{usual}}.",
+                    fr: "{{now}} sur cette période, {{usual}} d'habitude.",
+                    pt: "{{now}} neste período, {{usual}} normalmente.",
+                    it: "{{now}} in questo periodo, di solito {{usual}}.",
+                    nl: "{{now}} deze periode, normaal {{usual}}.",
+                    ja: "今期{{now}}、普段は{{usual}}。",
+                    ko: "이번 기간 {{now}}, 평소 {{usual}}.",
+                })
+            ),
+        },
         panel: {
             position: insert(
                 t({

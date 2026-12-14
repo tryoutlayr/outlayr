@@ -1,4 +1,7 @@
 import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
+import ArrowDownLeft01Icon from "@hugeicons/core-free-icons/ArrowDownLeft01Icon";
+import PiggyBankIcon from "@hugeicons/core-free-icons/PiggyBankIcon";
+import Wallet01Icon from "@hugeicons/core-free-icons/Wallet01Icon";
 import { useNavigate } from "@tanstack/react-router";
 import { Button } from "panelui-web/button";
 import { useContext, useState } from "react";
@@ -18,7 +21,8 @@ import { viewTransition } from "@/lib/motion";
 import { InsightsBar, PeriodControls } from "../bar";
 import { OTHER_COLOR } from "../flow";
 import { useInsightsFormat } from "../format";
-import { Card, onwardSearch } from "../parts";
+import type { Measure } from "../parts";
+import { MeasureStrip, Card, onwardSearch } from "../parts";
 import { Drill } from "./drill";
 import { foldTail } from "./layout";
 import { FlowList } from "./lists";
@@ -27,8 +31,6 @@ import { flowMap } from "./model";
 import type { FlowEdge, FlowMap } from "./model";
 import { Sankey } from "./sankey";
 import type { ChartNode, ChartTip } from "./sankey";
-import { Strip } from "./strip";
-import type { Cell } from "./strip";
 
 const PERCENT = 100;
 const percent = (share: number) => `${Math.round(share * PERCENT)}%`;
@@ -154,27 +156,34 @@ function useSentence(map: FlowMap, fmt: Fmt) {
     return map.kept > 0 ? sentence.kept({ ...values, kept: String(kept) }) : sentence.even(values);
 }
 
-function useCells(map: FlowMap, fmt: Fmt): Cell[] {
+function useCells(map: FlowMap, fmt: Fmt): Measure[] {
+    const { incomeTracking } = useContext(LedgerSettingsContext);
     const { kpi } = useIntlayer("dashboard-insights-flow");
     const quiet = map.income === 0 && map.spent === 0;
     const keptTone = (() => {
         if (map.kept === 0) {
             return "muted";
         }
-        return map.kept > 0 ? "income" : "spend";
+        return map.kept > 0 ? "kept" : "spend";
     })();
     return [
         {
+            gauge: null,
+            icon: ArrowDownLeft01Icon,
             label: kpi.in,
             tone: map.income > 0 ? "income" : "muted",
             value: map.income > 0 ? fmt.signed(map.income) : fmt.amount(0),
         },
         {
+            gauge: incomeTracking && map.income > 0 ? map.spent / map.income : null,
+            icon: Wallet01Icon,
             label: kpi.out,
-            tone: quiet ? "muted" : undefined,
+            tone: quiet ? "muted" : "spend",
             value: map.spent === 0 ? fmt.amount(0) : fmt.amount(-map.spent),
         },
         {
+            gauge: incomeTracking && map.income > 0 ? Math.max(map.kept, 0) / map.income : null,
+            icon: PiggyBankIcon,
             label: map.deficit ? kpi.savings : kpi.kept,
             tone: keptTone,
             value: map.kept === 0 ? fmt.amount(0) : fmt.signed(map.kept),
@@ -232,12 +241,17 @@ function Flow() {
                 <PeriodControls />
             </InsightsBar>
             <div className="mt-4">
-                <Strip aside={quiet || !incomeTracking ? undefined : sentence} cells={cells} />
+                <MeasureStrip measures={cells} />
+                {quiet || !incomeTracking ? null : (
+                    <p className="text-app-label mt-2 leading-5 [overflow-wrap:anywhere]">{sentence}</p>
+                )}
             </div>
             {quiet ? (
                 <Quiet spanName={fmt.spanShort(span)} />
             ) : (
-                <div className={`mt-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_344px] ${CHART_ROW}`}>
+                <div
+                    className={`mt-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,2.3fr)_minmax(0,1fr)] ${CHART_ROW}`}
+                >
                     <Card
                         action={
                             <span className="dash-figure text-muted-foreground text-app-label font-normal">
@@ -246,7 +260,8 @@ function Flow() {
                                 })}
                             </span>
                         }
-                        className="min-h-140"
+                        // Too narrow for its labels on a phone. The lists below carry the same flows.
+                        className="min-h-140 max-md:hidden"
                         panelClassName="relative overflow-hidden p-0"
                         title={copy.chart}
                     >

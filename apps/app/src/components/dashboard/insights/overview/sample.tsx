@@ -1,4 +1,8 @@
 import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
+import ArrowDownLeft01Icon from "@hugeicons/core-free-icons/ArrowDownLeft01Icon";
+import Calendar01Icon from "@hugeicons/core-free-icons/Calendar01Icon";
+import PiggyBankIcon from "@hugeicons/core-free-icons/PiggyBankIcon";
+import Wallet01Icon from "@hugeicons/core-free-icons/Wallet01Icon";
 import { SUGGESTED_CATEGORY_PRESETS } from "@outlayr/money/category-rules";
 import { Badge } from "panelui-web/badge";
 import { Button } from "panelui-web/button";
@@ -13,8 +17,8 @@ import { NEUTRAL_COLOR } from "@/lib/dashboard-series-ledger";
 
 import { InsightsBar } from "../bar";
 import { useInsightsFormat } from "../format";
-import { Change, FIGURE, Flat, KpiStrip, NOTE, Note, Pill, STATEMENT, Track, Tray } from "../parts";
-import type { Tone } from "../parts";
+import { Change, FIGURE, Flat, MeasureStrip, NOTE, Note, Pill, STATEMENT, Track, Tray } from "../parts";
+import type { Measure, Tone } from "../parts";
 
 const DAYS = 31;
 const SPENT = 3210;
@@ -47,8 +51,8 @@ function SampleRow({ chip, detail, rank, title, tone, visual }: SampleRowProps) 
         <div className="grid grid-cols-[1.5rem_minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-2.5 sm:grid-cols-[1.5rem_minmax(0,1fr)_7rem_auto]">
             <span className={`${FIGURE} text-app-label text-muted-foreground`}>{rank}</span>
             <span className="min-w-0">
-                <span className="text-app-label block truncate font-medium">{title}</span>
-                <span className="text-muted-foreground text-app-caption block truncate">{detail}</span>
+                <span className="text-app-label block font-medium [overflow-wrap:anywhere]">{title}</span>
+                <span className="text-muted-foreground text-app-caption block [overflow-wrap:anywhere]">{detail}</span>
             </span>
             <span className="hidden justify-self-end sm:block">{visual}</span>
             <span className="flex justify-end">
@@ -88,47 +92,49 @@ export function SampleOverview() {
                 </Button>
             </Tray>
             <div className="mt-4">
-                <KpiStrip
-                    figures={[
-                        {
-                            foot: (
-                                <>
-                                    <Change delta={(SPENT - BEFORE) / BEFORE} goodDirection="down" />
-                                    <Note>{versus}</Note>
-                                </>
-                            ),
-                            label: copy.kpi.spent,
-                            value: money(SPENT),
-                        },
-                        {
-                            foot: (
-                                <>
-                                    <Change delta={0} />
-                                    <Note>{versus}</Note>
-                                </>
-                            ),
-                            label: copy.kpi.income,
-                            value: money(INCOME),
-                        },
-                        {
-                            foot: (
-                                <>
-                                    <Flat>{`${Math.round((KEPT / INCOME) * 100)}%`}</Flat>
-                                    <Note>{copy.kpi.ofIncome}</Note>
-                                </>
-                            ),
-                            label: copy.kpi.kept,
-                            value: money(KEPT),
-                        },
-                        {
-                            foot: <Note>{copy.kpi.days({ count: String(DAYS) })}</Note>,
-                            label: copy.kpi.byDay,
-                            value: money(SPENT / DAYS),
-                        },
-                    ]}
+                <MeasureStrip
+                    measures={
+                        [
+                            {
+                                change: <Change delta={(SPENT - BEFORE) / BEFORE} goodDirection="down" />,
+                                compare: <Note>{versus}</Note>,
+                                icon: Wallet01Icon,
+                                label: copy.kpi.spent,
+                                tone: "spend",
+                                value: money(SPENT),
+                            },
+                            {
+                                change: <Change delta={0} />,
+                                compare: <Note>{versus}</Note>,
+                                icon: ArrowDownLeft01Icon,
+                                label: copy.kpi.income,
+                                tone: "income",
+                                value: money(INCOME),
+                            },
+                            {
+                                compare: (
+                                    <>
+                                        <Flat>{`${Math.round((KEPT / INCOME) * 100)}%`}</Flat>
+                                        <Note>{copy.kpi.ofIncome}</Note>
+                                    </>
+                                ),
+                                gauge: KEPT / INCOME,
+                                icon: PiggyBankIcon,
+                                label: copy.kpi.kept,
+                                tone: "kept",
+                                value: money(KEPT),
+                            },
+                            {
+                                compare: <Note>{copy.kpi.days({ count: String(DAYS) })}</Note>,
+                                icon: Calendar01Icon,
+                                label: copy.kpi.byDay,
+                                value: money(SPENT / DAYS),
+                            },
+                        ] satisfies Measure[]
+                    }
                 />
             </div>
-            <div className="border-border bg-card rounded-app-xl mt-5 overflow-hidden border">
+            <div className="app-panel mt-4 overflow-hidden">
                 <SampleRow
                     chip={fmt.signed(171.52)}
                     detail={
@@ -145,7 +151,7 @@ export function SampleOverview() {
                         <Track className="bg-app-strong/40" color="var(--color-destructive)" max={700} value={771.52} />
                     }
                 />
-                <div className="border-border border-t">
+                <div className="border-app-rule border-t">
                     <SampleRow
                         chip={fmt.signed(186.77)}
                         detail={
@@ -170,7 +176,7 @@ export function SampleOverview() {
                         }
                     />
                 </div>
-                <div className="border-border border-t">
+                <div className="border-app-rule border-t">
                     <SampleRow
                         chip={fmt.signed(KEPT)}
                         detail={
@@ -203,7 +209,9 @@ export function SampleOverview() {
                                 className="size-2.5 shrink-0 rounded-xs"
                                 style={{ background: category.color }}
                             />
-                            <span className="min-w-0 truncate">{copy.sample.categories[category.id]}</span>
+                            <span className="min-w-0 [overflow-wrap:anywhere]">
+                                {copy.sample.categories[category.id]}
+                            </span>
                             <span className={`${FIGURE} ml-auto whitespace-nowrap`}>{fmt.amount(category.spent)}</span>
                         </div>
                     ))}

@@ -1,3 +1,4 @@
+import { useMatches } from "@tanstack/react-router";
 import { useSyncExternalStore } from "react";
 
 const WIDE = "(min-width: 1024px)";
@@ -59,11 +60,14 @@ function subscribePhone(onChange: () => void) {
     return () => query.removeEventListener("change", onChange);
 }
 
-/** Under the width the Insights tabs are drawn for, where the single phone screen stands in. */
-export function usePhone() {
-    return useSyncExternalStore(
+/** Phones summarise every tab on one overview at `/insights`; each other tab opens as its own screen. */
+export function useInsightsLayout() {
+    // The URL can advance before Reports and Breakdown have the active match their search hooks read.
+    const tab = useMatches({ select: (matches) => matches.at(-1)?.pathname.split("/")[2] ?? "" });
+    const phone = useSyncExternalStore(
         subscribePhone,
         () => window.matchMedia(PHONE).matches,
         () => false
     );
+    return { aggregate: phone && tab === "", phone, tab };
 }

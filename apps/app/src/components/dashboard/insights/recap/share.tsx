@@ -49,13 +49,13 @@ function headlineOf(
 
 function useCardInput(
     { format, monthLabel, priorName, recap, whole }: Omit<ShareDialogProps, "onClose" | "open">,
-    amounts: boolean
+    { amounts, categories }: { amounts: boolean; categories: boolean }
 ) {
     const { card } = useIntlayer("dashboard-insights-recap");
     const change = recap.spentChange === null ? null : Math.round(recap.spentChange * PERCENT);
     const headline = headlineOf(card, change, { monthLabel, priorName });
     return {
-        categories: recap.rows.map((row) => ({
+        categories: (categories ? recap.rows : []).map((row) => ({
             amount: amounts ? format.amount(row.amount) : null,
             color: row.color === "" ? null : row.color,
             fraction: row.share,
@@ -77,11 +77,12 @@ export function ShareDialog({ onClose, open, ...rest }: ShareDialogProps) {
     const { dialog } = useIntlayer("dashboard-insights-recap");
     const timers = useTimers();
     const [amounts, setAmounts] = useState(false);
+    const [categories, setCategories] = useState(true);
     const [size, setSize] = useState<CardSize>("4:5");
     const [made, setMade] = useState<{ blob: Blob; of: object; url: string } | null>(null);
     const [failed, setFailed] = useState(false);
     const [copied, setCopied] = useState(false);
-    const input = useCardInput(rest, amounts);
+    const input = useCardInput(rest, { amounts, categories });
     const drawn = [input, size] as const;
     const canCopy = "ClipboardItem" in globalThis && "clipboard" in navigator && "write" in navigator.clipboard;
 
@@ -157,7 +158,8 @@ export function ShareDialog({ onClose, open, ...rest }: ShareDialogProps) {
                         {made === null ? null : (
                             <img
                                 alt={dialog.preview.value}
-                                className="block max-h-full max-w-full object-contain"
+                                aria-busy={ready === null}
+                                className={`block max-h-full max-w-full object-contain ${ready === null ? "opacity-40" : ""}`}
                                 height={height}
                                 src={made.url}
                                 width={width}
@@ -165,14 +167,23 @@ export function ShareDialog({ onClose, open, ...rest }: ShareDialogProps) {
                         )}
                     </div>
                     <div className="flex flex-col">
-                        <div className="border-border flex min-h-14 items-center justify-between gap-3 border-y">
+                        <div className="border-app-rule flex min-h-14 items-center justify-between gap-3 border-y">
                             <label className="text-app-body flex flex-col" htmlFor="recap-amounts">
                                 <span>{dialog.amounts}</span>
-                                <span className="text-muted-foreground text-app-caption">{dialog.amountsHint}</span>
+                                <span className="text-muted-foreground text-app-caption">
+                                    {categories ? dialog.amountsHint : dialog.amountsTotalHint}
+                                </span>
                             </label>
                             <Switch checked={amounts} id="recap-amounts" onCheckedChange={setAmounts} />
                         </div>
-                        <div className="border-border flex min-h-14 items-center justify-between gap-3 border-b">
+                        <div className="border-app-rule flex min-h-14 items-center justify-between gap-3 border-b">
+                            <label className="text-app-body flex flex-col" htmlFor="recap-categories">
+                                <span>{dialog.categories}</span>
+                                <span className="text-muted-foreground text-app-caption">{dialog.categoriesHint}</span>
+                            </label>
+                            <Switch checked={categories} id="recap-categories" onCheckedChange={setCategories} />
+                        </div>
+                        <div className="border-app-rule flex min-h-14 items-center justify-between gap-3 border-b">
                             <span className="text-app-body">{dialog.size}</span>
                             <Tabs onValueChange={(next: CardSize) => setSize(next)} value={size} variant="segmented">
                                 <Tabs.List aria-label={dialog.size.value}>

@@ -1,7 +1,7 @@
 export const NODE_WIDTH = 12;
-export const RIGHT_LABEL = 132;
+export const RIGHT_LABEL = 144;
 const HUB_AT = 330 / 760;
-const BOTTOM = { drill: 20, flow: 8 } as const;
+const BOTTOM = { drill: 20, flow: 16 } as const;
 /** What the hub's name and note need above it. */
 const HUB_HEAD = 38;
 /** How many bars the right side keeps before the smallest fold into one, so every label has room. */
@@ -11,7 +11,7 @@ const LABEL_ROOM = 18;
 const slot = (size: number) => Math.max(size, LABEL_ROOM);
 const SETTINGS = {
     drill: { gap: 32, left: 86, top: 20 },
-    flow: { gap: 20, left: 112, top: 6 },
+    flow: { gap: 20, left: 112, top: 12 },
 } as const;
 
 export type SankeyMode = keyof typeof SETTINGS;

@@ -1,10 +1,14 @@
 import ArrowLeft02Icon from "@hugeicons/core-free-icons/ArrowLeft02Icon";
 import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
 import ArrowUpRight01Icon from "@hugeicons/core-free-icons/ArrowUpRight01Icon";
+import GaugeIcon from "@hugeicons/core-free-icons/GaugeIcon";
+import PercentIcon from "@hugeicons/core-free-icons/PercentIcon";
+import Target01Icon from "@hugeicons/core-free-icons/Target01Icon";
+import Wallet01Icon from "@hugeicons/core-free-icons/Wallet01Icon";
 import { Link } from "@tanstack/react-router";
 import { Button } from "panelui-web/button";
 import { Table } from "panelui-web/table";
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { Glyph } from "@/components/dashboard/accounts/glyph";
@@ -15,20 +19,20 @@ import { PageBar } from "@/components/dashboard/shell/page-bar";
 import { MerchantTile } from "@/components/ledger/tiles";
 import { NEUTRAL_COLOR } from "@/lib/dashboard-series-ledger";
 import { periodKindOf } from "@/lib/dashboard-series-period";
+import { LedgerSettingsContext } from "@/lib/ledger-settings";
 import { viewTransition } from "@/lib/motion";
 import { useShowMore } from "@/lib/show-more";
 
 import { PeriodStepper } from "../bar";
 import { OTHER_COLOR } from "../flow";
 import { useInsightsFormat } from "../format";
-import { Card, Change } from "../parts";
+import type { Measure } from "../parts";
+import { MeasureStrip, Card, Change } from "../parts";
 import { foldTail } from "./layout";
 import { drillOf } from "./model";
 import type { Drill as DrillModel } from "./model";
 import { Sankey } from "./sankey";
 import type { ChartNode } from "./sankey";
-import { Strip } from "./strip";
-import type { Cell } from "./strip";
 
 const PERCENT = 100;
 // A long span can hold every entry in the category.
@@ -56,16 +60,26 @@ function useDrill(categoryId: string) {
     };
 }
 
-function useCells(drill: DrillModel, fmt: Fmt): Cell[] {
+function useCells(drill: DrillModel, fmt: Fmt): Measure[] {
     const copy = useIntlayer("dashboard-insights-flow");
+    const { incomeTracking } = useContext(LedgerSettingsContext);
     const { budget, ofIncome, prior, spent, versus } = drill;
-    const cells: Cell[] = [{ label: copy.drill.spent, value: fmt.amount(spent) }];
+    const cells: Measure[] = [
+        {
+            gauge: incomeTracking ? ofIncome : null,
+            icon: Wallet01Icon,
+            label: copy.drill.spent,
+            tone: "spend",
+            value: fmt.amount(spent),
+        },
+    ];
     if (ofIncome !== null) {
-        cells.push({ label: copy.drill.ofIncome, value: percent(ofIncome) });
+        cells.push({ icon: PercentIcon, label: copy.drill.ofIncome, value: percent(ofIncome) });
     }
     if (versus) {
         cells.push({
-            badge: <Change delta={versus.delta} goodDirection="down" />,
+            change: <Change delta={versus.delta} goodDirection="down" />,
+            icon: GaugeIcon,
             label: copy.drill.versus({ period: fmt.spanShort(prior) }),
             value: fmt.signed(versus.amount),
         });
@@ -74,6 +88,8 @@ function useCells(drill: DrillModel, fmt: Fmt): Cell[] {
         const over = budget.overBudget;
         const amount = fmt.amount(Math.abs(over ? spent - budget.effectiveLimit : budget.remaining));
         cells.push({
+            gauge: budget.effectiveLimit > 0 ? spent / budget.effectiveLimit : null,
+            icon: Target01Icon,
             label: copy.budget({ amount: fmt.whole(budget.effectiveLimit) }),
             tone: over ? "spend" : undefined,
             value: (over ? copy.drill.over : copy.drill.under)({ amount }),
@@ -87,7 +103,7 @@ function Header({ categoryId, name }: { categoryId: string; name: string }) {
     const copy = useIntlayer("dashboard-insights-flow");
     const { tabs } = useIntlayer("dashboard-insights-bar");
     return (
-        <header className="border-border -mx-4 border-b px-4 sm:-mx-6 sm:px-6">
+        <header className="-mx-4 px-4 sm:-mx-6 sm:px-6 [&_h1]:[overflow-wrap:anywhere] [&_h1]:whitespace-normal">
             <PageBar
                 leading={
                     <>
@@ -180,7 +196,7 @@ function Entries({ categoryId, drill }: { categoryId: string; drill: DrillModel 
             title={count === 1 ? copy.entry : copy.entries({ count: String(count) })}
         >
             <Table framed maxHeight="none">
-                <Table.Header className="in-data-[sticky]:bg-card">
+                <Table.Header className="in-data-[sticky]:bg-app-group">
                     <Table.Row>
                         <Table.Head>{copy.merchant}</Table.Head>
                         <Table.Head>{copy.date}</Table.Head>
@@ -202,7 +218,7 @@ function Entries({ categoryId, drill }: { categoryId: string; drill: DrillModel 
                             </Table.Cell>
                         </Table.Row>
                     ))}
-                    <Table.Row className="bg-muted/40 font-semibold">
+                    <Table.Row className="bg-app-fill font-semibold">
                         <Table.Cell>{copy.total}</Table.Cell>
                         <Table.Cell />
                         <Table.Cell align="end" className="dash-figure">
@@ -276,7 +292,7 @@ export function Drill({ categoryId }: { categoryId: string }) {
         <>
             <Header categoryId={categoryId} name={name} />
             <div className="mt-4">
-                <Strip cells={cells} />
+                <MeasureStrip measures={cells} />
             </div>
             {drill.spent === 0 ? (
                 <Card className="mt-4 xl:h-188" title={copy.chart}>

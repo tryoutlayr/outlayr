@@ -1,7 +1,7 @@
 import ArrowUpRight01Icon from "@hugeicons/core-free-icons/ArrowUpRight01Icon";
+import type { HugeiconsIcon } from "@hugeicons/react";
 import { Link } from "@tanstack/react-router";
 import { Button } from "panelui-web/button";
-import { Frame } from "panelui-web/frame";
 import { Kpi } from "panelui-web/kpi";
 import type { KpiGoodDirection } from "panelui-web/kpi";
 import type { ComponentProps, CSSProperties, ReactNode } from "react";
@@ -33,7 +33,7 @@ interface CardProps extends Omit<ComponentProps<"section">, "title"> {
     title?: ReactNode;
 }
 
-/** A PanelUI frame: a labelled tray around one panel. Without a title or statement it is the panel alone. */
+/** The outline panel: a title row and a flat surface, with no tray set into it. */
 export function Card({
     action,
     children,
@@ -45,67 +45,114 @@ export function Card({
     ...props
 }: CardProps) {
     const headed = title !== undefined || statement !== undefined;
-    if (!headed) {
-        return (
-            <Frame className={`min-w-0 ${className}`} render={<section {...props} />} variant="plain">
-                <Frame.Panel className={`flex-1 divide-y-0 ${panelClassName}`}>{children}</Frame.Panel>
-            </Frame>
-        );
-    }
     return (
-        <Frame className={`min-w-0 ${className}`} render={<section {...props} />}>
-            <Frame.Header className={statement === undefined ? "" : "items-start pt-4"}>
-                {statement === undefined ? (
-                    <Frame.Title as="h2">{title}</Frame.Title>
-                ) : (
-                    <Frame.Title as="h2" className={`text-foreground ${STATEMENT}`}>
-                        {statement}
-                    </Frame.Title>
-                )}
-                {action ? (
-                    <Frame.Action className={statement === undefined ? "row-span-1 self-center" : ""}>
-                        {action}
-                    </Frame.Action>
-                ) : null}
-            </Frame.Header>
-            <Frame.Panel className={`flex-1 divide-y-0 ${panelClassName}`}>{children}</Frame.Panel>
-            {footer ? <Frame.Footer>{footer}</Frame.Footer> : null}
-        </Frame>
+        <section className={`app-rise-in app-panel flex min-w-0 flex-col ${className}`} {...props}>
+            {headed ? (
+                <div className="flex min-h-12 shrink-0 items-start gap-3 px-4 pt-3.5 pb-2.5">
+                    <h2
+                        className={`text-app-title min-w-0 font-semibold ${statement === undefined ? "" : "text-foreground"}`}
+                    >
+                        {statement === undefined ? title : statement}
+                    </h2>
+                    {action ? <div className="ml-auto shrink-0 self-center">{action}</div> : null}
+                </div>
+            ) : null}
+            <div className={`flex-1 ${panelClassName}`}>{children}</div>
+            {footer ? <div className="border-app-rule shrink-0 border-t px-4 py-3">{footer}</div> : null}
+        </section>
     );
 }
 
-/** The raised tray with nothing set into it, for a card whose content sits on the tray itself. */
+/** The panel with nothing set into it, for content that sits on the surface itself. */
 export function Tray({ children, className = "", ...props }: ComponentProps<"section">) {
     return (
-        <Frame className={`min-w-0 ${className}`} render={<section {...props} />}>
+        <section className={`app-rise-in app-panel flex min-w-0 flex-col ${className}`} {...props}>
             {children}
-        </Frame>
+        </section>
     );
 }
 
-export interface Figure {
-    foot?: ReactNode;
+const GAUGE_SEGMENTS = 20;
+
+type MeasureTone = "income" | "kept" | "muted" | "spend";
+
+const TONE_TEXT: Record<MeasureTone, string> = {
+    income: "text-app-income",
+    kept: "text-app-kept",
+    muted: "text-muted-foreground",
+    spend: "text-app-spend",
+};
+
+const TONE_FILL: Record<MeasureTone, string> = {
+    income: "var(--color-app-income)",
+    kept: "var(--color-app-kept)",
+    muted: "var(--color-app-ghost)",
+    spend: "var(--color-app-trace)",
+};
+
+export interface Measure {
+    change?: ReactNode;
+    /** A share of a whole the screen already knows, from 0 to 1. Left off when there is no such whole. */
+    gauge?: number | null;
+    icon?: ComponentProps<typeof HugeiconsIcon>["icon"];
     label: ReactNode;
+    tone?: MeasureTone;
     value: ReactNode;
+    compare?: ReactNode;
 }
 
-/** The row of figures that opens a tab. */
-export function KpiStrip({ figures }: { figures: readonly Figure[] }) {
+/** A segmented bar: how much of the whole the figure takes. Decorative, since the comparison spells it out. */
+function Gauge({ share, tone }: { share: number; tone: MeasureTone }) {
+    const filled = Math.round(Math.min(Math.max(share, 0), 1) * GAUGE_SEGMENTS);
     return (
-        <Kpi.Group
-            className="max-lg:grid max-lg:grid-cols-2 max-lg:gap-x-4 max-lg:gap-y-5 max-lg:divide-x-0 max-lg:*:px-0 lg:grid lg:auto-cols-fr lg:grid-flow-col"
-            surface
-        >
-            {figures.map((figure, index) => (
-                <Kpi className="min-w-0 gap-0" key={index}>
-                    <Kpi.Title>{figure.label}</Kpi.Title>
-                    <Kpi.Value className={`${FIGURE} text-app-figure mt-2 truncate font-semibold`}>
-                        {figure.value}
-                    </Kpi.Value>
-                    <Kpi.Footer className="text-app-caption mt-1 h-5 min-w-0 gap-2">{figure.foot}</Kpi.Footer>
-                </Kpi>
+        <span aria-hidden className="mt-2 flex h-1 gap-0.5 overflow-hidden [contain:inline-size]">
+            {Array.from({ length: GAUGE_SEGMENTS }, (_, index) => (
+                <span
+                    className="min-w-0 flex-1"
+                    key={index}
+                    style={{ background: index < filled ? TONE_FILL[tone] : "var(--color-app-strong)" }}
+                />
             ))}
-        </Kpi.Group>
+        </span>
+    );
+}
+
+/** A long amount can claim a wider column or a row of its own without splitting its digits. */
+export function MeasureStrip({ measures }: { measures: readonly Measure[] }) {
+    return (
+        <div className="app-panel @container flex flex-wrap gap-4 p-4">
+            {measures.map((measure, index) => {
+                const tone = measure.tone ?? "muted";
+                return (
+                    <div
+                        className="app-rise-in @min-[50rem]:not-first:border-app-rule max-w-full min-w-min grow basis-[calc(50%-0.5rem)] @min-[50rem]:basis-0 @min-[50rem]:not-first:border-l @min-[50rem]:not-first:pl-4"
+                        key={index}
+                        style={stepStyle(index)}
+                    >
+                        <div className="flex min-h-5 flex-wrap items-center gap-x-2 gap-y-1">
+                            <span className="text-app-muted text-app-label flex min-w-0 items-center gap-1.5 font-medium [overflow-wrap:anywhere]">
+                                {measure.icon ? <Glyph icon={measure.icon} size={14} /> : null}
+                                <span className="min-w-0">{measure.label}</span>
+                            </span>
+                            {measure.change ? <span className="ml-auto shrink-0">{measure.change}</span> : null}
+                        </div>
+                        <div
+                            className={`mt-1.5 whitespace-nowrap ${FIGURE} text-app-title @min-[19rem]:text-app-compact @min-[42rem]:text-app-heading @min-[60rem]:text-app-figure font-medium ${measure.tone ? TONE_TEXT[tone] : "text-app-ink"}`}
+                        >
+                            {measure.value}
+                        </div>
+                        {measure.gauge === undefined || measure.gauge === null ? null : (
+                            <Gauge share={measure.gauge} tone={tone} />
+                        )}
+                        {measure.compare === undefined ? null : (
+                            <div className="text-muted-foreground text-app-caption mt-1.5 flex min-w-0 items-center gap-2 leading-4">
+                                {measure.compare}
+                            </div>
+                        )}
+                    </div>
+                );
+            })}
+        </div>
     );
 }
 
@@ -158,7 +205,7 @@ export function Note({ children, className = "" }: { children: ReactNode; classN
 }
 
 export function Swatch({ color }: { color: string }) {
-    return <span aria-hidden className="size-2.5 shrink-0 rounded-xs" style={{ background: color }} />;
+    return <span aria-hidden className="inline-block size-2.5 shrink-0 rounded-xs" style={{ background: color }} />;
 }
 
 /** A filled share of a track. `value` and `max` are amounts; a track with no max is empty. */
