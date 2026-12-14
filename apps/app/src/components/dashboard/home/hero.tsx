@@ -4,13 +4,15 @@ import ChartLineData01Icon from "@hugeicons/core-free-icons/ChartLineData01Icon"
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Link } from "@tanstack/react-router";
 import { Button } from "panelui-web/button";
+import { useToast } from "panelui-web/toast";
 import type { ReactNode } from "react";
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { searchPatch } from "@/components/dashboard/shell/filters";
 import { IconButton } from "@/components/ui/icon-button";
+import { warmChunk } from "@/lib/chunk-reload";
 import { NEUTRAL_COLOR } from "@/lib/dashboard-series-ledger";
 import { isPeriodKey, priorSlice } from "@/lib/dashboard-series-period";
 import type { Period } from "@/lib/dashboard-series-period";
@@ -20,12 +22,31 @@ import { viewTransition } from "@/lib/motion";
 
 import { PANEL, COMPACT } from "./card-frame";
 import { Empty } from "./empty";
-import { EveryDayPanel } from "./every-day";
 import { titled, useCategoryName, useDateFormat } from "./format";
 import { everyDayKind, spendSplit } from "./model";
 import type { SetupState, SpendSlice } from "./model";
 import { spendingPace } from "./pace";
 import { PaceChart } from "./pace-chart";
+
+type CalendarModule = typeof import("./every-day");
+let calendarRequest: Promise<CalendarModule> | undefined;
+
+function prepareCalendar() {
+    if (!calendarRequest) {
+        // A failed optional view must not reload the dashboard underneath the visitor.
+        const request = import("./every-day").catch((error: Error) => {
+            calendarRequest = undefined;
+            throw error;
+        });
+        calendarRequest = request;
+        warmChunk(() => request);
+    }
+    return calendarRequest;
+}
+
+function warmCalendar() {
+    void prepareCalendar();
+}
 
 const CHART_PANEL = `${PANEL} ${COMPACT} flex min-h-[306px] flex-col p-5 @max-[40rem]:min-h-0 @max-[40rem]:p-0`;
 const HEADING = "text-app-title min-h-6 font-semibold tracking-tight";
@@ -81,11 +102,14 @@ function LegendItem({ name, tone }: { name: LegendName; tone: "trace" | "ghost" 
     );
 }
 
-function PacePanel({ quiet, setup }: { quiet: boolean; setup: SetupState | null }) {
+function PacePanel({ quiet }: { quiet: boolean }) {
     const { filters, ledger, setFilters } = useDashboard();
     const copy = useIntlayer("dashboard-home");
     const { empty } = useIntlayer("dashboard-ledger");
-    const [days, setDays] = useState(false);
+    const { crash } = useIntlayer("dashboard-shell");
+    const toast = useToast();
+    const [panel, setPanel] = useState<CalendarModule | null>(null);
+    const [pending, startTransition] = useTransition();
     const legend = usePaceLegend();
     const points = spendingPace(ledger, filters.range, filters, filters.categories);
     const end = points.at(-1);
@@ -96,7 +120,24 @@ function PacePanel({ quiet, setup }: { quiet: boolean; setup: SetupState | null 
         ? { title: copy.hero.quietTitle, body: copy.hero.quietLine }
         : { title: copy.hero.emptyTitle, body: copy.hero.emptyLine };
     const daysLabel = everyDayKind(filters.range) === "year" ? copy.everyDay.monthTitle : copy.everyDay.title;
-    const calendar = days && !noSpending;
+    const calendar = noSpending ? null : panel;
+    const toggle = () => {
+        if (calendar) {
+            setPanel(null);
+            return;
+        }
+        startTransition(async () => {
+            try {
+                setPanel(await prepareCalendar());
+            } catch {
+                toast.add({
+                    actionProps: { children: crash.reload.value, onClick: () => window.location.reload() },
+                    title: crash.title.value,
+                    type: "destructive",
+                });
+            }
+        });
+    };
     return (
         <section className={`${CHART_PANEL} @container/pace`}>
             <div
@@ -113,10 +154,14 @@ function PacePanel({ quiet, setup }: { quiet: boolean; setup: SetupState | null 
                 ) : null}
                 {noSpending ? null : (
                     <IconButton
-                        className={calendar || !compare ? "ms-auto" : "@max-sm/pace:ms-auto"}
+                        aria-busy={pending}
+                        className={`${calendar || !compare ? "ms-auto" : "@max-sm/pace:ms-auto"} aria-busy:bg-app-hover`}
                         icon={calendar ? ChartLineData01Icon : Calendar03Icon}
                         label={(calendar ? copy.pace.title : daysLabel).value}
-                        onClick={() => setDays(!calendar)}
+                        onClick={pending ? undefined : toggle}
+                        onFocus={warmCalendar}
+                        onPointerDown={warmCalendar}
+                        onPointerEnter={warmCalendar}
                         size="sm"
                     />
                 )}
@@ -135,7 +180,7 @@ function PacePanel({ quiet, setup }: { quiet: boolean; setup: SetupState | null 
                     title={filtered ? empty.noResults : placeholder.title}
                 />
             ) : null}
-            {calendar ? <EveryDayPanel quiet={quiet} setup={setup} /> : null}
+            {calendar ? <calendar.EveryDayPanel /> : null}
             {!calendar && !noSpending ? <PaceChart compare={compare} points={points} /> : null}
         </section>
     );
@@ -276,7 +321,7 @@ function CategoriesPanel({ setup }: { setup: SetupState | null }) {
 export function SpentHero({ quiet, setup }: { quiet: boolean; setup: SetupState | null }) {
     return (
         <div className="grid min-w-0 grid-cols-1 gap-4 @4xl:grid-cols-[minmax(0,63fr)_minmax(0,37fr)]">
-            <PacePanel quiet={quiet} setup={setup} />
+            <PacePanel quiet={quiet} />
             <CategoriesPanel setup={setup} />
         </div>
     );
