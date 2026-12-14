@@ -18,6 +18,7 @@ import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { StatusBars } from "@/components/dashboard/shell/status-bars";
 import { LookTile } from "@/components/ledger/tiles";
 import { liveCategories } from "@/lib/category-writes";
+import { useChartMotion } from "@/lib/chart-motion";
 import { categoryBudget } from "@/lib/dashboard-series";
 import { periodOf, shiftPeriodKey } from "@/lib/dashboard-series-period";
 import { useDisplayFormat } from "@/lib/ledger-settings";
@@ -64,6 +65,7 @@ export function CategoryDetail({ categoryId }: { categoryId: string }) {
     const { filters, ledger } = useDashboard();
     const { money } = useDisplayFormat();
     const date = useDateFormat();
+    const chartMotion = useChartMotion();
     const periodTitle = usePeriodTitle(ledger.firstDayOfMonth, filters.currentKey);
     const [key, setKey] = useState(filters.currentKey);
     const [editing, setEditing] = useState<EditorTarget | null>(null);
@@ -199,7 +201,14 @@ export function CategoryDetail({ categoryId }: { categoryId: string }) {
                 >
                     <SettingsCard title={copy.last5}>
                         <div className="py-1" style={barColors}>
-                            <BarChart aspectRatio={2.4} data={months} label={copy.last5.value} stacked xDataKey="key">
+                            <BarChart
+                                aspectRatio={2.4}
+                                data={months}
+                                label={copy.last5.value}
+                                stacked
+                                xDataKey="key"
+                                {...chartMotion}
+                            >
                                 <BarChart.Bar color="chart-2" dataKey="past" />
                                 <BarChart.Bar color="chart-1" dataKey="now" />
                                 <BarChart.XAxis format={(datum) => date.month(String(datum.key)).slice(0, 3)} />
