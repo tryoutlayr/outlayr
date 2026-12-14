@@ -1443,7 +1443,7 @@ const dashboardRules = {
                 ko: "규칙 이름",
             }),
             on: t({
-                en: "On",
+                en: "Enabled",
                 de: "Aktiv",
                 es: "Activa",
                 fr: "Active",
