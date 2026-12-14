@@ -57,6 +57,9 @@ const CHROME: StackChrome = {
     contentSheet: (title) => ({
         ...TRANSPARENT_HEADER,
         presentation: "formSheet",
+        // UIKit's `automatic` edge draws a band and divider under these titles; soft keeps them legible over
+        // scrolled content.
+        scrollEdgeEffects: { top: "soft" },
         sheetAllowedDetents: "fitToContents",
         sheetGrabberVisible: true,
         title,
