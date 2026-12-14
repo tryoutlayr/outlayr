@@ -80,7 +80,7 @@ function Headline({ model }: { model: InsightsModel }) {
 export function InsightsScreen({ model }: { model: InsightsModel }) {
     const { filters, ledger } = useDashboard();
     const { incomeTracking } = useContext(LedgerSettingsContext);
-    const { add } = useIntlayer("dashboard");
+    const { add, nav } = useIntlayer("dashboard");
     const { measures } = useIntlayer("dashboard-insights");
     const fmt = useInsightsFormat(ledger);
     const quiet = model.flow.income === 0 && model.flow.spent === 0;
@@ -120,6 +120,7 @@ export function InsightsScreen({ model }: { model: InsightsModel }) {
     });
     return (
         <main className="@container min-w-0 px-4 pt-1 pb-5 sm:px-6">
+            <h1 className="sr-only">{nav.insights}</h1>
             <InsightsTabs />
             <div className="mt-3 flex flex-wrap gap-2">
                 <PeriodChip />
