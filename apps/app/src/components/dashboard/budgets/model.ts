@@ -15,8 +15,9 @@ export type Phase = "ahead" | "closed" | "current";
 
 export type LineStatus = "held" | "notStarted" | "onTrack" | "over";
 
-/** Months of history beside the window being read: the sparkline, the bars and the typical spend. */
+/** Prior windows used for typical spend, the draft preview and the overview. */
 export const LOOKBACK = 4;
+const HISTORY_WINDOWS = 6;
 
 /** How far ahead the month stepper reaches, so a limit can be read before its month opens. */
 export const MONTHS_AHEAD = 12;
@@ -422,11 +423,17 @@ function typicalAcross(windows: readonly BudgetWindowSpend[]): Typical {
     };
 }
 
-/** The window holding `asOf` and the `LOOKBACK` before it, oldest first. */
-function windowsBack(ledger: Ledger, budget: StoredBudget, categoryId: string | null, asOf: number) {
+/** Include the window holding `asOf`, oldest first. */
+function windowsBack(
+    ledger: Ledger,
+    budget: StoredBudget,
+    categoryId: string | null,
+    asOf: number,
+    count = HISTORY_WINDOWS
+) {
     const windows: BudgetWindowSpend[] = [];
     let at = asOf;
-    for (let index = 0; index <= LOOKBACK; index += 1) {
+    for (let index = 0; index < count; index += 1) {
         const standing = standingAt(ledger, budget, categoryId, at);
         windows.unshift({
             from: standing.from,
@@ -441,8 +448,8 @@ function windowsBack(ledger: Ledger, budget: StoredBudget, categoryId: string | 
 }
 
 function monthsBack(ledger: Ledger, categoryId: string | null, key: string) {
-    return Array.from({ length: LOOKBACK + 1 }, (_, index) => {
-        const month = periodOf(shiftPeriodKey(key, index - LOOKBACK), ledger.firstDayOfMonth);
+    return Array.from({ length: HISTORY_WINDOWS }, (_, index) => {
+        const month = periodOf(shiftPeriodKey(key, index + 1 - HISTORY_WINDOWS), ledger.firstDayOfMonth);
         return {
             from: month.from,
             limit: null,
@@ -453,7 +460,7 @@ function monthsBack(ledger: Ledger, categoryId: string | null, key: string) {
     });
 }
 
-/** The `LOOKBACK` windows ending at the one being read, in the budget's own cadence. */
+/** The history chart follows the budget’s own cadence. */
 export function overallHistory(ledger: Ledger, budget: StoredBudget, period: Period) {
     return windowsBack(ledger, budget, null, periodInstant(ledger, period));
 }
@@ -523,7 +530,9 @@ export function budgetDetail(ledger: Ledger, categoryId: string, period: Period)
     const currentKey = periodKeyOf(ledger.today, ledger.firstDayOfMonth);
     let history = phase === "current" ? back(asOf, period.key) : back(ledger.now, currentKey);
     let selected = history.findIndex((each) => each.from === window.from);
-    if (selected === -1 && phase === "closed") {
+    // The extra chart bar must not shift the historical window used for typical spend.
+    const start = HISTORY_WINDOWS - LOOKBACK - 1;
+    if (selected < start && phase === "closed") {
         history = back(asOf, period.key);
         selected = history.length - 1;
     }
@@ -542,7 +551,7 @@ export function budgetDetail(ledger: Ledger, categoryId: string, period: Period)
         selected,
         share: total > 0 ? spent / total : 0,
         spent,
-        typical: typicalAcross(selected === -1 ? history : history.slice(0, selected)),
+        typical: typicalAcross(history.slice(start, selected === -1 ? undefined : selected)),
         window,
     };
 }
@@ -574,7 +583,7 @@ export function limitPreview(
         startDate: startOfDay(ledger, anchor),
         type: draft.type,
     };
-    const history = windowsBack(ledger, stored, categoryId, ledger.now);
+    const history = windowsBack(ledger, stored, categoryId, ledger.now, LOOKBACK + 1);
     const current = history.at(-1) ?? { from: ledger.today, limit: null, phase: "current", spent: 0, to: ledger.today };
     const closed = history.filter((window) => window.phase === "closed").map((window) => window.spent);
     // As on a phone: a verdict over fewer windows, or ones with nothing spent, is a sample size.

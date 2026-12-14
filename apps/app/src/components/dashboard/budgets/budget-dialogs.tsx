@@ -230,7 +230,7 @@ function CategoryPick({
                 {free.map((choice) => (
                     <Select.Item icon={<Dot color={choice.color} />} key={choice.id} value={choice.id}>
                         <span className="flex w-full min-w-0 items-center gap-2">
-                            <span className="truncate">{choice.name}</span>
+                            <span className="min-w-0 [overflow-wrap:anywhere] whitespace-normal">{choice.name}</span>
                             <span className="dash-figure text-muted-foreground text-app-label ms-auto">
                                 {form.thisMonth({ amount: money(choice.spent) })}
                             </span>
@@ -241,7 +241,7 @@ function CategoryPick({
                 {taken.map((choice) => (
                     <Select.Item disabled icon={<Dot color={choice.color} />} key={choice.id} value={choice.id}>
                         <span className="flex w-full min-w-0 items-center gap-2">
-                            <span className="truncate">{choice.name}</span>
+                            <span className="min-w-0 [overflow-wrap:anywhere] whitespace-normal">{choice.name}</span>
                             <span className="text-muted-foreground text-app-label ms-auto">{form.hasLimit}</span>
                         </span>
                     </Select.Item>
@@ -253,10 +253,10 @@ function CategoryPick({
 
 function Locked({ children, icon, label }: { children: ReactNode; icon: ReactNode; label: string }) {
     return (
-        <fieldset aria-label={label} className="bg-app-hover rounded-app-sm text-app-body h-9 border p-0">
-            <div className="flex h-8.5 items-center gap-2 px-3">
+        <fieldset aria-label={label} className="bg-app-hover rounded-app-sm text-app-body min-h-9 min-w-0 border p-0">
+            <div className="flex min-h-8.5 items-center gap-2 px-3 py-1">
                 {icon}
-                <span className="min-w-0 truncate">{children}</span>
+                <span className="min-w-0 [overflow-wrap:anywhere]">{children}</span>
                 <Glyph icon={SquareLock02Icon} className="text-muted-foreground ms-auto" size={16} />
             </div>
         </fieldset>
@@ -411,7 +411,7 @@ function StoredFields({
     const { form } = useIntlayer("dashboard-budgets");
     return (
         <>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="flex flex-col gap-3.5">
                 <Field invalid={invalid}>
                     <Field.Label>{form.from}</Field.Label>
                     <DayField
@@ -512,9 +512,13 @@ function LimitFooter({
     const { form } = useIntlayer("dashboard-budgets");
     const { getPro } = useIntlayer("paywall");
     return (
-        <Dialog.Footer>
+        <Dialog.Footer className="flex-wrap gap-y-2">
             {onDelete ? (
-                <Button className={`text-destructive me-auto ${FOOTER_PILL}`} onClick={onDelete} variant="secondary">
+                <Button
+                    className={`text-destructive me-auto max-sm:basis-full ${FOOTER_PILL}`}
+                    onClick={onDelete}
+                    variant="secondary"
+                >
                     <Glyph icon={Delete02Icon} size={16} />
                     {form.delete}
                 </Button>
@@ -572,7 +576,7 @@ function AmountFields({
     const { whole } = useWholeMoney(ledger.currency);
     const errorId = useId();
     return (
-        <div className="grid grid-cols-2 gap-3">
+        <div className="flex flex-col gap-3.5">
             <Field invalid={invalid}>
                 <MoneyField
                     className={invalid ? "border-destructive max-w-none" : "max-w-none"}
@@ -751,7 +755,7 @@ function LimitDialog({
     const categoryLabel = target ? categoryName(target) : "";
     return (
         <FlowDialog label={title}>
-            <Dialog.Body>
+            <Dialog.Body className="min-w-0 [contain:inline-size]">
                 <form
                     className="flex flex-col gap-3.5"
                     id={formId}
@@ -866,12 +870,12 @@ function DeleteLimit({ onClose, stored }: { onClose: () => void; stored: StoredL
     };
     return (
         <FlowDialog label={copy.delete.title({ name })}>
-            <Dialog.Body>
+            <Dialog.Body className="min-w-0 [contain:inline-size]">
                 <Dialog.Description className="text-foreground text-wrap">
                     {categoryId === null ? copy.delete.overallBody : copy.delete.body({ name })}
                 </Dialog.Description>
             </Dialog.Body>
-            <Dialog.Footer>
+            <Dialog.Footer className="flex-wrap gap-y-2">
                 <Button className={FOOTER_PILL} onClick={onClose} variant="secondary">
                     {copy.form.cancel}
                 </Button>
