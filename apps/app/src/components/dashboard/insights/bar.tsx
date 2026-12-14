@@ -12,6 +12,7 @@ import { Glyph } from "@/components/dashboard/accounts/glyph";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { PageBar } from "@/components/dashboard/shell/page-bar";
 import { IconButton } from "@/components/ui/icon-button";
+import { useTabReveal } from "@/components/ui/tab-reveal";
 import { periodKeyIn, periodKindOf, shiftPeriodKey } from "@/lib/dashboard-series-period";
 import type { Period, PeriodKind } from "@/lib/dashboard-series-period";
 import { viewTransition } from "@/lib/motion";
@@ -86,9 +87,16 @@ export function InsightsTabs() {
     const { sections, tabs } = useIntlayer("dashboard-insights-bar");
     const { phone } = useInsightsLayout();
     const active = useActiveTab();
+    const [revealRoot, revealList] = useTabReveal(active);
     return (
-        <Tabs className="[&_[data-slot=tabs-indicator]]:bg-app-tint min-w-0" value={active} variant="underline">
+        <Tabs
+            className="[&_[data-slot=tabs-indicator]]:bg-app-tint min-w-0"
+            ref={revealRoot}
+            value={active}
+            variant="underline"
+        >
             <Tabs.List
+                {...revealList}
                 aria-label={sections.value}
                 className="h-11 [scrollbar-width:none] gap-[25px] overflow-x-auto [--border:var(--color-app-rule)]"
                 render={<nav />}

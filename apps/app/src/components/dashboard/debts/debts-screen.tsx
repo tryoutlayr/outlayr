@@ -20,6 +20,7 @@ import { useDocked } from "@/components/dashboard/insights/use-wide";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { PageBar } from "@/components/dashboard/shell/page-bar";
 import { MenuContent } from "@/components/ui/menu-content";
+import { useTabReveal } from "@/components/ui/tab-reveal";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 
 import { PanelBar, useDockedKeys } from "../recurring/dock";
@@ -427,14 +428,16 @@ function TabBar({ counts, onTab, tab }: { counts: Record<Tab, number | null>; on
         settled: tabs.settled,
         youOwe: tabs.youOwe,
     };
+    const [revealRoot, revealList] = useTabReveal(tab);
     return (
         <Tabs
             className="min-w-0 max-sm:w-full sm:flex-1"
             onValueChange={(next: Tab) => onTab(next)}
+            ref={revealRoot}
             value={tab}
             variant="segmented"
         >
-            <Tabs.List aria-label={v2.open.value} className="max-w-full overflow-x-auto">
+            <Tabs.List {...revealList} aria-label={v2.open.value} className="max-w-full overflow-x-auto">
                 {TABS.map((each) => (
                     <Tabs.Trigger key={each} value={each}>
                         {labels[each]}
