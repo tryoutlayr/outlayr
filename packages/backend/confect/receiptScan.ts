@@ -81,7 +81,7 @@ export const rateLimiter = new RateLimiter(components.rateLimiter, {
 const RECEIPT_INSTRUCTIONS = [
     "Read one receipt, invoice or bill in the image. The accompanying JSON describes the ledger.",
     'If there is no purchase document or its final amount is unreadable or ambiguous, return found false, kind "expense", currencyPrinted false, items [] and null for all other fields. Otherwise return found true.',
-    'merchant is the issuing business in its brand spelling ("Mercadona"), without legal suffix, address or tax id. Keep merchant and item names in their original language.',
+    'merchant is the issuing business in its brand spelling ("Mercadona"), without legal suffix, address or tax id. It is never a tax authority, fiscal printer mark or billing software ("SENIAT", "SAT", "DIAN") printed on the document; take the business named beside the issuer tax id. Keep merchant and item names in their original language.',
     'domain is its bare web hostname ("carrefour.es") only when confident for that merchant and region, otherwise null.',
     "date is the printed purchase date as YYYY-MM-DD, or null. Use today to resolve a two-digit year without dating a receipt in the future.",
     "total is the positive final amount charged or refunded in major units, after discounts, tax, actual tip and rounding. Read local separators (1.234,56 means 1234.56). Exclude subtotals, suggested tips, cash tendered, change, prior balances and exchange-rate examples. Never sum visible items to fill a missing total. Copy printed subtotal, tax and tip separately or use null.",
