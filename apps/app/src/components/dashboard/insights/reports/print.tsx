@@ -3,10 +3,17 @@ import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 const PRINT_CSS = `
-#rp-print { position: fixed; top: 0; left: -10000px; width: 1000px; visibility: hidden; pointer-events: none; }
+#rp-print { position: fixed; top: 0; left: -10000px; width: 1000px; visibility: hidden; pointer-events: none; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+#rp-print * { animation: none !important; }
+#rp-print table { font-size: 12px; }
+#rp-print thead { display: table-header-group; }
+#rp-print th { white-space: normal; }
+#rp-print tr { break-inside: avoid; }
+#rp-print .overflow-x-auto { overflow: visible; }
+#rp-print [data-slot="table-head"], #rp-print [data-slot="table-cell"] { position: static; min-width: 0; height: auto; padding: 4px; font-size: 10px; }
 @media print {
     body > *:not(#rp-print) { display: none !important; }
-    #rp-print { position: static; width: auto; visibility: visible; padding: 24px; color: var(--color-app-ink); background: var(--color-app-float); }
+    #rp-print { position: static; width: auto; visibility: visible; padding: 0; color: var(--color-app-ink); background: var(--color-app-float); }
     @page { margin: 12mm; }
 }`;
 
@@ -46,7 +53,7 @@ export function PrintSheet({ children, onDone, title }: PrintSheetProps) {
         };
     });
     return createPortal(
-        <div id="rp-print">
+        <div className="app-shell ph-no-capture" id="rp-print">
             <style>{PRINT_CSS}</style>
             {children}
         </div>,
