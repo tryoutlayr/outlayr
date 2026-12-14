@@ -346,7 +346,10 @@ function NewPasswordStep({ client, email, otp }: Flow & { otp: string }) {
             ...handlers,
             onFailure: (failed) => {
                 handlers.onFailure(failed);
-                setCodeFailed(failedOnCode(failed));
+                // The code this step holds never changes, so a later network error or 429 must not hide the way out.
+                if (failedOnCode(failed)) {
+                    setCodeFailed(true);
+                }
             },
         },
         SILENT
