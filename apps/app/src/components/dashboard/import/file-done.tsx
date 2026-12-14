@@ -3,7 +3,7 @@ import CheckmarkCircle02Icon from "@hugeicons/core-free-icons/CheckmarkCircle02I
 import UndoIcon from "@hugeicons/core-free-icons/UndoIcon";
 import { importCapsPassed } from "@outlayr/importer/pro-caps";
 import { countBucket } from "@outlayr/money/count-bucket";
-import { capture } from "@outlayr/shared/analytics";
+import { captureConsented } from "@outlayr/shared/analytics";
 import { Link } from "@tanstack/react-router";
 import { Button } from "panelui-web/button";
 import { Input } from "panelui-web/input";
@@ -199,7 +199,7 @@ export function useRunImport() {
             if (await committer.commit(written)) {
                 drafts?.forgetPending();
                 records?.add(record);
-                capture("import_finished", {
+                captureConsented("import_finished", {
                     rows: countBucket(plan.entries.length),
                     source: draft.source === "pdf" ? "pdf" : "csv",
                 });

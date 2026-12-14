@@ -1,6 +1,7 @@
 import { APP_STORE_URL } from "@outlayr/shared/urls";
 import { expect, it } from "vite-plus/test";
 
+import { campaignParams } from "./campaign";
 import { downloadTarget } from "./download";
 
 const TIKTOK_IPHONE =
@@ -40,4 +41,21 @@ it("sends Android to Play with only the utm pairs in the referrer", () => {
 it("sends anything else to the homepage's store badges with its query intact", () => {
     expect(downloadTarget(DESKTOP, ad, "/es")).toBe(`/es?${ad.toString()}#get-app`);
     expect(downloadTarget(DESKTOP, new URLSearchParams(), "/")).toBe("/#get-app");
+});
+
+it("keeps only bounded, trimmed campaign tags and adds utm_medium to Play's referrer", () => {
+    const search = new URLSearchParams({
+        fbclid: "x1",
+        utm_campaign: " spring ",
+        utm_content: "x".repeat(101),
+        utm_extra: "leak",
+        utm_medium: "paid_social",
+        utm_source: "",
+    });
+    expect(Object.fromEntries(campaignParams(search))).toEqual({ utm_campaign: "spring", utm_medium: "paid_social" });
+    const url = new URL(downloadTarget(TIKTOK_ANDROID, search, "/es"));
+    expect(Object.fromEntries(new URLSearchParams(url.searchParams.get("referrer") ?? ""))).toEqual({
+        utm_campaign: "spring",
+        utm_medium: "paid_social",
+    });
 });

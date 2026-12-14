@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { purchaseNext, restoreNext } from "./purchase-result";
+import { purchaseNext, restoreNext, restoreOutcomeOf } from "./purchase-result";
 
 describe("purchaseNext", () => {
     it("stays silent and open when the person cancels the store sheet", () => {
@@ -24,5 +24,14 @@ describe("restoreNext", () => {
 
     it("keeps an upgrade or add-on open when the restore only finds the Pro already held", () => {
         expect(restoreNext(true, true, true)).toStrictEqual({ failure: null, leave: false });
+    });
+});
+
+describe("restoreOutcomeOf", () => {
+    it("separates a restored plan from nothing found, a pending sync and Pro already held", () => {
+        expect(restoreOutcomeOf(true, true)).toBe("restored");
+        expect(restoreOutcomeOf(false, true)).toBe("nothing_restored");
+        expect(restoreOutcomeOf(true, false)).toBe("pending_sync");
+        expect(restoreOutcomeOf(true, true, true)).toBe("already_pro");
     });
 });

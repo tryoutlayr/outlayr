@@ -1,4 +1,7 @@
+import * as Clock from "effect/Clock";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 
 import { internal } from "../../convex/_generated/api";
 import type { Doc } from "../../convex/_generated/dataModel";
@@ -6,6 +9,10 @@ import type { MutationCtx } from "../../convex/_generated/server";
 import type { Id } from "../_generated/id";
 import { DatabaseReader } from "../_generated/services";
 import analyticsChoicesTable from "../_generated/tables/analyticsChoices";
+import { postHogCaptureConfig } from "./config";
+
+// An app-open store sync can report first and replace this fallback with the actual expiry check.
+const INITIAL_PLAN_DELAY_MS = Duration.toMillis(Duration.seconds(10));
 
 // No row means no device ever consented, so sharing needs at least one row and no dissent.
 export const sharesAnalytics = Effect.fn("AnalyticsChoices.sharesAnalytics")(function* sharesAnalytics(userId: string) {
@@ -56,5 +63,15 @@ export const setPlanCheck = Effect.fn("AnalyticsChoices.setPlanCheck")(function*
             ctx.scheduler.runAt(atMs, internal.revenuecat.reportPlan, { appUserId: userId })
         );
         yield* Effect.promise(() => ctx.db.insert("planChecks", { atMs, scheduledId, userId }));
+    }
+});
+
+export const scheduleInitialPlan = Effect.fn("AnalyticsChoices.scheduleInitialPlan")(function* scheduleInitialPlan(
+    ctx: MutationCtx,
+    userId: string
+) {
+    const capture = yield* postHogCaptureConfig.pipe(Effect.option, Effect.map(Option.flatten));
+    if (Option.isSome(capture)) {
+        yield* setPlanCheck(ctx, userId, (yield* Clock.currentTimeMillis) + INITIAL_PLAN_DELAY_MS);
     }
 });

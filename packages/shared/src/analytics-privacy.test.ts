@@ -1,0 +1,64 @@
+import type { CaptureResult } from "posthog-js";
+import { expect, test } from "vite-plus/test";
+
+import { protectEvent, safeUrl } from "./analytics-privacy";
+
+const site = new URL("https://tryoutlayr.com/es/guides/expenses?utm_source=community");
+const snapshot: CaptureResult = { event: "$snapshot", properties: { $snapshot_data: ["chunk"] }, uuid: "replay" };
+
+test("blocks queued recording chunks after consent withdrawal or navigation away from a public page", () => {
+    expect(protectEvent(snapshot, "site", site, true)).toStrictEqual(snapshot);
+    expect(protectEvent(snapshot, "site", site, false)).toBeNull();
+    expect(protectEvent(snapshot, "app", new URL("https://app.tryoutlayr.com/"), true)).toBeNull();
+    for (const path of ["/?checkout=private", "/es/r/private", "/join/code", "/tools/calculator", "/new-page"]) {
+        expect(protectEvent(snapshot, "site", new URL(path, site), true)).toBeNull();
+    }
+});
+
+test("keeps attribution and strips links, titles and account IDs repeated in person updates and metrics", () => {
+    const report = "https://tryoutlayr.com/fr/r/secret-report";
+    const checkout = "https://app.tryoutlayr.com/pro?checkout=secret-session#secret";
+    const event: CaptureResult = {
+        $set: { $current_url: checkout, $title: "secret title" },
+        $set_once: { $initial_current_url: report, $initial_pathname: "/fr/r/secret-report" },
+        event: "purchase_started",
+        properties: {
+            $referrer: report,
+            $session_entry_url: checkout,
+            $set: { $pathname: "/accounts/secret-id" },
+            $set_once: { $initial_referrer: checkout },
+            $web_vitals_LCP_event: { navigationURL: checkout },
+            utm_source: "community",
+        },
+        uuid: "event",
+    };
+    const result = protectEvent(event, "app", new URL(checkout), true);
+    expect(result?.properties).toMatchObject({ $referrer: site.origin, utm_source: "community" });
+    expect(JSON.stringify(result)).not.toContain("secret");
+    expect(safeUrl(checkout)).toBe("https://app.tryoutlayr.com/pro");
+});
+
+test("discards errors on sensitive pages, keeping clean stacks on the next SPA route", () => {
+    const event: CaptureResult = {
+        event: "$exception",
+        properties: {
+            $exception_list: [{ type: "TypeError", value: "Failed to load https://app.tryoutlayr.com/i/secret-code" }],
+        },
+        uuid: "error",
+    };
+    for (const path of [
+        "/login",
+        "/api/auth/callback",
+        "/connect",
+        "/pt/plaid/oauth",
+        "/es/r/secret",
+        "/pro?checkout=secret",
+    ]) {
+        expect(protectEvent(event, "app", new URL(path, site), true)).toBeNull();
+    }
+    const result = protectEvent(event, "app", new URL("/accounts", site), true);
+    expect(result?.event).toBe("$exception");
+    expect(JSON.stringify(result)).not.toContain("secret");
+    const delayed = { ...event, properties: { $current_url: "/login?code=secret" } };
+    expect(protectEvent(delayed, "app", new URL("/accounts", site), true)).toBeNull();
+});

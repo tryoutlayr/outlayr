@@ -25,3 +25,15 @@ test("refuses to start a deletion it could not finish without the upstream erase
     );
     await expect(t.run((ctx) => ctx.db.query("accountDeletionJobs").collect())).resolves.toStrictEqual([]);
 });
+
+test("refuses to purge local records when the old PostHog project cannot be erased", async () => {
+    vi.stubEnv("POSTHOG_REGION", "eu");
+    vi.stubEnv("POSTHOG_LEGACY_REGION", "us");
+    vi.stubEnv("POSTHOG_LEGACY_PROJECT_ID", "9876");
+    vi.stubEnv("POSTHOG_LEGACY_PERSONAL_API_KEY", "");
+    const t = convexTest(schema, modules);
+    const owner = await seedAuthUser(t);
+
+    await expect(authenticatedAs(t, owner).mutation(api.accountDeletion.prepare, {})).rejects.toThrow("POSTHOG_LEGACY");
+    await expect(t.run((ctx) => ctx.db.query("accountDeletionJobs").collect())).resolves.toStrictEqual([]);
+});

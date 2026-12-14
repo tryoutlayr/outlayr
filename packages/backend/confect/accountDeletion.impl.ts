@@ -48,7 +48,7 @@ import { appleRevokeClients, decryptStoredToken } from "./lib/betterAuth";
 import { appleConfig, convexSiteUrl } from "./lib/config";
 import { dieAsConvexError } from "./lib/convexError";
 import { outboundHttp } from "./lib/http";
-import { erasePostHogPerson } from "./lib/posthog";
+import { erasePostHogPerson, postHogEraseTargets } from "./lib/posthog";
 import { revokeAppleToken, revokeGoogleToken } from "./lib/providerLifecycle";
 import type { AppleLifecycleError, GoogleLifecycleError } from "./lib/providerLifecycle";
 import { sha256Hex } from "./lib/sha256Hex";
@@ -100,6 +100,11 @@ const prepareJob = Effect.fn("AccountDeletion.prepareJob")(function* prepareJob(
     const missing = UPSTREAM_ERASE_SECRETS.filter((_name, index) => unset[index]);
     if (missing.length > 0) {
         return yield* new DeletionUnconfigured({ missing });
+    }
+    if (!(yield* Effect.isSuccess(postHogEraseTargets))) {
+        return yield* new DeletionUnconfigured({
+            missing: ["a valid POSTHOG_REGION and complete POSTHOG_LEGACY_* settings when migrating"],
+        });
     }
     const reader = yield* DatabaseReader;
     const writer = yield* DatabaseWriter;

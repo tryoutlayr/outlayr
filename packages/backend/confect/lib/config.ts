@@ -1,4 +1,5 @@
 import * as Config from "effect/Config";
+import type * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
@@ -98,12 +99,37 @@ export const revenueCatWebhookAuth = Config.schema(
     "REVENUECAT_WEBHOOK_AUTH"
 ).pipe(Config.option);
 
-export const postHogProjectToken = secret("POSTHOG_PROJECT_TOKEN");
+const PostHogRegion = Schema.Literals(["us", "eu"]);
+const postHogRegion = Config.schema(PostHogRegion, "POSTHOG_REGION").pipe(Config.withDefault("us"));
+const postHogProjectToken = secret("POSTHOG_PROJECT_TOKEN");
 
-export const postHogConfig = Config.all({
+export const postHogCaptureConfig = Config.all({ region: postHogRegion, token: postHogProjectToken }).pipe(
+    Config.map(({ region, token }) =>
+        token.pipe(Option.map((key) => ({ host: `https://${region}.i.posthog.com`, key })))
+    )
+);
+
+const postHogCredentials = Config.all({
     personalApiKey: secret("POSTHOG_PERSONAL_API_KEY"),
     projectId: text("POSTHOG_PROJECT_ID"),
-}).pipe(Config.map(Option.all));
+    region: postHogRegion.pipe(Config.map(Option.some)),
+});
+
+export const postHogConfig = postHogCredentials.pipe(Config.map(Option.all));
+export type PostHogConfig = Option.Option.Value<Effect.Success<typeof postHogConfig>>;
+
+export const postHogProjectUrl = ({ projectId, region }: PostHogConfig) =>
+    `https://${region}.posthog.com/api/projects/${encodeURIComponent(projectId)}`;
+
+export const postHogEraseConfig = Config.all({
+    current: postHogCredentials,
+    legacy: Config.all({
+        personalApiKey: secret("POSTHOG_LEGACY_PERSONAL_API_KEY"),
+        projectId: text("POSTHOG_LEGACY_PROJECT_ID"),
+        region: Config.schema(PostHogRegion, "POSTHOG_LEGACY_REGION").pipe(Config.option),
+    }),
+    token: postHogProjectToken,
+});
 
 export const openExchangeRatesAppId = text("OXR_APP_ID");
 export const cotizaveApiKey = secret("COTIZAVE_API_KEY");

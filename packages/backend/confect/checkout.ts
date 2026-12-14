@@ -8,6 +8,7 @@ export const CheckoutTrigger = Schema.String.check(Schema.isPattern(/^[a-z0-9_-]
 export const Campaign = Schema.Struct({
     utm_campaign: Schema.optional(Schema.String),
     utm_content: Schema.optional(Schema.String),
+    utm_medium: Schema.optional(Schema.String),
     utm_source: Schema.optional(Schema.String),
     utm_term: Schema.optional(Schema.String),
 });
@@ -35,6 +36,7 @@ const CampaignTag = Schema.optional(
 export const CampaignTags = Schema.Struct({
     utm_campaign: CampaignTag,
     utm_content: CampaignTag,
+    utm_medium: CampaignTag,
     utm_source: CampaignTag,
     utm_term: CampaignTag,
 });

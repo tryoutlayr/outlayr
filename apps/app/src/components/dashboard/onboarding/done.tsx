@@ -1,8 +1,9 @@
 import CheckmarkCircle02Icon from "@hugeicons/core-free-icons/CheckmarkCircle02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { currencyDisplayFor } from "@outlayr/money/currency";
+import { readConsent, subscribeConsent } from "@outlayr/shared/analytics";
 import { Button } from "panelui-web/button";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
@@ -37,6 +38,7 @@ export function Done({
     reminderMinute: ReminderAnswer;
 }) {
     const { done } = useIntlayer("dashboard-onboarding");
+    const consent = useSyncExternalStore(subscribeConsent, readConsent, () => null);
     const [heardFrom, setHeardFrom] = useState<HeardFrom | null>(null);
     const open = () => {
         if (heardFrom) {
@@ -66,7 +68,9 @@ export function Done({
                 <Fact label={done.begun} value={begun} />
                 <Fact label={done.keptIn} value={`${currency} · ${currencyDisplayFor(currency).name}`} />
                 <Fact figure={reminder !== null} label={done.writtenAt} value={reminder ?? done.noReminder} />
-                {asksSource ? <HeardFromRows onChange={setHeardFrom} value={heardFrom} /> : null}
+                {asksSource && consent === "granted" ? (
+                    <HeardFromRows onChange={setHeardFrom} value={heardFrom} />
+                ) : null}
             </dl>
         </Frame>
     );

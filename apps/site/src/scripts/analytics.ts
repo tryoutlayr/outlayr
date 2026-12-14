@@ -37,4 +37,6 @@ banner?.addEventListener("click", ({ target }) => {
 select?.addEventListener("change", () => chooseConsent(select.value === "granted"));
 subscribeConsent(showConsent);
 startAffiliateTag();
-Effect.runFork(startAnalytics(TOKEN, visitorCountry()).pipe(Effect.ignoreCause));
+Effect.runFork(
+    startAnalytics(TOKEN, visitorCountry(), "site", ENV.VITE_PUBLIC_POSTHOG_REGION).pipe(Effect.ignoreCause)
+);

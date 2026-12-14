@@ -101,6 +101,7 @@ Builds need no Hugeicons Pro token: only the native app and the marketing site u
 | `REVENUECAT_SECRET_KEY`, `REVENUECAT_WEBHOOK_AUTH`, `STRIPE_SECRET_KEY`, `REVENUECAT_STRIPE_PUBLIC_KEY` | No | Pro and web billing, see [web-billing.md](./web-billing.md). |
 | `STRIPE_SECRET_KEY`, `STRIPE_BANKING_WEBHOOK_SECRET`, `PLAID_CLIENT_ID`, `PLAID_SECRET`, `PLAID_ENV`, `PLAID_REDIRECT_URI`, `PLAID_ANDROID_PACKAGE` | No | Bank syncing. `PLAID_ENV` is `sandbox` or `production`; each provider is enabled once its own variables are set. Plaid Link needs a dashboard customization for each language besides English: copies of `default` named `default_de`, `default_es`, `default_fr`, `default_it`, `default_nl` and `default_pt`, each set to its language and the United States, or Link fails to open in that language. |
 | `POSTHOG_PROJECT_TOKEN` | No | Server-side product analytics. |
+| `POSTHOG_REGION` | No | Server ingestion and API region, `us` by default or `eu`. Use credentials from the same region. |
 | `MCP_CONSENT_URL` | No | Where MCP clients send people to approve a connection. |
 
 ### Baked into the image
@@ -109,7 +110,7 @@ Nothing a self-hoster sets is baked into the published images. The web app reads
 
 A build that sets those variables keeps them: varlock bakes a build's resolved env into the server bundle (`docs/internals/env.md`), and baked values win. The hosted product builds that way. The published images are built with none.
 
-`VITE_PUBLIC_POSTHOG_PROJECT_TOKEN` is the one build-time setting left. The published app image has none, so web analytics stays off. Set it in `.env` and build from a checkout to turn it on.
+Web analytics requires `VITE_PUBLIC_POSTHOG_PROJECT_TOKEN` at build time. Set it in `.env` when building from a checkout. `VITE_PUBLIC_POSTHOG_REGION` selects the dashboard host (`us` or `eu`, default `us`). The web ingestion relay must route to the same region before changing tokens.
 
 ## Signing in
 

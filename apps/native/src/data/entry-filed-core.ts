@@ -1,8 +1,9 @@
 import type { CardFeeInput } from "@outlayr/money/card-fee";
+import { transactionSavedProperties } from "@outlayr/money/entry-analytics";
+import type { TransactionSaved } from "@outlayr/money/entry-analytics";
 
 import type { Database } from "@/db/client";
 import { posthog } from "@/lib/posthog";
-import type { AutologSource } from "@/lib/queue-file";
 
 import { suggestedCardFee } from "./card-fees-core";
 
@@ -18,18 +19,19 @@ export function usualCardFee(db: Database, entry: FiledPurchase): CardFeeInput |
     return entry.income ? null : suggestedCardFee(db, entry);
 }
 
-interface SavedEntry {
+interface SavedEntry extends Pick<TransactionSaved, "mode" | "source"> {
     income: boolean;
-    mode: "create" | "edit";
-    inApp?: { has_people: boolean; has_split: boolean; is_subscription: boolean };
-    source: AutologSource | "form" | "onboarding" | "scan" | "suggestion" | "voice";
+    inApp?: Required<Pick<TransactionSaved, "has_people" | "has_split" | "is_subscription">>;
 }
 
 export function captureEntrySaved(saved: SavedEntry): void {
-    posthog?.capture("transaction_saved", {
+    const properties = transactionSavedProperties({
         ...saved.inApp,
         mode: saved.mode,
         source: saved.source,
         transaction_type: saved.income ? "income" : "expense",
     });
+    if (properties !== null) {
+        posthog?.capture("transaction_saved", properties);
+    }
 }

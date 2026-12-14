@@ -120,9 +120,7 @@ function RootDocument({ children }: { children: ReactNode }) {
     });
     useMirror([country], () => {
         Effect.runFork(
-            startAnalytics(ANALYTICS_TOKEN, country, { cross_subdomain_cookie: false, persistence_name: "app" }).pipe(
-                Effect.ignoreCause
-            )
+            startAnalytics(ANALYTICS_TOKEN, country, "app", ENV.VITE_PUBLIC_POSTHOG_REGION).pipe(Effect.ignoreCause)
         );
     });
     // A hydration that falls back to a client render strips what THEME_SCRIPT stamped on <html>.

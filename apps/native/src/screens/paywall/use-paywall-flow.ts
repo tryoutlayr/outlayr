@@ -25,9 +25,10 @@ import { SILENT } from "@/state/atom-command";
 import { buyPlanCommand, confirmEntitlementCommand, restorePlanCommand } from "@/state/settings-flow-commands";
 import { useAtomAction } from "@/state/use-atom-action";
 
+import { trackPaywallEvent } from "./analytics";
 import { cancelAskAvailable } from "./cancel-ask";
 import type { CancelAskState, CancelReason } from "./cancel-ask";
-import { purchaseNext, restoreNext } from "./purchase-result";
+import { purchaseNext, restoreNext, restoreOutcomeOf } from "./purchase-result";
 import { buyableTiers, entryModeOf, paywallModeOf, saleStateOf, tiersOf } from "./sale-state";
 import { useProSetupStart } from "./use-pro-setup-start";
 
@@ -171,8 +172,15 @@ export function usePaywallFlow(options: PaywallFlowOptions = {}) {
     const confirmEntitlement = useAtomAction(
         confirmEntitlementCommand,
         {
+            onFailure: () => {
+                trackPaywallEvent("entitlement_confirmation_finished", { outcome: "failed", trigger });
+            },
             onSettled: () => setBusy(null),
             onSuccess: (mirrored) => {
+                trackPaywallEvent("entitlement_confirmation_finished", {
+                    outcome: mirrored ? "confirmed" : "pending_sync",
+                    trigger,
+                });
                 if (!mirrored) {
                     setFailure("pro.syncPendingBody");
                 }
@@ -211,9 +219,16 @@ export function usePaywallFlow(options: PaywallFlowOptions = {}) {
     const restorePlan = useAtomAction(
         restorePlanCommand,
         {
-            onFailure: () => setFailure("pro.restoreFailedBody"),
+            onFailure: () => {
+                trackPaywallEvent("restore_finished", { outcome: "failed", trigger });
+                setFailure("pro.restoreFailedBody");
+            },
             onSettled: () => setBusy(null),
             onSuccess: ({ mirrored, restored }) => {
+                trackPaywallEvent("restore_finished", {
+                    outcome: restoreOutcomeOf(restored, mirrored, heldAtRestore.current),
+                    trigger,
+                });
                 const next = restoreNext(restored, mirrored, heldAtRestore.current);
                 if (next.failure !== null) {
                     setFailure(next.failure);
@@ -275,10 +290,28 @@ export function usePaywallFlow(options: PaywallFlowOptions = {}) {
     const canBuy = mode !== "pro" && !noCloud;
     // A guest made at checkout reloads the plans, which must not count the same presentation twice.
     const impressionReported = useRef(false);
+    const offeringsFailedReported = useRef(false);
     useWhen(saleState === "ready", () => {
         if (!impressionReported.current) {
             impressionReported.current = true;
+            trackPaywallEvent("paywall_offerings_ready", {
+                offering_id: offeringIdOf(plans),
+                trigger,
+            });
             reportImpression();
+        }
+        return undefined;
+    });
+    useWhen(saleState === "plans_failed", () => {
+        if (!offeringsFailedReported.current) {
+            offeringsFailedReported.current = true;
+            trackPaywallEvent("paywall_offerings_failed", {
+                plans_error_code: loadError?.plans_error_code ?? null,
+                plans_error_name: loadError?.plans_error_name ?? null,
+                plans_error_tag: loadError?.plans_error_tag ?? null,
+                plans_store_code: loadError?.plans_store_code ?? null,
+                trigger,
+            });
         }
         return undefined;
     });

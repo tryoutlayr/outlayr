@@ -6,107 +6,113 @@ import type { AuthGate } from "@/domain/auth-gate";
 
 import { usePostHogIdentity } from "./posthog-identity";
 
-const mockSession: { accountId: string | null; gate: AuthGate } = { accountId: null, gate: "restoring" };
-const mockIds = { anonymous: "anon-1", distinct: "anon-1", holdReady: false, initialized: false };
-let mockReleaseReady: () => void = () => undefined;
-const mockIdentify = vi.fn((id: string) => {
-    mockIds.distinct = id;
+const session: { accountId: string | null; gate: AuthGate } = { accountId: null, gate: "restoring" };
+const sdk = vi.hoisted(() => {
+    vi.stubGlobal("__DEV__", false);
+    return { anonymous: "anon-1", distinct: "anon-1", optedOut: true, ready: Promise.resolve() };
 });
-const mockReset = vi.fn(() => {
-    mockIds.anonymous = "anon-2";
-    mockIds.distinct = "anon-2";
-});
-const readId = (id: string) => (mockIds.initialized ? id : "");
 
-vi.mock("@/lib/auth-session", () => ({
-    useAuthSession: () => ({ accountId: mockSession.accountId, gate: mockSession.gate }),
-}));
-vi.mock("@/lib/posthog", () => ({
-    posthog: {
-        getAnonymousId: () => readId(mockIds.anonymous),
-        getDistinctId: () => readId(mockIds.distinct),
-        identify: (id: string) => mockIdentify(id),
-        ready: () =>
-            new Promise<void>((resolve) => {
-                mockReleaseReady = () => {
-                    mockIds.initialized = true;
-                    resolve();
-                };
-                if (!mockIds.holdReady) {
-                    mockReleaseReady();
-                }
-            }),
-        reset: () => mockReset(),
+vi.mock("@/lib/auth-session", () => ({ useAuthSession: () => session }));
+vi.mock("@/env", () => ({ ENV: { EXPO_PUBLIC_POSTHOG_PROJECT_TOKEN: "test" } }));
+vi.mock("@/lib/purchase-listener", () => ({ purchaseListener: null }));
+vi.unmock("@/lib/posthog");
+vi.mock("posthog-react-native", () => ({
+    PostHogPersistedProperty: { OptedOut: "opted_out" },
+    default: class MockPostHog {
+        getAnonymousId = () => sdk.anonymous;
+        getDistinctId = () => sdk.distinct;
+        ready = () => sdk.ready;
+        identify(id: string) {
+            if (id !== sdk.distinct) {
+                sdk.anonymous = sdk.distinct;
+                sdk.distinct = id;
+            }
+        }
+        reset(keep: string[] = []) {
+            sdk.anonymous = "anon-2";
+            sdk.distinct = sdk.anonymous;
+            if (!keep.includes("opted_out")) {
+                sdk.optedOut = false;
+            }
+        }
     },
 }));
 
 function setSession(accountId: string | null, gate: AuthGate) {
-    mockSession.accountId = accountId;
-    mockSession.gate = gate;
+    session.accountId = accountId;
+    session.gate = gate;
 }
 
 beforeEach(() => {
-    mockIdentify.mockClear();
-    mockReset.mockClear();
-    mockIds.anonymous = "anon-1";
-    mockIds.distinct = "anon-1";
-    mockIds.holdReady = false;
-    mockIds.initialized = false;
+    sdk.anonymous = "anon-1";
+    sdk.distinct = "anon-1";
+    sdk.optedOut = true;
+    sdk.ready = Promise.resolve();
     setSession(null, "restoring");
 });
 
 describe("usePostHogIdentity", () => {
-    it("identifies the account once the session is signed in", async () => {
+    it("links a first sign-in to the existing anonymous session", async () => {
         const { rerender } = await renderHook(usePostHogIdentity);
         setSession("acct-1", "signed-in");
         await rerender(undefined);
-        expect(mockIdentify).toHaveBeenCalledWith("acct-1");
-        expect(mockReset).not.toHaveBeenCalled();
+        await waitFor(() => expect(sdk.distinct).toBe("acct-1"));
+        expect(sdk.anonymous).toBe("anon-1");
     });
 
-    it("resets when an identified session signs out", async () => {
-        const { rerender } = await renderHook(usePostHogIdentity);
+    it("keeps the device opt-out when an identified session signs out", async () => {
         setSession("acct-1", "signed-in");
-        await rerender(undefined);
+        const { rerender } = await renderHook(usePostHogIdentity);
+        await waitFor(() => expect(sdk.distinct).toBe("acct-1"));
         setSession(null, "signed-out");
         await rerender(undefined);
-        await waitFor(() => {
-            expect(mockReset).toHaveBeenCalledOnce();
-        });
+        await waitFor(() => expect(sdk.distinct).toBe("anon-2"));
+        expect(sdk.optedOut).toBe(true);
     });
 
-    it("resets on a signed-out launch that still carries a persisted identity, once the SDK is ready", async () => {
-        mockIds.distinct = "acct-1";
+    it("clears stale sign-in data on a signed-out launch without re-enabling capture", async () => {
+        sdk.distinct = "acct-1";
         setSession(null, "signed-out");
         await renderHook(usePostHogIdentity);
-        await waitFor(() => {
-            expect(mockReset).toHaveBeenCalledOnce();
-        });
+        await waitFor(() => expect(sdk.distinct).toBe("anon-2"));
+        expect(sdk.optedOut).toBe(true);
     });
 
-    it("does not reset when the session signs in before the SDK is ready", async () => {
-        mockIds.distinct = "acct-1";
-        mockIds.holdReady = true;
-        const { rerender } = await renderHook(usePostHogIdentity);
+    it("does not link one account to another or change consent on a direct switch", async () => {
+        sdk.distinct = "acct-1";
+        setSession("acct-2", "signed-in");
+        await renderHook(usePostHogIdentity);
+        await waitFor(() => expect(sdk.distinct).toBe("acct-2"));
+        expect(sdk.anonymous).toBe("anon-2");
+        expect(sdk.optedOut).toBe(true);
+    });
+
+    it("ignores a stale sign-out when the session signs back in before storage is ready", async () => {
+        let release = () => {};
+        sdk.ready = new Promise<void>((resolve) => {
+            release = resolve;
+        });
+        sdk.distinct = "acct-1";
         setSession(null, "signed-out");
-        await rerender(undefined);
+        const { rerender } = await renderHook(usePostHogIdentity);
         setSession("acct-1", "signed-in");
         await rerender(undefined);
         await act(async () => {
-            mockReleaseReady();
+            release();
+            await sdk.ready;
         });
-        expect(mockReset).not.toHaveBeenCalled();
-        expect(mockIdentify).toHaveBeenCalledWith("acct-1");
+        expect(sdk.distinct).toBe("acct-1");
+        expect(sdk.anonymous).toBe("anon-1");
     });
 
     it("ignores the provisional null while a signed-in user re-authenticates", async () => {
-        const { rerender } = await renderHook(usePostHogIdentity);
         setSession("acct-1", "signed-in");
-        await rerender(undefined);
+        const { rerender } = await renderHook(usePostHogIdentity);
+        await waitFor(() => expect(sdk.distinct).toBe("acct-1"));
         setSession(null, "restoring");
         await rerender(undefined);
         setSession("acct-1", "signed-in");
         await rerender(undefined);
-        expect(mockReset).not.toHaveBeenCalled();
+        expect(sdk.anonymous).toBe("anon-1");
     });
 });

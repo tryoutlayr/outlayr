@@ -137,6 +137,7 @@ export function checkoutForm(input: CheckoutInput) {
         trigger: input.from,
         utm_campaign: input.utm_campaign,
         utm_content: input.utm_content,
+        utm_medium: input.utm_medium,
         utm_source: input.utm_source,
         utm_term: input.utm_term,
     };

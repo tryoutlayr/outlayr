@@ -3,6 +3,7 @@ import Cancel01Icon from "@hugeicons-pro/core-stroke-rounded/Cancel01Icon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
 import * as Cause from "effect/Cause";
 import { useRouter } from "expo-router";
+import { useRef } from "react";
 import { Pressable, View } from "react-native";
 
 import { Text } from "@/components/text";
@@ -19,7 +20,9 @@ import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useProLocked } from "@/hooks/use-pro-locked";
 import { useTranslation } from "@/i18n/context";
 import { useAuthSession } from "@/lib/auth-session";
+import { useWhen } from "@/lib/lifecycle";
 import { posthog } from "@/lib/posthog";
+import { trackPaywallEvent } from "@/screens/paywall/analytics";
 import { SILENT } from "@/state/atom-command";
 import { dismissFirstWeekCommand } from "@/state/first-week-commands";
 import { useAtomAction } from "@/state/use-atom-action";
@@ -40,6 +43,14 @@ export function LogFirstWeek({ db }: { db: Database }) {
         { onFailure: (cause) => console.warn("[outlayr] closing the first-week card failed", Cause.squash(cause)) },
         SILENT
     );
+    const viewed = useRef(false);
+    useWhen(week !== null, () => {
+        if (!viewed.current) {
+            viewed.current = true;
+            trackPaywallEvent("first_week_viewed", {});
+        }
+        return undefined;
+    });
 
     if (week === null) {
         return null;

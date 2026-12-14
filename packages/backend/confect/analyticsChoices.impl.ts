@@ -9,7 +9,7 @@ import { DatabaseReader, DatabaseWriter, MutationCtx, QueryCtx } from "./_genera
 import analyticsChoicesTable from "./_generated/tables/analyticsChoices";
 import spec, { SharedBy } from "./analyticsChoices.spec";
 import { MAX_ID_LENGTH } from "./captureLookup.spec";
-import { setPlanCheck, sharesAnalytics } from "./lib/analyticsSharing";
+import { scheduleInitialPlan, setPlanCheck, sharesAnalytics } from "./lib/analyticsSharing";
 import { requireUserId } from "./lib/auth";
 import { dieAsConvexError } from "./lib/convexError";
 import { refuseWhileDeleting } from "./lib/syncGuards";
@@ -40,24 +40,31 @@ const set = FunctionImpl.make(
             if ([deviceId, profileId].some((id) => id.length === 0 || id.length > MAX_ID_LENGTH)) {
                 return false;
             }
-            const deleting = yield* refuseWhileDeleting(userId).pipe(
-                Effect.as(false),
-                Effect.catchTags({ AccountDeleting: () => Effect.succeed(true) })
-            );
-            if (deleting) {
+            if (!(yield* Effect.isSuccess(refuseWhileDeleting(userId)))) {
                 return false;
             }
-            if (!share) {
-                yield* setPlanCheck(ctx, userId, null);
-            }
             const existing = yield* choiceFor(userId, deviceId, profileId);
-            if (existing !== null) {
-                if (existing.share !== share) {
-                    yield* (yield* DatabaseWriter).table(analyticsChoicesTable).patch(existing._id, { share });
-                }
+            if (existing?.share === share) {
                 return true;
             }
-            yield* (yield* DatabaseWriter).table(analyticsChoicesTable).insert({ deviceId, profileId, share, userId });
+            const choices = (yield* DatabaseWriter).table(analyticsChoicesTable);
+            yield* existing === null
+                ? choices.insert({ deviceId, profileId, share, userId })
+                : choices.patch(existing._id, { share });
+            if (!share) {
+                yield* setPlanCheck(ctx, userId, null);
+            } else if (existing === null) {
+                // An additional yes cannot lift another device's veto or start an already shared plan.
+                const rows = yield* (yield* DatabaseReader)
+                    .table(analyticsChoicesTable)
+                    .index("by_userId", (q) => q.eq("userId", userId))
+                    .take(2);
+                if (rows.length === 1) {
+                    yield* scheduleInitialPlan(ctx, userId);
+                }
+            } else if (yield* sharesAnalytics(userId)) {
+                yield* scheduleInitialPlan(ctx, userId);
+            }
             return true;
         },
         Effect.catchTags({ Unauthenticated: dieAsConvexError }),
@@ -82,6 +89,8 @@ const clear = FunctionImpl.make(
             }
             if (!(yield* sharesAnalytics(userId))) {
                 yield* setPlanCheck(ctx, userId, null);
+            } else if (rows.some((row) => !row.share) && (yield* Effect.isSuccess(refuseWhileDeleting(userId)))) {
+                yield* scheduleInitialPlan(ctx, userId);
             }
             return null;
         },
@@ -94,7 +103,7 @@ const sharedBy = FunctionImpl.make(
     spec,
     "sharedBy",
     Effect.fn("AnalyticsChoices.sharedBy")(function* sharedBy({ userId }) {
-        if (!(yield* sharesAnalytics(userId))) {
+        if (!(yield* sharesAnalytics(userId)) || !(yield* Effect.isSuccess(refuseWhileDeleting(userId)))) {
             return null;
         }
         const ctx = yield* QueryCtx;

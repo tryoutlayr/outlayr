@@ -8,6 +8,9 @@ import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 
+import { postHogProjectUrl } from "./lib/config";
+import type { PostHogConfig } from "./lib/config";
+
 export const WEEKS = 12;
 export const MONTHS = 12;
 export const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
@@ -170,17 +173,10 @@ WHERE timestamp >= toStartOfMonth(now() - INTERVAL ${MONTHS - 1} MONTH) AND even
 GROUP BY month
 ORDER BY month`;
 
-interface PostHogConfig {
-    personalApiKey: Redacted.Redacted;
-    projectId: string;
-}
-
 const postHogQuery =
     (config: PostHogConfig) =>
     <S extends Schema.Constraint>(hogql: string, schema: S) =>
-        HttpClientRequest.post(
-            `https://us.posthog.com/api/projects/${encodeURIComponent(config.projectId)}/query/`
-        ).pipe(
+        HttpClientRequest.post(`${postHogProjectUrl(config)}/query/`).pipe(
             HttpClientRequest.bearerToken(Redacted.value(config.personalApiKey)),
             HttpClientRequest.bodyJsonUnsafe({ query: { kind: "HogQLQuery", query: hogql } }),
             (request) => fetchJson("posthog", request, schema)

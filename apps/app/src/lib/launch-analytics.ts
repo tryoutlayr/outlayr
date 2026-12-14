@@ -1,4 +1,6 @@
 import type { Campaign } from "@outlayr/backend/confect/checkout";
+import { webTransactionSavedProperties } from "@outlayr/money/entry-analytics";
+import type { WebTransactionSaved } from "@outlayr/money/entry-analytics";
 import type { SoldPeriod, SoldTier } from "@outlayr/money/pro-catalog";
 import { analyticsStarted, captureConsented, identify, resetIdentity } from "@outlayr/shared/analytics";
 
@@ -25,14 +27,7 @@ type LaunchEvent =
       }
     | { event: "purchase_started"; properties: Campaign & { from?: string; plan: SoldPeriod; tier: SoldTier } }
     | { event: "signed_in"; properties: { method: string } }
-    | {
-          event: "transaction_saved";
-          properties: {
-              mode: "create";
-              source: "form" | "onboarding" | "voice";
-              transaction_type: "expense" | "income";
-          };
-      };
+    | { event: "transaction_saved"; properties: WebTransactionSaved };
 
 const PENDING = "outlayr:pending-sign-in";
 
@@ -45,9 +40,17 @@ export function track(launch: LaunchEvent) {
     }
     identify(owner);
     void analyticsStarted.then(() => {
-        if (account === owner) {
-            captureConsented(launch.event, "properties" in launch ? launch.properties : undefined);
+        if (account !== owner) {
+            return;
         }
+        if (launch.event === "transaction_saved") {
+            const properties = webTransactionSavedProperties(launch.properties);
+            if (properties !== null) {
+                captureConsented(launch.event, properties);
+            }
+            return;
+        }
+        captureConsented(launch.event, "properties" in launch ? launch.properties : undefined);
     });
 }
 

@@ -1,5 +1,7 @@
 import { APP_STORE_URL, PLAY_STORE_URL } from "@outlayr/shared/urls";
 
+import { campaignParams } from "./campaign";
+
 const IOS = /\b(?:iPhone|iPad|iPod)\b/u;
 const ANDROID = /\bAndroid\b/u;
 const MAC = /\bMacintosh\b/u;
@@ -12,10 +14,6 @@ export function opensStore(userAgent: string): boolean {
 
 export function isIpadAsMac(userAgent: string, touchPoints: number): boolean {
     return MAC.test(userAgent) && touchPoints > 1;
-}
-
-export function campaignParams(search: URLSearchParams): URLSearchParams {
-    return new URLSearchParams([...search].filter(([key]) => key.startsWith("utm_")));
 }
 
 /** Play hands the referrer to its acquisition reports, so installs count per campaign. */
@@ -34,7 +32,8 @@ const CAMPAIGN_TOKEN_MAX = 40;
 
 /** App Analytics counts installs per ct, so an ad's name (or campaign) becomes the campaign token. */
 export function appStoreUrl(search: URLSearchParams): string {
-    const token = search.get("utm_content") ?? search.get("utm_campaign");
+    const campaign = campaignParams(search);
+    const token = campaign.get("utm_content") ?? campaign.get("utm_campaign");
     if (!token) {
         return APP_STORE_URL;
     }

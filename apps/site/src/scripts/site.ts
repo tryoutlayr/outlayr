@@ -2,7 +2,8 @@ import { referralParams } from "@outlayr/shared/referral";
 import { chooseTheme, readTheme, subscribeTheme } from "@outlayr/shared/theme";
 import { APP_STORE_URL, PLAY_STORE_URL } from "@outlayr/shared/urls";
 
-import { appStoreUrl, campaignParams, GET_APP_ID, isIpadAsMac, opensStore, playStoreUrl } from "@/lib/download";
+import { campaignParams, campaignUrl } from "@/lib/campaign";
+import { appStoreUrl, GET_APP_ID, isIpadAsMac, opensStore, playStoreUrl } from "@/lib/download";
 import { startMotion } from "@/lib/motion";
 import { track } from "@/lib/track";
 
@@ -132,23 +133,20 @@ function carryCampaign() {
     if (campaign.size === 0) {
         return;
     }
-    for (const link of document.querySelectorAll<HTMLAnchorElement>("a[data-get-app]")) {
-        const url = new URL(link.href);
-        url.search = campaign.toString();
-        link.href = url.href;
+    for (const link of document.querySelectorAll<HTMLAnchorElement>("a[href]")) {
+        if (!URL.canParse(link.href)) {
+            continue;
+        }
+        const href = campaignUrl(new URL(link.href), location.origin, campaign, link.dataset);
+        if (href !== null) {
+            link.href = href;
+        }
     }
     for (const link of document.querySelectorAll<HTMLAnchorElement>(`a[href="${PLAY_STORE_URL}"]`)) {
         link.href = playStoreUrl(campaign);
     }
     for (const link of document.querySelectorAll<HTMLAnchorElement>(`a[href="${APP_STORE_URL}"]`)) {
         link.href = appStoreUrl(campaign);
-    }
-    for (const link of document.querySelectorAll<HTMLAnchorElement>("a[data-web-checkout]")) {
-        const url = new URL(link.href);
-        for (const [key, value] of campaign) {
-            url.searchParams.set(key, value);
-        }
-        link.href = url.href;
     }
 }
 

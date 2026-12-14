@@ -1,8 +1,9 @@
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import type { PostHog, PostHogConfig, Properties } from "posthog-js";
+import type { PostHog, Properties } from "posthog-js";
 
-import { dropNoiseExceptions } from "./exception-noise";
+import type { Surface } from "./analytics-privacy";
+import { protectEvent, publicPage, safeUrl } from "./analytics-privacy";
 
 export type Consent = "denied" | "granted" | "pending";
 
@@ -78,20 +79,33 @@ function notify() {
 const INTERACTIONS = ["keydown", "pointerdown", "scroll"] as const;
 
 function recordOnFirstInteraction(client: PostHog) {
-    const controller = new AbortController();
+    let recording = false;
+    const allowed = () => client.has_opted_in_capturing() && publicPage("site", new URL(location.href));
+    const update = () => {
+        if (recording && !allowed()) {
+            recording = false;
+            client.stopSessionRecording();
+        }
+    };
     const start = () => {
-        controller.abort();
-        client.startSessionRecording();
+        if (!recording && allowed()) {
+            recording = true;
+            client.startSessionRecording();
+        }
     };
     for (const type of INTERACTIONS) {
-        window.addEventListener(type, start, { capture: true, passive: true, signal: controller.signal });
+        window.addEventListener(type, start, { capture: true, passive: true });
     }
+    subscribeConsent(update);
+    window.addEventListener("popstate", update);
+    window.navigation?.addEventListener("currententrychange", update);
 }
 
 export const startAnalytics = Effect.fn("Analytics.start")(function* startAnalytics(
     token: string | undefined,
     country: string | null,
-    scope?: Pick<PostHogConfig, "cross_subdomain_cookie" | "persistence_name">
+    surface: Surface,
+    region: "us" | "eu" = "us"
 ) {
     if (!token || starting) {
         return;
@@ -101,27 +115,45 @@ export const startAnalytics = Effect.fn("Analytics.start")(function* startAnalyt
         catch: (cause) => new AnalyticsLoadError({ cause, client: "posthog-js" }),
         try: () => import("posthog-js"),
     });
+    const marketing = publicPage(surface, new URL(location.href));
     client.init(token, {
         advanced_disable_feature_flags: true,
         api_host: "https://relay.tryoutlayr.com",
-        before_send: dropNoiseExceptions,
+        autocapture: marketing,
+        before_send: (event) => protectEvent(event, surface, new URL(location.href), client.has_opted_in_capturing()),
+        capture_dead_clicks: marketing,
         capture_exceptions: true,
-        capture_webmcp: true,
+        capture_performance: { network_timing: false, web_vitals: true },
+        capture_webmcp: surface === "site",
         cookieless_mode: "on_reject",
         defaults: "2026-08-30",
+        disable_capture_url_hashes: true,
         disable_conversations: true,
         disable_product_tours: true,
         disable_session_recording: true,
         disable_surveys: true,
+        enable_heatmaps: false,
+        enable_recording_console_log: false,
         loaded: (loaded) => {
             if (identity === null) {
                 forget(loaded);
             }
         },
-        ui_host: "https://us.posthog.com",
-        ...scope,
+        mask_all_element_attributes: true,
+        mask_all_text: true,
+        rageclick: marketing,
+        session_recording: {
+            maskAllInputs: true,
+            maskCapturedNetworkRequestFn: (request) => ({ ...request, name: safeUrl(request.name) }),
+            recordBody: false,
+            recordHeaders: false,
+        },
+        ui_host: `https://${region}.posthog.com`,
+        ...(surface === "app" && { cross_subdomain_cookie: false, persistence_name: "app" }),
     });
-    recordOnFirstInteraction(client);
+    if (marketing) {
+        recordOnFirstInteraction(client);
+    }
     const sendsGpc = "globalPrivacyControl" in navigator && navigator.globalPrivacyControl === true;
     const asksFirst = country === null || ASK_FIRST.has(country) || sendsGpc;
     if (!asksFirst && client.get_explicit_consent_status() === "pending") {

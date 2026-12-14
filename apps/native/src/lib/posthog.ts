@@ -1,6 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import PostHog, { PostHogPersistedProperty } from "posthog-react-native";
-import type { PostHogCustomStorage } from "posthog-react-native";
+import type { PostHogCustomStorage, PostHogOptions } from "posthog-react-native";
 import { Platform } from "react-native";
 
 import { META } from "@/data/app-meta-registry";
@@ -18,14 +18,20 @@ const crashStorage: PostHogCustomStorage = {
     setItem: (key, value) => AsyncStorage.setItem(`${CRASH_STORAGE_PREFIX}${key}`, value),
 };
 
+const options = {
+    before_send: [scrubQueryParams, groupStacklessExceptions, dropLaunchUrl],
+    customAppProperties: (properties) => ({
+        ...properties,
+        $os_name: Platform.select({ android: "Android", ios: "iOS" }),
+    }),
+    disableSurveys: true,
+    host: ENV.EXPO_PUBLIC_POSTHOG_REGION === "eu" ? "https://eu.i.posthog.com" : "https://us.i.posthog.com",
+} satisfies PostHogOptions;
+
 export const posthog =
     !__DEV__ && ENV.EXPO_PUBLIC_POSTHOG_PROJECT_TOKEN
         ? new PostHog(ENV.EXPO_PUBLIC_POSTHOG_PROJECT_TOKEN, {
-              before_send: [scrubQueryParams, groupStacklessExceptions, dropLaunchUrl],
-              customAppProperties: (properties) => ({
-                  ...properties,
-                  $os_name: Platform.select({ android: "Android", ios: "iOS" }),
-              }),
+              ...options,
               defaultOptIn: META.shareAnalytics.default,
           })
         : null;
@@ -33,16 +39,16 @@ export const posthog =
 export const crashReporter =
     !__DEV__ && ENV.EXPO_PUBLIC_POSTHOG_PROJECT_TOKEN
         ? new PostHog(ENV.EXPO_PUBLIC_POSTHOG_PROJECT_TOKEN, {
-              before_send: [scrubQueryParams, groupStacklessExceptions, dropLaunchUrl],
+              ...options,
               captureAppLifecycleEvents: false,
-              customAppProperties: (properties) => ({
-                  ...properties,
-                  $os_name: Platform.select({ android: "Android", ios: "iOS" }),
-              }),
               customStorage: crashStorage,
               defaultOptIn: META.shareCrashReports.default,
               disableGeoip: true,
-              errorTracking: { autocapture: { uncaughtExceptions: true, unhandledRejections: true } },
+              disableRemoteFeatureFlags: true,
+              errorTracking: {
+                  autocapture: { uncaughtExceptions: true, unhandledRejections: true },
+                  exceptionSteps: { enabled: false },
+              },
               personProfiles: "never",
               setDefaultPersonProperties: false,
           })

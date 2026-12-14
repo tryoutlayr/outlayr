@@ -4,7 +4,7 @@ import { skipMatchCount } from "@outlayr/importer/plan";
 import { importCapsPassed } from "@outlayr/importer/pro-caps";
 import type { AccountTarget, ImportChoices } from "@outlayr/importer/types";
 import { countBucket } from "@outlayr/money/count-bucket";
-import { capture } from "@outlayr/shared/analytics";
+import { captureConsented } from "@outlayr/shared/analytics";
 import { useOnMount } from "@outlayr/shared/lifecycle";
 import { useMatch, useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
@@ -173,7 +173,7 @@ export function AppImport({ app }: { app: WebImportApp }) {
             });
         }
         const entryCount = imported.entryIds.length + imported.transferIds.length;
-        capture("import_finished", { rows: countBucket(entryCount), source: IMPORT_SOURCE[draft.app] });
+        captureConsented("import_finished", { rows: countBucket(entryCount), source: IMPORT_SOURCE[draft.app] });
         setPhase({
             at,
             draft,

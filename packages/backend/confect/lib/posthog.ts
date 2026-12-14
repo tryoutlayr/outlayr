@@ -8,10 +8,10 @@ import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 
-import { postHogConfig, postHogProjectToken } from "./config";
+import { postHogCaptureConfig, postHogEraseConfig, postHogProjectUrl } from "./config";
+import type { PostHogConfig } from "./config";
 
 const POSTHOG_TIMEOUT = Duration.seconds(10);
-const CAPTURE_URL = "https://us.i.posthog.com/i/v0/e/";
 
 export const BACKEND_DISTINCT_ID = "outlayr-backend";
 
@@ -19,23 +19,33 @@ export const capturePostHogEvent = Effect.fn("PostHog.capture")(function* captur
     event: { distinct_id: string; event: string; properties: object },
     timeout: Duration.Input
 ) {
-    const token = yield* postHogProjectToken;
-    if (Option.isNone(token)) {
+    const config = yield* postHogCaptureConfig;
+    if (Option.isNone(config)) {
         return Option.none<HttpClientResponse.HttpClientResponse>();
     }
-    const request = yield* HttpClientRequest.post(CAPTURE_URL).pipe(
-        HttpClientRequest.bodyJson({ api_key: Redacted.value(token.value), ...event })
+    const request = yield* HttpClientRequest.post(`${config.value.host}/i/v0/e/`).pipe(
+        HttpClientRequest.bodyJson({ api_key: Redacted.value(config.value.key), ...event })
     );
     return Option.some(yield* HttpClient.execute(request).pipe(Effect.timeout(timeout)));
 });
 
 export class PostHogError extends Schema.TaggedError<PostHogError>()("PostHogError", {
     cause: Schema.optional(Schema.Defect()),
-    reason: Schema.Literals(["unconfigured", "transport", "status", "invalidResponse", "deletionErrors"]),
+    reason: Schema.Literals([
+        "unconfigured",
+        "invalidConfig",
+        "transport",
+        "status",
+        "invalidResponse",
+        "deletionErrors",
+    ]),
     status: Schema.optional(Schema.Number),
 }) {
     override get message(): string {
         switch (this.reason) {
+            case "invalidConfig": {
+                return "PostHog erasure requires a valid region and complete credentials for each configured project";
+            }
             case "unconfigured": {
                 return "POSTHOG_PERSONAL_API_KEY and POSTHOG_PROJECT_ID are not set; the analytics person cannot be erased";
             }
@@ -61,17 +71,36 @@ const decodeBulkDeleteResponse = HttpIncomingMessage.schemaBodyJson(
 
 const transport = (cause: unknown) => new PostHogError({ cause, reason: "transport" });
 
-export const erasePostHogPerson = Effect.fn("PostHog.erasePerson")(
-    function* erasePostHogPerson(distinctId: string) {
-        const config = yield* postHogConfig;
-        if (Option.isNone(config)) {
-            return yield* new PostHogError({ reason: "unconfigured" });
-        }
-        const { personalApiKey, projectId } = config.value;
-        const request = yield* HttpClientRequest.post(
-            `https://us.posthog.com/api/projects/${encodeURIComponent(projectId)}/persons/bulk_delete/`
-        ).pipe(
-            HttpClientRequest.bearerToken(personalApiKey),
+export const postHogEraseTargets = Effect.gen(function* postHogEraseTargets() {
+    const { current, legacy, token } = yield* postHogEraseConfig;
+    const primary = Option.all(current);
+    const hasLegacy =
+        Option.isSome(legacy.region) || Option.isSome(legacy.personalApiKey) || Option.isSome(legacy.projectId);
+    if (Option.isNone(primary)) {
+        // Guest retirement only skips erasure when this deployment has no PostHog integration.
+        const absent =
+            !hasLegacy &&
+            Option.isNone(token) &&
+            Option.isNone(current.personalApiKey) &&
+            Option.isNone(current.projectId);
+        return yield* new PostHogError({ reason: absent ? "unconfigured" : "invalidConfig" });
+    }
+    if (!hasLegacy) {
+        return [primary.value];
+    }
+    const previous = Option.all(legacy);
+    if (Option.isNone(previous)) {
+        return yield* new PostHogError({ reason: "invalidConfig" });
+    }
+    return postHogProjectUrl(primary.value) === postHogProjectUrl(previous.value)
+        ? [primary.value]
+        : [primary.value, previous.value];
+}).pipe(Effect.catchTags({ ConfigError: () => Effect.fail(new PostHogError({ reason: "invalidConfig" })) }));
+
+const eraseInProject = Effect.fn("PostHog.eraseInProject")(
+    function* eraseInProject(config: PostHogConfig, distinctId: string) {
+        const request = yield* HttpClientRequest.post(`${postHogProjectUrl(config)}/persons/bulk_delete/`).pipe(
+            HttpClientRequest.bearerToken(config.personalApiKey),
             HttpClientRequest.bodyJson({ delete_events: true, distinct_ids: [distinctId] }),
             Effect.catchTags({ HttpBodyError: transport })
         );
@@ -92,3 +121,10 @@ export const erasePostHogPerson = Effect.fn("PostHog.erasePerson")(
     Effect.timeout(POSTHOG_TIMEOUT),
     Effect.catchTags({ TimeoutError: transport })
 );
+
+export const erasePostHogPerson = Effect.fn("PostHog.erasePerson")(function* erasePostHogPerson(distinctId: string) {
+    const projects = yield* postHogEraseTargets;
+    for (const project of projects) {
+        yield* eraseInProject(project, distinctId);
+    }
+});

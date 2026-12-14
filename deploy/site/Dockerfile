@@ -18,6 +18,7 @@ RUN --mount=type=secret,id=hugeicons,env=HUGEICONS_PRO_TOKEN \
 
 ARG VITE_CONVEX_URL
 ARG VITE_PUBLIC_POSTHOG_PROJECT_TOKEN=
+ARG VITE_PUBLIC_POSTHOG_REGION=us
 
 WORKDIR /outlayr/apps/site
 RUN ./node_modules/.bin/astro build

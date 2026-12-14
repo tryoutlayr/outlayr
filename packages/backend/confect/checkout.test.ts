@@ -15,7 +15,19 @@ describe("CampaignTags", () => {
 
     it("drops a malformed tag without failing the rest", () => {
         expect(
-            decode({ utm_campaign: "spring", utm_content: { a: 1 }, utm_source: "", utm_term: "x".repeat(101) })
-        ).toStrictEqual({ utm_campaign: "spring", utm_content: undefined, utm_source: undefined, utm_term: undefined });
+            decode({
+                utm_campaign: "spring",
+                utm_content: { a: 1 },
+                utm_medium: " paid_social ",
+                utm_source: "",
+                utm_term: "x".repeat(101),
+            })
+        ).toStrictEqual({
+            utm_campaign: "spring",
+            utm_content: undefined,
+            utm_medium: "paid_social",
+            utm_source: undefined,
+            utm_term: undefined,
+        });
     });
 });

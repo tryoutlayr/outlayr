@@ -1,24 +1,25 @@
 import type { ToolDefinition } from "@convex-dev/mcp";
 import { PostHogMCP } from "@posthog/mcp";
+import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 
 import { internal } from "../../convex/_generated/api";
-import { postHogProjectToken } from "./config";
+import { postHogCaptureConfig } from "./config";
 import { runEdgeSync } from "./runEdge";
 
 const ANALYTICS_TIMEOUT_MS = 2000;
 
-const posthog = Option.match(runEdgeSync(postHogProjectToken), {
+const posthog = Option.match(runEdgeSync(postHogCaptureConfig.pipe(Effect.option, Effect.map(Option.flatten))), {
     onNone: () => null,
-    onSome: (token) =>
-        new PostHogMCP(Redacted.value(token), {
+    onSome: ({ host, key }) =>
+        new PostHogMCP(Redacted.value(key), {
             captureModel: false,
             enableConversationId: false,
             fetchRetryCount: 0,
             flushAt: 1,
             flushInterval: 0,
-            host: "https://us.i.posthog.com",
+            host,
             requestTimeout: ANALYTICS_TIMEOUT_MS,
         }),
 });

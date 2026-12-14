@@ -219,6 +219,7 @@ export const labelCampaign = Effect.fn("RevenueCat.labelCampaign")(function* lab
         $keyword: campaign.utm_term,
         $mediaSource: campaign.utm_source,
         paywall_trigger: campaign.from,
+        utm_medium: campaign.utm_medium,
     };
     const attributes = Object.fromEntries(
         Object.entries(tags).flatMap(([key, value]) => (value ? [[key, { value }] as const] : []))

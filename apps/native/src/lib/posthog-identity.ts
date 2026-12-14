@@ -2,7 +2,7 @@ import * as Effect from "effect/Effect";
 
 import { useAuthSession } from "@/lib/auth-session";
 import { useMirror } from "@/lib/lifecycle";
-import { posthog } from "@/lib/posthog";
+import { posthog, resetAnalyticsIdentity } from "@/lib/posthog";
 import { createCommand, SILENT } from "@/state/atom-command";
 import { appAtomRegistry } from "@/state/atom-registry";
 import { fireAtomCommand } from "@/state/use-atom-action";
@@ -16,14 +16,7 @@ export function usePostHogIdentity() {
     const { accountId, gate } = useAuthSession();
     useMirror([accountId, gate], () => {
         const client = posthog;
-        if (client === null) {
-            return;
-        }
-        if (accountId !== null) {
-            client.identify(accountId);
-            return;
-        }
-        if (gate !== "signed-out") {
+        if (client === null || (accountId === null && gate !== "signed-out")) {
             return;
         }
         let live = true;
@@ -33,8 +26,16 @@ export function usePostHogIdentity() {
             client,
             {
                 onSuccess: () => {
-                    if (live && client.getDistinctId() !== client.getAnonymousId()) {
-                        client.reset();
+                    if (!live) {
+                        return;
+                    }
+                    const current = client.getDistinctId();
+                    // identify links the previous identity, so a different account needs a fresh anonymous ID.
+                    if (current !== accountId && current !== client.getAnonymousId()) {
+                        resetAnalyticsIdentity();
+                    }
+                    if (accountId !== null) {
+                        client.identify(accountId);
                     }
                 },
             },

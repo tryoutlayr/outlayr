@@ -9,7 +9,7 @@ The event carries only which erase is failing: `customer: false` is RevenueCat, 
 Three days of failures is not a blip.
 
 - RevenueCat: check `REVENUECAT_SECRET_KEY` still works, and whether the customer still shows in the RevenueCat dashboard. A delete that never answers 404 means RevenueCat never processed it.
-- PostHog: check `POSTHOG_PERSONAL_API_KEY` can still delete persons in project `POSTHOG_PROJECT_ID`. Personal keys can expire or lose scopes.
+- PostHog: check `POSTHOG_PERSONAL_API_KEY` can still delete persons in project `POSTHOG_PROJECT_ID`. Personal keys can expire or lose scopes. During a regional migration, also check the three `POSTHOG_LEGACY_*` settings. Both projects must acknowledge erasure before the job can finish.
 
 Once the cause is fixed, the next daily attempt finishes the job. Nothing else needs doing.
 

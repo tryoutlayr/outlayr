@@ -9,7 +9,7 @@ import Search01Icon from "@hugeicons/core-free-icons/Search01Icon";
 import TiktokIcon from "@hugeicons/core-free-icons/TiktokIcon";
 import UserMultipleIcon from "@hugeicons/core-free-icons/UserMultipleIcon";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { capture } from "@outlayr/shared/analytics";
+import { captureConsented } from "@outlayr/shared/analytics";
 import type { Properties } from "posthog-js";
 import { useId, useState } from "react";
 import { useIntlayer } from "react-intlayer";
@@ -64,7 +64,7 @@ export function sendHeardFrom({ detail, source }: HeardFrom) {
     if (source === "other" && where !== "") {
         properties.detail = where;
     }
-    capture("heard_from_answered", properties);
+    captureConsented("heard_from_answered", properties);
 }
 
 const sourceIcon = (source: Source) => <HugeiconsIcon className="size-4" icon={ICONS[source]} />;
