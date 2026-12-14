@@ -1,4 +1,5 @@
 import { useRouter } from "expo-router";
+import type { Href } from "expo-router";
 
 import { useDatabase } from "@/contexts/local-data-context";
 import { useAiConsent } from "@/data/settings";
@@ -22,11 +23,19 @@ export function handedOffPhotos(token: string | undefined): readonly ScanPhoto[]
     return handedOff !== null && handedOff.token === token ? handedOff.photos : [];
 }
 
-export function useScreenshotImport(accountId: string): () => void {
+// Without an account the scan asks which liability owns the plan. `open` lets a sheet hand itself off to the scan.
+export function useScreenshotImport(accountId?: string, open?: (href: Href) => void): () => void {
     const router = useRouter();
     const gate = useAiGate();
     const consent = useAiConsent(useDatabase(), "aiConsentPlanScan");
-    const openScan = (photo?: string) => router.push({ params: { accountId, photo }, pathname: "/installments/scan" });
+    const openScan = (photo?: string) => {
+        const href: Href = { params: { accountId, photo }, pathname: "/installments/scan" };
+        if (open) {
+            open(href);
+        } else {
+            router.push(href);
+        }
+    };
     const pick = useAtomAction(
         pickInstallmentPhotoCommand,
         {

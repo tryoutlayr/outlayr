@@ -41,7 +41,7 @@ function dayParam(value: string | undefined) {
 }
 
 export default function NewInstallmentPurchaseRoute() {
-    const { leave, setDirty } = useDiscardGuard();
+    const { handOff, leave, setDirty } = useDiscardGuard();
     const params = useLocalSearchParams<{
         accountId?: string | string[];
         amount?: string | string[];
@@ -61,6 +61,7 @@ export default function NewInstallmentPurchaseRoute() {
             name={nameParam(single(params.name))}
             onDirtyChange={setDirty}
             onDone={leave}
+            onHandOff={handOff}
         />
     );
 }

@@ -4,6 +4,7 @@ import type { InstallmentDraft } from "@outlayr/money/installment-draft";
 import { startingDraft } from "@outlayr/money/installment-terms";
 import * as Effect from "effect/Effect";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
+import type { Href } from "expo-router";
 import { useRef, useState } from "react";
 import { Platform, ScrollView } from "react-native";
 
@@ -30,6 +31,7 @@ import { useAtomCommand } from "@/state/use-atom-command";
 import { NewPurchasePlan } from "./new-purchase-plan";
 import { PurchaseToolbar } from "./new-purchase-toolbar";
 import { NewPurchaseWhere } from "./new-purchase-where";
+import { useScreenshotImport } from "./use-screenshot-import";
 
 type Step = "plan" | "total" | "where";
 
@@ -42,6 +44,7 @@ interface NewInstallmentPurchaseProps {
     name?: string;
     onDirtyChange: (dirty: boolean) => void;
     onDone: () => void;
+    onHandOff: (href: Href) => void;
 }
 
 export function NewInstallmentPurchase({
@@ -53,11 +56,13 @@ export function NewInstallmentPurchase({
     name: initialName,
     onDirtyChange,
     onDone,
+    onHandOff,
 }: NewInstallmentPurchaseProps) {
     const db = useDatabase();
     const t = useTranslation();
     const runFlow = useAtomCommand(voidAppFlowCommand);
     const bankAccounts = useBankAccounts(db);
+    const scan = useScreenshotImport(undefined, onHandOff);
     const [account, setAccount] = useState<Account | null>(
         () => bankAccounts.find((row) => row.id === accountId && toAccountKind(row.kind) === "liability") ?? null
     );
@@ -218,6 +223,7 @@ export function NewInstallmentPurchase({
                     accounts={bankAccounts}
                     onContentHeight={setContentHeight}
                     onPick={pick}
+                    onScan={scan}
                     selectedId={account?.id ?? null}
                 />
             </>

@@ -1,4 +1,5 @@
 import CreditCardAddIcon from "@hugeicons-pro/core-stroke-rounded/CreditCardAddIcon";
+import ScanIcon from "@hugeicons-pro/core-stroke-rounded/ScanIcon";
 import ShopSignIcon from "@hugeicons-pro/core-stroke-rounded/ShopSignIcon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
 import type { IconSvgElement } from "@hugeicons/react-native";
@@ -40,10 +41,11 @@ interface NewPurchaseWhereProps {
     accounts: readonly Account[];
     onContentHeight: (height: number) => void;
     onPick: (account: Account) => void;
+    onScan: () => void;
     selectedId: string | null;
 }
 
-export function NewPurchaseWhere({ accounts, onContentHeight, onPick, selectedId }: NewPurchaseWhereProps) {
+export function NewPurchaseWhere({ accounts, onContentHeight, onPick, onScan, selectedId }: NewPurchaseWhereProps) {
     const db = useDatabase();
     const t = useTranslation();
     const runFlow = useAtomCommand(voidAppFlowCommand);
@@ -151,6 +153,12 @@ export function NewPurchaseWhere({ accounts, onContentHeight, onPick, selectedId
                     label={t("installments.new.somewhereElse")}
                     leading={<RowIcon icon={ShopSignIcon} />}
                     onPress={create}
+                    selected={false}
+                />
+                <ChoiceRow
+                    label={t("installments.scan.import")}
+                    leading={<RowIcon icon={ScanIcon} />}
+                    onPress={onScan}
                     selected={false}
                 />
             </View>

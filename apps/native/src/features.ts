@@ -218,6 +218,16 @@ export const features = {
             { see: "Samsung A16" },
         ],
     },
+    "installment-purchase-scan": {
+        link: "/installments/new",
+        proves: "The installments sheet opens the screenshot import in its place (signed out, it asks to sign in).",
+        says: ["scan a Cashea purchase", "import an installment screenshot", "escanear Cashea"],
+        steps: [
+            { see: "Where?" },
+            { press: 'label="Import from a screenshot"' },
+            { see: "Sign in to import a screenshot." },
+        ],
+    },
     "voice-entry": {
         link: "/transactions/voice",
         proves: "Dictation opens the microphone and offers Done speaking before the voice session finishes loading.",
