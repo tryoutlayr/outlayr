@@ -193,7 +193,7 @@ function MonthStrip({
                         {month.total > 0 ? (
                             <span className="bg-app-fill relative h-1 w-full overflow-hidden rounded-full">
                                 <span
-                                    className={`app-bar-scale-in absolute inset-y-0 start-0 block rounded-full ${
+                                    className={`app-segment-in absolute inset-y-0 start-0 block rounded-full ${
                                         chosen ? "bg-app-trace" : "bg-app-trace/40"
                                     }`}
                                     style={{ width: `${bar * 100}%` }}
