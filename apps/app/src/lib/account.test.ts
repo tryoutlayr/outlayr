@@ -1,6 +1,37 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { asServed, safeRedirect, withoutOneTimeToken } from "./account";
+import { asServed, failureKey, safeRedirect, withoutOneTimeToken } from "./account";
+
+describe("failureKey", () => {
+    it("puts a malformed email on the email field, not on the password", () => {
+        expect(failureKey({ code: "INVALID_EMAIL", status: 400 })).toBe("email");
+        expect(
+            failureKey({ code: "VALIDATION_ERROR", message: "[body.email] Invalid email address", status: 400 })
+        ).toBe("email");
+        expect(
+            failureKey({
+                code: "VALIDATION_ERROR",
+                message: "[body.password] Too small; [body.email] Invalid email address",
+                status: 400,
+            })
+        ).toBe("email");
+    });
+
+    it("keeps wrong credentials apart from a malformed email", () => {
+        expect(failureKey({ code: "INVALID_EMAIL_OR_PASSWORD", status: 401 })).toBe("credentials");
+        expect(failureKey({ code: "VALIDATION_ERROR", message: "[body.password] Too small", status: 400 })).toBe(
+            "unknown"
+        );
+    });
+
+    // Naming an existing account here would tell anyone which emails have one.
+    it.each(["USER_ALREADY_EXISTS", "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL", "USER_NOT_FOUND"])(
+        "gives %s the generic copy",
+        (code) => {
+            expect(failureKey({ code, status: 422 })).toBe("unknown");
+        }
+    );
+});
 
 describe("safeRedirect", () => {
     it("keeps a path on this site, query included", () => {
