@@ -2,9 +2,9 @@ import { Link } from "@tanstack/react-router";
 
 import { useNumberLocale } from "@/lib/exchange-locale";
 import { viewTransition } from "@/lib/motion";
+import { wholePercentFormat } from "@/lib/percent-format";
 import { cn } from "@/lib/utils";
 
-import { wholePercentFormat } from "../format";
 import { onwardSearch, Card } from "../parts";
 
 export interface ListRow {

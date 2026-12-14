@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { wholePercentFormat } from "./format";
+import { wholePercentFormat } from "./percent-format";
 
 describe("wholePercentFormat", () => {
     it("writes the percent the way the number locale does", () => {

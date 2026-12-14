@@ -22,12 +22,14 @@ import { useChartMotion } from "@/lib/chart-motion";
 import { spokenRow } from "@/lib/chart-speech";
 import { kpis } from "@/lib/dashboard-series";
 import { periodOf } from "@/lib/dashboard-series-period";
+import { useNumberLocale } from "@/lib/exchange-locale";
 import { addDays } from "@/lib/ledger";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { viewTransition } from "@/lib/motion";
+import { wholePercentFormat } from "@/lib/percent-format";
 
 import { EmptyAccounts } from "./accounts-screen";
-import { Cell, DataTable, PERCENT, Section } from "./accounts-ui";
+import { Cell, DataTable, Section } from "./accounts-ui";
 import { Glyph } from "./glyph";
 import {
     accountsWorth,
@@ -306,6 +308,7 @@ function MonthlyChange({ model }: { model: NetWorthModel }) {
     const { ledger } = useDashboard();
     const { kpi, net } = useIntlayer("dashboard-accounts");
     const { money } = useDisplayFormat();
+    const percent = wholePercentFormat(useNumberLocale());
     const date = useDateFormat();
     const { locale } = useLocale();
     const current = ledger.today.slice(0, 7);
@@ -352,7 +355,7 @@ function MonthlyChange({ model }: { model: NetWorthModel }) {
                                                     {net.ofIncome({ amount: money(income.value, ledger.currency) })}
                                                 </dt>
                                                 <dd className="text-end font-mono tabular-nums">
-                                                    {Math.round(kept.share * PERCENT)}%
+                                                    {percent(kept.share)}
                                                 </dd>
                                             </>
                                         )}

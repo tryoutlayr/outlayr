@@ -20,6 +20,8 @@ import { useMonthYear } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { PageBar } from "@/components/dashboard/shell/page-bar";
 import { useRowsEnter } from "@/components/dashboard/use-rows-enter";
+import { useNumberLocale } from "@/lib/exchange-locale";
+import { wholePercentFormat } from "@/lib/percent-format";
 
 import { useMonthNames } from "../budgets/parts";
 import { useDocked } from "../insights/use-wide";
@@ -40,7 +42,7 @@ import {
     standingOf,
 } from "./model";
 import type { GoalsSummary, GoalView, MonthTotal, Projection } from "./model";
-import { GoalBar, GoalMenu, GoalTile, PaceBadge, ReachedBadge, percentOf, useGoalMoney } from "./parts";
+import { GoalBar, GoalMenu, GoalTile, PaceBadge, ReachedBadge, useGoalMoney } from "./parts";
 import { goalFor } from "./search";
 import type { GoalsSearch, SetGoalsSearch } from "./search";
 
@@ -89,6 +91,7 @@ function Kpis({ income, summary }: { income: number; summary: GoalsSummary }) {
     const copy = useIntlayer("dashboard-goals");
     const { ledger } = useDashboard();
     const format = useGoalMoney();
+    const percent = wholePercentFormat(useNumberLocale());
     const { active, monthly, partial, toGo } = summary;
     const totals = activeTotals(ledger, active);
     const savedShare =
@@ -98,7 +101,7 @@ function Kpis({ income, summary }: { income: number; summary: GoalsSummary }) {
     if (income > 0) {
         monthlyNote = (
             <span className="flex min-w-0 items-center gap-1.5">
-                <b className="dash-figure text-foreground font-medium">{Math.round(incomeShare * PERCENT)}%</b>
+                <b className="dash-figure text-foreground font-medium">{percent(incomeShare)}</b>
                 {quiet(copy.kpi.ofIncome)}
             </span>
         );
@@ -125,7 +128,7 @@ function Kpis({ income, summary }: { income: number; summary: GoalsSummary }) {
                     <span className="flex w-full min-w-0 items-center gap-2">
                         <GoalBar tone="income" className="min-w-0 flex-1" reached={false} value={savedShare} />
                         <span className="dash-figure text-muted-foreground text-app-caption">
-                            {Math.round(savedShare * PERCENT)}%
+                            {percent(savedShare)}
                         </span>
                     </span>
                 )}
@@ -406,6 +409,7 @@ function GoalRow({
     const { ledger } = useDashboard();
     const monthYear = useMonthYear();
     const format = useGoalMoney();
+    const percent = wholePercentFormat(useNumberLocale());
     const monthly = neededPerMonth(ledger, view);
     const { reached } = view.progress;
     const expected = view.progress.standing?.expected;
@@ -441,7 +445,7 @@ function GoalRow({
                                 />
                             ) : null}
                             <span className="dash-figure text-muted-foreground text-app-caption flex-none">
-                                {view.comparable ? `${percentOf(view)}%` : null}
+                                {view.comparable ? percent(view.progress.fraction) : null}
                             </span>
                             <span className="dash-figure text-muted-foreground text-app-caption w-full whitespace-normal">
                                 {due}
@@ -461,7 +465,7 @@ function GoalRow({
                             value={view.progress.fraction}
                         />
                         <span className="dash-figure text-muted-foreground text-app-label w-9 text-end">
-                            {percentOf(view)}%
+                            {percent(view.progress.fraction)}
                         </span>
                     </span>
                 ) : null}
@@ -601,6 +605,7 @@ function EmptyGoals({ kept, month }: { kept: number; month: string }) {
     const { ledger } = useDashboard();
     const { empty } = useIntlayer("dashboard-goals");
     const format = useGoalMoney();
+    const percent = wholePercentFormat(useNumberLocale());
     const names = useMonthNames();
     const nudge = nudgePlan(kept, decimalsFor(ledger.currency));
     return (
@@ -612,7 +617,9 @@ function EmptyGoals({ kept, month }: { kept: number; month: string }) {
                         <dd className="dash-figure">{format(kept, ledger.currency)}</dd>
                     </div>
                     <div className="text-app-label flex min-h-9 flex-wrap items-center justify-between gap-3 border-b">
-                        <dt className="text-muted-foreground">{empty.couldGo({ percent: String(NUDGE_PERCENT) })}</dt>
+                        <dt className="text-muted-foreground">
+                            {empty.couldGo({ percent: percent(NUDGE_PERCENT / PERCENT) })}
+                        </dt>
                         <dd className="dash-figure text-app-income">
                             {empty.putAway({ amount: format(nudge.monthly, ledger.currency) })}
                         </dd>

@@ -28,7 +28,9 @@ import { PageBar } from "@/components/dashboard/shell/page-bar";
 import { useRowsEnter } from "@/components/dashboard/use-rows-enter";
 import { MenuContent } from "@/components/ui/menu-content";
 import { Sidebar } from "@/components/ui/sidebar";
+import { useNumberLocale } from "@/lib/exchange-locale";
 import { viewTransition } from "@/lib/motion";
+import { wholePercentFormat } from "@/lib/percent-format";
 
 import { useDocked } from "../insights/use-wide";
 import { BudgetFlowsProvider } from "./budget-flows";
@@ -57,10 +59,7 @@ import {
 import { BUDGET_TABS, OVERALL, allRowOf, openId, openRowOf, rowFor, rowOf, tabOf } from "./search";
 import type { BudgetRow, BudgetTab, BudgetsSearch, SetBudgetsSearch } from "./search";
 
-const PERCENT = 100;
 const RECENT_ROWS = 5;
-
-const percent = (ratio: number) => `${Math.round(ratio * PERCENT)}%`;
 
 const ROW = "group relative hover:bg-app-hover aria-selected:bg-app-tint/10";
 
@@ -151,6 +150,7 @@ function Kpis({ model }: { model: BudgetsOverview }) {
     const { ledger } = useDashboard();
     const { kpi } = useIntlayer("dashboard-budgets");
     const money = useMoney();
+    const percent = wholePercentFormat(useNumberLocale());
     const { whole } = useWholeMoney(ledger.currency);
     const { lines, pace, period, phase } = model;
     const { limit, spent } = headline(model);
@@ -280,6 +280,7 @@ function RowName({
 }
 
 function UsageCell({ line }: { line: BudgetLine }) {
+    const percent = wholePercentFormat(useNumberLocale());
     const { standing } = line;
     const ratio = standing.effectiveLimit > 0 ? standing.spent / standing.effectiveLimit : 0;
     return (
@@ -343,6 +344,7 @@ function LineRow({ line, onOpen, selected }: { line: BudgetLine; onOpen: () => v
 function AllRow({ model, onOpen, selected }: { model: BudgetsOverview; onOpen: () => void; selected: boolean }) {
     const copy = useIntlayer("dashboard-budgets");
     const money = useMoney();
+    const percent = wholePercentFormat(useNumberLocale());
     const { ledger } = useDashboard();
     const { limit, spent } = headline(model);
     // Through today, like every category row, rather than the KPI pace that stops at the start of today.
@@ -443,6 +445,7 @@ function OpenRow({
 }) {
     const copy = useIntlayer("dashboard-budgets");
     const money = useMoney();
+    const percent = wholePercentFormat(useNumberLocale());
     const categoryName = useCategoryName();
     return (
         <Table.Row aria-selected={selected} className={ROW}>
@@ -561,6 +564,7 @@ function CompactRow({
     const line = row.kind === "limit" ? row.line : null;
     const copy = useIntlayer("dashboard-budgets");
     const money = useMoney();
+    const percent = wholePercentFormat(useNumberLocale());
     const categoryName = useCategoryName();
     let name: string;
     let subtitle: ReactNode;
@@ -775,6 +779,7 @@ function NoBudgets({ model }: { model: BudgetsOverview }) {
     const copy = useIntlayer("dashboard-budgets");
     const { open } = useBudgetFlows();
     const money = useMoney();
+    const percent = wholePercentFormat(useNumberLocale());
     const names = useMonthNames();
     const categoryName = useCategoryName();
     const top = topSpenders(model).map((each) => categoryName(each));

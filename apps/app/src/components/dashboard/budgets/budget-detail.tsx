@@ -30,9 +30,11 @@ import { MenuContent } from "@/components/ui/menu-content";
 import { Switch } from "@/components/ui/switch";
 import { editedBudget } from "@/lib/budget-writes";
 import type { LedgerRow } from "@/lib/dashboard-series-ledger";
+import { useNumberLocale } from "@/lib/exchange-locale";
 import { daysBetween } from "@/lib/ledger";
 import { ledgerBooks } from "@/lib/ledger-db";
 import { viewTransition } from "@/lib/motion";
+import { wholePercentFormat } from "@/lib/percent-format";
 
 import { BudgetFlowsProvider } from "./budget-flows";
 import { cadenceOf, useWindowNames } from "./cadence";
@@ -58,12 +60,9 @@ import {
 } from "./parts";
 import { BACK, PARENT, PlanCrumbs } from "./plan-year";
 
-const PERCENT = 100;
 const HISTORY_HEIGHT = 168;
 const OPEN_HISTORY_HEIGHT = 128;
 const PACE_HEIGHT = 240;
-
-const percent = (ratio: number) => `${Math.round(ratio * PERCENT)}%`;
 
 function useDetailName() {
     const categoryName = useCategoryName();
@@ -168,6 +167,7 @@ function useTypicalNote() {
 function LimitKpis({ detail, line }: { detail: BudgetDetail; line: BudgetLine }) {
     const { kpi } = useIntlayer("dashboard-budgets");
     const money = useMoney();
+    const percent = wholePercentFormat(useNumberLocale());
     const limit = line.standing.effectiveLimit;
     const { spent } = detail;
     const ratio = limit > 0 ? spent / limit : 0;
@@ -222,6 +222,7 @@ function OpenKpis({ detail }: { detail: BudgetDetail }) {
     const copy = useIntlayer("dashboard-budgets");
     const { ledger } = useDashboard();
     const { whole } = useWholeMoney(ledger.currency);
+    const percent = wholePercentFormat(useNumberLocale());
     const typicalNote = useTypicalNote();
     return (
         <KpiBand>
@@ -394,6 +395,7 @@ function BudgetCard({ detail, line }: { detail: BudgetDetail; line: BudgetLine }
     const money = useMoney();
     const date = useDateFormat();
     const name = useDetailName()(detail);
+    const percent = wholePercentFormat(useNumberLocale());
     const typicalNote = useTypicalNote();
     const { budget } = line;
     const ratio = line.standing.effectiveLimit > 0 ? detail.spent / line.standing.effectiveLimit : 0;

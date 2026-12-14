@@ -32,8 +32,10 @@ import { MoneyField } from "@/components/ui/money-field";
 import { SelectContent } from "@/components/ui/select-content";
 import { parseAmount } from "@/lib/account-writes";
 import { wallInstant, wallText } from "@/lib/entry-writes";
+import { useNumberLocale } from "@/lib/exchange-locale";
 import { addDays } from "@/lib/ledger";
 import { viewTransition } from "@/lib/motion";
+import { wholePercentFormat } from "@/lib/percent-format";
 import {
     createdTransfer,
     newTransferInput,
@@ -406,6 +408,7 @@ function FormPreview({
     const { ledger } = useDashboard();
     const { columns, dialog } = useIntlayer("dashboard-goals");
     const format = useGoalMoney();
+    const percent = wholePercentFormat(useNumberLocale());
     if (view && !view.comparable) {
         return null;
     }
@@ -447,9 +450,7 @@ function FormPreview({
                     <span className="text-muted-foreground">{columns.saved}</span>
                     <span className="dash-figure">
                         {format(saved, ledger.currency)}{" "}
-                        <span className="text-muted-foreground">
-                            {Math.min(PERCENT, Math.round(fraction * PERCENT))}%
-                        </span>
+                        <span className="text-muted-foreground">{percent(Math.min(1, fraction))}</span>
                     </span>
                 </div>
             </div>
@@ -734,6 +735,7 @@ function TransferPreview({ added, after, view }: { added: number; after: number;
     const { ledger } = useDashboard();
     const { add } = useIntlayer("dashboard-goals");
     const format = useGoalMoney();
+    const percent = wholePercentFormat(useNumberLocale());
     const before = standingOf(view);
     const reachedAfter = after >= view.target;
     const afterStanding = reachedAfter ? null : standingAt(ledger, view, after);
@@ -756,7 +758,7 @@ function TransferPreview({ added, after, view }: { added: number; after: number;
                 <b className="dash-figure text-app-title font-semibold">{format(after, view.savedCurrency)}</b>
                 <small className="dash-figure text-muted-foreground text-app-caption">
                     {add.afterOfTarget({
-                        percent: String(afterPercent),
+                        percent: percent(afterPercent / PERCENT),
                         target: format(view.target, view.targetCurrency),
                     })}
                 </small>
@@ -769,7 +771,7 @@ function TransferPreview({ added, after, view }: { added: number; after: number;
                 <span className="text-muted-foreground">{add.before}</span>
                 <span className="dash-figure">
                     {format(view.saved, view.savedCurrency)}{" "}
-                    <span className="text-muted-foreground">{beforePercent}%</span>
+                    <span className="text-muted-foreground">{percent(beforePercent / PERCENT)}</span>
                 </span>
             </div>
             {view.targetDay === null ? null : (

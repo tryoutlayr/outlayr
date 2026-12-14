@@ -144,13 +144,13 @@ function useSentence(map: FlowMap, fmt: Fmt) {
     if (map.deficit) {
         return sentence.deficit({ amount: fmt.amount(-map.kept) });
     }
-    const kept = fmt.shareNumber(map.kept / map.income);
+    const kept = fmt.share(map.kept / map.income);
     if (!top) {
         return sentence.keptOnly({ kept });
     }
     const values = {
         category: categoryName({ id: top.categoryId ?? "", name: top.label }),
-        percent: fmt.shareNumber(top.amount / map.income),
+        percent: fmt.share(top.amount / map.income),
     };
     return map.kept > 0 ? sentence.kept({ ...values, kept }) : sentence.even(values);
 }

@@ -1,8 +1,8 @@
 import { Table } from "panelui-web/table";
 
 import { useNumberLocale } from "@/lib/exchange-locale";
+import { wholePercentFormat } from "@/lib/percent-format";
 
-import { wholePercentFormat } from "../format";
 import type { Report, ReportRow } from "./model";
 import type { Dimension, Grouping } from "./options";
 import type { Reading } from "./reading";

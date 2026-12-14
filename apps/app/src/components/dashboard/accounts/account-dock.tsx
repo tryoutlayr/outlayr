@@ -13,9 +13,11 @@ import { useIntlayer } from "react-intlayer";
 import { useDateFormat, useWholeMoney } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { AccountTile } from "@/components/ledger/tiles";
+import { useNumberLocale } from "@/lib/exchange-locale";
 import { addDays, daysBetween } from "@/lib/ledger";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { viewTransition } from "@/lib/motion";
+import { wholePercentFormat } from "@/lib/percent-format";
 import { photoSrc } from "@/lib/photo-src";
 
 import { PanelAside } from "../panel-aside";
@@ -292,6 +294,7 @@ export function AccountDock({
     const { card, check, columns, detail, dock, flows } = useIntlayer("dashboard-accounts");
     const { money } = useDisplayFormat();
     const { whole } = useWholeMoney(row.currency);
+    const percent = wholePercentFormat(useNumberLocale());
     const date = useDateFormat();
     const { open } = useAccountFlows();
     const [range, setRange] = useState<DockRange>("30d");
@@ -389,7 +392,7 @@ export function AccountDock({
                                 <div className="text-app-caption text-muted-foreground mt-2 flex items-baseline font-mono tabular-nums">
                                     <span>
                                         {dock.usedLine({
-                                            percent: String(Math.round(ratio * 100)),
+                                            percent: percent(ratio),
                                             used: money(Math.max(0, -row.balance), row.currency),
                                         })}
                                     </span>

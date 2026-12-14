@@ -16,14 +16,16 @@ import { useDateFormat, useMonthYear } from "@/components/dashboard/home/format"
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { PageBar } from "@/components/dashboard/shell/page-bar";
 import { SlotNotFound } from "@/components/slot-error";
+import { useNumberLocale } from "@/lib/exchange-locale";
 import { viewTransition } from "@/lib/motion";
+import { wholePercentFormat } from "@/lib/percent-format";
 
 import { GOAL_CHART_RATIO, GoalChartLegend, GoalChartPlot } from "./chart";
 import { useGoalFlows } from "./flow-context";
 import { GoalFlowsProvider } from "./goal-flows";
 import { averageAdded, neededPerMonth, goalViews, projectedFinish, standingOf } from "./model";
 import type { MonthAdded, Contribution, GoalChart, GoalView, PacePlan } from "./model";
-import { GoalBar, GoalMenu, GoalTile, PaceBadge, ReachedBadge, percentOf, useGoalMoney } from "./parts";
+import { GoalBar, GoalMenu, GoalTile, PaceBadge, ReachedBadge, useGoalMoney } from "./parts";
 import { Pace, Section, useGoalDetail } from "./shared";
 
 function useGoalView(goalId: string) {
@@ -99,6 +101,7 @@ function SummaryKpis({ view }: { view: GoalView }) {
     const copy = useIntlayer("dashboard-goals");
     const { ledger } = useDashboard();
     const format = useGoalMoney();
+    const percent = wholePercentFormat(useNumberLocale());
     const monthYear = useMonthYear();
     const { reached } = view.progress;
     const expected = view.progress.standing?.expected;
@@ -127,7 +130,9 @@ function SummaryKpis({ view }: { view: GoalView }) {
                         <span className="flex-1" />
                     )}
                     {view.comparable ? (
-                        <span className="dash-figure text-muted-foreground text-app-caption">{percentOf(view)}%</span>
+                        <span className="dash-figure text-muted-foreground text-app-caption">
+                            {percent(view.progress.fraction)}
+                        </span>
                     ) : null}
                 </span>
             </KpiCell>
@@ -270,6 +275,7 @@ function GoalFacts({ view }: { view: GoalView }) {
     const copy = useIntlayer("dashboard-goals");
     const { ledger } = useDashboard();
     const format = useGoalMoney();
+    const percent = wholePercentFormat(useNumberLocale());
     const monthYear = useMonthYear();
     const { reached } = view.progress;
     const monthly = neededPerMonth(ledger, view);
@@ -295,7 +301,7 @@ function GoalFacts({ view }: { view: GoalView }) {
                 </Fact>
                 <Fact label={copy.columns.progress}>
                     <span className="dash-figure">
-                        {view.comparable ? `${percentOf(view)}%` : format(view.saved, view.savedCurrency)}
+                        {view.comparable ? percent(view.progress.fraction) : format(view.saved, view.savedCurrency)}
                     </span>
                 </Fact>
             </dl>

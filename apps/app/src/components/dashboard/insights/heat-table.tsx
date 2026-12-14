@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 
 import { useNumberLocale } from "@/lib/exchange-locale";
+import { wholePercentFormat } from "@/lib/percent-format";
 import { cn } from "@/lib/utils";
 
-import { wholePercentFormat } from "./format";
 import { heatColumnWidth, heatRangeOf, heatTint, NEUTRAL_TINT } from "./heat";
 import type { HeatLayout } from "./heat";
 import { FIGURE } from "./parts";

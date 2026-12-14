@@ -22,8 +22,10 @@ import { useChartMotion } from "@/lib/chart-motion";
 import { spokenRow } from "@/lib/chart-speech";
 import { categoryBudget } from "@/lib/dashboard-series";
 import { periodOf, shiftPeriodKey } from "@/lib/dashboard-series-period";
+import { useNumberLocale } from "@/lib/exchange-locale";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { viewTransition } from "@/lib/motion";
+import { wholePercentFormat } from "@/lib/percent-format";
 
 import { SettingsCard } from "../parts";
 import { CategoryEditor } from "./editor";
@@ -31,7 +33,6 @@ import type { EditorTarget } from "./editor";
 import { categoryFigures } from "./model";
 
 const ENTRIES_SHOWN = 10;
-const PERCENT = 100;
 const CELL = "whitespace-nowrap";
 const FIGURE_NOTE = "text-app-muted text-app-label min-w-0 wrap-anywhere";
 
@@ -65,6 +66,7 @@ export function CategoryDetail({ categoryId }: { categoryId: string }) {
     const copy = useIntlayer("dashboard-categories");
     const { filters, ledger } = useDashboard();
     const { money } = useDisplayFormat();
+    const percent = wholePercentFormat(useNumberLocale());
     const date = useDateFormat();
     const chartMotion = useChartMotion();
     const periodTitle = usePeriodTitle(ledger.firstDayOfMonth, filters.currentKey);
@@ -172,7 +174,7 @@ export function CategoryDetail({ categoryId }: { categoryId: string }) {
                         label={category.income ? copy.earned : copy.spent}
                         value={money(figures.spent, ledger.currency)}
                     >
-                        {copy.ofSpending({ percent: Math.round(figures.share * PERCENT) })}
+                        {copy.ofSpending({ percent: percent(figures.share) })}
                     </Figure>
                     <Figure
                         label={copy.limit}

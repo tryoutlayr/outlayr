@@ -25,9 +25,11 @@ import { useRowsEnter } from "@/components/dashboard/use-rows-enter";
 import { AccountTile } from "@/components/ledger/tiles";
 import { MenuContent } from "@/components/ui/menu-content";
 import { archivedAccount } from "@/lib/account-writes";
+import { useNumberLocale } from "@/lib/exchange-locale";
 import { addDays } from "@/lib/ledger";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { viewTransition } from "@/lib/motion";
+import { wholePercentFormat } from "@/lib/percent-format";
 import { cn } from "@/lib/utils";
 
 import { useDocked } from "../insights/use-wide";
@@ -109,6 +111,7 @@ function AccountNote({ row }: { row: AccountRow }) {
 function MonthCell({ line, row }: { line: readonly number[]; row: AccountRow }) {
     const { card, detail } = useIntlayer("dashboard-accounts");
     const { whole } = useWholeMoney(row.currency);
+    const percent = wholePercentFormat(useNumberLocale());
     if (!isCard(row)) {
         const grows = (line.at(-1) ?? 0) >= (line[0] ?? 0);
         return (
@@ -125,7 +128,7 @@ function MonthCell({ line, row }: { line: readonly number[]; row: AccountRow }) 
         <Cell>
             <Meter className="app-segment-in w-30" max={1} value={Math.min(1, ratio)} />
             <small className="text-muted-foreground mt-1 block font-mono text-xs leading-4 tabular-nums">
-                {detail.ofLimit({ limit: whole(row.creditLimit), percent: String(Math.round(ratio * 100)) })}
+                {detail.ofLimit({ limit: whole(row.creditLimit), percent: percent(ratio) })}
             </small>
         </Cell>
     );

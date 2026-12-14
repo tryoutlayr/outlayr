@@ -22,7 +22,9 @@ import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { PageBar } from "@/components/dashboard/shell/page-bar";
 import { MenuContent } from "@/components/ui/menu-content";
 import { useTabReveal } from "@/components/ui/tab-reveal";
+import { useNumberLocale } from "@/lib/exchange-locale";
 import { useDisplayFormat } from "@/lib/ledger-settings";
+import { wholePercentFormat } from "@/lib/percent-format";
 
 import { PanelBar, useDockedKeys } from "../recurring/dock";
 import { DebtDock } from "./debt-detail";
@@ -348,7 +350,7 @@ function CompactRow({ item, onOpen }: { item: DueRow; onOpen: (row: DebtRow) => 
     const side = useDebtSide(row);
     const { added, repaid } = row.facts;
     const share = added.total > 0 ? repaid.total / added.total : 0;
-    const percent = Math.round(Math.max(0, Math.min(1, share)) * 100);
+    const percent = wholePercentFormat(useNumberLocale());
     let due: ReactNode = v2.noPlan;
     if (row.standing === "settled") {
         due = plan.paidBack({ date: date.day(row.facts.since ?? row.lastDay) });
@@ -384,7 +386,9 @@ function CompactRow({ item, onOpen }: { item: DueRow; onOpen: (row: DebtRow) => 
                     <span className={`min-w-0 wrap-anywhere ${item.late || item.behind > 0 ? "text-app-warn" : ""}`}>
                         {side} · {due}
                     </span>
-                    <span className="dash-figure ms-auto shrink-0 tabular-nums">{percent}%</span>
+                    <span className="dash-figure ms-auto shrink-0 tabular-nums">
+                        {percent(Math.max(0, Math.min(1, share)))}
+                    </span>
                 </div>
             </div>
             <span className="relative z-10 shrink-0">

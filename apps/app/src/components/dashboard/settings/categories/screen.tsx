@@ -24,8 +24,10 @@ import { LookTile } from "@/components/ledger/tiles";
 import { MenuContent } from "@/components/ui/menu-content";
 import { liveCategories } from "@/lib/category-writes";
 import { categoryBudgets } from "@/lib/dashboard-series";
+import { useNumberLocale } from "@/lib/exchange-locale";
 import { metaFlag, useDisplayFormat, useMeta } from "@/lib/ledger-settings";
 import { viewTransition } from "@/lib/motion";
+import { wholePercentFormat } from "@/lib/percent-format";
 import { cn } from "@/lib/utils";
 
 import { SectionHead, SettingsCard, Tray, useSaveSettings } from "../parts";
@@ -146,6 +148,7 @@ export function Categories() {
     const save = useSaveSettings();
     const { filters, ledger } = useDashboard();
     const { money } = useDisplayFormat();
+    const percent = wholePercentFormat(useNumberLocale());
     const date = useDateFormat();
     const meta = useMeta();
     const writes = useCategoryWrites();
@@ -329,9 +332,7 @@ export function Categories() {
                             <Table.Body>
                                 {tree.flatMap((node, index) => {
                                     const line = lines.get(node.localId);
-                                    const share = Math.round(
-                                        categoryShare(ledger, income, period, line?.spent ?? 0) * 100
-                                    );
+                                    const share = percent(categoryShare(ledger, income, period, line?.spent ?? 0));
                                     const shareLabel = income
                                         ? copy.ofIncome({ percent: share })
                                         : copy.ofSpending({ percent: share });

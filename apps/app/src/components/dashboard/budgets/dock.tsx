@@ -22,9 +22,11 @@ import { SheetContent } from "@/components/ui/sheet-content";
 import { Switch } from "@/components/ui/switch";
 import { editedBudget } from "@/lib/budget-writes";
 import type { Period } from "@/lib/dashboard-series-period";
+import { useNumberLocale } from "@/lib/exchange-locale";
 import { daysBetween } from "@/lib/ledger";
 import { ledgerBooks } from "@/lib/ledger-db";
 import { viewTransition } from "@/lib/motion";
+import { wholePercentFormat } from "@/lib/percent-format";
 
 import { Glyph } from "../accounts/glyph";
 import { useWide } from "../insights/use-wide";
@@ -42,7 +44,6 @@ const PACE_HEIGHT = 140;
 const PACE_FALLBACK = 350;
 const HISTORY_HEIGHT = 96;
 const RECENT_ROWS = 5;
-const PERCENT = 100;
 
 function Section({ children, right, title }: { children: ReactNode; right?: ReactNode; title: ReactNode }) {
     return (
@@ -491,6 +492,7 @@ function OpenBody({
 }) {
     const copy = useIntlayer("dashboard-budgets");
     const money = useMoney();
+    const percent = wholePercentFormat(useNumberLocale());
     const names = useWindowNames();
     const bars = detail.history.map((window) => ({
         key: window.from,
@@ -500,11 +502,7 @@ function OpenBody({
     const typical = detail.typical.amount === null ? null : copy.form.typical({ amount: money(detail.typical.amount) });
     return (
         <PanelBody frame={frame} step={step}>
-            <Head
-                color={line.color}
-                name={name}
-                note={copy.shareOf({ percent: `${Math.round(line.share * PERCENT)}%` })}
-            />
+            <Head color={line.color} name={name} note={copy.shareOf({ percent: percent(line.share) })} />
             <p className="dash-figure text-app-figure mt-3 font-semibold">{money(line.spent)}</p>
             {typical ? <p className="text-muted-foreground text-app-caption mt-1">{typical}</p> : null}
             <Section title={copy.detail.lastSix.month}>

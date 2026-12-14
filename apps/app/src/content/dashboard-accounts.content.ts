@@ -1192,15 +1192,15 @@ const dashboardAccounts = {
             }),
             ofLimit: insert(
                 t({
-                    en: "{{percent}}% of {{limit}}",
-                    de: "{{percent}} % von {{limit}}",
-                    es: "{{percent}}% de {{limit}}",
-                    fr: "{{percent}} % de {{limit}}",
-                    pt: "{{percent}}% de {{limit}}",
-                    it: "{{percent}}% di {{limit}}",
-                    nl: "{{percent}}% van {{limit}}",
-                    ja: "{{limit}}の{{percent}}%",
-                    ko: "{{limit}} 중 {{percent}}%",
+                    en: "{{percent}} of {{limit}}",
+                    de: "{{percent}} von {{limit}}",
+                    es: "{{percent}} de {{limit}}",
+                    fr: "{{percent}} de {{limit}}",
+                    pt: "{{percent}} de {{limit}}",
+                    it: "{{percent}} di {{limit}}",
+                    nl: "{{percent}} van {{limit}}",
+                    ja: "{{limit}}の{{percent}}",
+                    ko: "{{limit}} 중 {{percent}}",
                 })
             ),
             opening: t({
@@ -4173,15 +4173,15 @@ const dashboardAccounts = {
             ),
             usedLine: insert(
                 t({
-                    en: "{{used}} used, {{percent}}%",
-                    de: "{{used}} genutzt, {{percent}} %",
-                    es: "{{used}} usado, {{percent}}%",
-                    fr: "{{used}} utilisés, {{percent}} %",
-                    pt: "{{used}} usado, {{percent}}%",
-                    it: "{{used}} usati, {{percent}}%",
-                    nl: "{{used}} gebruikt, {{percent}}%",
-                    ja: "{{used}}利用、{{percent}}%",
-                    ko: "{{used}} 사용, {{percent}}%",
+                    en: "{{used}} used, {{percent}}",
+                    de: "{{used}} genutzt, {{percent}}",
+                    es: "{{used}} usado, {{percent}}",
+                    fr: "{{used}} utilisés, {{percent}}",
+                    pt: "{{used}} usado, {{percent}}",
+                    it: "{{used}} usati, {{percent}}",
+                    nl: "{{used}} gebruikt, {{percent}}",
+                    ja: "{{used}}利用、{{percent}}",
+                    ko: "{{used}} 사용, {{percent}}",
                 })
             ),
             in30: t({

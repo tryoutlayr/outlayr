@@ -17,7 +17,9 @@ import { useIntlayer, useLocale } from "react-intlayer";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { PageBar } from "@/components/dashboard/shell/page-bar";
+import { useNumberLocale } from "@/lib/exchange-locale";
 import { useDisplayFormat } from "@/lib/ledger-settings";
+import { wholePercentFormat } from "@/lib/percent-format";
 import {
     categoryOf,
     dismissed,
@@ -85,6 +87,7 @@ function Figure({
 
 function Band({ active, conflicts, data }: { active: number; conflicts: number; data: RulesData }) {
     const copy = useIntlayer("dashboard-rules");
+    const percent = wholePercentFormat(useNumberLocale());
     const share = data.entries.length === 0 ? 0 : Math.round((data.stats.matched / data.entries.length) * PERCENT);
     return (
         <div className="app-rise-in grid gap-3 max-sm:hidden sm:grid-cols-2 lg:grid-cols-4">
@@ -107,7 +110,7 @@ function Band({ active, conflicts, data }: { active: number; conflicts: number; 
                 icon={Chart01Icon}
                 label={copy.kpi.shareLabel}
                 note={copy.kpi.share}
-                value={`${share}%`}
+                value={percent(share / PERCENT)}
             />
             <Figure
                 icon={AlertCircleIcon}

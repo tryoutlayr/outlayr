@@ -20,16 +20,18 @@ import { PageBar } from "@/components/dashboard/shell/page-bar";
 import { LookTile } from "@/components/ledger/tiles";
 import { MenuContent } from "@/components/ui/menu-content";
 import { RECENT_DAYS } from "@/lib/account-view";
+import { useNumberLocale } from "@/lib/exchange-locale";
 import { addDays } from "@/lib/ledger";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { viewTransition } from "@/lib/motion";
+import { wholePercentFormat } from "@/lib/percent-format";
 
 import { useDocked } from "../insights/use-wide";
 import { RollingMoney } from "../transactions/rolling-money";
 import { IME_KEY_CODE } from "../transactions/tag-picker";
 import { AccountDock } from "./account-dock";
 import { AccountsTable, ArchivedCard, RelatedPanels } from "./accounts-table";
-import { Card, ICON_TILE, PERCENT, ROW, Section } from "./accounts-ui";
+import { Card, ICON_TILE, ROW, Section } from "./accounts-ui";
 import { useAccountFlows } from "./flows";
 import { Glyph } from "./glyph";
 import {
@@ -89,7 +91,8 @@ function Kpis({ model }: { model: AccountsModel }) {
     const credit = creditLine(ledger, model.cards);
     const used = model.cards.reduce((sum, row) => sum + (row.creditLimit === null ? 0 : Math.max(0, -row.value)), 0);
     const missingLimit = model.cards.length === 0 ? kpi.noCards : undefined;
-    const percent = credit && credit.limit > 0 ? Math.round((used / credit.limit) * PERCENT) : 0;
+    const percent = wholePercentFormat(useNumberLocale());
+    const creditShare = credit && credit.limit > 0 ? used / credit.limit : 0;
     return (
         <MetricBand className="max-sm:[&>:not(:first-child)]:hidden">
             <Link className={TILE_LINK} to="/accounts/net-worth" viewTransition={viewTransition("push-left")}>
@@ -115,7 +118,7 @@ function Kpis({ model }: { model: AccountsModel }) {
                     credit ? (
                         <>
                             {credit.exact ? null : "~"}
-                            {detail.ofLimit({ limit: whole(credit.limit), percent: String(percent) })}
+                            {detail.ofLimit({ limit: whole(credit.limit), percent: percent(creditShare) })}
                         </>
                     ) : (
                         missingLimit

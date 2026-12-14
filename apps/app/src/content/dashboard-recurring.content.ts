@@ -2282,15 +2282,15 @@ const dashboardRecurring = {
             }),
             ofIncome: insert(
                 t({
-                    en: "{{share}}% of income",
-                    de: "{{share}} % der Einnahmen",
-                    es: "{{share}}% de los ingresos",
-                    fr: "{{share}} % des revenus",
-                    pt: "{{share}}% da renda",
-                    it: "{{share}}% delle entrate",
-                    nl: "{{share}}% van de inkomsten",
-                    ja: "収入の{{share}}%",
-                    ko: "수입의 {{share}}%",
+                    en: "{{share}} of income",
+                    de: "{{share}} der Einnahmen",
+                    es: "{{share}} de los ingresos",
+                    fr: "{{share}} des revenus",
+                    pt: "{{share}} da renda",
+                    it: "{{share}} delle entrate",
+                    nl: "{{share}} van de inkomsten",
+                    ja: "収入の{{share}}",
+                    ko: "수입의 {{share}}",
                 })
             ),
             pausedSaves: t({

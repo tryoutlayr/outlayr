@@ -46,7 +46,7 @@ function headlineOf(
     if (points === 0) {
         return card.same({ month: priorName }).value;
     }
-    const percent = format.shareNumber(Math.abs(points) / PERCENT);
+    const percent = format.share(Math.abs(points) / PERCENT);
     return (points < 0 ? card.less : card.more)({ month: priorName, percent }).value;
 }
 

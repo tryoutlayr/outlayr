@@ -183,7 +183,7 @@ export function SampleOverview() {
                             copy.findings.kept.detail({ amount: fmt.amount(KEPT), income: fmt.amount(INCOME) }).value
                         }
                         rank={3}
-                        title={copy.findings.kept.title({ percent: fmt.shareNumber(KEPT / INCOME) }).value}
+                        title={copy.findings.kept.title({ percent: fmt.share(KEPT / INCOME) }).value}
                         tone="good"
                         visual={
                             <Track

@@ -35,8 +35,6 @@ export function useGoalMoney() {
         money(amount, currency, sign, showCents && Math.round(amount * PERCENT) % PERCENT !== 0, numberLocale);
 }
 
-export const percentOf = (view: Pick<GoalView, "progress">) => Math.round(view.progress.fraction * PERCENT);
-
 export function GoalTile({ reached = false }: { reached?: boolean }) {
     return (
         <span className={`${ICON_TILE} ${reached ? "bg-app-income/14! text-app-income!" : ""}`}>

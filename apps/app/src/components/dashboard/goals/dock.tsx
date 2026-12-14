@@ -12,7 +12,9 @@ import { Glyph } from "@/components/dashboard/accounts/glyph";
 import { useDateFormat, useMonthYear } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { SheetContent } from "@/components/ui/sheet-content";
+import { useNumberLocale } from "@/lib/exchange-locale";
 import { viewTransition } from "@/lib/motion";
+import { wholePercentFormat } from "@/lib/percent-format";
 
 import { HistoryBars, useMonthNames } from "../budgets/parts";
 import { useWide } from "../insights/use-wide";
@@ -22,13 +24,12 @@ import { GoalChartPlot } from "./chart";
 import { useGoalFlows } from "./flow-context";
 import { standingOf } from "./model";
 import type { GoalView } from "./model";
-import { GoalBar, GoalMenu, GoalTile, PaceBadge, ReachedBadge, percentOf, useGoalMoney } from "./parts";
+import { GoalBar, GoalMenu, GoalTile, PaceBadge, ReachedBadge, useGoalMoney } from "./parts";
 import { Pace, Section, useGoalDetail } from "./shared";
 import type { GoalDetailData } from "./shared";
 
 const PANEL_CHART = 350 / 140;
 const RECENT_ROWS = 5;
-const PERCENT = 100;
 const INCOME = "var(--color-app-income)";
 
 function PanelBody({
@@ -132,12 +133,13 @@ function GoalBody({
     const copy = useIntlayer("dashboard-goals");
     const { ledger } = useDashboard();
     const format = useGoalMoney();
+    const percent = wholePercentFormat(useNumberLocale());
     const monthYear = useMonthYear();
     const names = useMonthNames();
     const { reached } = view.progress;
     const expected = view.progress.standing?.expected;
     const even = expected !== undefined && view.target > 0 ? expected / view.target : null;
-    const pacePercent = even === null ? null : Math.round(even * PERCENT);
+    const pacePercent = even === null ? null : percent(even);
     const { plan } = detail;
     const current = plan?.scenarios[0] ?? null;
     const atRate =
@@ -191,12 +193,12 @@ function GoalBody({
                     {view.comparable ? (
                         <span>
                             {copy.columns.saved}{" "}
-                            <b className="dash-figure text-foreground font-medium">{percentOf(view)}%</b>
+                            <b className="dash-figure text-foreground font-medium">{percent(view.progress.fraction)}</b>
                         </span>
                     ) : null}
                     {pacePercent === null ? null : (
                         <span>
-                            {copy.chart.pace} <b className="dash-figure text-foreground font-medium">{pacePercent}%</b>
+                            {copy.chart.pace} <b className="dash-figure text-foreground font-medium">{pacePercent}</b>
                         </span>
                     )}
                     <span>

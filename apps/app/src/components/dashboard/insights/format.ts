@@ -9,19 +9,13 @@ import { useNumberLocale } from "@/lib/exchange-locale";
 import { money as moneyIn } from "@/lib/ledger";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { moneyFormatter } from "@/lib/money-format";
+import { wholePercentFormat } from "@/lib/percent-format";
 
 const spanKind = (span: Period) => periodKindOf(span.key) ?? "month";
 
 /** A ratio as a signed percent to one decimal, in the reader's number locale: "+1,166.7%". */
 export const signedPercentFormat = (numberLocale: string) =>
     new Intl.NumberFormat(numberLocale, { maximumFractionDigits: 1, signDisplay: "exceptZero", style: "percent" });
-
-/** A ratio as a whole percent in the reader's number locale, rounded the way Math.round is: "37%", "37 %". */
-export function wholePercentFormat(numberLocale: string, signDisplay: "auto" | "exceptZero" = "auto") {
-    const unit = new Intl.NumberFormat(numberLocale, { signDisplay, style: "unit", unit: "percent" });
-    // `|| 0` folds -0 so a tiny negative share never reads "-0%".
-    return (ratio: number) => unit.format(Math.round(ratio * 100) || 0);
-}
 
 export function useInsightsFormat({
     currency,
@@ -38,9 +32,8 @@ export function useInsightsFormat({
     const dayOfMonth = new Intl.DateTimeFormat(dated, { day: "numeric", timeZone: "UTC" });
     const monthDay = new Intl.DateTimeFormat(dated, { day: "numeric", month: "short", timeZone: "UTC" });
     const plain = new Intl.NumberFormat(numberLocale, { maximumFractionDigits: 1, notation: "compact" });
-    const tenths = new Intl.NumberFormat(numberLocale, { maximumFractionDigits: 1 });
     const signedPercent = signedPercentFormat(numberLocale);
-    const integer = new Intl.NumberFormat(numberLocale, { maximumFractionDigits: 0 });
+    const magnitude = new Intl.NumberFormat(numberLocale, { maximumFractionDigits: 1, style: "percent" });
     const tenthPercent = new Intl.NumberFormat(numberLocale, {
         maximumFractionDigits: 1,
         minimumFractionDigits: 1,
@@ -75,8 +68,8 @@ export function useInsightsFormat({
         longMonth: (value: string) => longMonth.format(wallNoon(value)),
         /** A ratio as a signed percent, to one decimal: "+1,166.7%". */
         percent: (ratio: number) => signedPercent.format(ratio),
-        /** A ratio as a bare percent number for copy that writes its own sign and %: "1,166.7". */
-        percentNumber: (ratio: number) => tenths.format(Math.abs(ratio) * 100),
+        /** An unsigned ratio as a percent to one decimal for copy that writes its own sign: "1,166.7%". */
+        magnitude: (ratio: number) => magnitude.format(Math.abs(ratio)),
         /** A ratio as a whole percent: "37%". */
         share,
         /** A ratio as a signed whole percent: "+12%", "0%". */
@@ -86,8 +79,6 @@ export function useInsightsFormat({
             const tenth = Math.round(ratio * 100 * 10) / 10;
             return tenth === 0 ? share(0) : tenthPercent.format(tenth);
         },
-        /** A ratio as a whole number for copy that writes its own %: "1,167". */
-        shareNumber: (ratio: number) => integer.format(Math.round(ratio * 100) || 0),
         signed: (value: number) => money(value, currency, "always"),
         spanName: (span: Period) => {
             const kind = spanKind(span);

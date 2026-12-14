@@ -337,15 +337,15 @@ const dashboardInsightsOverview = {
             kept: {
                 title: insert(
                     t({
-                        en: "You kept {{percent}}% of income",
-                        de: "Du hast {{percent}} % der Einnahmen behalten",
-                        es: "Te quedaste con el {{percent}}% de tus ingresos",
-                        fr: "Vous avez gardé {{percent}} % de vos revenus",
-                        pt: "Você guardou {{percent}}% da renda",
-                        it: "Hai tenuto il {{percent}}% delle entrate",
-                        nl: "Je hield {{percent}}% van je inkomsten",
-                        ja: "収入の{{percent}}%を残しました",
-                        ko: "수입의 {{percent}}%를 남겼어요",
+                        en: "You kept {{percent}} of income",
+                        de: "Du hast {{percent}} der Einnahmen behalten",
+                        es: "Te quedaste con el {{percent}} de tus ingresos",
+                        fr: "Vous avez gardé {{percent}} de vos revenus",
+                        pt: "Você guardou {{percent}} da renda",
+                        it: "Hai tenuto il {{percent}} delle entrate",
+                        nl: "Je hield {{percent}} van je inkomsten",
+                        ja: "収入の{{percent}}を残しました",
+                        ko: "수입의 {{percent}}를 남겼어요",
                     })
                 ),
                 short: insert(

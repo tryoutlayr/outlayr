@@ -73,7 +73,6 @@ function useFormat(): RecapFormat {
         amount: fmt.whole,
         categoryName: (row) => name({ id: row.id, name: row.name }),
         share: fmt.share,
-        shareNumber: fmt.shareNumber,
         signed: fmt.signedWhole,
         weekday: (day) => weekday.format(new Date(Date.parse(MONDAY_2024) + (day - 1) * DAY_MS)),
     };

@@ -90,7 +90,7 @@ export function useFindingWords() {
                 if (finding.kept < 0) {
                     return copy.kept.short({ amount: fmt.amount(-finding.kept) }).value;
                 }
-                return copy.kept.title({ percent: fmt.shareNumber(finding.share) }).value;
+                return copy.kept.title({ percent: fmt.share(finding.share) }).value;
             }
             default: {
                 return "";

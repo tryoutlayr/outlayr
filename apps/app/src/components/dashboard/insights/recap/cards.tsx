@@ -25,7 +25,6 @@ export interface RecapFormat {
     amount: (value: number) => string;
     categoryName: (row: CategoryRow) => string;
     share: (ratio: number) => string;
-    shareNumber: (ratio: number) => string;
     signed: (value: number) => string;
     weekday: (day: number) => string;
 }

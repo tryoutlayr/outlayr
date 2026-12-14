@@ -36,7 +36,7 @@ function useHeadline({ closed, comparison, flow, usual }: InsightsModel) {
             return (closed ? headline.asUsual : headline.soFarAsUsual)(values).value;
         }
         // Same precision as the Overview's chip for the same comparison; the kind still comes from the rounded percent.
-        const percent = fmt.percentNumber((flow.spent - (usual?.total ?? 0)) / (usual?.total ?? 1));
+        const percent = fmt.magnitude((flow.spent - (usual?.total ?? 0)) / (usual?.total ?? 1));
         if (comparison.kind === "more") {
             return (closed ? headline.more : headline.soFarMore)({ ...values, percent }).value;
         }

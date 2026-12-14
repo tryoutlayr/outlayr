@@ -17,7 +17,9 @@ import { useIntlayer, useLocale } from "react-intlayer";
 
 import { SiteLink } from "@/components/site-link";
 import { startCheckout } from "@/lib/billing";
+import { useNumberLocale } from "@/lib/exchange-locale";
 import { paywallPrices } from "@/lib/paywall-prices";
+import { wholePercentFormat } from "@/lib/percent-format";
 import { currentToken } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
@@ -141,13 +143,18 @@ export function OfferPeriods({
     tier: SoldTier;
 }) {
     const copy = useIntlayer("paywall");
+    const percent = wholePercentFormat(useNumberLocale());
     const price = tier === "pro_banking" ? prices.proBanking : prices.pro;
     return (
         <SegmentedControl
             label={copy.periodsLabel.value}
             onChange={onPeriod}
             options={[
-                { label: copy.plans.annual, note: copy.compare.save({ percent: price.saving }), value: "annual" },
+                {
+                    label: copy.plans.annual,
+                    note: copy.compare.save({ percent: percent(price.saving / 100) }),
+                    value: "annual",
+                },
                 { label: copy.plans.monthly, value: "monthly" },
             ]}
             value={period}

@@ -6,17 +6,17 @@ const dashboardGoals = {
         add: {
             afterOfTarget: insert(
                 t({
-                    en: "of {{target}}, {{percent}}%",
-                    de: "von {{target}}, {{percent}} %",
-                    es: "de {{target}}, {{percent}} %",
-                    "es-ES": "de {{target}}, {{percent}} %",
-                    fr: "sur {{target}}, {{percent}} %",
-                    pt: "de {{target}}, {{percent}} %",
-                    "pt-PT": "de {{target}}, {{percent}} %",
-                    it: "di {{target}}, {{percent}}%",
-                    nl: "van {{target}}, {{percent}}%",
-                    ja: "{{target}}中{{percent}}%",
-                    ko: "{{target}} 중 {{percent}}%",
+                    en: "of {{target}}, {{percent}}",
+                    de: "von {{target}}, {{percent}}",
+                    es: "de {{target}}, {{percent}}",
+                    "es-ES": "de {{target}}, {{percent}}",
+                    fr: "sur {{target}}, {{percent}}",
+                    pt: "de {{target}}, {{percent}}",
+                    "pt-PT": "de {{target}}, {{percent}}",
+                    it: "di {{target}}, {{percent}}",
+                    nl: "van {{target}}, {{percent}}",
+                    ja: "{{target}}中{{percent}}",
+                    ko: "{{target}} 중 {{percent}}",
                 })
             ),
             afterThis: t({
@@ -919,15 +919,15 @@ const dashboardGoals = {
         empty: {
             couldGo: insert(
                 t({
-                    en: "Could go to goals, {{percent}}%",
-                    de: "Könnte in Sparziele fließen, {{percent}} %",
-                    es: "Podría ir a metas, {{percent}} %",
-                    fr: "Pourrait aller aux objectifs, {{percent}} %",
-                    pt: "Poderia ir para metas, {{percent}} %",
-                    it: "Potrebbe andare agli obiettivi, {{percent}}%",
-                    nl: "Kan naar spaardoelen, {{percent}}%",
-                    ja: "目標に回せるのは{{percent}}%",
-                    ko: "목표로 보낼 수 있는 금액 {{percent}}%",
+                    en: "Could go to goals, {{percent}}",
+                    de: "Könnte in Sparziele fließen, {{percent}}",
+                    es: "Podría ir a metas, {{percent}}",
+                    fr: "Pourrait aller aux objectifs, {{percent}}",
+                    pt: "Poderia ir para metas, {{percent}}",
+                    it: "Potrebbe andare agli obiettivi, {{percent}}",
+                    nl: "Kan naar spaardoelen, {{percent}}",
+                    ja: "目標に回せるのは{{percent}}",
+                    ko: "목표로 보낼 수 있는 금액 {{percent}}",
                 })
             ),
             inYear: t({
@@ -1051,7 +1051,7 @@ const dashboardGoals = {
             }),
             noIncome: t({
                 en: "no income last month",
-                de: "keine Einnahmen im letzten Monat",
+                de: "keine Einnahmen im Vormonat",
                 es: "sin ingresos el mes pasado",
                 fr: "aucun revenu le mois dernier",
                 pt: "sem renda no mês passado",

@@ -31,8 +31,10 @@ import { MenuContent } from "@/components/ui/menu-content";
 import { UNCATEGORIZED_ID } from "@/lib/dashboard-series-ledger";
 import { isPeriodKey, periodKeyOf, periodOf, shiftPeriodKey } from "@/lib/dashboard-series-period";
 import type { Period } from "@/lib/dashboard-series-period";
+import { useNumberLocale } from "@/lib/exchange-locale";
 import { addDays, daysBetween } from "@/lib/ledger";
 import { viewTransition } from "@/lib/motion";
+import { wholePercentFormat } from "@/lib/percent-format";
 
 import { BudgetFlowsProvider } from "./budget-flows";
 import { useBudgetFlows } from "./flow-context";
@@ -54,8 +56,6 @@ const NAME = "flex w-full min-w-0 items-center gap-2.25 text-start text-app-body
 const CHART_HEIGHT = 250;
 const CHART_LEFT = 44;
 const TICKS = [1, 8, 15, 22] as const;
-
-const percent = (ratio: number) => `${Math.round(ratio * PERCENT)}%`;
 
 interface MonthView {
     month: MonthProjection;
@@ -145,6 +145,7 @@ function MonthBar({ view }: { view: MonthView }) {
 function MonthKpis({ view }: { view: MonthView }) {
     const { kpi } = useIntlayer("dashboard-budgets-plan");
     const money = useMoney();
+    const percent = wholePercentFormat(useNumberLocale());
     const { month } = view;
     const short = month.left < -HALF;
     const empty = month.categories.length === 0 && month.goals.length === 0;

@@ -1,5 +1,8 @@
 import type { ReactNode } from "react";
 
+import { useNumberLocale } from "@/lib/exchange-locale";
+import { wholePercentFormat } from "@/lib/percent-format";
+
 const STAT = "min-w-0 flex-col gap-1 rounded-app-xl border bg-card px-3.5 py-3 @[42rem]:px-4 @[42rem]:py-3.5";
 
 export function Stats({ children }: { children: ReactNode }) {
@@ -43,15 +46,17 @@ export function Progress({
     share: number;
     tone?: string;
 }) {
-    const percent = Math.round(Math.max(0, Math.min(1, share)) * 100);
+    const clamped = Math.max(0, Math.min(1, share));
+    const width = Math.round(clamped * 100);
+    const percent = wholePercentFormat(useNumberLocale());
     return (
         <span className={`flex min-w-0 items-center gap-2.5 ${className}`}>
             <span aria-hidden className="bg-app-fill flex h-2 min-w-0 flex-1 overflow-hidden rounded-full">
-                <i className={`app-segment-in block h-full rounded-full ${tone}`} style={{ width: `${percent}%` }} />
+                <i className={`app-segment-in block h-full rounded-full ${tone}`} style={{ width: `${width}%` }} />
             </span>
             <span className="dash-figure text-muted-foreground text-app-caption w-8 shrink-0 text-end tabular-nums">
                 <span className="sr-only">{label} </span>
-                {percent}%
+                {percent(clamped)}
             </span>
         </span>
     );

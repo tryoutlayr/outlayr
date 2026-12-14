@@ -18,7 +18,9 @@ import { useIntlayer, useLocale } from "react-intlayer";
 import { download } from "@/components/dashboard/download";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { PageBar } from "@/components/dashboard/shell/page-bar";
+import { useNumberLocale } from "@/lib/exchange-locale";
 import { useDisplayFormat } from "@/lib/ledger-settings";
+import { wholePercentFormat } from "@/lib/percent-format";
 import { carriedId, monthEvents } from "@/lib/recurring";
 import type { Candidate, Charge, RecurringModel, Schedule } from "@/lib/recurring";
 import {
@@ -69,6 +71,7 @@ type Dialogs =
 const now = () => Date.now();
 
 const MIN_CHANGE = 0.05;
+const PERCENT = 100;
 
 const KPI_BAND =
     "rounded-app-3xl @max-[44rem]:grid @max-[44rem]:grid-cols-2 @max-[44rem]:gap-y-5 @max-[44rem]:divide-x-0 @max-[44rem]:*:odd:border-e @max-[44rem]:*:odd:ps-0 @max-[44rem]:*:odd:pe-3 @max-[44rem]:*:even:ps-3 @max-[44rem]:*:even:pe-0 @min-[44rem]:grid @min-[44rem]:auto-cols-fr @min-[44rem]:grid-flow-col @min-[44rem]:divide-x-0 @min-[44rem]:*:not-first:border-s @min-[44rem]:*:not-first:border-border @min-[44rem]:*:not-first:ps-4!";
@@ -109,6 +112,15 @@ function Kpis({ data, tab }: { data: RecurringData; tab: RecurringTab }) {
     const { ledger } = useDashboard();
     const { money } = useDisplayFormat();
     const days = useDay();
+    const numberLocale = useNumberLocale();
+    const percent = wholePercentFormat(numberLocale);
+    const changeFormat = new Intl.NumberFormat(numberLocale, {
+        maximumFractionDigits: 1,
+        minimumFractionDigits: 1,
+        signDisplay: "exceptZero",
+        style: "unit",
+        unit: "percent",
+    });
     const { kpis } = data;
     const cash = (amount: number) => money(amount, ledger.currency);
     const muted = data.model.schedules.length === 0 && data.model.candidates.length === 0;
@@ -154,10 +166,10 @@ function Kpis({ data, tab }: { data: RecurringData; tab: RecurringTab }) {
                     <>
                         {kpis.change === null || Math.abs(kpis.change) < MIN_CHANGE ? null : (
                             <Trend goodWhenUp={false} value={kpis.change}>
-                                {`${kpis.change > 0 ? "+" : "-"}${Math.abs(kpis.change).toFixed(1)}%`}
+                                {changeFormat.format(kpis.change)}
                             </Trend>
                         )}
-                        {copy.kpi.ofIncome({ share: String(kpis.ofIncome ?? 0) })}
+                        {copy.kpi.ofIncome({ share: percent((kpis.ofIncome ?? 0) / PERCENT) })}
                     </>
                 }
             >

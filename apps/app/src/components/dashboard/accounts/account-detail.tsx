@@ -58,14 +58,16 @@ import { editableDoc } from "@/lib/bulk-writes";
 import { openAccounts } from "@/lib/dashboard-series-ledger";
 import type { Ledger } from "@/lib/dashboard-series-ledger";
 import { isPlanPurchase } from "@/lib/entry-writes";
+import { useNumberLocale } from "@/lib/exchange-locale";
 import { addDays } from "@/lib/ledger";
 import { useSyncedThrough } from "@/lib/ledger-db";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { viewTransition } from "@/lib/motion";
+import { wholePercentFormat } from "@/lib/percent-format";
 import { photoSrc } from "@/lib/photo-src";
 
 import { UpcomingCard } from "./accounts-screen";
-import { Card, Cell, DataTable, PERCENT, Section, rateText } from "./accounts-ui";
+import { Card, Cell, DataTable, Section, rateText } from "./accounts-ui";
 import { EntryTile } from "./entry-tile";
 import { useAccountFlows } from "./flows";
 import { Glyph } from "./glyph";
@@ -389,6 +391,7 @@ function CardKpis({ row }: { row: AccountRow }) {
     const { detail } = useIntlayer("dashboard-accounts");
     const { money } = useDisplayFormat();
     const { whole } = useWholeMoney(row.currency);
+    const percent = wholePercentFormat(useNumberLocale());
     const date = useDateFormat();
     const statement = statementOf(ledger, row);
     const limit = row.creditLimit ?? 0;
@@ -412,9 +415,7 @@ function CardKpis({ row }: { row: AccountRow }) {
             />
             <MetricTile
                 caption={
-                    limit > 0
-                        ? detail.ofLimit({ limit: whole(limit), percent: Math.round(availableShare * PERCENT) })
-                        : undefined
+                    limit > 0 ? detail.ofLimit({ limit: whole(limit), percent: percent(availableShare) }) : undefined
                 }
                 color="var(--color-app-income)"
                 icon={SafeIcon}
@@ -1001,6 +1002,7 @@ function SpentCard({ row }: { row: AccountRow }) {
     const { detail } = useIntlayer("dashboard-accounts");
     const { money } = useDisplayFormat();
     const { whole } = useWholeMoney(row.currency);
+    const percent = wholePercentFormat(useNumberLocale());
     const shares = spentByCategory(ledger, row.id, monthStart(ledger.today), ledger.today);
     if (shares.length === 0) {
         return null;
@@ -1046,9 +1048,7 @@ function SpentCard({ row }: { row: AccountRow }) {
                             </span>
                             <span className="shrink-0 font-mono whitespace-nowrap tabular-nums">
                                 {whole(share.value)}
-                                <span className="text-muted-foreground ml-1.5">
-                                    {Math.round((share.value / total) * PERCENT)}%
-                                </span>
+                                <span className="text-muted-foreground ml-1.5">{percent(share.value / total)}</span>
                             </span>
                         </div>
                     ))}
