@@ -10,6 +10,7 @@ export const PaywallTrigger = Schema.Literals([
     "captures",
     "currencies",
     "first_entry",
+    "first_week",
     "free_plan",
     "import",
     "installment_apps",

@@ -91,6 +91,7 @@ import { LogAutologPaused } from "./components/log-autolog-paused";
 import { LogBankRelink } from "./components/log-bank-relink";
 import { LogEmptyState } from "./components/log-empty-state";
 import { LogFilterChip } from "./components/log-filter-chip";
+import { LogFirstWeek } from "./components/log-first-week";
 import type { SparklineData } from "./components/log-insights";
 import { LogInsights } from "./components/log-insights";
 import { LogNoResults } from "./components/log-no-results";
@@ -600,7 +601,15 @@ export function Log() {
 
     let autologBanner: ReactNode = null;
     if (listFilter === "all") {
-        autologBanner = waiting > 0 ? <AutologBanner access={access} waiting={waiting} /> : <LogAutologNudge db={db} />;
+        autologBanner =
+            waiting > 0 ? (
+                <AutologBanner access={access} waiting={waiting} />
+            ) : (
+                <>
+                    <LogAutologNudge db={db} />
+                    <LogFirstWeek db={db} />
+                </>
+            );
     }
 
     const summaryHeader = (

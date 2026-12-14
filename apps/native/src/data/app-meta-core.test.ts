@@ -87,6 +87,7 @@ const STORED_TODAY = {
     exploreVisits: ['{"year":1762650000000}'],
     firstDayOfMonth: ["15"],
     firstLaunch: ["true"],
+    firstWeekDismissed: BOOL,
     firstWeekday: ["7"],
     freeSyncOptIn: BOOL,
     freeSyncSheetSeen: BOOL,

@@ -140,6 +140,7 @@ const BOOKKEEPING = defineMeta({
     enrichmentOutbox: { elements: Schema.String, scope: "device" },
     favouriteCurrencies: { default: [], schema: FavouriteCurrenciesText, scope: "device" },
     firstLaunch: { default: false, schema: BoolText, scope: "device" },
+    firstWeekDismissed: { default: false, schema: BoolText, scope: "device" },
     // The device's yes to syncing a free ledger; a free account in the EEA or UK reconciles only once it is set.
     // Cleared with the per-account sync keys: the next account has not been asked.
     freeSyncOptIn: { default: false, schema: BoolText, scope: "device" },

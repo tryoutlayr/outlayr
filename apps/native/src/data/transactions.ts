@@ -2,13 +2,18 @@ import { useMemo } from "react";
 
 import type { Database } from "@/db/client";
 import { transactions, transfers } from "@/db/schema";
+import { firstWeekEnd, firstWeekOf, SHOWN_THROUGH_DAY } from "@/domain/first-week";
+import type { FirstWeek } from "@/domain/first-week";
 import { growing } from "@/domain/growing";
+import { addLocalDays } from "@/domain/local-day";
 
 import { useCategoryMeta } from "./categories";
 import { NO_READ, NO_ROWS, useLiveQuery, useLiveRead, useLiveValue } from "./live-query";
 import { sameRows } from "./same-rows";
 import {
     arrivedSinceQuery,
+    entryDatesQuery,
+    firstEntryQuery,
     ledgerSizeQuery,
     logSplitMs,
     logTailRowsQuery,
@@ -141,4 +146,25 @@ export function useLoggedTransactions(db: Database, nowMs: number, days: number,
     const tail = useDecoratedRows(db, tailRead.rows);
 
     return useMemo(() => ({ head, reachedEnd, splitMs, tail }), [head, reachedEnd, splitMs, tail]);
+}
+
+/** Reads nothing while `enabled` is off, or once the first entry is too old for the card. */
+export function useFirstWeek(db: Database, me: string | null, nowMs: number, enabled: boolean): FirstWeek | null {
+    const firstMs = useLiveValue(
+        transactions,
+        () => (enabled ? firstEntryQuery(db, me) : NO_READ),
+        (rows) => rows[0]?.first?.getTime() ?? null,
+        [enabled, me]
+    );
+    const since = firstMs !== null && firstMs >= addLocalDays(nowMs, -SHOWN_THROUGH_DAY) ? firstMs : null;
+    const rows = useLiveQuery(
+        transactions,
+        () => (since === null ? NO_READ : entryDatesQuery(db, me, since, firstWeekEnd(since))),
+        [since, me]
+    );
+    if (since === null) {
+        return null;
+    }
+    const entries = rows.map((row) => ({ categoryId: row.categoryId, date: row.date.getTime() }));
+    return firstWeekOf(since, entries, nowMs);
 }

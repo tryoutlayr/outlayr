@@ -7,7 +7,24 @@ import type { EntryInput } from "@outlayr/money/entry-row";
 import { merchantKey } from "@outlayr/money/merchant-key";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { roundMoney } from "@outlayr/money/round";
-import { and, asc, count, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, lte, sql, sum } from "drizzle-orm";
+import {
+    and,
+    asc,
+    count,
+    desc,
+    eq,
+    gt,
+    gte,
+    inArray,
+    isNotNull,
+    isNull,
+    lt,
+    lte,
+    min,
+    or,
+    sql,
+    sum,
+} from "drizzle-orm";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -106,6 +123,33 @@ export function logWindowDaysQuery(db: SpendDb, nowMs: number, days: number) {
  */
 export function ledgerSizeQuery(db: SpendDb) {
     return db.select({ live: count() }).from(transactions).where(isNull(transactions.deletedAt));
+}
+
+// Fees and installment rows come with something the owner logged, not on their own. In a shared profile only the
+// viewer's rows count; a row the server has not stamped yet was logged on this device.
+const ownEntry = (me: string | null) =>
+    and(
+        isNull(transactions.deletedAt),
+        isNull(transactions.feeForId),
+        isNull(transactions.transferId),
+        isNull(transactions.installmentId),
+        me === null
+            ? isNull(transactions.createdBy)
+            : or(isNull(transactions.createdBy), eq(transactions.createdBy, me))
+    );
+
+export function firstEntryQuery(db: SpendDb, me: string | null) {
+    return db
+        .select({ first: min(transactions.date) })
+        .from(transactions)
+        .where(ownEntry(me));
+}
+
+export function entryDatesQuery(db: SpendDb, me: string | null, fromMs: number, toMs: number) {
+    return db
+        .select({ categoryId: transactions.categoryId, date: transactions.date, id: transactions.id })
+        .from(transactions)
+        .where(and(ownEntry(me), gte(transactions.date, new Date(fromMs)), lt(transactions.date, new Date(toMs))));
 }
 
 const DELETED_COLUMNS = {
