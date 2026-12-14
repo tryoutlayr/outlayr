@@ -310,6 +310,7 @@ async function linkGoogleAccount(t: TestConvex<typeof schema>, userId: string) {
 
 describe("deleting a guest by ID", () => {
     afterEach(() => {
+        vi.unstubAllEnvs();
         vi.unstubAllGlobals();
     });
 
@@ -357,6 +358,20 @@ describe("deleting a guest by ID", () => {
         const before = await rows();
 
         await expect(start()).rejects.toMatchObject({ data: { _tag: "DeletionRefused", reason: "providerLinked" } });
+        await expect(rows()).resolves.toStrictEqual(before);
+        expect(upstream).not.toHaveBeenCalled();
+    });
+
+    it("keeps the guest intact when the legacy PostHog project cannot be erased", async () => {
+        vi.stubEnv("POSTHOG_REGION", "eu");
+        vi.stubEnv("POSTHOG_LEGACY_REGION", "us");
+        vi.stubEnv("POSTHOG_LEGACY_PROJECT_ID", "9876");
+        vi.stubEnv("POSTHOG_LEGACY_PERSONAL_API_KEY", "");
+        const upstream = stubUpstream(200);
+        const { rows, start } = await seed(true);
+        const before = await rows();
+
+        await expect(start()).rejects.toThrow("POSTHOG_LEGACY");
         await expect(rows()).resolves.toStrictEqual(before);
         expect(upstream).not.toHaveBeenCalled();
     });
