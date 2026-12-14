@@ -58,7 +58,8 @@ export function MobileBar() {
             >
                 <HugeiconsIcon icon={SidebarLeftIcon} strokeWidth={1.6} />
             </Sidebar.Trigger>
-            <h1 className="text-app-compact min-w-0 flex-1 truncate font-semibold">{title}</h1>
+            {/* Names the section; the page under it owns the h1. */}
+            <p className="text-app-compact min-w-0 flex-1 truncate font-semibold">{title}</p>
             <IconButton
                 className="text-muted-foreground"
                 icon={Search01Icon}

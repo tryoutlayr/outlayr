@@ -116,7 +116,14 @@ export function TransactionsBar({
     );
     return (
         <>
-            {wide ? <PageBar title={page.title}>{actions}</PageBar> : actions}
+            {wide ? (
+                <PageBar title={page.title}>{actions}</PageBar>
+            ) : (
+                <>
+                    <h1 className="sr-only">{page.title}</h1>
+                    {actions}
+                </>
+            )}
             <VoiceSheet onClose={() => setSpeaking(false)} open={speaking} />
         </>
     );
