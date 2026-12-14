@@ -1,5 +1,6 @@
 import ArrowDataTransferHorizontalIcon from "@hugeicons-pro/core-stroke-rounded/ArrowDataTransferHorizontalIcon";
 import BankIcon from "@hugeicons-pro/core-stroke-rounded/BankIcon";
+import ExchangeDollarIcon from "@hugeicons-pro/core-stroke-rounded/ExchangeDollarIcon";
 import Mic01Icon from "@hugeicons-pro/core-stroke-rounded/Mic01Icon";
 import ReceiptDollarIcon from "@hugeicons-pro/core-stroke-rounded/ReceiptDollarIcon";
 import ScanIcon from "@hugeicons-pro/core-stroke-rounded/ScanIcon";
@@ -11,6 +12,7 @@ import { useRouter } from "expo-router";
 import type { ActionMenuItem } from "@/components/action-menu";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useBankAccounts } from "@/data/accounts";
+import { useCanExchange } from "@/hooks/use-can-exchange";
 import { useCreateAccount } from "@/hooks/use-pro-gate";
 import { useRegionCode } from "@/hooks/use-region-code";
 import { useTranslation } from "@/i18n/context";
@@ -49,6 +51,7 @@ export function useLogAddMenu(): LogAddMenu {
     const t = useTranslation();
     const createAccount = useCreateAccount();
     const canTransfer = useBankAccounts(useDatabase()).length >= 2;
+    const canExchange = useCanExchange();
     const debtItems = useNewDebtItems();
     const apps = installmentAppsIn(installmentRegion(useRegionCode()))
         .slice(0, NAMED_APPS)
@@ -100,6 +103,19 @@ export function useLogAddMenu(): LogAddMenu {
                       label: t("log.add.transfer"),
                       onPress: () => router.push("/transactions/transfers/create"),
                       icon: "arrow.left.arrow.right" as const,
+                  },
+              ]
+            : []),
+        ...(canExchange
+            ? [
+                  {
+                      description: t("log.add.exchangeHint"),
+                      glyph: ExchangeDollarIcon,
+                      id: "exchange",
+                      label: t("log.add.exchange"),
+                      onPress: () =>
+                          router.push({ params: { exchange: "1" }, pathname: "/transactions/transfers/create" }),
+                      icon: "arrow.left.arrow.right.circle" as const,
                   },
               ]
             : []),

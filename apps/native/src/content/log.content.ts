@@ -11,6 +11,22 @@ const log = {
             fr: "Ajouter un compte",
             pt: "Adicionar uma conta",
         }),
+        "log.add.exchange": t({
+            en: "Exchange dollars",
+            de: "Dollars umtauschen",
+            es: "Cambiar dólares",
+            fr: "Échanger des dollars",
+            pt: "Trocar dólares",
+            "pt-PT": "Trocar dólares",
+        }),
+        "log.add.exchangeHint": t({
+            en: "Dollars to bolívares or back",
+            de: "Von Dollar zu Bolívares oder zurück",
+            es: "De dólares a bolívares o al revés",
+            fr: "Des dollars aux bolívares ou l'inverse",
+            pt: "De dólares para bolívares ou vice-versa",
+            "pt-PT": "De dólares para bolívares ou vice-versa",
+        }),
         "log.add.installmentsAny": t({
             en: "From any app that sells in installments",
             de: "Aus jeder App, die auf Raten verkauft",

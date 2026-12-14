@@ -1,3 +1,5 @@
+import ArrowRight01Icon from "@hugeicons-pro/core-stroke-rounded/ArrowRight01Icon";
+import ExchangeDollarIcon from "@hugeicons-pro/core-stroke-rounded/ExchangeDollarIcon";
 import PlusSignIcon from "@hugeicons-pro/core-stroke-rounded/PlusSignIcon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
 import type { ReactNode } from "react";
@@ -60,17 +62,42 @@ function flattenCategories(categories: readonly CategoryWithChildren[]): FlatCat
 interface StepCategoryProps {
     categories: readonly CategoryWithChildren[];
     onCreate?: () => void;
+    onExchange?: () => void;
     onSelect: (category: Category) => void;
     selectedId: string | null;
     wide?: boolean;
 }
 
-export function StepCategory({ categories, onCreate, onSelect, selectedId, wide = false }: StepCategoryProps) {
+export function StepCategory({
+    categories,
+    onCreate,
+    onExchange,
+    onSelect,
+    selectedId,
+    wide = false,
+}: StepCategoryProps) {
     const t = useTranslation();
-    const { income: incomeColor, muted, tint } = useColors();
+    const { income: incomeColor, muted, subtle, tint } = useColors();
     const largeText = useAccessibilityTextSize();
     const { width: paneWidth } = useScreenSize();
     const flat = flattenCategories(categories);
+
+    const exchangeRow = (width?: number) =>
+        onExchange === undefined ? null : (
+            <Pressable
+                accessibilityLabel={t("transaction.exchange.soldDollars")}
+                accessibilityRole="button"
+                className="flex-row items-center gap-3 rounded-2xl px-3 active:opacity-60"
+                onPress={onExchange}
+                style={{ height: WIDE_ROW_HEIGHT, width }}
+            >
+                <CategoryIconTile color={muted} glyph={exchangeGlyph} icon={null} radius={10} size={WIDE_TILE} />
+                <Text className="text-subtitle text-foreground flex-1" numberOfLines={2}>
+                    {t("transaction.exchange.soldDollars")}
+                </Text>
+                <HugeiconsIcon color={subtle} icon={ArrowRight01Icon} size={16} strokeWidth={2.2} />
+            </Pressable>
+        );
 
     const pick = (id: string) => {
         if (id === CREATE_OPTION) {
@@ -151,6 +178,7 @@ export function StepCategory({ categories, onCreate, onSelect, selectedId, wide 
                           false
                       )
                     : null}
+                {exchangeRow(columnWidth)}
             </ScrollView>
         );
     }
@@ -184,10 +212,15 @@ export function StepCategory({ categories, onCreate, onSelect, selectedId, wide 
             testID="stage-categories"
         >
             <StageOptionRow onSelect={pick} options={options} selectedId={selectedId} />
+            {exchangeRow()}
         </ScrollView>
     );
 }
 
 function plusGlyph({ color, size }: { color: string; size: number }) {
     return <HugeiconsIcon color={color} icon={PlusSignIcon} size={size} strokeWidth={2.4} />;
+}
+
+function exchangeGlyph({ color, size }: { color: string; size: number }) {
+    return <HugeiconsIcon color={color} icon={ExchangeDollarIcon} size={size} strokeWidth={2} />;
 }

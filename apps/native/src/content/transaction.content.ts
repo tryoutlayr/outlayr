@@ -313,6 +313,14 @@ const transaction = {
             fr: "Modifier",
             pt: "Editar",
         }),
+        "transaction.exchange.soldDollars": t({
+            en: "Sold dollars? Log it as an exchange",
+            de: "Dollars verkauft? Als Tausch erfassen",
+            es: "¿Vendiste dólares? Regístralo como cambio",
+            fr: "Dollars vendus ? Enregistrez un échange",
+            pt: "Vendeu dólares? Registre como câmbio",
+            "pt-PT": "Vendeu dólares? Registe como câmbio",
+        }),
         "transaction.fee.amount": t({
             en: "Amount",
             de: "Betrag",

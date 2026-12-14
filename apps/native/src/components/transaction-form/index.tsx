@@ -46,6 +46,7 @@ import { ctaKey, transactionWhenLabel, whenIsToday } from "@/domain/transaction-
 import { transactionFormErrors } from "@/domain/transaction-form-validate";
 import { resolveTransactionIdentity } from "@/domain/transaction-identity";
 import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
+import { useCanExchange } from "@/hooks/use-can-exchange";
 import { useCreateAccount } from "@/hooks/use-pro-gate";
 import type { SheetRest } from "@/hooks/use-resting-sheet";
 import { useToggleFavouriteCurrency } from "@/hooks/use-toggle-favourite-currency";
@@ -497,6 +498,7 @@ export function TransactionForm(props: TransactionFormProps) {
 
     const categoriesForNamespace = useCategoriesByNamespace(db, income);
     const allAccounts = useBankAccounts(db);
+    const canExchange = useCanExchange();
     const people = usePeople(db);
     const recentNames = useRecentMerchants(db, income);
     const allTags = useTags(db);
@@ -859,6 +861,27 @@ export function TransactionForm(props: TransactionFormProps) {
 
     const moduleSteps = { ...cardFee.steps, ...rate.steps, ...schedule.steps, ...peopleSplit.steps };
 
+    const exchangeOffered = mode === "create" && !income && canExchange && onHandOff !== undefined;
+    const handOffExchange = (amountNumber: number, merchant: string) => {
+        const merchantNote = merchant.trim();
+        const href: Href = {
+            params: {
+                amount: amountNumber > 0 ? String(amountNumber) : undefined,
+                currency,
+                date: String(date.getTime()),
+                exchange: "1",
+                fromAccountId: account !== null && account.currency === currency ? account.id : undefined,
+                note: merchantNote === "" ? undefined : merchantNote,
+            },
+            pathname: "/transactions/transfers/create",
+        };
+        if (onHandOff) {
+            onHandOff(href);
+        } else {
+            router.push(href);
+        }
+    };
+
     const pickAccount = (picked: Account | null, amountNumber: number, merchant: string) => {
         move.clear();
         form.setFieldValue("account", picked);
@@ -921,6 +944,7 @@ export function TransactionForm(props: TransactionFormProps) {
                         <StepCategory
                             categories={categoriesForNamespace}
                             onCreate={() => router.push("/settings/categories/create")}
+                            onExchange={exchangeOffered ? () => handOffExchange(amountNumber, merchant) : undefined}
                             onSelect={(picked) => {
                                 selectCategory(picked);
                                 advance("category", amountNumber, merchant);

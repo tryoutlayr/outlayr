@@ -54,6 +54,14 @@ const transfers = {
             fr: "Supprimer le virement",
             pt: "Apagar transferência",
         }),
+        "transfers.exchange.title": t({
+            en: "Exchange dollars",
+            de: "Dollars umtauschen",
+            es: "Cambiar dólares",
+            fr: "Échanger des dollars",
+            pt: "Trocar dólares",
+            "pt-PT": "Trocar dólares",
+        }),
         "transfers.fee.chargedTo": t({
             en: "Charged to",
             de: "Abgebucht von",

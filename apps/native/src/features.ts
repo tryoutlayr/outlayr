@@ -871,6 +871,12 @@ export const features = {
             { see: "30,000.00" },
         ],
     },
+    "exchange-dollars": {
+        link: "/transactions/transfers/create?exchange=1",
+        proves: "A dollar sale opens the transfer editor titled Exchange dollars, seeding a dollar account and a bolívar account.",
+        says: ["sell dollars", "cambiar dólares", "exchange currency"],
+        steps: [{ see: "Exchange dollars" }],
+    },
     "calculator-share": {
         link: "/calculator",
         proves: "Sharing 2,000 dollars at 1,200 quotes Bs. 2400000.00 with no group separators, and payment details stack on top.",
