@@ -1,8 +1,45 @@
-import { insert, plural, t } from "intlayer";
+import { insert, t } from "intlayer";
 import type { Dictionary } from "intlayer";
 
 const dashboardHome = {
     content: {
+        pace: {
+            title: t({
+                en: "Cumulative spending",
+                de: "Kumulierte Ausgaben",
+                es: "Gasto acumulado",
+                fr: "Dépenses cumulées",
+                pt: "Gastos acumulados",
+                it: "Spese cumulative",
+                nl: "Cumulatieve uitgaven",
+                ja: "累計支出",
+                ko: "누적 지출",
+            }),
+            categories: t({
+                en: "Spending by category",
+                de: "Ausgaben nach Kategorie",
+                es: "Gastos por categoría",
+                fr: "Dépenses par catégorie",
+                pt: "Gastos por categoria",
+                it: "Spese per categoria",
+                nl: "Uitgaven per categorie",
+                ja: "カテゴリー別支出",
+                ko: "카테고리별 지출",
+            }),
+            day: insert(
+                t({
+                    en: "Day {{day}}",
+                    de: "Tag {{day}}",
+                    es: "Día {{day}}",
+                    fr: "Jour {{day}}",
+                    pt: "Dia {{day}}",
+                    it: "Giorno {{day}}",
+                    nl: "Dag {{day}}",
+                    ja: "{{day}}日目",
+                    ko: "{{day}}일 차",
+                })
+            ),
+        },
         hero: {
             aDayMany: insert(
                 t({
@@ -238,36 +275,6 @@ const dashboardHome = {
                 ja: "少",
                 ko: "적음",
             }),
-            quietDays: plural({
-                one: insert(
-                    t({
-                        en: "{{count}} day, no entries",
-                        de: "{{count}} Tag, keine Einträge",
-                        es: "{{count}} día, sin movimientos",
-                        fr: "{{count}} jour, aucune opération",
-                        pt: "{{count}} dia, sem lançamentos",
-                        "pt-PT": "{{count}} dia, sem registos",
-                        it: "{{count}} giorno senza movimenti",
-                        nl: "{{count}} dag zonder transacties",
-                        ja: "記録のない日が{{count}}日",
-                        ko: "기록 없는 날 {{count}}일",
-                    })
-                ),
-                other: insert(
-                    t({
-                        en: "{{count}} days, no entries",
-                        de: "{{count}} Tage, keine Einträge",
-                        es: "{{count}} días, sin movimientos",
-                        fr: "{{count}} jours, aucune opération",
-                        pt: "{{count}} dias, sem lançamentos",
-                        "pt-PT": "{{count}} dias, sem registos",
-                        it: "{{count}} giorni senza movimenti",
-                        nl: "{{count}} dagen zonder transacties",
-                        ja: "記録のない日が{{count}}日",
-                        ko: "기록 없는 날 {{count}}일",
-                    })
-                ),
-            }),
             more: t({
                 en: "More",
                 de: "Mehr",
@@ -366,6 +373,19 @@ const dashboardHome = {
             ),
         },
         kpi: {
+            ofIncome: insert(
+                t({
+                    en: "{{percent}} of income",
+                    de: "{{percent}} der Einnahmen",
+                    es: "{{percent}} de los ingresos",
+                    fr: "{{percent}} des revenus",
+                    pt: "{{percent}} dos rendimentos",
+                    it: "{{percent}} delle entrate",
+                    nl: "{{percent}} van inkomsten",
+                    ja: "収入の{{percent}}",
+                    ko: "수입의 {{percent}}",
+                })
+            ),
             lastMonth: t({
                 en: "last month",
                 de: "letzten Monat",
@@ -554,17 +574,6 @@ const dashboardHome = {
                     ko: "첫 지출: {{name}}. 한도를 정해 보세요.",
                 })
             ),
-            daysTitle: t({
-                en: "No days yet",
-                de: "Noch keine Tage",
-                es: "Aún no hay días",
-                fr: "Pas encore de jours",
-                pt: "Ainda sem dias",
-                it: "Ancora nessun giorno",
-                nl: "Nog geen dagen",
-                ja: "まだ日がありません",
-                ko: "아직 날짜가 없어요",
-            }),
             entryLast: t({
                 en: "What did you last pay for?",
                 de: "Wofür hast du zuletzt bezahlt?",
@@ -598,18 +607,6 @@ const dashboardHome = {
                 nl: "Nog geen transacties",
                 ja: "記録がまだありません",
                 ko: "아직 기록이 없어요",
-            }),
-            fillsIn: t({
-                en: "Fills in with your first entry.",
-                de: "Füllt sich mit deinem ersten Eintrag.",
-                es: "Se llena con tu primer movimiento.",
-                fr: "Se remplit avec votre première opération.",
-                pt: "Se preenche com seu primeiro lançamento.",
-                "pt-PT": "Preenche-se com o seu primeiro registo.",
-                it: "Si riempie con il tuo primo movimento.",
-                nl: "Vult zich met je eerste transactie.",
-                ja: "最初の記録を入力すると表示されます。",
-                ko: "첫 기록을 남기면 채워져요.",
             }),
             import: t({
                 en: "Import",

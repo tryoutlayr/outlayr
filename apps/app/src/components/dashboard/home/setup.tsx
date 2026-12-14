@@ -44,9 +44,9 @@ export function SetupHero({ setup }: { setup: SetupState }) {
         accounts.open(setup.step === "account" ? { kind: "create", type: "bank" } : { kind: "entry" });
     };
     return (
-        <section className="bg-app-group border-border rounded-app-xl flex flex-wrap items-center gap-x-6 gap-y-4 border p-5">
+        <section className="app-panel flex flex-col items-start gap-x-6 gap-y-4 p-5 @xl:flex-row @xl:items-center">
             <div className="min-w-0 flex-1">
-                <h2 className="text-app-heading font-semibold">{title}</h2>
+                <h2 className="text-app-compact @xl:text-app-heading font-semibold">{title}</h2>
                 <ol className="mt-2.5 flex flex-wrap gap-x-5 gap-y-2">
                     {STEPS.map((step, index) => {
                         const state = stepState(setup, step);
@@ -56,7 +56,7 @@ export function SetupHero({ setup }: { setup: SetupState }) {
                                 key={step}
                             >
                                 <span
-                                    className={`dash-figure text-app-micro flex size-5 items-center justify-center rounded-full ${MARK[state]}`}
+                                    className={`dash-figure text-app-micro flex size-5 shrink-0 items-center justify-center rounded-full ${MARK[state]}`}
                                 >
                                     {state === "ok" ? (
                                         <HugeiconsIcon icon={Tick02Icon} size={12} strokeWidth={2} />

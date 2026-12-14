@@ -1,16 +1,17 @@
 import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
+import ArrowRight02Icon from "@hugeicons/core-free-icons/ArrowRight02Icon";
 import Upload04Icon from "@hugeicons/core-free-icons/Upload04Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useOnMount } from "@outlayr/shared/lifecycle";
 import { Link } from "@tanstack/react-router";
 import { Button } from "panelui-web/button";
-import { Table } from "panelui-web/table";
 import { Tabs } from "panelui-web/tabs";
 import { useId, useState } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
 import { useAccountFlows } from "@/components/dashboard/accounts/flows";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
+import { searchPatch } from "@/components/dashboard/shell/filters";
 import { FeeTile, MerchantTile, TransferTile } from "@/components/ledger/tiles";
 import { openAccounts } from "@/lib/dashboard-series-ledger";
 import { periodOf } from "@/lib/dashboard-series-period";
@@ -26,28 +27,20 @@ import type { SetupState } from "./model";
 import { figureOf, foldFees, viewRows } from "./rows";
 import type { FoldedRow } from "./rows";
 
-const ROWS_SHOWN = 10;
+const ROWS_SHOWN = 6;
 const LONG_FEE = 8;
 const TABS = ["all", "expenses", "incomeTab"] as const;
 type Tab = (typeof TABS)[number];
-const isTab = (value: unknown): value is Tab => TABS.some((tab) => tab === value);
+const isTab = (value: unknown): value is Tab => TABS.some((each) => each === value);
 const TYPE_OF = { expenses: "expenses", incomeTab: "income" } as const;
 
 const ROW =
-    "relative h-[51px] border-0 [--stripe:color-mix(in_oklab,var(--color-app-fill)_40%,var(--color-app-group))] [--tile-ring:var(--color-app-group)] even:bg-(--stripe) even:[--tile-ring:var(--stripe)] hover:bg-(--stripe) hover:[--tile-ring:var(--stripe)]";
-const HEAD = "first:ps-3.5 last:pe-3.5";
-const CELL = "h-[51px] overflow-hidden px-1.5 py-0 align-middle first:ps-3.5 last:pe-3.5 @sm:px-3";
-const SIDE = `${CELL} hidden truncate @2xl:table-cell`;
-const FIGURE = `${CELL} dash-figure whitespace-nowrap @max-sm:overflow-visible`;
-const NAME = `${CELL} max-w-0 @2xl:max-w-none`;
-const SIDE_HEAD = `${HEAD} hidden @2xl:table-cell`;
-// The card fits Date, Merchant, Category and Amount without an Account column until it is this wide.
-const ACCOUNT = `${CELL} hidden truncate @3xl:table-cell`;
-const ACCOUNT_HEAD = `${HEAD} hidden @3xl:table-cell`;
-const DATE = `${SIDE} dash-figure text-muted-foreground whitespace-nowrap`;
-const SECOND_LINE = "dash-figure text-muted-foreground text-app-caption block";
-const ARRIVAL_LINE =
-    "dash-figure text-muted-foreground text-app-caption flex justify-end @max-sm:w-0 @max-sm:min-w-full";
+    "relative border-app-rule [--tile-ring:var(--color-app-group)] hover:bg-app-hover focus-within:bg-app-hover [&>td]:py-3.5 @[640px]:[&>td]:h-9 @[640px]:[&>td]:py-1";
+const SIDE = "hidden @[640px]:table-cell";
+const SUB = "dash-figure text-app-caption text-app-muted";
+const AMOUNT =
+    "dash-figure text-app-label text-app-ink ms-auto w-max max-w-[60cqi] font-medium @max-[24rem]:text-app-caption";
+const LINK = "block outline-none after:absolute after:inset-0 focus-visible:underline";
 
 export function Transactions({ quiet, setup }: { quiet: boolean; setup: SetupState | null }) {
     const { filters, ledger, setFilters } = useDashboard();
@@ -59,7 +52,7 @@ export function Transactions({ quiet, setup }: { quiet: boolean; setup: SetupSta
     const date = useDateFormat();
     const { money } = useDisplayFormat();
     const [tab, setTab] = useState<Tab>("all");
-    // Rows present on the first paint must not animate in; only rows added later do.
+
     const [rowsEnter, setRowsEnter] = useState(false);
     useOnMount(() => {
         setRowsEnter(true);
@@ -74,11 +67,18 @@ export function Transactions({ quiet, setup }: { quiet: boolean; setup: SetupSta
         ).filter((row) => tab === "all" || ("income" in row && row.income === (tab === "incomeTab")))
     );
     const rows = every.slice(0, ROWS_SHOWN);
+    // Home quarters roll with the selected month. Transactions uses calendar quarters.
+    const search = {
+        ...searchPatch({ accounts: filters.accounts, categories: filters.categories, period: filters.period.key }),
+        from: filters.choice ? filters.range.from : undefined,
+        to: filters.choice ? filters.range.to : undefined,
+        type: tab === "all" ? undefined : TYPE_OF[tab],
+    };
     if (quiet) {
         const current = periodOf(filters.currentKey, ledger.firstDayOfMonth);
         const month = date.month(current.key);
         return (
-            <CardFrame className="@4xl:col-span-2" title={copy.title}>
+            <CardFrame title={copy.title}>
                 <Empty
                     action={
                         filters.range.key === filters.currentKey ? null : (
@@ -88,21 +88,7 @@ export function Transactions({ quiet, setup }: { quiet: boolean; setup: SetupSta
                         )
                     }
                     body={copy.quietLine({ from: date.day(filters.range.from), to: date.day(filters.range.to) })}
-                    columns={[
-                        { bar: "w-32", lead: true },
-                        { bar: "w-24" },
-                        { bar: "w-20" },
-                        { bar: "w-16" },
-                        { align: "end", bar: "w-20" },
-                    ]}
-                    head={[
-                        copy.columns.merchant,
-                        copy.columns.category,
-                        copy.columns.account,
-                        copy.columns.date,
-                        copy.columns.amount,
-                    ]}
-                    kind="list"
+                    kind="dock"
                     title={copy.quietTitle}
                 />
             </CardFrame>
@@ -111,7 +97,7 @@ export function Transactions({ quiet, setup }: { quiet: boolean; setup: SetupSta
     if (setup && !setup.done.entry) {
         const active = setup.step === "entry";
         return (
-            <CardFrame className="@4xl:col-span-2" highlighted={active} title={copy.title}>
+            <CardFrame className={active ? "ring-app-tint ring-1" : ""} title={copy.title}>
                 <Empty
                     action={
                         <>
@@ -130,21 +116,8 @@ export function Transactions({ quiet, setup }: { quiet: boolean; setup: SetupSta
                         </>
                     }
                     body={active ? setupCopy.entryLast : setupCopy.entryLine}
-                    columns={[
-                        { bar: "w-32", lead: true },
-                        { bar: "w-24" },
-                        { bar: "w-20" },
-                        { bar: "w-16" },
-                        { align: "end", bar: "w-20" },
-                    ]}
-                    head={[
-                        copy.columns.merchant,
-                        copy.columns.category,
-                        copy.columns.account,
-                        copy.columns.date,
-                        copy.columns.amount,
-                    ]}
-                    kind="list"
+                    messageClassName="[&>div:last-child]:max-w-full [&>div:last-child]:flex-wrap"
+                    kind="dock"
                     title={setupCopy.entryTitle}
                 />
             </CardFrame>
@@ -157,7 +130,7 @@ export function Transactions({ quiet, setup }: { quiet: boolean; setup: SetupSta
         if (figure.arrived !== null && "fromId" in row) {
             const arrived = money(figure.arrived, row.arrivedCurrency);
             return (
-                <span className={ARRIVAL_LINE}>
+                <span className={`${SUB} flex justify-end`}>
                     <span aria-hidden>→ {arrived}</span>
                     <span className="sr-only">{copy.arrived({ amount: arrived })}</span>
                 </span>
@@ -170,7 +143,7 @@ export function Transactions({ quiet, setup }: { quiet: boolean; setup: SetupSta
         const chargedIn = charged && more.length === 0 ? catalog.transaction(charged.id)?.currency : null;
         const fee = charged && chargedIn ? money(charged.original, chargedIn) : money(figure.fee, ledger.currency);
         return (
-            <span className={SECOND_LINE}>
+            <span className={`${SUB} block`}>
                 +{fee}
                 <span className={fee.length > LONG_FEE ? "hidden @2xl:inline" : ""}> {copy.feeWord}</span>
             </span>
@@ -180,12 +153,15 @@ export function Transactions({ quiet, setup }: { quiet: boolean; setup: SetupSta
         <CardFrame
             action={
                 <Tabs onValueChange={(value) => isTab(value) && setTab(value)} value={tab}>
-                    <Tabs.List className="bg-background/40 rounded-app-sm [&>[data-slot=tabs-indicator]]:rounded-app-xs gap-0 p-0.5 [&>[data-slot=tabs-indicator]]:shadow-none">
+                    <Tabs.List
+                        aria-label={copy.title.value}
+                        className="bg-app-rail rounded-app-sm [&>[data-slot=tabs-indicator]]:rounded-app-xs [&>[data-slot=tabs-indicator]]:bg-app-group gap-0 p-[3px]"
+                    >
                         {TABS.map((each) => (
                             <Tabs.Trigger
                                 aria-controls={tableId}
                                 id={`${tableId}-${each}`}
-                                className="rounded-app-xs text-app-label h-6.5 px-2.5"
+                                className="rounded-app-xs text-app-caption h-6.5 px-2.5 font-medium"
                                 key={each}
                                 value={each}
                             >
@@ -195,126 +171,108 @@ export function Transactions({ quiet, setup }: { quiet: boolean; setup: SetupSta
                     </Tabs.List>
                 </Tabs>
             }
-            className="@4xl:col-span-2"
             footer={
                 setup || every.length === 0 ? undefined : (
                     <>
-                        <span className="text-muted-foreground">{copy.entries}</span>
-                        <span className="dash-figure font-medium">
+                        <span className="text-app-muted">{copy.entries}</span>
+                        <span className="dash-figure text-app-ink font-medium">
                             {every.length <= ROWS_SHOWN
                                 ? count(every.length)
                                 : copy.shownOf({ shown: count(ROWS_SHOWN), total: count(every.length) })}
                         </span>
-                        <Button
-                            className="ml-auto"
-                            nativeButton={false}
-                            render={
-                                <Link
-                                    search={(prev) => (tab === "all" ? prev : { ...prev, type: TYPE_OF[tab] })}
-                                    to="/transactions"
-                                    viewTransition={viewTransition("push-left")}
-                                />
-                            }
-                            size="sm"
-                            variant="outline"
+                        <Link
+                            className="text-app-tint text-app-label ms-auto inline-flex items-center gap-1 font-medium"
+                            search={search}
+                            to="/transactions"
+                            viewTransition={viewTransition("push-left")}
                         >
                             {copy.seeAll}
-                        </Button>
+                            <HugeiconsIcon icon={ArrowRight02Icon} size={14} strokeWidth={2} />
+                        </Link>
                     </>
                 )
             }
-            headerClassName="sm:min-h-11 sm:group-data-[variant=band]/frame:py-0 sm:group-data-[variant=band]/frame:pe-1.5"
-            panelClassName="@container min-h-0 overflow-clip [overflow-anchor:none]"
-            stackAction
-            title={copy.title}
+            title={
+                <Link
+                    className="inline-flex items-center gap-1 underline-offset-4 hover:underline"
+                    search={search}
+                    to="/transactions"
+                    viewTransition={viewTransition("push-left")}
+                >
+                    {copy.title}
+                    <HugeiconsIcon className="text-app-tint" icon={ArrowRight02Icon} size={14} strokeWidth={2} />
+                </Link>
+            }
         >
             <div
                 aria-labelledby={`${tableId}-${tab}`}
                 data-rows-enter={rowsEnter ? "" : undefined}
+                key={tab}
                 id={tableId}
                 role="tabpanel"
             >
-                <Table
+                <table
+                    className="relative w-full text-start wrap-anywhere [&_td:not(:last-child)]:pe-2 [&_th]:text-start [&_th]:font-normal [&_th:last-child]:text-end"
                     aria-label={copy.title.value}
-                    aria-rowcount={Math.max(rows.length, 1) + 1}
-                    className="@2xl:table-fixed"
-                    containerClassName="overflow-clip"
-                    maxHeight="none"
                 >
-                    <Table.Header className="in-data-[sticky]:bg-card">
-                        <Table.Row aria-rowindex={1} className="border-0">
-                            <Table.Head
-                                className={`${HEAD} w-full ${showAccount ? "@2xl:w-[46%] @3xl:w-[29%]" : "@2xl:w-[46%]"}`}
-                            >
-                                {copy.columns.merchant}
-                            </Table.Head>
-                            <Table.Head className={`${SIDE_HEAD} w-[19%]`}>{copy.columns.category}</Table.Head>
+                    <thead className="@max-[640px]:sr-only">
+                        <tr className="border-app-rule text-app-caption text-app-muted h-8 border-b">
+                            <th scope="col">{copy.columns.merchant}</th>
+                            <th scope="col" className={`${SIDE} w-[22%]`}>
+                                {copy.columns.category}
+                            </th>
                             {showAccount ? (
-                                <Table.Head className={`${ACCOUNT_HEAD} w-[17%]`}>{copy.columns.account}</Table.Head>
+                                <th scope="col" className={`${SIDE} w-[21%]`}>
+                                    {copy.columns.account}
+                                </th>
                             ) : null}
-                            <Table.Head className={`${SIDE_HEAD} w-[14%]`}>{copy.columns.date}</Table.Head>
-                            <Table.Head align="end" className={`${HEAD} w-px @2xl:w-[21%]`}>
+                            <th scope="col" className={`${SIDE} w-[13%]`}>
+                                {copy.columns.date}
+                            </th>
+                            <th scope="col" className="w-[17%]">
                                 {copy.columns.amount}
-                            </Table.Head>
-                        </Table.Row>
-                    </Table.Header>
-                    <Table.Body>
-                        {rows.length === 0 ? (
-                            <Table.Row aria-rowindex={2} className="border-0">
-                                <Table.Cell
-                                    className="text-muted-foreground text-app-label py-8 first:ps-3.5"
-                                    colSpan={showAccount ? 5 : 4}
-                                >
-                                    {copy.empty}
-                                </Table.Cell>
-                            </Table.Row>
-                        ) : null}
-                        {rows.map((row, index) => {
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody className="divide-app-rule divide-y">
+                        {rows.map((row) => {
                             const figure = figureOf(ledger, row);
                             const line = second(row, figure);
                             const day = date.day(row.day);
                             if ("fromId" in row) {
                                 const names = `${accountName(row.fromId)} → ${accountName(row.toId)}`;
                                 return (
-                                    <Table.Row aria-rowindex={index + 2} className={ROW} key={row.id}>
-                                        <Table.Cell className={NAME}>
-                                            <span className="flex items-center gap-3 font-medium">
+                                    <tr className={ROW} key={row.id}>
+                                        <td>
+                                            <div className="flex min-w-0 items-center gap-2.5">
                                                 <TransferTile
                                                     from={catalog.account(row.fromId)}
                                                     to={catalog.account(row.toId)}
                                                 />
-                                                <span className="min-w-0">
+                                                <div className="min-w-0">
                                                     <Link
-                                                        className="block truncate outline-none after:absolute after:inset-0 focus-visible:underline"
-                                                        search={(prev) => ({
-                                                            ...prev,
-                                                            entry: row.id,
-                                                            type: tab === "all" ? undefined : TYPE_OF[tab],
-                                                        })}
+                                                        className={`${LINK} text-app-label font-medium`}
+                                                        search={{ ...search, entry: row.id }}
                                                         to="/transactions"
                                                         viewTransition={viewTransition("push-left")}
                                                     >
                                                         {names}
                                                     </Link>
-                                                    <span className="text-muted-foreground text-app-caption block truncate font-normal @2xl:hidden">
-                                                        {day}
-                                                        <span className="hidden @sm:inline"> · {copy.transfer}</span>
+                                                    <span className={`${SUB} mt-0.5 block @[640px]:hidden`}>
+                                                        {copy.transfer} <span className="inline-block">· {day}</span>
                                                     </span>
-                                                </span>
-                                            </span>
-                                        </Table.Cell>
-                                        <Table.Cell className={`${SIDE} text-muted-foreground`}>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td className={`${SIDE} text-app-label`} colSpan={showAccount ? 2 : 1}>
                                             {copy.transfer}
-                                        </Table.Cell>
-                                        {showAccount ? (
-                                            <Table.Cell aria-label={copy.columns.account.value} className={ACCOUNT} />
-                                        ) : null}
-                                        <Table.Cell className={DATE}>{day}</Table.Cell>
-                                        <Table.Cell align="end" className={`${FIGURE} text-muted-foreground`}>
-                                            {money(figure.amount, ledger.currency)}
+                                        </td>
+                                        <td className={`${SUB} ${SIDE}`}>{day}</td>
+                                        <td className="w-px text-end @[640px]:w-[17%]">
+                                            <div className={AMOUNT}>{money(figure.amount, ledger.currency)}</div>
                                             {line}
-                                        </Table.Cell>
-                                    </Table.Row>
+                                        </td>
+                                    </tr>
                                 );
                             }
                             const top = ledger.categories.get(row.topId);
@@ -323,70 +281,82 @@ export function Transactions({ quiet, setup }: { quiet: boolean; setup: SetupSta
                             const imageKey = catalog.transaction(row.id)?.imageKey;
                             const standsAlone = row.feeFor !== null;
                             const feeKind = catalog.transaction(row.id)?.feeForId ? copy.cardFee : copy.transferFee;
+                            const category = standsAlone ? feeKind : name;
                             return (
-                                <Table.Row aria-rowindex={index + 2} className={ROW} key={row.id}>
-                                    <Table.Cell className={NAME}>
-                                        <span className="flex items-center gap-3 font-medium">
+                                <tr className={ROW} key={row.id}>
+                                    <td>
+                                        <div className="flex min-w-0 items-center gap-2.5">
                                             {standsAlone ? (
                                                 <FeeTile />
                                             ) : (
-                                                <MerchantTile imageUrl={photoSrc(imageKey)} name={merchant} size="lg" />
+                                                <MerchantTile imageUrl={photoSrc(imageKey)} name={merchant} size="md" />
                                             )}
-                                            <span className="min-w-0">
+                                            <div className="min-w-0">
                                                 <Link
-                                                    className="block truncate outline-none after:absolute after:inset-0 focus-visible:underline"
-                                                    search={(prev) => ({
-                                                        ...prev,
-                                                        entry: row.id,
-                                                        type: tab === "all" ? undefined : TYPE_OF[tab],
-                                                    })}
+                                                    className={`${LINK} text-app-label font-medium`}
+                                                    search={{ ...search, entry: row.id }}
                                                     to="/transactions"
                                                     viewTransition={viewTransition("push-left")}
                                                 >
                                                     {merchant}
                                                 </Link>
-                                                <span className="text-muted-foreground text-app-caption block truncate font-normal @2xl:hidden">
-                                                    {day}
-                                                    <span className="hidden @sm:inline">
-                                                        {" "}
-                                                        · {standsAlone ? feeKind : name}
-                                                    </span>
+                                                <span className={`${SUB} mt-0.5 block @[640px]:hidden`}>
+                                                    {standsAlone ? null : (
+                                                        <span
+                                                            aria-hidden
+                                                            className="me-1.5 inline-block size-[7px] rounded-full align-middle"
+                                                            style={{ backgroundColor: top?.color }}
+                                                        />
+                                                    )}
+                                                    {category && category !== merchant ? (
+                                                        <>
+                                                            {category} <span className="inline-block">· {day}</span>
+                                                        </>
+                                                    ) : (
+                                                        day
+                                                    )}
                                                 </span>
-                                            </span>
-                                        </span>
-                                    </Table.Cell>
-                                    <Table.Cell className={SIDE}>
-                                        {standsAlone ? (
-                                            <span className="text-muted-foreground">{feeKind}</span>
-                                        ) : (
-                                            <span className="flex min-w-0 items-center gap-2">
-                                                <span
-                                                    aria-hidden
-                                                    className="size-1.5 shrink-0 rounded-full bg-current"
-                                                    style={{ color: top?.color }}
-                                                />
-                                                <span className="truncate">{name}</span>
-                                            </span>
-                                        )}
-                                    </Table.Cell>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td className={`${SIDE} text-app-label`}>
+                                        <div className="flex items-center gap-2">
+                                            {standsAlone ? (
+                                                <span className="text-app-muted">{feeKind}</span>
+                                            ) : (
+                                                <>
+                                                    <span
+                                                        aria-hidden
+                                                        className="size-[7px] shrink-0 rounded-full"
+                                                        style={{ backgroundColor: top?.color }}
+                                                    />
+                                                    <span>{name}</span>
+                                                </>
+                                            )}
+                                        </div>
+                                    </td>
                                     {showAccount ? (
-                                        <Table.Cell className={`${ACCOUNT} text-muted-foreground`}>
+                                        <td className={`${SIDE} text-app-muted`}>
                                             {row.accountId ? accountName(row.accountId) : copy.noAccount}
-                                        </Table.Cell>
+                                        </td>
                                     ) : null}
-                                    <Table.Cell className={DATE}>{day}</Table.Cell>
-                                    <Table.Cell
-                                        align="end"
-                                        className={`${FIGURE} ${row.income ? "text-app-income" : ""}`}
-                                    >
-                                        {money(row.income ? figure.amount : -figure.amount, ledger.currency, "always")}
+                                    <td className={`${SUB} ${SIDE}`}>{day}</td>
+                                    <td className="w-px text-end @[640px]:w-[17%]">
+                                        <div className={AMOUNT}>
+                                            {money(
+                                                row.income ? figure.amount : -figure.amount,
+                                                ledger.currency,
+                                                "always"
+                                            )}
+                                        </div>
                                         {line}
-                                    </Table.Cell>
-                                </Table.Row>
+                                    </td>
+                                </tr>
                             );
                         })}
-                    </Table.Body>
-                </Table>
+                    </tbody>
+                </table>
+                {rows.length === 0 ? <p className="text-app-label text-app-muted py-8">{copy.empty}</p> : null}
             </div>
         </CardFrame>
     );
