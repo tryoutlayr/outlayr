@@ -171,8 +171,14 @@ function WebhookSections({
     const [revoking, setRevoking] = useState(false);
     const [rotating, setRotating] = useState(false);
     const [removing, setRemoving] = useState<WebhookEndpoint | null>(null);
+    const [resigning, setResigning] = useState<string | null>(null);
     const minting = useRef(false);
     const inbound = inboundEndpoint(convexUrls().convexSiteUrl);
+    const resignTarget = canManage ? status.endpoints.find((endpoint) => endpoint._id === resigning) : undefined;
+    // An address removed elsewhere or a lapsed plan drops the question, so it can't reopen later.
+    if (resigning !== null && resignTarget === undefined) {
+        setResigning(null);
+    }
 
     const fail = () => toast.add({ title: copy.failed.value, type: "destructive" });
 
@@ -475,8 +481,13 @@ function WebhookSections({
                                                     ) : null}
                                                     {canManage ? (
                                                         <Button
-                                                            disabled={busyIds.has(endpoint._id)}
-                                                            onClick={() => rotateSecret(endpoint)}
+                                                            // Focusable while busy: the dialog returns focus here.
+                                                            aria-busy={busyIds.has(endpoint._id) || undefined}
+                                                            aria-disabled={busyIds.has(endpoint._id) || undefined}
+                                                            className="aria-disabled:cursor-default aria-disabled:opacity-50 aria-disabled:hover:bg-transparent"
+                                                            onClick={() =>
+                                                                busyIds.has(endpoint._id) || setResigning(endpoint._id)
+                                                            }
                                                             size="sm"
                                                             variant="ghost"
                                                         >
@@ -523,6 +534,20 @@ function WebhookSections({
                 onConfirm={createToken}
                 open={rotating}
                 title={copy.rotateTitle}
+            />
+            <ConfirmAction
+                action={copy.rotateAction}
+                body={copy.newSecretBody}
+                cancel={copy.cancel}
+                onClose={() => setResigning(null)}
+                onConfirm={() => {
+                    setResigning(null);
+                    if (resignTarget !== undefined && !busyIds.has(resignTarget._id)) {
+                        rotateSecret(resignTarget);
+                    }
+                }}
+                open={resignTarget !== undefined}
+                title={copy.newSecretTitle}
             />
             <ConfirmDialog
                 action={copy.revokeAction}
