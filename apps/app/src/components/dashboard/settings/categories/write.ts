@@ -8,7 +8,6 @@ import type { ToastSurface } from "@/components/dashboard/shell/ledger-committer
 import {
     categoryPush,
     deletedPlans,
-    deletionOf,
     deletionRows,
     editedCategory,
     newCategory,
@@ -19,7 +18,10 @@ import { convexClient } from "@/lib/convex";
 import { currentProfileId, profileArgs } from "@/lib/profile";
 import { answerOrThrow } from "@/lib/sync-answer";
 
+import { categoryDeleteCheck } from "./model";
 import type { Category } from "./model";
+
+export type RemoveOutcome = "changed" | "deleted" | "gone" | "linked";
 
 export const settingsToasts = createToaster();
 
@@ -80,18 +82,29 @@ export function useCategoryWrites() {
         }
     };
 
-    const remove = (id: string) => {
+    /** Deletes only what `stamp` described, and never a category with entries filed under it. */
+    const remove = (id: string, stamp: string): RemoveOutcome => {
         flushHeldDelete?.();
-        const deletion = deletionOf(committer.current().books, id);
-        if (!deletion) {
-            return;
+        const check = categoryDeleteCheck(committer.current().books, id);
+        if (!check) {
+            return "gone";
         }
+        if (check.linked > 0) {
+            return "linked";
+        }
+        if (check.stamp !== stamp) {
+            return "changed";
+        }
+        const { deletion } = check;
         const now = Date.now();
-        const held = committer.commitWithUndo(deletionRows(deletion, [], now), {
-            detail: deletion.children.length > 0 ? copy.undoBodyWithChildren.value : copy.undoBody.value,
+        const notice: Parameters<typeof committer.commitWithUndo>[1] = {
             failed: copy.deleteFailed.value,
             text: copy.deleted.value,
-        });
+        };
+        if (deletion.children.length > 0) {
+            notice.detail = copy.childrenMoved.value;
+        }
+        const held = committer.commitWithUndo(deletionRows(deletion, [], now), notice);
         flushHeldDelete = () => {
             void held.flush();
         };
@@ -110,6 +123,7 @@ export function useCategoryWrites() {
             }
         };
         void settle();
+        return "deleted";
     };
 
     return { add, remove, reorder, update };

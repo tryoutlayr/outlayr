@@ -4,7 +4,7 @@ import { categoryPush } from "../../../../lib/category-writes";
 import { UNCATEGORIZED_ID } from "../../../../lib/dashboard-series-ledger";
 import type { LedgerRow } from "../../../../lib/dashboard-series-ledger";
 import { periodOf } from "../../../../lib/dashboard-series-period";
-import { categoryProblem, categoryShare, categoryTree } from "./model";
+import { categoryDeleteCheck, categoryProblem, categoryShare, categoryTree } from "./model";
 import type { Category } from "./model";
 
 const category = (localId: string, extra: Partial<Category> = {}): Category =>
@@ -86,5 +86,54 @@ describe("a category's share", () => {
         };
 
         expect(categoryShare(ledger, false, december, 10)).toBeCloseTo(0.1);
+    });
+});
+
+describe("checking a category delete", () => {
+    const entry = (localId: string, categoryId: string, extra = {}) => ({
+        accountId: undefined,
+        categoryId,
+        deletedAt: null,
+        localId,
+        updatedAt: 2,
+        ...extra,
+    });
+    const books = (extra: Record<string, unknown[]> = {}) => ({
+        budgets: [],
+        categories: [category("food"), category("coffee", { parentId: "food" }), category("rent")],
+        installmentAllocations: [],
+        installmentPlans: [],
+        installments: [],
+        outsidePayments: [],
+        transactions: [entry("t1", "coffee"), entry("t2", "rent", { deletedAt: 9 })],
+        transfers: [],
+        ...extra,
+    });
+    // SAFETY: fixtures carry only the fields deletion reads.
+    const check = (id: string, extra?: Record<string, unknown[]>) => categoryDeleteCheck(books(extra) as never, id);
+
+    it("blocks a subcategory with entries and points Transactions at its parent", () => {
+        expect(check("coffee")).toMatchObject({ entries: 1, filterId: "food", linked: 1 });
+    });
+
+    it("lets a category whose entries are all deleted go, and its subcategory's entries don't block it", () => {
+        expect(check("rent")).toMatchObject({ entries: 0, linked: 0 });
+        expect(check("food")).toMatchObject({ children: 1, entries: 0, filterId: "food", linked: 0 });
+    });
+
+    it("changes its stamp when a budget or subcategory lands after the confirm was shown", () => {
+        const shown = check("food")?.stamp;
+        const budget = { amount: 300, categoryId: "food", deletedAt: null, localId: "b1" };
+        expect(check("food", { budgets: [budget] })?.stamp).not.toBe(shown);
+        expect(
+            check("food", {
+                categories: [
+                    category("food"),
+                    category("coffee", { parentId: "food" }),
+                    category("tea", { parentId: "food" }),
+                ],
+            })?.stamp
+        ).not.toBe(shown);
+        expect(check("food")?.stamp).toBe(shown);
     });
 });

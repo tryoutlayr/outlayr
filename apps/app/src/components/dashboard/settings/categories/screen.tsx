@@ -29,6 +29,7 @@ import { viewTransition } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 import { SectionHead, SettingsCard, Tray, useSaveSettings } from "../parts";
+import { DeleteCategoryDialog } from "./delete-dialog";
 import { CategoryEditor } from "./editor";
 import type { EditorTarget } from "./editor";
 import { categoryLines, categoryShare, categoryTree, INCOME_COLOR, MAX_EXPENSE_CATEGORIES } from "./model";
@@ -46,52 +47,55 @@ const PHONE_COLUMNS =
 function RowActions({ onEdit, onSubcategory, row }: { onEdit: () => void; onSubcategory?: () => void; row: Category }) {
     const copy = useIntlayer("dashboard-categories");
     const navigate = useNavigate();
-    const writes = useCategoryWrites();
+    const [deleting, setDeleting] = useState(false);
     return (
-        <Menu>
-            <Menu.Trigger
-                aria-label={copy.more({ name: row.name ?? "" }).value}
-                render={
-                    <Button
-                        className="text-app-muted opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 data-popup-open:opacity-100 pointer-coarse:opacity-100"
-                        size="icon-sm"
-                        variant="ghost"
-                    />
-                }
-            >
-                <HugeiconsIcon icon={MoreVerticalIcon} size={17} />
-            </Menu.Trigger>
-            <MenuContent align="end" className="w-60" sideOffset={4}>
-                <Menu.Item
-                    onClick={() =>
-                        navigate({
-                            params: { categoryId: row.localId },
-                            to: "/settings/categories/$categoryId",
-                            viewTransition: PUSH,
-                        })
+        <>
+            <Menu>
+                <Menu.Trigger
+                    aria-label={copy.more({ name: row.name ?? "" }).value}
+                    render={
+                        <Button
+                            className="text-app-muted opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 data-popup-open:opacity-100 pointer-coarse:opacity-100"
+                            size="icon-sm"
+                            variant="ghost"
+                        />
                     }
                 >
-                    <HugeiconsIcon icon={ArrowUpRight01Icon} size={16} />
-                    {copy.open}
-                    <Menu.Shortcut>Enter</Menu.Shortcut>
-                </Menu.Item>
-                <Menu.Item onClick={onEdit}>
-                    <HugeiconsIcon icon={PencilEdit02Icon} size={16} />
-                    {copy.edit}
-                </Menu.Item>
-                {onSubcategory ? (
-                    <Menu.Item onClick={onSubcategory}>
-                        <HugeiconsIcon icon={PlusSignIcon} size={16} />
-                        {copy.addSubcategory}
+                    <HugeiconsIcon icon={MoreVerticalIcon} size={17} />
+                </Menu.Trigger>
+                <MenuContent align="end" className="w-60" sideOffset={4}>
+                    <Menu.Item
+                        onClick={() =>
+                            navigate({
+                                params: { categoryId: row.localId },
+                                to: "/settings/categories/$categoryId",
+                                viewTransition: PUSH,
+                            })
+                        }
+                    >
+                        <HugeiconsIcon icon={ArrowUpRight01Icon} size={16} />
+                        {copy.open}
+                        <Menu.Shortcut>Enter</Menu.Shortcut>
                     </Menu.Item>
-                ) : null}
-                <Menu.Separator />
-                <Menu.Item onClick={() => writes.remove(row.localId)} variant="destructive">
-                    <HugeiconsIcon icon={Delete02Icon} size={16} />
-                    {copy.delete}
-                </Menu.Item>
-            </MenuContent>
-        </Menu>
+                    <Menu.Item onClick={onEdit}>
+                        <HugeiconsIcon icon={PencilEdit02Icon} size={16} />
+                        {copy.edit}
+                    </Menu.Item>
+                    {onSubcategory ? (
+                        <Menu.Item onClick={onSubcategory}>
+                            <HugeiconsIcon icon={PlusSignIcon} size={16} />
+                            {copy.addSubcategory}
+                        </Menu.Item>
+                    ) : null}
+                    <Menu.Separator />
+                    <Menu.Item onClick={() => setDeleting(true)} variant="destructive">
+                        <HugeiconsIcon icon={Delete02Icon} size={16} />
+                        {copy.delete}
+                    </Menu.Item>
+                </MenuContent>
+            </Menu>
+            <DeleteCategoryDialog id={deleting ? row.localId : null} onClose={() => setDeleting(false)} />
+        </>
     );
 }
 

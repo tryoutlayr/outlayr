@@ -22,6 +22,7 @@ import { SelectContent } from "@/components/ui/select-content";
 import { liveCategories } from "@/lib/category-writes";
 
 import { Choice, Swatches } from "../parts";
+import { DeleteCategoryDialog } from "./delete-dialog";
 import { categoryProblem, categoryTree, INCOME_COLOR, MAX_EXPENSE_CATEGORIES } from "./model";
 import type { Category } from "./model";
 import { useCategoryWrites } from "./write";
@@ -381,6 +382,31 @@ function editorMode(doc: Category | null, startParent: string | null, forcedInco
     return forcedIncome ? "newIncome" : "newCategory";
 }
 
+function DeleteButton({ id, onDeleted }: { id: string; onDeleted: () => void }) {
+    const copy = useIntlayer("dashboard-categories");
+    const [deleting, setDeleting] = useState(false);
+    return (
+        <>
+            <Button
+                className="text-destructive mr-auto"
+                onClick={() => setDeleting(true)}
+                type="button"
+                variant="ghost"
+            >
+                {copy.delete}
+            </Button>
+            <DeleteCategoryDialog
+                id={deleting ? id : null}
+                onClose={() => setDeleting(false)}
+                onDeleted={() => {
+                    setDeleting(false);
+                    onDeleted();
+                }}
+            />
+        </>
+    );
+}
+
 function CategoryEditorBody({ onClose, target }: { onClose: () => void; target: EditorTarget }) {
     const copy = useIntlayer("dashboard-categories");
     const { ledger } = useDashboard();
@@ -508,19 +534,7 @@ function CategoryEditorBody({ onClose, target }: { onClose: () => void; target: 
                 </form>
             </Dialog.Body>
             <Dialog.Footer className="max-sm:flex-wrap max-sm:*:basis-auto">
-                {doc ? (
-                    <Button
-                        className="text-destructive mr-auto"
-                        onClick={() => {
-                            writes.remove(doc.localId);
-                            onClose();
-                        }}
-                        type="button"
-                        variant="ghost"
-                    >
-                        {copy.delete}
-                    </Button>
-                ) : null}
+                {doc ? <DeleteButton id={doc.localId} onDeleted={onClose} /> : null}
                 <Button onClick={onClose} type="button" variant="outline">
                     {copy.cancel}
                 </Button>

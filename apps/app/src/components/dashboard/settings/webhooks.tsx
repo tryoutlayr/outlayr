@@ -26,6 +26,7 @@ import { settleJob } from "@/lib/settle";
 import { endpointAddress, endpointState, inboundEndpoint, newInboundToken, newSigningSecret } from "@/lib/webhooks";
 import type { EndpointState, WebhookEndpoint, WebhookStatusView } from "@/lib/webhooks";
 
+import { ConfirmAction } from "./confirm-action";
 import { SectionHead, SettingsCard, Tray } from "./parts";
 
 const WEBHOOK_TABLE =
@@ -168,6 +169,7 @@ function WebhookSections({
     const [shownSecret, setShownSecret] = useState<ShownSecret | null>(null);
     const [adding, setAdding] = useState(false);
     const [revoking, setRevoking] = useState(false);
+    const [rotating, setRotating] = useState(false);
     const [removing, setRemoving] = useState<WebhookEndpoint | null>(null);
     const minting = useRef(false);
     const inbound = inboundEndpoint(convexUrls().convexSiteUrl);
@@ -385,7 +387,7 @@ function WebhookSections({
                                                 {canManage ? (
                                                     <Button
                                                         disabled={tokenBusy}
-                                                        onClick={() => createToken()}
+                                                        onClick={() => setRotating(true)}
                                                         size="sm"
                                                         variant="outline"
                                                     >
@@ -513,6 +515,15 @@ function WebhookSections({
             </Tray>
             <AddDialog onClose={() => setAdding(false)} open={adding} />
             <SecretDialog onClose={() => setShownSecret(null)} secret={shownSecret} />
+            <ConfirmAction
+                action={copy.rotateAction}
+                body={copy.rotateBody}
+                cancel={copy.cancel}
+                onClose={() => setRotating(false)}
+                onConfirm={createToken}
+                open={rotating}
+                title={copy.rotateTitle}
+            />
             <ConfirmDialog
                 action={copy.revokeAction}
                 body={copy.revokeBody}

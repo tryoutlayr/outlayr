@@ -33,6 +33,7 @@ import { convexClient } from "@/lib/convex";
 import { sessionDevice } from "@/lib/session-device";
 import { settleJob } from "@/lib/settle";
 
+import { ConfirmAction } from "./confirm-action";
 import { Row, SectionHead, SettingsCard, Tray } from "./parts";
 
 const SAMPLE_SESSIONS = [{ id: "sample", updatedAt: 0, userAgent: null }];
@@ -506,6 +507,7 @@ function Sessions() {
     const loading = data === undefined || current === undefined;
     const sessions = data ?? SAMPLE_SESSIONS;
     const others = loading ? [] : sessions.filter((item) => item.id !== current);
+    const [confirmingOthers, setConfirmingOthers] = useState(false);
     const revoked = async (call: AuthResult) => {
         try {
             await succeed(call);
@@ -531,11 +533,7 @@ function Sessions() {
                     others.length > 0 ? (
                         <div className="flex w-full items-center justify-between gap-3 max-sm:flex-wrap">
                             <span className="text-app-muted text-app-label">{account.ledgerStays}</span>
-                            <Button
-                                onClick={() => revoked(authClient.revokeOtherSessions())}
-                                size="sm"
-                                variant="outline"
-                            >
+                            <Button onClick={() => setConfirmingOthers(true)} size="sm" variant="outline">
                                 {account.signOutOthers}
                             </Button>
                         </div>
@@ -581,6 +579,15 @@ function Sessions() {
                     );
                 })}
             </SettingsCard>
+            <ConfirmAction
+                action={account.signOut}
+                body={account.signOutOthersBody}
+                cancel={account.cancel}
+                onClose={() => setConfirmingOthers(false)}
+                onConfirm={() => revoked(authClient.revokeOtherSessions())}
+                open={confirmingOthers}
+                title={account.signOutOthersTitle}
+            />
         </Skeleton>
     );
 }
