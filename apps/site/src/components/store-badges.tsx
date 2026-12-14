@@ -27,7 +27,7 @@ const GOOGLE_PLAY_BADGE = {
     pt: "/badges/google-play-pt",
 } as const satisfies Record<SiteLocale, string>;
 
-type Placement = "answer" | "closing" | "dialog" | "hero" | "intro" | "invite" | "story";
+type Placement = "answer" | "closing" | "dialog" | "hero" | "intro" | "invite" | "pricing" | "story";
 
 const HEIGHT = { lg: "h-13", md: "h-12", sm: "h-11" } as const;
 

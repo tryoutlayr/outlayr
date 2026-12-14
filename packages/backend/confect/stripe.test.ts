@@ -7,6 +7,7 @@ import { checkoutForm, upgradeOffer } from "./stripe";
 const input = {
     appUserId: "user-1",
     customerId: "cus_1",
+    offer: "pro_annual",
     priceId: "price_1",
     siteUrl: "https://tryoutlayr.com",
 } as const;
@@ -18,6 +19,14 @@ describe(checkoutForm, () => {
             "metadata[app_user_id]": "user-1",
             mode: "subscription",
             "subscription_data[metadata][app_user_id]": "user-1",
+        });
+    });
+
+    it("returns a deep-link checkout to /pro, and a canceled one to the same plan", () => {
+        const form = checkoutForm({ ...input, from: "pricing", offer: "pro_banking_monthly", returnTo: "pro" });
+        expect(form).toMatchObject({
+            cancel_url: "https://tryoutlayr.com/pro?plan=monthly&tier=banking&from=pricing",
+            success_url: "https://tryoutlayr.com/pro?checkout={CHECKOUT_SESSION_ID}",
         });
     });
 });

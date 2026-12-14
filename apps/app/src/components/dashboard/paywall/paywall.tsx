@@ -3,11 +3,11 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { api } from "@outlayr/backend/convex/_generated/api";
 import { wallNoon } from "@outlayr/money/ledger-zone";
 import { OFFERS } from "@outlayr/money/pro-catalog";
-import type { Period, SoldTier } from "@outlayr/money/pro-catalog";
+import type { Period, SoldPeriod, SoldTier } from "@outlayr/money/pro-catalog";
 import { useOnMount } from "@outlayr/shared/lifecycle";
 import { SUPPORT_EMAIL } from "@outlayr/shared/urls";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useLoaderData, useMatch, useSearch } from "@tanstack/react-router";
+import { useLoaderData, useLocation, useMatch } from "@tanstack/react-router";
 import { Alert } from "panelui-web/alert";
 import { Badge } from "panelui-web/badge";
 import { Button } from "panelui-web/button";
@@ -47,6 +47,7 @@ import {
     useOfferCheckout,
 } from "./pro-offer";
 import type { ProOfferMode } from "./pro-offer";
+import { ProWelcome } from "./pro-welcome";
 
 type BillingPlan = NonNullable<ReturnType<typeof usePlan>["data"]>;
 
@@ -517,8 +518,16 @@ function BuyOffer({
     const copy = useIntlayer("paywall");
     const { locale } = useLocale();
     const { country } = useLoaderData({ from: "__root__" });
-    const prices = paywallPrices(country, locale);
     const tier: SoldTier = mode.tier;
+    const here = useLocation({ select: (location) => location.pathname + location.searchStr });
+    const back = new URL(here, "https://app.invalid");
+    // Signing in reloads /pro from its address, so the address carries what was picked since.
+    if (back.pathname === "/pro" && period !== "lifetime") {
+        back.searchParams.set("plan", period);
+        back.searchParams.set("tier", tier === "pro_banking" ? "banking" : "pro");
+    }
+    const redirect = back.pathname + back.search;
+    const prices = paywallPrices(country, locale);
     return (
         <OfferCard
             aside={<OfferPeriods onPeriod={onPeriod} period={period} prices={prices} tier={tier} />}
@@ -532,7 +541,9 @@ function BuyOffer({
                     <p className="text-muted-foreground text-app-label mt-4">{copy.needsAccount}</p>
                     <Button
                         className="mt-3 h-11 w-full rounded-full"
-                        render={<a aria-label={copy.signIn.value} href="/login" />}
+                        render={
+                            <a aria-label={copy.signIn.value} href={`/login?${new URLSearchParams({ redirect })}`} />
+                        }
                     >
                         {copy.signIn}
                     </Button>
@@ -589,28 +600,50 @@ function PaywallFrame({
     );
 }
 
-export function Paywall() {
-    const copy = useIntlayer("paywall");
-    const expiry = useExpiry();
-    const { checkout, restore: restored } = useSearch({ from: "/_account/_app" });
-    const plan = usePlan();
-    const [tier, setTier] = useState<SoldTier>("pro");
-    const [period, setPeriod] = useState<Period>("annual");
+interface PaywallProps {
+    checkout?: string;
+    entry?: { from: string | undefined; period: SoldPeriod; tier: SoldTier };
+    restore?: "confirmed";
+}
+
+function usePaywallOffer({ checkout, entry }: PaywallProps) {
+    const [tier, setTier] = useState<SoldTier>(entry?.tier ?? "pro");
+    const [period, setPeriod] = useState<Period>(entry?.period ?? "annual");
     const mode: ProOfferMode = { onTier: setTier, tier };
-    const buy = useOfferCheckout((offer) =>
-        track({ event: "purchase_started", properties: { plan: OFFERS[offer].period, tier: OFFERS[offer].tier } })
+    const buy = useOfferCheckout(
+        (offer) =>
+            track({
+                event: "purchase_started",
+                properties: { from: entry?.from, plan: OFFERS[offer].period, tier: OFFERS[offer].tier },
+            }),
+        entry && { from: entry.from, returnTo: "pro" }
     );
-    const confirming = checkout !== undefined && checkout !== CHECKOUT_CONFIRMED;
     useOnMount(() => {
-        if (checkout === undefined) {
-            track({ event: "paywall_viewed" });
+        if (checkout !== undefined) {
+            return;
         }
+        if (!entry) {
+            track({ event: "paywall_viewed" });
+            return;
+        }
+        // On a direct load the parent account route identifies the visitor after this mount.
+        queueMicrotask(() =>
+            track({
+                event: "paywall_viewed",
+                properties: { from: entry.from, plan: entry.period, tier: entry.tier },
+            })
+        );
     });
+    return { buy, mode, period, setPeriod };
+}
+
+function useCheckoutConfirm({ checkout, entry }: PaywallProps) {
+    const confirming = checkout !== undefined && checkout !== CHECKOUT_CONFIRMED;
     const confirm = useQuery({
         enabled: confirming,
         queryFn: async () => {
             const answer = await convexClient().action(api.billing.confirmCheckout, { sessionId: checkout ?? "" });
-            if (answer === "unlocked") {
+            if (answer === "unlocked" && entry === undefined) {
                 window.location.replace(`/?checkout=${CHECKOUT_CONFIRMED}`);
             }
             return answer;
@@ -619,6 +652,16 @@ export function Paywall() {
         retry: false,
         staleTime: Number.POSITIVE_INFINITY,
     });
+    // A deep link stays on /pro for the app step; a purchase from the dashboard keeps its toast.
+    return { confirm, confirming, welcome: entry !== undefined && confirm.data === "unlocked" };
+}
+
+export function Paywall({ checkout, entry, restore: restored }: PaywallProps) {
+    const copy = useIntlayer("paywall");
+    const expiry = useExpiry();
+    const plan = usePlan();
+    const { buy, mode, period, setPeriod } = usePaywallOffer({ checkout, entry });
+    const { confirm, confirming, welcome } = useCheckoutConfirm({ checkout, entry });
     const restore = useMutation({
         mutationFn: () => convexClient().action(api.billing.restore, {}),
         onSuccess: (answer) => {
@@ -691,6 +734,9 @@ export function Paywall() {
                 </div>
             </OfferCard>
         );
+    }
+    if (welcome) {
+        return frame(<ProWelcome />);
     }
     if (confirming && (confirm.isError || confirm.data === "unconfirmed")) {
         return frame(

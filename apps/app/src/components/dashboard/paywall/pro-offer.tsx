@@ -3,6 +3,7 @@ import Clock01Icon from "@hugeicons/core-free-icons/Clock01Icon";
 import ReloadIcon from "@hugeicons/core-free-icons/ReloadIcon";
 import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
+import type { CheckoutOptions } from "@outlayr/backend/confect/checkout";
 import { OFFERS, OfferId } from "@outlayr/money/pro-catalog";
 import type { Period, SoldTier } from "@outlayr/money/pro-catalog";
 import { SUPPORT_EMAIL } from "@outlayr/shared/urls";
@@ -46,12 +47,12 @@ export function offerOf(mode: ProOfferMode, period: Period): OfferId | null {
 }
 
 /** The checkout every card uses, so a redirect and an already-Pro answer land in the same place. */
-export function useOfferCheckout(onStarted?: (offer: OfferId) => void) {
-    const { session } = useRouteContext({ from: "/_account/_app" });
+export function useOfferCheckout(onStarted?: (offer: OfferId) => void, options?: CheckoutOptions) {
+    const { session } = useRouteContext({ from: "__root__" });
     return useMutation({
         mutationFn: async (offer: OfferId) => {
             onStarted?.(offer);
-            const answer = await startCheckout(offer, await currentToken(session));
+            const answer = await startCheckout(offer, await currentToken(session), options);
             if (answer.kind === "redirect") {
                 window.location.assign(answer.url);
             }

@@ -98,6 +98,7 @@ export function proPrices(country: string | null, language: SiteLocale) {
         return partsAt(amount, currency);
     };
     const text = (offer: OfferId) => joined(partsOf(offer));
+    const webAnnual = offerPrice(region, "pro_annual", "web");
 
     const proCurrency = storePrice("pro_monthly").currency;
     const banking = {
@@ -117,6 +118,7 @@ export function proPrices(country: string | null, language: SiteLocale) {
         currency: proCurrency,
         monthly: splitCents(partsOf("pro_monthly")),
         texts,
+        webYearly: joined(partsAt(webAnnual.amount, webAnnual.currency)),
         yearly: text("pro_annual"),
         zero: joined(partsAt(0, proCurrency)),
     };

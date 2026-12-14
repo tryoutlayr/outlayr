@@ -2,7 +2,7 @@ import { FREE_CAPTURES } from "@outlayr/money/capture-allowance";
 
 export default {
     bank: "Linking a bank is optional, comes with Pro + Banking, for banks in the US and Canada, and Outlayr never sees your bank login.",
-    cancel: "Cancel anytime from your app store.",
+    cancel: "Cancel anytime from your app store, or from the web app if you bought Pro on the web.",
     capture:
         "Payment notifications, voice entries, receipt scans and installment plan imports share 10 a month on the free plan, and need an account or Pro. Typing a sentence never uses one. Pro has no monthly limit.",
     country: "These are US prices. Your app store shows the final price in your country before you buy.",
@@ -72,4 +72,6 @@ export default {
         yearly: "Yearly",
     },
     title: "Outlayr pricing",
+    web: "Or buy Pro on the web: {{yearly}} a year",
+    webNote: "Card through Stripe. Sign in to the app with the same account.",
 } as const;

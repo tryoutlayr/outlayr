@@ -544,27 +544,27 @@
     },
     {
       "fileId": "6bef5fa8d73c85f36721d5d853d05ae9300b068243321b3e260dc334cd1ea8ab",
-      "versionId": "cf3e14b229d12b3e8a41faeace994f28fe3f11d6621cff6d608712613173e636",
+      "versionId": "37be8a3b7130d51c5e6b1e27abd89705165a956af14a0b4b6d8445b46d7653ea",
       "translations": {
         "es": {
-          "updatedAt": "2026-12-13T16:36:16.831Z",
+          "updatedAt": "2026-12-14T02:55:47.566Z",
           "fileName": "src/i18n/es/pricing.json",
-          "postProcessHash": "fe80ecb00930def91226a8b8bfa3d4aa3315d7b277fb813ef8690ae9f5f53191"
+          "postProcessHash": "8cbbcc538b515aa2fdf11c6e9f17986fa6b14e9b6928faca03d914c171715f1b"
         },
         "pt": {
-          "updatedAt": "2026-12-13T16:36:16.837Z",
+          "updatedAt": "2026-12-14T02:55:47.567Z",
           "fileName": "src/i18n/pt/pricing.json",
-          "postProcessHash": "38fec44424f337da2678989e09fca969db41efbe34089e18fc8ce799b8da72c1"
+          "postProcessHash": "e5f8f3027ed68c2e331ec06b8961695592f7ce9de787c135590e5591eb14e1bb"
         },
         "fr": {
-          "updatedAt": "2026-12-13T16:36:16.837Z",
+          "updatedAt": "2026-12-14T02:55:47.567Z",
           "fileName": "src/i18n/fr/pricing.json",
-          "postProcessHash": "bc9f8bc908fd2cb60da0cdabc1d525122c7692a674223321a8293f44ac573230"
+          "postProcessHash": "1067c7cdba1dd6494ccc75a5a851db97e136ec277a98c04f37957279e1cefe3a"
         },
         "de": {
-          "updatedAt": "2026-12-13T16:36:16.838Z",
+          "updatedAt": "2026-12-14T02:55:47.567Z",
           "fileName": "src/i18n/de/pricing.json",
-          "postProcessHash": "522d7ab5fd3cdf4e808236d6a8cc92382c261e121379b9c9ea3c63d52af42c2d"
+          "postProcessHash": "0594c85a38cf17be3bdb62ac7ecb5b9d7bf3c5bdf523865b5b3eef048ed016d7"
         }
       },
       "fileName": "src/i18n/en/pricing.json"

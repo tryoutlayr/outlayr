@@ -1,5 +1,12 @@
-import { CATALOG_COUNTRIES, offerPrice, planOfPriceKey, portalSlot, webPriceKey } from "@outlayr/money/pro-catalog";
-import type { OfferPrice } from "@outlayr/money/pro-catalog";
+import {
+    CATALOG_COUNTRIES,
+    OFFERS,
+    offerPrice,
+    planOfPriceKey,
+    portalSlot,
+    webPriceKey,
+} from "@outlayr/money/pro-catalog";
+import type { OfferId, OfferPrice } from "@outlayr/money/pro-catalog";
 import { stripeMajorUnits } from "@outlayr/money/stripe-units";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -10,6 +17,7 @@ import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 
+import type { CheckoutOptions } from "./checkout";
 import { revenueCatStripePublicKey, stripeSecretKey, stripeUpgradePortalConfig } from "./lib/config";
 
 const STRIPE_API = "https://api.stripe.com/v1";
@@ -101,15 +109,32 @@ export const priceIdForKey = Effect.fn("Stripe.priceIdForKey")(function* priceId
     return data[0]?.id ?? null;
 });
 
-export interface CheckoutInput {
+export interface CheckoutInput extends CheckoutOptions {
     readonly appUserId: string;
     readonly customerId: string;
+    readonly offer: OfferId;
     readonly priceId: string;
     readonly siteUrl: string;
 }
+
+function checkoutUrls({ from, offer, returnTo, siteUrl }: CheckoutInput) {
+    if (returnTo !== "pro") {
+        return { cancel_url: siteUrl, success_url: `${siteUrl}/?checkout={CHECKOUT_SESSION_ID}` };
+    }
+    const cancel = new URL("/pro", siteUrl);
+    const success = `${cancel.href}?checkout={CHECKOUT_SESSION_ID}`;
+    const { period, tier } = OFFERS[offer];
+    cancel.searchParams.set("plan", period);
+    cancel.searchParams.set("tier", tier === "pro_banking" ? "banking" : "pro");
+    if (from) {
+        cancel.searchParams.set("from", from);
+    }
+    return { cancel_url: cancel.href, success_url: success };
+}
+
 export function checkoutForm(input: CheckoutInput) {
     return {
-        cancel_url: input.siteUrl,
+        ...checkoutUrls(input),
         customer: input.customerId,
         "line_items[0][price]": input.priceId,
         "line_items[0][quantity]": "1",
@@ -117,7 +142,6 @@ export function checkoutForm(input: CheckoutInput) {
         "metadata[app_user_id]": input.appUserId,
         mode: "subscription",
         "subscription_data[metadata][app_user_id]": input.appUserId,
-        success_url: `${input.siteUrl}/?checkout={CHECKOUT_SESSION_ID}`,
     };
 }
 

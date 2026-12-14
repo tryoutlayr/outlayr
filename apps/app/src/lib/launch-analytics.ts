@@ -1,4 +1,5 @@
 import { WEB_ANALYTICS_AT_MS } from "@outlayr/backend/confect/legal";
+import type { SoldPeriod, SoldTier } from "@outlayr/money/pro-catalog";
 import { analyticsStarted, captureConsented, identify, resetIdentity } from "@outlayr/shared/analytics";
 
 import type { LinkResult } from "./linked-banks";
@@ -18,8 +19,11 @@ type LaunchEvent =
           properties: { month: string; offering_id: string | null; period: "annual"; product_id: string | null };
       }
     | { event: "monthly_recap_viewed"; properties: { month: string } }
-    | { event: "paywall_viewed" }
-    | { event: "purchase_started"; properties: { plan: string; tier: string } }
+    | {
+          event: "paywall_viewed";
+          properties?: { from?: string; plan?: SoldPeriod; tier?: SoldTier };
+      }
+    | { event: "purchase_started"; properties: { from?: string; plan: SoldPeriod; tier: SoldTier } }
     | { event: "signed_in"; properties: { method: string } }
     | {
           event: "transaction_saved";

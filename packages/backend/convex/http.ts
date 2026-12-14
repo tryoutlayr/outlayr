@@ -10,6 +10,7 @@ import * as Schema from "effect/Schema";
 
 import { receiveBankEvent } from "../confect/banking";
 import { captureEnrich } from "../confect/captureLookup";
+import { CheckoutTrigger } from "../confect/checkout";
 import { subscribe, unsubscribe } from "../confect/hookSubscriptions";
 import { authComponent, createAuth } from "../confect/lib/betterAuth";
 import { revenueCatWebhookAuth, siteUrl } from "../confect/lib/config";
@@ -87,7 +88,15 @@ http.route({
     pathPrefix: LOGO_PREFIX,
 });
 
-const decodeCheckoutBody = Schema.decodeUnknownOption(Schema.Struct({ offer: OfferId }));
+const decodeCheckoutBody = Schema.decodeUnknownOption(
+    Schema.Struct({
+        from: Schema.optional(Schema.Unknown),
+        offer: OfferId,
+        returnTo: Schema.optional(Schema.Literal("pro")),
+    })
+);
+// A malformed trigger only loses the cancel link's label, never the checkout.
+const isTrigger = Schema.is(CheckoutTrigger);
 
 const billingCors = async () => ({
     "Access-Control-Allow-Headers": "Authorization, Content-Type",
@@ -109,8 +118,14 @@ http.route({
             return Response.json({ kind: "unavailable" }, { headers, status: 400 });
         }
         const country = request.headers.get("cf-ipcountry");
-        const { offer } = body.value;
-        return Response.json(await ctx.runAction(internal.billing.createCheckout, { country, offer }), { headers });
+        const { from, offer, returnTo } = body.value;
+        const result = await ctx.runAction(internal.billing.createCheckout, {
+            country,
+            from: isTrigger(from) ? from : undefined,
+            offer,
+            returnTo,
+        });
+        return Response.json(result, { headers });
     }),
     method: "POST",
     path: "/billing/checkout",

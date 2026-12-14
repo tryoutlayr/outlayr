@@ -104,7 +104,7 @@ const createCheckout = FunctionImpl.make(
     spec,
     "createCheckout",
     Effect.fn("Billing.createCheckout")(
-        function* createCheckout({ country, offer }) {
+        function* createCheckout({ country, from, offer, returnTo }) {
             const user = yield* billingUser();
             if (user === null) {
                 return { kind: "signedOut" as const };
@@ -129,7 +129,10 @@ const createCheckout = FunctionImpl.make(
             const url = yield* createCheckoutSession({
                 appUserId: user.id,
                 customerId: yield* ensureCustomer(user),
+                from,
+                offer,
                 priceId,
+                returnTo,
                 siteUrl: yield* siteUrl,
             });
             return { kind: "redirect" as const, url };

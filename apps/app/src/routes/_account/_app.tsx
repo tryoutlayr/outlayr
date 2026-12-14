@@ -182,13 +182,14 @@ export const Route = createFileRoute("/_account/_app")({
 
 function App() {
     const { lostProfileId, synced } = Route.useLoaderData();
+    const { checkout, restore } = Route.useSearch();
     if (!synced) {
         return (
             <Toast.Provider position="bottom-right">
                 <LostProfile profileId={lostProfileId} />
                 {lostProfileId === null ? <ProfileLostNotice /> : null}
                 <Suspense fallback={null}>
-                    <Paywall />
+                    <Paywall checkout={checkout} restore={restore} />
                 </Suspense>
             </Toast.Provider>
         );
@@ -596,12 +597,13 @@ function FirstLoadFailed({ error }: { error: Error }) {
 
 function NotSynced({ error }: ErrorComponentProps) {
     const copy = useIntlayer("not-synced");
+    const { checkout, restore } = Route.useSearch();
     const failure = error instanceof Error ? error : new Error(String(error));
     if (proRequired(failure)) {
         return (
             <Toast.Provider position="bottom-right">
                 <Suspense fallback={null}>
-                    <Paywall />
+                    <Paywall checkout={checkout} restore={restore} />
                 </Suspense>
             </Toast.Provider>
         );

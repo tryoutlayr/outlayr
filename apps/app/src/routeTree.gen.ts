@@ -14,6 +14,7 @@ import { Route as HealthRouteImport } from './routes/health'
 import { Route as AccountAppRouteImport } from './routes/_account/_app'
 import { Route as AccountConnectRouteImport } from './routes/_account/connect'
 import { Route as AccountLoginRouteImport } from './routes/_account/login'
+import { Route as AccountProRouteImport } from './routes/_account/pro'
 import { Route as ApiSplatRouteImport } from './routes/api/$'
 import { Route as PhotosSplatRouteImport } from './routes/photos/$'
 import { Route as AccountAppIndexRouteImport } from './routes/_account/_app.index'
@@ -94,6 +95,11 @@ const AccountConnectRoute = AccountConnectRouteImport.update({
 const AccountLoginRoute = AccountLoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => AccountRoute,
+} as any)
+const AccountProRoute = AccountProRouteImport.update({
+  id: '/pro',
+  path: '/pro',
   getParentRoute: () => AccountRoute,
 } as any)
 const ApiSplatRoute = ApiSplatRouteImport.update({
@@ -417,6 +423,7 @@ export interface FileRoutesByFullPath {
   '/health': typeof HealthRoute
   '/connect': typeof AccountConnectRoute
   '/login': typeof AccountLoginRoute
+  '/pro': typeof AccountProRoute
   '/api/$': typeof ApiSplatRoute
   '/photos/$': typeof PhotosSplatRoute
   '/$': typeof AccountAppSplatRoute
@@ -480,6 +487,7 @@ export interface FileRoutesByTo {
   '/health': typeof HealthRoute
   '/connect': typeof AccountConnectRoute
   '/login': typeof AccountLoginRoute
+  '/pro': typeof AccountProRoute
   '/api/$': typeof ApiSplatRoute
   '/photos/$': typeof PhotosSplatRoute
   '/$': typeof AccountAppSplatRoute
@@ -542,6 +550,7 @@ export interface FileRoutesById {
   '/_account/_app': typeof AccountAppRouteWithChildren
   '/_account/connect': typeof AccountConnectRoute
   '/_account/login': typeof AccountLoginRoute
+  '/_account/pro': typeof AccountProRoute
   '/api/$': typeof ApiSplatRoute
   '/photos/$': typeof PhotosSplatRoute
   '/_account/_app/$': typeof AccountAppSplatRoute
@@ -608,6 +617,7 @@ export interface FileRouteTypes {
     | '/health'
     | '/connect'
     | '/login'
+    | '/pro'
     | '/api/$'
     | '/photos/$'
     | '/$'
@@ -671,6 +681,7 @@ export interface FileRouteTypes {
     | '/health'
     | '/connect'
     | '/login'
+    | '/pro'
     | '/api/$'
     | '/photos/$'
     | '/$'
@@ -732,6 +743,7 @@ export interface FileRouteTypes {
     | '/_account/_app'
     | '/_account/connect'
     | '/_account/login'
+    | '/_account/pro'
     | '/api/$'
     | '/photos/$'
     | '/_account/_app/$'
@@ -835,6 +847,13 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof AccountLoginRouteImport
+      parentRoute: typeof AccountRoute
+    }
+    '/_account/pro': {
+      id: '/_account/pro'
+      path: '/pro'
+      fullPath: '/pro'
+      preLoaderRoute: typeof AccountProRouteImport
       parentRoute: typeof AccountRoute
     }
     '/api/$': {
@@ -1396,6 +1415,7 @@ interface AccountRouteChildren {
   AccountAppRoute: typeof AccountAppRouteWithChildren
   AccountConnectRoute: typeof AccountConnectRoute
   AccountLoginRoute: typeof AccountLoginRoute
+  AccountProRoute: typeof AccountProRoute
   AccountICodeRoute: typeof AccountICodeRoute
   AccountJoinCodeRoute: typeof AccountJoinCodeRoute
 }
@@ -1404,6 +1424,7 @@ const AccountRouteChildren: AccountRouteChildren = {
   AccountAppRoute: AccountAppRouteWithChildren,
   AccountConnectRoute: AccountConnectRoute,
   AccountLoginRoute: AccountLoginRoute,
+  AccountProRoute: AccountProRoute,
   AccountICodeRoute: AccountICodeRoute,
   AccountJoinCodeRoute: AccountJoinCodeRoute,
 }

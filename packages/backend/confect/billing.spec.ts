@@ -2,6 +2,7 @@ import { FunctionSpec, GroupSpec } from "@confect/core";
 import { OfferId, Period, Tier } from "@outlayr/money/pro-catalog";
 import * as Schema from "effect/Schema";
 
+import { CheckoutOptions } from "./checkout";
 import { ProState } from "./proTerm";
 
 const Price = Schema.NullOr(Schema.Struct({ amount: Schema.Number, currency: Schema.String }));
@@ -10,7 +11,7 @@ export default GroupSpec.make()
     .addFunction(
         FunctionSpec.internalAction({
             name: "createCheckout",
-            args: () => ({ country: Schema.NullOr(Schema.String), offer: OfferId }),
+            args: () => ({ ...CheckoutOptions.fields, country: Schema.NullOr(Schema.String), offer: OfferId }),
             returns: () =>
                 Schema.Union([
                     Schema.Struct({ kind: Schema.Literal("redirect"), url: Schema.String }),
