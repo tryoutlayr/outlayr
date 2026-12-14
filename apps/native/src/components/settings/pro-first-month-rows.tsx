@@ -122,9 +122,7 @@ export function ProFirstMonthRows() {
     const date = formatSentenceDate(new Date(switchedOn ?? renewsOn?.getTime() ?? now), language);
     return (
         <>
-            {steps.map((row) => (
-                <SetupRow key={row.step} onPress={() => press(row.step)} row={row} />
-            ))}
+            {visible ? steps.map((row) => <SetupRow key={row.step} onPress={() => press(row.step)} row={row} />) : null}
             {switchable ? (
                 <Pressable
                     accessibilityRole="button"

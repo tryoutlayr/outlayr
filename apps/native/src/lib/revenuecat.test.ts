@@ -12,7 +12,7 @@ vi.mock("react-native-purchases", () => ({
     LOG_LEVEL: { ERROR: "ERROR", WARN: "WARN" },
     __esModule: true,
     default: {
-        STORE_REPLACEMENT_MODE: { DEFERRED: "DEFERRED", WITH_TIME_PRORATION: "WITH_TIME_PRORATION" },
+        STORE_REPLACEMENT_MODE: { WITHOUT_PRORATION: "WITHOUT_PRORATION", WITH_TIME_PRORATION: "WITH_TIME_PRORATION" },
         addCustomerInfoUpdateListener: vi.fn(),
         checkTrialOrIntroductoryPriceEligibility: vi.fn(),
         configure: vi.fn(),
@@ -89,17 +89,14 @@ describe("trialIneligible", () => {
 });
 
 describe("replacementModeOf", () => {
-    it("defers a yearly plan changing to monthly, so Play renews into it", () => {
+    it("bills a switch between base plans of one subscription at renewal, the only change Play allows there", () => {
         expect(replacementModeOf("outlayr_pro_v2:yearly", packOf("outlayr_pro_v2:monthly"))).toBe(
-            Purchases.STORE_REPLACEMENT_MODE.DEFERRED
+            Purchases.STORE_REPLACEMENT_MODE.WITHOUT_PRORATION
         );
     });
 
-    it("keeps time proration for an upgrade, which must start now", () => {
-        expect(replacementModeOf("outlayr_pro_v2:monthly", packOf("outlayr_pro_v2:yearly"))).toBe(
-            Purchases.STORE_REPLACEMENT_MODE.WITH_TIME_PRORATION
-        );
-        expect(replacementModeOf("pro:monthly", packOf("outlayr_pro_v2:yearly"))).toBe(
+    it("keeps time proration across subscriptions, where an upgrade must start now", () => {
+        expect(replacementModeOf("outlayr_pro_v2", packOf("pro:yearly"))).toBe(
             Purchases.STORE_REPLACEMENT_MODE.WITH_TIME_PRORATION
         );
     });

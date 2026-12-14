@@ -2,9 +2,10 @@ import { useRouter } from "expo-router";
 import { Platform } from "react-native";
 
 import { useDatabase } from "@/contexts/local-data-context";
-import { useBankAccounts } from "@/data/accounts";
+import { useAccounts } from "@/data/accounts";
 import { useProfiles } from "@/data/profiles";
 import { useSyncStatus } from "@/data/use-sync-status";
+import { freeLimitUsage } from "@/domain/pro-limits";
 import type { ProSetupRow, ProSetupStep } from "@/domain/pro-setup";
 import { proSetupSteps } from "@/domain/pro-setup";
 import { useBankEntry } from "@/hooks/use-bank-overview";
@@ -22,7 +23,7 @@ export const PRO_SETUP_TITLE = {
     accounts: "settings.row.accounts",
     autolog: Platform.OS === "ios" ? "pro.setup.autolog.ios" : "pro.setup.autolog.android",
     bank: "settings.banks.linkTitle",
-    profiles: "transaction.move.shared",
+    profiles: "profiles.title",
     sync: "settings.row.sync",
 } as const satisfies Record<ProSetupStep, TranslatableKey>;
 
@@ -31,8 +32,8 @@ const VALUE = {
         done ? t("pro.setup.accounts.done", { count: count ?? 0 }) : t("pro.setup.accounts.open"),
     autolog: ({ done }: ProSetupRow, t: TranslateFn) => t(done ? "common.on" : "common.off"),
     bank: ({ done }: ProSetupRow, t: TranslateFn) => t(done ? "settings.banks.detail.linked" : "pro.setup.bank.open"),
-    profiles: ({ done }: ProSetupRow, t: TranslateFn) =>
-        t(done ? "pro.setup.profiles.done" : "pro.setup.profiles.open"),
+    profiles: ({ count, done }: ProSetupRow, t: TranslateFn) =>
+        done ? String(count ?? 0) : t("pro.setup.profiles.open"),
     sync: ({ done }: ProSetupRow, t: TranslateFn) => t(done ? "common.on" : "common.off"),
 } satisfies Record<ProSetupStep, (row: ProSetupRow, t: TranslateFn) => string>;
 
@@ -47,16 +48,16 @@ export function useProSetupSteps(banking: boolean): ProSetupRow[] {
     const { accountId } = useAuthSession();
     const bank = useBankEntry();
     const sharing = useProfileSharingEnabled();
-    const accounts = useBankAccounts(db).length;
+    const { accounts } = freeLimitUsage(useAccounts(db));
     const autologOn = useIntegrationsOn(db) > 0;
     const profiles = useProfiles();
     const joined = useJoinedProfiles();
-    const hasProfiles = profiles.length > 0 || joined.length > 0;
+    const profileCount = profiles.length + joined.length;
     return proSetupSteps({
         accounts,
         autologOn,
         bank: banking && bank.shown ? bank.accounts > 0 : "hidden",
-        profiles: sharing ? hasProfiles : "hidden",
+        profiles: sharing ? profileCount : "hidden",
         syncOn: accountId !== null && sync.enabled && !sync.signedOut && sync.heldByLimit === null,
     });
 }

@@ -19,6 +19,7 @@ import { WatchAppState } from "@/lib/app-events";
 import { isCloudAuthenticated, subscribeCloudAuthenticated } from "@/lib/convex";
 import { mirrorEntitlement } from "@/lib/entitlement-mirror";
 import {
+    changesPeriodOnly,
     configureRevenueCat,
     getPackages,
     hasProEntitlement,
@@ -609,15 +610,21 @@ export const make = Effect.gen(function* make() {
                 pro,
             })),
             Effect.catchTags({
-                RevenueCatError: (error) =>
-                    Schema.is(purchaseCancelled)(error.cause)
-                        ? call("refresh", () => sdk.refreshPurchase(pack)).pipe(
-                              Effect.map(({ confirmed, pro }) => ({
-                                  outcome: confirmed ? ("pro" as const) : ("cancelled" as const),
-                                  pro,
-                              }))
-                          )
-                        : Effect.fail(error),
+                RevenueCatError: (error) => {
+                    if (!Schema.is(purchaseCancelled)(error.cause)) {
+                        return Effect.fail(error);
+                    }
+                    // The held plan already grants Pro, so a refresh would read a cancelled switch as bought.
+                    if (changesPeriodOnly(replaces, pack)) {
+                        return Effect.succeed({ outcome: "cancelled" as const, pro: true });
+                    }
+                    return call("refresh", () => sdk.refreshPurchase(pack)).pipe(
+                        Effect.map(({ confirmed, pro }) => ({
+                            outcome: confirmed ? ("pro" as const) : ("cancelled" as const),
+                            pro,
+                        }))
+                    );
+                },
             })
         );
 

@@ -530,6 +530,19 @@ describe("revenueCat", () => {
         expect(entitlement()).toMatchObject({ kind: "pro" });
     });
 
+    it("keeps a cancelled yearly-to-monthly switch cancelled though the yearly plan still grants Pro", async () => {
+        await start("user-10c");
+        sdk.purchaseAndCheck.mockReturnValueOnce(Effect.fail(new PurchasesError({ cause: { userCancelled: true } })));
+        sdk.refreshPurchase.mockReturnValueOnce(Effect.succeed({ confirmed: true, pro: true }));
+        // SAFETY: only the product identifier is read on this path.
+        const monthly = { product: { identifier: "outlayr_pro_v2:monthly" } } as unknown as PurchasesPackage;
+
+        const purchase = call((revenueCat) => revenueCat.purchase("user-10c", monthly, "outlayr_pro_v2:yearly"));
+        await flush();
+
+        await expect(purchase).resolves.toBe("cancelled");
+    });
+
     it("sends the profile only once RevenueCat has logged in as that account", async () => {
         const signInHeld = held<boolean>();
         sdk.identifyUser.mockReturnValueOnce(Effect.promise(() => signInHeld.promise));

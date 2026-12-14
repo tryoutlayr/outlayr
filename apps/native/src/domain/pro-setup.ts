@@ -20,8 +20,8 @@ export interface ProSetupInput {
     readonly autologOn: boolean;
     /** "hidden" unless the held plan includes banking and the offer is live. */
     readonly bank: "hidden" | boolean;
-    /** "hidden" unless the server says profile sharing is on for this account. */
-    readonly profiles: "hidden" | boolean;
+    /** Profiles owned or joined; "hidden" unless the server says profile sharing is on for this account. */
+    readonly profiles: "hidden" | number;
     readonly syncOn: boolean;
 }
 
@@ -41,7 +41,7 @@ export function proSetupSteps({ accounts, autologOn, bank, profiles, syncOn }: P
     }
     rows.push({ done: autologOn, step: "autolog" });
     if (profiles !== "hidden") {
-        rows.push({ done: profiles, step: "profiles" });
+        rows.push({ count: profiles, done: profiles > 0, step: "profiles" });
     }
     return rows;
 }

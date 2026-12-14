@@ -7,7 +7,9 @@ import { createCommand } from "./atom-command";
 
 export const startProSetupCommand = createCommand({
     execute: Effect.fn("ProSetup.start")(function* start(db: Database) {
-        yield* Meta.set(db, "proSetupStartedAt", Date.now());
+        if ((yield* Meta.get(db, "proSetupStartedAt")) === 0) {
+            yield* Meta.set(db, "proSetupStartedAt", Date.now());
+        }
     }),
     label: "pro-setup:start",
 });

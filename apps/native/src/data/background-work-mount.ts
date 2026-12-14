@@ -38,7 +38,16 @@ const backgroundSurfaces = Layer.mergeAll(
         DailyReminderSteps,
         DailyReminderSteps.of({
             arm: armChosenReminder,
-            sync: (db) => reconcileDailyReminder(db).pipe(Effect.andThen(syncProSetupReminders(db))),
+            sync: (db) =>
+                reconcileDailyReminder(db).pipe(
+                    Effect.ensuring(
+                        syncProSetupReminders(db).pipe(
+                            Effect.catchCause((cause) =>
+                                Effect.logWarning("[outlayr] pro setup reminders failed", cause)
+                            )
+                        )
+                    )
+                ),
         })
     ),
     Layer.succeed(
