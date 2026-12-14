@@ -15,7 +15,7 @@ import { KeyboardAvoidingView, Pressable, ScrollView, View } from "react-native"
 import type { EmailSignInRoute } from "@/components/account/provider-sign-in-buttons";
 import { BusyText } from "@/components/busy-text";
 import { Text } from "@/components/text";
-import { signInFailureDetail, signInFailureMessage } from "@/domain/account";
+import { isCodeFailure, signInFailureDetail, signInFailureMessage } from "@/domain/account";
 import { useLongWait } from "@/hooks/use-long-wait";
 import type { TranslationKey } from "@/i18n/catalog";
 import { useLanguage, useTranslation } from "@/i18n/context";
@@ -80,6 +80,11 @@ function goTo(route: EmailSignInRoute, step: Step, email: string, otp?: string) 
 function useFetchOptions() {
     const { language } = useLanguage();
     return { headers: { "accept-language": language } };
+}
+
+function failedOnCode(failed: Cause.Cause<unknown>): boolean {
+    const failure = Cause.squash(failed);
+    return isCodeFailure(failure instanceof EmailAuthError ? failure.cause : failure);
 }
 
 function useRequest<Tag extends string>() {
@@ -294,7 +299,11 @@ function ResetCodeStep({ client, email, route }: Flow) {
                 handlers.onFailure(failed);
                 setCode("");
             },
-            onSuccess: (otp) => goTo(route, "new-password", email, otp),
+            onSuccess: (otp) => {
+                // The new-password step can come back here for a fresh code.
+                setCode("");
+                goTo(route, "new-password", email, otp);
+            },
         },
         SILENT
     );
@@ -328,9 +337,26 @@ function ResetCodeStep({ client, email, route }: Flow) {
 function NewPasswordStep({ client, email, otp }: Flow & { otp: string }) {
     const t = useTranslation();
     const fetchOptions = useFetchOptions();
-    const { busy, error, handlers, run } = useRequest<"reset">();
+    const { busy, error, handlers, run } = useRequest<"reset" | "resend">();
     const [password, setPassword] = useState("");
-    const resetPassword = useAtomAction(resetPasswordCommand, handlers, SILENT);
+    const [codeFailed, setCodeFailed] = useState(false);
+    const resetPassword = useAtomAction(
+        resetPasswordCommand,
+        {
+            ...handlers,
+            onFailure: (failed) => {
+                handlers.onFailure(failed);
+                setCodeFailed(failedOnCode(failed));
+            },
+        },
+        SILENT
+    );
+    // The reset step sits right below this one, since a checked code is the only way here.
+    const requestReset = useAtomAction(
+        requestPasswordResetCommand,
+        { ...handlers, onSuccess: () => router.back() },
+        SILENT
+    );
 
     const ready = password.length >= MIN_PASSWORD_LENGTH;
     const submit = () => run("reset", () => resetPassword({ client, email, fetchOptions, otp, password }));
@@ -344,10 +370,17 @@ function NewPasswordStep({ client, email, otp }: Flow & { otp: string }) {
                 onSubmitEditing={ready ? submit : undefined}
                 value={password}
             />
+            {codeFailed ? (
+                <Link
+                    disabled={busy !== null}
+                    label={t("auth.email.resend")}
+                    onPress={() => run("resend", () => requestReset({ client, email, fetchOptions }))}
+                />
+            ) : null}
             <Action
                 busy={busy === "reset"}
                 busyLabel="auth.signIn.pending"
-                disabled={!ready}
+                disabled={!ready || busy === "resend"}
                 label={t("auth.email.reset.action")}
                 onPress={submit}
             />

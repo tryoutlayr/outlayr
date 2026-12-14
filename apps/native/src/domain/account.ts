@@ -61,6 +61,11 @@ export function signInFailureMessage(cause: unknown, t: TranslateFn): string {
     return t((code === null ? undefined : EMAIL_FAILURES.get(code)) ?? "settings.account.genericFailure");
 }
 
+/** The backend answers a wrong, expired or used-up code alike, so only a new code gets past it. */
+export function isCodeFailure(cause: unknown): boolean {
+    return errorField(cause, "code") === "INVALID_OTP";
+}
+
 export function signInFailureDetail(cause: unknown): string | null {
     return firstNonBlank(errorField(cause, "message"), errorField(cause, "code"));
 }
