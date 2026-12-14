@@ -11,6 +11,7 @@ import type { LayoutChangeEvent, ScrollViewInstance } from "react-native";
 
 import { AmountNumpad } from "@/components/amount-numpad";
 import { InlineFailure } from "@/components/form/inline-failure";
+import { LinkRow } from "@/components/list/list-row";
 import { Text } from "@/components/text";
 import { TransactionFormAmountPad } from "@/components/transaction-form/amount-pad";
 import { TransactionFormCta } from "@/components/transaction-form/cta";
@@ -545,9 +546,16 @@ export default function TransferEditor({
         }
         const body = () => {
             if (step === "from" || step === "to") {
+                const otherLeg = step === "from" ? draft.to : draft.from;
+                // One account already on the other leg leaves nothing to pick, so offer a new one.
+                const nothingElse =
+                    draft.accounts.length > 0 && draft.accounts.every((account) => account.id === otherLeg?.id);
                 return (
                     <StepAccount
                         accounts={draft.accounts}
+                        after={
+                            nothingElse ? <LinkRow onPress={createAccount} title={t("log.add.account")} /> : undefined
+                        }
                         allowNone={false}
                         onSelect={(account) => {
                             touch();
