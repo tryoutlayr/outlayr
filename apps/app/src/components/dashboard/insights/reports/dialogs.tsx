@@ -1,3 +1,4 @@
+import CheckIcon from "@hugeicons/core-free-icons/CheckIcon";
 import Download01Icon from "@hugeicons/core-free-icons/Download01Icon";
 import FileExportIcon from "@hugeicons/core-free-icons/File01Icon";
 import SpreadsheetIcon from "@hugeicons/core-free-icons/Xls01Icon";
@@ -7,7 +8,7 @@ import { Field } from "panelui-web/field";
 import { Input } from "panelui-web/input";
 import { Tabs } from "panelui-web/tabs";
 import { useId, useState } from "react";
-import type { FormEvent } from "react";
+import type { FormEvent, ReactNode } from "react";
 
 import { Glyph } from "@/components/dashboard/accounts/glyph";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -101,7 +102,7 @@ export function SaveDialog({ currentKey, definition, name, onClose, onSave, open
     };
     return (
         <Dialog onOpenChange={(next) => next || onClose()} open={open}>
-            <DialogContent size="md">
+            <DialogContent className="rounded-app-2xl" size="md" variant="plain">
                 <Dialog.Header>
                     <Dialog.Title>{copy.saving.title}</Dialog.Title>
                 </Dialog.Header>
@@ -113,29 +114,39 @@ export function SaveDialog({ currentKey, definition, name, onClose, onSave, open
                     words={words}
                 >
                     {canRoll ? (
-                        <Field>
+                        <Field className="min-w-0">
                             <Field.Label>{copy.saving.dates}</Field.Label>
-                            <Tabs onValueChange={setKeep} value={keep} variant="segmented">
-                                <Tabs.List aria-label={copy.saving.dates.value} className="w-full">
-                                    <Tabs.Trigger className="flex-1" value="fixed">
+                            <Tabs className="min-w-0" onValueChange={setKeep} value={keep} variant="segmented">
+                                <Tabs.List
+                                    aria-label={copy.saving.dates.value}
+                                    className="grid h-auto w-full min-w-0 grid-cols-2"
+                                >
+                                    <Tabs.Trigger
+                                        className="h-auto min-w-0 py-1.5 leading-tight wrap-anywhere whitespace-normal"
+                                        value="fixed"
+                                    >
                                         {words.rangeName(span)}
                                     </Tabs.Trigger>
-                                    <Tabs.Trigger className="flex-1" value="rolling">
+                                    <Tabs.Trigger
+                                        className="h-auto min-w-0 py-1.5 leading-tight wrap-anywhere whitespace-normal"
+                                        value="rolling"
+                                    >
                                         {copy.saving.rolling({ count: String(months) })}
                                     </Tabs.Trigger>
                                 </Tabs.List>
                             </Tabs>
                         </Field>
                     ) : null}
-                    <div className="flex flex-wrap gap-1.5">
+                    <div className="border-border divide-border flex flex-col divide-y border-t">
                         <Summary caption={copy.chips.rows.value} value={copy.dimensions[definition.rows].value} />
                         <Summary
                             caption={copy.chips.columns.value}
                             value={copy.groupings[definition.columns].name.value}
                         />
                         <Summary caption={copy.chips.measure.value} value={copy.measures[definition.measure].value} />
-                        {canRoll ? null : <Summary value={words.rangeName(span)} />}
+                        {canRoll ? null : <Summary caption={copy.range.label.value} value={words.rangeName(span)} />}
                         <Summary
+                            caption={copy.accounts.label.value}
                             value={
                                 definition.accounts.length > 0
                                     ? copy.accounts.count({ count: definition.accounts.length }).value
@@ -149,12 +160,12 @@ export function SaveDialog({ currentKey, definition, name, onClose, onSave, open
     );
 }
 
-function Summary({ caption, value }: { caption?: string; value: string }) {
+function Summary({ caption, value }: { caption?: ReactNode; value: ReactNode }) {
     return (
-        <span className="border-border text-app-caption inline-flex h-6.5 items-center gap-1.5 rounded-full border px-2.5 font-medium">
-            {caption ? <span className="text-muted-foreground font-normal">{caption}</span> : null}
-            {value}
-        </span>
+        <div className="text-app-label flex items-start justify-between gap-4 py-2">
+            {caption ? <span className="text-muted-foreground shrink-0">{caption}</span> : null}
+            <span className="min-w-0 text-end font-medium wrap-break-word">{value}</span>
+        </div>
     );
 }
 
@@ -167,7 +178,7 @@ interface RenameDialogProps extends ModalProps {
 export function RenameDialog({ name, onClose, onRename, open, words }: RenameDialogProps) {
     return (
         <Dialog onOpenChange={(next) => next || onClose()} open={open}>
-            <DialogContent size="md">
+            <DialogContent className="rounded-app-2xl" size="md" variant="plain">
                 <Dialog.Header>
                     <Dialog.Title>{words.copy.renaming.title}</Dialog.Title>
                 </Dialog.Header>
@@ -219,10 +230,10 @@ const option = (
     note: string,
     props: { checked: boolean; disabled?: boolean; onChange?: (on: boolean) => void }
 ) => (
-    <label className="text-app-label flex h-8 items-center gap-2.5">
+    <label className="text-app-label flex min-h-9 items-center gap-2.5 py-1">
         <Checkbox checked={props.checked} disabled={props.disabled} onCheckedChange={props.onChange} />
-        <span className="flex-1">{label}</span>
-        <span className="text-muted-foreground text-app-caption leading-4">{note}</span>
+        <span className="min-w-0 flex-1">{label}</span>
+        <span className="text-muted-foreground text-app-caption text-end leading-4">{note}</span>
     </label>
 );
 
@@ -235,8 +246,8 @@ interface ExportDialogProps extends ModalProps {
     report: Report;
 }
 
-const TILE =
-    "border-border hover:bg-muted/50 group aria-pressed:border-app-tint aria-pressed:bg-app-tint/10 focus-visible:ring-ring flex min-w-0 flex-1 items-start gap-2.5 rounded-app-lg border p-3 text-start outline-none focus-visible:ring-2";
+const FORMAT_ROW =
+    "hover:bg-app-hover aria-pressed:bg-app-fill focus-visible:ring-ring flex min-w-0 items-start gap-3 px-3 py-2.5 text-start outline-none focus-visible:ring-2";
 
 export function ExportDialog({
     columnsName,
@@ -257,26 +268,31 @@ export function ExportDialog({
     const fileStem = stem ?? defaultStem;
     const pdf = format === "pdf";
     const tile = (value: ExportFormat, icon: typeof FileExportIcon, title: string, note: string) => (
-        <button aria-pressed={format === value} className={TILE} onClick={() => setFormat(value)} type="button">
-            <Glyph className="text-muted-foreground group-aria-pressed:text-app-tint shrink-0" icon={icon} size={20} />
-            <span className="min-w-0">
+        <button aria-pressed={format === value} className={FORMAT_ROW} onClick={() => setFormat(value)} type="button">
+            <Glyph
+                className={format === value ? "text-app-tint shrink-0" : "text-muted-foreground shrink-0"}
+                icon={icon}
+                size={20}
+            />
+            <span className="min-w-0 flex-1">
                 <span className="text-app-body block font-medium">{title}</span>
                 <span className="text-muted-foreground text-app-caption block leading-4">{note}</span>
             </span>
+            {format === value ? <Glyph className="text-app-tint mt-0.5 shrink-0" icon={CheckIcon} size={16} /> : null}
         </button>
     );
     return (
         <Dialog onOpenChange={(next) => next || onClose()} open={open}>
-            <DialogContent size="md">
+            <DialogContent className="rounded-app-2xl" size="md" variant="plain">
                 <Dialog.Header>
                     <Dialog.Title>{exporting.title({ name })}</Dialog.Title>
                 </Dialog.Header>
                 <Dialog.Body>
-                    <div className="flex gap-2">
+                    <div className="border-border divide-border rounded-app-md flex flex-col divide-y overflow-hidden border">
                         {tile("pdf", FileExportIcon, exporting.pdf.value, exporting.pdfNote.value)}
                         {tile("csv", SpreadsheetIcon, exporting.csv.value, exporting.csvNote.value)}
                     </div>
-                    <div className="flex flex-col">
+                    <div className="border-border divide-border flex flex-col divide-y border-t border-b">
                         {option(exporting.chart.value, exporting.chartNote.value, { checked: pdf, disabled: true })}
                         {option(
                             exporting.table.value,

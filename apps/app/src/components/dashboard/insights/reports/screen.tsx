@@ -6,11 +6,14 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useMatch, useNavigate, useSearch } from "@tanstack/react-router";
 import { Button } from "panelui-web/button";
 import { useState } from "react";
+import type { ReactNode } from "react";
+import { useIntlayer } from "react-intlayer";
 
 import { Glyph } from "@/components/dashboard/accounts/glyph";
 import { download } from "@/components/dashboard/settings/data/write";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { sharedLinksQuery } from "@/lib/account-state";
 import type { Ledger } from "@/lib/dashboard-series-ledger";
 import { periodKeyOf } from "@/lib/dashboard-series-period";
@@ -18,9 +21,10 @@ import { useTagBooks } from "@/lib/ledger-db";
 import { viewTransition } from "@/lib/motion";
 
 import { InsightsBar } from "../bar";
-import { ReportCard, reportFigures } from "./card";
+import { ReportResults } from "./card";
+import type { ReportView } from "./card";
 import { Chart } from "./chart";
-import { DeleteDialog, ExportDialog, RenameDialog, SaveDialog } from "./dialogs";
+import { DeleteDialog, ExportDialog, RenameDialog, SaveDialog, slug } from "./dialogs";
 import type { ExportJob } from "./dialogs";
 import { Landing, NoData } from "./empty";
 import { csvOf, entryRows, tableRows } from "./export";
@@ -31,7 +35,7 @@ import type { Definition, Report } from "./model";
 import { Pivot } from "./pivot";
 import { PrintSheet } from "./print";
 import { monthsOf } from "./reading";
-import { SavedList } from "./saved";
+import { ReportSwitcher } from "./saved";
 import type { ReportActions } from "./saved";
 import { definitionOf, isBuilding, searchOf } from "./search";
 import type { ReportsPatch, ReportsSearch } from "./search";
@@ -40,13 +44,14 @@ import { ShareDialog } from "./share-dialog";
 import type { ShareOptions } from "./share-dialog";
 import { reportStore, useSavedReports } from "./store";
 import type { SavedReport } from "./store";
-import { Toolbar } from "./toolbar";
+import { ReportBuilder } from "./toolbar";
 import { useReportWords } from "./words";
 import type { ReportWords } from "./words";
 
 const ROUTE = "/_account/_app/insights/reports";
 const PATH = "/insights/reports";
 const CHART_PRINT_WIDTH = 720;
+const PRINT_COLUMNS = 6;
 
 type Modal =
     | { id: string | null; kind: "delete" | "export" | "rename" }
@@ -61,6 +66,8 @@ interface Printing {
     name: string;
     report: Report;
     definition: Definition;
+    rangeName: string;
+    currency: string;
 }
 
 interface CsvInput {
@@ -115,7 +122,12 @@ function PrintedReport({ onDone, printing, words }: { onDone: () => void; printi
     const { copy } = words;
     return (
         <PrintSheet onDone={onDone} title={printing.job.fileName.replace(/\.pdf$/, "")}>
-            <h1 style={{ fontSize: 20, fontWeight: 600, margin: "0 0 4px" }}>{printing.name}</h1>
+            <header className="border-border text-app-label flex items-baseline justify-between border-b pb-2">
+                <span className="font-semibold">Outlayr</span>
+                <span className="dash-figure">{printing.currency}</span>
+            </header>
+            <h1 className="text-app-heading mt-4 font-semibold wrap-anywhere">{printing.name}</h1>
+            <p className="dash-figure text-muted-foreground text-app-caption mb-4">{printing.rangeName}</p>
             <Chart
                 fixedWidth={CHART_PRINT_WIDTH}
                 grouping={printing.definition.columns}
@@ -130,13 +142,22 @@ function PrintedReport({ onDone, printing, words }: { onDone: () => void; printi
                 report={printing.report}
                 words={words}
             />
-            <Pivot
-                averages={printing.job.averages}
-                grouping={printing.definition.columns}
-                kind={printing.definition.rows}
-                report={printing.report}
-                words={words}
-            />
+            {Array.from({ length: Math.ceil(printing.report.columns.length / PRINT_COLUMNS) }, (_, index) => {
+                const offset = index * PRINT_COLUMNS;
+                const end = offset + PRINT_COLUMNS;
+                return (
+                    <div className="mt-4" key={offset}>
+                        <Pivot
+                            averages={printing.job.averages && end >= printing.report.columns.length}
+                            grouping={printing.definition.columns}
+                            kind={printing.definition.rows}
+                            report={printing.report}
+                            slice={{ offset, end }}
+                            words={words}
+                        />
+                    </div>
+                );
+            })}
         </PrintSheet>
     );
 }
@@ -157,7 +178,6 @@ function noDataBodyOf({ definition, ledger, rangeName, tags, words }: NoDataInpu
     const filterNames = [
         ...definition.accounts.map((id) => ledger.accounts.get(id)?.name ?? ""),
         ...tags.filter((tag) => definition.tags.includes(tag.id)).map((tag) => `#${tag.name}`),
-        rangeName,
     ];
     return copy.noData.withFilters({ filters: filterNames.join(", "), range: rangeName }).value;
 }
@@ -179,7 +199,7 @@ interface SharingInput {
 
 /** A link's copy is built here, in the browser, from the ledger the owner is looking at. */
 function useSharing({ books, ledger, words }: SharingInput) {
-    const { known, links: all } = useSharedLinks();
+    const { isError, known, links: all, retry } = useSharedLinks();
     const queryClient = useQueryClient();
     const { notify } = useLedgerCommitter();
     const [forgotten, setForgotten] = useState<ReadonlySet<string>>(new Set());
@@ -212,6 +232,8 @@ function useSharing({ books, ledger, words }: SharingInput) {
                 .catch(refused)
                 .finally(remember);
         },
+        isError,
+        retry,
         known,
         linkOf,
         links,
@@ -232,6 +254,7 @@ function useSharing({ books, ledger, words }: SharingInput) {
 }
 
 interface ShareModalProps {
+    onRevoke: (ids: readonly string[]) => void;
     hideable: boolean;
     now: number;
     onClose: () => void;
@@ -240,7 +263,32 @@ interface ShareModalProps {
     words: ReportWords;
 }
 
-function ShareModal({ hideable, now, onClose, sharing, target, words }: ShareModalProps) {
+function LinkStatus({
+    sharing,
+    requested,
+    words,
+}: {
+    sharing: ReturnType<typeof useSharing>;
+    requested: boolean;
+    words: ReportWords;
+}) {
+    const { loadError } = useIntlayer("dashboard-shell");
+    if (sharing.isError) {
+        return (
+            <div className="text-app-label flex flex-wrap items-center gap-2 py-2" role="alert">
+                {words.copy.sharing.loadFailed}
+                <Button onClick={() => sharing.retry()} size="sm" variant="outline">
+                    {loadError.retry}
+                </Button>
+            </div>
+        );
+    }
+    return requested && !sharing.known ? (
+        <output className="text-app-label py-2">{words.copy.library.loading}</output>
+    ) : null;
+}
+
+function ShareModal({ hideable, now, onClose, onRevoke, sharing, target, words }: ShareModalProps) {
     return (
         <ShareDialog
             hideable={hideable}
@@ -250,12 +298,17 @@ function ShareModal({ hideable, now, onClose, sharing, target, words }: ShareMod
             now={now}
             onClose={onClose}
             onPublish={(options) => (target ? sharing.publish(target, options) : Promise.resolve())}
-            onRemove={() => target && sharing.forget([target.id])}
+            onRemove={() => target && onRevoke([target.id])}
             // Until the links arrive an existing link reads as off, and publishing would replace it.
             open={target !== undefined && sharing.known}
             words={words}
         />
     );
+}
+
+function reportPage(search: ReportsSearch, count: number) {
+    const landing = count === 0 && !isBuilding(search) && search.view === undefined;
+    return { landing, library: !landing && (search.view === "all" || !isBuilding(search)) };
 }
 
 export function ReportsScreen() {
@@ -270,7 +323,9 @@ export function ReportsScreen() {
     const sharing = useSharing({ books, ledger, words });
     const { copy } = words;
     const [modal, setModal] = useState<Modal | null>(null);
+    const [revoking, setRevoking] = useState<readonly string[]>([]);
     const [printing, setPrinting] = useState<Printing | null>(null);
+    const [view, setView] = useState<ReportView>("chart");
     const stopPrinting = () => setPrinting(null);
 
     const currentKey = periodKeyOf(ledger.today, ledger.firstDayOfMonth);
@@ -283,12 +338,14 @@ export function ReportsScreen() {
         .map((tag) => ({ id: tag.localId, name: tag.name }))
         .toSorted((a, b) => a.name.localeCompare(b.name));
     const accountChoices = Array.from(ledger.accounts, ([id, account]) => ({ id, name: account.name }));
-    const definition = definitionOf(search, {
+    const context = {
         accounts: filters.accounts,
         currentKey,
         earliestKey,
         tagIds: new Set(tags.map((tag) => tag.id)),
-    });
+    };
+    const defaults = definitionOf({}, context);
+    const definition = definitionOf(search, context);
     const report = buildReport({ books, definition, ledger });
     const active = saved.find((each) => each.id === search.report);
     const dirty = active !== undefined && !sameDefinition(active.definition, definition);
@@ -303,6 +360,7 @@ export function ReportsScreen() {
         setFilters({ accounts: next.accounts });
         return patch({ ...searchOf(next), report: reportId, view: undefined });
     };
+    const startReport = (next: Definition) => patch({ ...searchOf(next), report: undefined, view: undefined });
     const share = (target: SavedReport) => {
         sharing.refresh(target);
         setModal({ id: target.id, kind: "share" });
@@ -346,12 +404,20 @@ export function ReportsScreen() {
     const exportReport = modalReport ? buildReport({ books, definition: modalReport.definition, ledger }) : report;
     const close = () => setModal(null);
 
+    const reportName = active?.name ?? words.title(definition);
+    const exportName = modalReport?.name ?? reportName;
     const run = (job: ExportJob) => {
         const target = exportDefinition;
-        const name = modalReport?.name ?? words.title(target);
         close();
         if (job.format === "pdf") {
-            setPrinting({ definition: target, job, name, report: exportReport });
+            setPrinting({
+                currency: ledger.currency,
+                definition: target,
+                job,
+                name: exportName,
+                rangeName: rangeOf(exportReport, currentKey, words),
+                report: exportReport,
+            });
             return;
         }
         download(
@@ -362,11 +428,16 @@ export function ReportsScreen() {
     };
 
     const empty = report.entries === 0;
-    const landing = saved.length === 0 && !isBuilding(search) && search.view === undefined;
-    const library = search.view === "all";
+    const { landing, library } = reportPage(search, saved.length + sharing.links.length);
     const rangeName = rangeOf(report, currentKey, words);
+    const printNow = () =>
+        run({
+            averages: true,
+            entries: false,
+            fileName: `outlayr-${slug(reportName)}-${slug(rangeName)}.pdf`,
+            format: "pdf",
+        });
 
-    const figures = reportFigures({ definition, empty, report, words });
     const noDataBody = noDataBodyOf({ definition, ledger, rangeName, tags, words });
 
     const saving = active ? (
@@ -381,55 +452,14 @@ export function ReportsScreen() {
         </Button>
     );
 
-    const main = library ? (
-        <Library
-            actions={actions}
-            books={books}
-            currentKey={currentKey}
-            ledger={ledger}
-            links={sharing.links}
-            now={ledger.now}
-            onForget={sharing.forget}
-            reports={saved}
-            words={words}
-        />
-    ) : (
-        <ReportCard
-            averages
-            definition={definition}
-            figures={figures}
-            noData={
-                empty ? (
-                    <NoData
-                        body={noDataBody}
-                        columns={[
-                            ...report.columns.map((column) =>
-                                words.columnName(definition.columns, column, report.columns)
-                            ),
-                            ...(definition.columns === "none" ? [] : [copy.table.average.value]),
-                        ]}
-                        corner={copy.dimensions[definition.rows].value}
-                        onClear={() => {
-                            setFilters({ accounts: [] });
-                            patch({ tags: undefined });
-                        }}
-                        words={words}
-                    />
-                ) : undefined
-            }
-            report={report}
-            words={words}
-        />
-    );
-
     const newReport = (
-        <Button onClick={() => build(definition)}>
+        <Button onClick={() => startReport(defaults)}>
             <Glyph icon={Add01Icon} size={16} />
             {copy.bar.newReport}
         </Button>
     );
     const reportActions = landing ? null : (
-        <>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
             <Button disabled={empty} onClick={() => setModal({ id: null, kind: "export" })} variant="outline">
                 <Glyph icon={Download01Icon} size={16} />
                 {copy.bar.export}
@@ -449,51 +479,111 @@ export function ReportsScreen() {
                 {copy.bar.share}
             </Button>
             {saving}
-        </>
+        </div>
     );
 
-    return (
-        <>
-            <InsightsBar>{library ? newReport : reportActions}</InsightsBar>
-            {landing ? (
-                <div className="flex flex-1 flex-col pt-4 pb-6">
-                    <Landing
-                        currentKey={currentKey}
-                        onBuild={(next) => patch({ ...next, view: undefined })}
-                        onNew={() => build(definition)}
-                        words={words}
-                    />
-                </div>
-            ) : (
-                <div className="flex flex-1 flex-col pb-5">
-                    {library ? null : (
-                        <Toolbar
-                            accounts={accountChoices}
-                            bounds={{ current: currentKey, earliest: earliestKey }}
-                            definition={definition}
-                            onAccounts={(ids) => setFilters({ accounts: ids })}
-                            onPatch={(next) => patch({ ...next, report: search.report })}
-                            tags={tags}
-                            words={words}
-                        />
-                    )}
-                    {library ? (
-                        main
-                    ) : (
-                        <div className="grid flex-1 grid-cols-1 gap-4 xl:min-h-202 xl:grid-cols-[232px_minmax(0,1fr)]">
-                            <SavedList
+    let body: ReactNode;
+    if (landing) {
+        body = (
+            <div className="flex flex-1 flex-col pt-4 pb-6">
+                <Landing
+                    currentKey={currentKey}
+                    onBuild={startReport}
+                    onNew={() => startReport(defaults)}
+                    words={words}
+                />
+            </div>
+        );
+    } else if (library) {
+        body = (
+            <div className="flex flex-1 flex-col pt-4 pb-6">
+                <Library
+                    actions={actions}
+                    currentKey={currentKey}
+                    links={sharing.links}
+                    linksKnown={sharing.known}
+                    ledger={ledger}
+                    newReport={newReport}
+                    onForget={setRevoking}
+                    onTemplate={startReport}
+                    reports={saved}
+                    words={words}
+                />
+            </div>
+        );
+    } else {
+        body = (
+            <div className="flex flex-1 flex-col pb-5">
+                <div className="grid flex-1 grid-cols-1 gap-4 pt-3 xl:grid-cols-[288px_minmax(0,1fr)] xl:items-start">
+                    <ReportBuilder
+                        accounts={accountChoices}
+                        bounds={{ current: currentKey, earliest: earliestKey }}
+                        definition={definition}
+                        menu={
+                            <ReportSwitcher
                                 actions={actions}
                                 activeId={active?.id}
-                                currentKey={currentKey}
                                 onAll={() => patch({ view: "all" })}
                                 reports={saved}
                                 words={words}
                             />
-                            {main}
-                        </div>
-                    )}
+                        }
+                        onAccounts={(ids) => setFilters({ accounts: ids })}
+                        onPatch={(next) => patch({ ...next, report: search.report })}
+                        onReset={() => {
+                            setFilters({ accounts: [] });
+                            patch({ ...searchOf(defaults), report: search.report, view: undefined });
+                        }}
+                        tags={tags}
+                        words={words}
+                    />
+                    <ReportResults
+                        averages
+                        definition={definition}
+                        empty={empty}
+                        meta={
+                            <>
+                                {rangeName}
+                                {" · "}
+                                {copy.measures[definition.measure]}
+                            </>
+                        }
+                        noData={
+                            empty ? (
+                                <NoData
+                                    body={noDataBody}
+                                    columns={[
+                                        ...report.columns.map((column) =>
+                                            words.columnName(definition.columns, column, report.columns)
+                                        ),
+                                        ...(definition.columns === "none" ? [] : [copy.table.average.value]),
+                                    ]}
+                                    corner={copy.dimensions[definition.rows].value}
+                                    onClear={() => {
+                                        setFilters({ accounts: [] });
+                                        patch({ tags: undefined });
+                                    }}
+                                    words={words}
+                                />
+                            ) : undefined
+                        }
+                        onPrint={printNow}
+                        onView={setView}
+                        report={report}
+                        title={reportName}
+                        view={view}
+                        words={words}
+                    />
                 </div>
-            )}
+            </div>
+        );
+    }
+
+    return (
+        <>
+            <InsightsBar>{library ? saved.length > 0 && newReport : reportActions}</InsightsBar>
+            <LinkStatus requested={showing === "share"} sharing={sharing} words={words} />
+            {body}
             <SaveDialog
                 currentKey={currentKey}
                 definition={definition}
@@ -542,7 +632,7 @@ export function ReportsScreen() {
             <ExportDialog
                 columnsName={`${exportReport.columns.length} ${copy.groupings[exportDefinition.columns][exportReport.columns.length === 1 ? "one" : "many"].value}`}
                 key={modalReport ? `export:${modalReport.id}` : "export"}
-                name={modalReport?.name ?? words.title(exportDefinition)}
+                name={exportName}
                 onClose={close}
                 onExport={run}
                 open={showing === "export"}
@@ -554,9 +644,27 @@ export function ReportsScreen() {
                 hideable={canHideAmounts(exportReport)}
                 now={ledger.now}
                 onClose={close}
+                onRevoke={setRevoking}
                 sharing={sharing}
                 target={sharedFor(modal, modalReport)}
                 words={words}
+            />
+            <ConfirmDialog
+                action={copy.sharing.revoke}
+                body={
+                    revoking.length > 1
+                        ? copy.sharing.revokeMany({ count: String(revoking.length) })
+                        : copy.sharing.revokeBody
+                }
+                cancel={copy.deleting.cancel}
+                onAction={() => {
+                    sharing.forget(revoking);
+                    setRevoking([]);
+                }}
+                onOpenChange={(next) => next || setRevoking([])}
+                open={revoking.length > 0}
+                title={copy.sharing.revokeTitle}
+                tone="destructive"
             />
             {printing ? <PrintedReport onDone={stopPrinting} printing={printing} words={words} /> : null}
         </>
