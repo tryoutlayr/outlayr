@@ -16,7 +16,7 @@ import { outboundHttp } from "./lib/http";
 import { zoneOffset } from "./mcpLedger.impl";
 import type { ProTerm } from "./proTerm";
 import { decodeProSubscriber, proTermOf } from "./proTerm";
-import { isPro, storeSubscriber, syncLimiter } from "./revenuecat";
+import { isPro, labelCampaign, storeSubscriber, syncLimiter } from "./revenuecat";
 import {
     catalogPrice,
     createCheckoutSession,
@@ -104,7 +104,7 @@ const createCheckout = FunctionImpl.make(
     spec,
     "createCheckout",
     Effect.fn("Billing.createCheckout")(
-        function* createCheckout({ country, from, offer, returnTo }) {
+        function* createCheckout({ country, from, offer, returnTo, ...campaign }) {
             const user = yield* billingUser();
             if (user === null) {
                 return { kind: "signedOut" as const };
@@ -126,15 +126,23 @@ const createCheckout = FunctionImpl.make(
             if (priceId === null) {
                 return { kind: "unavailable" as const };
             }
-            const url = yield* createCheckoutSession({
-                appUserId: user.id,
-                customerId: yield* ensureCustomer(user),
-                from,
-                offer,
-                priceId,
-                returnTo,
-                siteUrl: yield* siteUrl,
-            });
+            const customerId = yield* ensureCustomer(user);
+            const [url] = yield* Effect.all(
+                [
+                    createCheckoutSession({
+                        ...campaign,
+                        appUserId: user.id,
+                        customerId,
+                        from,
+                        offer,
+                        priceId,
+                        returnTo,
+                        siteUrl: yield* siteUrl,
+                    }),
+                    labelCampaign(user.id, { ...campaign, from }),
+                ],
+                { concurrency: "unbounded" }
+            );
             return { kind: "redirect" as const, url };
         },
         Effect.provide(outboundHttp),

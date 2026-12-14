@@ -10,7 +10,7 @@ import * as Schema from "effect/Schema";
 
 import { receiveBankEvent } from "../confect/banking";
 import { captureEnrich } from "../confect/captureLookup";
-import { CheckoutTrigger } from "../confect/checkout";
+import { CampaignTags, CheckoutTrigger } from "../confect/checkout";
 import { subscribe, unsubscribe } from "../confect/hookSubscriptions";
 import { authComponent, createAuth } from "../confect/lib/betterAuth";
 import { revenueCatWebhookAuth, siteUrl } from "../confect/lib/config";
@@ -90,6 +90,7 @@ http.route({
 
 const decodeCheckoutBody = Schema.decodeUnknownOption(
     Schema.Struct({
+        ...CampaignTags.fields,
         from: Schema.optional(Schema.Unknown),
         offer: OfferId,
         returnTo: Schema.optional(Schema.Literal("pro")),
@@ -118,8 +119,9 @@ http.route({
             return Response.json({ kind: "unavailable" }, { headers, status: 400 });
         }
         const country = request.headers.get("cf-ipcountry");
-        const { from, offer, returnTo } = body.value;
+        const { from, offer, returnTo, ...campaign } = body.value;
         const result = await ctx.runAction(internal.billing.createCheckout, {
+            ...campaign,
             country,
             from: isTrigger(from) ? from : undefined,
             offer,

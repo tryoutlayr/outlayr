@@ -2166,11 +2166,27 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
                     detail: "Wenn du das Kaufblatt des Stores abbrichst, kann die App höchstens einmal pro Sitzung fragen, was dich abgehalten hat. Wenn du antwortest, sendet sie den gewählten Grund, etwa keine Zahlungsmethode oder zu teuer, mit deinen anderen Nutzungsdaten an PostHog. Ist Einstellungen › Analysedaten teilen aus, wird nichts gesendet.",
                     label: "Die App kann fragen, warum du einen Kauf nicht abgeschlossen hast",
                 },
+                {
+                    detail: "Wenn du Outlayr Pro im Web über eine Anzeige oder einen Link mit Kampagnenangaben öffnest, senden wir Quelle, Name, Anzeige und Suchbegriff dieser Kampagne mit deinem Kauf an Stripe und RevenueCat und mit deinen Nutzungsdaten an PostHog.",
+                    label: "Webkäufe nennen die Werbekampagne, über die du kamst",
+                },
+                {
+                    detail: "Änderungen an dieser Datenschutzerklärung gelten jetzt ab dem Tag ihrer Veröffentlichung, statt erst nach einer Mitteilung. Die App zeigt, was sich geändert hat, und unsere nächste monatliche E-Mail zu Änderungen nennt sie.",
+                    label: "Änderungen gelten ab ihrer Veröffentlichung",
+                },
             ],
             en: [
                 {
                     detail: "If you back out of the store’s purchase sheet, the app may ask what stopped you, at most once per session. If you answer, it sends the reason you pick, such as no payment method or too expensive, to PostHog with your other usage analytics. With Settings › Share analytics off, nothing is sent.",
                     label: "The app may ask why you didn’t finish a purchase",
+                },
+                {
+                    detail: "If you open Outlayr Pro on the web from an ad or a link that names its campaign, we send that campaign’s source, name, ad, and keyword to Stripe and RevenueCat with your purchase, and to PostHog with your usage analytics.",
+                    label: "Web purchases record the ad campaign that brought you",
+                },
+                {
+                    detail: "Changes to this policy now apply from the day they ship, instead of after a notice. The app shows what changed, and our next monthly email about changes lists them.",
+                    label: "Changes apply from the day they ship",
                 },
             ],
             es: [
@@ -2178,11 +2194,27 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
                     detail: "Si cierras la hoja de compra de la tienda, la app puede preguntarte qué te frenó, como máximo una vez por sesión. Si respondes, envía el motivo que elijas, como no tener método de pago o que está muy caro, a PostHog junto con tus otras analíticas de uso. Con Configuración › Compartir analíticas desactivado, no se envía nada.",
                     label: "La app puede preguntarte por qué no terminaste una compra",
                 },
+                {
+                    detail: "Si abres Outlayr Pro en la web desde un anuncio o un enlace que nombra su campaña, enviamos la fuente, el nombre, el anuncio y la palabra clave de esa campaña a Stripe y RevenueCat con tu compra, y a PostHog con tus analíticas de uso.",
+                    label: "Las compras en la web registran la campaña publicitaria que te trajo",
+                },
+                {
+                    detail: "Los cambios en esta política ahora se aplican desde el día en que se lanzan, en lugar de después de un aviso. La app muestra qué cambió, y nuestro próximo correo mensual sobre cambios los incluye.",
+                    label: "Los cambios se aplican desde el día en que se lanzan",
+                },
             ],
             fr: [
                 {
                     detail: "Si vous fermez la fenêtre d’achat de la boutique, l’app peut vous demander ce qui vous a retenu, au plus une fois par session. Si vous répondez, elle envoie la raison choisie, par exemple pas de moyen de paiement ou trop cher, à PostHog avec vos autres données d’utilisation. Si Réglages › Partager les données d’analyse est désactivé, rien n’est envoyé.",
                     label: "L’app peut vous demander pourquoi vous n’avez pas terminé un achat",
+                },
+                {
+                    detail: "Si vous ouvrez Outlayr Pro sur le web depuis une publicité ou un lien qui nomme sa campagne, nous envoyons la source, le nom, l’annonce et le mot-clé de cette campagne à Stripe et RevenueCat avec votre achat, et à PostHog avec vos données d’utilisation.",
+                    label: "Les achats sur le web indiquent la campagne publicitaire qui vous a amené",
+                },
+                {
+                    detail: "Les modifications de cette politique s’appliquent désormais dès leur sortie, et non plus après un préavis. L’app indique ce qui a changé, et notre prochain e-mail mensuel sur les modifications les mentionne.",
+                    label: "Les modifications s’appliquent dès leur sortie",
                 },
             ],
             pt: [
@@ -2190,11 +2222,56 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
                     detail: "Se você fechar a tela de compra da loja, o app pode perguntar o que te impediu, no máximo uma vez por sessão. Se você responder, ele envia o motivo escolhido, como não ter forma de pagamento ou estar muito caro, ao PostHog junto com suas outras análises de uso. Com Ajustes › Compartilhar análises desativado, nada é enviado.",
                     label: "O app pode perguntar por que você não concluiu uma compra",
                 },
+                {
+                    detail: "Se você abrir o Outlayr Pro na web a partir de um anúncio ou de um link que nomeia sua campanha, enviamos a origem, o nome, o anúncio e a palavra-chave dessa campanha à Stripe e à RevenueCat com sua compra, e ao PostHog com suas análises de uso.",
+                    label: "Compras na web registram a campanha publicitária que trouxe você",
+                },
+                {
+                    detail: "As mudanças nesta política agora valem desde o dia em que são lançadas, em vez de depois de um aviso. O app mostra o que mudou, e nosso próximo e-mail mensal sobre mudanças as inclui.",
+                    label: "As mudanças valem desde o dia em que são lançadas",
+                },
             ],
         },
         document: "privacy",
         effectiveAtMs: CANCEL_REASON_NOTICE_AT_MS,
-        postedAtMs: Date.UTC(2026, 11, 14),
+        postedAtMs: Date.UTC(2026, 11, 15),
+    },
+    {
+        changes: {
+            de: [
+                {
+                    detail: "Änderungen an diesen Bedingungen gelten jetzt ab dem Tag ihrer Veröffentlichung, statt erst nach einer Mitteilung. Die App zeigt, was sich geändert hat, und unsere nächste monatliche E-Mail zu Änderungen nennt sie.",
+                    label: "Änderungen gelten ab ihrer Veröffentlichung",
+                },
+            ],
+            en: [
+                {
+                    detail: "Changes to these terms now apply from the day they ship, instead of after a notice. The app shows what changed, and our next monthly email about changes lists them.",
+                    label: "Changes apply from the day they ship",
+                },
+            ],
+            es: [
+                {
+                    detail: "Los cambios en estos términos ahora se aplican desde el día en que se lanzan, en lugar de después de un aviso. La app muestra qué cambió, y nuestro próximo correo mensual sobre cambios los incluye.",
+                    label: "Los cambios se aplican desde el día en que se lanzan",
+                },
+            ],
+            fr: [
+                {
+                    detail: "Les modifications de ces conditions s’appliquent désormais dès leur sortie, et non plus après un préavis. L’app indique ce qui a changé, et notre prochain e-mail mensuel sur les modifications les mentionne.",
+                    label: "Les modifications s’appliquent dès leur sortie",
+                },
+            ],
+            pt: [
+                {
+                    detail: "As mudanças nestes termos agora valem desde o dia em que são lançadas, em vez de depois de um aviso. O app mostra o que mudou, e nosso próximo e-mail mensal sobre mudanças as inclui.",
+                    label: "As mudanças valem desde o dia em que são lançadas",
+                },
+            ],
+        },
+        document: "terms",
+        effectiveAtMs: CANCEL_REASON_NOTICE_AT_MS,
+        postedAtMs: Date.UTC(2026, 11, 15),
     },
 ];
 

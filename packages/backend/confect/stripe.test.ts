@@ -22,10 +22,23 @@ describe(checkoutForm, () => {
         });
     });
 
-    it("returns a deep-link checkout to /pro, and a canceled one to the same plan", () => {
-        const form = checkoutForm({ ...input, from: "pricing", offer: "pro_banking_monthly", returnTo: "pro" });
+    it("returns a deep-link checkout to /pro, and tags the session and its renewals with the campaign", () => {
+        const form = checkoutForm({
+            ...input,
+            from: "pricing",
+            offer: "pro_banking_monthly",
+            returnTo: "pro",
+            utm_campaign: "spring",
+            utm_source: "meta",
+        });
         expect(form).toMatchObject({
             cancel_url: "https://tryoutlayr.com/pro?plan=monthly&tier=banking&from=pricing",
+            "metadata[trigger]": "pricing",
+            "metadata[utm_campaign]": "spring",
+            "metadata[utm_source]": "meta",
+            "subscription_data[metadata][trigger]": "pricing",
+            "subscription_data[metadata][utm_campaign]": "spring",
+            "subscription_data[metadata][utm_source]": "meta",
             success_url: "https://tryoutlayr.com/pro?checkout={CHECKOUT_SESSION_ID}",
         });
     });

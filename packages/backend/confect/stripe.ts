@@ -133,7 +133,19 @@ function checkoutUrls({ from, offer, returnTo, siteUrl }: CheckoutInput) {
 }
 
 export function checkoutForm(input: CheckoutInput) {
+    const tags = {
+        trigger: input.from,
+        utm_campaign: input.utm_campaign,
+        utm_content: input.utm_content,
+        utm_source: input.utm_source,
+        utm_term: input.utm_term,
+    };
+    // On the subscription too, so renewals and refunds in Stripe still name the campaign that sold them.
+    const metadata = Object.entries(tags).flatMap(([key, value]) =>
+        value ? [[`metadata[${key}]`, value] as const, [`subscription_data[metadata][${key}]`, value] as const] : []
+    );
     return {
+        ...Object.fromEntries(metadata),
         ...checkoutUrls(input),
         customer: input.customerId,
         "line_items[0][price]": input.priceId,

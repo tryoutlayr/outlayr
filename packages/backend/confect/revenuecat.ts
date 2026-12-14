@@ -15,6 +15,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 import { components, internal } from "../convex/_generated/api";
+import type { Campaign } from "./checkout";
 import { bankingEntitlement, proAccounts, revenueCatSecretKey } from "./lib/config";
 
 const REVENUECAT_TIMEOUT = Duration.seconds(10);
@@ -178,11 +179,11 @@ export const grantPromotional = Effect.fn("RevenueCat.grantPromotional")(functio
     return subscriber;
 });
 
-const labelUnsent = (cause: unknown) => Console.warn("[revenuecat] promotional label not set", cause);
+const labelUnsent = (cause: unknown) => Console.warn("[revenuecat] subscriber attributes not set", cause);
 
-export const labelPromotional = Effect.fn("RevenueCat.labelPromotional")(function* labelPromotional(
+const postAttributes = Effect.fn("RevenueCat.postAttributes")(function* postAttributes(
     appUserId: string,
-    reason: string
+    attributes: Readonly<Record<string, { value: string }>>
 ) {
     const secretKey = yield* revenueCatSecretKey;
     if (Option.isNone(secretKey)) {
@@ -191,13 +192,40 @@ export const labelPromotional = Effect.fn("RevenueCat.labelPromotional")(functio
     yield* HttpClient.execute(
         HttpClientRequest.post(`${subscriberUrl(appUserId)}/attributes`).pipe(
             HttpClientRequest.bearerToken(secretKey.value),
-            HttpClientRequest.bodyJsonUnsafe({ attributes: { promo_reason: { value: reason } } })
+            HttpClientRequest.bodyJsonUnsafe({ attributes })
         )
     ).pipe(
         Effect.flatMap((response) => (isOk(response.status) ? Effect.void : labelUnsent(response.status))),
         Effect.timeout(REVENUECAT_TIMEOUT),
         Effect.catchTags({ HttpClientError: labelUnsent, TimeoutError: labelUnsent })
     );
+});
+
+export const labelPromotional = Effect.fn("RevenueCat.labelPromotional")(function* labelPromotional(
+    appUserId: string,
+    reason: string
+) {
+    yield* postAttributes(appUserId, { promo_reason: { value: reason } });
+});
+
+/** RevenueCat's reserved attribution keys, so its charts can split web purchases by campaign. */
+export const labelCampaign = Effect.fn("RevenueCat.labelCampaign")(function* labelCampaign(
+    appUserId: string,
+    campaign: Campaign & { readonly from?: string | undefined }
+) {
+    const tags = {
+        $ad: campaign.utm_content,
+        $campaign: campaign.utm_campaign,
+        $keyword: campaign.utm_term,
+        $mediaSource: campaign.utm_source,
+        paywall_trigger: campaign.from,
+    };
+    const attributes = Object.fromEntries(
+        Object.entries(tags).flatMap(([key, value]) => (value ? [[key, { value }] as const] : []))
+    );
+    if (Object.keys(attributes).length > 0) {
+        yield* postAttributes(appUserId, attributes);
+    }
 });
 
 const isListing = Schema.is(Schema.Record(Schema.String, Schema.Record(Schema.String, Schema.Unknown)));

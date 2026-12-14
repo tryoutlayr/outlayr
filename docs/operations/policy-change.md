@@ -12,7 +12,7 @@ sheet show nothing until they update.
    `effectiveAtMs` as UTC midnight of that day, and the changes in en, de, es, fr and pt, one short
    label each with an optional detail. The date rules are in the `policy-notice` skill.
 3. Merge, then run **Deploy the backend** for `production`. Merging also deploys the site, which shows the new
-   text right away, and new signups agree to it. For a material terms change, merge the `POLICY_NOTICES` entry first and hold the document edits in a second PR merged on the effective day. Once it is live, the app shows the
+   text right away, and new signups agree to it. The change itself is live from that deploy; the email only announces it. Once it is live, the app shows the
    sheet on its next launch to anyone who installed before that day, until they tap Got it.
 4. With Daniel's go-ahead, email the account holders. Production is self-hosted, and `--prod` targets an empty cloud project. Get the admin key from Daniel as a file, so it stays out of shell history, then run this from a scratch directory whose `package.json` lists `convex`, because `packages/backend` picks up the local `.env.local`:
 

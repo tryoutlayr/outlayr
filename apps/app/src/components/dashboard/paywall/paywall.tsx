@@ -1,5 +1,6 @@
 import Clock01Icon from "@hugeicons/core-free-icons/Clock01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
+import type { Campaign } from "@outlayr/backend/confect/checkout";
 import { api } from "@outlayr/backend/convex/_generated/api";
 import { wallNoon } from "@outlayr/money/ledger-zone";
 import { OFFERS } from "@outlayr/money/pro-catalog";
@@ -602,7 +603,7 @@ function PaywallFrame({
 
 interface PaywallProps {
     checkout?: string;
-    entry?: { from: string | undefined; period: SoldPeriod; tier: SoldTier };
+    entry?: { campaign: Campaign; from: string | undefined; period: SoldPeriod; tier: SoldTier };
     restore?: "confirmed";
 }
 
@@ -614,9 +615,14 @@ function usePaywallOffer({ checkout, entry }: PaywallProps) {
         (offer) =>
             track({
                 event: "purchase_started",
-                properties: { from: entry?.from, plan: OFFERS[offer].period, tier: OFFERS[offer].tier },
+                properties: {
+                    ...entry?.campaign,
+                    from: entry?.from,
+                    plan: OFFERS[offer].period,
+                    tier: OFFERS[offer].tier,
+                },
             }),
-        entry && { from: entry.from, returnTo: "pro" }
+        entry && { ...entry.campaign, from: entry.from, returnTo: "pro" }
     );
     useOnMount(() => {
         if (checkout !== undefined) {
@@ -630,7 +636,7 @@ function usePaywallOffer({ checkout, entry }: PaywallProps) {
         queueMicrotask(() =>
             track({
                 event: "paywall_viewed",
-                properties: { from: entry.from, plan: entry.period, tier: entry.tier },
+                properties: { ...entry.campaign, from: entry.from, plan: entry.period, tier: entry.tier },
             })
         );
     });

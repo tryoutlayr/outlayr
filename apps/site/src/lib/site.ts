@@ -180,12 +180,13 @@ export const CALCULATORS_UPDATED = new Date(Date.UTC(2026, 11, 3));
 export const LEGAL_DAYS = {
     "delete-account": new Date(Date.UTC(2026, 11, 11)),
     privacy: new Date(Date.UTC(2027, 0, 15)),
-    terms: new Date(Date.UTC(2026, 11, 12)),
+    terms: new Date(Date.UTC(2027, 0, 15)),
 } as const;
 
 // The day an upcoming version went up: the page changed then, though it takes effect later.
 const LEGAL_ANNOUNCED: Partial<Record<keyof typeof LEGAL_DAYS, Date>> = {
     privacy: new Date(Date.UTC(2026, 11, 14)),
+    terms: new Date(Date.UTC(2026, 11, 14)),
 };
 
 export function legalInForce(document: keyof typeof LEGAL_DAYS): Date | null {

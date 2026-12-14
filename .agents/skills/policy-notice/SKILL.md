@@ -11,15 +11,15 @@ This is an engineering checklist, not legal advice. When a case isn't clearly co
 
 ## What we promised
 
-Since 9 December 2026, Privacy `## Changes` and Terms `## Changes to these terms` promise:
+Since 14 December 2026, Privacy `## Changes` and Terms `## Changes to these terms` promise:
 
-- **Notice:** a change to what we already collect, who receives it, how we use it, how long we keep it, or people's rights and obligations is shown in the app and emailed before it takes effect. The notice names the day, never earlier than the day the email goes out. Privacy caps these emails at one a month, unless a change can't wait, such as a security problem or a legal requirement.
+- **Notice:** a change to what we already collect, who receives it, how we use it, how long we keep it, or people's rights and obligations applies from the day it ships. The app shows it, and the next monthly email lists it. Privacy caps these emails at one a month, unless a change can't wait, such as a security problem or a legal requirement.
 - **Analytics by kind:** the Privacy analytics item lists kinds of events. A new event that fits a listed kind and carries only the kinds of detail the item already describes is **NOTHING**. A new kind of event or detail, or anything on the never list, needs notice.
 - **New optional features:** described in the policy from the day they ship, explained in the app on first use, and listed in the next email.
 - **A different use of existing data:** ask in the app first.
 - **Corrections:** a fix to a wrong statement applies right away and is listed in the next email.
 
-Breaking a promise to announce changes is what the FTC called deceptive in Gateway Learning, so a change that needs notice never ships live before its email. If those lines are reworded, update this skill in the same PR.
+A change goes live when it deploys. Never date-gate code on a notice or hold a feature for its email: the email announces what already shipped. Breaking a promise to announce changes is what the FTC called deceptive in Gateway Learning, so every change that needs notice still lands in the documents when it ships and in the next email. If those lines are reworded, update this skill in the same PR.
 
 ## 1. Look at the change
 
@@ -48,7 +48,7 @@ Take the first row that matches:
 | **DOCS MISSING** | Any question above is yes, but the documents don't say it yet. | Update privacy or terms in en, de, es, fr and pt, then check again. |
 | **CONSENT, THEN EMAIL** | Data goes to a new third party or AI provider, or data already collected gets a materially different use. New features sending a new kind of data to an allowed AI provider: ask Daniel whether the existing permission covers it. A new host or other processor taking over an existing job, with the same data and purpose, is **EMAIL** instead, unless it is an AI provider: the in-app permission names those, so a replacement needs that permission first. | Ask in the app before the data flows, and don't apply the change to old data without that permission. Email alone isn't enough. Then follow **EMAIL**. |
 | **ADVANCE NOTICE** | Pro loses something material (Terms: "in advance"), or Outlayr or Pro is shutting down (Terms: try for 30 days). | Tell Daniel the required lead time before scheduling. Then follow **EMAIL**. |
-| **EMAIL** | Any other change that needs notice under the promises above. | Add a `POLICY_NOTICES` entry to the next monthly email, dated a UTC day after the send, and follow [the runbook](../../../docs/operations/policy-change.md). |
+| **EMAIL** | Any other change that needs notice under the promises above. | Update the documents now and add the change to the pending `POLICY_NOTICES` entry for the next monthly email (or start one, dated a UTC day after that send), then follow [the runbook](../../../docs/operations/policy-change.md). Ship on deploy. |
 | **NEXT EMAIL** | A new optional feature, or a fix to a wrong statement. A serious correction goes to **ASK DANIEL**. | Update the documents and `LEGAL_DAYS` now, and add it to the next monthly email. Don't send one for it alone. |
 | **SITE ONLY** | A change with a new effective date that isn't material, such as clearer wording that changes no practice, or a better free plan. If in doubt, it's **EMAIL**. | Update the date in the documents and `LEGAL_DAYS`, with no `POLICY_NOTICES` entry. |
 | **NOTHING** | Typos, formatting, or a translation fix with the same meaning, or no effect on either document. | Keep the effective date as it is. Say why in the PR's legal line. |
@@ -59,7 +59,7 @@ A store-managed price rise on an existing subscription is handled by the store, 
 
 These traps come from how the notice code works:
 
-- **The effective date comes after the send.** Pick `effectiveAtMs` as a UTC midnight a few days ahead, and send before it; Caracas evenings are already the next day in UTC. The gates only read the clock, so merge and deploy whenever, then send, and the gates open on that date by themselves. The sheet shows "Takes effect" with the date from the deploy on. If the send slips to that day or later, move the date before anything goes out. **ADVANCE NOTICE** works the same way with the longer lead time it promises.
+- **The notice date is the next email's day.** `effectiveAtMs` names the monthly email batch, as a UTC midnight a little after the planned send; Caracas evenings are already the next day in UTC. It is not a gate: the code and documents go live on deploy, and nothing in code waits on that date. If the send slips past it, move the date before anything goes out. Only **ADVANCE NOTICE** waits, for the lead time the Terms promise.
 - **One email a month.** Check `mailState.notices` or ask Daniel when the last one went out. A second email inside a month needs a reason that can't wait.
 - **A date freezes once it's emailed.** Emails dedupe on `<document>:<effectiveAtMs>`, and the sheet compares dates. Anything added to a sent notice misses everyone already emailed and everyone who tapped Got it, so it needs a new date.
 - **Only the latest day gets emailed.** `notifyPolicy` sends only notices with the newest `effectiveAtMs`. Dating a newer notice first means an unsent older one never goes out, so send it first or move its changes into the newer one.

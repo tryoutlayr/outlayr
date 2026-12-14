@@ -1,3 +1,4 @@
+import type { Campaign } from "@outlayr/backend/confect/checkout";
 import { WEB_ANALYTICS_AT_MS } from "@outlayr/backend/confect/legal";
 import type { SoldPeriod, SoldTier } from "@outlayr/money/pro-catalog";
 import { analyticsStarted, captureConsented, identify, resetIdentity } from "@outlayr/shared/analytics";
@@ -21,9 +22,9 @@ type LaunchEvent =
     | { event: "monthly_recap_viewed"; properties: { month: string } }
     | {
           event: "paywall_viewed";
-          properties?: { from?: string; plan?: SoldPeriod; tier?: SoldTier };
+          properties?: Campaign & { from?: string; plan?: SoldPeriod; tier?: SoldTier };
       }
-    | { event: "purchase_started"; properties: { from?: string; plan: SoldPeriod; tier: SoldTier } }
+    | { event: "purchase_started"; properties: Campaign & { from?: string; plan: SoldPeriod; tier: SoldTier } }
     | { event: "signed_in"; properties: { method: string } }
     | {
           event: "transaction_saved";

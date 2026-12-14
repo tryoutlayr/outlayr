@@ -143,6 +143,13 @@ function carryCampaign() {
     for (const link of document.querySelectorAll<HTMLAnchorElement>(`a[href="${APP_STORE_URL}"]`)) {
         link.href = appStoreUrl(campaign);
     }
+    for (const link of document.querySelectorAll<HTMLAnchorElement>("a[data-web-checkout]")) {
+        const url = new URL(link.href);
+        for (const [key, value] of campaign) {
+            url.searchParams.set(key, value);
+        }
+        link.href = url.href;
+    }
 }
 
 if (location.hash === `#${GET_APP_ID}` && onIpad()) {

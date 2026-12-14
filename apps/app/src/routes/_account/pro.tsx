@@ -1,4 +1,4 @@
-import { CheckoutTrigger } from "@outlayr/backend/confect/checkout";
+import { CampaignTags, CheckoutTrigger } from "@outlayr/backend/confect/checkout";
 import { createFileRoute } from "@tanstack/react-router";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -20,6 +20,7 @@ export const Route = createFileRoute("/_account/pro")({
     head: pageHead("settingsPlan"),
     validateSearch: Schema.toStandardSchemaV1(
         Schema.Struct({
+            ...CampaignTags.fields,
             checkout: Schema.optional(Param),
             from: optionalParam(CheckoutTrigger),
             plan: optionalParam(Schema.Literals(["annual", "monthly"])),
@@ -29,12 +30,13 @@ export const Route = createFileRoute("/_account/pro")({
 });
 
 function Pro() {
-    const { checkout, from, plan, tier } = Route.useSearch();
+    const { checkout, from, plan, tier, ...campaign } = Route.useSearch();
     return (
         <Toast.Provider position="bottom-right">
             <Paywall
                 checkout={checkout}
                 entry={{
+                    campaign,
                     from,
                     period: plan ?? "annual",
                     tier: tier === "banking" ? "pro_banking" : "pro",
