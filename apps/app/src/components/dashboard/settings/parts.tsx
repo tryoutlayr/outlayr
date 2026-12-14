@@ -5,7 +5,7 @@ import { Frame } from "panelui-web/frame";
 import { Label } from "panelui-web/label";
 import { Tabs } from "panelui-web/tabs";
 import { useToast } from "panelui-web/toast";
-import { useId } from "react";
+import { createContext, useContext, useId } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
@@ -30,25 +30,33 @@ export function SectionHead({
     const { sections, title: settings } = useIntlayer("dashboard-settings");
     return (
         <div>
-            <div className="flex min-h-16 items-center gap-2 max-lg:min-h-12">
+            <div className="flex min-h-14 flex-wrap items-center gap-2 pb-4">
                 <IconButton
-                    className="-ml-2.5 lg:hidden"
+                    className={cn("-ml-2.5", backTo === "/settings" && "lg:hidden")}
                     icon={ArrowLeft01Icon}
                     label={backTo === "/settings/connections" ? sections.connections.value : settings.value}
                     render={<Link to={backTo} viewTransition={viewTransition("push-left", { back: true })} />}
                 />
-                <h1 className="text-app-heading mr-auto shrink-0 font-semibold">{title}</h1>
-                {action}
+                <h1 className="text-app-heading max-sm:text-app-compact mr-auto min-w-0 font-semibold wrap-anywhere">
+                    {title}
+                </h1>
+                {action ? (
+                    <div className="flex max-w-full flex-wrap items-center justify-end gap-2 max-sm:w-full">
+                        {action}
+                    </div>
+                ) : null}
             </div>
             <StatusBars />
         </div>
     );
 }
 
-/** One column per settings page. The tray is 720 wide; tables take the full content width. */
-export function Tray({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
-    return <div className={cn("app-tray flex min-w-0 flex-col gap-4 pb-8", !wide && "max-w-180")}>{children}</div>;
+export function Tray({ children }: { children: ReactNode }) {
+    return <div className="app-tray flex min-w-0 flex-col gap-4.5 pb-8 max-sm:gap-4">{children}</div>;
 }
+
+// Onboarding and the standalone paywall keep the default Frame presentation.
+export const InSettings = createContext(false);
 
 export function SettingsCard({
     action,
@@ -63,6 +71,27 @@ export function SettingsCard({
     footerClassName?: string;
     title: ReactNode;
 }) {
+    if (useContext(InSettings)) {
+        return (
+            <section className="app-panel app-row-in min-w-0 p-4 sm:p-5">
+                <header className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 pb-2">
+                    <h2 className="text-app-title min-w-0 font-semibold tracking-[-0.035em] wrap-anywhere">{title}</h2>
+                    {action ? <div className="text-app-muted text-app-label min-w-0">{action}</div> : null}
+                </header>
+                <div className="flex min-w-0 flex-col">{children}</div>
+                {footer ? (
+                    <div
+                        className={cn(
+                            "border-app-rule text-app-muted text-app-label mt-1 flex flex-wrap items-center gap-2 border-t pt-3",
+                            footerClassName
+                        )}
+                    >
+                        {footer}
+                    </div>
+                ) : null}
+            </section>
+        );
+    }
     return (
         <Frame className="app-row-in min-w-0">
             <Frame.Header>
@@ -90,21 +119,38 @@ export function Row({
     leading?: ReactNode;
     labelFor?: string;
 }) {
+    const settings = useContext(InSettings);
+    const hintClass = settings ? "text-app-caption" : "text-app-body";
     return (
-        <div className="border-app-rule min-h-app-row flex items-center gap-3 border-t px-4 py-2 first:border-t-0 max-sm:flex-wrap max-sm:gap-y-2">
+        <div
+            className={cn(
+                "border-app-rule min-h-app-row flex items-center gap-3 border-t first:border-t-0 max-sm:gap-y-2",
+                settings ? "min-w-0 flex-wrap py-3.5 wrap-anywhere" : "px-4 py-2 max-sm:flex-wrap"
+            )}
+        >
             {leading}
             {labelFor ? (
-                <Label className="-my-2 block min-w-0 flex-1 cursor-pointer self-stretch py-2" htmlFor={labelFor}>
+                <Label
+                    className={cn(
+                        "block min-w-0 flex-1 cursor-pointer self-stretch",
+                        settings ? "-my-3.5 basis-28 py-3.5" : "-my-2 py-2"
+                    )}
+                    htmlFor={labelFor}
+                >
                     <span className="block">{label}</span>
-                    {hint ? <span className="text-app-body text-app-muted block font-normal">{hint}</span> : null}
+                    {hint ? <span className={cn("text-app-muted block font-normal", hintClass)}>{hint}</span> : null}
                 </Label>
             ) : (
-                <div className="min-w-0 flex-1">
+                <div className={cn("min-w-0 flex-1", settings && "basis-28")}>
                     <Label className="block">{label}</Label>
-                    {hint ? <p className="text-app-body text-app-muted">{hint}</p> : null}
+                    {hint ? <p className={cn("text-app-muted", hintClass)}>{hint}</p> : null}
                 </div>
             )}
-            {children}
+            {settings && children ? (
+                <div className="flex max-w-full flex-wrap items-center justify-end gap-2">{children}</div>
+            ) : (
+                children
+            )}
         </div>
     );
 }

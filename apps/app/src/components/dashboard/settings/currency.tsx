@@ -67,27 +67,34 @@ export function Currency() {
                 title={text.byCurrency}
             >
                 {accounts.length === 0 ? (
-                    <p className="text-app-muted text-app-body px-4 py-4">{text.noAccounts}</p>
+                    <p className="text-app-muted text-app-body py-3">{text.noAccounts}</p>
                 ) : (
-                    <Table framed aria-label={text.byCurrency.value} maxHeight="none">
+                    <Table aria-label={text.byCurrency.value} maxHeight="none">
                         <Table.Header className="in-data-[sticky]:bg-card">
                             <Table.Row>
                                 <Table.Head>{text.account}</Table.Head>
-                                <Table.Head>{text.currencyColumn}</Table.Head>
+                                <Table.Head className="max-sm:hidden">{text.currencyColumn}</Table.Head>
                                 <Table.Head align="end">{text.balance}</Table.Head>
                             </Table.Row>
                         </Table.Header>
                         <Table.Body>
                             {accounts.map((account, index) => (
                                 <Table.Row key={`${account.name}-${index}`}>
-                                    <Table.Cell className="max-w-50">
+                                    <Table.Cell className="max-w-50 min-w-32 py-2">
                                         <span className="flex min-w-0 items-center gap-2.5 font-medium">
                                             <AccountTile account={account.look} />
-                                            <span className="truncate">{account.name}</span>
+                                            <span className="min-w-0 wrap-anywhere">
+                                                {account.name}
+                                                <span className="dash-figure text-app-muted text-app-caption block sm:hidden">
+                                                    {account.currency}
+                                                </span>
+                                            </span>
                                         </span>
                                     </Table.Cell>
-                                    <Table.Cell className="dash-figure text-app-muted">{account.currency}</Table.Cell>
-                                    <Table.Cell align="end" className="dash-figure">
+                                    <Table.Cell className="dash-figure text-app-muted max-sm:hidden">
+                                        {account.currency}
+                                    </Table.Cell>
+                                    <Table.Cell align="end" className="dash-figure whitespace-nowrap">
                                         {money(account.balance, account.currency)}
                                     </Table.Cell>
                                 </Table.Row>
@@ -148,7 +155,7 @@ function Favourites({ books, currency }: { books: Parameters<typeof usdRates>[0]
                 }
                 title={text.favourites}
             >
-                <Table framed aria-label={text.favourites.value} maxHeight="none">
+                <Table aria-label={text.favourites.value} maxHeight="none">
                     <Table.Header className="in-data-[sticky]:bg-card">
                         <Table.Row>
                             <Table.Head>{text.code}</Table.Head>

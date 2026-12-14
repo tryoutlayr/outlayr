@@ -31,9 +31,7 @@ import { categoryFigures } from "./model";
 const ENTRIES_SHOWN = 10;
 const PERCENT = 100;
 const CELL = "whitespace-nowrap";
-const FIGURE_NOTE = "text-muted-foreground text-app-label min-w-0 truncate";
-const TWO_BY_TWO =
-    "max-lg:grid max-lg:grid-cols-2 max-lg:gap-y-5 max-lg:divide-x-0 max-lg:*:odd:border-e max-lg:*:odd:ps-0 max-lg:*:odd:pe-3 max-lg:*:even:ps-3 max-lg:*:even:pe-0";
+const FIGURE_NOTE = "text-app-muted text-app-label min-w-0 wrap-anywhere";
 
 function Figure({
     children,
@@ -47,12 +45,12 @@ function Figure({
     value: ReactNode;
 }) {
     return (
-        <Kpi>
+        <Kpi className="bg-app-group min-w-0 p-4 sm:p-5">
             <Kpi.Header>
-                <Kpi.Title>{label}</Kpi.Title>
+                <Kpi.Title className="wrap-anywhere whitespace-normal">{label}</Kpi.Title>
             </Kpi.Header>
             <Kpi.Value
-                className={`dash-figure text-app-figure font-semibold wrap-anywhere ${quiet ? "text-muted-foreground" : ""}`}
+                className={`dash-figure text-app-compact @4xl:text-app-figure font-semibold wrap-anywhere ${quiet ? "text-muted-foreground" : ""}`}
             >
                 {value}
             </Kpi.Value>
@@ -84,13 +82,13 @@ export function CategoryDetail({ categoryId }: { categoryId: string }) {
     const back = (
         <Button
             aria-label={parent?.name ?? copy.title.value}
-            className="text-muted-foreground -ml-2"
+            className="text-app-muted -ml-2 h-auto min-h-8 max-w-full whitespace-normal"
             render={<Link to="/settings/categories" viewTransition={viewTransition("push-left", { back: true })} />}
             size="sm"
             variant="ghost"
         >
             <HugeiconsIcon icon={ArrowLeft01Icon} size={18} />
-            <span className="max-sm:sr-only">{parent?.name ?? copy.title}</span>
+            <span className="min-w-0 text-left wrap-anywhere max-sm:sr-only">{parent?.name ?? copy.title}</span>
         </Button>
     );
     if (!category || !figures) {
@@ -130,10 +128,12 @@ export function CategoryDetail({ categoryId }: { categoryId: string }) {
     return (
         <>
             <div>
-                <div className="flex min-h-16 flex-wrap items-center gap-2 py-2">
+                <div className="flex min-h-10 flex-wrap items-center gap-x-2 gap-y-2 py-1 max-lg:min-h-12">
                     {back}
                     <LookTile look={category} size="lg" />
-                    <h1 className="text-app-heading mr-auto min-w-0 truncate font-semibold">{category.name}</h1>
+                    <h1 className="text-app-heading max-sm:text-app-compact min-w-0 flex-1 basis-36 font-semibold wrap-anywhere">
+                        {category.name}
+                    </h1>
                     <div className="flex items-center gap-1">
                         <Button
                             aria-label={copy.previousMonth.value}
@@ -163,8 +163,8 @@ export function CategoryDetail({ categoryId }: { categoryId: string }) {
                 </div>
                 <StatusBars />
             </div>
-            <div className="flex flex-col gap-4">
-                <Kpi.Group className={`rounded-app-2xl ${TWO_BY_TWO}`} surface>
+            <div className="mt-4 flex flex-col gap-4.5">
+                <div className="rounded-app-xl border-app-rule bg-app-rule grid grid-cols-1 gap-px overflow-hidden border @md:grid-cols-2 @4xl:grid-cols-4">
                     <Figure
                         label={category.income ? copy.earned : copy.spent}
                         value={money(figures.spent, ledger.currency)}
@@ -191,14 +191,14 @@ export function CategoryDetail({ categoryId }: { categoryId: string }) {
                     <Figure label={copy.entries} value={String(figures.count)}>
                         {copy.allTime({ count: figures.allTime })}
                     </Figure>
-                </Kpi.Group>
+                </div>
                 <div
                     className={
-                        category.parentId === null ? "grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]" : "grid gap-4"
+                        category.parentId === null ? "grid gap-4.5 lg:grid-cols-[minmax(0,1fr)_300px]" : "grid gap-4.5"
                     }
                 >
                     <SettingsCard title={copy.last5}>
-                        <div className="px-4 py-3" style={barColors}>
+                        <div className="py-1" style={barColors}>
                             <BarChart aspectRatio={2.4} data={months} label={copy.last5.value} stacked xDataKey="key">
                                 <BarChart.Bar color="chart-2" dataKey="past" />
                                 <BarChart.Bar color="chart-1" dataKey="now" />
@@ -217,27 +217,29 @@ export function CategoryDetail({ categoryId }: { categoryId: string }) {
                         <SettingsCard title={copy.subcategories}>
                             {children.map((child) => (
                                 <Link
-                                    className="border-border text-app-label flex h-11 items-center gap-2.5 border-b px-4"
+                                    className="border-app-rule text-app-body flex min-h-11 items-center gap-2.5 border-t py-3 first:border-t-0"
                                     key={child.localId}
                                     params={{ categoryId: child.localId }}
                                     to="/settings/categories/$categoryId"
                                     viewTransition={viewTransition("push-left")}
                                 >
                                     <LookTile look={child} />
-                                    <span className="min-w-0 flex-1 truncate font-medium">{child.name}</span>
-                                    <span className="dash-figure">
+                                    <span className="min-w-0 flex-1 font-medium wrap-anywhere">{child.name}</span>
+                                    <span className="dash-figure shrink-0 whitespace-nowrap">
                                         {money(childTotal(child.localId), ledger.currency)}
                                     </span>
                                 </Link>
                             ))}
                             {children.length > 0 ? (
-                                <div className="border-border text-muted-foreground text-app-label flex h-11 items-center justify-between border-b px-4">
-                                    <span>{copy.notInSub}</span>
-                                    <span className="dash-figure">{money(unfiled, ledger.currency)}</span>
+                                <div className="border-app-rule text-app-muted text-app-label flex min-h-11 items-center justify-between gap-3 border-t py-3">
+                                    <span className="min-w-0">{copy.notInSub}</span>
+                                    <span className="dash-figure shrink-0 whitespace-nowrap">
+                                        {money(unfiled, ledger.currency)}
+                                    </span>
                                 </div>
                             ) : null}
                             <Button
-                                className="text-muted-foreground h-11 w-full justify-start rounded-none px-4"
+                                className="text-app-muted h-auto min-h-11 w-full justify-start rounded-none px-0 text-left whitespace-normal"
                                 onClick={() => edit({ income: category.income, parentId: category.localId })}
                                 size="sm"
                                 variant="ghost"
@@ -281,34 +283,40 @@ export function CategoryDetail({ categoryId }: { categoryId: string }) {
                             title={copy.noEntries}
                         />
                     ) : (
-                        <Table framed aria-label={copy.entries.value} maxHeight="none">
+                        <Table aria-label={copy.entries.value} maxHeight="none">
                             <Table.Header className="in-data-[sticky]:bg-card">
                                 <Table.Row>
                                     <Table.Head>{copy.merchant}</Table.Head>
-                                    <Table.Head>{copy.account}</Table.Head>
-                                    <Table.Head>{copy.date}</Table.Head>
+                                    <Table.Head className="max-sm:hidden">{copy.account}</Table.Head>
+                                    <Table.Head className="max-sm:hidden">{copy.date}</Table.Head>
                                     <Table.Head align="end">{copy.amount}</Table.Head>
                                 </Table.Row>
                             </Table.Header>
                             <Table.Body>
                                 {shown.map((row) => (
                                     <Table.Row key={row.id}>
-                                        <Table.Cell className={`${CELL} max-w-64`}>
-                                            <span className="flex min-w-0 items-center gap-2">
-                                                <span className="truncate font-medium">
+                                        <Table.Cell className="max-w-64 py-2">
+                                            <span className="flex min-w-0 flex-col items-start gap-0.5">
+                                                <span className="min-w-0 font-medium wrap-anywhere">
                                                     {row.note.trim() || category.name}
                                                 </span>
                                                 {row.categoryId && row.categoryId !== category.localId ? (
-                                                    <span className="text-muted-foreground text-app-caption truncate">
+                                                    <span className="text-muted-foreground text-app-caption min-w-0 wrap-anywhere">
                                                         {names.get(row.categoryId)?.name}
                                                     </span>
                                                 ) : null}
+                                                <span className="text-app-caption text-app-muted wrap-anywhere sm:hidden">
+                                                    {row.accountId ? ledger.accounts.get(row.accountId)?.name : null}
+                                                    <span className="dash-figure block">{date.day(row.day)}</span>
+                                                </span>
                                             </span>
                                         </Table.Cell>
-                                        <Table.Cell className={`${CELL} text-muted-foreground`}>
+                                        <Table.Cell className="text-app-muted wrap-anywhere max-sm:hidden">
                                             {row.accountId ? ledger.accounts.get(row.accountId)?.name : null}
                                         </Table.Cell>
-                                        <Table.Cell className={`${CELL} dash-figure text-muted-foreground`}>
+                                        <Table.Cell
+                                            className={`${CELL} dash-figure text-muted-foreground max-sm:hidden`}
+                                        >
                                             {date.day(row.day)}
                                         </Table.Cell>
                                         <Table.Cell align="end" className={`${CELL} dash-figure font-medium`}>

@@ -10,7 +10,6 @@ import { suggestionsNotAdded } from "@outlayr/money/category-rules";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Button } from "panelui-web/button";
 import { Chip } from "panelui-web/chip";
-import { Frame } from "panelui-web/frame";
 import { Menu } from "panelui-web/menu";
 import { Table } from "panelui-web/table";
 import { Tabs } from "panelui-web/tabs";
@@ -30,6 +29,7 @@ import { viewTransition } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 import { SectionHead, SettingsCard, Tray, useSaveSettings } from "../parts";
+import { DeleteCategoryDialog } from "./delete-dialog";
 import { CategoryEditor } from "./editor";
 import type { EditorTarget } from "./editor";
 import { categoryLines, categoryShare, categoryTree, INCOME_COLOR, MAX_EXPENSE_CATEGORIES } from "./model";
@@ -47,61 +47,55 @@ const PHONE_COLUMNS =
 function RowActions({ onEdit, onSubcategory, row }: { onEdit: () => void; onSubcategory?: () => void; row: Category }) {
     const copy = useIntlayer("dashboard-categories");
     const navigate = useNavigate();
-    const writes = useCategoryWrites();
+    const [deleting, setDeleting] = useState(false);
     return (
-        <Menu>
-            <Menu.Trigger
-                aria-label={copy.more({ name: row.name ?? "" }).value}
-                render={
-                    <Button
-                        className="text-app-muted -mr-1 opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 data-popup-open:opacity-100 pointer-coarse:opacity-100"
-                        size="icon-sm"
-                        variant="ghost"
-                    />
-                }
-            >
-                <HugeiconsIcon icon={MoreVerticalIcon} size={17} />
-            </Menu.Trigger>
-            <MenuContent align="end" className="w-60" sideOffset={4}>
-                <Menu.Item
-                    onClick={() =>
-                        navigate({
-                            params: { categoryId: row.localId },
-                            to: "/settings/categories/$categoryId",
-                            viewTransition: PUSH,
-                        })
+        <>
+            <Menu>
+                <Menu.Trigger
+                    aria-label={copy.more({ name: row.name ?? "" }).value}
+                    render={
+                        <Button
+                            className="text-app-muted opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 data-popup-open:opacity-100 pointer-coarse:opacity-100"
+                            size="icon-sm"
+                            variant="ghost"
+                        />
                     }
                 >
-                    <HugeiconsIcon icon={ArrowUpRight01Icon} size={16} />
-                    {copy.open}
-                    <Menu.Shortcut>Enter</Menu.Shortcut>
-                </Menu.Item>
-                <Menu.Item onClick={onEdit}>
-                    <HugeiconsIcon icon={PencilEdit02Icon} size={16} />
-                    {copy.edit}
-                </Menu.Item>
-                {onSubcategory ? (
-                    <Menu.Item onClick={onSubcategory}>
-                        <HugeiconsIcon icon={PlusSignIcon} size={16} />
-                        {copy.addSubcategory}
+                    <HugeiconsIcon icon={MoreVerticalIcon} size={17} />
+                </Menu.Trigger>
+                <MenuContent align="end" className="w-60" sideOffset={4}>
+                    <Menu.Item
+                        onClick={() =>
+                            navigate({
+                                params: { categoryId: row.localId },
+                                to: "/settings/categories/$categoryId",
+                                viewTransition: PUSH,
+                            })
+                        }
+                    >
+                        <HugeiconsIcon icon={ArrowUpRight01Icon} size={16} />
+                        {copy.open}
+                        <Menu.Shortcut>Enter</Menu.Shortcut>
                     </Menu.Item>
-                ) : null}
-                <Menu.Separator />
-                <Menu.Item onClick={() => writes.remove(row.localId)} variant="destructive">
-                    <HugeiconsIcon icon={Delete02Icon} size={16} />
-                    {copy.delete}
-                </Menu.Item>
-            </MenuContent>
-        </Menu>
-    );
-}
-
-function TabbedCard({ children, header }: { children: ReactNode; header?: ReactNode }) {
-    return (
-        <Frame className="app-row-in min-w-0">
-            {header ? <Frame.Header>{header}</Frame.Header> : null}
-            <Frame.Panel>{children}</Frame.Panel>
-        </Frame>
+                    <Menu.Item onClick={onEdit}>
+                        <HugeiconsIcon icon={PencilEdit02Icon} size={16} />
+                        {copy.edit}
+                    </Menu.Item>
+                    {onSubcategory ? (
+                        <Menu.Item onClick={onSubcategory}>
+                            <HugeiconsIcon icon={PlusSignIcon} size={16} />
+                            {copy.addSubcategory}
+                        </Menu.Item>
+                    ) : null}
+                    <Menu.Separator />
+                    <Menu.Item onClick={() => setDeleting(true)} variant="destructive">
+                        <HugeiconsIcon icon={Delete02Icon} size={16} />
+                        {copy.delete}
+                    </Menu.Item>
+                </MenuContent>
+            </Menu>
+            <DeleteCategoryDialog id={deleting ? row.localId : null} onClose={() => setDeleting(false)} />
+        </>
     );
 }
 
@@ -130,7 +124,7 @@ function Left({
             <span className={cn("dash-figure text-app-label whitespace-nowrap", over && "text-app-spend")}>
                 {money(remaining, currency)}
             </span>
-            <span className="bg-app-fill h-1 w-12 overflow-hidden rounded-full">
+            <span className="bg-app-fill h-1 w-12 overflow-hidden rounded-full @max-4xl:hidden">
                 <span
                     className={cn("app-segment-in block h-full rounded-full", over ? "bg-app-spend" : "bg-app-tint")}
                     style={{ "--i": index, width: `${filled}%` }}
@@ -199,7 +193,7 @@ export function Categories() {
 
     if (reordering) {
         return (
-            <Tray wide>
+            <Tray>
                 <SectionHead
                     action={
                         <Button onClick={() => setReordering(false)} size="sm">
@@ -214,9 +208,9 @@ export function Categories() {
                         {copy.census({ categories: tree.length, subcategories: children })}
                     </span>
                 </div>
-                <TabbedCard>
+                <section className="app-panel app-row-in min-w-0 p-4 sm:p-5">
                     <ReorderList tree={tree} />
-                </TabbedCard>
+                </section>
             </Tray>
         );
     }
@@ -257,53 +251,47 @@ export function Categories() {
     };
 
     return (
-        <Tray wide>
+        <Tray>
             <SectionHead
                 action={
-                    <div className="flex items-center gap-2">
-                        <Button
-                            aria-pressed={showSuggestions}
-                            className="max-sm:hidden"
-                            onClick={() => save({ categorySuggestions: String(!showSuggestions) })}
-                            size="sm"
-                            variant="ghost"
-                        >
-                            <HugeiconsIcon icon={Idea01Icon} size={16} />
-                            {copy.suggestions}
+                    tree.length === 0 ? null : (
+                        <Button onClick={() => edit({ income, parentId: null })}>
+                            <HugeiconsIcon icon={PlusSignIcon} size={16} />
+                            {copy.newCategory}
                         </Button>
-                        <Button onClick={() => setReordering(true)} size="sm" variant="outline">
-                            <HugeiconsIcon icon={DragDropVerticalIcon} size={16} />
-                            <span className="max-sm:sr-only">{copy.reorder}</span>
-                        </Button>
-                        {tree.length === 0 ? null : (
-                            <Button onClick={() => edit({ income, parentId: null })} size="sm">
-                                <HugeiconsIcon icon={PlusSignIcon} size={16} />
-                                <span className="max-sm:sr-only">{copy.newCategory}</span>
-                            </Button>
-                        )}
-                    </div>
+                    )
                 }
                 title={copy.title}
             />
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                 {tabs}
                 <span className="text-app-caption text-app-muted font-app-mono tabular-nums">
                     {copy.census({ categories: tree.length, subcategories: children })}
                 </span>
+                <span className="flex-1" />
+                <Button
+                    aria-pressed={showSuggestions}
+                    onClick={() => save({ categorySuggestions: String(!showSuggestions) })}
+                    size="sm"
+                    variant="ghost"
+                >
+                    <HugeiconsIcon icon={Idea01Icon} size={16} />
+                    {copy.suggestions}
+                </Button>
+                <Button onClick={() => setReordering(true)} size="sm" variant="outline">
+                    <HugeiconsIcon icon={DragDropVerticalIcon} size={16} />
+                    {copy.reorder}
+                </Button>
             </div>
-            <TabbedCard
-                header={
-                    <>
-                        <Frame.Title as="h2">{date.month(period.key)}</Frame.Title>
-                        <Frame.Action>
-                            <span className="dash-figure text-app-muted text-app-label">
-                                {income
-                                    ? copy.receivedOnCard({ amount: money(spent, ledger.currency) })
-                                    : copy.spentOnCard({ amount: money(spent, ledger.currency) })}
-                            </span>
-                        </Frame.Action>
-                    </>
+            <SettingsCard
+                action={
+                    <span className="dash-figure text-app-muted text-app-label">
+                        {income
+                            ? copy.receivedOnCard({ amount: money(spent, ledger.currency) })
+                            : copy.spentOnCard({ amount: money(spent, ledger.currency) })}
+                    </span>
                 }
+                title={date.month(period.key)}
             >
                 <div data-motion="dissolve" key={income ? "income" : "expense"}>
                     {tree.length === 0 ? (
@@ -329,7 +317,6 @@ export function Categories() {
                         />
                     ) : (
                         <Table
-                            framed
                             aria-label={copy.title.value}
                             className="max-sm:table-fixed"
                             containerClassName={PHONE_COLUMNS}
@@ -345,7 +332,7 @@ export function Categories() {
                                     </Table.Head>
                                     <Table.Head align="end">{copy.budget}</Table.Head>
                                     <Table.Head align="end">{copy.left}</Table.Head>
-                                    <Table.Head className="w-10" />
+                                    <Table.Head className="w-12" />
                                 </Table.Row>
                             </Table.Header>
                             <Table.Body>
@@ -359,21 +346,23 @@ export function Categories() {
                                         : copy.ofSpending({ percent: share });
                                     return [
                                         <Table.Row className="group/row h-11 max-sm:h-auto" key={node.localId}>
-                                            <Table.Cell className={CELL}>
+                                            <Table.Cell className="align-top sm:min-w-56">
                                                 <Link
-                                                    className="flex min-w-0 items-center gap-2.5 font-medium"
+                                                    className="flex min-w-0 items-start gap-2.5 py-1 font-medium"
                                                     params={{ categoryId: node.localId }}
                                                     to="/settings/categories/$categoryId"
                                                     viewTransition={PUSH}
                                                 >
                                                     <LookTile look={node} />
-                                                    <span className="truncate">{node.name}</span>
-                                                    <span className="text-app-caption text-app-muted font-app-mono shrink-0 tabular-nums max-sm:hidden">
-                                                        {shareLabel}
+                                                    <span className="min-w-0 wrap-anywhere">
+                                                        {node.name}
+                                                        <span className="text-app-caption text-app-muted font-app-mono block font-normal tabular-nums max-sm:hidden">
+                                                            {shareLabel}
+                                                        </span>
                                                     </span>
                                                 </Link>
                                                 <span className="text-app-caption text-app-muted font-app-mono mt-1 flex flex-wrap items-center gap-x-2 tabular-nums sm:hidden">
-                                                    <span className="text-app-body font-medium">
+                                                    <span className="text-app-body font-medium whitespace-nowrap">
                                                         {money(line?.spent ?? 0, ledger.currency)}
                                                     </span>
                                                     <span>{shareLabel}</span>
@@ -394,17 +383,17 @@ export function Categories() {
                                             const childLine = lines.get(child.localId);
                                             return (
                                                 <Table.Row className="group/row h-11 max-sm:h-auto" key={child.localId}>
-                                                    <Table.Cell className={CELL}>
+                                                    <Table.Cell className="align-top sm:min-w-56">
                                                         <Link
-                                                            className="before:border-border text-app-caption relative flex min-w-0 items-center gap-2.5 pl-8 before:absolute before:top-[-9px] before:left-3.5 before:h-[22px] before:w-3.5 before:rounded-bl-md before:border-b before:border-l"
+                                                            className="before:border-border text-app-caption relative flex min-w-0 items-start gap-2.5 py-1 pl-8 before:absolute before:top-[-9px] before:left-3.5 before:h-[22px] before:w-3.5 before:rounded-bl-md before:border-b before:border-l"
                                                             params={{ categoryId: child.localId }}
                                                             to="/settings/categories/$categoryId"
                                                             viewTransition={PUSH}
                                                         >
                                                             <LookTile look={child} />
-                                                            <span className="truncate">{child.name}</span>
+                                                            <span className="min-w-0 wrap-anywhere">{child.name}</span>
                                                         </Link>
-                                                        <span className="text-app-caption text-app-muted font-app-mono mt-1 block pl-8 tabular-nums sm:hidden">
+                                                        <span className="text-app-caption text-app-muted font-app-mono mt-1 block pl-8 whitespace-nowrap tabular-nums sm:hidden">
                                                             {money(childLine?.spent ?? 0, ledger.currency)}
                                                         </span>
                                                     </Table.Cell>
@@ -421,13 +410,13 @@ export function Categories() {
                         </Table>
                     )}
                 </div>
-            </TabbedCard>
+            </SettingsCard>
             {showSuggestions && suggestions.length > 0 && !atExpenseCap ? (
                 <SettingsCard
                     action={<span className="dash-figure text-app-muted text-app-label">{suggestions.length}</span>}
                     title={copy.suggested}
                 >
-                    <div className="flex flex-wrap gap-2 p-4">
+                    <div className="flex flex-wrap gap-2 pt-1">
                         {suggestions.map((preset) => (
                             <Chip
                                 key={preset.name}

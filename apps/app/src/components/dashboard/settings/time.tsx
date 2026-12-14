@@ -156,7 +156,7 @@ function Calendar({ firstWeekday, today }: { firstWeekday: number; today: string
             }
             title={<span className="capitalize">{title}</span>}
         >
-            <div className="text-app-label grid grid-cols-7 gap-1 p-3 text-center font-mono">
+            <div className="text-app-label grid grid-cols-7 gap-1 pt-1 text-center font-mono">
                 {weekdayOrder(firstWeekday).map((day) => (
                     <span
                         className="text-app-muted text-app-caption flex h-8 items-center justify-center font-sans"

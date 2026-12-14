@@ -56,7 +56,7 @@ function ServerLine() {
     return (
         <span className="flex min-w-0 items-center gap-2">
             <span className="text-muted-foreground">{copy.server}</span>
-            <span className="text-app-label font-app-mono min-w-0 truncate select-all">{SERVER}</span>
+            <span className="text-app-label font-app-mono min-w-0 break-all select-all">{SERVER}</span>
             <Button aria-label={copy.copyServer.value} onClick={write} size="icon-sm" variant="ghost">
                 <HugeiconsIcon icon={Copy01Icon} size={15} />
             </Button>
@@ -257,11 +257,11 @@ export function Connections() {
                                 {agents.length === 0 ? (
                                     <Empty body={copy.emptyBody} kind="dock" title={copy.emptyTitle} />
                                 ) : (
-                                    <Table aria-label={copy.agents.value} data-rows-enter framed maxHeight="none">
+                                    <Table aria-label={copy.agents.value} data-rows-enter maxHeight="none">
                                         <Table.Header className="in-data-[sticky]:bg-card">
                                             <Table.Row>
                                                 <Table.Head>{copy.agent}</Table.Head>
-                                                <Table.Head>{copy.access}</Table.Head>
+                                                <Table.Head className="max-sm:hidden">{copy.access}</Table.Head>
                                                 <Table.Head className="max-sm:hidden">{copy.connected}</Table.Head>
                                                 <Table.Head className="max-sm:hidden">{copy.lastUsed}</Table.Head>
                                                 <Table.Head />
@@ -272,17 +272,22 @@ export function Connections() {
                                                 const name = agent.name ?? copy.agent.value;
                                                 return (
                                                     <Table.Row key={agent.id}>
-                                                        <Table.Cell>
+                                                        <Table.Cell className="min-w-32 py-2">
                                                             <span className="flex items-center gap-2.5 font-medium">
                                                                 <span className="bg-app-fill text-app-muted rounded-app-sm grid size-8 shrink-0 place-items-center">
                                                                     <HugeiconsIcon icon={BotIcon} size={16} />
                                                                 </span>
-                                                                <span className="ph-no-capture max-w-56 truncate">
+                                                                <span className="ph-no-capture min-w-0 wrap-anywhere">
                                                                     {name}
+                                                                    <span className="text-app-caption text-app-muted block font-normal sm:hidden">
+                                                                        {access(agent.scopes)}
+                                                                    </span>
                                                                 </span>
                                                             </span>
                                                         </Table.Cell>
-                                                        <Table.Cell>{access(agent.scopes)}</Table.Cell>
+                                                        <Table.Cell className="max-sm:hidden">
+                                                            {access(agent.scopes)}
+                                                        </Table.Cell>
                                                         <Table.Cell className="font-app-mono max-sm:hidden">
                                                             {day(agent.createdAt)}
                                                         </Table.Cell>
@@ -316,7 +321,7 @@ export function Connections() {
                 {webhooksOn ? (
                     <SettingsCard title={webhooks.webhooks}>
                         <Link
-                            className="hover:bg-app-hover min-h-app-row flex w-full items-center gap-3 px-4 py-3 text-left"
+                            className="hover:bg-app-hover flex min-h-11 w-full items-center gap-3 py-3.5 text-left"
                             to="/settings/connections/webhooks"
                         >
                             <span className="bg-app-fill text-app-muted rounded-app-sm grid size-7 shrink-0 place-items-center">

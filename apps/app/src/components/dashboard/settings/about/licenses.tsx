@@ -1,6 +1,5 @@
 import { Button } from "panelui-web/button";
 import { Chip } from "panelui-web/chip";
-import { Frame } from "panelui-web/frame";
 import { Sheet } from "panelui-web/sheet";
 import { Table } from "panelui-web/table";
 import { useState } from "react";
@@ -11,6 +10,7 @@ import { useWide } from "@/components/dashboard/insights/use-wide";
 import { SheetContent } from "@/components/ui/sheet-content";
 
 import licenses from "../../../../../../native/src/screens/settings/licenses.json";
+import { SettingsCard } from "../parts";
 
 const NAMED = ["MIT", "Apache-2.0", "ISC"] as const;
 const COLLAPSED = 11;
@@ -38,6 +38,7 @@ export function LicensesTab() {
         <div className="flex flex-col gap-4">
             <Chip.Group
                 aria-label={copy.license.value}
+                className="flex-wrap"
                 multiple={false}
                 onValueChange={(next) => {
                     const [picked] = next;
@@ -53,38 +54,8 @@ export function LicensesTab() {
                     </Chip>
                 ))}
             </Chip.Group>
-            <Frame className="min-w-0">
-                <Frame.Panel>
-                    <Table framed aria-label={copy.tabLicenses.value} maxHeight="none">
-                        <Table.Header className="in-data-[sticky]:bg-card">
-                            <Table.Row>
-                                <Table.Head>{copy.package}</Table.Head>
-                                <Table.Head>{copy.versionColumn}</Table.Head>
-                                <Table.Head align="end">{copy.license}</Table.Head>
-                            </Table.Row>
-                        </Table.Header>
-                        <Table.Body>
-                            {rows.map((row) => (
-                                <Table.Row key={row.name}>
-                                    <Table.Cell className="max-w-65 truncate font-medium">
-                                        <button
-                                            className="truncate text-left hover:underline"
-                                            onClick={() => setOpen(row)}
-                                            type="button"
-                                        >
-                                            {row.name}
-                                        </button>
-                                    </Table.Cell>
-                                    <Table.Cell className="dash-figure text-app-muted">{row.version}</Table.Cell>
-                                    <Table.Cell align="end" className="text-app-muted">
-                                        {row.license}
-                                    </Table.Cell>
-                                </Table.Row>
-                            ))}
-                        </Table.Body>
-                    </Table>
-                </Frame.Panel>
-                <Frame.Footer className="text-sm">
+            <SettingsCard
+                footer={
                     <div className="flex w-full items-center justify-between">
                         <span className="dash-figure text-app-muted">
                             {copy.ofTotal({ shown: rows.length, total: shown.length })}
@@ -95,12 +66,42 @@ export function LicensesTab() {
                             </Button>
                         ) : null}
                     </div>
-                </Frame.Footer>
-            </Frame>
+                }
+                title={copy.tabLicenses}
+            >
+                <Table aria-label={copy.tabLicenses.value} maxHeight="none">
+                    <Table.Header className="in-data-[sticky]:bg-card">
+                        <Table.Row>
+                            <Table.Head>{copy.package}</Table.Head>
+                            <Table.Head>{copy.versionColumn}</Table.Head>
+                            <Table.Head align="end">{copy.license}</Table.Head>
+                        </Table.Row>
+                    </Table.Header>
+                    <Table.Body>
+                        {rows.map((row) => (
+                            <Table.Row key={row.name}>
+                                <Table.Cell className="max-w-65 min-w-32 py-2 font-medium wrap-anywhere">
+                                    <button
+                                        className="text-left wrap-anywhere hover:underline"
+                                        onClick={() => setOpen(row)}
+                                        type="button"
+                                    >
+                                        {row.name}
+                                    </button>
+                                </Table.Cell>
+                                <Table.Cell className="dash-figure text-app-muted">{row.version}</Table.Cell>
+                                <Table.Cell align="end" className="text-app-muted">
+                                    {row.license}
+                                </Table.Cell>
+                            </Table.Row>
+                        ))}
+                    </Table.Body>
+                </Table>
+            </SettingsCard>
             <Sheet onOpenChange={(next) => next || setOpen(null)} open={open !== null} side={wide ? "right" : "bottom"}>
                 <SheetContent>
                     <Sheet.Header>
-                        <Sheet.Title>{open?.name}</Sheet.Title>
+                        <Sheet.Title className="wrap-anywhere">{open?.name}</Sheet.Title>
                     </Sheet.Header>
                     <Sheet.Body>
                         <dl className="border-app-rule text-app-label mb-3 border-b">

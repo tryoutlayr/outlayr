@@ -33,7 +33,7 @@ function SettingsIndex() {
         return <Navigate replace to="/settings/account" />;
     }
     return (
-        <div className="pt-2 lg:hidden">
+        <div className="pb-6 lg:hidden">
             <SettingsNav list />
         </div>
     );

@@ -35,20 +35,22 @@ const SAMPLE_LIMITS = {
 export function Stat({
     label,
     note,
+    status = false,
     unit,
     value,
 }: {
     label: ReactNode;
     note: ReactNode;
+    status?: boolean;
     unit?: ReactNode;
     value: ReactNode;
 }) {
     return (
-        <Kpi>
+        <Kpi className="min-w-0 wrap-anywhere">
             <Kpi.Header>
-                <Kpi.Title className="text-app-caption @max-3xl:whitespace-normal">{label}</Kpi.Title>
+                <Kpi.Title className="text-app-label text-app-muted whitespace-normal">{label}</Kpi.Title>
             </Kpi.Header>
-            <Kpi.Value className="dash-figure font-semibold">
+            <Kpi.Value className={cn("font-semibold", status ? "text-app-compact" : "dash-figure text-app-figure")}>
                 {value}
                 {unit ? <span className="text-app-muted text-app-body ml-1.5 font-medium">{unit}</span> : null}
             </Kpi.Value>
@@ -119,10 +121,11 @@ export function Usage() {
             <SectionHead title={copy.sections.usage} />
             <Skeleton loading={!data || countingFriends}>
                 <div className="flex flex-col gap-4">
-                    <div className="rounded-app-2xl border-app-rule bg-app-rule [&>*]:bg-app-group grid grid-cols-2 gap-px overflow-hidden border lg:grid-cols-4 [&>*]:p-5">
+                    <div className="rounded-app-xl border-app-rule bg-app-rule [&>*]:bg-app-group grid grid-cols-1 gap-px overflow-hidden border @sm:grid-cols-2 @4xl:grid-cols-4 [&>*]:p-4 sm:[&>*]:p-5">
                         <Stat
                             label={text.capturesLeft}
                             note={text.capturesKinds}
+                            status={captures === null}
                             unit={captures === null ? undefined : text.ofCapacity({ count: captures.capacity })}
                             value={captures === null ? text.unlimited : captures.left}
                         />
@@ -133,12 +136,14 @@ export function Usage() {
                                     ? null
                                     : resetDay.format(wall(captures.fullAt, ledger.offsetAt(captures.fullAt)))
                             }
+                            status={captures === null || captures.fullAt === null}
                             unit={captures === null || captures.fullAt === null ? undefined : text.days}
                             value={refillValue}
                         />
                         <Stat
                             label={text.autoLog}
                             note={text.autoLogKinds}
+                            status={limits.pro}
                             value={limits.pro ? text.unlimited : FREE_AUTO_LOG}
                         />
                         <Stat
@@ -158,7 +163,7 @@ export function Usage() {
                         }
                         title={text.thisHour}
                     >
-                        <Table framed aria-label={text.thisHour.value} data-rows-enter maxHeight="none">
+                        <Table aria-label={text.thisHour.value} data-rows-enter maxHeight="none">
                             <Table.Header className="in-data-[sticky]:bg-card">
                                 <Table.Row>
                                     <Table.Head>{text.feature}</Table.Head>
@@ -220,7 +225,12 @@ export function Usage() {
                         }
                         title={text.yourLimits}
                     >
-                        <Table framed aria-label={text.yourLimits.value} data-rows-enter maxHeight="none">
+                        <Table
+                            aria-label={text.yourLimits.value}
+                            className="max-sm:text-app-label max-sm:[&_td]:px-1 max-sm:[&_th]:px-1"
+                            data-rows-enter
+                            maxHeight="none"
+                        >
                             <Table.Header className="in-data-[sticky]:bg-card">
                                 <Table.Row>
                                     <Table.Head>{text.limit}</Table.Head>
@@ -235,7 +245,7 @@ export function Usage() {
                             <Table.Body>
                                 {rows.map(({ free, label, pro }, index) => (
                                     <Table.Row key={index}>
-                                        <Table.Cell className="font-medium">{label}</Table.Cell>
+                                        <Table.Cell className="font-medium wrap-anywhere">{label}</Table.Cell>
                                         <Table.Cell
                                             align="end"
                                             className={cn(
