@@ -4,6 +4,7 @@ import { Param, searchPatcher } from "@/components/dashboard/search-params";
 
 const Search = Schema.Struct({
     from: Schema.optional(Param),
+    q: Schema.optional(Param),
     rule: Schema.optional(Param),
     tab: Schema.optional(Param),
     view: Schema.optional(Param),

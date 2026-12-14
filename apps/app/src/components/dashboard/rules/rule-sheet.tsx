@@ -118,7 +118,10 @@ function Body({
     const fixes = problems.count === 1 ? sheet.errors.fixOne : sheet.errors.fix({ count: String(problems.count) });
     return (
         <>
-            <Sheet.Header className="border-border border-b pb-5" title={existing ? existing.name : create} />
+            <Sheet.Header
+                className="border-border min-w-0 border-b pb-5 wrap-anywhere"
+                title={existing ? existing.name : create}
+            />
             {tabbed ? (
                 <Tabs
                     onValueChange={(next) => view(next === "test")}
@@ -129,17 +132,17 @@ function Body({
                         <Tabs.Trigger value="rule">{sheet.ruleTab}</Tabs.Trigger>
                         <Tabs.Trigger value="test">
                             {test.tab}
-                            <Tabs.Badge>{count}</Tabs.Badge>
+                            <Tabs.Badge className="dash-figure">{count}</Tabs.Badge>
                         </Tabs.Trigger>
                     </Tabs.List>
                 </Tabs>
             ) : null}
             {testing ? (
-                <div className="flex min-h-0 flex-1 flex-col pt-3" data-motion="dissolve">
+                <Sheet.Body className="pt-3" data-motion="dissolve">
                     <RuleTest data={data} onBack={() => view(false)} rule={rule} run={run} />
-                </div>
+                </Sheet.Body>
             ) : (
-                <Sheet.Body className="pt-1" data-motion="dissolve">
+                <Sheet.Body className="min-w-0 pt-1" data-motion="dissolve">
                     <RuleForm
                         draft={draft}
                         onChange={setDraft}
@@ -179,6 +182,13 @@ function Body({
                                             {sheet.test}
                                         </Button>
                                     </BandRow>
+                                    <BandRow title={sheet.on}>
+                                        <Switch
+                                            aria-label={sheet.on.value}
+                                            checked={draft.on}
+                                            onCheckedChange={(on) => setDraft({ ...draft, on })}
+                                        />
+                                    </BandRow>
                                     <BandRow line={sheet.runTooLine} title={sheet.runToo}>
                                         <Switch
                                             aria-label={sheet.runToo.value}
@@ -193,7 +203,7 @@ function Body({
                     </RuleForm>
                 </Sheet.Body>
             )}
-            <Sheet.Footer className="border-border flex-row items-center justify-end border-t pt-4">
+            <Sheet.Footer className="border-border flex-row flex-wrap items-center justify-end gap-2 border-t pt-4">
                 {existing && !testing ? (
                     <Button
                         className="text-destructive hover:text-destructive mr-auto"

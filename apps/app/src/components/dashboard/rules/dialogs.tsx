@@ -1,6 +1,7 @@
 import { Button } from "panelui-web/button";
 import { Dialog } from "panelui-web/dialog";
-import { useId, useState } from "react";
+import { Input } from "panelui-web/input";
+import { useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
@@ -9,23 +10,34 @@ import { Switch } from "@/components/ui/switch";
 import { categoryOf, runOf } from "@/lib/rules";
 import type { Change, Rule } from "@/lib/rules";
 
-import { Fact, FlowDialog } from "../accounts/fields";
+import { FlowDialog } from "../accounts/fields";
 import type { RulesData } from "./data";
 import { useCategoryLook } from "./parts";
 
-function Shell({ children, onClose, size }: { children: ReactNode; onClose: () => void; size: "md" | "sm" }) {
+function Shell({ children, onClose }: { children: ReactNode; onClose: () => void }) {
     return (
         <Dialog onOpenChange={(open) => (open ? undefined : onClose())} open>
-            <DialogContent size={size}>{children}</DialogContent>
+            <DialogContent className="max-w-[min(28rem,calc(100vw-2rem))] wrap-anywhere" size="md">
+                {children}
+            </DialogContent>
         </Dialog>
     );
 }
 
 export function RunDialog(props: Parameters<typeof RunBody>[0]) {
     return (
-        <Shell onClose={props.onClose} size="md">
+        <Shell onClose={props.onClose}>
             <RunBody {...props} />
         </Shell>
+    );
+}
+
+function Fact({ children, label }: { children: number; label: ReactNode }) {
+    return (
+        <div className="text-app-label flex min-h-9 items-baseline justify-between gap-2 border-b py-2 last:border-0">
+            <span className="text-muted-foreground min-w-0 wrap-anywhere">{label}</span>
+            <span className="dash-figure flex-none">{children}</span>
+        </div>
     );
 }
 
@@ -86,9 +98,100 @@ function RunBody({
     );
 }
 
+export function DuplicateDialog(props: Parameters<typeof DuplicateBody>[0]) {
+    return (
+        <Shell onClose={props.onClose}>
+            <DuplicateBody {...props} />
+        </Shell>
+    );
+}
+
+function DuplicateBody({
+    onClose,
+    onDuplicate,
+    rule,
+}: {
+    onClose: () => void;
+    onDuplicate: (copy: Pick<Rule, "name" | "on">) => void;
+    rule: Rule;
+}) {
+    const { cancel, copyOf, duplicateRule, menu, sheet } = useIntlayer("dashboard-rules");
+    const [name, setName] = useState(() => copyOf({ name: rule.name }).value);
+    const [on, setOn] = useState(rule.on);
+    const [invalid, setInvalid] = useState(false);
+    const sent = useRef(false);
+    const nameRef = useRef<HTMLInputElement>(null);
+    const formId = useId();
+    const nameId = useId();
+    const errorId = useId();
+    const switchId = useId();
+    return (
+        <FlowDialog label={duplicateRule}>
+            <Dialog.Body className="gap-3">
+                <form
+                    className="flex flex-col gap-3"
+                    id={formId}
+                    noValidate
+                    onSubmit={(event) => {
+                        event.preventDefault();
+                        const trimmed = name.trim();
+                        if (trimmed === "") {
+                            setInvalid(true);
+                            nameRef.current?.focus();
+                            return;
+                        }
+                        if (sent.current) {
+                            return;
+                        }
+                        sent.current = true;
+                        onDuplicate({ name: trimmed, on });
+                    }}
+                >
+                    <div className="flex min-w-0 flex-col gap-1.5">
+                        <label className="text-app-label font-medium" htmlFor={nameId}>
+                            {sheet.name}
+                        </label>
+                        <Input
+                            aria-describedby={invalid ? errorId : undefined}
+                            aria-invalid={invalid ? true : undefined}
+                            autoComplete="off"
+                            id={nameId}
+                            onChange={(event) => {
+                                setName(event.target.value);
+                                setInvalid(false);
+                            }}
+                            ref={nameRef}
+                            value={name}
+                        />
+                        {invalid ? (
+                            <p className="text-destructive text-app-caption" id={errorId} role="alert">
+                                {sheet.errors.name}
+                            </p>
+                        ) : null}
+                    </div>
+                    <div className="flex min-h-9 items-center justify-between gap-4">
+                        <label className="text-app-body min-w-0 font-medium" htmlFor={switchId}>
+                            {sheet.on}
+                        </label>
+                        <Switch checked={on} id={switchId} onCheckedChange={setOn} />
+                    </div>
+                </form>
+            </Dialog.Body>
+            <Dialog.Footer>
+                <Button onClick={onClose} variant="secondary">
+                    {cancel}
+                </Button>
+                <Button form={formId} type="submit">
+                    {menu.duplicate}
+                </Button>
+            </Dialog.Footer>
+        </FlowDialog>
+    );
+}
+
 export function DeleteDialog(props: Parameters<typeof DeleteBody>[0]) {
     return (
-        <Shell onClose={props.onClose} size="sm">
+        <Shell onClose={props.onClose}>
             <DeleteBody {...props} />
         </Shell>
     );

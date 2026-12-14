@@ -320,6 +320,17 @@ const dashboardRules = {
                     ko: "{{first}} 또는 {{second}}",
                 })
             ),
+            review: t({
+                en: "Review conflict",
+                de: "Konflikt ansehen",
+                es: "Revisar conflicto",
+                fr: "Voir le conflit",
+                pt: "Ver conflito",
+                it: "Esamina conflitto",
+                nl: "Conflict bekijken",
+                ja: "競合を確認",
+                ko: "충돌 확인",
+            }),
             orderTitle: insert(
                 t({
                     en: "{{name}} first",
@@ -518,7 +529,29 @@ const dashboardRules = {
                 })
             ),
         },
+        duplicateRule: t({
+            en: "Duplicate rule",
+            de: "Regel duplizieren",
+            es: "Duplicar regla",
+            fr: "Dupliquer la règle",
+            pt: "Duplicar regra",
+            it: "Duplica regola",
+            nl: "Regel dupliceren",
+            ja: "ルールを複製",
+            ko: "규칙 복제",
+        }),
         empty: {
+            clear: t({
+                en: "Clear search",
+                de: "Suche zurücksetzen",
+                es: "Borrar búsqueda",
+                fr: "Effacer la recherche",
+                pt: "Limpar busca",
+                it: "Cancella ricerca",
+                nl: "Zoekopdracht wissen",
+                ja: "検索をクリア",
+                ko: "검색 지우기",
+            }),
             line: t({
                 en: "Rules set a category or tag on entries that match, as they come in.",
                 de: "Regeln setzen bei passenden Einträgen eine Kategorie oder ein Tag, sobald sie hereinkommen.",
@@ -530,6 +563,17 @@ const dashboardRules = {
                 nl: "Regels geven transacties die overeenkomen een categorie of tag, zodra ze binnenkomen.",
                 ja: "ルールは、一致する記録が入ってくるたびにカテゴリやタグを設定します。",
                 ko: "규칙은 조건에 맞는 기록이 들어올 때마다 카테고리나 태그를 지정해요.",
+            }),
+            noMatch: t({
+                en: "No rules match",
+                de: "Keine Regel passt",
+                es: "Ninguna regla coincide",
+                fr: "Aucune règle ne correspond",
+                pt: "Nenhuma regra coincide",
+                it: "Nessuna regola corrisponde",
+                nl: "Geen regel komt overeen",
+                ja: "一致するルールはありません",
+                ko: "일치하는 규칙이 없어요",
             }),
             see: insert(
                 t({
@@ -712,6 +756,17 @@ const dashboardRules = {
                     ko: "전체 {{count}}개 중",
                 })
             ),
+            review: t({
+                en: "Review rule order",
+                de: "Regelreihenfolge prüfen",
+                es: "Revisar el orden de las reglas",
+                fr: "Vérifier l'ordre des règles",
+                pt: "Ver a ordem das regras",
+                it: "Controlla l'ordine delle regole",
+                nl: "Regelvolgorde controleren",
+                ja: "ルールの順序を確認",
+                ko: "규칙 순서 확인",
+            }),
             share: t({
                 en: "Of your entries",
                 de: "Deiner Einträge",
@@ -723,6 +778,17 @@ const dashboardRules = {
                 nl: "Van je transacties",
                 ja: "記録のうち",
                 ko: "내 기록 중",
+            }),
+            shareLabel: t({
+                en: "Share",
+                de: "Anteil",
+                es: "Cuota",
+                fr: "Part",
+                pt: "Parte",
+                it: "Quota",
+                nl: "Aandeel",
+                ja: "割合",
+                ko: "비중",
             }),
         },
         menu: {
@@ -1073,6 +1139,19 @@ const dashboardRules = {
             ja: "過去の記録に適用",
             ko: "지난 기록에 적용",
         }),
+        search: {
+            rules: t({
+                en: "Search rules",
+                de: "Regeln durchsuchen",
+                es: "Buscar reglas",
+                fr: "Rechercher des règles",
+                pt: "Pesquisar regras",
+                it: "Cerca regole",
+                nl: "Regels zoeken",
+                ja: "ルールを検索",
+                ko: "규칙 검색",
+            }),
+        },
         sheet: {
             addAction: t({
                 en: "Add action",
