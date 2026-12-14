@@ -16,7 +16,7 @@ import { useRef, useState } from "react";
 import { ScrollView, View } from "react-native";
 
 import { AccountTile } from "@/components/account-tile";
-import { ChoiceRow } from "@/components/list/list-row";
+import { ChoiceRow, LinkRow } from "@/components/list/list-row";
 import { addInstallmentApp, InstallmentAppMark } from "@/components/transaction-form/stage/step-account-installments";
 import { useDatabase } from "@/contexts/local-data-context";
 import type { Account } from "@/data/accounts-core";
@@ -155,12 +155,7 @@ export function NewPurchaseWhere({ accounts, onContentHeight, onPick, onScan, se
                     onPress={create}
                     selected={false}
                 />
-                <ChoiceRow
-                    label={t("installments.scan.import")}
-                    leading={<RowIcon icon={ScanIcon} />}
-                    onPress={onScan}
-                    selected={false}
-                />
+                <LinkRow leading={<RowIcon icon={ScanIcon} />} onPress={onScan} title={t("installments.scan.import")} />
             </View>
         </ScrollView>
     );
