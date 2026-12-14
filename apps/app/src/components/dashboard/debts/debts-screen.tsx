@@ -150,7 +150,7 @@ function DueCell({ item }: { item: DueRow }) {
                 {label}
             </span>
             <span
-                className={`text-app-caption ${item.late || item.behind > 0 ? "text-app-warn" : "text-muted-foreground"} ${showAmount ? "dash-figure" : "whitespace-normal @max-[42rem]:max-w-28"}`}
+                className={`text-app-caption ${item.late || item.behind > 0 ? "text-app-warn" : "text-muted-foreground"} ${showAmount ? "dash-figure" : "whitespace-nowrap @max-[42rem]:max-w-28 @max-[42rem]:whitespace-normal"}`}
             >
                 {note}
             </span>

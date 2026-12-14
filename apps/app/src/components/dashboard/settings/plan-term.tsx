@@ -14,7 +14,7 @@ function ActiveMark() {
     const copy = useIntlayer("plan");
     return (
         <span className="text-app-caption text-muted-foreground inline-flex items-center gap-1.5">
-            <span className="bg-app-tint size-1.5 rounded-full" />
+            <span className="bg-app-income size-1.5 rounded-full" />
             {copy.active}
         </span>
     );

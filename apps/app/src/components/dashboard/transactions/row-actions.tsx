@@ -170,22 +170,18 @@ export function CategoryPicker({ color, label, row, uncategorized, writes }: Cat
     const query = needle.trim().toLocaleLowerCase();
     return (
         <Menu onOpenChange={(open) => (open ? null : setNeedle(""))}>
-            <Menu.Trigger className="rounded-app-sm focus-visible:ring-ring/30 text-app-label relative z-1 flex min-h-8 max-w-full min-w-0 items-start gap-1.5 text-start outline-none focus-visible:ring-3">
+            <Menu.Trigger className="rounded-app-sm focus-visible:ring-ring/30 text-app-label relative z-1 flex min-h-8 max-w-full min-w-0 items-center gap-1.5 text-start outline-none focus-visible:ring-3">
                 {uncategorized ? (
                     <span className="text-app-tint font-medium">{pickCategory}</span>
                 ) : (
                     <>
-                        <span
-                            aria-hidden
-                            className="rounded-app-xs mt-1.5 size-2 shrink-0 bg-current"
-                            style={{ color }}
-                        />
+                        <span aria-hidden className="rounded-app-xs size-2 shrink-0 bg-current" style={{ color }} />
                         <span className="min-w-0 py-1 wrap-anywhere whitespace-normal">{label}</span>
                     </>
                 )}
                 <HugeiconsIcon
                     aria-hidden
-                    className="text-muted-foreground mt-1 shrink-0"
+                    className="text-muted-foreground shrink-0"
                     icon={ArrowDown01Icon}
                     size={13}
                 />
