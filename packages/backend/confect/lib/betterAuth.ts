@@ -23,7 +23,7 @@ import { components, internal } from "../../convex/_generated/api";
 import type { DataModel } from "../../convex/_generated/dataModel";
 import authConfig from "../../convex/auth.config";
 import type { CallerLimit } from "./authLimits";
-import { authLimiter, CALLER_BUCKET_REFILL_MS } from "./authLimits";
+import { authLimiter } from "./authLimits";
 import { callerAddress } from "./callerAddress";
 import { authSettings } from "./config";
 import { accountExistsEmail, codeEmail, EMAIL_CODE_TTL_SECONDS, EmailError, emailLanguage } from "./email";
@@ -94,27 +94,10 @@ const limitEmail = (
     key: string
 ) => Effect.promise(() => authLimiter.limit(requireRunMutationCtx(ctx), name, { key }));
 
-// Any write moves the bucket's refill time, so each one schedules the job that drops it: the privacy policy keeps an
-// IP address only on a session.
-const forgetEmailCallerLater = (ctx: GenericCtx<DataModel>, name: typeof CallerLimit.Type, key: string) =>
+const spendEmailCaller = (ctx: GenericCtx<DataModel>, name: typeof CallerLimit.Type, key: string, refund = false) =>
     Effect.promise(() =>
-        requireActionCtx(ctx).scheduler.runAfter(CALLER_BUCKET_REFILL_MS, internal.guests.forgetEmailCaller, {
-            key,
-            name,
-        })
+        requireRunMutationCtx(ctx).runMutation(internal.guests.spendEmailCaller, { key, name, refund })
     );
-
-const limitEmailCaller = Effect.fn("BetterAuth.limitEmailCaller")(function* limitEmailCaller(
-    ctx: GenericCtx<DataModel>,
-    name: typeof CallerLimit.Type,
-    key: string
-) {
-    const { ok } = yield* limitEmail(ctx, name, key);
-    if (ok) {
-        yield* forgetEmailCallerLater(ctx, name, key);
-    }
-    return ok;
-});
 
 const emailAllowed = Effect.fn("BetterAuth.emailAllowed")(function* emailAllowed(
     ctx: GenericCtx<DataModel>,
@@ -123,13 +106,13 @@ const emailAllowed = Effect.fn("BetterAuth.emailAllowed")(function* emailAllowed
 ) {
     if (path === "/sign-in/email") {
         return (
-            (yield* limitEmailCaller(ctx, "passwordPerCaller", perCaller)) &&
+            (yield* spendEmailCaller(ctx, "passwordPerCaller", perCaller)) &&
             (yield* limitEmail(ctx, "passwordPerAddress", perAddress)).ok
         );
     }
     // Spent up front so parallel guesses can't all pass; a right code is credited back in `hooks.after`.
     if (CODE_CHECK_PATHS.has(path)) {
-        return yield* limitEmailCaller(ctx, "codeFailuresPerCaller", perCaller);
+        return yield* spendEmailCaller(ctx, "codeFailuresPerCaller", perCaller);
     }
     if (EMAIL_SENDING_PATHS.has(path)) {
         return (yield* limitEmail(ctx, "emailAuth", perAddress)).ok;
@@ -143,9 +126,7 @@ const creditRightCode = Effect.fn("BetterAuth.creditRightCode")(function* credit
 ) {
     const keys = yield* emailKeys(endpoint);
     if (Option.isSome(keys)) {
-        const key = keys.value.perCaller;
-        yield* Effect.promise(() => authLimiter.credit(requireRunMutationCtx(ctx), "codeFailuresPerCaller", { key }));
-        yield* forgetEmailCallerLater(ctx, "codeFailuresPerCaller", key);
+        yield* spendEmailCaller(ctx, "codeFailuresPerCaller", keys.value.perCaller, true);
     }
 });
 

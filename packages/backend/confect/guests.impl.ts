@@ -125,7 +125,28 @@ const forgetCaller = FunctionImpl.make(
     }, Effect.orDie)
 );
 
-// The email sign-in buckets keyed on a caller's IP, dropped the same way.
+// Spends from (or refunds to) an email sign-in bucket keyed on a caller's IP. Every write moves its refill time, so the
+// job that drops it is scheduled in the same transaction: no bucket can outlive its window.
+const spendEmailCaller = FunctionImpl.make(
+    spec,
+    "spendEmailCaller",
+    Effect.fn("Guests.spendEmailCaller")(function* spendEmailCaller({ key, name, refund }) {
+        const ctx = yield* MutationCtx;
+        const ok = refund
+            ? yield* Effect.promise(() => authLimiter.credit(ctx, name, { key })).pipe(Effect.as(true))
+            : (yield* Effect.promise(() => authLimiter.limit(ctx, name, { key }))).ok;
+        if (ok) {
+            const scheduler = yield* Scheduler;
+            yield* scheduler.runAfter(
+                Duration.millis(CALLER_BUCKET_REFILL_MS),
+                refs.internal.guests.forgetEmailCaller,
+                { key, name }
+            );
+        }
+        return ok;
+    }, Effect.orDie)
+);
+
 const forgetEmailCaller = FunctionImpl.make(
     spec,
     "forgetEmailCaller",
@@ -144,6 +165,7 @@ export default GroupImpl.make(spec).pipe(
     Layer.provide(retire),
     Layer.provide(forget),
     Layer.provide(forgetCaller),
+    Layer.provide(spendEmailCaller),
     Layer.provide(forgetEmailCaller),
     GroupImpl.finalize
 );

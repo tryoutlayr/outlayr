@@ -27,6 +27,13 @@ export default GroupSpec.make()
     )
     .addFunction(
         FunctionSpec.internalMutation({
+            name: "spendEmailCaller",
+            args: () => ({ key: Schema.String, name: CallerLimit, refund: Schema.Boolean }),
+            returns: () => Schema.Boolean,
+        })
+    )
+    .addFunction(
+        FunctionSpec.internalMutation({
             name: "forgetEmailCaller",
             args: () => ({ key: Schema.String, name: CallerLimit }),
             returns: () => Schema.Null,

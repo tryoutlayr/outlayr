@@ -18,5 +18,6 @@ export default {
 ["retire"]: RegisteredConvexFunction.register({ ...definitions["retire"], handler: forward(definitions["retire"].handler) }),
 ["forget"]: RegisteredConvexFunction.register({ ...definitions["forget"], handler: forward(definitions["forget"].handler) }),
 ["forgetCaller"]: RegisteredConvexFunction.register({ ...definitions["forgetCaller"], handler: forward(definitions["forgetCaller"].handler) }),
+["spendEmailCaller"]: RegisteredConvexFunction.register({ ...definitions["spendEmailCaller"], handler: forward(definitions["spendEmailCaller"].handler) }),
 ["forgetEmailCaller"]: RegisteredConvexFunction.register({ ...definitions["forgetEmailCaller"], handler: forward(definitions["forgetEmailCaller"].handler) }),
 } as RegisteredFunctions.FromGroupSpec<typeof import("../../guests.spec")["default"]>;

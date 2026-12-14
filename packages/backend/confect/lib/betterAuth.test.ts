@@ -504,12 +504,12 @@ describe("email limits per caller", () => {
         const sent = stubEmail();
         const { drain, post } = emailAuth();
         await post("/sign-up/email", owner);
-        await nthCode(drain, sent, 1);
+        const wrong = (await nthCode(drain, sent, 1)) === "000000" ? "111111" : "000000";
         const limited = async (email: string) => {
             const responses = await spendPasswordTries(post, email, stranger, 10);
             responses.push(await post("/sign-in/email", { email, password: "guess" }, "en", stranger));
             for (let attempt = 0; attempt < 4; attempt += 1) {
-                responses.push(await post("/email-otp/verify-email", { email, otp: "000000" }, "en", stranger));
+                responses.push(await post("/email-otp/verify-email", { email, otp: wrong }, "en", stranger));
             }
             return responses.map(({ cookie, headers, raw, status, statusText }) => ({
                 cookie,
@@ -533,25 +533,30 @@ describe("email limits per caller", () => {
         await expect(limited("nobody@example.com")).resolves.toStrictEqual(taken);
     });
 
-    it("drops a caller's buckets an hour after its last try", async () => {
+    it("drops a caller's buckets an hour after its last try, not before", async () => {
+        const MINUTE = 60 * 1000;
         const sent = stubEmail();
         const { drain, post, t } = emailAuth();
         await post("/sign-up/email", owner);
-        await nthCode(drain, sent, 1);
+        const wrong = (await nthCode(drain, sent, 1)) === "000000" ? "111111" : "000000";
+        const guess = () => post("/email-otp/verify-email", { email: owner.email, otp: wrong }, "en", stranger);
         await post("/sign-in/email", { ...owner, password: "guess" }, "en", stranger);
-        await post("/email-otp/verify-email", { email: owner.email, otp: "000000" }, "en", stranger);
+        await guess();
         const jobs = await t.run(async (ctx) => ctx.db.system.query("_scheduled_functions").collect());
-        const buckets = jobs.flatMap(({ args: [arg] }) => (isCallerBucket(arg) ? [arg] : []));
-        expect(buckets.map(({ name }) => name).toSorted()).toStrictEqual([
-            "codeFailuresPerCaller",
-            "passwordPerCaller",
-        ]);
+        const buckets = new Map(jobs.flatMap(({ args: [arg] }) => (isCallerBucket(arg) ? [[arg.name, arg.key]] : [])));
+        const touchedAt = (name: typeof CallerLimit.Type) =>
+            t.run(async (ctx) => (await authLimiter.getValue(ctx, name, { key: buckets.get(name) ?? "" })).ts);
+        expect([...buckets.keys()].toSorted()).toStrictEqual(["codeFailuresPerCaller", "passwordPerCaller"]);
 
-        await t.finishAllScheduledFunctions(() => vi.advanceTimersByTime(60 * 60 * 1000));
+        vi.advanceTimersByTime(50 * MINUTE);
+        await guess();
+        vi.advanceTimersByTime(10 * MINUTE);
+        await t.finishInProgressScheduledFunctions();
 
-        for (const { key, name } of buckets) {
-            await expect(t.run(async (ctx) => (await authLimiter.getValue(ctx, name, { key })).ts)).resolves.toBe(0);
-        }
+        await expect(touchedAt("passwordPerCaller")).resolves.toBe(0);
+        await expect(touchedAt("codeFailuresPerCaller")).resolves.not.toBe(0);
+        await t.finishAllScheduledFunctions(() => vi.advanceTimersByTime(60 * MINUTE));
+        await expect(touchedAt("codeFailuresPerCaller")).resolves.toBe(0);
     });
 });
 
