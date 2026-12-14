@@ -75,12 +75,12 @@ export function FirstEntry({
 
     const parts = slotted(firstEntry.sentence.value, {
         amount: (
-            <span className="flex flex-col gap-1.5 lg:contents" key="amount">
-                <label className="text-app-label mb-0.5 block font-medium lg:sr-only" htmlFor={amountId}>
+            <span className="inline-flex max-w-full min-w-0 items-center gap-2" key="amount">
+                <label className="sr-only" htmlFor={amountId}>
                     {firstEntry.amount}
                 </label>
                 <label
-                    className={`dash-figure flex w-full cursor-text items-center px-3 lg:w-auto ${SLOT} ${SLOT_FOCUS}`}
+                    className={`dash-figure flex max-w-full min-w-0 cursor-text items-center px-3 ${SLOT} ${SLOT_FOCUS}`}
                     htmlFor={amountId}
                 >
                     <span className={amountText === "" ? "text-muted-foreground" : undefined}>
@@ -89,7 +89,7 @@ export function FirstEntry({
                     <input
                         aria-label={firstEntry.amount.value}
                         autoComplete="off"
-                        className="placeholder:text-muted-foreground w-full min-w-0 flex-1 bg-transparent outline-none lg:w-[var(--amount-width)] lg:flex-none"
+                        className="placeholder:text-muted-foreground w-(--amount-width) min-w-0 shrink bg-transparent outline-none"
                         id={amountId}
                         inputMode="decimal"
                         onChange={(event) => {
@@ -105,13 +105,13 @@ export function FirstEntry({
             </span>
         ),
         category: (
-            <span className="flex flex-col gap-1.5 lg:contents" key="category">
-                <span className="text-app-label mb-0.5 block font-medium lg:sr-only" id={categoryLabelId}>
+            <span className="inline-flex max-w-full min-w-0 items-center gap-2" key="category">
+                <span className="sr-only" id={categoryLabelId}>
                     {firstEntry.category}
                 </span>
                 <Pick
-                    className="h-11 w-full lg:w-auto"
-                    contentClassName="max-lg:[&_input]:text-app-field!"
+                    className="h-auto min-h-11 w-full min-w-0 py-2 whitespace-normal"
+                    contentClassName="max-w-[min(20rem,calc(100vw-2rem))] max-lg:[&_input]:text-app-field!"
                     labelledBy={categoryLabelId}
                     onPick={(next) => {
                         setCategoryId(next);
@@ -152,7 +152,6 @@ export function FirstEntry({
                     step="first-entry"
                 />
             }
-            width="max-w-100"
         >
             <form
                 noValidate
@@ -164,30 +163,28 @@ export function FirstEntry({
                 }}
             >
                 <h1 className={`mb-5 ${HEADLINE}`}>{firstEntry.title}</h1>
-                <div className="text-app-heading flex flex-col gap-2.5 lg:flex-row lg:flex-wrap lg:items-center">
+                <div className="text-app-heading flex flex-wrap items-center gap-x-2 gap-y-2.5">
                     {parts.map((part, index) => {
                         if (tailJoins && index === tailIndex) {
                             return null;
                         }
-                        const node = part.key.startsWith("{") ? (
-                            part.node
-                        ) : (
-                            <span className="hidden lg:inline" key={`text-${index}`}>
-                                {part.node}
-                            </span>
-                        );
+                        const { node } = part;
                         if (tailJoins && tail !== undefined && index === tailIndex - 1) {
                             return (
-                                <span className="lg:inline-flex lg:items-center lg:gap-2.5" key={part.key}>
+                                <span className="inline-flex max-w-full min-w-0 items-center gap-2" key={index}>
                                     {node}
-                                    <span className="hidden lg:inline">{tail.node}</span>
+                                    <span className="shrink-0 whitespace-nowrap">{tail.node}</span>
                                 </span>
                             );
                         }
-                        return node;
+                        return (
+                            <span className="max-w-full min-w-0" key={index}>
+                                {node}
+                            </span>
+                        );
                     })}
                 </div>
-                <p className={`mt-3 ${QUIET}`}>{firstEntry.hint}</p>
+                <p className={`mt-4 ${QUIET}`}>{firstEntry.hint}</p>
                 {problem === null ? null : (
                     <p className="text-app-spend text-app-label mt-3" role="alert">
                         {problem === "rateMissing" ? firstEntry.rateMissing : firstEntry.failed}

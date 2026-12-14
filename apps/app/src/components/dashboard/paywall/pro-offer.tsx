@@ -64,38 +64,22 @@ export function useOfferCheckout(onStarted?: (offer: OfferId) => void, options?:
     });
 }
 
-/** The card shell every paywall state shares, so a state swap never moves the frame. */
 export function OfferCard({
-    aside,
     children,
     className,
     sub,
     title,
 }: {
-    aside?: ReactNode;
     children: ReactNode;
     className?: string;
-    sub: ReactNode;
+    sub?: ReactNode;
     title: ReactNode;
 }) {
     return (
-        // 38 and 30 are the card's own radii, outside the token scale by spec.
-        <section
-            className={cn(
-                "app-rise-in bg-app-band ring-app-ring w-full max-w-[780px] rounded-[38px] p-2 shadow-[0_24px_48px_-12px_var(--color-app-shadow-far)] ring-1 max-sm:rounded-[28px] max-sm:p-1.5",
-                className
-            )}
-        >
-            <div className="bg-app-group @container rounded-[30px] px-6 pt-6 pb-2 max-sm:rounded-[22px] max-sm:px-4 max-sm:pt-5">
-                <div className="flex items-start gap-4 max-sm:flex-col max-sm:gap-3">
-                    <div className="min-w-0 flex-1">
-                        <h1 className="text-app-heading font-semibold">{title}</h1>
-                        <p className="text-app-body text-muted-foreground mt-1">{sub}</p>
-                    </div>
-                    {aside}
-                </div>
-                {children}
-            </div>
+        <section className={cn("app-rise-in w-full", className)}>
+            <h1 className="text-app-figure font-semibold tracking-tight">{title}</h1>
+            {sub ? <p className="text-muted-foreground text-app-body mt-2">{sub}</p> : null}
+            {children}
         </section>
     );
 }
@@ -113,13 +97,13 @@ export function SegmentedControl<T extends string>({
 }) {
     const radioName = useId();
     return (
-        <div aria-label={label} className="bg-app-fill rounded-app-sm inline-flex shrink-0 p-0.5" role="radiogroup">
+        <div aria-label={label} className="bg-app-fill rounded-app-sm inline-flex max-w-full p-0.5" role="radiogroup">
             {options.map((option) => {
                 const active = value === option.value;
                 return (
                     <label
                         className={cn(
-                            "text-app-label rounded-app-xs has-[:focus-visible]:ring-app-tint relative flex h-8 cursor-pointer items-center gap-1.5 px-3 font-medium has-[:focus-visible]:ring-2",
+                            "text-app-label rounded-app-xs has-[:focus-visible]:ring-app-tint relative flex min-h-8 cursor-pointer flex-wrap items-center gap-x-1.5 px-3 py-1 font-medium has-[:focus-visible]:ring-2",
                             active
                                 ? "bg-app-group text-foreground shadow-app-segment app-segment-in"
                                 : "text-muted-foreground hover:text-foreground"
@@ -245,12 +229,12 @@ export function OfferFooter({
 }) {
     const copy = useIntlayer("paywall");
     return (
-        <div className="border-app-rule mt-4 flex flex-col gap-4 border-t pt-4 @[640px]:flex-row @[640px]:items-end">
-            <div className="flex flex-col gap-1.5 @[640px]:mr-auto">
+        <div className="border-app-rule mt-4 flex flex-col gap-4 border-t pt-4">
+            <div className="flex flex-col gap-1.5">
                 <OfferLinks emphasizeRestore={emphasizeRestore} onRestore={onRestore} restoring={restoring} />
                 <p className="text-muted-foreground text-app-caption">{copy.checkoutBy}</p>
             </div>
-            <div className="max-[639px]:bg-app-group max-[639px]:sticky max-[639px]:bottom-0 max-[639px]:pb-[env(safe-area-inset-bottom)]">
+            <div className="max-sm:bg-app-bg max-sm:sticky max-sm:bottom-0 max-sm:pb-[env(safe-area-inset-bottom)]">
                 {cta}
             </div>
         </div>
@@ -293,7 +277,7 @@ export function OfferCta({
     return (
         <Button
             aria-busy={busy}
-            className="w-full rounded-full @[640px]:w-auto @[640px]:min-w-[260px]"
+            className="h-auto min-h-11 w-full py-2 whitespace-normal"
             disabled={disabled || busy}
             onClick={onClick}
             size="lg"

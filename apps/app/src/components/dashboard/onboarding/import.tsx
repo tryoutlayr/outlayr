@@ -8,18 +8,19 @@ import Upload04Icon from "@hugeicons/core-free-icons/Upload04Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import type { IconSvgElement } from "@hugeicons/react";
 import { Button } from "panelui-web/button";
-import { Frame } from "panelui-web/frame";
+import { Frame as UiFrame } from "panelui-web/frame";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { PhoneButton } from "@/components/dashboard/home/setup";
 import { SuggestDialog } from "@/components/dashboard/settings/about/suggest";
-import { SettingsCard } from "@/components/dashboard/settings/parts";
+import { useLedgerSettings } from "@/lib/ledger-settings";
 
-import { HEADLINE, Plate, QUIET, Solo, Tile } from "./chrome";
+import { Frame, HEADLINE, QUIET, Tile } from "./chrome";
+import { LedgerPanel } from "./ledger-panel";
 
-const SOURCE = "min-h-16 gap-3";
+const SOURCE = "border-app-rule min-h-14 gap-3 border-b px-1";
 
 function Source({
     hint,
@@ -49,97 +50,104 @@ function Source({
     const chevron = <HugeiconsIcon className="text-muted-foreground" icon={ArrowRight01Icon} size={17} />;
     if (onOpen) {
         return (
-            <Frame.Row className={SOURCE} onClick={onOpen}>
+            <UiFrame.Row className={SOURCE} onClick={onOpen}>
                 {inside}
                 {chevron}
-            </Frame.Row>
+            </UiFrame.Row>
         );
     }
     if (waits) {
         return (
-            <Frame.Row className={SOURCE} title={phoneHint.value}>
+            <UiFrame.Row className={SOURCE} title={phoneHint.value}>
                 {inside}
                 <span className="sr-only">{phoneHint}</span>
                 {chevron}
-            </Frame.Row>
+            </UiFrame.Row>
         );
     }
-    return <Frame.Row className={SOURCE}>{inside}</Frame.Row>;
+    return <UiFrame.Row className={SOURCE}>{inside}</UiFrame.Row>;
+}
+
+function SourceGroup({ children, label }: { children: ReactNode; label: ReactNode }) {
+    return (
+        <section className="mt-6 first:mt-0">
+            <h2 className="text-app-label font-medium">{label}</h2>
+            <div className="border-app-rule mt-2 border-t">{children}</div>
+        </section>
+    );
 }
 
 export function ImportSources({ onMoneyManager, onSkip }: { onMoneyManager: () => void; onSkip: () => void }) {
     const { sources } = useIntlayer("dashboard-onboarding");
+    const { currency } = useLedgerSettings();
     const [suggesting, setSuggesting] = useState(false);
     return (
-        <Solo width="max-w-220">
-            <div className="mb-4 flex flex-wrap items-center gap-3">
-                <h1 className={`mr-auto ${HEADLINE}`}>{sources.title}</h1>
-                <Button onClick={onSkip} variant="outline">
-                    {sources.skip}
-                </Button>
-            </div>
-            <div className="grid gap-4 md:grid-cols-2">
-                <SettingsCard title={sources.fromApp}>
-                    <Source
-                        hint={sources.moneyManagerHint}
-                        icon={DollarCircleIcon}
-                        onOpen={onMoneyManager}
-                        title="Money Manager"
-                    />
-                    <Source hint={sources.notionHint} icon={Notion01Icon} title="Notion" waits="phone" />
-                </SettingsCard>
-                <SettingsCard title={sources.fromFile}>
-                    <Source hint={sources.csvHint} icon={File01Icon} title={sources.csv} waits="phone" />
-                    <Source hint={sources.pdfHint} icon={Pdf01Icon} title={sources.pdf} />
-                </SettingsCard>
-                <Plate className="md:col-span-2">
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3.5">
-                        <p className={`mr-auto ${QUIET}`}>{sources.privacy}</p>
-                        <Button onClick={() => setSuggesting(true)} size="sm" variant="outline">
-                            {sources.tellUs}
-                        </Button>
-                    </div>
-                </Plate>
-            </div>
+        <Frame
+            current="import"
+            footer={
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                    <p className={`mr-auto ${QUIET}`}>{sources.privacy}</p>
+                    <Button onClick={() => setSuggesting(true)} size="sm" variant="ghost">
+                        {sources.tellUs}
+                    </Button>
+                    <Button onClick={onSkip} size="lg" variant="outline">
+                        {sources.skip}
+                    </Button>
+                </div>
+            }
+            panel={<LedgerPanel currency={currency} draft={null} reminder="unset" step="welcome" />}
+        >
+            <h1 className={`mb-6 ${HEADLINE}`}>{sources.title}</h1>
+            <SourceGroup label={sources.fromApp}>
+                <Source
+                    hint={sources.moneyManagerHint}
+                    icon={DollarCircleIcon}
+                    onOpen={onMoneyManager}
+                    title="Money Manager"
+                />
+                <Source hint={sources.notionHint} icon={Notion01Icon} title="Notion" waits="phone" />
+            </SourceGroup>
+            <SourceGroup label={sources.fromFile}>
+                <Source hint={sources.csvHint} icon={File01Icon} title={sources.csv} waits="phone" />
+                <Source hint={sources.pdfHint} icon={Pdf01Icon} title={sources.pdf} />
+            </SourceGroup>
             {/* Onboarding guards the app routes, so "Yes, show me" would land back here. */}
             <SuggestDialog answerKnown={false} onClose={() => setSuggesting(false)} open={suggesting} />
-        </Solo>
+        </Frame>
     );
 }
 
 export function MoneyManagerSteps({ onBack }: { onBack: () => void }) {
     const { moneyManager } = useIntlayer("dashboard-onboarding");
+    const { currency } = useLedgerSettings();
     const steps = [moneyManager.one, moneyManager.two, moneyManager.three];
     return (
-        <Solo width="max-w-140">
-            <SettingsCard
-                footer={
-                    <>
-                        <span className={`mr-auto ${QUIET}`}>{moneyManager.fileHint}</span>
-                        <Button onClick={onBack} size="sm" variant="outline">
-                            <HugeiconsIcon icon={ArrowLeft02Icon} />
-                            {moneyManager.back}
-                        </Button>
-                        <PhoneButton>
-                            <HugeiconsIcon icon={Upload04Icon} />
-                            {moneyManager.choose}
-                        </PhoneButton>
-                    </>
-                }
-                title={moneyManager.title}
-            >
-                <ol>
-                    {steps.map((step, index) => (
-                        <li
-                            className="border-border flex min-h-11 items-center gap-4 border-t px-4 py-2.5 first:border-t-0"
-                            key={step.value}
-                        >
-                            <span className={`dash-figure w-4 shrink-0 font-medium ${QUIET}`}>{index + 1}</span>
-                            {step}
-                        </li>
-                    ))}
-                </ol>
-            </SettingsCard>
-        </Solo>
+        <Frame
+            current="money-manager"
+            footer={
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+                    <span className={`mr-auto ${QUIET}`}>{moneyManager.fileHint}</span>
+                    <Button onClick={onBack} size="lg" variant="ghost">
+                        <HugeiconsIcon icon={ArrowLeft02Icon} />
+                        {moneyManager.back}
+                    </Button>
+                    <PhoneButton>
+                        <HugeiconsIcon icon={Upload04Icon} />
+                        {moneyManager.choose}
+                    </PhoneButton>
+                </div>
+            }
+            panel={<LedgerPanel currency={currency} draft={null} reminder="unset" step="welcome" />}
+        >
+            <h1 className={`mb-6 ${HEADLINE}`}>{moneyManager.title}</h1>
+            <ol className="border-app-rule border-t">
+                {steps.map((step, index) => (
+                    <li className="border-app-rule flex min-h-11 items-center gap-4 border-b py-2.5" key={step.value}>
+                        <span className={`dash-figure w-4 shrink-0 font-medium ${QUIET}`}>{index + 1}</span>
+                        {step}
+                    </li>
+                ))}
+            </ol>
+        </Frame>
     );
 }

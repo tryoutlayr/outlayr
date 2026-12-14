@@ -5,7 +5,6 @@ import PlayStoreIcon from "@hugeicons/core-free-icons/PlayStoreIcon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import type { IconSvgElement } from "@hugeicons/react";
 import { APP_STORE_URL, PLAY_STORE_URL } from "@outlayr/shared/urls";
-import { Badge } from "panelui-web/badge";
 import { Button } from "panelui-web/button";
 import { useState } from "react";
 import type { ReactNode } from "react";
@@ -48,7 +47,7 @@ function Way({
 }) {
     const { autoLog } = useIntlayer("dashboard-onboarding");
     return (
-        <li className="border-app-rule flex items-center gap-3 border-t px-4 py-3 first:border-t-0">
+        <li className="border-app-rule flex items-center gap-3 border-b py-3">
             <span className="text-app-muted flex w-5 shrink-0 justify-center">
                 <HugeiconsIcon icon={icon} size={20} />
             </span>
@@ -57,9 +56,7 @@ function Way({
                 <span className={`block ${QUIET}`}>{hint}</span>
                 {extra}
             </span>
-            <Badge className="text-app-muted shrink-0" variant="outline">
-                {autoLog.onPhone}
-            </Badge>
+            <span className="text-app-caption text-muted-foreground shrink-0">{autoLog.onPhone}</span>
         </li>
     );
 }
@@ -91,11 +88,10 @@ export function AutoLog({
                 </div>
             }
             panel={<LedgerPanel currency={currency} draft={null} reminder={reminder} step="auto-log" />}
-            width="max-w-100"
         >
             <h1 className={`mb-1.5 ${HEADLINE}`}>{autoLog.title}</h1>
             <p className={`mb-5 ${QUIET}`}>{autoLog.body}</p>
-            <ul className="bg-app-group border-app-rule rounded-app-lg border">
+            <ul className="border-app-rule border-t">
                 <Way hint={autoLog.cardLine} icon={AppleIcon} title={autoLog.applePayHint} />
                 <Way
                     extra={

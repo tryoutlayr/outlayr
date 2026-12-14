@@ -10,13 +10,14 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
-import { AuthSplit } from "@/components/account/auth";
+import { AuthSplit, ContextPanel } from "@/components/account/auth";
 import { SessionEmail } from "@/components/brand-page";
 import { PERSONAL_LOOK, ProfileTile } from "@/components/dashboard/profile/tile";
 import { signOut } from "@/components/dashboard/shell/account-menu";
 import { convexClient } from "@/lib/convex";
 import { readProfileInvite } from "@/lib/profile-invite";
 import type { ProfileInvite } from "@/lib/profile-invite";
+import type { ProfileLook } from "@/lib/profile-registry";
 import { inviteLook, normalizeInviteCode, PROFILE_SEAT_LIMIT } from "@/lib/profile-sharing";
 import type { ClaimStatus } from "@/lib/profile-sharing";
 import { switchToProfile } from "@/lib/profile-switch";
@@ -94,7 +95,7 @@ function TopActions() {
         return null;
     }
     return (
-        <span className="flex items-center gap-2">
+        <span className="flex min-w-0 items-center gap-2 max-sm:w-full max-sm:justify-between">
             <SessionEmail />
             <Button onClick={signOut} size="sm" variant="ghost">
                 {account.signOut}
@@ -109,6 +110,26 @@ const Perk = ({ children, icon }: { children: ReactNode; icon: ReactNode }) => (
         <span>{children}</span>
     </div>
 );
+
+/** The shared profile and who invited you, for the rail: the invite's own facts, never a sample ledger. */
+function ProfilePanel({ look, name, ownerName }: { look: ProfileLook; name: string; ownerName: string | null }) {
+    const copy = useIntlayer("profile-sharing");
+    return (
+        <ContextPanel>
+            <p className="text-muted-foreground text-app-label">
+                {ownerName === null ? copy.sharedWithYou : copy.join.invited({ name: ownerName })}
+            </p>
+            <div className="mt-3 flex items-center gap-4">
+                <ProfileTile look={look} size="2xl" />
+                <p className="text-app-title min-w-0 font-semibold wrap-anywhere">{name || copy.sharedWithYou}</p>
+            </div>
+            <div className="border-app-rule text-muted-foreground text-app-caption mt-5 flex items-center gap-2 border-t pt-4">
+                <HugeiconsIcon icon={DoorOpenIcon} size={16} strokeWidth={1.8} />
+                {copy.join.leave}
+            </div>
+        </ContextPanel>
+    );
+}
 
 function JoinSheet({ code, invite }: { code: string; invite: NonNullable<ProfileInvite> }) {
     const copy = useIntlayer("profile-sharing");
@@ -147,17 +168,21 @@ function JoinSheet({ code, invite }: { code: string; invite: NonNullable<Profile
     };
 
     return (
-        <AuthSplit actions={<TopActions />}>
+        <AuthSplit actions={<TopActions />} panel={<ProfilePanel look={look} name={name} ownerName={ownerName} />}>
             <div className="flex flex-col">
                 <div className="flex items-center gap-3">
                     <Avatar name={inviter} size="sm" />
                     <p className="text-muted-foreground text-app-label">{copy.join.invited({ name: inviter })}</p>
                 </div>
                 <div className="mt-6 flex items-center gap-4">
-                    <ProfileTile look={look} size="2xl" />
-                    <h1 className="text-app-hero sm:text-app-hero-lg min-w-0 font-semibold tracking-tight">{name}</h1>
+                    <span className="shrink-0 lg:hidden">
+                        <ProfileTile look={look} size="2xl" />
+                    </span>
+                    <h1 className="text-app-figure min-w-0 font-semibold tracking-tight">
+                        {name || copy.sharedWithYou}
+                    </h1>
                 </div>
-                <div className="mt-6">
+                <div className="border-app-rule mt-6 border-t">
                     <Perk icon={<HugeiconsIcon icon={PencilEdit02Icon} size={20} strokeWidth={1.8} />}>
                         {copy.join.add}
                     </Perk>
@@ -168,7 +193,7 @@ function JoinSheet({ code, invite }: { code: string; invite: NonNullable<Profile
                         {copy.join.leave}
                     </Perk>
                 </div>
-                <div className="mt-5 grid grid-cols-2 gap-2.5">
+                <div className="mt-5 grid gap-2.5 min-[400px]:grid-cols-2">
                     <Button className="w-full" onClick={() => window.location.assign("/")} size="lg" variant="outline">
                         {copy.join.notNow}
                     </Button>
@@ -193,7 +218,10 @@ function MemberSheet({ invite }: { invite: NonNullable<ProfileInvite> }) {
     const name = invite.look?.name ?? "";
     const { profileId } = invite;
     return (
-        <AuthSplit actions={<TopActions />}>
+        <AuthSplit
+            actions={<TopActions />}
+            panel={<ProfilePanel look={look} name={name} ownerName={invite.ownerName} />}
+        >
             <div className="flex flex-col items-start">
                 <span className="opacity-55">
                     <ProfileTile look={look} size="2xl" />
@@ -208,7 +236,6 @@ function MemberSheet({ invite }: { invite: NonNullable<ProfileInvite> }) {
                         }
                     }}
                     size="lg"
-                    variant="outline"
                 >
                     {copy.join.openProfile}
                 </Button>
@@ -270,15 +297,20 @@ function JoinError({
 }) {
     const copy = useIntlayer("profile-sharing");
     const text = errorCopy(copy, kind, name, ownerName);
+    const profile = look ?? PERSONAL_LOOK;
     return (
-        <AuthSplit actions={<TopActions />}>
+        <AuthSplit
+            actions={<TopActions />}
+            panel={name === null ? undefined : <ProfilePanel look={profile} name={name} ownerName={ownerName} />}
+            rail={name !== null}
+        >
             <div className="flex flex-col items-start">
                 <span className="opacity-55">
-                    <ProfileTile look={look ?? PERSONAL_LOOK} size="2xl" />
+                    <ProfileTile look={profile} size="2xl" />
                 </span>
-                <h1 className="text-app-hero sm:text-app-hero-lg pt-5 font-semibold tracking-tight">{text.title}</h1>
+                <h1 className="text-app-figure pt-5 font-semibold tracking-tight">{text.title}</h1>
                 <p className="text-muted-foreground text-app-body pt-2">{text.body}</p>
-                <Button className="mt-6 w-full" onClick={() => window.location.assign("/")} size="lg" variant="outline">
+                <Button className="mt-6 w-full" onClick={() => window.location.assign("/")} size="lg">
                     {copy.error.close}
                 </Button>
             </div>

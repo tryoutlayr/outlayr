@@ -13,72 +13,73 @@ import { useIntlayer } from "react-intlayer";
 
 import { Brand } from "@/components/logo-mark";
 import { IconButton } from "@/components/ui/icon-button";
+import { cn } from "@/lib/utils";
 
 import { CODE_LENGTH, normalizeCode } from "./code";
-import { LedgerPreview, LedgerPreviewPeek } from "./ledger-preview";
+import { LedgerPreview } from "./ledger-preview";
 
 export function AuthSplit({
     actions,
     children,
     footer,
-    peek = false,
+    panel,
+    panelOnCompact = false,
+    rail = true,
     step,
 }: {
     actions?: ReactNode;
     children: ReactNode;
     footer?: ReactNode;
-    peek?: boolean;
+    panel?: ReactNode;
+    /** A comparison or plan belongs under the form on a phone; a sample ledger only decorates the desktop rail. */
+    panelOnCompact?: boolean;
+    /** An outcome with no context of its own reads better as one centred column. */
+    rail?: boolean;
     step?: string;
 }) {
     return (
-        <div className="app-shell bg-background text-foreground grid min-h-dvh lg:grid-cols-[600px_minmax(0,1fr)]">
-            <div className="flex flex-col px-10 max-lg:pt-[env(safe-area-inset-top)] max-sm:px-4">
-                <div
-                    className={
-                        peek
-                            ? "max-lg:border-border max-lg:bg-app-fill relative shrink-0 max-lg:-mx-10 max-lg:h-[254px] max-lg:border-b max-sm:-mx-4"
-                            : "relative shrink-0"
-                    }
-                >
-                    {peek ? (
-                        <div
-                            aria-hidden="true"
-                            className="pointer-events-none absolute inset-0 overflow-hidden lg:hidden"
-                        >
-                            <LedgerPreviewPeek />
+        <div
+            className={cn(
+                "app-shell bg-app-bg text-foreground max-lg:[&_input]:text-app-field! grid min-h-dvh",
+                rail && "lg:grid-cols-2"
+            )}
+        >
+            <div className="flex min-h-dvh min-w-0 flex-col px-4 sm:px-5 lg:min-h-0 lg:px-11">
+                <header className="flex shrink-0 flex-wrap items-center gap-3 pt-6 pb-2 lg:pt-9">
+                    <Brand className="mr-auto" />
+                    {actions}
+                </header>
+                <main className="flex flex-1 items-center">
+                    <div className="m-auto w-full max-w-100 min-w-0 py-10 wrap-anywhere max-sm:py-8">
+                        <div data-motion="dissolve" key={step}>
+                            {children}
                         </div>
-                    ) : null}
-                    <header
-                        className={`relative z-10 flex h-16 shrink-0 items-center gap-3 ${peek ? "max-lg:px-10 max-sm:px-4" : ""}`}
-                    >
-                        <Brand className="mr-auto" />
-                        {actions}
-                    </header>
-                </div>
-                <main className="max-lg:[&_input]:text-app-field! m-auto w-full max-w-90 py-8 max-sm:pt-6 max-sm:pb-0">
-                    <div data-motion="dissolve" key={step}>
-                        {children}
                     </div>
                 </main>
-                <div className="flex min-h-16 shrink-0 items-center py-4 max-sm:pb-[calc(1rem+env(safe-area-inset-bottom))]">
-                    {footer}
+                <div className="flex min-h-18 shrink-0 items-center py-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] lg:pb-6">
+                    <div className="mx-auto w-full max-w-100">{footer}</div>
                 </div>
             </div>
-            <aside
-                aria-hidden="true"
-                className="bg-app-fill border-border relative overflow-hidden border-l max-lg:hidden"
-            >
-                <LedgerPreview />
-            </aside>
+            {rail ? (
+                <aside
+                    aria-hidden={!panelOnCompact}
+                    className={cn(
+                        "border-app-rule bg-app-bg lg:bg-app-rail min-w-0 border-t px-4 py-10 sm:px-5 lg:items-center lg:justify-center lg:border-t-0 lg:border-l lg:px-11 lg:py-12 xl:px-16",
+                        panelOnCompact ? "block lg:flex" : "hidden lg:flex"
+                    )}
+                >
+                    <div className="mx-auto w-full max-w-130 min-w-0 wrap-anywhere">{panel ?? <LedgerPreview />}</div>
+                </aside>
+            ) : null}
         </div>
     );
 }
 
 export function AuthHead({ body, title }: { body?: ReactNode; title: ReactNode }) {
     return (
-        <div className="mb-6">
-            <h1 className="text-app-hero sm:text-app-hero-lg font-semibold tracking-tight">{title}</h1>
-            {body ? <p className="text-muted-foreground text-app-label mt-1.5">{body}</p> : null}
+        <div className="mb-7">
+            <h1 className="text-app-figure font-semibold tracking-tight">{title}</h1>
+            {body ? <p className="text-muted-foreground text-app-body mt-2">{body}</p> : null}
         </div>
     );
 }
@@ -86,7 +87,7 @@ export function AuthHead({ body, title }: { body?: ReactNode; title: ReactNode }
 export function BackLink({ disabled, label, onClick }: { disabled?: boolean; label: string; onClick: () => void }) {
     return (
         <Button
-            className="text-muted-foreground mb-4 -ml-1.5 h-7 gap-1.5 px-1.5"
+            className="text-muted-foreground mb-5 -ml-1.5 h-7 gap-1.5 px-1.5"
             disabled={disabled}
             onClick={onClick}
             size="sm"
@@ -119,7 +120,7 @@ export function HeaderWho({ children, email }: { children: ReactNode; email: str
             <span aria-hidden="true" className="flex">
                 <TintAvatar name={email} />
             </span>
-            <span className="text-muted-foreground text-app-label truncate">{children}</span>
+            <span className="text-muted-foreground text-app-label min-w-0 wrap-anywhere">{children}</span>
         </span>
     );
 }
@@ -127,17 +128,13 @@ export function HeaderWho({ children, email }: { children: ReactNode; email: str
 export function PasswordField({
     error,
     label,
-    labelAction,
     ...input
-}: Omit<InputProps, "type"> & { error?: ReactNode; label: ReactNode; labelAction?: ReactNode }) {
+}: Omit<InputProps, "type"> & { error?: ReactNode; label: ReactNode }) {
     const copy = useIntlayer("sign-in");
     const [shown, setShown] = useState(false);
     return (
         <Field invalid={Boolean(error)}>
-            <div className="flex w-full items-center justify-between gap-2">
-                <Field.Label className="w-auto">{label}</Field.Label>
-                {labelAction ? <span className="shrink-0">{labelAction}</span> : null}
-            </div>
+            <Field.Label>{label}</Field.Label>
             <Input.Group size="lg">
                 <Input {...input} type={shown ? "text" : "password"} />
                 <Input.Addon align="end">
@@ -184,7 +181,7 @@ export function CodeField({
     };
     const slot = (index: number) => (
         <span
-            className={`bg-app-input rounded-app-md text-app-hero flex h-13 items-center justify-center border font-mono font-medium tabular-nums shadow-xs ${slotTone(index)}`}
+            className={`bg-app-input rounded-app-md text-app-figure flex h-13 items-center justify-center border font-mono font-medium tabular-nums ${slotTone(index)}`}
             key={index}
         >
             {value.charAt(index)}
@@ -235,8 +232,22 @@ export function CodeField({
 
 export function Divider({ children }: { children: ReactNode }) {
     return (
-        <p className="text-muted-foreground text-app-caption before:bg-border after:bg-border my-4 flex items-center gap-3 before:h-px before:flex-1 after:h-px after:flex-1">
+        <p className="text-muted-foreground text-app-caption before:bg-border after:bg-border my-5 flex items-center gap-3 before:h-px before:flex-1 after:h-px after:flex-1">
             {children}
         </p>
+    );
+}
+
+/** A desktop-only context panel beside a form: the thing being connected, shared or bought. */
+export function ContextPanel({ children, className }: { children: ReactNode; className?: string }) {
+    return (
+        <div
+            className={cn(
+                "app-rise-in border-app-rule bg-app-group rounded-app-2xl flex w-full flex-col border p-6",
+                className
+            )}
+        >
+            {children}
+        </div>
     );
 }

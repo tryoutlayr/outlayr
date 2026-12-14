@@ -39,7 +39,7 @@ export function Currency({
             current="currency"
             footer={
                 <div className="flex flex-col gap-2">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                         <Button className="mr-auto" onClick={onLeave} size="lg" variant="ghost">
                             {currency.account}
                         </Button>
@@ -51,7 +51,6 @@ export function Currency({
                 </div>
             }
             panel={<LedgerPanel currency={code} draft={null} reminder="unset" step="currency" />}
-            width="max-w-90"
         >
             <h1 className={`mb-1.5 ${HEADLINE}`}>{currency.title}</h1>
             <p className={`mb-6 ${QUIET}`}>{currency.body}</p>
