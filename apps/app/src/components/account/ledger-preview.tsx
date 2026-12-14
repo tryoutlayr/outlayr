@@ -62,13 +62,15 @@ export function LedgerPreview() {
             <p className="text-muted-foreground text-app-caption mt-4">{copy.spentSoFar}</p>
             <p className="dash-figure text-app-figure mt-1 font-semibold">{money(SPENT, CURRENCY)}</p>
             <div className="text-muted-foreground text-app-caption dash-figure mt-5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3">
-                {/* Labels share one grid cell so the column takes the widest one, each offset to its gridline. */}
+                {/* Labels share one grid cell so the column takes the widest one, each offset to its gridline.
+                    Node's and Chrome's ICU can word compact currency differently, so the server's text stands. */}
                 <div className="grid h-28 text-right">
                     {TICKS.map((tick) => (
                         <span
                             className="relative col-start-1 row-start-1 h-4 -translate-y-1/2 leading-4 whitespace-nowrap"
                             key={tick}
                             style={{ top: `${pointY(tick)}%` }}
+                            suppressHydrationWarning
                         >
                             {compact(tick)}
                         </span>
