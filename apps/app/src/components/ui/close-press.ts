@@ -5,6 +5,9 @@ const SURFACE = '[role="dialog"], [role="alertdialog"]';
 const CONTROL = 'button, a[href], input[type="submit"], [role="button"], [role="menuitem"]';
 /** Base UI portals every overlay (dialog, sheet, menu, select, toast) into its own container. */
 const LAYER = "[data-base-ui-portal]";
+const BACKDROP = '[role="presentation"]';
+/** How far a double click's second press may drift from the first, in CSS pixels. */
+const SLOP = 8;
 
 interface Layer<L> {
     contains: (other: L | null) => boolean;
@@ -96,15 +99,32 @@ function onClick(event: MouseEvent) {
         eating = false;
         return;
     }
-    const control = event.target.closest(CONTROL);
-    pressed = control
-        ? {
-              at: event.timeStamp,
-              layer: control.closest(LAYER),
-              rect: control.getBoundingClientRect(),
-              surface: control.closest<HTMLElement>(SURFACE),
-          }
-        : null;
+    pressed = record(event, event.target);
+}
+
+function record(event: MouseEvent, target: Element): Pressed<Element> | null {
+    const control = target.closest(CONTROL);
+    if (control) {
+        return {
+            at: event.timeStamp,
+            layer: control.closest(LAYER),
+            rect: control.getBoundingClientRect(),
+            surface: control.closest<HTMLElement>(SURFACE),
+        };
+    }
+    // A scrim press closes its dialog too, and the fading scrim lets the second press through.
+    const backdrop = target.closest<HTMLElement>(BACKDROP);
+    const layer = backdrop?.closest(LAYER);
+    if (!backdrop || !layer || backdrop.closest(SURFACE)) {
+        return null;
+    }
+    const { clientX: x, clientY: y } = event;
+    return {
+        at: event.timeStamp,
+        layer,
+        rect: { bottom: y + SLOP, left: x - SLOP, right: x + SLOP, top: y - SLOP },
+        surface: backdrop,
+    };
 }
 
 /**
