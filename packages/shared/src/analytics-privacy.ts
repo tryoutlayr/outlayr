@@ -7,18 +7,15 @@ import { pathWithoutLocale } from "./i18n";
 
 export type Surface = "app" | "site";
 
-const LEGACY_CONSENT = "__ph_opt_in_out_";
+export const LEGACY_CONSENT = "__ph_opt_in_out_";
 
 // Pin the key, not a copy of the choice. An older open tab can still change the same value.
 export function consentStorageKey(storage: Storage, token: string, surface: Surface) {
     const binding = `outlayr.posthog.consentKey.${surface}`;
     const saved = storage.getItem(binding);
-    if (saved?.startsWith(LEGACY_CONSENT)) {
-        return saved;
-    }
-    let key = LEGACY_CONSENT + token;
-    // A visitor may have skipped straight to the new region. Never import a different token's grant.
-    if (storage.getItem(key) === null) {
+    let key = saved?.startsWith(LEGACY_CONSENT) ? saved : LEGACY_CONSENT + token;
+    // An older build can revoke a prior grant even after this origin starts using another project.
+    if (storage.getItem(key) !== "0") {
         for (let i = 0; i < storage.length; i += 1) {
             const name = storage.key(i);
             if (name?.startsWith(LEGACY_CONSENT) && storage.getItem(name) === "0") {

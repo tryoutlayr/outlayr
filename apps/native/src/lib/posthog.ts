@@ -43,12 +43,22 @@ export function captureAppLink(target: string, initial: boolean) {
     }
 }
 
+export function flushLaunchLink() {
+    if (allowAnalytics && launchTarget !== undefined) {
+        captureAppLink(launchTarget, true);
+        launchTarget = undefined;
+    }
+}
+
 const scrubbers = [scrubQueryParams, groupStacklessExceptions, dropLaunchUrl];
 
 // Persisted SDK grants override defaultOptIn, including during automatic launch events.
 export function startPostHog(share: boolean, crash: boolean) {
     allowAnalytics = share;
     allowCrashes = crash;
+    if (!share) {
+        launchTarget = undefined;
+    }
     const token = ENV.EXPO_PUBLIC_POSTHOG_PROJECT_TOKEN;
     if (__DEV__ || !token || posthog !== null) {
         return;
@@ -58,10 +68,6 @@ export function startPostHog(share: boolean, crash: boolean) {
         before_send: [(event) => (allowAnalytics ? event : null), ...scrubbers],
         defaultOptIn: share,
     });
-    if (launchTarget !== undefined) {
-        captureAppLink(launchTarget, true);
-        launchTarget = undefined;
-    }
     const reporter = new PostHog(token, {
         ...options,
         before_send: [(event) => (allowCrashes ? event : null), ...scrubbers],

@@ -3,7 +3,7 @@ import * as Schema from "effect/Schema";
 import type { PostHog, Properties } from "posthog-js";
 
 import type { Surface } from "./analytics-privacy";
-import { consentStorageKey, protectEvent, publicPage, safeUrl } from "./analytics-privacy";
+import { consentStorageKey, LEGACY_CONSENT, protectEvent, publicPage, safeUrl } from "./analytics-privacy";
 
 export type Consent = "denied" | "granted" | "pending";
 
@@ -171,6 +171,16 @@ export const startAnalytics = Effect.fn("Analytics.start")(function* startAnalyt
         },
         ui_host: `https://${region}.posthog.com`,
         ...(surface === "app" && { cross_subdomain_cookie: false, persistence_name: "app" }),
+    });
+    window.addEventListener("storage", ({ key, newValue }) => {
+        if (!key?.startsWith(LEGACY_CONSENT) || newValue !== "0") {
+            return;
+        }
+        if (key !== consentKey) {
+            consentKey = key;
+            client.set_config({ consent_persistence_name: key });
+        }
+        chooseConsent(false);
     });
     if (marketing) {
         recordOnFirstInteraction(client);

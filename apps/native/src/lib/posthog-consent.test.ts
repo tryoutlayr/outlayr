@@ -31,6 +31,7 @@ vi.mock("@/lib/analytics-choice", () => ({ reportAnalyticsChoiceCommand: report.
 vi.mock("@/state/atom-registry", () => ({ appAtomRegistry: {} }));
 vi.mock("@/state/use-atom-action", () => ({ fireAtomCommand: report.fire }));
 vi.mock("@/lib/posthog", () => ({
+    flushLaunchLink: vi.fn(),
     startPostHog: (share: boolean, crash: boolean) => mockStart(share, crash),
     crashReporter: { optIn: () => mockCrashOptIn(), optOut: () => mockCrashOptOut() },
     posthog: { optIn: () => mockOptIn(), optOut: () => mockOptOut() },

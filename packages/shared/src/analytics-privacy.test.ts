@@ -120,4 +120,6 @@ test("honors a legacy refusal even when a visitor skips straight to a new projec
     entries.set("__ph_opt_in_out_us", "0");
     expect(entries.get(key)).toBe("0");
     expect(entries.get(consentStorageKey(storage, "eu", "site"))).toBe("0");
+    entries.set("__ph_opt_in_out_eu", "1");
+    expect(entries.get(consentStorageKey(storage, "eu", "app"))).toBe("0");
 });

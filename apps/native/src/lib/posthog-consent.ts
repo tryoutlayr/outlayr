@@ -4,7 +4,7 @@ import { activeProfileId, ledgerKey } from "@/lib/active-profile";
 import { reportAnalyticsChoiceCommand } from "@/lib/analytics-choice";
 import { useCloudAccount } from "@/lib/convex";
 import { useLayoutMirror, useMirror } from "@/lib/lifecycle";
-import { crashReporter, posthog, startPostHog } from "@/lib/posthog";
+import { crashReporter, flushLaunchLink, posthog, startPostHog } from "@/lib/posthog";
 import { SILENT } from "@/state/atom-command";
 import { appAtomRegistry } from "@/state/atom-registry";
 import { fireAtomCommand } from "@/state/use-atom-action";
@@ -23,7 +23,7 @@ export function useAnalyticsConsent() {
         if (posthog === null || db === null) {
             return;
         }
-        void (share ? posthog.optIn() : posthog.optOut());
+        void (share ? posthog.optIn().then(flushLaunchLink) : posthog.optOut());
     });
     useMirror([db, crash], () => {
         if (crashReporter === null || db === null) {

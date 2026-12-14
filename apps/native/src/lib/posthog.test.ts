@@ -42,6 +42,7 @@ test("drops startup events despite a stale SDK grant and never replays a refused
     client.captureAppLink("backup_file", true);
     client.startPostHog(false, false);
     client.startPostHog(true, false);
+    client.flushLaunchLink();
     expect(sent).toStrictEqual([]);
     client.captureAppLink("log", false);
     expect(sent).toStrictEqual([{ event: "app_link_opened", properties: { cold_start: false, target: "log" } }]);
@@ -52,6 +53,8 @@ test("keeps a cold link for a consenting device without turning on crash reports
     client.captureAppLink("backup_file", true);
     expect(sent).toStrictEqual([]);
     client.startPostHog(true, false);
+    expect(sent).toStrictEqual([{ event: "Application Updated", properties: {} }]);
+    client.flushLaunchLink();
     client.startPostHog(false, true);
     client.posthog?.capture("Application Opened");
     expect(sent).toStrictEqual([
