@@ -166,7 +166,7 @@ function Kpis({ data, tab }: { data: RecurringData; tab: RecurringTab }) {
                     <>
                         {kpis.change === null || Math.abs(kpis.change) < MIN_CHANGE ? null : (
                             <Trend goodWhenUp={false} value={kpis.change}>
-                                {changeFormat.format(kpis.change)}
+                                {changeFormat.format(Number(kpis.change.toFixed(1)))}
                             </Trend>
                         )}
                         {copy.kpi.ofIncome({ share: percent((kpis.ofIncome ?? 0) / PERCENT) })}

@@ -33,7 +33,7 @@ export function useInsightsFormat({
     const monthDay = new Intl.DateTimeFormat(dated, { day: "numeric", month: "short", timeZone: "UTC" });
     const plain = new Intl.NumberFormat(numberLocale, { maximumFractionDigits: 1, notation: "compact" });
     const signedPercent = signedPercentFormat(numberLocale);
-    const magnitude = new Intl.NumberFormat(numberLocale, { maximumFractionDigits: 1, style: "percent" });
+    const magnitude = new Intl.NumberFormat(numberLocale, { maximumFractionDigits: 1, style: "unit", unit: "percent" });
     const tenthPercent = new Intl.NumberFormat(numberLocale, {
         maximumFractionDigits: 1,
         minimumFractionDigits: 1,
@@ -69,7 +69,7 @@ export function useInsightsFormat({
         /** A ratio as a signed percent, to one decimal: "+1,166.7%". */
         percent: (ratio: number) => signedPercent.format(ratio),
         /** An unsigned ratio as a percent to one decimal for copy that writes its own sign: "1,166.7%". */
-        magnitude: (ratio: number) => magnitude.format(Math.abs(ratio)),
+        magnitude: (ratio: number) => magnitude.format(Math.abs(ratio) * 100),
         /** A ratio as a whole percent: "37%". */
         share,
         /** A ratio as a signed whole percent: "+12%", "0%". */

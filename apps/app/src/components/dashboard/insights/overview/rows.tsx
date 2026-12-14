@@ -11,6 +11,7 @@ import { NEUTRAL_COLOR } from "@/lib/dashboard-series-ledger";
 import { useInsightsFormat } from "../format";
 import { FIGURE, Pill, stepStyle } from "../parts";
 import type { PaceBand, DaySpend, Finding, SteadyFinding } from "./findings";
+import { QUIET_BAND } from "./findings";
 import { categoryHistory } from "./model";
 import { useFindingWords } from "./words";
 
@@ -287,7 +288,9 @@ function QuietRow({ band }: { band: PaceBand }) {
                 <Glyph icon={CheckmarkCircle02Icon} size={16} />
             </span>
             <span className="min-w-0">
-                <span className="text-app-label block font-medium [overflow-wrap:anywhere]">{copy.title}</span>
+                <span className="text-app-label block font-medium [overflow-wrap:anywhere]">
+                    {copy.title({ percent: fmt.share(QUIET_BAND) })}
+                </span>
                 <span className="text-muted-foreground text-app-caption block [overflow-wrap:anywhere]">
                     {copy.detail({ spent: fmt.amount(band.spent), usual: fmt.amount(band.usual) })}
                 </span>

@@ -6,6 +6,7 @@ import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useInsightsFormat } from "../format";
 import type { Tone } from "../parts";
 import type { Finding } from "./findings";
+import { QUIET_BAND } from "./findings";
 
 export interface FindingChip {
     text: string;
@@ -135,7 +136,7 @@ export function useFindingWords() {
                 }).value;
             }
             case "steady": {
-                return copy.steady.detail.value;
+                return copy.steady.detail({ percent: fmt.share(QUIET_BAND) }).value;
             }
             case "kept": {
                 return copy.kept.detail({ amount: fmt.amount(finding.kept), income: fmt.amount(finding.income) }).value;
@@ -165,7 +166,7 @@ export function useFindingWords() {
                 return { text: fmt.amount(finding.amount), tone: "flat" };
             }
             case "steady": {
-                return { text: copy.steady.chip.value, tone: "flat" };
+                return { text: copy.steady.chip({ percent: fmt.share(QUIET_BAND) }).value, tone: "flat" };
             }
             case "kept": {
                 return { text: fmt.signed(finding.kept), tone: finding.kept < 0 ? "bad" : "good" };

@@ -311,28 +311,32 @@ const dashboardInsightsOverview = {
                         ko: "카테고리 {{count}}개가 안정적이었어요",
                     })
                 ),
-                detail: t({
-                    en: "Each within 3% of usual.",
-                    de: "Jede innerhalb von 3 % des Üblichen.",
-                    es: "Cada una dentro del 3% de lo normal.",
-                    fr: "Chacune à moins de 3 % de son habitude.",
-                    pt: "Cada uma dentro de 3% do habitual.",
-                    it: "Ognuna entro il 3% del solito.",
-                    nl: "Elk binnen 3% van het gebruikelijke.",
-                    ja: "どれも普段の3%以内です。",
-                    ko: "모두 평소의 3% 이내예요.",
-                }),
-                chip: t({
-                    en: "0 to 3%",
-                    de: "0 bis 3 %",
-                    es: "0 a 3%",
-                    fr: "0 à 3 %",
-                    pt: "0 a 3%",
-                    it: "0-3%",
-                    nl: "0 tot 3%",
-                    ja: "0〜3%",
-                    ko: "0~3%",
-                }),
+                detail: insert(
+                    t({
+                        en: "Each within {{percent}} of usual.",
+                        de: "Jede innerhalb von {{percent}} des Üblichen.",
+                        es: "Cada una dentro del {{percent}} de lo normal.",
+                        fr: "Chacune à moins de {{percent}} de son habitude.",
+                        pt: "Cada uma dentro de {{percent}} do habitual.",
+                        it: "Ognuna entro il {{percent}} del solito.",
+                        nl: "Elk binnen {{percent}} van het gebruikelijke.",
+                        ja: "どれも普段の{{percent}}以内です。",
+                        ko: "모두 평소의 {{percent}} 이내예요.",
+                    })
+                ),
+                chip: insert(
+                    t({
+                        en: "0 to {{percent}}",
+                        de: "0 bis {{percent}}",
+                        es: "0 a {{percent}}",
+                        fr: "0 à {{percent}}",
+                        pt: "0 a {{percent}}",
+                        it: "0-{{percent}}",
+                        nl: "0 tot {{percent}}",
+                        ja: "0〜{{percent}}",
+                        ko: "0~{{percent}}",
+                    })
+                ),
             },
             kept: {
                 title: insert(
@@ -376,17 +380,19 @@ const dashboardInsightsOverview = {
                 ),
             },
             quiet: {
-                title: t({
-                    en: "Everything within 3% of usual",
-                    de: "Alles innerhalb von 3 % des Üblichen",
-                    es: "Todo dentro del 3% de lo normal",
-                    fr: "Tout à moins de 3 % de l'habitude",
-                    pt: "Tudo dentro de 3% do habitual",
-                    it: "Tutto entro il 3% del solito",
-                    nl: "Alles binnen 3% van het gebruikelijke",
-                    ja: "すべて普段の3%以内です",
-                    ko: "모두 평소의 3% 이내예요",
-                }),
+                title: insert(
+                    t({
+                        en: "Everything within {{percent}} of usual",
+                        de: "Alles innerhalb von {{percent}} des Üblichen",
+                        es: "Todo dentro del {{percent}} de lo normal",
+                        fr: "Tout à moins de {{percent}} de l'habitude",
+                        pt: "Tudo dentro de {{percent}} do habitual",
+                        it: "Tutto entro il {{percent}} del solito",
+                        nl: "Alles binnen {{percent}} van het gebruikelijke",
+                        ja: "すべて普段の{{percent}}以内です",
+                        ko: "모두 평소의 {{percent}} 이내예요",
+                    })
+                ),
                 detail: insert(
                     t({
                         en: "{{spent}} against {{usual}}. Nothing needs a look.",

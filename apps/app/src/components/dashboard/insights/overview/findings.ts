@@ -6,7 +6,7 @@ import { standouts } from "../answers";
 import type { Usual } from "../answers";
 import type { Pace, PacePoint, Subscriptions } from "./model";
 
-const QUIET_BAND = 0.03;
+export const QUIET_BAND = 0.03;
 
 export interface FindingBase {
     /** Stable across periods, so a link can name it. */
