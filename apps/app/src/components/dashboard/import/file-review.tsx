@@ -2,6 +2,7 @@ import AlertCircleIcon from "@hugeicons/core-free-icons/AlertCircleIcon";
 import RefreshIcon from "@hugeicons/core-free-icons/RefreshIcon";
 import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import { Button } from "panelui-web/button";
+import { Kpi } from "panelui-web/kpi";
 import { Table } from "panelui-web/table";
 import { Tabs } from "panelui-web/tabs";
 import { useState } from "react";
@@ -10,6 +11,7 @@ import { useIntlayer } from "react-intlayer";
 
 import { Glyph } from "@/components/dashboard/accounts/glyph";
 import { heldBalance } from "@/components/dashboard/accounts/model";
+import { KpiBand } from "@/components/dashboard/accounts/parts";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { MerchantTile } from "@/components/ledger/tiles";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -23,7 +25,7 @@ import { useDisplayFormat } from "@/lib/ledger-settings";
 import { changeIntoAccount } from "./draft";
 import type { Draft, DraftStore } from "./draft";
 import { AccountPick, CategoryPick, NONE, Pager, useEntryDay } from "./file-parts";
-import { HEAD, useRecordDay } from "./history";
+import { HEAD, netTone, useRecordDay } from "./history";
 import type { FileModel, ModelRow } from "./model";
 import { Card, ContextStrip, ImportBar, ImportPage, SOURCE_ICON, StepLine } from "./parts";
 
@@ -84,6 +86,28 @@ const filterOf = (row: ModelRow): Exclude<Filter, "all"> => {
 const filterShown = (filter: Filter, duplicates: number): Filter =>
     filter === "duplicates" && duplicates === 0 ? "all" : filter;
 
+function ReviewFigure({
+    footer,
+    label,
+    tone = "",
+    value,
+}: {
+    footer: ReactNode;
+    label: ReactNode;
+    tone?: string;
+    value: ReactNode;
+}) {
+    return (
+        <Kpi className="app-rise-in gap-0">
+            <Kpi.Header>
+                <Kpi.Title>{label}</Kpi.Title>
+            </Kpi.Header>
+            <Kpi.Value className={`dash-figure mt-1 leading-6 font-semibold ${tone}`}>{value}</Kpi.Value>
+            <Kpi.Footer className="text-muted-foreground text-app-caption! mt-0.5 min-h-5">{footer}</Kpi.Footer>
+        </Kpi>
+    );
+}
+
 /** The balance check as one line in the context strip, or as the warn line on Done. */
 export function BalanceLine({
     accountId,
@@ -131,22 +155,36 @@ export function BalanceLine({
     );
 }
 
-function FoundLabel({ found, duplicate }: { found: ModelRow["found"]; duplicate: boolean }) {
+function ReviewCategory({
+    draft,
+    row,
+    store,
+    disabled,
+}: {
+    draft: Draft;
+    row: ModelRow;
+    store: DraftStore;
+    disabled: boolean;
+}) {
     const { flow, resolve } = useIntlayer("dashboard-import");
-    if (duplicate) {
-        return <span className="text-muted-foreground whitespace-nowrap">{flow.foundDuplicate}</span>;
-    }
-    if (found === "none") {
-        return <span className="text-app-warn whitespace-nowrap">{flow.foundNone}</span>;
-    }
-    const label: Record<Exclude<ModelRow["found"], "none">, ReactNode> = {
-        ai: resolve.fromAi,
-        entries: flow.foundDevice,
-        file: flow.foundFile,
-        rule: resolve.found.rule,
-        you: resolve.found.you,
-    };
-    return <span className="text-muted-foreground whitespace-nowrap">{label[found]}</span>;
+    return (
+        <div className="flex min-w-0 flex-col gap-0.5 py-1">
+            <CategoryPick
+                choice={row.category}
+                disabled={disabled}
+                income={row.income}
+                newName={row.fileCategory === null ? null : tidyLabel(row.fileCategory)}
+                onPick={(choice) =>
+                    store.change({ rowCategories: { ...draft.rowCategories, [String(row.index)]: choice } })
+                }
+            />
+            <span
+                className={`text-app-caption whitespace-normal ${row.found === "none" ? "text-app-warn" : "text-muted-foreground"}`}
+            >
+                {row.found === "none" ? flow.foundNone : resolve.found[row.found]}
+            </span>
+        </div>
+    );
 }
 
 function StatusCell({
@@ -250,6 +288,90 @@ function SelectAllBox({
     );
 }
 
+function netTotals(rows: readonly ModelRow[]) {
+    const totals = new Map<string, number>();
+    for (const row of rows) {
+        const amount = row.income ? row.amount : -row.amount;
+        totals.set(row.currency, (totals.get(row.currency) ?? 0) + amount);
+    }
+    return totals;
+}
+
+function ReviewSummary({
+    all,
+    rows,
+    newCount,
+}: {
+    all: readonly ModelRow[];
+    rows: readonly ModelRow[];
+    newCount: number;
+}) {
+    const { columns, done, flow, match, review } = useIntlayer("dashboard-import");
+    const { money } = useDisplayFormat();
+    const importing = rows.length;
+    const excludedDuplicates = all.filter((row) => row.duplicate !== null && !row.ticked).length;
+    const netByCurrency = netTotals(rows);
+    return (
+        <KpiBand>
+            <ReviewFigure
+                footer={match.previewCount({ shown: importing, total: all.length })}
+                label={columns.entries}
+                value={importing.toLocaleString()}
+            />
+            <ReviewFigure
+                footer={
+                    excludedDuplicates > 0 ? done.duplicatesSkipped({ count: excludedDuplicates }) : done.noDuplicates
+                }
+                label={review.duplicates}
+                tone={excludedDuplicates > 0 ? "text-app-warn" : ""}
+                value={excludedDuplicates.toLocaleString()}
+            />
+            <ReviewFigure
+                footer={review.newEntries({ count: newCount })}
+                label={flow.netChange}
+                value={
+                    netByCurrency.size === 0 ? (
+                        "–"
+                    ) : (
+                        <span className="flex flex-col">
+                            {[...netByCurrency].map(([code, total]) => (
+                                <span className={netTone(total)} key={code}>
+                                    {money(total, code, "always")}
+                                </span>
+                            ))}
+                        </span>
+                    )
+                }
+            />
+        </KpiBand>
+    );
+}
+
+function useAccountLabel(model: FileModel, accountId: string | null, hasAccountColumn: boolean) {
+    const copy = useIntlayer("dashboard-import");
+    const { match, review } = copy;
+    const { ledger } = useDashboard();
+    const account = openAccounts(ledger.books).find((row) => row.localId === accountId) ?? null;
+    const accountName = account?.name ?? match.none.value;
+    return (row: ModelRow) => {
+        if (!hasAccountColumn) {
+            return accountName;
+        }
+        const value = row.fileAccount;
+        if (value === null) {
+            return match.none.value;
+        }
+        const choice = model.accounts.find((each) => each.value === value)?.choice;
+        if (choice?.kind === "existing") {
+            return ledger.books.accounts.find((each) => each.localId === choice.id)?.name ?? value;
+        }
+        if (choice?.kind === "new") {
+            return choice.type === "card" ? copy.resolve.newCard : copy.resolve.newAccount;
+        }
+        return choice?.kind === "skip" ? review.leftOut : value;
+    };
+}
+
 export function ReviewStep({
     blocked,
     draft,
@@ -292,6 +414,7 @@ export function ReviewStep({
     const hasAccountColumn = draft.targets.includes("account");
     const accountId = hasAccountColumn ? null : draft.intoAccountId;
     const currency = useAccountCurrency()(accountId);
+    const accountLabel = useAccountLabel(model, accountId, hasAccountColumn);
     const count = (which: Exclude<Filter, "all">) => model.rows.filter((row) => filterOf(row) === which).length;
     const effective = filterShown(filter, count("duplicates"));
     const visible = effective === "all" ? model.rows : model.rows.filter((row) => filterOf(row) === effective);
@@ -399,12 +522,7 @@ export function ReviewStep({
         setSelected([]);
     };
 
-    const sum = picked.reduce((totals, row) => {
-        const code = row.currency;
-        totals.set(code, (totals.get(code) ?? 0) + (row.income ? row.amount : -row.amount));
-        return totals;
-    }, new Map<string, number>());
-
+    const sum = netTotals(picked);
     const head =
         picked.length > 0 ? (
             <div className="app-bulk-in flex min-h-11 w-full flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2">
@@ -412,12 +530,14 @@ export function ReviewStep({
                     <b className="font-medium">{flow.selectedCount({ count: String(picked.length) })}</b>
                     <span className="dash-figure text-muted-foreground flex flex-col">
                         {[...sum].map(([code, total]) => (
-                            <span key={code}>{money(total, code, "always")}</span>
+                            <span className={netTone(total)} key={code}>
+                                {money(total, code, "always")}
+                            </span>
                         ))}
                     </span>
                 </span>
                 <span className="ms-auto flex flex-wrap items-center gap-2">
-                    <span className="w-48">
+                    <span className="w-full min-w-0 sm:w-48">
                         <CategoryPick
                             choice={shared ?? { kind: "none" }}
                             disabled={failed || mixed || entering.length === 0}
@@ -492,13 +612,13 @@ export function ReviewStep({
                                     extra={[{ label: copy.match.none.value, value: NONE }]}
                                     onPick={pickInto}
                                     placeholder={copy.resolve.pickAccount.value}
-                                    value={draft.intoAccountId}
+                                    value={draft.intoAccountId ?? NONE}
                                     withCode
                                 />
                             </span>
                         </span>
                     )}
-                    <b className="min-w-0 truncate font-medium">{fileLabel(draft)}</b>
+                    <b className="min-w-0 font-medium wrap-break-word">{fileLabel(draft)}</b>
                     <span className="text-muted-foreground dash-figure">
                         {review.newEntries({ count: newCount })}
                         {duplicateCount > 0 ? (
@@ -527,6 +647,9 @@ export function ReviewStep({
                     </Button>
                 </div>
             ) : null}
+            <div className="mt-4">
+                <ReviewSummary all={model.rows} rows={rows} newCount={newCount} />
+            </div>
             <div className="mt-4 flex flex-col gap-4">
                 <Card
                     className="min-w-0 flex-1"
@@ -540,17 +663,17 @@ export function ReviewStep({
                                 pages={pages}
                             />
                             {draft.source === "pdf" ? (
-                                <span className="text-muted-foreground max-sm:hidden">{upload.privacyPdf}</span>
+                                <span className="text-muted-foreground">{upload.privacyPdf}</span>
                             ) : null}
                             {draft.source !== "pdf" && draft.suggestions !== null ? (
-                                <span className="text-muted-foreground max-sm:hidden">{copy.resolve.privacyLine}</span>
+                                <span className="text-muted-foreground">{copy.resolve.privacyLine}</span>
                             ) : null}
                         </>
                     }
                     head={<div className="flex min-h-10 w-full items-center ps-4">{head}</div>}
                 >
                     <div data-rows-enter>
-                        <Table containerClassName="overflow-x-auto max-sm:hidden">
+                        <Table containerClassName="overflow-x-auto @max-4xl:hidden">
                             <Table.Header>
                                 <Table.Row className="border-b-0">
                                     <Table.Head className={`${HEAD} w-10`}>
@@ -561,9 +684,9 @@ export function ReviewStep({
                                             some={someChosen}
                                         />
                                     </Table.Head>
-                                    <Table.Head className={`${HEAD} w-full`}>{columns.merchant}</Table.Head>
+                                    <Table.Head className={`${HEAD} w-1/3`}>{columns.merchant}</Table.Head>
+                                    <Table.Head className={`${HEAD} max-md:hidden`}>{review.account}</Table.Head>
                                     <Table.Head className={HEAD}>{columns.category}</Table.Head>
-                                    <Table.Head className={`${HEAD} max-lg:hidden`}>{columns.foundBy}</Table.Head>
                                     <Table.Head className={HEAD}>{columns.date}</Table.Head>
                                     <Table.Head align="end" className={HEAD}>
                                         {columns.amount}
@@ -589,7 +712,7 @@ export function ReviewStep({
                                                     onCheckedChange={(checked) => select(row, checked)}
                                                 />
                                             </Table.Cell>
-                                            <Table.Cell className={`${ROW} w-full max-w-0`}>
+                                            <Table.Cell className={`${ROW} w-1/3 max-w-0 min-w-36`}>
                                                 <span
                                                     className={`flex min-w-0 items-center gap-2 ${dim ? "text-muted-foreground" : ""}`}
                                                 >
@@ -616,31 +739,25 @@ export function ReviewStep({
                                                     </span>
                                                 </span>
                                             </Table.Cell>
-                                            <Table.Cell className={`${ROW} w-52 ${dim ? "opacity-50" : ""}`}>
-                                                <CategoryPick
-                                                    choice={row.category}
-                                                    disabled={dim || failed}
-                                                    income={row.income}
-                                                    newName={
-                                                        row.fileCategory === null ? null : tidyLabel(row.fileCategory)
-                                                    }
-                                                    onPick={(choice) => {
-                                                        const key = String(row.index);
-                                                        store.change({
-                                                            rowCategories: { ...draft.rowCategories, [key]: choice },
-                                                        });
-                                                    }}
-                                                />
+                                            <Table.Cell className={`${ROW} max-md:hidden`}>
+                                                <span className="text-muted-foreground block max-w-40 min-w-20 wrap-anywhere whitespace-normal">
+                                                    {accountLabel(row)}
+                                                </span>
                                             </Table.Cell>
-                                            <Table.Cell className={`${ROW} max-lg:hidden`}>
-                                                <FoundLabel duplicate={duplicate} found={row.found} />
+                                            <Table.Cell className={`${ROW} w-1/4 min-w-52 ${dim ? "opacity-50" : ""}`}>
+                                                <ReviewCategory
+                                                    draft={draft}
+                                                    row={row}
+                                                    store={store}
+                                                    disabled={dim || failed}
+                                                />
                                             </Table.Cell>
                                             <Table.Cell className={`${ROW} text-muted-foreground whitespace-nowrap`}>
                                                 {day(row.at)}
                                             </Table.Cell>
                                             <Table.Cell
                                                 align="end"
-                                                className={`${ROW} dash-figure text-app-body! whitespace-nowrap ${dim ? "text-muted-foreground/70" : ""} ${row.income && !dim ? "text-app-income" : ""}`}
+                                                className={`${ROW} dash-figure text-app-body! whitespace-nowrap ${dim ? "text-muted-foreground/70" : netTone(row.income ? row.amount : -row.amount)}`}
                                             >
                                                 {money(row.income ? row.amount : -row.amount, row.currency, "always")}
                                             </Table.Cell>
@@ -657,7 +774,7 @@ export function ReviewStep({
                                 })}
                             </Table.Body>
                         </Table>
-                        <div className="flex min-h-10 items-center gap-2 border-b px-4 sm:hidden">
+                        <div className="flex min-h-10 items-center gap-2 border-b px-4 @4xl:hidden">
                             <SelectAllBox
                                 all={allChosen}
                                 disabled={failed || visible.length === 0}
@@ -666,7 +783,7 @@ export function ReviewStep({
                             />
                             <span className="text-app-label text-muted-foreground">{review.selectAll}</span>
                         </div>
-                        <ul className="divide-border divide-y sm:hidden">
+                        <ul className="divide-border divide-y @4xl:hidden">
                             {shown.map((row) => {
                                 const duplicate = row.duplicate !== null;
                                 const dim = duplicate && !row.ticked;
@@ -685,12 +802,12 @@ export function ReviewStep({
                                         <div className="min-w-0 flex-1">
                                             <div className="flex min-w-0 items-baseline gap-2">
                                                 <b
-                                                    className={`text-app-body min-w-0 flex-1 truncate font-medium ${dim ? "text-muted-foreground" : ""}`}
+                                                    className={`text-app-body min-w-0 flex-1 font-medium wrap-break-word ${dim ? "text-muted-foreground" : ""}`}
                                                 >
                                                     {row.name}
                                                 </b>
                                                 <span
-                                                    className={`dash-figure flex-none ${dim ? "text-muted-foreground/70" : ""} ${row.income && !dim ? "text-app-income" : ""}`}
+                                                    className={`dash-figure flex-none whitespace-nowrap ${dim ? "text-muted-foreground/70" : netTone(row.income ? row.amount : -row.amount)}`}
                                                 >
                                                     {money(
                                                         row.income ? row.amount : -row.amount,
@@ -699,30 +816,10 @@ export function ReviewStep({
                                                     )}
                                                 </span>
                                             </div>
-                                            <div className="text-app-label text-muted-foreground flex min-w-0 items-center gap-1.5">
-                                                <span className="max-w-40 min-w-0">
-                                                    <CategoryPick
-                                                        choice={row.category}
-                                                        disabled={dim || failed}
-                                                        income={row.income}
-                                                        newName={
-                                                            row.fileCategory === null
-                                                                ? null
-                                                                : tidyLabel(row.fileCategory)
-                                                        }
-                                                        onPick={(choice) => {
-                                                            const key = String(row.index);
-                                                            store.change({
-                                                                rowCategories: {
-                                                                    ...draft.rowCategories,
-                                                                    [key]: choice,
-                                                                },
-                                                            });
-                                                        }}
-                                                    />
-                                                </span>
-                                                <span aria-hidden>·</span>
+                                            <div className="text-app-label text-muted-foreground flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
                                                 <span className="dash-figure flex-none">{day(row.at)}</span>
+                                                <span aria-hidden>·</span>
+                                                <span className="min-w-0 wrap-break-word">{accountLabel(row)}</span>
                                                 <span className="ms-auto">
                                                     <StatusCell
                                                         locked={failed}
@@ -732,9 +829,17 @@ export function ReviewStep({
                                                     />
                                                 </span>
                                             </div>
+                                            <div className="mt-2 w-full min-w-0">
+                                                <ReviewCategory
+                                                    draft={draft}
+                                                    row={row}
+                                                    store={store}
+                                                    disabled={dim || failed}
+                                                />
+                                            </div>
                                             {duplicate ? (
                                                 <div className="text-app-caption text-muted-foreground flex items-center gap-2">
-                                                    <span className="truncate">
+                                                    <span className="wrap-break-word">
                                                         {flow.alreadyInNote({
                                                             when: row.duplicate
                                                                 ? recordDay.short(row.duplicate.at)

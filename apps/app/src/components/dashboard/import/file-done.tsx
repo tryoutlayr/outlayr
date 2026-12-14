@@ -4,6 +4,7 @@ import UndoIcon from "@hugeicons/core-free-icons/UndoIcon";
 import { importCapsPassed } from "@outlayr/importer/pro-caps";
 import { countBucket } from "@outlayr/money/count-bucket";
 import { capture } from "@outlayr/shared/analytics";
+import { Link } from "@tanstack/react-router";
 import { Button } from "panelui-web/button";
 import { Input } from "panelui-web/input";
 import { Kpi } from "panelui-web/kpi";
@@ -36,7 +37,7 @@ import type { CurrencyTotals, SavedRow } from "./done-totals";
 import type { Draft } from "./draft";
 import { CategoryShown, useEntryDay } from "./file-parts";
 import { BalanceLine, fileLabel, importable, useAccountCurrency } from "./file-review";
-import { HEAD, useSeeEntries } from "./history";
+import { HEAD, netTone, useRecordDay, useSeeEntries } from "./history";
 import type { FileModel } from "./model";
 import { useNotionAllowed } from "./notion";
 import { Card, ContextStrip, ImportBar, ImportPage, SOURCE_ICON, StepLine } from "./parts";
@@ -48,6 +49,7 @@ import type { ImportRecord } from "./store";
 import { UndoDialog, useDraftStore, useImportStore } from "./undo";
 
 const ROW = "h-[50px] px-3 py-0 align-middle text-app-label! first:ps-4 last:pe-4";
+const LATEST_ROW = "px-3 py-2 align-middle text-app-label! first:ps-4 last:pe-4";
 const MATCHED = 0.005;
 
 export interface Finished {
@@ -235,7 +237,7 @@ export function ImportingStep({ count, draft }: { count: number; draft: Draft })
                 }
             >
                 <span className="text-app-label flex flex-wrap items-baseline gap-x-2">
-                    <b className="min-w-0 truncate font-medium">{fileLabel(draft)}</b>
+                    <b className="min-w-0 font-medium wrap-break-word">{fileLabel(draft)}</b>
                     <span className="text-muted-foreground">{importing.keepOpen}</span>
                 </span>
                 <StepLine className="block pt-0.5" step="review" />
@@ -265,10 +267,10 @@ function DoneKpi({
     return (
         <Kpi className="app-rise-in gap-0 [animation-delay:calc(sibling-index()*40ms)]">
             <Kpi.Header>
-                <Kpi.Title>{label}</Kpi.Title>
+                <Kpi.Title className="h-auto! wrap-anywhere whitespace-normal!">{label}</Kpi.Title>
             </Kpi.Header>
-            <Kpi.Value className={`dash-figure mt-2 truncate leading-7 font-semibold ${tone}`}>{value}</Kpi.Value>
-            <Kpi.Footer className="text-muted-foreground text-app-caption! mt-1 -mb-0.5 h-5">{children}</Kpi.Footer>
+            <Kpi.Value className={`dash-figure mt-2 leading-7 font-semibold ${tone}`}>{value}</Kpi.Value>
+            <Kpi.Footer className="text-muted-foreground text-app-caption! mt-1 -mb-0.5 min-h-5">{children}</Kpi.Footer>
         </Kpi>
     );
 }
@@ -310,8 +312,8 @@ function WhereItWent({
             }
             title={done.whereItWent}
         >
-            <Table containerClassName="overflow-x-auto">
-                <Table.Header>
+            <Table className="max-sm:block" containerClassName="overflow-x-auto">
+                <Table.Header className="max-sm:sr-only">
                     <Table.Row className="border-b-0">
                         <Table.Head className={HEAD}>{columns.category}</Table.Head>
                         <Table.Head align="end" className={`${HEAD} w-20`}>
@@ -323,7 +325,7 @@ function WhereItWent({
                         </Table.Head>
                     </Table.Row>
                 </Table.Header>
-                <Table.Body>
+                <Table.Body className="max-sm:block max-sm:[&_td]:h-auto! max-sm:[&_td]:px-0! max-sm:[&_tr]:grid max-sm:[&_tr]:grid-cols-[minmax(0,1fr)_auto] max-sm:[&_tr]:items-baseline max-sm:[&_tr]:gap-x-2 max-sm:[&_tr]:px-4 max-sm:[&_tr]:py-3">
                     {byCurrency.map((currency) => (
                         <Fragment key={currency.currency}>
                             {many ? (
@@ -338,11 +340,19 @@ function WhereItWent({
                                     (group.id ? look(group.id)?.color : null) ?? "var(--color-muted-foreground)";
                                 return (
                                     <Table.Row key={`${currency.currency}-${group.id ?? "none"}`}>
-                                        <Table.Cell className={ROW}>
+                                        <Table.Cell
+                                            className={`${ROW} w-full wrap-anywhere whitespace-normal sm:max-w-0`}
+                                        >
                                             <CategoryShown id={group.id} />
                                         </Table.Cell>
-                                        <Table.Cell align="end" className={`${ROW} text-muted-foreground`}>
-                                            {group.count}
+                                        <Table.Cell
+                                            align="end"
+                                            className={`${ROW} text-muted-foreground max-sm:col-span-2 max-sm:row-start-2 max-sm:text-start!`}
+                                        >
+                                            <span className="sm:hidden">
+                                                {done.entriesCount({ count: group.count })}
+                                            </span>
+                                            <span className="dash-figure max-sm:hidden">{group.count}</span>
                                         </Table.Cell>
                                         <Table.Cell className={`${ROW} w-[280px] max-md:hidden`}>
                                             <span className="bg-app-fill block h-1.5 w-full max-w-60 overflow-hidden rounded-full">
@@ -357,22 +367,25 @@ function WhereItWent({
                                                 />
                                             </span>
                                         </Table.Cell>
-                                        <Table.Cell align="end" className={`${ROW} dash-figure text-app-body!`}>
+                                        <Table.Cell
+                                            align="end"
+                                            className={`${ROW} dash-figure text-app-body! text-app-spend whitespace-nowrap`}
+                                        >
                                             {money(-group.amount, currency.currency, "always")}
                                         </Table.Cell>
                                     </Table.Row>
                                 );
                             })}
                             <Table.Row className="border-b-0" key={`${currency.currency}-net`}>
-                                <Table.Cell className={`${ROW} font-medium`}>
+                                <Table.Cell className={`${ROW} font-medium wrap-anywhere whitespace-normal`}>
                                     {flow.netChange}{" "}
                                     {many ? <span className="text-muted-foreground">{currency.currency}</span> : null}
                                 </Table.Cell>
-                                <Table.Cell className={ROW} />
+                                <Table.Cell className={`${ROW} max-sm:hidden`} />
                                 <Table.Cell className={`${ROW} max-md:hidden`} />
                                 <Table.Cell
                                     align="end"
-                                    className={`${ROW} dash-figure text-app-body! font-medium ${currency.net > 0 ? "text-app-income" : ""}`}
+                                    className={`${ROW} dash-figure text-app-body! font-medium ${netTone(currency.net)}`}
                                 >
                                     {money(currency.net, currency.currency, "always")}
                                 </Table.Cell>
@@ -425,8 +438,8 @@ function FaultyRows({
                 </b>
                 <span className="text-muted-foreground text-app-caption">{done.retryNote}</span>
             </div>
-            <Table containerClassName="overflow-x-auto">
-                <Table.Header>
+            <Table className="max-sm:block" containerClassName="overflow-x-auto">
+                <Table.Header className="max-sm:sr-only">
                     <Table.Row className="border-b-0">
                         <Table.Head className={HEAD}>{columns.dateInFile}</Table.Head>
                         <Table.Head className={HEAD}>{columns.merchant}</Table.Head>
@@ -437,24 +450,33 @@ function FaultyRows({
                         </Table.Head>
                     </Table.Row>
                 </Table.Header>
-                <Table.Body>
+                <Table.Body className="max-sm:block">
                     {faulty.map((row) => {
                         const fix = fixes[row.index] ?? NO_FIX;
                         return (
-                            <Table.Row className="bg-app-warn/8" key={row.index}>
-                                <Table.Cell className={`${ROW} text-muted-foreground`}>
+                            <Table.Row
+                                className="max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:items-center max-sm:gap-2 max-sm:px-4 max-sm:py-3 max-sm:*:h-auto! max-sm:*:px-0!"
+                                key={row.index}
+                            >
+                                <Table.Cell
+                                    className={`${ROW} dash-figure text-muted-foreground wrap-anywhere whitespace-normal max-sm:col-span-2 max-sm:row-start-2`}
+                                >
                                     {row.dateText || "–"}
                                 </Table.Cell>
-                                <Table.Cell className={`${ROW} max-w-0`}>
-                                    <b className="text-app-body block truncate leading-4 font-medium">{row.label}</b>
+                                <Table.Cell
+                                    className={`${LATEST_ROW} max-sm:col-start-1 max-sm:row-start-1 sm:max-w-0`}
+                                >
+                                    <b className="text-app-body block leading-4 font-medium wrap-anywhere whitespace-normal">
+                                        {row.label}
+                                    </b>
                                 </Table.Cell>
-                                <Table.Cell className={ROW}>
-                                    <span className="text-app-warn flex items-center gap-1.5 whitespace-nowrap">
+                                <Table.Cell className={`${ROW} max-sm:col-span-2 max-sm:row-start-3`}>
+                                    <span className="text-app-warn flex items-center gap-1.5 whitespace-normal">
                                         <Glyph className="flex-none" icon={AlertCircleIcon} size={14} />
                                         {row.fault === "date" ? done.unreadableDate : done.unreadableAmount}
                                     </span>
                                 </Table.Cell>
-                                <Table.Cell className={`${ROW} w-36`}>
+                                <Table.Cell className={`${ROW} max-sm:col-span-2 max-sm:row-start-4 sm:w-36`}>
                                     {row.fault === "date" ? (
                                         <DateField
                                             ariaLabel={done.unreadableDate.value}
@@ -468,7 +490,7 @@ function FaultyRows({
                                     ) : (
                                         <Input
                                             aria-label={done.unreadableAmount.value}
-                                            className="dash-figure h-8 w-32"
+                                            className="dash-figure h-8 w-full sm:w-32"
                                             disabled={frozen}
                                             inputMode="decimal"
                                             onChange={(event) => onFix(row.index, { amount: event.target.value })}
@@ -477,7 +499,10 @@ function FaultyRows({
                                         />
                                     )}
                                 </Table.Cell>
-                                <Table.Cell align="end" className={`${ROW} dash-figure text-app-body!`}>
+                                <Table.Cell
+                                    align="end"
+                                    className={`${ROW} dash-figure text-app-body! whitespace-nowrap max-sm:col-start-2 max-sm:row-start-1 ${netTone((row.amount ?? 0) * (row.income ? 1 : -1))}`}
+                                >
                                     {row.amount === null
                                         ? "–"
                                         : money(row.income ? row.amount : -row.amount, currencyFor(row), "always")}
@@ -499,8 +524,31 @@ function FaultyRows({
     );
 }
 
-function ThisImport({ children, draft, intoName }: { children?: ReactNode; draft: Draft; intoName: ReactNode }) {
-    const { columns, flow, history, review, upload } = useIntlayer("dashboard-import");
+function UndoNote({ pending, standing }: { pending: boolean; standing: boolean }) {
+    const { done, history } = useIntlayer("dashboard-import");
+    if (!pending && !standing) {
+        return null;
+    }
+    return (
+        <p className="text-muted-foreground text-app-label px-4 pt-3 leading-5">
+            {pending ? history.undoRepairPending : done.changeMindText}
+        </p>
+    );
+}
+
+function ThisImport({
+    children,
+    draft,
+    intoName,
+    record,
+}: {
+    children?: ReactNode;
+    draft: Draft;
+    intoName: ReactNode;
+    record: ImportRecord;
+}) {
+    const { columns, flow, history, review } = useIntlayer("dashboard-import");
+    const recordDay = useRecordDay();
     let readBy: ReactNode = history.readByDevice;
     if (draft.source === "pdf") {
         readBy = history.readByAi;
@@ -509,11 +557,13 @@ function ThisImport({ children, draft, intoName }: { children?: ReactNode; draft
     }
     return (
         <Card title={review.thisImport}>
-            <Line label={upload.file}>{fileLabel(draft)}</Line>
+            <Line label={columns.source}>{fileLabel(draft)}</Line>
             <Line label={columns.into}>{intoName}</Line>
             <Line label={history.readBy} plain>
                 {readBy}
             </Line>
+            <Line label={columns.date}>{recordDay.short(record.at)}</Line>
+            <Line label={review.currency}>{record.currency}</Line>
             <Line label={flow.rowsInFile}>{draft.rows.length.toLocaleString()}</Line>
             {children}
         </Card>
@@ -523,8 +573,10 @@ function ThisImport({ children, draft, intoName }: { children?: ReactNode; draft
 function Line({ children, label, plain = false }: { children: ReactNode; label: ReactNode; plain?: boolean }) {
     return (
         <div className="text-app-label flex min-h-9 items-center gap-3 border-b px-4 last:border-0">
-            <span className="text-muted-foreground min-w-0 truncate">{label}</span>
-            <span className={`${plain ? "" : "dash-figure "}ms-auto max-w-56 truncate`}>{children}</span>
+            <span className="text-muted-foreground min-w-0 wrap-anywhere">{label}</span>
+            <span className={`${plain ? "" : "dash-figure "}ms-auto max-w-3/5 min-w-0 text-end wrap-anywhere`}>
+                {children}
+            </span>
         </div>
     );
 }
@@ -535,6 +587,7 @@ function DoneFigures({
     byCurrency,
     checkable,
     currencyFor,
+    intoName,
     partial,
     record,
     remaining,
@@ -546,17 +599,17 @@ function DoneFigures({
     byCurrency: readonly CurrencyTotals[];
     checkable: boolean;
     currencyFor: (row: FaultyRow) => string;
+    intoName: string;
     partial: boolean;
     record: ImportRecord;
     remaining: readonly FaultyRow[];
     statement: StatementCheck | null;
     written: number;
 }) {
-    const { done, flow } = useIntlayer("dashboard-import");
+    const { done, home, status } = useIntlayer("dashboard-import");
     const { money } = useDisplayFormat();
     const duplicatesNote =
         record.duplicates > 0 ? done.duplicatesSkipped({ count: record.duplicates }) : done.noDuplicates;
-    const many = byCurrency.length > 1;
     const outCount = byCurrency.reduce((sum, currency) => sum + currency.outCount, 0);
     const inCount = byCurrency.reduce((sum, currency) => sum + currency.inCount, 0);
     // The live rows are the truth; the record is only read when none are left to count.
@@ -574,27 +627,18 @@ function DoneFigures({
         <span key={currency}>{done.notWritten({ amount: money(amount, currency, "always") })}</span>
     ));
     // No live entry means the import's rows are gone, so a record total would restate what is no longer there.
-    const moneyByCurrency = (value: (currency: CurrencyTotals) => number) => {
-        if (byCurrency.length === 0) {
-            return "–";
-        }
-        const nonzero = many ? byCurrency.filter((currency) => value(currency) !== 0) : byCurrency.slice(0, 1);
-        const shown = nonzero.length > 0 ? nonzero : byCurrency.slice(0, 1);
-        const [first] = shown;
-        if (shown.length === 1 && first) {
-            return money(value(first), first.currency, "always");
-        }
-        return (
+    const net =
+        byCurrency.length === 0 ? (
+            "–"
+        ) : (
             <span className="flex flex-col">
-                {shown.map((currency) => (
-                    <span key={currency.currency}>{money(value(currency), currency.currency, "always")}</span>
+                {byCurrency.map(({ currency, net: amount }) => (
+                    <span className={netTone(amount)} key={currency}>
+                        {money(amount, currency, "always")}
+                    </span>
                 ))}
             </span>
         );
-    };
-    const spent = moneyByCurrency((currency) => -currency.out);
-    const received = moneyByCurrency((currency) => currency.in);
-    const net = moneyByCurrency((currency) => currency.net);
     const off = balance === null || statement === null || !checkable ? null : balance - statement.end;
     let balanceNote: ReactNode = null;
     let balanceTone = "";
@@ -627,9 +671,9 @@ function DoneFigures({
         );
     }
     return (
-        <KpiBand stacked={false}>
-            <DoneKpi label={done.added} value={written.toLocaleString()}>
-                {duplicatesNote}
+        <KpiBand>
+            <DoneKpi label={status.imported} value={written.toLocaleString()}>
+                <span className="wrap-break-word">{intoName}</span>
             </DoneKpi>
             {partial ? (
                 <>
@@ -645,14 +689,9 @@ function DoneFigures({
                     </DoneKpi>
                 </>
             ) : (
-                <>
-                    <DoneKpi label={flow.spent} tone="text-app-spend" value={spent}>
-                        {done.entriesCount({ count: outCount })}
-                    </DoneKpi>
-                    <DoneKpi label={flow.received} tone="text-app-income" value={received}>
-                        {done.entriesCount({ count: inCount })}
-                    </DoneKpi>
-                </>
+                <DoneKpi label={home.duplicatesSkipped} value={record.duplicates.toLocaleString()}>
+                    {duplicatesNote}
+                </DoneKpi>
             )}
             {extra}
         </KpiBand>
@@ -687,10 +726,87 @@ function RepairBar({
     );
 }
 
-export function DoneStep({ finished, onAnother }: { finished: Finished; onAnother: () => void }) {
-    const { done, flow, history, home, match } = useIntlayer("dashboard-import");
-    const { ledger } = useDashboard();
+function FileDates({ file, rows }: { file: string; rows: readonly { date: number }[] }) {
+    const { flow } = useIntlayer("dashboard-import");
     const day = useEntryDay();
+    if (rows.length === 0) {
+        return null;
+    }
+    const first = rows.reduce((low, row) => Math.min(low, row.date), Number.POSITIVE_INFINITY);
+    const last = rows.reduce((high, row) => Math.max(high, row.date), Number.NEGATIVE_INFINITY);
+    return (
+        <span className="text-muted-foreground min-w-0 wrap-anywhere">
+            {flow.fromFileLine({ file, first: day(first), last: day(last) })}
+        </span>
+    );
+}
+
+interface LatestRow {
+    amount: number;
+    categoryId: string | null;
+    currency: string | null;
+    date: number;
+    income: boolean;
+    localId: string;
+    note: string;
+}
+
+function LatestEntries({ currency, rows }: { currency: string; rows: readonly LatestRow[] }) {
+    const { columns, history } = useIntlayer("dashboard-import");
+    const { money } = useDisplayFormat();
+    const day = useEntryDay();
+    return (
+        <Card title={history.entriesAdded}>
+            <Table containerClassName="overflow-x-auto">
+                <Table.Header>
+                    <Table.Row className="border-b-0">
+                        <Table.Head className={`${HEAD} w-full`}>{columns.merchant}</Table.Head>
+                        <Table.Head className={`${HEAD} max-sm:hidden`}>{columns.category}</Table.Head>
+                        <Table.Head className={`${HEAD} max-sm:hidden`}>{columns.date}</Table.Head>
+                        <Table.Head align="end" className={HEAD}>
+                            {columns.amount}
+                        </Table.Head>
+                    </Table.Row>
+                </Table.Header>
+                <Table.Body>
+                    {rows.map((row) => (
+                        <Table.Row key={row.localId}>
+                            <Table.Cell className={`${ROW} max-w-0`}>
+                                <span className="text-app-body block font-medium wrap-anywhere whitespace-normal">
+                                    {row.note}
+                                </span>
+                                <span className="flex flex-col items-start whitespace-normal sm:hidden">
+                                    <CategoryShown id={row.categoryId} />
+                                    <span className="dash-figure text-muted-foreground text-app-caption">
+                                        {day(row.date)}
+                                    </span>
+                                </span>
+                            </Table.Cell>
+                            <Table.Cell className={`${LATEST_ROW} max-sm:hidden`}>
+                                <CategoryShown id={row.categoryId} />
+                            </Table.Cell>
+                            <Table.Cell
+                                className={`${LATEST_ROW} text-muted-foreground dash-figure whitespace-nowrap max-sm:hidden`}
+                            >
+                                {day(row.date)}
+                            </Table.Cell>
+                            <Table.Cell
+                                align="end"
+                                className={`${LATEST_ROW} dash-figure text-app-body! whitespace-nowrap ${row.income ? "text-app-income" : "text-app-spend"}`}
+                            >
+                                {money(row.income ? row.amount : -row.amount, row.currency ?? currency, "always")}
+                            </Table.Cell>
+                        </Table.Row>
+                    ))}
+                </Table.Body>
+            </Table>
+        </Card>
+    );
+}
+
+export function DoneStep({ finished, onAnother }: { finished: Finished; onAnother: () => void }) {
+    const { done, flow, home, match, status, tabs } = useIntlayer("dashboard-import");
+    const { ledger } = useDashboard();
 
     const see = useSeeEntries();
     const committer = useLedgerCommitter();
@@ -724,14 +840,16 @@ export function DoneStep({ finished, onAnother }: { finished: Finished; onAnothe
     const standing = undoable(records)?.id === record.id && !retrying;
     const { offsetAt } = ledger;
     const savedIds = new Set(record.entryIds);
-    const savedRows: SavedRow[] = ledger.books.transactions
-        .filter((row) => row.deletedAt === null && savedIds.has(row.localId))
-        .map((row) => ({
-            amount: row.amount,
-            categoryId: row.categoryId ?? null,
-            currency: row.currency ?? record.currency,
-            income: row.income,
-        }));
+    const savedTransactions = ledger.books.transactions.filter(
+        (row) => row.deletedAt === null && savedIds.has(row.localId)
+    );
+    const savedRows: SavedRow[] = savedTransactions.map((row) => ({
+        amount: row.amount,
+        categoryId: row.categoryId ?? null,
+        currency: row.currency ?? record.currency,
+        income: row.income,
+    }));
+    const recent = savedTransactions.toSorted((a, b) => b.date - a.date).slice(0, 5);
     const byCurrency = totalsByCurrency(savedRows);
     const targets = {
         accountChoices: finished.accountChoices,
@@ -762,11 +880,6 @@ export function DoneStep({ finished, onAnother }: { finished: Finished; onAnothe
     const written = savedRows.length;
     const partial = !undone && remaining.length > 0 && !left;
     const saving = retrying || record.repairPending;
-    const ids = new Set(record.entryIds);
-    const dates = ledger.books.transactions.filter((row) => ids.has(row.localId)).map((row) => row.date);
-    const first = dates.reduce((low, date) => Math.min(low, date), Number.POSITIVE_INFINITY);
-    const last = dates.reduce((high, date) => Math.max(high, date), Number.NEGATIVE_INFINITY);
-
     const retry = () => {
         if (retrying) {
             return;
@@ -871,7 +984,18 @@ export function DoneStep({ finished, onAnother }: { finished: Finished; onAnothe
 
     return (
         <ImportPage>
-            <ImportBar step="done">
+            <ImportBar step="done" title={undone ? done.undoneTitle : status.imported}>
+                {standing ? (
+                    <UndoDialog
+                        record={record}
+                        trigger={
+                            <Button className="gap-1.5" variant="outline">
+                                <Glyph icon={UndoIcon} size={14} />
+                                {home.undoImport}
+                            </Button>
+                        }
+                    />
+                ) : null}
                 {partial ? (
                     <RepairBar
                         count={repaired.length}
@@ -881,14 +1005,9 @@ export function DoneStep({ finished, onAnother }: { finished: Finished; onAnothe
                         saving={saving}
                     />
                 ) : (
-                    <>
-                        <Button onClick={onAnother} variant="outline">
-                            {done.importAnother}
-                        </Button>
-                        <Button disabled={undone} onClick={() => see(record)}>
-                            {done.openTransactions}
-                        </Button>
-                    </>
+                    <Button disabled={undone} onClick={() => see(record)}>
+                        {done.openTransactions}
+                    </Button>
                 )}
             </ImportBar>
             <ContextStrip
@@ -907,15 +1026,7 @@ export function DoneStep({ finished, onAnother }: { finished: Finished; onAnothe
             >
                 <span className="text-app-label flex flex-wrap items-baseline gap-x-2">
                     <b className="font-medium">{header}</b>
-                    {dates.length > 0 ? (
-                        <span className="text-muted-foreground">
-                            {flow.fromFileLine({
-                                file: record.name,
-                                first: day(first),
-                                last: day(last),
-                            })}
-                        </span>
-                    ) : null}
+                    <FileDates file={record.name} rows={savedTransactions} />
                 </span>
                 <StepLine className="block pt-0.5" step="done" />
             </ContextStrip>
@@ -927,6 +1038,7 @@ export function DoneStep({ finished, onAnother }: { finished: Finished; onAnothe
                         byCurrency={byCurrency}
                         checkable={balanceCheck}
                         currencyFor={currencyFor}
+                        intoName={intoName}
                         partial={partial}
                         record={record}
                         remaining={remaining}
@@ -936,6 +1048,7 @@ export function DoneStep({ finished, onAnother }: { finished: Finished; onAnothe
                 )}
                 <div className="grid grid-cols-1 gap-4 @4xl:grid-cols-[minmax(0,1fr)_320px]">
                     <div className="flex min-w-0 flex-col gap-4">
+                        {undone ? null : <LatestEntries currency={record.currency} rows={recent} />}
                         <WhereItWent byCurrency={byCurrency} record={record} standing={!undone}>
                             {partial ? (
                                 <FaultyRows
@@ -957,34 +1070,23 @@ export function DoneStep({ finished, onAnother }: { finished: Finished; onAnothe
                         </WhereItWent>
                     </div>
                     <div className="flex min-w-0 flex-col gap-4">
-                        <ThisImport draft={draft} intoName={intoName}>
-                            {standing || record.repairPending ? (
-                                <div className="border-t">
-                                    <b className="text-app-label block px-4 pt-3 font-medium">{done.changeMind}</b>
-                                    {record.repairPending ? (
-                                        <p className="text-muted-foreground text-app-label px-4 py-3 leading-5">
-                                            {history.undoRepairPending}
-                                        </p>
-                                    ) : (
-                                        <>
-                                            <p className="text-muted-foreground text-app-label px-4 py-3 leading-5">
-                                                {done.changeMindText}
-                                            </p>
-                                            <div className="px-4 pb-4">
-                                                <UndoDialog
-                                                    record={record}
-                                                    trigger={
-                                                        <Button className="w-full gap-1.5" size="sm" variant="outline">
-                                                            <Glyph icon={UndoIcon} size={14} />
-                                                            {home.undoImport}
-                                                        </Button>
-                                                    }
-                                                />
-                                            </div>
-                                        </>
-                                    )}
+                        <ThisImport draft={draft} intoName={intoName} record={record}>
+                            <div className="border-t">
+                                <UndoNote pending={record.repairPending} standing={standing} />
+                                <div className="flex flex-col gap-2 px-4 py-4">
+                                    <Button
+                                        className="w-full"
+                                        render={<Link search={{ tab: "history" }} to="/import" />}
+                                        size="sm"
+                                        variant="outline"
+                                    >
+                                        {tabs.history}
+                                    </Button>
+                                    <Button className="w-full" onClick={onAnother} size="sm" variant="ghost">
+                                        {done.importAnother}
+                                    </Button>
                                 </div>
-                            ) : null}
+                            </div>
                         </ThisImport>
                     </div>
                 </div>

@@ -1,4 +1,5 @@
 import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
+import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
 import { useNavigate } from "@tanstack/react-router";
 import { Button } from "panelui-web/button";
 import { Tabs } from "panelui-web/tabs";
@@ -14,7 +15,7 @@ import { viewTransition } from "@/lib/motion";
 import { handOff, kindOf, routeOf } from "./hand-off";
 import { HistoryView, ImportTable, useRecordDay } from "./history";
 import { NotionDialog, useExportUpload, useNotion, useNotionAllowed } from "./notion";
-import { Card, DROPZONE, FilePicker, ImportBar, ImportPage, SourceTile, useFileDrop } from "./parts";
+import { Card, ImportBar, ImportPage, SourceTile, useFileDrop } from "./parts";
 import { useImportHistory } from "./store";
 import type { ImportRecord, ImportSource } from "./store";
 import { importToasts } from "./toasts";
@@ -25,6 +26,13 @@ type Tab = "history" | "new";
 const RECENT = 4;
 const READABLE = /\.(?:csv|tsv|txt|pdf|mmbackup|xlsx|fydb)$/i;
 const ZIP = /\.zip$/i;
+
+const APP_ROUTE = {
+    bluecoins: "/import/bluecoins",
+    moneyManager: "/import/money-manager",
+    moneyPro: "/import/money-pro",
+    tuCaja: "/import/tu-caja",
+} as const;
 
 function useOpenFile() {
     const navigate = useNavigate();
@@ -84,177 +92,63 @@ export function ImportTabs({
     );
 }
 
-const lastOf = (record: ImportRecord | undefined, short: (at: number) => string) =>
-    record ? `${short(record.at)} · ${(record.entryIds.length + record.transferIds.length).toLocaleString()}` : "–";
-
-interface Source {
+interface Row {
     hint: ReactNode;
     source: ImportSource;
     title: ReactNode;
 }
 
-const ACCEPT: Record<Exclude<ImportSource, "notion">, string> = {
-    bluecoins: ".fydb",
-    csv: ".csv,.tsv,.txt,text/csv",
-    moneyManager: ".mmbackup",
-    moneyPro: ".pdf,application/pdf",
-    pdf: ".pdf,application/pdf",
-    tuCaja: ".xlsx",
-};
-
-const READ = {
-    bluecoins: "readOnDevice",
-    csv: "readOnDevice",
-    moneyManager: "readOnDevice",
-    moneyPro: "readOnDevice",
-    notion: "readByNotionConnection",
-    pdf: "readByAiFile",
-    tuCaja: "readOnDevice",
-} as const;
-
-const PICK_ROW =
-    "flex w-full min-w-0 items-center gap-3 px-4 py-3 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
-
-function SourceSelect({
-    onNotion,
-    onSelect,
-    onSuggest,
-    openFile,
-    over,
-    selected,
+function SourceRow({
+    at,
+    hint,
+    last,
+    onClick,
+    source,
+    title,
 }: {
-    onNotion: () => void;
-    onSelect: (source: ImportSource) => void;
-    onSuggest: () => void;
-    openFile: (file: File, source: ImportSource | null) => void;
-    over: boolean;
-    selected: ImportSource;
+    at: number;
+    hint: ReactNode;
+    last: ReactNode;
+    onClick: () => void;
+    source: ImportSource;
+    title: ReactNode;
 }) {
-    const { home, sources } = useIntlayer("dashboard-import");
-    const notionAllowed = useNotionAllowed();
-    const notion = useNotion();
-    const records = useImportHistory(useImportStore());
-    const day = useRecordDay();
-    const workspace = notion.sources.data?.workspaceName ?? null;
-    const last = new Map<ImportSource, ImportRecord>();
-    for (const record of records) {
-        if (record.undoneAt === null && !last.has(record.source)) {
-            last.set(record.source, record);
-        }
-    }
-    let notionHint: ReactNode = sources.notionHint;
-    if (notion.connected) {
-        notionHint = workspace ? sources.notionConnected({ name: workspace }) : sources.notionConnectedPlain;
-    }
-    const rows: Source[] = [
-        { hint: sources.moneyManagerHint, source: "moneyManager", title: sources.moneyManager },
-        ...(notionAllowed ? [{ hint: notionHint, source: "notion" as const, title: sources.notion }] : []),
-        { hint: sources.csvHint, source: "csv", title: sources.csv },
-        { hint: sources.pdfHint, source: "pdf", title: sources.pdf },
-        { hint: sources.tuCajaHint, source: "tuCaja", title: sources.tuCaja },
-        { hint: sources.bluecoinsHint, source: "bluecoins", title: sources.bluecoins },
-        { hint: sources.moneyProHint, source: "moneyPro", title: sources.moneyPro },
-    ];
-    const active = rows.find((row) => row.source === selected) ?? rows[0];
-    if (!active) {
-        return null;
-    }
-    const record = last.get(active.source);
-    const guide = sources.guide[active.source];
-    const steps = [guide.one, guide.two, guide.three];
-    const fileSource = active.source === "notion" ? null : active.source;
     return (
-        <div className="grid min-w-0 lg:grid-cols-[340px_minmax(0,1fr)]">
-            <div className="border-border flex min-w-0 flex-col border-b lg:border-e lg:border-b-0">
-                <ul data-rows-enter>
-                    {rows.map((row, index) => {
-                        const lastAt = last.get(row.source);
-                        return (
-                            <li className="border-border border-b" key={row.source}>
-                                <button
-                                    aria-pressed={row.source === active.source}
-                                    className={`${PICK_ROW} app-row-in ${row.source === active.source ? "bg-app-tint/10" : "hover:bg-app-fill/50"}`}
-                                    // SAFETY: CSS custom properties are legal inline styles.
-                                    style={{ "--i": index } as CSSProperties}
-                                    onClick={() => onSelect(row.source)}
-                                    type="button"
-                                >
-                                    <SourceTile size="md" source={row.source} />
-                                    <span className="min-w-0 flex-1">
-                                        <b className="text-app-body block truncate leading-5 font-medium">
-                                            {row.title}
-                                        </b>
-                                        <small className="text-muted-foreground text-app-label block truncate leading-5">
-                                            {row.hint}
-                                        </small>
-                                    </span>
-                                    {lastAt ? (
-                                        <span className="dash-figure text-app-label text-muted-foreground flex-none">
-                                            {day.short(lastAt.at)}
-                                        </span>
-                                    ) : null}
-                                </button>
-                            </li>
-                        );
-                    })}
-                    <li>
-                        <button
-                            className="text-app-label text-muted-foreground hover:bg-app-fill/50 focus-visible:ring-ring flex w-full items-center gap-2 px-4 py-3 text-start transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
-                            onClick={onSuggest}
-                            type="button"
-                        >
-                            <Glyph icon={Add01Icon} size={16} />
-                            {sources.notListed}
-                        </button>
-                    </li>
-                </ul>
-            </div>
-            <div className="min-w-0 p-5 lg:p-7">
-                <div className="app-rise-in max-w-[640px] min-w-0" key={active.source}>
-                    <div className="flex items-center gap-3">
-                        <SourceTile size="lg" source={active.source} />
-                        <div className="min-w-0">
-                            <h2 className="text-app-title leading-6 font-semibold">{active.title}</h2>
-                            <p className="text-app-label text-muted-foreground">{sources[READ[active.source]]}</p>
-                        </div>
-                    </div>
-                    <ol className="mt-6 flex flex-col gap-3">
-                        {steps.map((step, index) => (
-                            <li className="flex items-baseline gap-3" key={step.value}>
-                                <span className="dash-figure text-app-label text-muted-foreground flex-none">
-                                    {`0${index + 1}`}
-                                </span>
-                                <span className="text-app-body">{step}</span>
-                            </li>
-                        ))}
-                    </ol>
-                    {record ? (
-                        <div className="border-border mt-6 flex items-center justify-between gap-3 border-t pt-3">
-                            <span className="text-app-label text-muted-foreground">{home.lastImport}</span>
-                            <span className="dash-figure text-app-label">{lastOf(record, day.short)}</span>
-                        </div>
-                    ) : null}
-                    <div className="mt-6">
-                        {fileSource ? (
-                            <FilePicker accept={ACCEPT[fileSource]} onFile={(file) => openFile(file, fileSource)}>
-                                {(open) => (
-                                    <div
-                                        className={`${DROPZONE} min-h-28 gap-3 px-4 py-5 ${over ? "border-primary bg-primary/6" : ""}`}
-                                    >
-                                        <p className="text-app-label">
-                                            <b className="font-medium">{over ? home.dropHere : sources.dropFile}</b>
-                                        </p>
-                                        <Button onClick={open}>{sources.choose[fileSource]}</Button>
-                                    </div>
-                                )}
-                            </FilePicker>
-                        ) : (
-                            <Button onClick={onNotion}>{sources.choose.notion}</Button>
-                        )}
-                    </div>
-                </div>
-            </div>
-        </div>
+        <li
+            data-source={source}
+            className="app-row-in border-t first:border-t-0"
+            // SAFETY: CSS custom properties are legal inline styles.
+            style={{ "--i": at } as CSSProperties}
+        >
+            <button
+                className="hover:bg-app-fill/40 focus-visible:ring-ring flex w-full min-w-0 items-center gap-3 px-4 py-3 text-start transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
+                onClick={onClick}
+                type="button"
+            >
+                <SourceTile size="sm" source={source} />
+                <span className="min-w-0 flex-1">
+                    <b className="text-app-body block leading-5 font-medium wrap-break-word">{title}</b>
+                    <small className="text-muted-foreground text-app-label block leading-5 wrap-break-word">
+                        {hint}
+                    </small>
+                </span>
+                {last ? (
+                    <span className="dash-figure text-app-caption text-muted-foreground hidden flex-none sm:block">
+                        {last}
+                    </span>
+                ) : null}
+                <Glyph className="text-muted-foreground flex-none" icon={ArrowRight01Icon} size={15} />
+            </button>
+        </li>
+    );
+}
+
+function SourceGroup({ children, title }: { children: ReactNode; title: ReactNode }) {
+    return (
+        <section className="flex min-w-0 flex-col gap-2">
+            <h2 className="text-app-title leading-6 font-semibold">{title}</h2>
+            <ul className="bg-card rounded-app-xl min-w-0 overflow-clip border">{children}</ul>
+        </section>
     );
 }
 
@@ -278,21 +172,74 @@ export function ImportHome({
     onTab: (tab: Tab) => void;
     tab: Tab;
 }) {
-    const { home } = useIntlayer("dashboard-import");
+    const navigate = useNavigate();
+    const { history, home, sources } = useIntlayer("dashboard-import");
     const store = useImportStore();
     const records = useImportHistory(store);
     useImportReconcile(store, records);
     const notionAllowed = useNotionAllowed();
+    const notion = useNotion();
     const [notionOpen, setNotionOpen] = useState(notionReturn && notionAllowed);
     const [suggesting, setSuggesting] = useState(false);
     const openFile = useOpenFile();
-    const [selected, setSelected] = useState<ImportSource>("moneyManager");
-    const drop = useFileDrop((file) => openFile(file, selected));
+    // Money Pro reports can have the same extension as a bank statement.
+    const drop = useFileDrop((file, target) =>
+        openFile(file, target instanceof Element && target.closest('[data-source="moneyPro"]') ? "moneyPro" : null)
+    );
+    const day = useRecordDay();
+
+    const last = new Map<ImportSource, ImportRecord>();
+    for (const record of records) {
+        if (record.undoneAt === null && !last.has(record.source)) {
+            last.set(record.source, record);
+        }
+    }
+    const lastOf = (source: ImportSource) => {
+        const record = last.get(source);
+        return record ? day.short(record.at) : null;
+    };
+
+    const openFilePage = (kind: "csv" | "pdf") =>
+        navigate({
+            search: { kind },
+            to: "/import/file",
+            viewTransition: viewTransition("push-left"),
+        });
+
+    const workspace = notion.sources.data?.workspaceName ?? null;
+    let notionHint: ReactNode = sources.notionHint;
+    if (notion.connected) {
+        notionHint = workspace ? sources.notionConnected({ name: workspace }) : sources.notionConnectedPlain;
+    }
+
+    const files: Row[] = [
+        { hint: sources.csvHint, source: "csv", title: sources.csv },
+        { hint: drop.over ? sources.readByAiFile : sources.pdfHint, source: "pdf", title: sources.pdf },
+        ...(notionAllowed ? [{ hint: notionHint, source: "notion" as const, title: sources.notion }] : []),
+    ];
+    const apps: Row[] = [
+        { hint: sources.moneyManagerHint, source: "moneyManager", title: sources.moneyManager },
+        { hint: sources.tuCajaHint, source: "tuCaja", title: sources.tuCaja },
+        { hint: sources.bluecoinsHint, source: "bluecoins", title: sources.bluecoins },
+        { hint: drop.over ? home.dropHere : sources.moneyProHint, source: "moneyPro", title: sources.moneyPro },
+    ];
+
+    const choose = (source: ImportSource) => {
+        if (source === "notion") {
+            setNotionOpen(true);
+            return;
+        }
+        if (source === "csv" || source === "pdf") {
+            openFilePage(source);
+            return;
+        }
+        navigate({ to: APP_ROUTE[source], viewTransition: viewTransition("push-left") });
+    };
 
     if (tab === "history") {
         return (
             <ImportPage>
-                <ImportBar tabs={<ImportTabs count={records.length} onTab={onTab} tab={tab} variant="segmented" />}>
+                <ImportBar tabs={<ImportTabs count={records.length} onTab={onTab} tab={tab} />} title={history.imports}>
                     <NewImportButton onClick={() => onTab("new")} />
                 </ImportBar>
                 {records.length > 0 && store ? (
@@ -311,30 +258,59 @@ export function ImportHome({
             <ImportPage>
                 <ImportBar />
                 <ImportTabs count={records.length} onTab={onTab} tab={tab} />
-                <div className="mt-4 flex flex-col gap-4">
-                    <Card>
-                        <SourceSelect
-                            onNotion={() => setNotionOpen(true)}
-                            onSelect={setSelected}
-                            onSuggest={() => setSuggesting(true)}
-                            openFile={openFile}
-                            over={drop.over}
-                            selected={selected}
-                        />
-                    </Card>
-                    {records.length > 0 && store ? (
-                        <Card
-                            action={
-                                <Button onClick={() => onTab("history")} size="sm" variant="secondary">
-                                    {home.seeAll}
-                                </Button>
-                            }
-                            title={home.recent}
-                        >
-                            <ImportTable records={records.slice(0, RECENT)} store={store} />
-                        </Card>
-                    ) : null}
+                <div
+                    className={`mt-5 grid min-w-0 items-start gap-x-6 gap-y-7 md:grid-cols-2 ${drop.over ? "ring-primary rounded-app-xl ring-2 ring-offset-4" : ""}`}
+                >
+                    <SourceGroup title={home.statements}>
+                        {files.map((row, index) => (
+                            <SourceRow
+                                at={index}
+                                hint={row.hint}
+                                key={row.source}
+                                last={lastOf(row.source)}
+                                onClick={() => choose(row.source)}
+                                source={row.source}
+                                title={row.title}
+                            />
+                        ))}
+                    </SourceGroup>
+                    <SourceGroup title={sources.fromApp}>
+                        {apps.map((row, index) => (
+                            <SourceRow
+                                at={index + files.length}
+                                hint={row.hint}
+                                key={row.source}
+                                last={lastOf(row.source)}
+                                onClick={() => choose(row.source)}
+                                source={row.source}
+                                title={row.title}
+                            />
+                        ))}
+                    </SourceGroup>
                 </div>
+                <div className="mt-3">
+                    <Button
+                        className="text-muted-foreground text-app-label hover:text-foreground h-auto gap-2 p-0 text-start font-normal"
+                        onClick={() => setSuggesting(true)}
+                        variant="ghost"
+                    >
+                        <Glyph icon={Add01Icon} size={15} />
+                        {sources.notListed}
+                    </Button>
+                </div>
+                {records.length > 0 && store ? (
+                    <Card
+                        action={
+                            <Button onClick={() => onTab("history")} size="sm" variant="ghost">
+                                {home.seeAll}
+                            </Button>
+                        }
+                        className="mt-6"
+                        title={home.recent}
+                    >
+                        <ImportTable records={records.slice(0, RECENT)} store={store} />
+                    </Card>
+                ) : null}
             </ImportPage>
             {notionAllowed ? <NotionDialog onClose={() => setNotionOpen(false)} open={notionOpen} /> : null}
             <SuggestDialog onClose={() => setSuggesting(false)} open={suggesting} />

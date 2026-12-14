@@ -11,10 +11,12 @@ import { ContextStrip, ImportBar, SOURCE_ICON } from "../parts";
 import type { WebImportApp } from "./model";
 
 export function AppImportBar({
+    backLabel,
     children,
     onBack,
     title,
 }: {
+    backLabel?: ReactNode;
     children?: ReactNode;
     onBack?: () => void;
     title: ReactNode;
@@ -26,7 +28,7 @@ export function AppImportBar({
                 onBack ? (
                     <Button className="-ms-2 gap-1.5" onClick={onBack} size="sm" variant="ghost">
                         <Glyph icon={ArrowLeft01Icon} size={15} />
-                        {bar.back}
+                        {backLabel ?? bar.back}
                     </Button>
                 ) : undefined
             }
@@ -55,7 +57,7 @@ export function AppContextStrip({
             trailing={trailing}
         >
             <span className="text-app-label flex flex-wrap items-baseline gap-x-2">
-                <b className="min-w-0 truncate font-medium">{name}</b>
+                <b className="min-w-0 font-medium wrap-break-word">{name}</b>
                 <span className="text-muted-foreground">{note ?? upload.readOnDevice}</span>
             </span>
         </ContextStrip>
@@ -80,9 +82,11 @@ export function NavRow({
         <>
             {leading}
             <span className="min-w-0 flex-1">
-                <b className="text-app-body block truncate leading-5 font-medium">{title}</b>
+                <b className="text-app-body block leading-5 font-medium wrap-anywhere">{title}</b>
                 {detail ? (
-                    <small className={`text-app-caption block truncate leading-4 ${tone || "text-muted-foreground"}`}>
+                    <small
+                        className={`text-app-caption block leading-4 wrap-anywhere ${tone || "text-muted-foreground"}`}
+                    >
                         {detail}
                     </small>
                 ) : null}

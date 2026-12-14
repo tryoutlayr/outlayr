@@ -26,6 +26,7 @@ import { useImportHistory, undoable } from "../store";
 import { useImportStore } from "../undo";
 import { fill, IMPORT_APP_NAMES, planOf, planSize } from "./model";
 import type { Draft, WebImportApp } from "./model";
+import { AppContextStrip } from "./parts";
 
 const CENT = 0.005;
 
@@ -33,7 +34,7 @@ function Line({ children, label }: { children: ReactNode; label: ReactNode }) {
     return (
         <div className="text-app-label flex min-h-9 items-center gap-3 border-b px-4 last:border-0">
             <span className="text-muted-foreground min-w-0 truncate">{label}</span>
-            <span className="dash-figure ms-auto max-w-56 truncate">{children}</span>
+            <span className="dash-figure ms-auto max-w-56 text-end wrap-break-word">{children}</span>
         </div>
     );
 }
@@ -52,7 +53,7 @@ export function Importing({ draft }: { draft: Draft }) {
                 leading={<Glyph className="text-muted-foreground flex-none" icon={SOURCE_ICON[draft.app]} size={16} />}
             >
                 <span className="text-app-label flex flex-wrap items-baseline gap-x-2">
-                    <b className="min-w-0 truncate font-medium">{draft.name}</b>
+                    <b className="min-w-0 font-medium wrap-break-word">{draft.name}</b>
                 </span>
             </ContextStrip>
             <div className="mt-4">
@@ -69,14 +70,18 @@ export function Importing({ draft }: { draft: Draft }) {
     );
 }
 
-export function Failed({ onRetry }: { onRetry: () => void }) {
-    const { failed } = useIntlayer("dashboard-import-app");
+export function Failed({ draft, onRetry }: { draft: Draft; onRetry: () => void }) {
+    const { failed, bar } = useIntlayer("dashboard-import-app");
     const { didntFinish } = useIntlayer("dashboard-import");
     return (
         <ImportPage>
-            <ImportBar title={didntFinish}>
+            <ImportBar title={fill(bar.title.value, { app: IMPORT_APP_NAMES[draft.app] })}>
                 <Button onClick={onRetry}>{failed.retry}</Button>
             </ImportBar>
+            <AppContextStrip name={draft.name} source={draft.app} />
+            <p className="text-app-warn text-app-body mt-4" role="alert">
+                {didntFinish}
+            </p>
         </ImportPage>
     );
 }
@@ -95,7 +100,7 @@ interface DoneProps {
 export function Done({ app, at, draft, entryCount, imported, onUndo, recordId, undone }: DoneProps) {
     const { money } = useDisplayFormat();
     const { bar, done } = useIntlayer("dashboard-import-app");
-    const { columns, flow, history, upload } = useIntlayer("dashboard-import");
+    const { columns, flow, history, tabs, upload } = useIntlayer("dashboard-import");
     const appName = IMPORT_APP_NAMES[app];
     const date = useDateFormat();
     const { ledger, overview } = useDashboard();
@@ -231,13 +236,14 @@ export function Done({ app, at, draft, entryCount, imported, onUndo, recordId, u
                         <Card title={fill(done.undoTitle.value, { app: appName })}>
                             <Line label={upload.file}>{draft.name}</Line>
                             <Line label={columns.source}>{appName}</Line>
+                            <Line label={columns.date}>{day}</Line>
                             <Line label={history.readBy}>{history.readByDevice}</Line>
                             {canUndo ? (
                                 <>
                                     <p className="text-muted-foreground text-app-label px-4 py-3 leading-5">
                                         {fill(done.undoBody.value, { day, n: entryCount.toLocaleString() })}
                                     </p>
-                                    <div className="px-4 pb-4">
+                                    <div className="px-4 pb-2">
                                         <Button
                                             className="w-full gap-1.5"
                                             onClick={() => setAsking(true)}
@@ -250,6 +256,16 @@ export function Done({ app, at, draft, entryCount, imported, onUndo, recordId, u
                                     </div>
                                 </>
                             ) : null}
+                            <div className="px-4 pb-4">
+                                <Button
+                                    className="w-full"
+                                    render={<Link search={{ tab: "history" }} to="/import" />}
+                                    size="sm"
+                                    variant="ghost"
+                                >
+                                    {tabs.history}
+                                </Button>
+                            </div>
                         </Card>
                     </div>
                 </div>

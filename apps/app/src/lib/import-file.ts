@@ -660,7 +660,7 @@ export function repairRow(
     }
     const text = fix.amount.trim();
     const income = text.startsWith("+");
-    const typed = parseCsvAmount(income ? text.slice(1) : text);
+    const typed = parseCsvAmount(income ? text.slice(1) : text, detectDecimalSeparator([text]));
     if (typed === null || typed === 0) {
         return null;
     }

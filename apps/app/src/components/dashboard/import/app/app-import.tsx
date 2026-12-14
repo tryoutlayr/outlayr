@@ -233,7 +233,7 @@ export function AppImport({ app }: { app: WebImportApp }) {
             return <Importing draft={phase.draft} />;
         }
         case "failed": {
-            return <Failed onRetry={phase.retry} />;
+            return <Failed draft={phase.draft} onRetry={phase.retry} />;
         }
         case "done": {
             return (

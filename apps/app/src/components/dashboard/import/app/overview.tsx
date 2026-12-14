@@ -4,19 +4,20 @@ import BalanceScaleIcon from "@hugeicons/core-free-icons/BalanceScaleIcon";
 import Tag01Icon from "@hugeicons/core-free-icons/Tag01Icon";
 import { skipMatchCount, writtenBalanceGaps, writtenSnapshot } from "@outlayr/importer/plan";
 import type { StartChoice } from "@outlayr/importer/types";
-import { Link } from "@tanstack/react-router";
 import { Button } from "panelui-web/button";
+import { Kpi } from "panelui-web/kpi";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { Glyph } from "@/components/dashboard/accounts/glyph";
+import { KpiBand } from "@/components/dashboard/accounts/parts";
 import { useDateFormat, useMonthYear } from "@/components/dashboard/home/format";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 
-import { Card, ContextStrip, ImportBar, ImportPage, SOURCE_ICON } from "../parts";
+import { Card, ContextStrip, ImportPage, SOURCE_ICON } from "../parts";
 import { fill, IMPORT_APP_NAMES, planOf, planSize } from "./model";
 import type { Draft, Screen } from "./model";
-import { RadioLine, RadioQuestion } from "./parts";
+import { AppImportBar, RadioLine, RadioQuestion } from "./parts";
 
 const WARN = "text-app-warn";
 
@@ -47,7 +48,9 @@ function FrameRow({
             <span className="min-w-0 flex-1">
                 <b className="text-app-body block leading-5 font-medium">{title}</b>
                 {detail ? (
-                    <small className="text-muted-foreground text-app-label block truncate leading-5">{detail}</small>
+                    <small className="text-muted-foreground text-app-label block leading-5 wrap-anywhere">
+                        {detail}
+                    </small>
                 ) : null}
             </span>
             <span className="dash-figure text-app-body text-muted-foreground flex-none">{count}</span>
@@ -65,9 +68,32 @@ function FrameRow({
     return <div className={base}>{body}</div>;
 }
 
+function OverviewFigure({
+    footer,
+    label,
+    tone = "",
+    value,
+}: {
+    footer: ReactNode;
+    label: ReactNode;
+    tone?: string;
+    value: ReactNode;
+}) {
+    return (
+        <Kpi className="app-rise-in gap-0">
+            <Kpi.Header>
+                <Kpi.Title>{label}</Kpi.Title>
+            </Kpi.Header>
+            <Kpi.Value className={`dash-figure mt-1 truncate leading-6 font-semibold ${tone}`}>{value}</Kpi.Value>
+            <Kpi.Footer className="text-muted-foreground text-app-caption! mt-0.5 min-h-5">{footer}</Kpi.Footer>
+        </Kpi>
+    );
+}
+
 export function Overview({ draft, onCancel, onImport, onOpen, onStart }: Props) {
     const { money } = useDisplayFormat();
     const { bar, intro, overview, shell, start: startCopy } = useIntlayer("dashboard-import-app");
+    const { review, upload } = useIntlayer("dashboard-import");
     const date = useDateFormat();
     const monthYear = useMonthYear();
     const { analysis, choices } = draft;
@@ -105,24 +131,9 @@ export function Overview({ draft, onCancel, onImport, onOpen, onStart }: Props) 
             : null;
     return (
         <ImportPage>
-            <ImportBar
-                title={
-                    <span className="flex min-w-0 items-center gap-2">
-                        <Link className="text-muted-foreground hover:text-foreground font-medium" to="/import">
-                            {shell.importHome}
-                        </Link>
-                        <span aria-hidden className="text-muted-foreground">
-                            /
-                        </span>
-                        <span className="truncate">{app}</span>
-                    </span>
-                }
-            >
-                <Button onClick={onCancel} variant="outline">
-                    {bar.cancel}
-                </Button>
+            <AppImportBar backLabel={bar.cancel} onBack={onCancel} title={fill(bar.title.value, { app })}>
                 <Button disabled={count === 0 || unresolved > 0} onClick={onImport}>
-                    {fill(bar.import.value, { n: count.toLocaleString() })}
+                    {count === 1 ? review.importOne : review.importCount({ count: count.toLocaleString() })}
                 </Button>
                 {unresolved > 0 ? (
                     <span className="text-app-warn text-app-caption">
@@ -131,7 +142,7 @@ export function Overview({ draft, onCancel, onImport, onOpen, onStart }: Props) 
                         })}
                     </span>
                 ) : null}
-            </ImportBar>
+            </AppImportBar>
             <ContextStrip
                 leading={<Glyph className="text-muted-foreground flex-none" icon={SOURCE_ICON[draft.app]} size={16} />}
                 trailing={
@@ -141,10 +152,32 @@ export function Overview({ draft, onCancel, onImport, onOpen, onStart }: Props) 
                 }
             >
                 <span className="text-app-label flex flex-wrap items-baseline gap-x-2">
-                    <b className="min-w-0 truncate font-medium">{draft.name}</b>
+                    <b className="min-w-0 font-medium wrap-break-word">{draft.name}</b>
                     {range ? <span className="text-muted-foreground dash-figure">{range}</span> : null}
                 </span>
             </ContextStrip>
+            <div className="mt-4">
+                <KpiBand stacked={false}>
+                    <OverviewFigure
+                        footer={shell.entriesTransfers}
+                        label={shell.railEntries}
+                        value={count.toLocaleString()}
+                    />
+                    <OverviewFigure
+                        footer={fill(overview.accountsDetail.value, { hidden, open })}
+                        label={overview.accounts}
+                        value={analysis.accounts.length.toLocaleString()}
+                    />
+                    <OverviewFigure
+                        footer={fill(overview.categoriesDetail.value, {
+                            created,
+                            matched: targets.length - created,
+                        })}
+                        label={overview.categories}
+                        value={targets.length.toLocaleString()}
+                    />
+                </KpiBand>
+            </div>
             <div className="mt-4 grid flex-1 grid-cols-1 gap-4 @4xl:grid-cols-[minmax(0,1fr)_320px]">
                 <div className="flex min-w-0 flex-col gap-4 @4xl:*:last:flex-1">
                     <Card title={overview.comingOver}>
@@ -323,6 +356,10 @@ export function Overview({ draft, onCancel, onImport, onOpen, onStart }: Props) 
                     ) : null}
                 </div>
                 <div className="flex min-w-0 flex-col gap-4">
+                    <div className="text-app-label flex min-h-9 items-center gap-3 border-b">
+                        <span className="text-muted-foreground flex-1">{upload.file}</span>
+                        <span className="max-w-48 min-w-0 text-end wrap-break-word">{draft.name}</span>
+                    </div>
                     <div className="text-app-label flex min-h-9 items-center gap-3 border-b">
                         <span className="text-muted-foreground flex-1">{shell.railEntries}</span>
                         <span className="dash-figure">{count.toLocaleString()}</span>

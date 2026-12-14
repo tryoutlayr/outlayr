@@ -148,7 +148,7 @@ export function Budgets({ draft, onBack, onChoices }: Props) {
                                     <Cell>
                                         <span className="flex items-center gap-2.5">
                                             <LookTile look={{ color: view.color, emoji: null, icon: view.icon }} />
-                                            <span className="truncate">
+                                            <span className="min-w-0 wrap-anywhere">
                                                 {targetName(draft, view, choices.categories[view.uid]) ?? view.title}
                                             </span>
                                         </span>
@@ -227,7 +227,7 @@ export function Balances({ draft, onBack, onChoices }: Props) {
                                             {view ? (
                                                 <LookTile look={{ color: view.color, emoji: null, icon: view.icon }} />
                                             ) : null}
-                                            <span className="truncate">{view?.title}</span>
+                                            <span className="min-w-0 wrap-anywhere">{view?.title}</span>
                                         </span>
                                     </Cell>
                                     <Cell figure>{money(gap.stored, gap.currency)}</Cell>

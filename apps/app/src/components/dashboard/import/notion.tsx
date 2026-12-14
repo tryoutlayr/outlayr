@@ -346,8 +346,8 @@ function DatabasesBody({ notion: state, onClose }: { notion: ReturnType<typeof u
                                     onCheckedChange={() => flip(source.id)}
                                 />
                                 <span className="min-w-0">
-                                    <b className="text-app-body block truncate font-medium">{source.title}</b>
-                                    <small className="text-muted-foreground text-app-label block truncate">
+                                    <b className="text-app-body block font-medium wrap-anywhere">{source.title}</b>
+                                    <small className="text-muted-foreground text-app-label block wrap-anywhere">
                                         {source.ledger ? source.columns.join(", ") : notion.noDateAmount}
                                     </small>
                                 </span>

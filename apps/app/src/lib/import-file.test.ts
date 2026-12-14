@@ -217,6 +217,17 @@ describe("repairRow", () => {
         });
     });
 
+    it("keeps the decimal comma in a manual correction instead of inflating the amount", () => {
+        expect(repairRow(faultyRow({}), { amount: "-15,50", date: "" }, DAY_FIRST)).toMatchObject({
+            amount: 15.5,
+            income: false,
+        });
+        expect(repairRow(faultyRow({}), { amount: "+1.234,56", date: "" }, DAY_FIRST)).toMatchObject({
+            amount: 1234.56,
+            income: true,
+        });
+    });
+
     it("files a picked date on the ledger's midnight", () => {
         const fixed = repairRow(
             faultyRow({ amount: 900, dateText: "31/02/2026", fault: "date" }),
