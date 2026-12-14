@@ -114,7 +114,7 @@ export function SampleOverview() {
                             {
                                 compare: (
                                     <>
-                                        <Flat>{`${Math.round((KEPT / INCOME) * 100)}%`}</Flat>
+                                        <Flat>{fmt.share(KEPT / INCOME)}</Flat>
                                         <Note>{copy.kpi.ofIncome}</Note>
                                     </>
                                 ),
@@ -183,7 +183,7 @@ export function SampleOverview() {
                             copy.findings.kept.detail({ amount: fmt.amount(KEPT), income: fmt.amount(INCOME) }).value
                         }
                         rank={3}
-                        title={copy.findings.kept.title({ percent: String(Math.round((KEPT / INCOME) * 100)) }).value}
+                        title={copy.findings.kept.title({ percent: fmt.shareNumber(KEPT / INCOME) }).value}
                         tone="good"
                         visual={
                             <Track

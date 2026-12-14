@@ -34,11 +34,9 @@ import type { Drill as DrillModel } from "./model";
 import { Sankey } from "./sankey";
 import type { ChartNode } from "./sankey";
 
-const PERCENT = 100;
 // A long span can hold every entry in the category.
 const PAGE = 15;
 const HUB_COLOR = "var(--color-muted-foreground)";
-const percent = (share: number) => `${Math.round(share * PERCENT)}%`;
 
 type Fmt = ReturnType<typeof useInsightsFormat>;
 
@@ -74,7 +72,7 @@ function useCells(drill: DrillModel, fmt: Fmt): Measure[] {
         },
     ];
     if (ofIncome !== null) {
-        cells.push({ icon: PercentIcon, label: copy.drill.ofIncome, value: percent(ofIncome) });
+        cells.push({ icon: PercentIcon, label: copy.drill.ofIncome, value: fmt.share(ofIncome) });
     }
     if (versus) {
         cells.push({
@@ -252,7 +250,9 @@ export function Drill({ categoryId }: { categoryId: string }) {
             ribbon: color,
             tip: {
                 rows:
-                    drill.ofIncome === null ? [] : [{ label: copy.tip.ofIncome.value, value: percent(drill.ofIncome) }],
+                    drill.ofIncome === null
+                        ? []
+                        : [{ label: copy.tip.ofIncome.value, value: fmt.share(drill.ofIncome) }],
                 title: copy.tip.toCategory({ from: copy.hub.income.value, to: name }).value,
                 value: whole,
             },
@@ -266,10 +266,10 @@ export function Drill({ categoryId }: { categoryId: string }) {
         id: `merchant:${merchant.name}`,
         label: merchant.name,
         name: merchant.name,
-        note: `${fmt.amount(merchant.amount)} · ${percent(merchant.share)}`,
+        note: `${fmt.amount(merchant.amount)} · ${fmt.share(merchant.share)}`,
         tip: {
             rows: [
-                { label: copy.drill.ofCategory({ category: name }).value, value: percent(merchant.share) },
+                { label: copy.drill.ofCategory({ category: name }).value, value: fmt.share(merchant.share) },
                 { label: copy.tip.entries.value, value: String(merchant.count) },
             ],
             title: copy.tip.toCategory({ from: name, to: merchant.name }).value,

@@ -1,5 +1,8 @@
 import { Table } from "panelui-web/table";
 
+import { useNumberLocale } from "@/lib/exchange-locale";
+
+import { wholePercentFormat } from "../format";
 import type { Report, ReportRow } from "./model";
 import type { Dimension, Grouping } from "./options";
 import type { Reading } from "./reading";
@@ -7,7 +10,6 @@ import type { Reading } from "./reading";
 const HEAT_FLOOR = 6;
 const HEAT_RANGE = 44;
 const SMALL_CHANGE = 0.005;
-const PERCENT = 100;
 
 const HEAD =
     "bg-app-fill text-muted-foreground h-9 px-3 text-app-caption font-medium whitespace-nowrap first:ps-4 last:pe-4";
@@ -30,9 +32,6 @@ function heat(color: string | null, value: number, low: number, high: number) {
     return { background: `color-mix(in oklab, ${color} ${share}%, transparent)` };
 }
 
-const percent = (change: number) =>
-    Math.abs(change) < SMALL_CHANGE ? "0%" : `${change > 0 ? "+" : ""}${Math.round(change * PERCENT)}%`;
-
 function toneOf(change: number, measure: Report["measure"]) {
     if (Math.abs(change) < SMALL_CHANGE || measure === "count" || measure === "average") {
         return "";
@@ -54,6 +53,8 @@ interface PivotProps {
 
 export function Pivot({ averages, grouping, kind, report, slice, words }: PivotProps) {
     const { copy } = words;
+    const signed = wholePercentFormat(useNumberLocale(), "exceptZero");
+    const percent = (change: number) => signed(Math.abs(change) < SMALL_CHANGE ? 0 : change);
     const { columns, measure, rows, totals } = report;
     const visible = slice ? columns.slice(slice.offset, slice.end) : columns;
     const compare = averages && totals.change !== null;

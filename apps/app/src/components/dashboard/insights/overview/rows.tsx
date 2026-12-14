@@ -58,6 +58,10 @@ function linePoints(values: readonly number[], width: number, height: number) {
 }
 
 function Spark({ color, values }: { color: string; values: readonly number[] }) {
+    // A single point draws no line, only a dot pinned to the right edge as if it were a trend.
+    if (values.length < 2) {
+        return null;
+    }
     const points = linePoints(values, SPARK_WIDTH, SPARK_HEIGHT);
     const last = values.at(-1) ?? 0;
     const max = Math.max(...values, 1);
@@ -96,15 +100,17 @@ function LimitMini({ color, limit, spent }: { color: string; limit: number; spen
 
 const DAY_SLOTS = 16;
 
-function DayBars({ color, days, biggest }: { color: string; days: readonly DaySpend[]; biggest: string }) {
-    // One day has nothing to compare against, and a lone bar would fill the whole plot.
-    if (days.length < 2) {
+function DayBars({ color, days: all, biggest }: { color: string; days: readonly DaySpend[]; biggest: string }) {
+    // A day that refunds net to nothing would still draw the minimum bar, so only days with spending count.
+    const days = all.filter((day) => day.spent > 0);
+    const at = days.findIndex((day) => day.day === biggest);
+    // One day has nothing to compare against, and a plot without the called-out day contradicts the finding.
+    if (days.length < 2 || at === -1) {
         return null;
     }
     const max = Math.max(...days.map((day) => day.spent), 1);
-    const at = days.findIndex((day) => day.day === biggest);
     // The window always holds the day this finding calls out, even when it is older than the last 16.
-    const start = Math.max(0, Math.min(days.length - DAY_SLOTS, at === -1 ? days.length : at));
+    const start = Math.max(0, Math.min(days.length - DAY_SLOTS, at));
     return (
         <span aria-hidden className="flex h-7 w-24 items-end justify-end gap-0.5">
             {days.slice(start, start + DAY_SLOTS).map((day, index) => (
@@ -335,9 +341,7 @@ function SteadyRows({ finding }: { finding: SteadyFinding }) {
                         <span
                             className={`${FIGURE} text-app-caption justify-self-end whitespace-nowrap ${Math.abs(row.delta) <= 0.0005 ? "text-muted-foreground" : ""}`}
                         >
-                            {Math.round(row.delta * PERCENT * 10) / 10 === 0
-                                ? "0%"
-                                : `${row.delta > 0 ? "+" : ""}${(Math.round(row.delta * PERCENT * 10) / 10).toFixed(1)}%`}
+                            {fmt.signedTenths(row.delta)}
                         </span>
                         <span aria-hidden className="relative hidden h-3 items-center md:flex">
                             <span className="bg-app-strong absolute inset-x-0 top-1/2 h-px" />

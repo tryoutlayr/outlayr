@@ -32,14 +32,13 @@ import type { FlowEdge, FlowMap } from "./model";
 import { Sankey } from "./sankey";
 import type { ChartNode, ChartTip } from "./sankey";
 
-const PERCENT = 100;
-const percent = (share: number) => `${Math.round(share * PERCENT)}%`;
 const HUB_COLOR = "var(--color-muted-foreground)";
 const CHART_ROW = "xl:h-188";
-const shareRow = (edge: FlowEdge, label: string) =>
-    edge.share === null ? [] : [{ label, value: percent(edge.share) }];
 
 type Fmt = ReturnType<typeof useInsightsFormat>;
+
+const shareRow = (edge: FlowEdge, label: string, fmt: Fmt) =>
+    edge.share === null ? [] : [{ label, value: fmt.share(edge.share) }];
 
 function useFlow() {
     const { filters, ledger } = useDashboard();
@@ -83,7 +82,7 @@ function useNodes(map: FlowMap, budgets: ReadonlyMap<string, CategoryBudget>, fm
         const tipOf = (edge: FlowEdge, source: boolean): ChartTip => {
             const name = nameOf(edge);
             const rows = [
-                ...shareRow(edge, map.deficit && !source ? copy.tip.ofSpending.value : copy.tip.ofIncome.value),
+                ...shareRow(edge, map.deficit && !source ? copy.tip.ofSpending.value : copy.tip.ofIncome.value, fmt),
                 ...(source ? [] : budgetRow(edge)),
             ];
             const drillable = !source && edge.tone === "category";
@@ -115,7 +114,7 @@ function useNodes(map: FlowMap, budgets: ReadonlyMap<string, CategoryBudget>, fm
                 note:
                     source || edge.share === null
                         ? fmt.amount(edge.amount)
-                        : `${fmt.amount(edge.amount)} · ${percent(edge.share)}`,
+                        : `${fmt.amount(edge.amount)} · ${fmt.share(edge.share)}`,
                 tip: tipOf(edge, source),
                 tone: edge.tone,
             });
@@ -145,15 +144,15 @@ function useSentence(map: FlowMap, fmt: Fmt) {
     if (map.deficit) {
         return sentence.deficit({ amount: fmt.amount(-map.kept) });
     }
-    const kept = Math.round((map.kept / map.income) * PERCENT);
+    const kept = fmt.shareNumber(map.kept / map.income);
     if (!top) {
-        return sentence.keptOnly({ kept: String(kept) });
+        return sentence.keptOnly({ kept });
     }
     const values = {
         category: categoryName({ id: top.categoryId ?? "", name: top.label }),
-        percent: String(Math.round((top.amount / map.income) * PERCENT)),
+        percent: fmt.shareNumber(top.amount / map.income),
     };
-    return map.kept > 0 ? sentence.kept({ ...values, kept: String(kept) }) : sentence.even(values);
+    return map.kept > 0 ? sentence.kept({ ...values, kept }) : sentence.even(values);
 }
 
 function useCells(map: FlowMap, fmt: Fmt): Measure[] {

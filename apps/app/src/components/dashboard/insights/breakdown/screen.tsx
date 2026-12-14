@@ -53,7 +53,6 @@ import type { BreakdownView, ViewPatch } from "./search";
 const route = getRouteApi("/_account/_app/insights/breakdown");
 
 const LAYOUT: HeatLayout = { first: 176, minWidth: 840, trailing: [76, 76, 148] };
-const PERCENT = 100;
 
 /** The direction a metric would rather move: spending up is bad, anything earned or kept up is good. */
 const goodFor = (metric: Metric) => (metric === "spent" ? "down" : "up");
@@ -364,7 +363,9 @@ function Body({ data, heat, setCategory, setView, view }: BodyProps) {
         trailing: [
             usualTotal === null ? null : <span className="text-muted-foreground">{money(usualTotal)}</span>,
             versusOf(usualTotal === null ? null : last - usualTotal),
-            <span className={FIGURE} key="share">{`${PERCENT}%`}</span>,
+            <span className={FIGURE} key="share">
+                {fmt.share(1)}
+            </span>,
         ],
         values: matrix.totals,
     };

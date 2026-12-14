@@ -313,9 +313,9 @@ const dashboardInsightsOverview = {
                 ),
                 detail: t({
                     en: "Each within 3% of usual.",
-                    de: "Jede innerhalb von 3% des Üblichen.",
+                    de: "Jede innerhalb von 3 % des Üblichen.",
                     es: "Cada una dentro del 3% de lo normal.",
-                    fr: "Chacune à moins de 3% de son habitude.",
+                    fr: "Chacune à moins de 3 % de son habitude.",
                     pt: "Cada uma dentro de 3% do habitual.",
                     it: "Ognuna entro il 3% del solito.",
                     nl: "Elk binnen 3% van het gebruikelijke.",
@@ -324,9 +324,9 @@ const dashboardInsightsOverview = {
                 }),
                 chip: t({
                     en: "0 to 3%",
-                    de: "0 bis 3%",
+                    de: "0 bis 3 %",
                     es: "0 a 3%",
-                    fr: "0 à 3%",
+                    fr: "0 à 3 %",
                     pt: "0 a 3%",
                     it: "0-3%",
                     nl: "0 tot 3%",
@@ -338,9 +338,9 @@ const dashboardInsightsOverview = {
                 title: insert(
                     t({
                         en: "You kept {{percent}}% of income",
-                        de: "Du hast {{percent}}% der Einnahmen behalten",
+                        de: "Du hast {{percent}} % der Einnahmen behalten",
                         es: "Te quedaste con el {{percent}}% de tus ingresos",
-                        fr: "Vous avez gardé {{percent}}% de vos revenus",
+                        fr: "Vous avez gardé {{percent}} % de vos revenus",
                         pt: "Você guardou {{percent}}% da renda",
                         it: "Hai tenuto il {{percent}}% delle entrate",
                         nl: "Je hield {{percent}}% van je inkomsten",
@@ -378,9 +378,9 @@ const dashboardInsightsOverview = {
             quiet: {
                 title: t({
                     en: "Everything within 3% of usual",
-                    de: "Alles innerhalb von 3% des Üblichen",
+                    de: "Alles innerhalb von 3 % des Üblichen",
                     es: "Todo dentro del 3% de lo normal",
-                    fr: "Tout à moins de 3% de l'habitude",
+                    fr: "Tout à moins de 3 % de l'habitude",
                     pt: "Tudo dentro de 3% do habitual",
                     it: "Tutto entro il 3% del solito",
                     nl: "Alles binnen 3% van het gebruikelijke",

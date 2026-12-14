@@ -89,7 +89,7 @@ function CategoryRow({ fmt, model, row }: { fmt: Format; model: InsightsModel; r
 
 function KeptRow({ fmt, model, row }: { fmt: Format; model: InsightsModel; row: FlowRow }) {
     const { measures } = useIntlayer("dashboard-insights");
-    const share = model.flow.income > 0 ? Math.round((row.amount / model.flow.income) * 100) : 0;
+    const share = model.flow.income > 0 ? row.amount / model.flow.income : 0;
     return (
         <tr className={ROW}>
             <th className={NAME} scope="row">
@@ -99,7 +99,7 @@ function KeptRow({ fmt, model, row }: { fmt: Format; model: InsightsModel; row: 
                 </span>
             </th>
             <td className={AMOUNT}>{fmt.amount(row.amount)}</td>
-            <td className={`${AMOUNT} text-muted-foreground`}>{`${share}%`}</td>
+            <td className={`${AMOUNT} text-muted-foreground`}>{fmt.share(share)}</td>
         </tr>
     );
 }
