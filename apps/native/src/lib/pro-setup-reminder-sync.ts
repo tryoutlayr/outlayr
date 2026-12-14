@@ -31,18 +31,6 @@ const BODY = {
     "sync.7": "reminder.setup.sync.day7.body",
 } as const;
 
-const ANDROID_BODY = {
-    "autolog.3": "reminder.setup.autolog.day3.bodyAndroid",
-    "autolog.7": "reminder.setup.autolog.day7.bodyAndroid",
-} as const;
-
-const bodyKeyOf = (step: "autolog" | "sync", day: 3 | 7) => {
-    if (step === "autolog" && Platform.OS === "android") {
-        return ANDROID_BODY[`autolog.${day}`];
-    }
-    return BODY[`${step}.${day}`];
-};
-
 /** iOS reads the wallet mirrors; Android asks its notification listener. Neither needs the server. */
 const autologOn = Effect.fn("ProSetupReminderSync.autologOn")(function* autologOn(db: Database) {
     if (Platform.OS === "android") {
@@ -72,7 +60,7 @@ const noticeOf = (
 ): DatedReminder => {
     const key = `${step}.${day}` as const;
     return {
-        body: say(bodyKeyOf(step, day)),
+        body: say(BODY[key]),
         data: { open: "pro_setup", step },
         fireAt,
         id: `${PRO_SETUP_REMINDER_PREFIX}.${day}`,

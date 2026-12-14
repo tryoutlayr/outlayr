@@ -1,5 +1,4 @@
 import { useRouter } from "expo-router";
-import { Platform } from "react-native";
 
 import { useDatabase } from "@/contexts/local-data-context";
 import { useAccounts } from "@/data/accounts";
@@ -21,7 +20,7 @@ import { useIntegrationsOn } from "@/screens/settings/integrations-on";
 
 export const PRO_SETUP_TITLE = {
     accounts: "settings.row.accounts",
-    autolog: Platform.OS === "ios" ? "pro.setup.autolog.ios" : "pro.setup.autolog.android",
+    autolog: "pro.setup.autolog",
     bank: "settings.banks.linkTitle",
     profiles: "profiles.title",
     sync: "settings.row.sync",

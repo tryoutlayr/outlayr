@@ -467,13 +467,15 @@ const pro = {
             es: "Registro automático de alertas del banco",
             fr: "Saisie auto des alertes bancaires",
             pt: "Registro automático de alertas do banco",
+            "pt-PT": "Registo automático de alertas do banco",
         }),
-        "pro.setup.autolog.ios": t({
+        "pro.setup.autolog": t({
             en: "Auto-log Apple Pay",
             de: "Apple Pay automatisch erfassen",
             es: "Registro automático de Apple Pay",
             fr: "Saisie auto d'Apple Pay",
             pt: "Registro automático do Apple Pay",
+            "pt-PT": "Registo automático do Apple Pay",
         }),
         "pro.setup.bank.open": t({
             en: "Not linked",
@@ -1149,13 +1151,15 @@ const pro = {
             es: "Los cargos de Apple Pay llegan solos a tu registro. Es cosa de un minuto.",
             fr: "Les débits Apple Pay arrivent seuls dans votre journal. Une minute suffit.",
             pt: "As cobranças do Apple Pay chegam sozinhas aos seus Lançamentos. Leva um minuto.",
+            "pt-PT": "Os pagamentos com Apple Pay chegam sozinhos aos seus Registos. Demora um minuto.",
         }),
-        "reminder.setup.autolog.day3.bodyAndroid": t({
+        "reminder.setup.autolog.day3.body.android": t({
             en: "Bank alerts turn into entries by themselves. One minute to set up.",
             de: "Bank-Mitteilungen werden von selbst zu Einträgen. Eine Minute zum Einrichten.",
             es: "Las alertas del banco se convierten solas en movimientos. Es cosa de un minuto.",
             fr: "Les alertes bancaires deviennent des écritures d'elles-mêmes. Une minute suffit.",
             pt: "Os alertas do banco viram lançamentos sozinhos. Leva um minuto.",
+            "pt-PT": "Os alertas do banco passam a movimentos sozinhos. Demora um minuto.",
         }),
         "reminder.setup.autolog.day3.title": t({
             en: "Turn on auto-log",
@@ -1163,6 +1167,7 @@ const pro = {
             es: "Activa el registro automático",
             fr: "Activez la saisie auto",
             pt: "Ative o registro automático",
+            "pt-PT": "Ative o registo automático",
         }),
         "reminder.setup.autolog.day7.body": t({
             en: "Your Apple Pay charges are not reaching the Log yet. Turn it on in a minute.",
@@ -1170,13 +1175,15 @@ const pro = {
             es: "Tus cargos de Apple Pay aún no llegan al registro. Actívalo en un minuto.",
             fr: "Vos débits Apple Pay n'arrivent pas encore dans le journal. Activez-la en une minute.",
             pt: "Suas cobranças do Apple Pay ainda não chegam aos Lançamentos. Ative em um minuto.",
+            "pt-PT": "Os seus pagamentos com Apple Pay ainda não chegam aos Registos. Ative-o num minuto.",
         }),
-        "reminder.setup.autolog.day7.bodyAndroid": t({
+        "reminder.setup.autolog.day7.body.android": t({
             en: "Your bank alerts are not reaching the Log yet. Turn it on in a minute.",
             de: "Deine Bank-Mitteilungen kommen noch nicht im Verlauf an. Schalte es in einer Minute ein.",
             es: "Tus alertas del banco aún no llegan al registro. Actívalo en un minuto.",
             fr: "Vos alertes bancaires n'arrivent pas encore dans le journal. Activez-la en une minute.",
             pt: "Seus alertas do banco ainda não chegam aos Lançamentos. Ative em um minuto.",
+            "pt-PT": "Os seus alertas do banco ainda não chegam aos Registos. Ative-o num minuto.",
         }),
         "reminder.setup.autolog.day7.title": t({
             en: "Auto-log is still off",
@@ -1184,6 +1191,7 @@ const pro = {
             es: "El registro automático sigue desactivado",
             fr: "La saisie auto est toujours désactivée",
             pt: "O registro automático ainda está desativado",
+            "pt-PT": "O registo automático continua desativado",
         }),
         "reminder.setup.sync.day3.body": t({
             en: "Back up your Log and open it on any device. Sign in once.",
@@ -1191,6 +1199,8 @@ const pro = {
             es: "Respalda tu registro y ábrelo en cualquier dispositivo. Inicia sesión una vez.",
             fr: "Sauvegardez votre journal et ouvrez-le sur n'importe quel appareil. Connectez-vous une fois.",
             pt: "Faça backup dos seus Lançamentos e abra-os em qualquer dispositivo. Entre uma vez.",
+            "pt-PT":
+                "Faça cópia de segurança dos seus Registos e abra-os em qualquer dispositivo. Inicie sessão uma vez.",
         }),
         "reminder.setup.sync.day7.body": t({
             en: "Your Log lives only on this phone. Turn on sync to keep it safe.",
@@ -1198,6 +1208,7 @@ const pro = {
             es: "Tu registro solo vive en este teléfono. Activa la sincronización para mantenerlo seguro.",
             fr: "Votre journal n'existe que sur ce téléphone. Activez la synchro pour le protéger.",
             pt: "Seus Lançamentos vivem só neste telefone. Ative a sincronização para mantê-los seguros.",
+            "pt-PT": "Os seus Registos estão só neste telemóvel. Ative a sincronização para os manter seguros.",
         }),
         "reminder.setup.sync.day7.title": t({
             en: "Sync is still off",
