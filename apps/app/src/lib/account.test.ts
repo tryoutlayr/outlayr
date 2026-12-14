@@ -8,6 +8,13 @@ describe("failureKey", () => {
         expect(
             failureKey({ code: "VALIDATION_ERROR", message: "[body.email] Invalid email address", status: 400 })
         ).toBe("email");
+        expect(
+            failureKey({
+                code: "VALIDATION_ERROR",
+                message: "[body.password] Too small; [body.email] Invalid email address",
+                status: 400,
+            })
+        ).toBe("email");
     });
 
     it("keeps wrong credentials apart from a malformed email", () => {

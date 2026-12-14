@@ -41,7 +41,7 @@ export function withoutOneTimeToken(response: Response): Response {
 }
 
 const RATE_LIMITED = 429;
-// Sign-up's body schema rejects a malformed email before the handler's own INVALID_EMAIL check runs.
+// Sign-up's body schema rejects a malformed email, among any other issues, before the handler's INVALID_EMAIL check.
 const INVALID_EMAIL_FIELD = "[body.email]";
 export type FailureKey = keyof (typeof signIn)["content"]["failures"];
 
@@ -78,7 +78,7 @@ export function failureKey(error: AuthError = {}): FailureKey {
     if (error.status === RATE_LIMITED) {
         return "rateLimited";
     }
-    if (error.code === "VALIDATION_ERROR" && error.message?.startsWith(INVALID_EMAIL_FIELD)) {
+    if (error.code === "VALIDATION_ERROR" && error.message?.includes(INVALID_EMAIL_FIELD)) {
         return "email";
     }
     return (error.code === undefined ? undefined : FAILURES.get(error.code)) ?? "unknown";

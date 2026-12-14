@@ -29,7 +29,13 @@ const EMAIL_ADDRESS = /^[^\s@]+@[^\s@]+\.[^\s@]+$/u;
 type Step = "create" | "reset" | "sign-in" | "verify";
 type Action = "create" | "other" | "reset" | "sign-in" | "verify";
 
-const FIELD_FAILURES: ReadonlySet<FailureKey> = new Set(["code", "credentials", "email"]);
+// A failure with no field on the current step, like a refused sign-in right after a reset, shows as a notice instead.
+const STEP_FIELDS: Record<Step, ReadonlySet<FailureKey>> = {
+    create: new Set(["email"]),
+    reset: new Set(["code"]),
+    "sign-in": new Set(["credentials", "email"]),
+    verify: new Set(["code"]),
+};
 
 const signInWithEmail = Effect.fn("SignIn.signIn")(function* signInWithEmail(
     email: string,
@@ -267,7 +273,9 @@ export function SignInFlow({ onDone, target }: { onDone: (method: SignInMethod) 
     const shownFailure = error === null ? null : copy.failures[error].value;
     const failure = error === "unknown" ? genericOf().value : shownFailure;
     const band =
-        error !== null && !FIELD_FAILURES.has(error) ? <FormError className="mb-1">{failure}</FormError> : null;
+        error !== null && !STEP_FIELDS[step].has(error) ? (
+            <FormError className={step === "verify" ? "mb-4" : "mb-1"}>{failure}</FormError>
+        ) : null;
     const fieldFailure = (key: FailureKey) => (error === key ? failure : undefined);
     const label = (action: Action, idle: ReactNode, working: ReactNode) => (pending === action ? working : idle);
     // A native disable drops focus to the page; pending, the button stays focusable and the handler ignores presses.
