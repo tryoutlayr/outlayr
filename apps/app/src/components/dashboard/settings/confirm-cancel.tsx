@@ -136,11 +136,8 @@ function ConfirmCancelBody({ expiresAtMs, portal }: { expiresAtMs: number; porta
             </table>
             {portal.failed ? <FormError className="app-rise-in">{failed}</FormError> : null}
             <AlertDialog.Footer className="max-sm:grid max-sm:gap-2">
-                {/* Keep Pro stays the accent answer it was before the redesign. */}
-                <AlertDialog.Cancel
-                    autoFocus
-                    className="bg-primary text-primary-foreground hover:not-disabled:bg-primary/90 hover:not-disabled:text-primary-foreground shadow-xs"
-                >
+                {/* Full ink, not the muted default, so the safe answer reads as clearly as the primary one. */}
+                <AlertDialog.Cancel autoFocus className="text-foreground">
                     {keepPro}
                 </AlertDialog.Cancel>
                 {/* Not the Action's own promise handling: it draws a spinner and holds the dialog shut.
@@ -153,7 +150,6 @@ function ConfirmCancelBody({ expiresAtMs, portal }: { expiresAtMs: number; porta
                         event.preventDefault();
                         portal.start();
                     }}
-                    variant="soft"
                 >
                     {leaving ? opening : confirm.toStripe}
                     {leaving ? null : <HugeiconsIcon icon={ArrowUpRight01Icon} size={16} strokeWidth={2} />}
