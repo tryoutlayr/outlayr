@@ -1,6 +1,8 @@
 import { useAtomValue } from "@effect/atom-react/Hooks";
 import type { Period, SoldTier } from "@outlayr/money/pro-catalog";
+import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { useRef, useState } from "react";
@@ -10,6 +12,7 @@ import { useRevenueCat } from "@/contexts/revenuecat-context";
 import { paywallTriggerOf } from "@/domain/paywall-trigger";
 import type { PaywallTrigger } from "@/domain/paywall-trigger";
 import type { Plan, Plans } from "@/domain/pro-plans";
+import { readErrorLink, storeErrorCodesOf } from "@/domain/store-error";
 import { proSellable } from "@/hooks/use-pro-locked";
 import type { TranslationKey } from "@/i18n/catalog";
 import { useAuthSession } from "@/lib/auth-session";
@@ -110,6 +113,9 @@ export function usePaywallFlow(options: PaywallFlowOptions = {}) {
     const loaded = useAtomValue(paywallPlansAtom({ accountId: billingId, attempt }));
     const plans: Plans | null = AsyncResult.isSuccess(loaded) ? loaded.value : null;
     const failed = AsyncResult.isFailure(loaded);
+    const loadError = AsyncResult.isFailure(loaded)
+        ? Option.getOrNull(Option.map(readErrorLink(Cause.squash(loaded.cause)), storeErrorCodesOf))
+        : null;
     const offer = paywallModeOf({
         banking: term.banking,
         held: term.plan,
@@ -280,6 +286,7 @@ export function usePaywallFlow(options: PaywallFlowOptions = {}) {
     useOnUnmount(() => {
         if (saleState !== "pro") {
             posthog?.capture("paywall_dismissed", {
+                ...loadError,
                 mode,
                 offering_id: offeringIdOf(plans),
                 sale_state: saleState,

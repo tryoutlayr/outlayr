@@ -2174,6 +2174,10 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
                     detail: "Änderungen an dieser Datenschutzerklärung gelten jetzt ab dem Tag ihrer Veröffentlichung, statt erst nach einer Mitteilung. Die App zeigt, was sich geändert hat, und unsere nächste monatliche E-Mail zu Änderungen nennt sie.",
                     label: "Änderungen gelten ab ihrer Veröffentlichung",
                 },
+                {
+                    detail: "Kann der Store die Tarife nicht anzeigen, sendet die App beim Schließen des Angebots dessen Fehlercodes an PostHog, etwa BILLING_UNAVAILABLE, damit wir den Grund sehen. Keine Fehlermeldungstexte, nichts über dich. Ist Einstellungen › Analysedaten teilen aus, wird nichts gesendet.",
+                    label: "Fehlercodes des Stores, wenn er die Tarife nicht anzeigen kann",
+                },
             ],
             en: [
                 {
@@ -2187,6 +2191,10 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
                 {
                     detail: "Changes to this policy now apply from the day they ship, instead of after a notice. The app shows what changed, and our next monthly email about changes lists them.",
                     label: "Changes apply from the day they ship",
+                },
+                {
+                    detail: "When the store can’t show the plans, the app sends its error codes, such as BILLING_UNAVAILABLE, to PostHog as you close the offer, so we can see why. No error message text and nothing about you. With Settings › Share analytics off, nothing is sent.",
+                    label: "The store’s error codes when it can’t show the plans",
                 },
             ],
             es: [
@@ -2202,6 +2210,10 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
                     detail: "Los cambios en esta política ahora se aplican desde el día en que se lanzan, en lugar de después de un aviso. La app muestra qué cambió, y nuestro próximo correo mensual sobre cambios los incluye.",
                     label: "Los cambios se aplican desde el día en que se lanzan",
                 },
+                {
+                    detail: "Cuando la tienda no puede mostrar los planes, la app envía sus códigos de error, como BILLING_UNAVAILABLE, a PostHog al cerrar la oferta, para que veamos por qué. Sin el texto del mensaje de error y nada sobre ti. Con Configuración › Compartir analíticas desactivado, no se envía nada.",
+                    label: "Los códigos de error de la tienda cuando no puede mostrar los planes",
+                },
             ],
             fr: [
                 {
@@ -2216,6 +2228,10 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
                     detail: "Les modifications de cette politique s’appliquent désormais dès leur sortie, et non plus après un préavis. L’app indique ce qui a changé, et notre prochain e-mail mensuel sur les modifications les mentionne.",
                     label: "Les modifications s’appliquent dès leur sortie",
                 },
+                {
+                    detail: "Quand la boutique ne peut pas afficher les formules, l’app envoie ses codes d’erreur, par exemple BILLING_UNAVAILABLE, à PostHog à la fermeture de l’offre, pour que nous voyions pourquoi. Aucun texte de message d’erreur et rien sur vous. Si Réglages › Partager les données d’analyse est désactivé, rien n’est envoyé.",
+                    label: "Les codes d’erreur de la boutique quand elle ne peut pas afficher les formules",
+                },
             ],
             pt: [
                 {
@@ -2229,6 +2245,10 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
                 {
                     detail: "As mudanças nesta política agora valem desde o dia em que são lançadas, em vez de depois de um aviso. O app mostra o que mudou, e nosso próximo e-mail mensal sobre mudanças as inclui.",
                     label: "As mudanças valem desde o dia em que são lançadas",
+                },
+                {
+                    detail: "Quando a loja não consegue mostrar os planos, o app envia os códigos de erro dela, como BILLING_UNAVAILABLE, ao PostHog ao fechar a oferta, para vermos o motivo. Sem o texto da mensagem de erro e nada sobre você. Com Ajustes › Compartilhar análises desativado, nada é enviado.",
+                    label: "Os códigos de erro da loja quando ela não consegue mostrar os planos",
                 },
             ],
         },
