@@ -39,8 +39,6 @@ const EMAIL_FAILURES = new Map<string, TranslationKey>([
     ["INVALID_EMAIL", "auth.email.error.email"],
     ["INVALID_EMAIL_OR_PASSWORD", "auth.email.error.credentials"],
     ["INVALID_OTP", "auth.email.error.code"],
-    ["OTP_EXPIRED", "auth.email.error.code"],
-    ["TOO_MANY_ATTEMPTS", "auth.email.error.attempts"],
     ["USER_NOT_FOUND", "auth.email.error.code"],
 ]);
 

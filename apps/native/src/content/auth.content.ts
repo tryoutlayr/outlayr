@@ -196,14 +196,6 @@ const auth = {
             fr: "E-mail",
             pt: "E-mail",
         }),
-        "auth.email.error.attempts": t({
-            en: "Too many tries with that code. Send a new one.",
-            de: "Zu viele Versuche mit diesem Code. Fordere einen neuen an.",
-            es: "Demasiados intentos con ese código. Pide uno nuevo.",
-            fr: "Trop de tentatives avec ce code. Demandez-en un nouveau.",
-            pt: "Muitas tentativas com esse código. Peça um novo.",
-            "pt-PT": "Demasiadas tentativas com esse código. Peça um novo.",
-        }),
         "auth.email.error.code": t({
             en: "That code is wrong or expired.",
             de: "Dieser Code ist falsch oder abgelaufen.",
