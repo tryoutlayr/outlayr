@@ -182,7 +182,12 @@ export function TagPicker({
                     <Menu.Trigger aria-label={triggerLabel ?? bulk.addTag.value} className={ADD}>
                         <HugeiconsIcon icon={Add01Icon} size={14} strokeWidth={2} />
                     </Menu.Trigger>
-                    <MenuContent align="start" className="w-64 p-2" side="bottom" sideOffset={4}>
+                    <MenuContent
+                        align="start"
+                        className="w-64 max-w-[var(--available-width)] p-2"
+                        side="bottom"
+                        sideOffset={4}
+                    >
                         <Input.Group size="sm">
                             <Input.Addon>
                                 <HugeiconsIcon icon={Search01Icon} size={14} strokeWidth={2} />
@@ -241,7 +246,7 @@ export function TagPicker({
                                     onMouseEnter={() => setCursor(index)}
                                 >
                                     <span className="text-muted-foreground font-mono">#</span>
-                                    <span className="truncate">{tag.name}</span>
+                                    <span className="min-w-0 wrap-anywhere whitespace-normal">{tag.name}</span>
                                     <span className={COUNT}>{counts.get(tag.localId) ?? 0}</span>
                                 </Menu.CheckboxItem>
                             ))}

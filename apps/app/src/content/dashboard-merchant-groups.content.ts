@@ -247,19 +247,6 @@ const dashboardMerchantGroups = {
             ja: "支払いを開いて支払先を追加してください。",
             ko: "결제를 열어 사용처를 추가해 주세요.",
         }),
-        openAction: t({
-            en: "Open",
-            de: "Öffnen",
-            es: "Abrir",
-            "es-ES": "Abrir",
-            fr: "Ouvrir",
-            pt: "Abrir",
-            "pt-PT": "Abrir",
-            it: "Apri",
-            nl: "Openen",
-            ja: "開く",
-            ko: "열기",
-        }),
         pageRange: insert(
             t({
                 en: "{{first}}-{{last}} of {{total}}",

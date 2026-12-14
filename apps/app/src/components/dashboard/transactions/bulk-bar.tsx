@@ -4,6 +4,7 @@ import Delete02Icon from "@hugeicons/core-free-icons/Delete02Icon";
 import HashtagIcon from "@hugeicons/core-free-icons/HashtagIcon";
 import MagicWand01Icon from "@hugeicons/core-free-icons/MagicWand01Icon";
 import Tag01Icon from "@hugeicons/core-free-icons/Tag01Icon";
+import TickDouble02Icon from "@hugeicons/core-free-icons/TickDouble02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { accountLook } from "@outlayr/money/ledger-log";
 import { Input } from "panelui-web/input";
@@ -33,7 +34,8 @@ import { RuleDialog } from "./rule-dialog";
 import { entryNotices } from "./use-delete";
 import type { LedgerList } from "./use-ledger-list";
 
-const ACTION = "text-foreground text-app-label gap-1.5 px-2.5 font-medium whitespace-nowrap";
+const ACTION =
+    "text-app-label text-foreground gap-1.5 px-2.5 h-7 rounded-app-sm border border-app-edge bg-app-bg font-medium whitespace-nowrap shadow-none hover:bg-app-fill";
 const LIST = "max-h-80 overflow-y-auto";
 // The column narrows beside the rail and the dock; icons alone keep the bar inside it, labels stay for screen readers.
 const LABEL = "@max-5xl:sr-only";
@@ -162,15 +164,20 @@ export function BulkBar({ children, list, onClear, onDelete, picked }: BulkBarPr
         ...(kinds.has(true) ? income.map((option) => ({ ...option, income: true })) : []),
     ];
     return (
-        <div className="app-bulk-in bg-card text-app-label sticky top-[calc(var(--spacing-app-header)+env(safe-area-inset-top))] z-10 flex flex-wrap items-center gap-x-3 gap-y-1 border-t px-3 py-1.5 lg:top-0">
-            <output className="flex flex-wrap gap-x-2 font-mono tabular-nums">
+        <div className="app-bulk-in bg-card text-app-label rounded-app-md sticky top-[calc(var(--spacing-app-header)+env(safe-area-inset-top))] z-10 flex flex-wrap items-center gap-x-3 gap-y-2 border px-3 py-2 lg:top-0">
+            <HugeiconsIcon aria-hidden className="text-muted-foreground shrink-0" icon={TickDouble02Icon} size={15} />
+            <output className="flex flex-wrap items-baseline gap-x-2 font-mono tabular-nums">
                 <span className="font-medium">{bulk.selected({ count })}</span>
-                <span className="text-muted-foreground">
+                <span className={totals.in < totals.out ? "text-app-spend" : "text-app-income"}>
                     {money(totals.in - totals.out, ledger.currency, "always")}
                 </span>
             </output>
             {children}
-            <Toolbar aria-label={bulk.selected({ count }).value} className="max-w-full flex-wrap" variant="inline">
+            <Toolbar
+                aria-label={bulk.selected({ count }).value}
+                className="ms-auto max-w-full flex-wrap"
+                variant="inline"
+            >
                 {ids.length > 0 ? (
                     <>
                         <Menu>
@@ -195,7 +202,7 @@ export function BulkBar({ children, list, onClear, onDelete, picked }: BulkBarPr
                                         }
                                     >
                                         {option.icon}
-                                        {option.label}
+                                        <span className="min-w-0 wrap-anywhere whitespace-normal">{option.label}</span>
                                     </Menu.Item>
                                 ))}
                             </MenuContent>

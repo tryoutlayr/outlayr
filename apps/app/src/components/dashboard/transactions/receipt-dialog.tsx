@@ -40,7 +40,7 @@ const fileIn = (items: Iterable<{ getAsFile?: () => File | null }> | FileList | 
 
 function FileBox({ file }: { file: File }) {
     return (
-        <div className="bg-muted/40 text-app-label rounded-app-lg flex h-28 items-center justify-center gap-2 border px-4">
+        <div className="text-app-body flex min-h-14 items-center justify-center gap-2 border px-4">
             <HugeiconsIcon className="text-muted-foreground flex-none" icon={File01Icon} size={18} />
             <span className="truncate">{file.name}</span>
         </div>
@@ -83,7 +83,7 @@ function DropZone({ onChoose, onFile }: { onChoose: () => void; onFile: (file: F
     const [over, setOver] = useState(false);
     return (
         <div
-            className={`rounded-app-lg flex h-[220px] flex-col items-center justify-center border border-dashed px-6 text-center transition-colors ${over ? "border-primary bg-primary/5" : "bg-muted/30"}`}
+            className={`rounded-app-lg flex h-[220px] flex-col items-center justify-center border border-dashed px-4 text-center transition-colors ${over ? "border-app-tint bg-app-tint/5" : "bg-app-fill border-app-ghost"}`}
             onDragLeave={() => setOver(false)}
             onDragOver={(event) => {
                 event.preventDefault();
@@ -99,7 +99,7 @@ function DropZone({ onChoose, onFile }: { onChoose: () => void; onFile: (file: F
             }}
         >
             <HugeiconsIcon className="text-muted-foreground" icon={ImageAdd01Icon} size={24} />
-            <p className="text-app-label mt-2.5 font-medium">{intro}</p>
+            <p className="text-app-body mt-2.5 font-medium">{intro}</p>
             <p className="text-app-caption text-muted-foreground mt-1">
                 {drop} · {limit}
             </p>

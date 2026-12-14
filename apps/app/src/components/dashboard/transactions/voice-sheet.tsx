@@ -113,11 +113,11 @@ function Review({ heard, resolved }: { heard: string; resolved: ResolvedVoiceDra
                 <MerchantTile name={merchant} size="xl" />
                 <span className="min-w-0">
                     <span className="text-app-title block truncate font-semibold">{merchant}</span>
-                    <span className="text-muted-foreground text-app-label block truncate">{day}</span>
+                    <span className="text-muted-foreground text-app-label block font-mono tabular-nums">{day}</span>
                 </span>
             </div>
             <div
-                className={`text-app-figure mt-4 font-mono font-semibold tabular-nums ${values.income ? "text-app-income" : ""}`}
+                className={`text-app-figure mt-4 font-mono font-semibold tabular-nums ${values.income ? "text-app-income" : "text-app-spend"}`}
             >
                 {money(values.income ? amount : -amount, values.currency, "always")}
             </div>
@@ -130,12 +130,12 @@ function Review({ heard, resolved }: { heard: string; resolved: ResolvedVoiceDra
                                 className="size-2 shrink-0 rounded-full"
                                 style={{ backgroundColor: dot }}
                             />
-                            <span className="truncate font-medium">
+                            <span className="min-w-0 font-medium wrap-anywhere">
                                 {categoryName({ id: category.localId, name: category.name })}
                             </span>
                         </>
                     ) : (
-                        <span className="text-muted-foreground truncate">
+                        <span className="text-muted-foreground wrap-anywhere">
                             {resolved.newCategory ? `${resolved.newCategory} · ${voice.newCategory.value}` : form.none}
                         </span>
                     )}

@@ -1,6 +1,9 @@
+import ArrowDataTransferHorizontalIcon from "@hugeicons/core-free-icons/ArrowDataTransferHorizontalIcon";
 import ArrowLeft01Icon from "@hugeicons/core-free-icons/ArrowLeft01Icon";
 import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
 import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
+import CoinsDollarIcon from "@hugeicons/core-free-icons/CoinsDollarIcon";
+import Invoice01Icon from "@hugeicons/core-free-icons/Invoice01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { placed } from "@outlayr/money/ledger-log";
 import { useEventListener, useOnChange } from "@outlayr/shared/lifecycle";
@@ -26,7 +29,6 @@ import { useProfileMembers } from "@/lib/profile-sharing";
 import type { EmptyContent } from "../home/empty";
 import { figureOf } from "../home/rows";
 import type { FoldedRow } from "../home/rows";
-import { useDocked } from "../insights/use-wide";
 import { BulkBar } from "./bulk-bar";
 import { useLayout } from "./columns";
 import { EntrySheet } from "./entry-sheet";
@@ -99,6 +101,14 @@ function browseOrder(
 }
 
 const groupsByDay = (sort: Sort, transfers: boolean) => !transfers && (sort === "newest" || sort === "oldest");
+
+const contentKeyOf = (byMerchant: boolean, viewId: string | null, tab: Tab) =>
+    byMerchant ? "merchant" : (viewId ?? tab);
+
+const isFresh = (ledger: Ledger) =>
+    ledger.rows.length === 0 && ledger.transfers.length === 0 && ledger.upcoming.length === 0;
+
+const narrowedBy = (appliedCount: number, q: string) => appliedCount > 0 || q.trim() !== "";
 
 const listParamsOf = (query: PageQuery, accounts: readonly string[], categories: readonly string[]): ListParams => ({
     accounts,
@@ -312,6 +322,105 @@ const appliedOf = ({ amountLabel, authors, filters, list, query, sharing, words 
     return chips;
 };
 
+interface EmptyInput {
+    actions: ReturnType<typeof useIntlayer<"dashboard-transaction-actions">>;
+    add: ReturnType<typeof useIntlayer<"dashboard">>["add"];
+    allReview: () => void;
+    fresh: boolean;
+    legacy: ReturnType<typeof useIntlayer<"dashboard-transactions">>;
+    list: LedgerList;
+    narrowedByFilter: boolean;
+    onAdd: () => void;
+    onAll: () => void;
+    onAllDates: () => void;
+    query: PageQuery;
+    reviewing: boolean;
+    setSearch: (patch: SearchPatch) => void;
+    transfers: boolean;
+    words: ReturnType<typeof useIntlayer<"dashboard-ledger">>;
+}
+
+/** What the table shows when it has no row for this tab, its filters, or an import that no longer exists. */
+function emptyOf({
+    actions,
+    add,
+    allReview,
+    fresh,
+    legacy,
+    list,
+    narrowedByFilter,
+    onAdd,
+    onAll,
+    onAllDates,
+    query,
+    reviewing,
+    setSearch,
+    transfers,
+    words,
+}: EmptyInput): EmptyContent {
+    if (query.batch !== undefined && !list.batchOf(query.batch)) {
+        return {
+            action: (
+                <Button onClick={() => setSearch({ ...CLEARED, type: null })} size="sm">
+                    {words.tabs.all}
+                </Button>
+            ),
+            body: actions.batchMissing,
+            title: words.empty.noResults,
+        };
+    }
+    if (fresh && !narrowedByFilter) {
+        return {
+            action: <Button onClick={onAdd}>{transfers ? words.page.newTransfer : add.entry}</Button>,
+            body: legacy.empty.line,
+            title: legacy.empty.title,
+        };
+    }
+    if (reviewing) {
+        const scoped = narrowedByFilter || query.span !== "all";
+        return {
+            action: (
+                <div className="flex flex-wrap justify-center gap-2">
+                    <Button onClick={onAll} size="sm" variant="outline">
+                        {words.tabs.all}
+                    </Button>
+                    {scoped ? (
+                        <Button onClick={allReview} size="sm">
+                            {actions.allReview}
+                        </Button>
+                    ) : null}
+                </div>
+            ),
+            body: scoped ? words.empty.noResultsLine : words.empty.reviewLine,
+            title: scoped ? words.empty.noResults : words.empty.reviewTitle,
+        };
+    }
+    const recover = () => {
+        if (narrowedByFilter) {
+            setSearch({ ...CLEARED, type: null });
+        } else if (query.span === "all") {
+            onAll();
+        } else {
+            onAllDates();
+        }
+    };
+    const action = () => {
+        if (narrowedByFilter) {
+            return words.empty.clearAll;
+        }
+        return query.span === "all" ? words.tabs.all : words.filters.allTime;
+    };
+    return {
+        action: (
+            <Button onClick={recover} size="sm" variant="outline">
+                {action()}
+            </Button>
+        ),
+        body: words.empty.noResultsLine,
+        title: words.empty.noResults,
+    };
+}
+
 interface SplitsInput {
     authors: EntryAuthors;
     formerMembers: string;
@@ -362,9 +471,13 @@ const splitsOf = ({ authors, formerMembers, ledger, rows, transfers, unknown, yo
 
 function Figure({ children, label, tone = "" }: { children: ReactNode; label: ReactNode; tone?: string }) {
     return (
-        <span className="whitespace-nowrap">
-            <span className="text-muted-foreground">{label} </span>
-            <span className={`font-mono font-medium tabular-nums ${tone}`}>{children}</span>
+        <span className="inline-flex max-w-full flex-wrap items-baseline gap-x-2 wrap-anywhere">
+            <span className="text-muted-foreground text-app-label">{label}</span>
+            <span
+                className={`text-app-title max-w-full overflow-x-auto font-mono font-medium whitespace-nowrap tabular-nums ${tone}`}
+            >
+                {children}
+            </span>
         </span>
     );
 }
@@ -400,7 +513,7 @@ function Keys({
             ) {
                 return;
             }
-            if (event.key === "/") {
+            if (event.key === "/" && !open) {
                 event.preventDefault();
                 searchField.current?.focus();
             } else if ((event.key === "j" || event.key === "k") && !open) {
@@ -413,7 +526,11 @@ function Keys({
     return null;
 }
 
-function positionOf<Label>(index: number, total: number, label: (values: { at: string; total: string }) => Label) {
+function positionOf<Label extends ReactNode>(
+    index: number,
+    total: number,
+    label: (values: { at: string; total: string }) => Label
+): Label | undefined {
     return index === -1 ? undefined : label({ at: String(index + 1), total: String(total) });
 }
 
@@ -435,7 +552,6 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
     const members = useProfileMembers(loaded?.profileId ?? null);
     const authors = useEntryAuthors(list, members, loaded?.userId ?? null);
     const layout = useLayout();
-    const docked = useDocked();
     const writes = useRowWrites();
     const inline = useInlineWrites();
     const tabNames = useTabNames();
@@ -663,8 +779,8 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
         download(`${legacy.exportFile.value}-${ledger.today}.csv`, csvOf([header, ...exported]));
     };
 
-    const fresh = ledger.rows.length === 0 && ledger.transfers.length === 0 && ledger.upcoming.length === 0;
-    const narrowedByFilter = applied.length > 0 || query.q.trim() !== "";
+    const fresh = isFresh(ledger);
+    const narrowedByFilter = narrowedBy(applied.length, query.q);
     const totals = tally(ledger, rows);
     const splits = splitsOf({
         authors,
@@ -685,10 +801,38 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
     const fees = moves.reduce((sum, move) => sum + move.fees.reduce((each, fee) => each + fee.amount, 0), 0);
     const footerFigures = () => {
         if (transfers) {
+            const routes = new Map<string, { count: number; from: string; to: string }>();
+            const net = new Map<string, number>();
+            for (const move of moves) {
+                const key = `${move.fromId}>${move.toId}`;
+                const known = routes.get(key);
+                routes.set(key, { count: (known?.count ?? 0) + 1, from: move.fromId, to: move.toId });
+                net.set(move.toId, (net.get(move.toId) ?? 0) + move.amount);
+                net.set(move.fromId, (net.get(move.fromId) ?? 0) - move.amount);
+            }
+            const [top] = [...routes.values()].toSorted((left, right) => right.count - left.count);
+            const [into] = [...net.entries()].toSorted((left, right) => right[1] - left[1]);
             return (
                 <>
-                    <Figure label={words.footer.moved}>{roll(moved)}</Figure>
-                    <Figure label={words.footer.fees}>{roll(fees)}</Figure>
+                    {top ? (
+                        <span className="flex flex-wrap gap-2">
+                            {words.kpi.route}
+                            <span className="text-foreground font-medium wrap-anywhere">
+                                {words.transferName({
+                                    from: list.names.account(top.from),
+                                    to: list.names.account(top.to),
+                                })}
+                            </span>
+                        </span>
+                    ) : null}
+                    {into ? (
+                        <Figure
+                            label={words.kpi.netInto({ account: list.names.account(into[0]) })}
+                            tone={into[1] < 0 ? "text-app-spend" : "text-app-income"}
+                        >
+                            {roll(into[1], "always")}
+                        </Figure>
+                    ) : null}
                 </>
             );
         }
@@ -702,7 +846,11 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
                 </Figure>
             );
         }
-        const net = <Figure label={words.footer.net}>{roll(totals.in - totals.out, "always")}</Figure>;
+        const net = (
+            <Figure label={words.footer.net} tone={totals.in < totals.out ? "text-app-spend" : "text-app-income"}>
+                {roll(totals.in - totals.out, "always")}
+            </Figure>
+        );
         const breakdown = (
             <>
                 <Figure label={words.footer.in} tone="text-app-income">
@@ -728,118 +876,58 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
     };
 
     const kpis = () => {
-        const routes = new Map<string, { count: number; from: string; to: string }>();
-        const net = new Map<string, number>();
-        for (const move of moves) {
-            const key = `${move.fromId}>${move.toId}`;
-            const known = routes.get(key);
-            routes.set(key, { count: (known?.count ?? 0) + 1, from: move.fromId, to: move.toId });
-            net.set(move.toId, (net.get(move.toId) ?? 0) + move.amount);
-            net.set(move.fromId, (net.get(move.fromId) ?? 0) - move.amount);
+        if (!transfers || moves.length === 0) {
+            return null;
         }
-        const [top] = [...routes.values()].toSorted((left, right) => right.count - left.count);
-        const [into] = [...net.entries()].toSorted((left, right) => right[1] - left[1]);
-        const cell = "flex min-w-0 flex-col gap-1 px-4 py-3";
-        const label = "text-muted-foreground text-app-label";
-        const value = "text-app-title truncate font-mono font-semibold tabular-nums";
+        const cell = "@container flex min-w-0 flex-col gap-2 rounded-app-lg border bg-card px-4 py-3.5";
+        const label = "text-muted-foreground text-app-label flex items-center gap-2";
+        const value =
+            "text-app-figure @max-sm:text-app-title overflow-x-auto font-mono font-medium whitespace-nowrap tabular-nums";
         return (
-            <div className="rounded-app-xl bg-card grid grid-cols-2 divide-x border md:grid-cols-4">
+            <div className="grid min-w-0 grid-cols-1 gap-3.5 sm:grid-cols-3">
                 <div className={cell}>
-                    <span className={label}>{words.kpi.moved}</span>
+                    <span className={label}>
+                        <HugeiconsIcon icon={ArrowDataTransferHorizontalIcon} size={15} strokeWidth={1.6} />
+                        {words.kpi.moved}
+                    </span>
                     <span className={value}>{cash(moved)}</span>
                 </div>
                 <div className={cell}>
-                    <span className={label}>{words.kpi.route}</span>
-                    <span className="text-app-title truncate font-semibold">
-                        {top
-                            ? words.transferName({ from: list.names.account(top.from), to: list.names.account(top.to) })
-                            : "-"}
+                    <span className={label}>
+                        <HugeiconsIcon icon={CoinsDollarIcon} size={15} strokeWidth={1.6} />
+                        {words.kpi.fees}
                     </span>
+                    <span className={value}>{cash(fees)}</span>
                 </div>
                 <div className={cell}>
                     <span className={label}>
-                        {into ? words.kpi.netInto({ account: list.names.account(into[0]) }) : words.kpi.moved}
+                        <HugeiconsIcon icon={Invoice01Icon} size={15} strokeWidth={1.6} />
+                        {words.tabs.transfers}
                     </span>
-                    <span className={value}>{into ? cash(into[1], "always") : "-"}</span>
-                </div>
-                <div className={cell}>
-                    <span className={label}>{words.kpi.fees}</span>
-                    <span className={value}>{cash(fees)}</span>
+                    <span className={value}>{count(moves.length)}</span>
                 </div>
             </div>
         );
     };
 
-    const showAllDates = () => filtering({ from: null, period: null, span: "all", to: null });
-    const recovery = () => {
-        if (narrowedByFilter) {
-            return (
-                <Button onClick={() => setSearch({ ...CLEARED, type: null })} size="sm" variant="outline">
-                    {words.empty.clearAll}
-                </Button>
-            );
-        }
-        if (query.span !== "all") {
-            return (
-                <Button onClick={showAllDates} size="sm" variant="outline">
-                    {words.filters.allTime}
-                </Button>
-            );
-        }
-        return (
-            <Button onClick={() => onTab("all")} size="sm" variant="outline">
-                {words.tabs.all}
-            </Button>
-        );
-    };
-    const empty = (): EmptyContent => {
-        if (query.batch !== undefined && !list.batchOf(query.batch)) {
-            return {
-                action: (
-                    <Button onClick={() => setSearch({ ...CLEARED, type: null })} size="sm">
-                        {words.tabs.all}
-                    </Button>
-                ),
-                body: actions.batchMissing,
-                title: words.empty.noResults,
-            };
-        }
-        if (fresh && !narrowedByFilter) {
-            return {
-                action: (
-                    <Button onClick={() => open({ kind: transfers ? "transfer" : "entry" })}>
-                        {transfers ? words.page.newTransfer : add.entry}
-                    </Button>
-                ),
-                body: legacy.empty.line,
-                title: legacy.empty.title,
-            };
-        }
-        if (reviewing) {
-            const scoped = narrowedByFilter || query.span !== "all";
-            return {
-                action: (
-                    <div className="flex flex-wrap justify-center gap-2">
-                        <Button onClick={exitReview} size="sm" variant="outline">
-                            {words.tabs.all}
-                        </Button>
-                        {scoped ? (
-                            <Button onClick={allReview} size="sm">
-                                {actions.allReview}
-                            </Button>
-                        ) : null}
-                    </div>
-                ),
-                body: scoped ? words.empty.noResultsLine : words.empty.reviewLine,
-                title: scoped ? words.empty.noResults : words.empty.reviewTitle,
-            };
-        }
-        return {
-            action: recovery(),
-            body: words.empty.noResultsLine,
-            title: words.empty.noResults,
-        };
-    };
+    const empty = () =>
+        emptyOf({
+            actions,
+            add,
+            allReview,
+            fresh,
+            legacy,
+            list,
+            narrowedByFilter,
+            onAdd: () => open({ kind: transfers ? "transfer" : "entry" }),
+            onAll: exitReview,
+            onAllDates: () => filtering({ from: null, period: null, span: "all", to: null }),
+            query,
+            reviewing,
+            setSearch,
+            transfers,
+            words,
+        });
 
     const picked = rows.filter((row) => pickedIds.has(row.id));
     const exportRows = exporting === "selected" ? picked : rows;
@@ -903,6 +991,7 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
                 onTagFocus={clearTagFocus}
                 picked={pickedIds}
                 picking={picking}
+                pagination={pagination()}
                 rows={shown}
                 selected={selected?.id ?? null}
                 tagFocus={tagFocus}
@@ -922,58 +1011,66 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
         }
         setDialog({ filters: [...new Set([...labels, ...applied.map((chip) => chip.label)])], kind: "save" });
     };
-    const controls = () => (
+    const tabs = () => (
+        <ViewTabs
+            counts={counts}
+            onAddView={saveView}
+            onTab={onTab}
+            onView={onView}
+            onViewAction={(each, action) => {
+                if (action === "duplicate") {
+                    void saved.duplicate(each, words.views.copyName({ name: each.name }).value);
+                } else if (action === "left") {
+                    void saved.move(each.id, -1);
+                } else {
+                    setDialog({ kind: action, view: each });
+                }
+            }}
+            tab={query.tab}
+            view={view}
+            viewCounts={viewCounts}
+            views={saved.views}
+        />
+    );
+    const filterRow = () => (
+        <FilterRow
+            by={query.loggedBy}
+            byMerchant={merchants}
+            layout={layout}
+            matches={rows.length}
+            merchants={merchantOptions}
+            onByMerchantChange={(enabled) =>
+                filtering(enabled ? { group: "merchant", type: "expenses" } : { group: null })
+            }
+            onSaveView={saveView}
+            people={personOptions}
+            query={query}
+            searchField={searchField}
+            setSearch={filtering}
+            tags={tagOptions}
+            transfers={transfers}
+        />
+    );
+    const notices = () => (
         <>
-            <div className="grid min-w-0 @6xl:grid-cols-[minmax(0,1fr)_auto]">
-                <ViewTabs
-                    counts={counts}
-                    onSave={saveView}
-                    onTab={onTab}
-                    onView={onView}
-                    onViewAction={(each, action) => {
-                        if (action === "duplicate") {
-                            void saved.duplicate(each, words.views.copyName({ name: each.name }).value);
-                        } else if (action === "left") {
-                            void saved.move(each.id, -1);
-                        } else {
-                            setDialog({ kind: action, view: each });
-                        }
-                    }}
-                    tab={query.tab}
-                    view={view}
-                    viewCounts={viewCounts}
-                    views={saved.views}
-                />
-                <FilterRow
-                    by={query.loggedBy}
-                    byMerchant={merchants}
-                    onByMerchantChange={(enabled) =>
-                        filtering(enabled ? { group: "merchant", type: "expenses" } : { group: null })
-                    }
-                    layout={layout}
-                    matches={rows.length}
-                    merchants={merchantOptions}
-                    onMarkAll={!reviewDirty && reviewIds.length > 0 ? () => setReviewBatch(reviewIds) : null}
-                    people={personOptions}
-                    query={query}
-                    searchField={searchField}
-                    setSearch={filtering}
-                    tags={tagOptions}
-                    transfers={transfers}
-                />
-            </div>
             {reviewing && ledger.opening === null && list.review.size > rows.length ? (
-                <div className="px-3 pb-2">
+                <div className="px-0.5">
                     <Button onClick={allReview} size="sm" variant="link">
                         {actions.allReview} <span className="font-mono tabular-nums">{count(list.review.size)}</span>
                     </Button>
                 </div>
             ) : null}
             {applied.length > 0 ? (
-                <div className="flex flex-wrap items-center gap-2 px-3 pb-2.5">
+                <div className="flex flex-wrap items-center gap-1.5">
                     {applied.map((chip) => (
-                        <Chip key={chip.key} onRemove={() => filtering(chip.patch)} removeLabel={chip.label} size="lg">
-                            {chip.label}
+                        <Chip
+                            className="h-auto min-h-8 max-w-full py-1 whitespace-normal [&>button]:shrink-0"
+                            key={chip.key}
+                            onRemove={() => filtering(chip.patch)}
+                            removeLabel={chip.label}
+                            size="lg"
+                        >
+                            <span className="min-w-0 wrap-anywhere">{chip.label}</span>
                         </Chip>
                     ))}
                     <Button
@@ -998,7 +1095,7 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
                 </div>
             ) : null}
             {selected && selectedIndex < 0 ? (
-                <div className="text-app-label flex items-center justify-between gap-2 border-t px-3 py-1">
+                <div className="text-app-label flex items-center justify-between gap-2 border-t py-1">
                     {actions.outside}
                     <Button
                         onClick={() =>
@@ -1044,21 +1141,22 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
             ) : null}
         </>
     );
-    const footer = () => {
+    const pagination = () => {
         if (rows.length === 0 || reviewing || byMerchant) {
             return null;
         }
         return (
-            <footer className="text-app-label flex min-h-12 flex-wrap items-center gap-x-4 gap-y-1 border-t px-3 py-2">
-                <span className="text-muted-foreground font-mono tabular-nums">
+            <div className="text-app-label flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 border-t px-4 py-1.5">
+                <span className="text-muted-foreground text-app-caption font-mono tabular-nums">
                     {words.footer.range({
                         first: count(page.first + 1),
                         last: count(page.last),
                         total: count(rows.length),
                     })}
                 </span>
+                <span className="flex-1" />
                 {page.pages > 1 ? (
-                    <span className="flex items-center gap-1">
+                    <span className="flex items-center gap-2">
                         <IconButton
                             disabled={page.page === 0}
                             icon={ArrowLeft01Icon}
@@ -1067,6 +1165,9 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
                             size="sm"
                             variant="ghost"
                         />
+                        <span className="text-app-label font-mono tabular-nums">
+                            {count(page.page + 1)} / {count(page.pages)}
+                        </span>
                         <IconButton
                             disabled={page.page === page.pages - 1}
                             icon={ArrowRight01Icon}
@@ -1077,17 +1178,32 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
                         />
                     </span>
                 ) : null}
-                <div className="ms-auto flex flex-wrap items-center gap-x-4 gap-y-1">
+            </div>
+        );
+    };
+    const totalsRow = () => {
+        if (rows.length === 0 || reviewing || byMerchant) {
+            return null;
+        }
+        return (
+            <div className="text-app-label text-muted-foreground flex flex-wrap items-center gap-x-3.5 gap-y-2 px-3 sm:px-1">
+                <span className="text-app-label">{period.label}</span>
+                <span className="flex-1" />
+                <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2">
                     {footerFigures()}
                     {perPerson
                         ? splits.map((split) => (
-                              <Figure key={split.id} label={split.label}>
+                              <Figure
+                                  key={split.id}
+                                  label={split.label}
+                                  tone={split.total < 0 ? "text-app-spend" : "text-app-income"}
+                              >
                                   {roll(split.total, "always")}
                               </Figure>
                           ))
                         : null}
                 </div>
-            </footer>
+            </div>
         );
     };
     const actionDialogs = () => (
@@ -1133,30 +1249,33 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
     );
 
     return (
-        <main className="flex min-h-dvh min-w-0 items-start gap-4 px-4 pb-6 sm:px-6">
+        <main className="flex min-h-dvh min-w-0 flex-col px-2 pb-6 sm:px-6">
             <Keys onClear={clearPicked} onStep={step} open={reviewing || selected !== null} searchField={searchField} />
             <div className="@container flex min-h-dvh min-w-0 flex-1 flex-col gap-2">
-                <TransactionsBar
-                    search={search}
-                    setSearch={filtering}
-                    reviewing={reviewing}
-                    onExport={() => setExporting("all")}
-                    setup={fresh}
-                    transfers={transfers}
-                />
-                {transfers && moves.length > 0 ? kpis() : null}
-                <section className="rounded-app-xl bg-card flex min-w-0 flex-1 flex-col overflow-clip border">
-                    {controls()}
+                <div className="rounded-app-xl bg-card flex min-w-0 flex-1 flex-col gap-3 border px-2 py-3 @xl:gap-[18px] @xl:p-6">
+                    <TransactionsBar
+                        search={search}
+                        setSearch={filtering}
+                        reviewing={reviewing}
+                        onExport={() => setExporting("all")}
+                        onMarkAll={!reviewDirty && reviewIds.length > 0 ? () => setReviewBatch(reviewIds) : null}
+                        setup={fresh}
+                        transfers={transfers}
+                    />
+                    {tabs()}
+                    {kpis()}
+                    {filterRow()}
+                    {notices()}
                     <div
-                        className="@container flex-1 border-t"
+                        className="@container flex min-w-0 flex-1 flex-col"
                         {...rowsEnter}
                         data-motion="dissolve"
-                        key={byMerchant ? "merchant" : (view?.id ?? query.tab)}
+                        key={contentKeyOf(byMerchant, view?.id ?? null, query.tab)}
                     >
                         {results()}
                     </div>
-                    {footer()}
-                </section>
+                    {totalsRow()}
+                </div>
                 <ViewDialogs
                     dialog={dialog}
                     entries={(each) => viewCounts.get(each.id) ?? 0}
@@ -1196,9 +1315,8 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
                     onSaved={() => setMerchantSaves((saves) => saves + 1)}
                 />
             </div>
-            {/* Beside the whole column, header included, so the docked panel can be exactly one viewport tall. */}
             <EntrySheet
-                docked={docked}
+                author={selected && authors.shared ? authors.labelOf(authors.authorOf(selected)) : null}
                 onClose={() => {
                     setStepDir(undefined);
                     setSearch({ entry: null });

@@ -6,6 +6,7 @@ import Delete02Icon from "@hugeicons/core-free-icons/Delete02Icon";
 import Link01Icon from "@hugeicons/core-free-icons/Link01Icon";
 import MagicWand01Icon from "@hugeicons/core-free-icons/MagicWand01Icon";
 import MoreVerticalIcon from "@hugeicons/core-free-icons/MoreVerticalIcon";
+import PencilEdit02Icon from "@hugeicons/core-free-icons/PencilEdit02Icon";
 import Store01Icon from "@hugeicons/core-free-icons/Store01Icon";
 import TickDouble02Icon from "@hugeicons/core-free-icons/TickDouble02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -23,6 +24,7 @@ import { useAccountFlows } from "@/components/dashboard/accounts/flows";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { AccountTile, FeeTile, MerchantTile } from "@/components/ledger/tiles";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { IconButton } from "@/components/ui/icon-button";
 import { MenuContent } from "@/components/ui/menu-content";
 import { SheetContent } from "@/components/ui/sheet-content";
 import { SheetRow } from "@/components/ui/sheet-row";
@@ -36,7 +38,6 @@ import { timeOfDay, useCategoryName, useDateFormat } from "../home/format";
 import { figureOf } from "../home/rows";
 import type { FoldedRow } from "../home/rows";
 import { useWide } from "../insights/use-wide";
-import { PanelAside } from "../panel-aside";
 import { EntryEditor, useRepeatNames } from "./entry-form";
 import { EntryRecord } from "./entry-record";
 import { installmentTags, tally, transferMoves } from "./model";
@@ -53,78 +54,82 @@ const HUSHED_TARGETS =
 
 function Line({ children, label, onPress }: { children: ReactNode; label: ReactNode; onPress?: () => void }) {
     return (
-        <SheetRow label={label} onPress={onPress} valueClassName="flex items-center justify-end gap-2 text-right">
+        <SheetRow
+            className="min-h-10 border-b-0"
+            label={label}
+            onPress={onPress}
+            valueClassName="flex items-center justify-end gap-2 text-right wrap-anywhere"
+        >
             {children}
         </SheetRow>
     );
 }
 
 function Kbd({ children }: { children: ReactNode }) {
-    return <kbd className="bg-muted text-app-micro rounded-app-xs px-1.5 py-0.5 font-mono font-medium">{children}</kbd>;
+    return (
+        <kbd className="bg-app-fill text-app-micro rounded-app-xs px-1.5 py-0.5 font-mono font-medium">{children}</kbd>
+    );
 }
 
 function StepButtons({ onStep }: { onStep: (by: 1 | -1) => void }) {
     const { detail } = useIntlayer("dashboard-transactions");
     return (
         <>
-            <Button aria-label={detail.previous.value} onClick={() => onStep(-1)} size="icon-sm" variant="ghost">
-                <HugeiconsIcon icon={ArrowUp01Icon} size={18} />
-            </Button>
-            <Button aria-label={detail.next.value} onClick={() => onStep(1)} size="icon-sm" variant="ghost">
-                <HugeiconsIcon icon={ArrowDown01Icon} size={18} />
-            </Button>
+            <IconButton icon={ArrowUp01Icon} label={detail.previous.value} onClick={() => onStep(-1)} size="sm" />
+            <IconButton icon={ArrowDown01Icon} label={detail.next.value} onClick={() => onStep(1)} size="sm" />
         </>
     );
 }
 
-/** The docked panel's bar, held outside the keyed body so stepping keeps the focused button mounted. */
-function DockBar({
+/** The floating panel's bar: what is open, where it sits, and how to move or close it. */
+function PanelBar({
     more,
     onClose,
     onStep,
     position,
+    title,
 }: {
     more: ReactNode;
     onClose: () => void;
     onStep: (by: 1 | -1) => void;
     position?: ReactNode;
+    title: ReactNode;
 }) {
     const { detail } = useIntlayer("dashboard-transactions");
     return (
-        <div className="border-border flex h-12 shrink-0 items-center gap-1 border-b px-4">
-            <span className="text-muted-foreground text-app-caption min-w-0 truncate font-mono tabular-nums">
-                {position}
-            </span>
-            <span className="ms-auto flex items-center gap-1">
-                <StepButtons onStep={onStep} />
-                {more}
-                <Button aria-label={detail.hints.close.value} onClick={onClose} size="icon-sm" variant="ghost">
-                    <HugeiconsIcon icon={Cancel01Icon} size={18} />
-                </Button>
-            </span>
+        <div className="flex min-h-[62px] shrink-0 items-center gap-0 border-b px-2 sm:gap-2 sm:px-5">
+            <Sheet.Title className="text-app-body max-sm:text-app-label min-w-0 flex-1 py-2 font-medium tracking-tight wrap-anywhere">
+                {title}
+            </Sheet.Title>
+            {position ? (
+                <span className="text-muted-foreground text-app-caption shrink-0 font-mono tabular-nums max-sm:sr-only">
+                    {position}
+                </span>
+            ) : null}
+            <StepButtons onStep={onStep} />
+            {more}
+            <IconButton
+                className="ms-1"
+                icon={Cancel01Icon}
+                label={detail.hints.close.value}
+                onClick={onClose}
+                size="sm"
+            />
         </div>
     );
 }
 
-/** The entry frame, in the sheet or docked beside the list: the bar, the body and the hints. */
 function Chrome({
     body,
     categoryHint,
     foot,
-    frame,
-    more,
-    onStep,
     step,
 }: {
     body: ReactNode;
     categoryHint: boolean;
     foot?: ReactNode;
-    frame: "docked" | "sheet";
-    more: ReactNode;
-    onStep: (by: 1 | -1) => void;
     step?: "next" | "prev";
 }) {
-    const wide = useWide();
     const { detail } = useIntlayer("dashboard-transactions");
     const hints = (
         <>
@@ -149,38 +154,33 @@ function Chrome({
             </span>
         </>
     );
-    if (frame === "docked") {
-        return (
-            <div className="flex min-h-0 flex-1 flex-col">
-                <div
-                    className={`min-h-0 flex-1 [scrollbar-width:none] overflow-y-auto px-4 pt-2 [&::-webkit-scrollbar]:hidden ${step ? "app-step-in" : ""}`}
-                    data-step={step}
-                >
-                    {body}
-                </div>
-                {foot ? <div className="px-4 pb-4">{foot}</div> : null}
-                <div className="text-muted-foreground border-border text-app-caption flex flex-wrap items-center gap-x-3 gap-y-1 border-t px-4 py-3 pointer-coarse:hidden">
+    return (
+        <div className="flex min-h-0 flex-1 flex-col">
+            <div
+                className={`min-h-0 flex-1 [scrollbar-width:none] overflow-y-auto px-5 py-4 [&::-webkit-scrollbar]:hidden ${step ? "app-step-in" : ""}`}
+                data-step={step}
+            >
+                {body}
+            </div>
+            <div
+                className={`border-border flex shrink-0 flex-col gap-3 border-t px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] pointer-fine:pb-3 ${foot ? "" : "pointer-coarse:hidden"}`}
+            >
+                {foot}
+                <div className="text-muted-foreground text-app-caption flex flex-wrap items-center gap-x-3 gap-y-1 pointer-coarse:hidden">
                     {hints}
                 </div>
             </div>
-        );
-    }
+        </div>
+    );
+}
+
+/** The pinned pair: primary keeps its slot so Done hands keyboard focus back to Edit. */
+function Actions({ primary, secondary }: { primary: ReactNode; secondary?: ReactNode }) {
     return (
-        <>
-            {wide ? (
-                <div className="absolute end-14 top-4 z-10 flex items-center gap-1">
-                    <StepButtons onStep={onStep} />
-                    {more}
-                </div>
-            ) : null}
-            <Sheet.Body className="pt-2">{body}</Sheet.Body>
-            {foot ? <Sheet.Footer>{foot}</Sheet.Footer> : null}
-            {wide ? (
-                <Sheet.Footer className="text-muted-foreground border-border text-app-caption flex-row flex-wrap items-center gap-x-3 gap-y-1 border-t py-3 pointer-coarse:hidden">
-                    {hints}
-                </Sheet.Footer>
-            ) : null}
-        </>
+        <div className="flex flex-wrap items-center gap-2.5">
+            {secondary}
+            {primary}
+        </div>
     );
 }
 
@@ -257,7 +257,7 @@ function MoreMenu({ row, onClose, onDelete, onEditMerchant, onLogAgain }: MoreMe
 export type EntryStart = "account" | "category" | "edit";
 
 interface EntrySheetProps {
-    docked?: boolean;
+    author?: string | null;
     onClose: () => void;
     onDelete: (row: FoldedRow) => void;
     onEditMerchant?: (id: string) => void;
@@ -270,9 +270,9 @@ interface EntrySheetProps {
     step?: "next" | "prev";
 }
 
-/** One entry or transfer. On a phone it takes the whole screen, and an entry reads first with Edit below. */
+/** One entry or transfer, floating over the list: read first, then edit in place. */
 export function EntrySheet({
-    docked = false,
+    author,
     onClose,
     onDelete,
     onEditMerchant,
@@ -284,21 +284,15 @@ export function EntrySheet({
     step,
 }: EntrySheetProps) {
     const wide = useWide();
+    const { detail } = useIntlayer("dashboard-transactions");
     const { ledger } = useDashboard();
     const { open } = useAccountFlows();
-    const { detail, form } = useIntlayer("dashboard-transactions");
-    const { transactions } = useIntlayer("dashboard-home");
     const surface = useRef<HTMLDivElement | null>(null);
     // The sheet slides out after row clears, and it should carry the entry with it.
     const [shown, setShown] = useState(row);
-    // A panel already open on the first paint must not slide in; every later open does.
-    const [dock, setDock] = useState({ animate: false, id: row?.id ?? null });
     const [doomed, setDoomed] = useState<FoldedRow | null>(null);
     if (row && row !== shown) {
         setShown(row);
-    }
-    if (dock.id !== (row?.id ?? null)) {
-        setDock({ animate: true, id: row?.id ?? null });
     }
     const closeToOpener = () => {
         const id = row?.id ?? shown?.id;
@@ -341,10 +335,9 @@ export function EntrySheet({
         <EntryBody
             active={row !== null}
             confirming={doomed !== null}
-            frame={docked ? "docked" : "sheet"}
             key={shown.id}
-            onClose={onClose}
-            onCloseFocused={closeToOpener}
+            onClose={closeToOpener}
+            author={author}
             onDelete={setDoomed}
             onEditMerchant={onEditMerchant}
             onStep={onStep}
@@ -355,49 +348,29 @@ export function EntrySheet({
             surface={surface}
         />
     ) : null;
-    let panel: ReactNode = null;
-    if (docked) {
-        if (row !== null) {
-            panel = (
-                <PanelAside animate={dock.animate} slotRef={surface}>
-                    <DockBar more={more} onClose={closeToOpener} onStep={onStep} position={position} />
-                    {body}
-                </PanelAside>
-            );
-        }
-    } else {
-        panel = (
-            <Sheet
-                onOpenChange={(isOpen) => (isOpen ? undefined : onClose())}
-                open={row !== null}
-                side={wide ? "right" : "bottom"}
+    const panel = (
+        <Sheet
+            onOpenChange={(isOpen) => (isOpen ? undefined : onClose())}
+            open={row !== null}
+            side={wide ? "right" : "bottom"}
+        >
+            <SheetContent
+                ref={surface}
+                className="flex min-h-0 flex-col"
+                showClose={false}
+                size={wide ? "auto" : "full"}
             >
-                <SheetContent
-                    bar={{
-                        end: more,
-                        start: (
-                            <Sheet.Close
-                                render={
-                                    <button
-                                        aria-label={detail.hints.close.value}
-                                        className="text-app-body text-muted-foreground"
-                                        type="button"
-                                    />
-                                }
-                            >
-                                {detail.hints.close}
-                            </Sheet.Close>
-                        ),
-                        title: shown && "fromId" in shown ? transactions.transfer : form.title,
-                    }}
-                    ref={surface}
-                    size={wide ? "auto" : "full"}
-                >
-                    {body}
-                </SheetContent>
-            </Sheet>
-        );
-    }
+                <PanelBar
+                    more={more}
+                    onClose={closeToOpener}
+                    onStep={onStep}
+                    position={position}
+                    title={shown && "fromId" in shown ? detail.transferDetails : detail.entryDetails}
+                />
+                {body}
+            </SheetContent>
+        </Sheet>
+    );
     return (
         <>
             <DeleteDialog
@@ -502,15 +475,15 @@ function ReadTop({
     const feeTotal = row.fees.reduce((sum, fee) => sum + fee.amount, 0);
     return (
         <>
-            <div className="flex items-center gap-3">
-                {standsAlone ? <FeeTile /> : <MerchantTile imageUrl={imageUrl} name={merchant} size="xl" />}
+            <div className="flex items-center gap-4">
+                {standsAlone ? <FeeTile /> : <MerchantTile imageUrl={imageUrl} name={merchant} size="2xl" />}
                 <span className="min-w-0">
-                    <span className="text-app-title block truncate font-semibold">{merchant}</span>
-                    <span className="text-muted-foreground text-app-label block truncate">{when}</span>
+                    <span className="text-app-compact block font-semibold wrap-anywhere">{merchant}</span>
+                    <span className="text-muted-foreground text-app-label block font-mono tabular-nums">{when}</span>
                 </span>
             </div>
             <div
-                className={`text-app-figure mt-4 font-mono font-semibold tabular-nums ${row.income ? "text-app-income" : ""}`}
+                className={`text-app-display max-sm:text-app-compact mt-3 overflow-x-auto font-mono font-semibold tracking-tight whitespace-nowrap tabular-nums ${row.income ? "text-app-income" : "text-app-spend"}`}
             >
                 {total}
             </div>
@@ -573,19 +546,19 @@ function InstallmentLine({
 }
 
 function ReadEntry({
+    author,
     imageUrl,
-    onDelete,
+    merchant,
     onEdit,
-    onLogAgain,
     raw,
     row,
     total,
     when,
 }: {
+    author?: string | null;
     imageUrl: string | undefined;
-    onDelete: () => void;
+    merchant: string;
     onEdit?: () => void;
-    onLogAgain?: () => void;
     raw: ReturnType<ReturnType<typeof catalogOf>["transaction"]>;
     row: Exclude<FoldedRow, { fromId: string }>;
     total: string;
@@ -593,8 +566,8 @@ function ReadEntry({
 }) {
     const { ledger } = useDashboard();
     const { transactions: copy } = useIntlayer("dashboard-home");
-    const words = useIntlayer("dashboard-transactions");
-    const { bulk, detail, form } = words;
+    const { detail, form } = useIntlayer("dashboard-transactions");
+    const { columns } = useIntlayer("dashboard-ledger");
     const categoryName = useCategoryName();
     const { money } = useDisplayFormat();
     const repeatNames = useRepeatNames();
@@ -603,7 +576,6 @@ function ReadEntry({
         ? ledger.books.categories.find((each) => each.localId === row.categoryId)
         : undefined;
     const name = top ? categoryName(top) : "";
-    const merchant = row.note.trim() || name;
     const standsAlone = row.feeFor !== null;
     const account = ledger.books.accounts.find((each) => each.localId === row.accountId);
     const foreign =
@@ -612,7 +584,7 @@ function ReadEntry({
     return (
         <>
             <ReadTop imageUrl={imageUrl} merchant={merchant} row={row} total={total} when={when} />
-            <div className="mt-3">
+            <div className="mt-4 border-t pt-1">
                 <Line label={copy.columns.category} onPress={onEdit}>
                     {standsAlone ? (
                         <span className="text-muted-foreground">{raw?.feeForId ? copy.cardFee : copy.transferFee}</span>
@@ -623,7 +595,7 @@ function ReadEntry({
                                 className="size-2 shrink-0 rounded-full"
                                 style={{ backgroundColor: top?.color }}
                             />
-                            <span className="truncate font-medium">
+                            <span className="min-w-0 font-medium wrap-anywhere">
                                 {name}
                                 {category?.name && category.localId !== top?.id
                                     ? ` · ${categoryName({ id: category.localId, name: category.name })}`
@@ -651,6 +623,7 @@ function ReadEntry({
                 </Line>
                 {repeat > 0 ? <RecurringLink id={row.id} /> : null}
                 <InstallmentLine installmentId={raw?.installmentId} rowId={row.id} />
+                {author ? <Line label={columns.loggedBy}>{author}</Line> : null}
                 {raw?.details?.trim() ? (
                     <Line label={detail.note}>
                         <span className="text-muted-foreground">{raw.details}</span>
@@ -658,27 +631,6 @@ function ReadEntry({
                 ) : null}
             </div>
             {raw ? <EntryRecord editable={onEdit !== undefined} entry={raw} merchant={merchant} /> : null}
-            <div className="mt-5 flex flex-col gap-2 pb-4">
-                <div className="flex gap-2 *:flex-1">
-                    {onLogAgain ? (
-                        <Button onClick={onLogAgain} variant="outline">
-                            <HugeiconsIcon icon={Copy01Icon} size={15} />
-                            {form.logAgain}
-                        </Button>
-                    ) : null}
-                    <Button onClick={onDelete} variant="outline">
-                        <HugeiconsIcon icon={Delete02Icon} size={15} />
-                        {bulk.delete}
-                    </Button>
-                </div>
-                {onEdit ? (
-                    <Button onClick={onEdit} size="lg">
-                        {detail.edit}
-                    </Button>
-                ) : (
-                    <p className="text-muted-foreground text-app-label">{detail.editOnPhone}</p>
-                )}
-            </div>
         </>
     );
 }
@@ -687,7 +639,7 @@ function useSheetKeys(
     onClose: () => void,
     onDelete: () => void,
     onStep: (by: 1 | -1) => void,
-    categoryTrigger: RefObject<HTMLButtonElement | null>,
+    onCategory: (() => void) | undefined,
     surface: RefObject<HTMLElement | null>,
     active: boolean,
     confirming: boolean
@@ -698,7 +650,6 @@ function useSheetKeys(
             return () => document.removeEventListener("keydown", listener);
         },
         (event: KeyboardEvent) => {
-            // The docked panel is no dialog, so Esc from its own fields has to close it here.
             const fieldEscape =
                 event.key === "Escape" &&
                 event.target instanceof Element &&
@@ -729,9 +680,9 @@ function useSheetKeys(
                 onClose();
             } else if (event.key === "Delete" || event.key === "Backspace") {
                 onDelete();
-            } else if (event.key === "c") {
+            } else if (event.key === "c" && onCategory) {
                 event.preventDefault();
-                categoryTrigger.current?.click();
+                onCategory();
             } else if (event.key === "j" || event.key === "k") {
                 onStep(event.key === "j" ? 1 : -1);
             }
@@ -739,16 +690,16 @@ function useSheetKeys(
     );
 }
 
-function useOpenedPicker(trigger: RefObject<HTMLButtonElement | null> | null) {
+function OpenPicker({ trigger }: { trigger: RefObject<HTMLButtonElement | null> }) {
     const timers = useTimers();
     // A picker measured mid-slide lands off its trigger.
     useOnMount(() => {
         let live = true;
         const open = async () => {
-            const animations = trigger?.current?.closest("[role=dialog]")?.getAnimations() ?? [];
+            const animations = trigger.current?.closest("[role=dialog]")?.getAnimations() ?? [];
             await Promise.allSettled(animations.map((animation) => animation.finished));
             if (live) {
-                trigger?.current?.click();
+                trigger.current?.click();
             }
         };
         timers.frame(() => {
@@ -760,14 +711,14 @@ function useOpenedPicker(trigger: RefObject<HTMLButtonElement | null> | null) {
             live = false;
         };
     });
+    return null;
 }
 
 function EntryBody({
     active,
     confirming,
-    frame,
     onClose,
-    onCloseFocused,
+    author,
     onDelete,
     onEditMerchant,
     onStep,
@@ -776,46 +727,62 @@ function EntryBody({
     start,
     step,
     surface,
-}: Omit<EntrySheetProps, "docked" | "position" | "row"> & {
+}: Omit<EntrySheetProps, "position" | "row"> & {
     active: boolean;
     confirming: boolean;
-    frame: "docked" | "sheet";
-    onCloseFocused: () => void;
     row: FoldedRow;
     surface: RefObject<HTMLElement | null>;
 }) {
     const { ledger } = useDashboard();
     const { open } = useAccountFlows();
-    const { detail } = useIntlayer("dashboard-transactions");
-    const wide = useWide();
+    const { detail, form } = useIntlayer("dashboard-transactions");
     const weekday = useWeekday();
     const { clockTime, money } = useDisplayFormat();
     const categoryName = useCategoryName();
     const accountTrigger = useRef<HTMLButtonElement>(null);
     const categoryTrigger = useRef<HTMLButtonElement>(null);
-    const [editing, setEditing] = useState(start !== undefined);
+    const [editing, setEditing] = useState(start);
     const remove = () => onDelete(row);
-    useSheetKeys(onCloseFocused, remove, onStep, categoryTrigger, surface, active, confirming);
-    const pickers = { account: accountTrigger, category: categoryTrigger };
-    useOpenedPicker(start === undefined || start === "edit" ? null : pickers[start]);
+    const doc = "fromId" in row ? undefined : editableDoc(ledger.books, row.id);
+    const openCategory = () => {
+        if (categoryTrigger.current) {
+            categoryTrigger.current.click();
+        } else {
+            setEditing("category");
+        }
+    };
+    useSheetKeys(onClose, remove, onStep, doc ? openCategory : undefined, surface, active, confirming);
+    const done = (
+        <Actions
+            primary={
+                <Button className="min-w-32 flex-1" onClick={() => setEditing(undefined)} size="lg">
+                    {detail.done}
+                </Button>
+            }
+        />
+    );
+    const edit = (
+        <Button className="min-w-32 flex-1" onClick={() => setEditing("edit")} size="lg">
+            <HugeiconsIcon icon={PencilEdit02Icon} size={15} />
+            {detail.edit}
+        </Button>
+    );
     const catalog = catalogOf(ledger);
     const raw = "fromId" in row ? undefined : catalog.transaction(row.id);
     const figure = figureOf(ledger, row);
     const time = clockTime(timeOfDay(row.at, ledger.offsetAt(row.at)));
     const when = `${weekday(row.day)}, ${time}`;
     if ("fromId" in row) {
+        const stored = ledger.books.transfers.some((each) => each.localId === row.id);
         return (
             <Chrome
-                body={<TransferBody onDelete={remove} row={row} />}
+                body={<TransferBody editing={editing !== undefined} onDelete={remove} row={row} when={when} />}
+                foot={stored && (editing ? done : <Actions primary={edit} />)}
                 categoryHint={false}
-                frame={frame}
-                more={<MoreMenu row={row} onClose={onClose} onDelete={remove} />}
-                onStep={onStep}
                 step={step}
             />
         );
     }
-    const doc = editableDoc(ledger.books, row.id);
     const imageUrl = photoSrc(raw?.imageKey);
     const top = ledger.categories.get(row.topId);
     const merchantName = row.note.trim() || (top ? categoryName(top) : "");
@@ -827,19 +794,17 @@ function EntryBody({
           }
         : undefined;
     const editMerchant = row.feeFor === null && onEditMerchant ? () => onEditMerchant(row.id) : undefined;
-    const more = (
-        <MoreMenu row={row} onClose={onClose} onDelete={remove} onEditMerchant={editMerchant} onLogAgain={logAgain} />
-    );
-    // Wide screens open straight into the editor, so only an explicit Edit should grab the keyboard.
-    const asked = start === "edit" || (start === undefined && !wide);
-    if (doc && (wide || editing)) {
+    if (doc && editing) {
         return (
             <Chrome
                 body={
                     <>
+                        {editing === "edit" ? null : (
+                            <OpenPicker trigger={editing === "account" ? accountTrigger : categoryTrigger} />
+                        )}
                         <EntryEditor
                             accountTrigger={accountTrigger}
-                            autoAmountFocus={frame === "sheet" && asked}
+                            autoAmountFocus={editing === "edit"}
                             categoryTrigger={categoryTrigger}
                             doc={doc}
                             imageUrl={imageUrl}
@@ -856,16 +821,7 @@ function EntryBody({
                     </>
                 }
                 categoryHint
-                foot={
-                    wide ? undefined : (
-                        <Button onClick={() => setEditing(false)} size="lg">
-                            {detail.done}
-                        </Button>
-                    )
-                }
-                frame={frame}
-                more={more}
-                onStep={onStep}
+                foot={done}
                 step={step}
             />
         );
@@ -874,26 +830,50 @@ function EntryBody({
         <Chrome
             body={
                 <ReadEntry
+                    author={author}
                     imageUrl={imageUrl}
-                    onDelete={remove}
-                    onEdit={doc ? () => setEditing(true) : undefined}
-                    onLogAgain={logAgain}
+                    merchant={merchantName}
+                    onEdit={doc ? () => setEditing("edit") : undefined}
                     raw={raw}
                     row={row}
                     total={total}
                     when={when}
                 />
             }
-            categoryHint={false}
-            frame={frame}
-            more={more}
-            onStep={onStep}
+            categoryHint={!!doc}
+            foot={
+                doc ? (
+                    <Actions
+                        primary={edit}
+                        secondary={
+                            logAgain ? (
+                                <Button onClick={logAgain} size="lg" variant="outline">
+                                    <HugeiconsIcon icon={Copy01Icon} size={15} />
+                                    {form.logAgain}
+                                </Button>
+                            ) : null
+                        }
+                    />
+                ) : (
+                    <p className="text-muted-foreground text-app-label">{detail.editOnPhone}</p>
+                )
+            }
             step={step}
         />
     );
 }
 
-function TransferBody({ onDelete, row }: { onDelete: () => void; row: Extract<FoldedRow, { fromId: string }> }) {
+function TransferBody({
+    editing,
+    onDelete,
+    row,
+    when,
+}: {
+    editing: boolean;
+    onDelete: () => void;
+    row: Extract<FoldedRow, { fromId: string }>;
+    when: string;
+}) {
     const { ledger } = useDashboard();
     const { detail } = useIntlayer("dashboard-transactions");
     const { money } = useDisplayFormat();
@@ -906,29 +886,62 @@ function TransferBody({ onDelete, row }: { onDelete: () => void; row: Extract<Fo
     const side = (id: string | null) => {
         const look = id === null ? null : catalog.account(id);
         return (
-            <span className="text-foreground flex items-center gap-2 font-medium whitespace-nowrap">
+            <span className="text-foreground flex items-center gap-2 font-medium wrap-anywhere">
                 {look ? <AccountTile account={look} size="md" /> : null}
                 {id === null ? "" : ledger.accounts.get(id)?.name}
             </span>
         );
     };
-    return (
-        <TransferEditor doc={doc} key={doc.localId} onDelete={onDelete}>
+    const impact = (
+        <>
             <div className="text-muted-foreground text-app-caption mt-6 mb-1 font-medium">{detail.moves}</div>
             <div className="border-border border-t">
                 <Line label={side(row.fromId)}>
-                    <span className="font-mono tabular-nums">{money(-moves.sent, row.sentCurrency, "always")}</span>
+                    <span className="text-app-spend font-mono tabular-nums">
+                        {money(-moves.sent, row.sentCurrency, "always")}
+                    </span>
                 </Line>
                 <Line label={side(row.toId)}>
-                    <span className="font-mono tabular-nums">{money(row.arrived, row.arrivedCurrency, "always")}</span>
+                    <span className="text-app-income font-mono tabular-nums">
+                        {money(row.arrived, row.arrivedCurrency, "always")}
+                    </span>
                 </Line>
                 {moves.apart.map((fee) => (
                     <Line key={fee.id} label={detail.fee}>
-                        <span className="font-mono tabular-nums">{money(-fee.amount, ledger.currency, "always")}</span>
+                        <span className="text-app-spend font-mono tabular-nums">
+                            {money(-fee.amount, ledger.currency, "always")}
+                        </span>
                     </Line>
                 ))}
                 <TransferImpact currency={ledger.currency} fee={tally(ledger, [row]).out} />
             </div>
-        </TransferEditor>
+        </>
+    );
+    if (editing) {
+        return (
+            <TransferEditor doc={doc} onDelete={onDelete}>
+                {impact}
+            </TransferEditor>
+        );
+    }
+    return (
+        <>
+            <div className="text-app-title flex flex-wrap items-center gap-3">
+                {side(row.fromId)} <span aria-hidden>→</span> {side(row.toId)}
+            </div>
+            <p className="text-app-display max-sm:text-app-compact mt-3 overflow-x-auto font-mono font-semibold tracking-tight whitespace-nowrap tabular-nums">
+                {money(row.sent, row.sentCurrency)}
+            </p>
+            <div className="mt-4 border-t">
+                <Line label={detail.received}>
+                    <span className="font-mono tabular-nums">{money(row.arrived, row.arrivedCurrency)}</span>
+                </Line>
+                <Line label={detail.date}>
+                    <span className="font-mono tabular-nums">{when}</span>
+                </Line>
+                {doc.note?.trim() ? <Line label={detail.note}>{doc.note}</Line> : null}
+            </div>
+            {impact}
+        </>
     );
 }

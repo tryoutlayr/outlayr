@@ -1,4 +1,3 @@
-import { Badge } from "panelui-web/badge";
 import { Button } from "panelui-web/button";
 import { Dialog } from "panelui-web/dialog";
 import { Field } from "panelui-web/field";
@@ -71,16 +70,10 @@ function NameForm({ except, filters, initial, onCancel, onSubmit, submit, title,
                             {filters.length === 0 ? (
                                 <p className="text-muted-foreground text-app-label">{words.noFilters}</p>
                             ) : (
-                                <span className="flex flex-wrap gap-1.5">
-                                    {filters.map((filter) => (
-                                        <Badge key={filter} variant="secondary">
-                                            {filter}
-                                        </Badge>
-                                    ))}
-                                </span>
+                                <p className="text-app-body wrap-anywhere">{filters.join(", ")}</p>
                             )}
                         </Field>
-                        <label className="text-app-body flex items-center justify-between gap-3">
+                        <label className="text-app-body flex min-h-11 items-center justify-between gap-3 border-t pt-3">
                             {words.keepSort}
                             <Switch checked={keepSort} onCheckedChange={setKeepSort} />
                         </label>

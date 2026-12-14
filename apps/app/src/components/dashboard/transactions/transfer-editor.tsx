@@ -341,7 +341,7 @@ export function TransferEditor({
                                     placeholder={money(0, feeIn)}
                                     value={text}
                                 />
-                                <span className="text-muted-foreground truncate text-sm">
+                                <span className="text-muted-foreground text-app-label truncate">
                                     {detail.fromAccount({
                                         account: nameOf(side === "source" ? values.fromId : values.toId),
                                     })}
@@ -382,7 +382,7 @@ export function TransferEditor({
                 <NoteSlot onChange={(note) => change({ note })} quiet text={values.note} />
             </div>
             {children}
-            <div className="flex items-center gap-2 py-4">
+            <div className="mt-4 flex flex-wrap items-center gap-2 border-t pt-4">
                 <Button
                     onClick={() => {
                         // The swap replaces every leg, so its drafts must clear before the save below reads them.
@@ -399,7 +399,8 @@ export function TransferEditor({
                     <HugeiconsIcon icon={ArrowDataTransferHorizontalIcon} size={14} />
                     {detail.swap}
                 </Button>
-                <Button onClick={onDelete} size="sm" variant="outline">
+                <span className="flex-1" />
+                <Button className="text-app-spend" onClick={onDelete} size="sm" variant="ghost">
                     <HugeiconsIcon icon={Delete02Icon} size={14} />
                     {bulk.delete}
                 </Button>
