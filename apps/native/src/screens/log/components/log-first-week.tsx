@@ -13,6 +13,7 @@ import { useNow } from "@/data/use-now";
 import type { Database } from "@/db/client";
 import { dueAutologNudge } from "@/domain/autolog-cap";
 import { WEEK_DAYS } from "@/domain/first-week";
+import type { FirstWeek } from "@/domain/first-week";
 import { paywallHref } from "@/domain/paywall-trigger";
 import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useProLocked } from "@/hooks/use-pro-locked";
@@ -26,10 +27,7 @@ import { useColors } from "@/theme/use-colors";
 
 /** A free owner's own first days, from day 7 to 14; it yields to the auto-log nudge and is closed for good. */
 export function LogFirstWeek({ db }: { db: Database }) {
-    const t = useTranslation();
-    const colors = useColors();
     const router = useRouter();
-    const stacked = useAccessibilityTextSize();
     const nowMs = useNow();
     const locked = useProLocked();
     const dismissed = useMeta(db, "firstWeekDismissed");
@@ -46,6 +44,31 @@ export function LogFirstWeek({ db }: { db: Database }) {
     if (week === null) {
         return null;
     }
+    return (
+        <FirstWeekCard
+            onClose={() => {
+                posthog?.capture("first_week_dismissed");
+                dismiss(db);
+            }}
+            onOpen={() => {
+                posthog?.capture("first_week_tapped");
+                router.push(paywallHref("first_week"));
+            }}
+            week={week}
+        />
+    );
+}
+
+interface FirstWeekCardProps {
+    onClose: () => void;
+    onOpen: () => void;
+    week: FirstWeek;
+}
+
+export function FirstWeekCard({ onClose, onOpen, week }: FirstWeekCardProps) {
+    const t = useTranslation();
+    const colors = useColors();
+    const stacked = useAccessibilityTextSize();
     const cells = [
         { label: t("log.firstWeek.entries"), value: String(week.entries) },
         { label: t("log.firstWeek.days"), value: `${week.days}/${WEEK_DAYS}` },
@@ -64,10 +87,7 @@ export function LogFirstWeek({ db }: { db: Database }) {
                     accessibilityRole="button"
                     className="active:opacity-60"
                     hitSlop={12}
-                    onPress={() => {
-                        posthog?.capture("first_week_dismissed");
-                        dismiss(db);
-                    }}
+                    onPress={onClose}
                 >
                     <HugeiconsIcon color={colors.muted} icon={Cancel01Icon} size={16} strokeWidth={2.2} />
                 </Pressable>
@@ -95,10 +115,7 @@ export function LogFirstWeek({ db }: { db: Database }) {
             <Pressable
                 accessibilityRole="button"
                 className="border-border min-h-11 flex-row items-center gap-1 border-t active:opacity-60"
-                onPress={() => {
-                    posthog?.capture("first_week_tapped");
-                    router.push(paywallHref("first_week"));
-                }}
+                onPress={onOpen}
             >
                 <Text className="text-tint text-subtitle font-sans-semibold shrink">{seePro}</Text>
                 <HugeiconsIcon color={colors.tint} icon={ArrowRight01Icon} size={16} strokeWidth={2.2} />

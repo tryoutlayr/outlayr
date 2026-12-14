@@ -805,6 +805,17 @@ export const features = {
         says: ["the receipt consent ask", "read this receipt"],
         steps: [{ see: "Read this receipt?" }, { see: "See what's sent" }, { see: "Yes, read it" }],
     },
+    "first-week-card": {
+        link: "/dev/sheets?sheet=first-week",
+        proves: "The first-week card shows entries, days out of 7 and categories, and its link opens Pro.",
+        says: ["your first week", "the first-week card", "first week numbers on the Log"],
+        steps: [
+            { see: "Your first week" },
+            { see: "6/7" },
+            { press: 'label="See what Pro adds"' },
+            { see: "Pick your Pro." },
+        ],
+    },
     "log-suggest-prompt": {
         link: "/dev/sheets?sheet=log-suggest",
         proves: "The inline suggestion ask expands its details and keeps both answers in reach.",
