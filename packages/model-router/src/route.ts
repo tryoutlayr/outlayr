@@ -14,7 +14,7 @@ export const Feature = Schema.Literals([
 export type Feature = typeof Feature.Type;
 
 export const ModelTier = Schema.Literals(["fast", "standard"]);
-export const Effort = Schema.Literals(["low", "medium", "high"]);
+export const Effort = Schema.Literals(["off", "low", "medium", "high"]);
 export const Budget = Schema.Literals(["open", "exhausted"]);
 
 export const RouteReason = Schema.Literals(["feature_default", "new_category"]);
@@ -39,8 +39,8 @@ const DEFAULTS = {
     background_suggest: { effort: "low", grounded: false, maxTokens: null, model: "fast" },
     category_suggest: { effort: "low", grounded: false, maxTokens: null, model: "fast" },
     csv_import: { effort: "low", grounded: false, maxTokens: null, model: "fast" },
-    // Null sends no effort or thinking setting, as the grounded call always did.
-    grounded_lookup: { effort: null, grounded: true, maxTokens: null, model: "fast" },
+    // Haiku 5.5 thinks by default when no effort is sent, which doubled lookup time for no better answers.
+    grounded_lookup: { effort: "off", grounded: true, maxTokens: null, model: "fast" },
     installment_scan: { effort: "low", grounded: false, maxTokens: null, model: "standard" },
     notification_read: { effort: "low", grounded: false, maxTokens: null, model: "fast" },
     // A chunk answers with a few hundred rows, far past the provider's default cap.
