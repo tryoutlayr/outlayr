@@ -6,10 +6,11 @@ import Delete02Icon from "@hugeicons/core-free-icons/Delete02Icon";
 import Flag02Icon from "@hugeicons/core-free-icons/Flag02Icon";
 import MoreVerticalIcon from "@hugeicons/core-free-icons/MoreVerticalIcon";
 import PencilEdit02Icon from "@hugeicons/core-free-icons/PencilEdit02Icon";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { Badge } from "panelui-web/badge";
 import { Button } from "panelui-web/button";
 import { Menu } from "panelui-web/menu";
+import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { Glyph } from "@/components/dashboard/accounts/glyph";
@@ -23,12 +24,12 @@ import { useDisplayFormat } from "@/lib/ledger-settings";
 import { viewTransition } from "@/lib/motion";
 
 import { useGoalMoney } from "../goals/parts";
+import { Progress } from "./figures";
 import { useDebtFlows } from "./flow-context";
-import { debtsModel, plansOf, takesPayoffPlan } from "./model";
-import type { DebtRow, DebtsModel } from "./model";
+import { askOf, debtSchedule, debtsModel, payWindow, plansOf, takesPayoffPlan } from "./model";
+import type { DebtRow, DebtsModel, DueRow } from "./model";
 import { removedPlans } from "./writes";
 
-const PERCENT = 100;
 const BADGE = "text-app-caption! h-5.5 rounded-md px-2 font-medium normal-nums";
 
 export function useDebts() {
@@ -41,6 +42,258 @@ export const peopleOf = (model: DebtsModel) => [...model.owesYou, ...model.youOw
 
 export const liveLine = (row: DebtRow) => (row.line?.endedOn === null ? row.line : null);
 
+function FlowRow({
+    label,
+    note,
+    tone = "",
+    value,
+}: {
+    label: ReactNode;
+    note: ReactNode;
+    tone?: string;
+    value: ReactNode;
+}) {
+    return (
+        <div className="flex min-h-11 items-center gap-3 border-b py-2 last:border-0">
+            <span className="flex min-w-0 flex-col">
+                <span className="text-app-label truncate">{label}</span>
+                <span className="text-muted-foreground text-app-caption line-clamp-2 min-w-0 leading-5">{note}</span>
+            </span>
+            <span className={`dash-figure text-app-label ms-auto shrink-0 font-medium tabular-nums ${tone}`}>
+                {value}
+            </span>
+        </div>
+    );
+}
+
+export function MonthFlows({ rows }: { rows: readonly DueRow[] }) {
+    const { ledger } = useDashboard();
+    const { v2 } = useIntlayer("dashboard-debts");
+    const { money } = useDisplayFormat();
+    const date = useDateFormat();
+    const { pay, get } = payWindow(ledger, rows, ledger.today);
+    const count = (value: number) => (value === 1 ? v2.paymentsOne : v2.payments({ count: value }));
+    let payNote: ReactNode = pay.count === 0 ? v2.nothingDue : count(pay.count);
+    if (pay.late > 0) {
+        payNote = v2.paymentsLate({ amount: money(pay.late, ledger.currency), count: pay.count });
+    }
+    let getNote: ReactNode = get.count === 0 ? v2.nothingDue : count(get.count);
+    if (get.late > 0) {
+        getNote = v2.paymentsLate({ amount: money(get.late, ledger.currency), count: get.count });
+    } else if (get.next) {
+        getNote = v2.nextPayment({ day: date.day(get.next.day), name: get.next.name });
+    }
+    return (
+        <section className="rounded-app-xl bg-card border px-4 py-1">
+            <FlowRow
+                label={v2.youPay}
+                note={payNote}
+                tone={pay.total === 0 ? "text-muted-foreground" : "text-app-spend"}
+                value={(pay.exact ? "" : "~") + money(pay.total, ledger.currency)}
+            />
+            <FlowRow
+                label={v2.youGet}
+                note={getNote}
+                tone={get.total === 0 ? "text-muted-foreground" : "text-app-income"}
+                value={(get.exact ? "" : "~") + money(get.total, ledger.currency)}
+            />
+        </section>
+    );
+}
+
+function SummaryRow({ label, note, value }: { label: ReactNode; note?: ReactNode; value: ReactNode }) {
+    return (
+        <div className="flex min-h-10 items-center gap-3 border-b py-1.5 last:border-0">
+            <span className="text-muted-foreground min-w-0 truncate">{label}</span>
+            <span className="ms-auto flex min-w-0 flex-col text-end">
+                <span className="dash-figure text-app-label font-medium tabular-nums">{value}</span>
+                {note ? (
+                    <span className="text-muted-foreground text-app-caption min-w-0 truncate leading-5">{note}</span>
+                ) : null}
+            </span>
+        </div>
+    );
+}
+
+export function useDebtSide(row: DebtRow) {
+    const { detail, kpi, v2 } = useIntlayer("dashboard-debts");
+    if (row.card) {
+        return v2.card;
+    }
+    if (row.standing === "owesYou") {
+        return kpi.owesYou;
+    }
+    if (row.standing === "youOwe") {
+        return kpi.youOwe;
+    }
+    return detail.settled;
+}
+
+/** The person behind a selected row: direction, balance and the plan's next moves. */
+export function PersonSummary({ item, showLink = true }: { item: DueRow; showLink?: boolean }) {
+    const row = item.account;
+    const { ledger } = useDashboard();
+    const { actions, detail, form, kpi, pay, plan, settle, v2 } = useIntlayer("dashboard-debts");
+    const { money } = useDisplayFormat();
+    const date = useDateFormat();
+    const line = liveLine(row);
+    const schedule = debtSchedule(item, ledger.today);
+    const { added, repaid, since } = row.facts;
+    const { currency } = row.account;
+    const owesYou = row.standing === "owesYou";
+    const settled = row.standing === "settled";
+    const nextAmount = askOf(item);
+    const settleOnly = settlesAtOnce(row);
+    const [recordMove] = useMoves(row, nextAmount);
+    const nextDay = schedule?.rows[0]?.day ?? null;
+    const progress = schedule?.progress ?? { paid: repaid.total, start: added.total };
+    const share = progress.start > 0 ? progress.paid / progress.start : 0;
+    const original = row.facts.movements.findLast((movement) =>
+        row.facts.side === "owesYou" ? movement.amount < 0 : movement.amount > 0
+    );
+    const originalDay = original?.day ?? since ?? row.lastDay;
+    const side = useDebtSide(row);
+    let payoffLabel: ReactNode = form.payBackBy;
+    if (row.card) {
+        payoffLabel = plan.payOffBy;
+    } else if (owesYou) {
+        payoffLabel = form.getBackBy;
+    }
+    let dueValue: ReactNode = "–";
+    if (nextDay !== null) {
+        dueValue = date.day(nextDay);
+    } else if (schedule) {
+        dueValue = <span className="text-app-warn">{v2.overdue}</span>;
+    }
+    let action: ReactNode = null;
+    if (row.card) {
+        action = (
+            <Button
+                className="mt-4 h-auto min-h-9 w-full py-2 whitespace-normal"
+                nativeButton={false}
+                render={
+                    <Link
+                        params={{ accountId: row.account.id }}
+                        to="/accounts/$accountId"
+                        viewTransition={viewTransition("push-left")}
+                    />
+                }
+                variant="outline"
+            >
+                {actions.open}
+            </Button>
+        );
+    } else if (!settled) {
+        action = (
+            <Button
+                className="mt-4 h-auto min-h-9 w-full py-2 whitespace-normal"
+                onClick={recordMove?.run}
+                variant="outline"
+            >
+                {settleOnly
+                    ? settle.submit({ amount: money(item.left, currency) })
+                    : pay.record({ amount: money(nextAmount, currency) })}
+            </Button>
+        );
+    }
+    return (
+        <div className="px-4 pt-3 pb-4">
+            <div className="flex min-w-0 items-center gap-2.5">
+                <PersonTile row={row} />
+                <span className="flex min-w-0 flex-col">
+                    <span className="text-app-title truncate font-semibold">{row.account.name}</span>
+                    <span className="text-muted-foreground text-app-caption truncate">{side}</span>
+                </span>
+            </div>
+            <div className="mt-4 flex items-baseline gap-2">
+                <span className="app-rise-in dash-figure text-app-figure font-semibold tabular-nums">
+                    {money(item.left, currency)}
+                </span>
+                <span className="text-muted-foreground text-app-caption min-w-0 truncate">
+                    {settled
+                        ? plan.paidBack({ date: date.day(since ?? row.lastDay) })
+                        : v2.since({ date: date.day(originalDay) })}
+                </span>
+            </div>
+            {item.behind > 0 ? (
+                <p className="text-app-warn text-app-label mt-1">
+                    {kpi.behind({ amount: money(item.behind, currency) })}
+                </p>
+            ) : null}
+            {progress.start > 0 ? (
+                <div className="mt-4">
+                    <Progress
+                        label={detail.paidBack.value}
+                        share={share}
+                        tone={owesYou ? "bg-app-income" : "bg-app-tint"}
+                    />
+                    <p className="dash-figure text-muted-foreground text-app-caption mt-1.5">
+                        {v2.paidMoney({ paid: money(progress.paid, currency), start: money(progress.start, currency) })}
+                    </p>
+                </div>
+            ) : null}
+            <div className="mt-3">
+                <SummaryRow
+                    label={row.facts.side === "owesYou" ? detail.lent : detail.borrowed}
+                    note={date.day(originalDay)}
+                    value={money(added.total, currency)}
+                />
+                {settled ? null : (
+                    <>
+                        <SummaryRow label={v2.columns.next} value={money(nextAmount, currency)} />
+                        <SummaryRow label={v2.columns.due} value={dueValue} />
+                        <SummaryRow
+                            label={payoffLabel}
+                            note={line ? v2.leftCount({ count: schedule?.rows.length ?? 0 }) : undefined}
+                            value={line ? date.day(line.targetDay) : "–"}
+                        />
+                    </>
+                )}
+            </div>
+            {schedule && schedule.rows.length > 0 ? (
+                <details className="text-app-label mt-2 border-t">
+                    <summary className="cursor-pointer py-3 font-medium">{v2.columns.schedule}</summary>
+                    <div className="text-muted-foreground text-app-caption grid grid-cols-3 gap-2 text-end">
+                        <span className="text-start">{v2.columns.due}</span>
+                        <span>{v2.columns.next}</span>
+                        <span>{v2.columns.left}</span>
+                    </div>
+                    {schedule.rows.map((payment, index) => (
+                        <div
+                            key={index}
+                            className="dash-figure text-app-caption grid grid-cols-3 items-baseline gap-2 border-b py-2 text-end wrap-anywhere last:border-0"
+                        >
+                            <span className="text-start">
+                                {payment.day ? date.day(payment.day) : null}
+                                {payment.catchUp ? (
+                                    <span className="text-app-warn block font-sans">{v2.catchUp}</span>
+                                ) : null}
+                                {!payment.day && !payment.catchUp ? (
+                                    <span className="text-app-warn font-sans">{v2.overdue}</span>
+                                ) : null}
+                            </span>
+                            <span>{money(payment.amount, currency)}</span>
+                            <span className="text-muted-foreground">{money(payment.balance, currency)}</span>
+                        </div>
+                    ))}
+                </details>
+            ) : null}
+            {action}
+            {showLink && !row.card ? (
+                <Link
+                    className="text-app-label text-app-tint mt-3 flex min-h-9 items-center justify-center gap-1 font-medium hover:underline"
+                    params={{ accountId: row.account.id }}
+                    to="/debts/$accountId"
+                    viewTransition={viewTransition("push-left")}
+                >
+                    {detail.movements}
+                    <Glyph icon={ArrowUpRight01Icon} size={16} />
+                </Link>
+            ) : null}
+        </div>
+    );
+}
+
 export function PersonTile({ row }: { row: DebtRow }) {
     if (row.card) {
         return <AccountTile account={row.account.look} size="lg" />;
@@ -48,25 +301,6 @@ export function PersonTile({ row }: { row: DebtRow }) {
     return (
         <span className="bg-app-fill text-muted-foreground text-app-micro flex size-6.5 shrink-0 items-center justify-center rounded-full font-medium">
             {row.account.name.trim().charAt(0).toLocaleUpperCase()}
-        </span>
-    );
-}
-
-/** The plan's paid money as one thin bar, the same in the list and the dock. */
-export function MoneyBar({
-    className = "",
-    progress,
-}: {
-    className?: string;
-    progress: { paid: number; start: number };
-}) {
-    const share = progress.start > 0 ? Math.min(1, progress.paid / progress.start) : 0;
-    return (
-        <span aria-hidden className={`bg-foreground/10 rounded-app-xs flex h-2 overflow-hidden ${className}`}>
-            <i
-                className="app-segment-in bg-foreground block h-full rounded-full"
-                style={{ width: `${share * 100}%` }}
-            />
         </span>
     );
 }
@@ -102,7 +336,7 @@ export function useRemovePlan() {
     };
 }
 
-function PlanItems({ row }: { row: DebtRow }) {
+export function PlanItems({ row }: { row: DebtRow }) {
     const { actions } = useIntlayer("dashboard-debts");
     const { open } = useDebtFlows();
     const date = useDateFormat();
@@ -273,7 +507,6 @@ export function DebtMenu({ next, row }: { next: number; row: DebtRow }) {
     );
 }
 
-/** The bar's menu, where the two moves already sit as buttons. */
 export function DetailMenuItems({ row }: { row: DebtRow }) {
     const { actions } = useIntlayer("dashboard-debts");
     const { open } = useDebtFlows();
@@ -291,6 +524,7 @@ export function DetailMenuItems({ row }: { row: DebtRow }) {
 
 /** `PanelBar` draws its `more` slot bare, so the items need a trigger and content around them. */
 export function DetailMenu({ row }: { row: DebtRow }) {
+    const moves = useMoves(row);
     const { actions } = useIntlayer("dashboard-debts");
     const navigate = useNavigate();
     return (
@@ -319,30 +553,17 @@ export function DetailMenu({ row }: { row: DebtRow }) {
                         <PlanItems row={row} />
                     </>
                 ) : (
-                    <DetailMenuItems row={row} />
+                    <>
+                        {(row.standing === "settled" ? moves : moves.slice(1)).map((move) => (
+                            <Menu.Item key={move.label.value} onClick={move.run}>
+                                <Glyph icon={move.icon} size={16} />
+                                {move.label}
+                            </Menu.Item>
+                        ))}
+                        <DetailMenuItems row={row} />
+                    </>
                 )}
             </MenuContent>
         </Menu>
-    );
-}
-
-const shareOf = (total: number, amount: number) => (total > 0 ? Math.min(PERCENT, (amount / total) * PERCENT) : 0);
-
-/** Paid back over everything added, with what the plan says should be paid by now shaded after it. */
-export function PayoffBar({ row }: { row: DebtRow }) {
-    const { added, repaid } = row.facts;
-    const behind = liveLine(row)?.behind ?? 0;
-    const paid = shareOf(added.total, repaid.total);
-    const lateShare = shareOf(added.total, behind);
-    const late = Math.min(PERCENT - paid, lateShare);
-    return (
-        <div className="flex h-2 gap-0.5 overflow-hidden rounded-full">
-            <i
-                className={`block h-full rounded-full ${row.standing === "owesYou" ? "bg-app-income" : "bg-app-tint"}`}
-                style={{ width: `${paid}%` }}
-            />
-            {late > 0 ? <i className="bg-app-warn/55 block h-full rounded-full" style={{ width: `${late}%` }} /> : null}
-            <i className="bg-app-fill block h-full flex-1 rounded-full" />
-        </div>
     );
 }
