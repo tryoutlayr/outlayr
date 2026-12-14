@@ -9,7 +9,7 @@ export type Surface = "app" | "site";
 const PUBLIC_PAGE =
     /^\/(?:(?:de|es|fr|pt)(?:\/|$))?(?:(?:about|brand|delete-account|faq|open|pricing|privacy|support|terms|(?:blog|compare|countries|guides|help)(?:\/[\w-]+)?)\/?)?$/;
 const PRIVATE_PATH =
-    /^\/(?:(?:de|es|fr|pt)\/)?(?:api|auth|checkout|connect|i|join|login|plaid|r|reset-password|verify)(?:\/|$)/i;
+    /^\/(?:(?:de|es|fr|pt)\/)?(?:api|auth|checkout|connect|i|join|login|photos|plaid|r|reset-password|verify)(?:\/|$)/i;
 const PRIVATE_PARAM =
     /^(?:checkout|code|state|token|access_token|id_token|session_id|oauth_state_id|redirect_uri|redirect_url|callbackurl)$/i;
 
@@ -27,7 +27,7 @@ export function publicPage(surface: Surface, url: URL) {
 }
 
 function pagePath(path: string) {
-    if (PRIVATE_PATH.test(path)) {
+    if (PRIVATE_PATH.test(path) || /(?:\/|%2f)transaction-photos(?:\/|%2f)/i.test(path)) {
         return "/redacted";
     }
     return path.replace(/^(\/(?:accounts|budgets|debts|goals|installments|settings\/categories))\/.+/, "$1");
@@ -46,7 +46,7 @@ export function safeUrl(value: string) {
     if (!url || !/^https?:$/.test(url.protocol)) {
         return "";
     }
-    const path = pagePath(url.pathname);
+    const path = url.hostname === "logos.tryoutlayr.com" ? "/redacted" : pagePath(url.pathname);
     return url.origin === "https://redacted.invalid" ? path : url.origin + path;
 }
 

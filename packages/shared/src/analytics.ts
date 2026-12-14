@@ -77,10 +77,21 @@ function notify() {
 }
 
 const INTERACTIONS = ["keydown", "pointerdown", "scroll"] as const;
+const REPLAY_CHOICE = "outlayr.replayAllowed";
+let site = false;
+
+// PostHog also reports automatic opt-in as granted. Only a visitor's own choice can allow replay.
+function allowsReplay(client: PostHog) {
+    try {
+        return site && client.has_opted_in_capturing() && localStorage.getItem(REPLAY_CHOICE) === "true";
+    } catch {
+        return false;
+    }
+}
 
 function recordOnFirstInteraction(client: PostHog) {
     let recording = false;
-    const allowed = () => client.has_opted_in_capturing() && publicPage("site", new URL(location.href));
+    const allowed = () => allowsReplay(client) && publicPage("site", new URL(location.href));
     const update = () => {
         if (recording && !allowed()) {
             recording = false;
@@ -97,6 +108,7 @@ function recordOnFirstInteraction(client: PostHog) {
         window.addEventListener(type, start, { capture: true, passive: true });
     }
     subscribeConsent(update);
+    window.addEventListener("storage", update);
     window.addEventListener("popstate", update);
     window.navigation?.addEventListener("currententrychange", update);
 }
@@ -115,15 +127,17 @@ export const startAnalytics = Effect.fn("Analytics.start")(function* startAnalyt
         catch: (cause) => new AnalyticsLoadError({ cause, client: "posthog-js" }),
         try: () => import("posthog-js"),
     });
+    site = surface === "site";
     const marketing = publicPage(surface, new URL(location.href));
     client.init(token, {
         advanced_disable_feature_flags: true,
         api_host: "https://relay.tryoutlayr.com",
         autocapture: marketing,
-        before_send: (event) => protectEvent(event, surface, new URL(location.href), client.has_opted_in_capturing()),
+        before_send: (event) =>
+            protectEvent(event, surface, new URL(location.href), event?.event === "$snapshot" && allowsReplay(client)),
         capture_dead_clicks: marketing,
         capture_exceptions: true,
-        capture_performance: { network_timing: false, web_vitals: true },
+        capture_performance: { network_timing: false, web_vitals: true, web_vitals_attribution: marketing },
         capture_webmcp: surface === "site",
         cookieless_mode: "on_reject",
         defaults: "2026-08-30",
@@ -232,6 +246,17 @@ export function subscribeConsent(listener: () => void) {
 }
 
 export function chooseConsent(granted: boolean) {
+    if (site) {
+        try {
+            if (granted) {
+                localStorage.setItem(REPLAY_CHOICE, "true");
+            } else {
+                localStorage.removeItem(REPLAY_CHOICE);
+            }
+        } catch {
+            // Blocked storage disables recording without blocking the cookie choice.
+        }
+    }
     if (granted) {
         posthog?.opt_in_capturing();
         applyIdentity();

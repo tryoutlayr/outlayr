@@ -43,7 +43,7 @@ const refresh = FunctionImpl.make(
         const { runQuery } = yield* QueryRunner;
         const { runMutation } = yield* MutationRunner;
         const { previous, syncedAt } = yield* runQuery(refs.internal.openStats.inputs, {});
-        const posthogConfig = yield* postHogConfig;
+        const posthogConfig = yield* postHogConfig.pipe(Effect.option, Effect.map(Option.flatten));
         const revenueCatConfig = yield* revenueCatMetricsConfig;
         const [posthog, revenue, github] = yield* Effect.all(
             [

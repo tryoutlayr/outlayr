@@ -27,7 +27,16 @@ test("keeps attribution and strips links, titles and account IDs repeated in per
             $session_entry_url: checkout,
             $set: { $pathname: "/accounts/secret-id" },
             $set_once: { $initial_referrer: checkout },
-            $web_vitals_LCP_event: { navigationURL: checkout },
+            $web_vitals_LCP_event: {
+                attribution: { url: "https://media.example.com/bucket/transaction-photos/secret-id/photo.jpg" },
+                navigationURL: checkout,
+            },
+            $exception_list: [
+                {
+                    value: "Failed to load https://app.tryoutlayr.com/photos/transaction-photos%2Fsecret-id%2Fphoto.jpg",
+                },
+                { value: "Failed to load https://logos.tryoutlayr.com/merchants/secret-domain" },
+            ],
             utm_source: "community",
         },
         uuid: "event",
