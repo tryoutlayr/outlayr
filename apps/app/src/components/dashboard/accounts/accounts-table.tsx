@@ -397,7 +397,7 @@ export function AccountsTable({
     const body = () => {
         if (tab === "archived") {
             if (model.archived.length === 0) {
-                return <EmptyTab archived onClear={() => onTab("all")} />;
+                return <EmptyTab onClear={() => onTab("all")} />;
             }
             return (
                 <Skeleton loading={model.archived.some((each) => each.lastDay === undefined)}>
@@ -500,32 +500,14 @@ export function AccountsTable({
     );
 }
 
-function EmptyTab({ archived = false, onClear }: { archived?: boolean; onClear: () => void }) {
-    const { columns, flows, table } = useIntlayer("dashboard-accounts");
+function EmptyTab({ onClear }: { onClear: () => void }) {
+    const { table } = useIntlayer("dashboard-accounts");
     const action = (
         <Button onClick={onClear} variant="outline" size="sm">
             {table.all}
         </Button>
     );
-    return (
-        <Empty
-            action={action}
-            columns={[
-                { bar: "w-36 max-sm:w-12", lead: true },
-                { bar: "w-24", className: "max-sm:hidden" },
-                { bar: "w-16", className: "max-sm:hidden" },
-                { align: "end", bar: "w-20" },
-            ]}
-            head={[
-                columns.account,
-                archived ? flows.lastEntry : columns.trend,
-                archived ? "" : columns.change,
-                columns.balance,
-            ]}
-            kind="list"
-            title={table.none}
-        />
-    );
+    return <Empty action={action} kind="list" title={table.none} />;
 }
 
 function Strip({ cards, tab }: { cards: readonly AccountRow[]; tab: AccountsTab }) {

@@ -1,6 +1,4 @@
-import type { ComponentProps, ReactNode } from "react";
-
-import { Empty } from "@/components/dashboard/home/empty";
+import type { ReactNode } from "react";
 
 const STAT = "min-w-0 flex-col gap-1 rounded-app-xl border bg-card px-3.5 py-3 @[42rem]:px-4 @[42rem]:py-3.5";
 
@@ -56,22 +54,5 @@ export function Progress({
                 {percent}%
             </span>
         </span>
-    );
-}
-
-export function EmptyList(props: ComponentProps<typeof Empty>) {
-    return (
-        <>
-            <div className="hidden @[42rem]:block">
-                <Empty {...props} kind="list" />
-            </div>
-            <div className="@[42rem]:hidden">
-                <Empty
-                    {...props}
-                    action={props.action ? <div className="flex min-w-0 flex-col gap-2">{props.action}</div> : null}
-                    kind="dock"
-                />
-            </div>
-        </>
     );
 }

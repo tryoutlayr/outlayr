@@ -41,7 +41,6 @@ import { DebtFlowsProvider } from "@/components/dashboard/debts/debt-flows";
 import { useDebtFlows } from "@/components/dashboard/debts/flow-context";
 import { takesPayoffPlan } from "@/components/dashboard/debts/model";
 import { Empty } from "@/components/dashboard/home/empty";
-import type { EmptyColumn } from "@/components/dashboard/home/empty";
 import { timeOfDay, titled, useDateFormat, useMonthYear, useWholeMoney } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
@@ -95,7 +94,6 @@ import { WorthChart } from "./worth-chart";
 
 const DETAIL_CHART = 778 / 172;
 const FOREIGN_CHART = 778 / 256;
-const IN_MAIN_COLUMN: EmptyColumn = { align: "end", bar: "w-20", className: "max-sm:hidden" };
 const FIELD = "text-app-label flex min-h-9 items-center justify-between gap-3 border-b py-1.5 last:border-0";
 
 const monthBack = (key: string, back: number) => {
@@ -751,26 +749,7 @@ function TransactionsCard({ row }: { row: AccountRow }) {
             }
         >
             {shown.length === 0 ? (
-                <Empty
-                    columns={[
-                        { bar: "w-40 max-sm:w-12", lead: true },
-                        { bar: "w-24", className: "max-sm:hidden" },
-                        { bar: "w-20", className: "max-sm:hidden" },
-                        { align: "end", bar: "w-20" },
-                        ...(foreign ? [IN_MAIN_COLUMN] : []),
-                        { bar: "hidden" },
-                    ]}
-                    head={[
-                        detail.merchant,
-                        detail.category,
-                        detail.date,
-                        detail.amount,
-                        ...(foreign ? [columns.inMain({ currency: ledger.currency })] : []),
-                        "",
-                    ]}
-                    kind="list"
-                    title={detail.nothingIn({ period: date.month(month) })}
-                />
+                <Empty kind="list" title={detail.nothingIn({ period: date.month(month) })} />
             ) : (
                 <DataTable
                     head={[
@@ -909,13 +888,6 @@ function EmptyEntries({ accountId }: { accountId: string }) {
                     </>
                 }
                 body={detail.emptyBody}
-                columns={[
-                    { bar: "w-40 max-sm:w-12", lead: true },
-                    { bar: "w-24", className: "max-sm:hidden" },
-                    { bar: "w-20", className: "max-sm:hidden" },
-                    { align: "end", bar: "w-20" },
-                ]}
-                head={[detail.merchant, detail.category, detail.date, detail.amount]}
                 kind="list"
                 title={detail.emptyTitle}
             />

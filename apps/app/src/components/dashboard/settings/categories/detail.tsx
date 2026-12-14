@@ -280,17 +280,7 @@ export function CategoryDetail({ categoryId }: { categoryId: string }) {
                     title={copy.entries}
                 >
                     {shown.length === 0 ? (
-                        <Empty
-                            columns={[
-                                { bar: "w-40", lead: true },
-                                { bar: "w-24" },
-                                { bar: "w-20" },
-                                { align: "end", bar: "w-20" },
-                            ]}
-                            head={[copy.merchant, copy.account, copy.date, copy.amount]}
-                            kind="list"
-                            title={copy.noEntries}
-                        />
+                        <Empty kind="list" title={copy.noEntries} />
                     ) : (
                         <Table aria-label={copy.entries.value} maxHeight="none">
                             <Table.Header className="in-data-[sticky]:bg-card">

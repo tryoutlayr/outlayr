@@ -303,15 +303,6 @@ export function Categories() {
                                 </Button>
                             }
                             body={copy.emptyLine}
-                            columns={[
-                                { bar: "w-32", lead: true },
-                                { align: "end", bar: "w-16" },
-                                { align: "end", bar: "w-20" },
-                                { align: "end", bar: "w-20" },
-                                { align: "end", bar: "w-20" },
-                                { bar: "w-6" },
-                            ]}
-                            head={[copy.category, copy.entries, date.month(period.key), copy.budget, copy.left, ""]}
                             kind="list"
                             title={copy.emptyTitle}
                         />

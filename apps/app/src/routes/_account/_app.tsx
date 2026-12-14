@@ -613,7 +613,7 @@ function FirstLoadFailed({ error }: { error: Error }) {
                 <Table.Body>
                     <LoadError
                         error={error}
-                        kind="list"
+                        kind="row"
                         onRetry={startOver}
                         retrying={false}
                         title={loadTitle}

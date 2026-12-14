@@ -24,6 +24,7 @@ import { Cell, DataTable } from "@/components/dashboard/accounts/accounts-ui";
 import { useAccountFlows } from "@/components/dashboard/accounts/flows";
 import { Glyph } from "@/components/dashboard/accounts/glyph";
 import { inMain } from "@/components/dashboard/accounts/model";
+import { Empty } from "@/components/dashboard/home/empty";
 import { useDateFormat } from "@/components/dashboard/home/format";
 import { useDocked } from "@/components/dashboard/insights/use-wide";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
@@ -51,7 +52,7 @@ import {
     visibleRows,
 } from "./model";
 import type { ComingRow, InstallmentsSummary, InstallmentView, MonthTotal, PlanView } from "./model";
-import { BADGE, EmptyNote, OrderTile, OverdueBadge, PlanMenu, PlanSummary, usePlanTerms, useRowLabel } from "./parts";
+import { BADGE, OrderTile, OverdueBadge, PlanMenu, PlanSummary, usePlanTerms, useRowLabel } from "./parts";
 import type { InstallmentsSearch, SetInstallmentsSearch } from "./search";
 
 type Tab = "coming" | "orders" | "paidOff";
@@ -287,13 +288,14 @@ function EmptyOrders() {
     const { empty, newPurchase } = useIntlayer("dashboard-installments");
     const { open } = useAccountFlows();
     return (
-        <EmptyNote
+        <Empty
             action={
                 <Button onClick={() => open({ kind: "purchase" })} variant="secondary">
                     {newPurchase}
                 </Button>
             }
             body={empty.line}
+            kind="list"
             title={empty.title}
         />
     );
@@ -848,9 +850,10 @@ function Section({
                     );
                 }
                 return (
-                    <EmptyNote
+                    <Empty
                         action={action}
                         body={empty.comingLine}
+                        kind="list"
                         title={current ? v2.nothingDue : empty.comingTitle({ month: date.month(month) })}
                     />
                 );
@@ -888,13 +891,13 @@ function Section({
         }
         if (tab === "orders") {
             if (active.length === 0) {
-                return <EmptyNote action={clearAction} body={empty.ordersLine} title={empty.ordersTitle} />;
+                return <Empty action={clearAction} body={empty.ordersLine} kind="list" title={empty.ordersTitle} />;
             }
             return <OrdersTable onOpen={onOpen} selected={dock} views={active} />;
         }
         if (shownOff.length === 0) {
             return (
-                <EmptyNote
+                <Empty
                     action={
                         accountId === ALL ? undefined : (
                             <Button onClick={() => onAccount(ALL)} variant="secondary">
@@ -903,6 +906,7 @@ function Section({
                         )
                     }
                     body={empty.paidOffLine}
+                    kind="list"
                     title={empty.paidOffTitle}
                 />
             );
@@ -1173,7 +1177,7 @@ function InstallmentsSidebar({
                         <PlanSummary view={view} />
                     </>
                 ) : (
-                    <EmptyNote body={detail.pickPurchaseLine} className="px-4 py-3" title={detail.pickPurchase} />
+                    <Empty body={detail.pickPurchaseLine} kind="dock" title={detail.pickPurchase} />
                 )}
             </section>
         </aside>

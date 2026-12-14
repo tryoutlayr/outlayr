@@ -341,15 +341,8 @@ export function AllTable({
                                         {copy.all.clear}
                                     </Button>
                                 }
-                                columns={[
-                                    { bar: "w-40", lead: true },
-                                    { bar: "w-16", className: "@max-[44rem]:hidden" },
-                                    { bar: "w-20", className: "@max-[56rem]:hidden" },
-                                    { bar: "w-20", className: "@max-[56rem]:hidden" },
-                                    { align: "end", bar: "w-20" },
-                                    { bar: "w-6" },
-                                ]}
-                                kind="list"
+                                kind="row"
+                                span={6}
                                 title={copy.all.noMatch}
                             />
                         ) : null}

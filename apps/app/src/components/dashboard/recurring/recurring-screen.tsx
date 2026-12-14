@@ -199,24 +199,7 @@ function NothingYet({ add }: { add: ReactNode }) {
                 </>
             }
             body={copy.empty.line}
-            columns={[
-                { bar: "w-32 max-sm:w-12", lead: true },
-                { bar: "w-16", className: "@max-[44rem]:hidden" },
-                { bar: "w-20", className: "@max-[56rem]:hidden" },
-                { bar: "w-20", className: "@max-[56rem]:hidden" },
-                { align: "end", bar: "w-20" },
-                { bar: "w-6", className: "max-sm:hidden" },
-            ]}
-            head={[
-                copy.columns.name,
-                copy.columns.nextDate,
-                copy.columns.account,
-                copy.columns.repeats,
-                copy.columns.amount,
-                "",
-            ]}
             kind="list"
-            messageClassName="max-sm:max-w-[calc(100vw-6rem)]"
             title={copy.empty.title}
         />
     );

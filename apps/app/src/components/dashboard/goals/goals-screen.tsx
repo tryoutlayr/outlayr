@@ -622,8 +622,23 @@ function EmptyGoals({ kept, month }: { kept: number; month: string }) {
                         <dd className="dash-figure">{format(nudge.year, ledger.currency)}</dd>
                     </div>
                 </dl>
-            ) : null}
+            ) : (
+                <FirstGoalBars />
+            )}
         </Empty>
+    );
+}
+
+const FIRST_GOAL_BARS = ["h-10", "h-16", "h-7", "h-20", "h-12", "h-24", "h-9", "h-14"] as const;
+
+/** First run with nothing to project from: a still sketch of the chart goals will fill, not a loading look. */
+function FirstGoalBars() {
+    return (
+        <div aria-hidden className="flex h-24 items-end gap-1.5">
+            {FIRST_GOAL_BARS.map((height) => (
+                <span className={`border-app-ghost rounded-t-app-sm flex-1 border-x border-t ${height}`} key={height} />
+            ))}
+        </div>
     );
 }
 

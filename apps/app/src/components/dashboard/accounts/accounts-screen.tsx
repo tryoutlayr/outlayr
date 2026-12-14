@@ -233,7 +233,7 @@ export function UpcomingCard({ accountId, showEmpty = false }: { accountId?: str
 }
 
 export function EmptyAccounts() {
-    const { actions, columns, empty } = useIntlayer("dashboard-accounts");
+    const { actions, empty } = useIntlayer("dashboard-accounts");
     const { open } = useAccountFlows();
     return (
         <Frame className="min-w-0 flex-1" variant="plain">
@@ -246,13 +246,6 @@ export function EmptyAccounts() {
                         </Button>
                     }
                     body={empty.line}
-                    columns={[
-                        { bar: "w-36 max-sm:w-12", lead: true },
-                        { bar: "w-20", className: "max-sm:hidden" },
-                        { bar: "w-16", className: "max-sm:hidden" },
-                        { align: "end", bar: "w-24" },
-                    ]}
-                    head={[columns.account, columns.trend, columns.change, columns.balance]}
                     kind="list"
                     title={empty.title}
                 />

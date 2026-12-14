@@ -54,8 +54,6 @@ export function RuleTest({ data, onBack, rule, run }: { data: RulesData; onBack:
                           })
                         : test.emptyLine({ count })
                 }
-                columns={[{ bar: "w-40", lead: true }, { align: "end", bar: "w-20" }, { bar: "w-24" }, { bar: "w-24" }]}
-                head={[columns.entry, columns.amount, columns.now, columns.becomes]}
                 kind="list"
                 title={test.emptyTitle}
             />
