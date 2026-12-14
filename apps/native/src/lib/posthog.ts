@@ -9,6 +9,7 @@ import { scrubQueryParams } from "@/domain/exception-scrub";
 import { dropLaunchUrl } from "@/domain/launch-url-scrub";
 import { ENV } from "@/env";
 import { purchaseListener } from "@/lib/purchase-listener";
+import { tagTestLab } from "@/lib/test-lab";
 
 const CRASH_STORAGE_PREFIX = "outlayr.crash.";
 
@@ -21,7 +22,7 @@ const crashStorage: PostHogCustomStorage = {
 export const posthog =
     !__DEV__ && ENV.EXPO_PUBLIC_POSTHOG_PROJECT_TOKEN
         ? new PostHog(ENV.EXPO_PUBLIC_POSTHOG_PROJECT_TOKEN, {
-              before_send: [scrubQueryParams, groupStacklessExceptions, dropLaunchUrl],
+              before_send: [scrubQueryParams, groupStacklessExceptions, dropLaunchUrl, tagTestLab],
               customAppProperties: (properties) => ({
                   ...properties,
                   $os_name: Platform.select({ android: "Android", ios: "iOS" }),
