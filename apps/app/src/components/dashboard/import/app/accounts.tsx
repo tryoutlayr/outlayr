@@ -253,6 +253,7 @@ export function Accounts({ draft, onAccountDestination, onBack, onChoices }: Pro
                             <Card key={group} title={fill(groupTitle[group].value, { app })}>
                                 <DataTable
                                     head={[copy.title, copy.entries, fill(copy.inMm.value, { app }), copy.goesTo]}
+                                    numbers={2}
                                     phoneHidden={[2, 3]}
                                 >
                                     {rows.map((view) => {
@@ -260,24 +261,25 @@ export function Accounts({ draft, onAccountDestination, onBack, onChoices }: Pro
                                         const choice = choiceOf(view);
                                         return (
                                             <Table.Row key={view.uid}>
-                                                <Cell className="w-full max-w-0 whitespace-normal!">
+                                                <Cell className="whitespace-normal! sm:w-1/3">
                                                     <span className="flex min-w-0 items-center gap-2.5">
                                                         <LookTile
                                                             look={{ color: view.color, emoji: null, icon: view.icon }}
                                                         />
-                                                        <span className="min-w-0 wrap-break-word">{view.title}</span>
+                                                        <span className="min-w-0 wrap-anywhere">{view.title}</span>
                                                     </span>
                                                 </Cell>
-                                                <Cell className="text-muted-foreground w-32" figure>
+                                                <Cell className="text-muted-foreground" figure>
                                                     {view.entryCount.toLocaleString()}
                                                 </Cell>
-                                                <Cell className="w-44" figure>
+                                                <Cell figure>
                                                     {unresolved || view.balance === null
                                                         ? ""
                                                         : money(view.balance, view.currency)}
                                                 </Cell>
-                                                <Cell className="sm:w-56">
+                                                <Cell className="w-[55%] sm:w-56 sm:min-w-52">
                                                     <Pick
+                                                        className="h-auto! min-h-8 whitespace-normal! [&_span]:wrap-anywhere [&_span]:whitespace-normal!"
                                                         fallbackLabel={choice.fallbackLabel}
                                                         groups={choice.groups}
                                                         invalid={unresolved}

@@ -93,7 +93,7 @@ function OverviewFigure({
 export function Overview({ draft, onCancel, onImport, onOpen, onStart }: Props) {
     const { money } = useDisplayFormat();
     const { bar, intro, overview, shell, start: startCopy } = useIntlayer("dashboard-import-app");
-    const { upload } = useIntlayer("dashboard-import");
+    const { review, upload } = useIntlayer("dashboard-import");
     const date = useDateFormat();
     const monthYear = useMonthYear();
     const { analysis, choices } = draft;
@@ -133,7 +133,7 @@ export function Overview({ draft, onCancel, onImport, onOpen, onStart }: Props) 
         <ImportPage>
             <AppImportBar backLabel={bar.cancel} onBack={onCancel} title={fill(bar.title.value, { app })}>
                 <Button disabled={count === 0 || unresolved > 0} onClick={onImport}>
-                    {fill(bar.import.value, { n: count.toLocaleString() })}
+                    {count === 1 ? review.importOne : review.importCount({ count: count.toLocaleString() })}
                 </Button>
                 {unresolved > 0 ? (
                     <span className="text-app-warn text-app-caption">
