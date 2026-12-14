@@ -192,7 +192,7 @@ export function MerchantGroups({ data, list, onDismiss, onOpen, onShowEntries, s
     const openRule = (groupRows: readonly FoldedRow[]) => setRuleRows(groupRows);
 
     return (
-        <div className="rounded-app-lg @container flex min-w-0 flex-col overflow-clip border">
+        <div className="rounded-app-lg bg-card @container flex min-w-0 flex-col overflow-clip border">
             <Table
                 aria-label={copy.tableLabel.value}
                 className="table-auto @5xl:table-fixed @max-xl:[&_td]:px-1.5! [&_th]:h-[37px]! [&_th]:py-0! @max-xl:[&_th]:px-1.5!"

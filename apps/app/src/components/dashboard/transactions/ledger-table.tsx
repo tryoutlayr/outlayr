@@ -945,7 +945,7 @@ export function LedgerTable({
         { bar: "w-6", className: "w-10" },
     ];
     return (
-        <div className="rounded-app-lg flex min-w-0 flex-1 flex-col overflow-clip border">
+        <div className="rounded-app-lg bg-card flex min-w-0 flex-1 flex-col overflow-clip border">
             <Table
                 aria-label={label}
                 className="@xl:table-fixed @max-xl:[&_td]:px-1.5! @max-xl:[&_td]:py-1.5! @max-xl:[&_th]:px-1.5! @max-xl:[&_wbr]:hidden"
