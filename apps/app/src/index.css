@@ -562,6 +562,8 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
         [data-slot="menu-sub-trigger"]
     ) {
     gap: 12px;
+    white-space: normal;
+    overflow-wrap: anywhere;
     min-height: var(--spacing-app-control);
     padding-block: 8px;
     border-radius: var(--radius-app-sm);
@@ -698,7 +700,7 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
 .app-list [data-slot="select-item"] {
     gap: 8px;
     min-height: var(--spacing-app-control-sm);
-    padding-block: 0;
+    padding-block: 3px;
     border-radius: var(--radius-app-sm);
     font-size: var(--text-app-body);
     line-height: var(--text-app-body--line-height);
@@ -723,12 +725,15 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
 }
 
 .app-list [data-slot="select-group-label"] {
-    height: 28px;
+    height: auto;
+    min-height: 28px;
     padding: 8px 8px 0;
     font-size: var(--text-app-caption);
     line-height: var(--text-app-caption--line-height);
     font-weight: 500;
     color: var(--color-app-ink);
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
 
 /* The palette still opens instantly; only its result rows rise once. */
@@ -788,7 +793,8 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
 }
 
 .app-palette [data-slot="command-group"] > :first-child:not([data-slot="command-item"]) {
-    height: 28px;
+    height: auto;
+    min-height: 28px;
     padding: 8px 8px 0;
     font-size: var(--text-app-caption);
     line-height: var(--text-app-caption--line-height);
@@ -796,13 +802,15 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
     letter-spacing: 0;
     text-transform: none;
     color: var(--color-app-muted);
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
 
 .app-palette [data-slot="command-item"] {
     height: auto;
     min-height: 36px;
     gap: 10px;
-    padding: 0 8px;
+    padding: 4px 8px;
     border-radius: var(--radius-app-sm);
     font-size: var(--text-app-body);
     line-height: var(--text-app-body--line-height);
@@ -813,6 +821,18 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
     color: var(--color-app-ink);
 }
 
+/* PanelUI truncates the title and subtitle, including the search match. */
+.app-palette [data-slot="command-item"] > .truncate {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.app-palette [data-slot="command-item"] > span:last-child:nth-child(3) {
+    max-width: 45%;
+    text-align: end;
+    overflow-wrap: anywhere;
+}
+
 /* 6% vanishes on the dark float surface. */
 :root[data-theme="dark"] .app-palette [data-slot="command-item"][data-highlighted] {
     background-color: color-mix(in srgb, var(--color-foreground) 10%, transparent);
@@ -821,7 +841,7 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
 /* Entries carry a second line: category or note, account and date. */
 .app-palette [data-slot="command-item"]:has(> span:nth-child(4)) {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr) fit-content(45%);
     grid-template-rows: auto auto;
     align-items: center;
     column-gap: 10px;
@@ -846,6 +866,9 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
 
 .app-palette [data-slot="command-item"]:has(> span:nth-child(4)) > span:nth-child(4) {
     grid-area: 1 / 3 / 3 / 4;
+    min-width: 0;
+    text-align: end;
+    overflow-wrap: anywhere;
 }
 
 .app-notice-row.app-row-in {
@@ -879,6 +902,37 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
         min-height: 36px;
         margin-inline-start: auto;
     }
+}
+
+/* Consent is shared with the site and mounts outside the shell. */
+[data-consent-banner] {
+    border: 1px solid var(--color-app-edge);
+    border-radius: var(--radius-app-lg);
+    background-color: var(--color-app-group);
+    box-shadow: var(--shadow-app-popover);
+    color: var(--color-app-ink);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+}
+
+[data-consent-banner] p {
+    color: var(--color-app-muted);
+    font-size: var(--text-app-label);
+}
+
+[data-consent-banner] button {
+    min-height: var(--spacing-app-control);
+    padding-block: 4px;
+    border-color: var(--color-app-edge);
+    border-radius: var(--radius-app-sm);
+    font-size: var(--text-app-label);
+    font-weight: 500;
+    overflow-wrap: anywhere;
+}
+
+[data-consent-banner] button:last-child {
+    background-color: var(--color-app-tint);
+    color: var(--color-app-on-tint);
 }
 
 /* PanelUI's typing effect takes its ink from these; red and green stay money only. */

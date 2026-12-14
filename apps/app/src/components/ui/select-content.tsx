@@ -26,7 +26,7 @@ export function SelectContent({
             >
                 <BaseSelect.Popup
                     className={cn(
-                        "app-shell app-list ph-no-capture bg-app-float border-app-strong rounded-app-lg text-app-body text-app-ink max-h-(--available-height) max-w-80 min-w-(--anchor-width) origin-(--transform-origin) overflow-hidden border shadow-(--shadow-app-popover) transition-none outline-none",
+                        "app-shell app-list ph-no-capture bg-app-float border-app-strong rounded-app-lg text-app-body text-app-ink max-h-(--available-height) max-w-[min(20rem,var(--available-width))] min-w-[min(var(--anchor-width),var(--available-width))] origin-(--transform-origin) overflow-hidden border shadow-(--shadow-app-popover) transition-none outline-none",
                         className
                     )}
                     data-slot="select-content"

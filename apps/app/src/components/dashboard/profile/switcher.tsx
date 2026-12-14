@@ -94,13 +94,13 @@ export function ProfileSwitcher({ className }: { className?: string }) {
                         <Menu.GroupLabel>{copy.title}</Menu.GroupLabel>
                         <Menu.Item onClick={() => switchTo(null).catch(() => undefined)}>
                             <ProfileTile look={PERSONAL_LOOK} size="sm" />
-                            <span className="min-w-0 flex-1 truncate">{copy.personal}</span>
+                            <span className="min-w-0 flex-1">{copy.personal}</span>
                             {profileId === null ? <HugeiconsIcon icon={Tick02Icon} size={15} /> : null}
                         </Menu.Item>
                         {profiles.map((profile) => (
                             <Menu.Item key={profile.id} onClick={() => switchTo(profile.id).catch(() => undefined)}>
                                 <ProfileTile look={profileLook(profile)} size="sm" />
-                                <span className="min-w-0 flex-1 truncate">{profile.name}</span>
+                                <span className="min-w-0 flex-1">{profile.name}</span>
                                 {profile.id === profileId ? <HugeiconsIcon icon={Tick02Icon} size={15} /> : null}
                             </Menu.Item>
                         ))}
@@ -117,9 +117,9 @@ export function ProfileSwitcher({ className }: { className?: string }) {
                                     >
                                         <ProfileTile look={joinedLook(profile)} size="sm" />
                                         <span className="flex min-w-0 flex-1 flex-col">
-                                            <span className="truncate">{profile.look.name}</span>
+                                            <span>{profile.look.name}</span>
                                             {profile.ownerName === null ? null : (
-                                                <span className="text-muted-foreground truncate text-xs">
+                                                <span className="text-app-caption text-app-muted">
                                                     {shareCopy.ownerOf({ name: profile.ownerName })}
                                                 </span>
                                             )}
