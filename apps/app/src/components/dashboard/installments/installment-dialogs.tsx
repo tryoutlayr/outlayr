@@ -61,16 +61,16 @@ import { freshTarget, leftAfterPaying, liveOrder, owingAfter, openRows, planById
 import type { InstallmentView, PlanView } from "./model";
 import { useRowLabel } from "./parts";
 
-const FOOTER_PILL = "min-w-max! px-3.5";
+const FOOTER_PILL = "h-auto min-h-9 min-w-0 px-3 py-2 text-center whitespace-normal";
 const LABEL = "data-invalid:text-foreground has-[[aria-invalid=true]]:text-foreground";
 const NONE = "none";
 const SUMMARY = "rounded-app-lg border px-3";
-const SUMMARY_ROW = "text-app-label flex h-8.25 items-center justify-between gap-3 border-b last:border-0";
+const SUMMARY_ROW = "text-app-label flex min-h-8.25 py-1 items-center justify-between gap-3 border-b last:border-0";
 
 function SummaryRow({ children, label }: { children: ReactNode; label: ReactNode }) {
     return (
         <div className={SUMMARY_ROW}>
-            <span className="text-muted-foreground min-w-0 truncate">{label}</span>
+            <span className="text-muted-foreground min-w-0 wrap-anywhere">{label}</span>
             <span className="dash-figure flex-none">{children}</span>
         </div>
     );
@@ -563,7 +563,7 @@ function PayIntro({
     } else {
         text = rowCopy.installment({ count: total, index: targetOrder?.index ?? target.sequence });
     }
-    return <Dialog.Description className="text-app-body -mt-1 mb-3">{text}</Dialog.Description>;
+    return <Dialog.Description className="text-app-body">{text}</Dialog.Description>;
 }
 
 /** Until the person edits it the fee follows the books, so paying never undoes a fee that synced in meanwhile. */
@@ -783,11 +783,11 @@ function PayDialog({
     );
     return (
         <FlowDialog label={<PayTitle all={all} target={target} view={view} />}>
-            <Dialog.Body>
+            <Dialog.Body className="w-full! min-w-0! gap-4.5">
                 <PayIntro amount={amount} feeDelta={feeDelta} nextAfter={nextAfter} target={target} view={view} />
                 <form
                     aria-label={target ? label(view, target) : undefined}
-                    className="flex flex-col gap-3.5"
+                    className="flex flex-col gap-4.5"
                     id={formId}
                     noValidate
                     onSubmit={(event) => {
@@ -822,7 +822,7 @@ function PayDialog({
                             {fromField}
                         </>
                     ) : (
-                        <div className="grid grid-cols-2 items-start gap-3">
+                        <div className="grid min-w-0 items-start gap-3.5 sm:grid-cols-2">
                             {fromField}
                             {dateField}
                         </div>
@@ -937,9 +937,9 @@ function EditInstallment({ item, onClose, view }: { item: InstallmentView; onClo
     };
     return (
         <FlowDialog label={label(view, item)}>
-            <Dialog.Body>
+            <Dialog.Body className="w-full! min-w-0! gap-4.5">
                 <form
-                    className="flex flex-col gap-3.5"
+                    className="flex flex-col gap-4.5"
                     id={formId}
                     noValidate
                     onSubmit={(event) => {
@@ -948,27 +948,29 @@ function EditInstallment({ item, onClose, view }: { item: InstallmentView; onClo
                         submit(Date.now());
                     }}
                 >
-                    <Field>
-                        <Field.Label className={LABEL}>{edit.due}</Field.Label>
-                        <DayField day={day} label={edit.due.value} onDay={setDay} trailing />
-                    </Field>
-                    <Field invalid={invalid}>
-                        <MoneyField
-                            className={invalid ? "border-destructive max-w-none" : "max-w-none"}
-                            codes={[currency]}
-                            describedBy={invalid ? amountErrorId : undefined}
-                            invalid={invalid}
-                            label={pay.amount}
-                            onDraft={amountDraft.report}
-                            onValueChange={(next) => setTyped(next.amount)}
-                            value={{ amount: typed, code: currency }}
-                        />
-                        {invalid ? (
-                            <Field.Error id={amountErrorId} match role="alert">
-                                {edit.amountRequired({ zero: format(0, currency) })}
-                            </Field.Error>
-                        ) : null}
-                    </Field>
+                    <div className="grid items-start gap-3.5 sm:grid-cols-2">
+                        <Field>
+                            <Field.Label className={LABEL}>{edit.due}</Field.Label>
+                            <DayField day={day} label={edit.due.value} onDay={setDay} trailing />
+                        </Field>
+                        <Field invalid={invalid}>
+                            <MoneyField
+                                className={invalid ? "border-destructive max-w-none" : "max-w-none"}
+                                codes={[currency]}
+                                describedBy={invalid ? amountErrorId : undefined}
+                                invalid={invalid}
+                                label={pay.amount}
+                                onDraft={amountDraft.report}
+                                onValueChange={(next) => setTyped(next.amount)}
+                                value={{ amount: typed, code: currency }}
+                            />
+                            {invalid ? (
+                                <Field.Error id={amountErrorId} match role="alert">
+                                    {edit.amountRequired({ zero: format(0, currency) })}
+                                </Field.Error>
+                            ) : null}
+                        </Field>
+                    </div>
                     {feeOpen ? (
                         <FeeField
                             amount={feeAmount}
@@ -1050,7 +1052,7 @@ function DeletePending({ onClose, view }: { onClose: () => void; view: PlanView 
     };
     return (
         <FlowDialog label={copy.title}>
-            <Dialog.Body>
+            <Dialog.Body className="w-full! min-w-0! gap-4.5">
                 <Dialog.Description className="text-wrap">{body}</Dialog.Description>
             </Dialog.Body>
             <Dialog.Footer>

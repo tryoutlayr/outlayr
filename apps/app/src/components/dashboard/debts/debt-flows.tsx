@@ -21,7 +21,10 @@ export function DebtFlowsProvider({ children }: { children: ReactNode }) {
         <DebtFlowsContext value={{ open: setFlow, reopen }}>
             {children}
             <Dialog onOpenChange={(next) => next || setFlow(null)} open={open}>
-                <DialogContent size="md">
+                <DialogContent
+                    className="min-w-0 max-sm:max-w-[calc(100dvw-1rem)]! max-sm:[&_[data-slot=dialog-footer]]:flex-wrap"
+                    size={flow?.kind === "delete" ? "md" : "lg"}
+                >
                     {flow ? <DebtDialogs flow={flow} onClose={() => setFlow(null)} onSwitch={setFlow} /> : null}
                 </DialogContent>
             </Dialog>
