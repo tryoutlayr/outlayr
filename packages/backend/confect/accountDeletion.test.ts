@@ -308,6 +308,79 @@ async function linkGoogleAccount(t: TestConvex<typeof schema>, userId: string) {
     );
 }
 
+describe("deleting a guest by ID", () => {
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    async function seed(guest: boolean) {
+        const t = convexTest(schema, modules);
+        mcpTest.register(t);
+        rateLimiterTest.register(t);
+        revenuecatTest.register(t);
+        const { userId } = await seedAuthUser(t, { guest });
+        const now = Date.now();
+        await t.run(async (ctx) => {
+            await ctx.runMutation(components.betterAuth.adapter.create, {
+                input: {
+                    data: { accountId: userId, createdAt: now, providerId: "credential", updatedAt: now, userId },
+                    model: "account",
+                },
+            });
+            await ctx.db.insert("convertedPayments", { localId: "row", transferId: "transfer", userId });
+            await ctx.db.insert("analyticsChoices", { deviceId: "phone", profileId: "personal", share: true, userId });
+        });
+        const rows = async () => ({
+            accounts: await authRows(t, "account", userId),
+            choices: await t.run((ctx) => ctx.db.query("analyticsChoices").collect()),
+            jobs: await t.run((ctx) => ctx.db.query("accountDeletionJobs").collect()),
+            payments: await t.run((ctx) => ctx.db.query("convertedPayments").collect()),
+            sessions: await authRows(t, "session", userId),
+            users: await authRows(t, "user", userId),
+        });
+        return { rows, start: () => t.action(internal.accountDeletion.startForGuest, { userId }) };
+    }
+
+    it("refuses a registered user before creating a job or removing any data", async () => {
+        stubUpstream(200);
+        const { rows, start } = await seed(false);
+        const before = await rows();
+
+        await expect(start()).rejects.toMatchObject({ data: { _tag: "DeletionRefused", reason: "notGuest" } });
+        await expect(rows()).resolves.toStrictEqual(before);
+    });
+
+    it("finishes purging a guest and its sign-in records even without a billing customer", async () => {
+        const { rows, start } = await seed(true);
+        stubUpstream(200).mockImplementationOnce(async () => {
+            await expect(start()).rejects.toMatchObject({ data: { _tag: "DeletionRefused", reason: "inProgress" } });
+            return new Response(null, { status: 404 });
+        });
+
+        await expect(start()).resolves.toStrictEqual({ deleted: true });
+        await expect(rows()).resolves.toMatchObject({
+            accounts: [],
+            choices: [],
+            jobs: [{ phase: "complete", userId: null }],
+            payments: [],
+            sessions: [],
+            users: [],
+        });
+    });
+
+    it("leaves the completed job alone when the guest is already gone", async () => {
+        const upstream = stubUpstream(200);
+        const { rows, start } = await seed(true);
+        await expect(start()).resolves.toStrictEqual({ deleted: true });
+        const after = await rows();
+        upstream.mockClear();
+
+        await expect(start()).resolves.toStrictEqual({ deleted: false });
+        await expect(rows()).resolves.toStrictEqual(after);
+        expect(upstream).not.toHaveBeenCalled();
+    });
+});
+
 describe("deleting a password account", () => {
     async function preparedFor(link?: (t: TestConvex<typeof schema>, userId: string) => Promise<void>) {
         const t = convexTest(schema, modules);

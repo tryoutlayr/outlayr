@@ -1,3 +1,4 @@
+import { ConvexError } from "convex/values";
 import * as Clock from "effect/Clock";
 import * as Config from "effect/Config";
 import * as Console from "effect/Console";
@@ -14,6 +15,7 @@ import refs from "./_generated/refs";
 import { FunctionImpl, GroupImpl } from "./_generated/server";
 import {
     ActionCtx,
+    ActionRunner,
     Auth,
     DatabaseReader,
     DatabaseWriter,
@@ -43,7 +45,7 @@ import { purgeUserBatch } from "./lib/account";
 import { requireUserId } from "./lib/auth";
 import { tryOpenGrant } from "./lib/bankGrant";
 import { appleRevokeClients, decryptStoredToken } from "./lib/betterAuth";
-import { appleConfig } from "./lib/config";
+import { appleConfig, convexSiteUrl } from "./lib/config";
 import { dieAsConvexError } from "./lib/convexError";
 import { outboundHttp } from "./lib/http";
 import { erasePostHogPerson } from "./lib/posthog";
@@ -87,47 +89,68 @@ const jobForSecret = Effect.fn("AccountDeletion.jobForSecret")(function* jobForS
         .pipe(Effect.catchTags({ GetByIndexFailure: () => Effect.succeed(null) }));
 });
 
+const prepareJob = Effect.fn("AccountDeletion.prepareJob")(function* prepareJob(
+    userId: string,
+    tokenIdentifier: string | undefined,
+    source: "self" | "guest"
+) {
+    const unset = yield* Effect.all(
+        UPSTREAM_ERASE_SECRETS.map((name) => Config.option(Config.String(name)).pipe(Effect.map(Option.isNone)))
+    );
+    const missing = UPSTREAM_ERASE_SECRETS.filter((_name, index) => unset[index]);
+    if (missing.length > 0) {
+        return yield* new DeletionUnconfigured({ missing });
+    }
+    const reader = yield* DatabaseReader;
+    const writer = yield* DatabaseWriter;
+    const open = yield* reader
+        .table(accountDeletionJobsTable)
+        .index("by_userId", (q) => q.eq("userId", userId))
+        .take(DELETION_JOBS_PER_USER);
+    if (open.length >= DELETION_JOBS_PER_USER) {
+        return yield* new DeletionRefused({ reason: "tooManyOpen" });
+    }
+    const now = yield* Clock.currentTimeMillis;
+    if (source === "guest" && open.some((job) => job.expiresAt > now)) {
+        return yield* new DeletionRefused({ reason: "inProgress" });
+    }
+    const receiptChallenge = randomSecret();
+    const resumeSecret = randomSecret();
+    const credentials = {
+        expiresAt: now + DELETE_JOB_TTL_MS,
+        googleReceiptChallengeHash: yield* sha256Hex(receiptChallenge),
+        secretHash: yield* sha256Hex(resumeSecret),
+    };
+    // Only the action held the secret. Once it expires, resume the same job with a fresh secret.
+    const previous = source === "guest" ? open[0] : undefined;
+    if (previous) {
+        yield* writer.table(accountDeletionJobsTable).patch(previous._id, credentials);
+        return { phase: previous.phase, receiptChallenge, resumeSecret };
+    }
+    yield* writer.table(accountDeletionJobsTable).insert({
+        ...credentials,
+        errorCode: null,
+        googleReceiptDigest: null,
+        phase: "prepared",
+        provider: null,
+        tokenIdentifier,
+        userId,
+    });
+    return { phase: "prepared" as const, receiptChallenge, resumeSecret };
+});
+
 const prepare = FunctionImpl.make(
     spec,
     "prepare",
     Effect.fn("AccountDeletion.prepare")(
         function* prepare() {
-            const unset = yield* Effect.all(
-                UPSTREAM_ERASE_SECRETS.map((name) => Config.option(Config.String(name)).pipe(Effect.map(Option.isNone)))
-            );
-            const missing = UPSTREAM_ERASE_SECRETS.filter((_name, index) => unset[index]);
-            if (missing.length > 0) {
-                return yield* new DeletionUnconfigured({ missing });
-            }
             const ctx = yield* MutationCtx;
             const auth = yield* Auth;
-            const reader = yield* DatabaseReader;
-            const writer = yield* DatabaseWriter;
             const userId = yield* requireUserId(ctx);
             const identity = yield* auth.getUserIdentity.pipe(
                 Effect.catchTags({ NoUserIdentityFoundError: () => Effect.succeed(null) })
             );
-            const open = yield* reader
-                .table(accountDeletionJobsTable)
-                .index("by_userId", (q) => q.eq("userId", userId))
-                .take(DELETION_JOBS_PER_USER);
-            if (open.length >= DELETION_JOBS_PER_USER) {
-                return yield* new DeletionRefused({ reason: "tooManyOpen" });
-            }
-            const receiptChallenge = randomSecret();
-            const resumeSecret = randomSecret();
-            const now = yield* Clock.currentTimeMillis;
-            yield* writer.table(accountDeletionJobsTable).insert({
-                errorCode: null,
-                expiresAt: now + DELETE_JOB_TTL_MS,
-                googleReceiptChallengeHash: yield* sha256Hex(receiptChallenge),
-                googleReceiptDigest: null,
-                phase: "prepared",
-                provider: null,
-                secretHash: yield* sha256Hex(resumeSecret),
-                tokenIdentifier: identity?.tokenIdentifier,
-                userId,
-            });
+            const { receiptChallenge, resumeSecret } = yield* prepareJob(userId, identity?.tokenIdentifier, "self");
             return { receiptChallenge, resumeSecret };
         },
         Effect.catchTags({
@@ -137,6 +160,70 @@ const prepare = FunctionImpl.make(
         }),
         Effect.orDie
     )
+);
+
+const isAnonymousUser = Schema.is(Schema.Struct({ isAnonymous: Schema.Literal(true) }));
+
+const prepareForGuest = FunctionImpl.make(
+    spec,
+    "prepareForGuest",
+    Effect.fn("AccountDeletion.prepareForGuest")(
+        function* prepareForGuest({ userId }) {
+            const ctx = yield* MutationCtx;
+            const user = yield* Effect.promise(() =>
+                ctx.runQuery(components.betterAuth.adapter.findOne, {
+                    model: "user",
+                    where: [{ field: "_id", operator: "eq", value: userId }],
+                })
+            );
+            if (user === null) {
+                return null;
+            }
+            if (!isAnonymousUser(user)) {
+                return yield* new DeletionRefused({ reason: "notGuest" });
+            }
+            const issuer = Option.getOrUndefined(yield* convexSiteUrl);
+            const tokenIdentifier = issuer === undefined ? undefined : `${issuer}|${userId}`;
+            const { phase, resumeSecret } = yield* prepareJob(userId, tokenIdentifier, "guest");
+            return { phase, resumeSecret };
+        },
+        Effect.catchTags({
+            DeletionRefused: ({ _tag, reason }) => Effect.die(new ConvexError({ _tag, reason })),
+            DeletionUnconfigured: dieAsConvexError,
+        }),
+        Effect.orDie
+    )
+);
+
+const MAX_GUEST_DELETION_STEPS = 1000;
+
+const startForGuest = FunctionImpl.make(
+    spec,
+    "startForGuest",
+    Effect.fn("AccountDeletion.startForGuest")(function* startForGuest(args) {
+        const { runMutation } = yield* MutationRunner;
+        const { runAction } = yield* ActionRunner;
+        const job = yield* runMutation(refs.internal.accountDeletion.prepareForGuest, args);
+        if (job === null) {
+            return { deleted: false };
+        }
+        const resume = { resumeSecret: job.resumeSecret };
+        const deletion = refs.public.accountDeletion;
+        let { phase } = job;
+        if (phase === "prepared") {
+            ({ phase } = yield* runMutation(deletion.recordCredentialOnly, resume));
+        }
+        for (let step = 0; step < MAX_GUEST_DELETION_STEPS; step += 1) {
+            ({ phase } =
+                phase === "purged"
+                    ? yield* runAction(deletion.eraseBilling, resume)
+                    : yield* runMutation(deletion.advance, resume));
+            if (phase === "complete") {
+                return { deleted: true };
+            }
+        }
+        return yield* Effect.die(new Error(`Guest deletion did not finish at phase ${phase}`));
+    }, Effect.orDie)
 );
 
 const submitGoogleLocalReceipt = FunctionImpl.make(
@@ -586,6 +673,8 @@ const cleanupExpired = FunctionImpl.make(
 
 export default GroupImpl.make(spec).pipe(
     Layer.provide(prepare),
+    Layer.provide(prepareForGuest),
+    Layer.provide(startForGuest),
     Layer.provide(submitGoogleLocalReceipt),
     Layer.provide(recordAppleRevocation),
     Layer.provide(recordCredentialOnly),

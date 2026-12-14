@@ -9,6 +9,7 @@ const DeletionStatus = Schema.Struct({
 });
 
 const ResumeArgs = () => ({ resumeSecret: Schema.String });
+const GuestArgs = () => ({ userId: Schema.String });
 
 export default GroupSpec.make()
     .addFunction(
@@ -16,6 +17,23 @@ export default GroupSpec.make()
             name: "prepare",
             args: () => ({}),
             returns: () => Schema.Struct({ receiptChallenge: Schema.String, resumeSecret: Schema.String }),
+        })
+    )
+    .addFunction(
+        FunctionSpec.internalMutation({
+            name: "prepareForGuest",
+            args: GuestArgs,
+            returns: () =>
+                Schema.NullOr(
+                    Schema.Struct({ phase: accountDeletionJobs.Fields.fields.phase, resumeSecret: Schema.String })
+                ),
+        })
+    )
+    .addFunction(
+        FunctionSpec.internalAction({
+            name: "startForGuest",
+            args: GuestArgs,
+            returns: () => Schema.Struct({ deleted: Schema.Boolean }),
         })
     )
     .addFunction(

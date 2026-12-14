@@ -40,6 +40,8 @@ export type DeletionJob = typeof accountDeletionJobs.Fields.Type;
 
 const DeletionRefusal = Schema.Literals([
     "notFound",
+    "notGuest",
+    "inProgress",
     "expired",
     "cannotRevokeProviders",
     "missingUserLinkage",
@@ -54,8 +56,10 @@ const REFUSAL_MESSAGES = {
     cannotRevokeApple: "Deletion job cannot revoke Apple credentials now",
     cannotRevokeProviders: "Deletion job cannot revoke providers now",
     expired: "Deletion job expired; reauthentication is required",
+    inProgress: "A deletion job is already in progress for this guest",
     missingUserLinkage: "Deletion job is missing its private user linkage",
     notFound: "Deletion job not found",
+    notGuest: "Only an anonymous guest can be deleted by ID",
     providerLinked: "This account is linked to a provider that has to be revoked first",
     purgeRequired: "Purge is required before billing erasure",
     revocationRequired: "Provider revocation is required before purge",

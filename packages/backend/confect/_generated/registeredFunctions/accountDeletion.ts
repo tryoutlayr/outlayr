@@ -16,6 +16,8 @@ const definitions = ConvexFunctionDefinitions.buildForGroup<typeof import("../..
  */
 export default {
 ["prepare"]: RegisteredConvexFunction.register({ ...definitions["prepare"], handler: forward(definitions["prepare"].handler) }),
+["prepareForGuest"]: RegisteredConvexFunction.register({ ...definitions["prepareForGuest"], handler: forward(definitions["prepareForGuest"].handler) }),
+["startForGuest"]: RegisteredConvexFunction.register({ ...definitions["startForGuest"], handler: forward(definitions["startForGuest"].handler) }),
 ["submitGoogleLocalReceipt"]: RegisteredConvexFunction.register({ ...definitions["submitGoogleLocalReceipt"], handler: forward(definitions["submitGoogleLocalReceipt"].handler) }),
 ["recordAppleRevocation"]: RegisteredConvexFunction.register({ ...definitions["recordAppleRevocation"], handler: forward(definitions["recordAppleRevocation"].handler) }),
 ["recordCredentialOnly"]: RegisteredConvexFunction.register({ ...definitions["recordCredentialOnly"], handler: forward(definitions["recordCredentialOnly"].handler) }),
