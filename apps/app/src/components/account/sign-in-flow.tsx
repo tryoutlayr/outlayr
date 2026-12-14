@@ -140,14 +140,11 @@ export function SignInFlow({ onDone, target }: { onDone: (method: SignInMethod) 
     const emailInput = useRef<HTMLInputElement>(null);
     const passwordInput = useRef<HTMLInputElement>(null);
     const codeInput = useRef<HTMLInputElement>(null);
-    const newCodeButton = useRef<HTMLButtonElement>(null);
     const [focusTo, setFocusTo] = useState<{ key: FailureKey } | null>(null);
 
     // After the render, so the field already says why it is invalid when a screen reader lands on it.
     useMirror([focusTo], ([request]) => {
         const fields: Partial<Record<FailureKey, HTMLElement | null>> = {
-            // Locked, the code input is disabled and would drop focus to the page.
-            attempts: newCodeButton.current,
             code: codeInput.current,
             credentials: passwordInput.current,
             email: emailInput.current,
@@ -361,7 +358,6 @@ export function SignInFlow({ onDone, target }: { onDone: (method: SignInMethod) 
     }
 
     if (step === "verify") {
-        const locked = error === "attempts";
         return (
             <AuthSplit anchored step={step}>
                 <BackLink disabled={busy} label={copy.back.value} onClick={() => go("sign-in")} />
@@ -372,7 +368,6 @@ export function SignInFlow({ onDone, target }: { onDone: (method: SignInMethod) 
                     title={copy.verifyTitle}
                 />
                 <CodeField
-                    disabled={locked}
                     error={fieldFailure("code")}
                     inputRef={codeInput}
                     label={copy.codeLabel}
@@ -392,30 +387,15 @@ export function SignInFlow({ onDone, target }: { onDone: (method: SignInMethod) 
                     value={code}
                 />
                 {band}
-                {locked ? (
-                    <Button
-                        className="w-full"
-                        disabled={busy}
-                        onClick={resendVerification}
-                        ref={newCodeButton}
-                        size="lg"
-                        type="button"
-                    >
-                        {copy.resend}
-                    </Button>
-                ) : (
-                    <>
-                        <Button
-                            {...sendable("verify", code.length === CODE_LENGTH)}
-                            onClick={() => verify(code)}
-                            size="lg"
-                            type="button"
-                        >
-                            {label("verify", copy.verify, copy.verifying)}
-                        </Button>
-                        {resendRow(resendVerification)}
-                    </>
-                )}
+                <Button
+                    {...sendable("verify", code.length === CODE_LENGTH)}
+                    onClick={() => verify(code)}
+                    size="lg"
+                    type="button"
+                >
+                    {label("verify", copy.verify, copy.verifying)}
+                </Button>
+                {resendRow(resendVerification)}
             </AuthSplit>
         );
     }
