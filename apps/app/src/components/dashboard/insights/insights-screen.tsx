@@ -20,7 +20,7 @@ import { AccountsChip, PeriodChip } from "./phone/chips";
 import { StandoutsCard } from "./standouts";
 import { ChangesCard, IncomeSpendingCard, MonthsCard, NetWorthCard } from "./trends";
 
-function useHeadline({ closed, comparison, flow }: InsightsModel) {
+function useHeadline({ closed, comparison, flow, usual }: InsightsModel) {
     const { headline } = useIntlayer("dashboard-insights");
     const { filters, ledger } = useDashboard();
     const fmt = useInsightsFormat(ledger);
@@ -35,7 +35,8 @@ function useHeadline({ closed, comparison, flow }: InsightsModel) {
         if (comparison.kind === "asUsual") {
             return (closed ? headline.asUsual : headline.soFarAsUsual)(values).value;
         }
-        const percent = String(comparison.percent);
+        // Same precision as the Overview's chip for the same comparison; the kind still comes from the rounded percent.
+        const percent = fmt.percentNumber((flow.spent - (usual?.total ?? 0)) / (usual?.total ?? 1));
         if (comparison.kind === "more") {
             return (closed ? headline.more : headline.soFarMore)({ ...values, percent }).value;
         }

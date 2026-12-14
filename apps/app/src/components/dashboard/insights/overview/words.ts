@@ -8,13 +8,6 @@ import type { Tone } from "../parts";
 import type { Finding } from "./findings";
 
 const PERCENT = 100;
-const TENTHS = 10;
-
-const percentText = (ratio: number) => {
-    const percent = Math.round(ratio * PERCENT * TENTHS) / TENTHS;
-    const shown = Number.isInteger(percent) ? String(percent) : percent.toFixed(1);
-    return `${percent > 0 ? "+" : ""}${shown}%`;
-};
 
 export interface FindingChip {
     text: string;
@@ -162,10 +155,10 @@ export function useFindingWords() {
             }
             case "versus": {
                 const ratio = (finding.spent - finding.usual) / finding.usual;
-                return { text: percentText(ratio), tone: ratio > 0 ? "bad" : "good" };
+                return { text: fmt.percent(ratio), tone: ratio > 0 ? "bad" : "good" };
             }
             case "pace": {
-                return { text: percentText(finding.percent), tone: finding.percent > 0 ? "bad" : "good" };
+                return { text: fmt.percent(finding.percent), tone: finding.percent > 0 ? "bad" : "good" };
             }
             case "subscriptions": {
                 return { text: copy.perMonth({ amount: fmt.amount(finding.perMonth) }).value, tone: "flat" };

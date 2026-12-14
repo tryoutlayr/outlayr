@@ -47,11 +47,6 @@ const inFilter = (finding: Finding, filter: FindingFilter) => {
 
 const clamp = (value: number, low: number, high: number) => Math.min(Math.max(value, low), high);
 
-const percentLabel = (ratio: number) => {
-    const percent = Math.round(ratio * PERCENT * 10) / 10;
-    return `${percent > 0 ? "+" : ""}${Number.isInteger(percent) ? String(percent) : percent.toFixed(1)}%`;
-};
-
 function linePoints(values: readonly number[], width: number, height: number) {
     const max = Math.max(...values, 1);
     const min = Math.min(...values, 0);
@@ -99,18 +94,28 @@ function LimitMini({ color, limit, spent }: { color: string; limit: number; spen
     );
 }
 
+const DAY_SLOTS = 16;
+
 function DayBars({ color, days, biggest }: { color: string; days: readonly DaySpend[]; biggest: string }) {
+    // One day has nothing to compare against, and a lone bar would fill the whole plot.
+    if (days.length < 2) {
+        return null;
+    }
     const max = Math.max(...days.map((day) => day.spent), 1);
+    const at = days.findIndex((day) => day.day === biggest);
+    // The window always holds the day this finding calls out, even when it is older than the last 16.
+    const start = Math.max(0, Math.min(days.length - DAY_SLOTS, at === -1 ? days.length : at));
     return (
-        <span aria-hidden className="flex h-7 w-24 items-end gap-0.5">
-            {days.slice(-16).map((day, index) => (
+        <span aria-hidden className="flex h-7 w-24 items-end justify-end gap-0.5">
+            {days.slice(start, start + DAY_SLOTS).map((day, index) => (
                 <span
-                    className="app-segment-in min-w-0 flex-1 rounded-[1px]"
+                    className="app-segment-in shrink-0 rounded-[1px]"
                     key={day.day}
                     style={stepStyle(index, {
                         background:
                             day.day === biggest ? color : `color-mix(in oklab, ${color} 35%, var(--color-app-group))`,
                         height: `${Math.max((day.spent / max) * PERCENT, 6)}%`,
+                        width: `calc((100% - ${DAY_SLOTS - 1} * 2px) / ${DAY_SLOTS})`,
                     })}
                 />
             ))}
@@ -285,7 +290,7 @@ function QuietRow({ band }: { band: PaceBand }) {
                 <Spark color="var(--color-app-income)" values={[0.48, 0.5, 0.49, 0.52, 0.5]} />
             </span>
             <span className="flex items-center justify-end gap-1.5">
-                <Pill tone="good">{percentLabel((band.spent - band.usual) / Math.max(band.usual, 1))}</Pill>
+                <Pill tone="good">{fmt.percent((band.spent - band.usual) / Math.max(band.usual, 1))}</Pill>
             </span>
         </div>
     );

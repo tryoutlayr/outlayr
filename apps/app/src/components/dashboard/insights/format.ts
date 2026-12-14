@@ -27,6 +27,12 @@ export function useInsightsFormat({
     const dayOfMonth = new Intl.DateTimeFormat(dated, { day: "numeric", timeZone: "UTC" });
     const monthDay = new Intl.DateTimeFormat(dated, { day: "numeric", month: "short", timeZone: "UTC" });
     const plain = new Intl.NumberFormat(numberLocale, { maximumFractionDigits: 1, notation: "compact" });
+    const tenths = new Intl.NumberFormat(numberLocale, { maximumFractionDigits: 1 });
+    const signedPercent = new Intl.NumberFormat(numberLocale, {
+        maximumFractionDigits: 1,
+        signDisplay: "exceptZero",
+        style: "percent",
+    });
     const dayFormat = new Intl.DateTimeFormat(date, { day: "numeric", month: "short", timeZone: "UTC" });
     const shortMonth = new Intl.DateTimeFormat(dated, { month: "short", timeZone: "UTC" });
     const longMonth = new Intl.DateTimeFormat(date, { month: "long", timeZone: "UTC" });
@@ -51,6 +57,10 @@ export function useInsightsFormat({
         date: shortDate,
         day,
         longMonth: (value: string) => longMonth.format(wallNoon(value)),
+        /** A ratio as a signed percent, to one decimal: "+1,166.7%". */
+        percent: (ratio: number) => signedPercent.format(ratio),
+        /** A ratio as a bare percent number for copy that writes its own sign and %: "1,166.7". */
+        percentNumber: (ratio: number) => tenths.format(Math.abs(ratio) * 100),
         signed: (value: number) => money(value, currency, "always"),
         spanName: (span: Period) => {
             const kind = spanKind(span);
