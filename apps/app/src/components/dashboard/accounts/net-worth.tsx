@@ -18,6 +18,7 @@ import { PageBar } from "@/components/dashboard/shell/page-bar";
 import { AccountTile } from "@/components/ledger/tiles";
 import { SelectContent } from "@/components/ui/select-content";
 import { RECENT_DAYS } from "@/lib/account-view";
+import { useChartMotion } from "@/lib/chart-motion";
 import { kpis } from "@/lib/dashboard-series";
 import { periodOf } from "@/lib/dashboard-series-period";
 import { addDays } from "@/lib/ledger";
@@ -172,6 +173,7 @@ function AssetsCard({ model, range }: { model: NetWorthModel; range: WorthRange 
     const date = useDateFormat();
     const month = useMonthShort();
     const ratio = useChartRatio(CHART);
+    const chartMotion = useChartMotion();
     const monthly = range !== "month" && range !== "quarter";
     const ticks = monthly ? MONTHLY_TICKS : DAILY_TICKS;
     const data = model.points.map((point) => ({
@@ -200,6 +202,7 @@ function AssetsCard({ model, range }: { model: NetWorthModel; range: WorthRange 
                     label={net.assetsLiabilities.value}
                     xDataKey="day"
                     yDomain={domain}
+                    {...chartMotion}
                 >
                     <Plot.Grid dashArray="" rows={rows} />
                     <Plot.Rule color="var(--color-app-strong)" strokeWidth={1} y={0} />
