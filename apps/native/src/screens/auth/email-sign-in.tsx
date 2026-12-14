@@ -3,7 +3,7 @@ import ViewOffSlashIcon from "@hugeicons-pro/core-stroke-rounded/ViewOffSlashIco
 import { HugeiconsIcon } from "@hugeicons/react-native";
 import * as Cause from "effect/Cause";
 import * as Schema from "effect/Schema";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams, useNavigation } from "expo-router";
 import { Button } from "panelui-native/components/button";
 import { Input } from "panelui-native/components/input";
 import type { InputProps } from "panelui-native/components/input";
@@ -351,10 +351,12 @@ function NewPasswordStep({ client, email, otp }: Flow & { otp: string }) {
         },
         SILENT
     );
-    // The reset step sits right below this one, since a checked code is the only way here.
+    const navigation = useNavigation();
+    // The reset step sits right below, since a checked code is the only way here. Already back there, popping again
+    // would leave it.
     const requestReset = useAtomAction(
         requestPasswordResetCommand,
-        { ...handlers, onSuccess: () => router.back() },
+        { ...handlers, onSuccess: () => navigation.isFocused() && router.back() },
         SILENT
     );
 
