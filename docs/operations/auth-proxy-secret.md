@@ -34,4 +34,4 @@ Working, the second network gets 200. Missing or mismatched, it gets 429 too: ev
 
 Leave the Better Auth component's `verbose` option off in production. It logs request headers, and its redaction list does not include `x-outlayr-proxy-secret`.
 
-Both hops trust a `cf-connecting-ip` header: Convex for native calls, the app route for web ones. That holds only while the origins take traffic from Cloudflare alone. A request that reaches an origin directly can name any address, so keep the app and Convex origins closed to everything but Cloudflare.
+Both hops trust a `cf-connecting-ip` header: Convex for native calls, the app route for web ones. That holds only while the origins take traffic from Cloudflare alone. Production reaches its origin only through the Cloudflare tunnel, with the host's web ports closed. A request that reached an origin directly could name any address, so keep it that way.
