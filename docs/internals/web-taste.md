@@ -29,7 +29,7 @@ Rules are numbered so a review can cite one. A review comment that applies to mo
 
 ## States
 
-15. Empty, once loaded: one short title, one line and the screen's real add verb, with no outlines or ghost rows; static skeletons belong to the pending view only. Real figures still show. A first-run screen may keep one still, aria-hidden sketch of what it will hold (Goals' bars) when it has nothing real to show; it never moves or carries data. Filter and period empties offer their way out (Clear filters, Back to October) instead.
+15. Empty, once loaded: one short title, one line and the screen's real add verb, with no outlines or ghost rows; static skeletons belong to the pending view only. Real figures still show. A first-run screen may keep one still, aria-hidden sketch of what it will hold (Goals' bars, shown until a month keeps money to project from); it never moves or carries data. Filter and period empties offer their way out (Clear filters, Back to October) instead.
 16. Errors keep what loaded and say so in one line with Retry. Offline is a thin bar under the page bar.
 17. No screen changes or blocks because there is no account. Each form handles it the way `apps/native` does.
 
