@@ -338,9 +338,9 @@ const dashboardInsightsOverview = {
                 title: insert(
                     t({
                         en: "You kept {{percent}}% of income",
-                        de: "Du hast {{percent}}% der Einnahmen behalten",
+                        de: "Du hast {{percent}} % der Einnahmen behalten",
                         es: "Te quedaste con el {{percent}}% de tus ingresos",
-                        fr: "Vous avez gardé {{percent}}% de vos revenus",
+                        fr: "Vous avez gardé {{percent}} % de vos revenus",
                         pt: "Você guardou {{percent}}% da renda",
                         it: "Hai tenuto il {{percent}}% delle entrate",
                         nl: "Je hield {{percent}}% van je inkomsten",

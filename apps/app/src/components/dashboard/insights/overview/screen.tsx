@@ -32,8 +32,6 @@ import { FindingsList, visibleFindings } from "./rows";
 import type { FindingFilter } from "./rows";
 import { SampleOverview } from "./sample";
 
-const PERCENT = 100;
-
 function useOverviewModel() {
     const { filters, ledger, overview } = useDashboard();
     const { incomeTracking } = useContext(LedgerSettingsContext);
@@ -120,7 +118,7 @@ function useMeasures(model: OverviewModel, ledger: Ledger): Measure[] {
             compare:
                 figures.kept.share === null ? null : (
                     <>
-                        <Flat>{`${Math.round(figures.kept.share * PERCENT)}%`}</Flat>
+                        <Flat>{fmt.share(figures.kept.share)}</Flat>
                         <Note>{kpi.ofIncome}</Note>
                     </>
                 ),

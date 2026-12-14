@@ -16,6 +16,13 @@ const spanKind = (span: Period) => periodKindOf(span.key) ?? "month";
 export const signedPercentFormat = (numberLocale: string) =>
     new Intl.NumberFormat(numberLocale, { maximumFractionDigits: 1, signDisplay: "exceptZero", style: "percent" });
 
+/** A ratio as a whole percent in the reader's number locale, rounded the way Math.round is: "37%", "37 %". */
+export function wholePercentFormat(numberLocale: string, signDisplay: "auto" | "exceptZero" = "auto") {
+    const unit = new Intl.NumberFormat(numberLocale, { signDisplay, style: "unit", unit: "percent" });
+    // `|| 0` folds -0 so a tiny negative share never reads "-0%".
+    return (ratio: number) => unit.format(Math.round(ratio * 100) || 0);
+}
+
 export function useInsightsFormat({
     currency,
     firstDayOfMonth,
@@ -33,6 +40,15 @@ export function useInsightsFormat({
     const plain = new Intl.NumberFormat(numberLocale, { maximumFractionDigits: 1, notation: "compact" });
     const tenths = new Intl.NumberFormat(numberLocale, { maximumFractionDigits: 1 });
     const signedPercent = signedPercentFormat(numberLocale);
+    const integer = new Intl.NumberFormat(numberLocale, { maximumFractionDigits: 0 });
+    const tenthPercent = new Intl.NumberFormat(numberLocale, {
+        maximumFractionDigits: 1,
+        minimumFractionDigits: 1,
+        signDisplay: "exceptZero",
+        style: "unit",
+        unit: "percent",
+    });
+    const share = wholePercentFormat(numberLocale);
     const dayFormat = new Intl.DateTimeFormat(date, { day: "numeric", month: "short", timeZone: "UTC" });
     const shortMonth = new Intl.DateTimeFormat(dated, { month: "short", timeZone: "UTC" });
     const longMonth = new Intl.DateTimeFormat(date, { month: "long", timeZone: "UTC" });
@@ -61,6 +77,17 @@ export function useInsightsFormat({
         percent: (ratio: number) => signedPercent.format(ratio),
         /** A ratio as a bare percent number for copy that writes its own sign and %: "1,166.7". */
         percentNumber: (ratio: number) => tenths.format(Math.abs(ratio) * 100),
+        /** A ratio as a whole percent: "37%". */
+        share,
+        /** A ratio as a signed whole percent: "+12%", "0%". */
+        signedShare: wholePercentFormat(numberLocale, "exceptZero"),
+        /** A ratio as a signed percent to exactly one decimal, or "0%" when that rounds away: "+4.0%". */
+        signedTenths: (ratio: number) => {
+            const tenth = Math.round(ratio * 1000) / 10;
+            return tenth === 0 ? share(0) : tenthPercent.format(tenth);
+        },
+        /** A ratio as a whole number for copy that writes its own %: "1,167". */
+        shareNumber: (ratio: number) => integer.format(Math.round(ratio * 100) || 0),
         signed: (value: number) => money(value, currency, "always"),
         spanName: (span: Period) => {
             const kind = spanKind(span);

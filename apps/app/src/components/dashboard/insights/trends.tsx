@@ -24,8 +24,7 @@ const WORTH_HEIGHT = 132;
 const WORTH_ROWS = 4;
 const MIN_BAR = 2;
 
-const keptPercent = (income: number, spent: number) =>
-    income > 0 ? Math.round(((income - spent) / income) * 100) : null;
+const keptShare = (income: number, spent: number) => (income > 0 ? (income - spent) / income : null);
 
 const percent = (share: number) => `${share * 100}%`;
 
@@ -176,7 +175,7 @@ export function IncomeSpendingCard({ model }: { model: InsightsModel }) {
     const copy = useIntlayer("dashboard-insights");
     const fmt = useInsightsFormat(ledger);
     const { months } = model;
-    const kept = keptPercent(model.flow.income, model.flow.spent);
+    const kept = keptShare(model.flow.income, model.flow.spent);
     const empty = months.every((month) => month.income === 0 && month.spent === 0);
     const single = months.length < 2;
     if (empty || single) {
@@ -208,7 +207,7 @@ export function IncomeSpendingCard({ model }: { model: InsightsModel }) {
     ];
     return (
         <PhoneCard
-            aside={kept === null ? null : <Aside label={copy.measures.kept.value} value={`${kept}%`} />}
+            aside={kept === null ? null : <Aside label={copy.measures.kept.value} value={fmt.share(kept)} />}
             title={copy.trend.title}
         >
             <Chart className="h-52" label={copy.trend.title.value}>
@@ -244,7 +243,7 @@ export function IncomeSpendingCard({ model }: { model: InsightsModel }) {
                             >
                                 <span className="block">{fmt.month(month.key)}</span>
                                 <span className="block">
-                                    {month.income > 0 ? `${keptPercent(month.income, month.spent)}%` : " "}
+                                    {month.income > 0 ? fmt.share((month.income - month.spent) / month.income) : " "}
                                 </span>
                             </span>
                         ))}

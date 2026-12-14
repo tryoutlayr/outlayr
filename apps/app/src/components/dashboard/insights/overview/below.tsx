@@ -25,8 +25,6 @@ interface WhereRow {
     before: number;
 }
 
-const percentOf = (value: number) => `${Math.round(value * PERCENT)}%`;
-
 function WhereRows({ rows, total }: { rows: readonly WhereRow[]; total: number }) {
     const { ledger } = useDashboard();
     const fmt = useInsightsFormat(ledger);
@@ -55,7 +53,7 @@ function WhereRows({ rows, total }: { rows: readonly WhereRow[]; total: number }
                             </span>
                             <span className="text-muted-foreground text-app-caption mt-0.5 flex min-w-0 items-center gap-2">
                                 <span className={`${FIGURE} shrink-0`}>
-                                    {percentOf(total > 0 ? row.value / total : 0)}
+                                    {fmt.share(total > 0 ? row.value / total : 0)}
                                 </span>
                                 <Change delta={row.delta} goodDirection="down" />
                             </span>

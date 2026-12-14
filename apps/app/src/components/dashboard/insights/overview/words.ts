@@ -7,8 +7,6 @@ import { useInsightsFormat } from "../format";
 import type { Tone } from "../parts";
 import type { Finding } from "./findings";
 
-const PERCENT = 100;
-
 export interface FindingChip {
     text: string;
     tone: Tone;
@@ -92,7 +90,7 @@ export function useFindingWords() {
                 if (finding.kept < 0) {
                     return copy.kept.short({ amount: fmt.amount(-finding.kept) }).value;
                 }
-                return copy.kept.title({ percent: String(Math.round(finding.share * PERCENT)) }).value;
+                return copy.kept.title({ percent: fmt.shareNumber(finding.share) }).value;
             }
             default: {
                 return "";

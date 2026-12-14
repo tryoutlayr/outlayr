@@ -23,6 +23,8 @@ const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const;
 export interface RecapFormat {
     amount: (value: number) => string;
     categoryName: (row: CategoryRow) => string;
+    share: (ratio: number) => string;
+    shareNumber: (ratio: number) => string;
     signed: (value: number) => string;
     weekday: (day: number) => string;
 }
@@ -115,9 +117,7 @@ export function WhereItWent({ format, recap, versus }: { format: RecapFormat; re
                                         />
                                     </span>
                                 </td>
-                                <td className={`${BODY} ${MONO} text-muted-foreground`}>
-                                    {`${Math.round(row.share * PERCENT)}%`}
-                                </td>
+                                <td className={`${BODY} ${MONO} text-muted-foreground`}>{format.share(row.share)}</td>
                                 <td className={`${BODY} ${MONO}`}>{format.amount(row.amount)}</td>
                                 <td className={`${BODY} text-right`}>
                                     <Pill tone={toneOf(row.delta, "down")}>
