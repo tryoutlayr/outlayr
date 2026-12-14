@@ -19,6 +19,7 @@ import { StatusBars } from "@/components/dashboard/shell/status-bars";
 import { LookTile } from "@/components/ledger/tiles";
 import { liveCategories } from "@/lib/category-writes";
 import { useChartMotion } from "@/lib/chart-motion";
+import { spokenRow } from "@/lib/chart-speech";
 import { categoryBudget } from "@/lib/dashboard-series";
 import { periodOf, shiftPeriodKey } from "@/lib/dashboard-series-period";
 import { useDisplayFormat } from "@/lib/ledger-settings";
@@ -205,6 +206,14 @@ export function CategoryDetail({ categoryId }: { categoryId: string }) {
                                 aspectRatio={2.4}
                                 data={months}
                                 label={copy.last5.value}
+                                labelForDatum={(_datum, index) => {
+                                    const month = figures.months[index];
+                                    return month
+                                        ? spokenRow(date.month(month.key), [
+                                              [copy.spent.value, money(month.amount, ledger.currency)],
+                                          ])
+                                        : "";
+                                }}
                                 stacked
                                 xDataKey="key"
                                 {...chartMotion}

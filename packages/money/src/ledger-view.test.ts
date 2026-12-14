@@ -316,3 +316,39 @@ describe("ledgerOverview", () => {
         expect(summary.spent).toBe(100);
     });
 });
+
+function inZone<T>(runtime: string, run: () => T): T {
+    const before = process.env.TZ;
+    process.env.TZ = runtime;
+    try {
+        return run();
+    } finally {
+        if (before === undefined) {
+            delete process.env.TZ;
+        } else {
+            process.env.TZ = before;
+        }
+    }
+}
+
+describe("upcoming charges", () => {
+    // The server renders in its own zone and the browser hydrates in the reader's; both must name the ledger's day.
+    it.each(["UTC", "Europe/Berlin", "Pacific/Kiritimati", "Pacific/Pago_Pago", "America/Caracas"])(
+        "lands a monthly charge on the ledger's day when the runtime is in %s",
+        (runtime) => {
+            const rent = entry("rent", {
+                date: Date.UTC(2026, 10, 18, 15, 37),
+                day: Date.UTC(2026, 10, 18),
+                recurringType: RECURRING_TYPE.monthly,
+            });
+            const { upcoming } = inZone(runtime, () =>
+                ledgerOverview(
+                    { ...NO_BOOKS, appMeta: zone("UTC"), transactions: [rent] },
+                    Date.UTC(2026, 11, 14, 19, 44)
+                )
+            );
+
+            expect(upcoming.charges.map((charge) => charge.nextCharge)).toStrictEqual(["2026-12-18"]);
+        }
+    );
+});

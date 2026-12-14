@@ -7,6 +7,7 @@ import { useLocale } from "react-intlayer";
 import { useDateFormat, useWholeMoney } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useChartMotion } from "@/lib/chart-motion";
+import { spokenRow } from "@/lib/chart-speech";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 
 import { niceDomain } from "./model";
@@ -98,6 +99,14 @@ export function WorthChart({
                 curve="linear"
                 data={marked}
                 label={label}
+                labelForDatum={(_datum, index) => {
+                    const datum = data[index];
+                    return datum
+                        ? spokenRow(monthly ? month(datum.day) : date.day(datum.day), [
+                              [label, money(datum.value, shownIn)],
+                          ])
+                        : "";
+                }}
                 xDataKey="day"
                 yDomain={domain}
                 {...chartMotion}

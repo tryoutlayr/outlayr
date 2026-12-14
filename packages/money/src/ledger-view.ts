@@ -605,6 +605,31 @@ export function budgetStandings(books: BudgetBooks, currency: string, rates: Rat
     ];
 }
 
+// `landingDate` steps in the runtime zone's local fields; a wall date keeps the ledger's time in its UTC fields.
+// Without the bridge a browser east of the server lands each charge a day early and fails hydration.
+const asLocal = (date: Date) =>
+    new Date(
+        date.getUTCFullYear(),
+        date.getUTCMonth(),
+        date.getUTCDate(),
+        date.getUTCHours(),
+        date.getUTCMinutes(),
+        date.getUTCSeconds(),
+        date.getUTCMilliseconds()
+    );
+const asWall = (date: Date) =>
+    new Date(
+        Date.UTC(
+            date.getFullYear(),
+            date.getMonth(),
+            date.getDate(),
+            date.getHours(),
+            date.getMinutes(),
+            date.getSeconds(),
+            date.getMilliseconds()
+        )
+    );
+
 function scheduleOf(
     books: { categories: readonly Category[]; transactions: readonly Transaction[] },
     currency: string,
@@ -631,14 +656,16 @@ function scheduleOf(
         categories,
         charges: scheduled
             .map((row) => ({
-                landsOn: landingDate(
-                    {
-                        date: wall(row.date, offsetAt(row.date)),
-                        recurringAnchorDay: row.recurringAnchorDay ?? null,
-                        recurringCoefficient: row.recurringCoefficient,
-                        recurringType: row.recurringType,
-                    },
-                    today
+                landsOn: asWall(
+                    landingDate(
+                        {
+                            date: asLocal(wall(row.date, offsetAt(row.date))),
+                            recurringAnchorDay: row.recurringAnchorDay ?? null,
+                            recurringCoefficient: row.recurringCoefficient,
+                            recurringType: row.recurringType,
+                        },
+                        asLocal(today)
+                    )
                 ),
                 row,
             }))

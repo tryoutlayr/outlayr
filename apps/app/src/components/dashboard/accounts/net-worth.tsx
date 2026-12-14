@@ -19,6 +19,7 @@ import { AccountTile } from "@/components/ledger/tiles";
 import { SelectContent } from "@/components/ui/select-content";
 import { RECENT_DAYS } from "@/lib/account-view";
 import { useChartMotion } from "@/lib/chart-motion";
+import { spokenRow } from "@/lib/chart-speech";
 import { kpis } from "@/lib/dashboard-series";
 import { periodOf } from "@/lib/dashboard-series-period";
 import { addDays } from "@/lib/ledger";
@@ -200,6 +201,16 @@ function AssetsCard({ model, range }: { model: NetWorthModel; range: WorthRange 
                     curve="linear"
                     data={data}
                     label={net.assetsLiabilities.value}
+                    labelForDatum={(_datum, index) => {
+                        const point = model.points[index];
+                        return point
+                            ? spokenRow(monthly ? month(point.day) : date.day(point.day), [
+                                  [kpi.have.value, money(point.own, ledger.currency)],
+                                  [kpi.owe.value, money(point.owe, ledger.currency)],
+                                  [kpi.netWorth.value, money(point.net, ledger.currency)],
+                              ])
+                            : "";
+                    }}
                     xDataKey="day"
                     yDomain={domain}
                     {...chartMotion}

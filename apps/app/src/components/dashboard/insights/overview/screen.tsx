@@ -9,6 +9,7 @@ import { useIntlayer } from "react-intlayer";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { RollingMoney } from "@/components/dashboard/transactions/rolling-money";
+import { spokenRow } from "@/lib/chart-speech";
 import { categoryBudgets, kpis } from "@/lib/dashboard-series";
 import type { CategoryBudget } from "@/lib/dashboard-series";
 import { categorySpend } from "@/lib/dashboard-series-insights";
@@ -182,6 +183,15 @@ function SpendingPace({ pace }: Pick<OverviewModel, "pace">) {
                 data={pace.points}
                 domainDuration={0}
                 label={title.value}
+                labelForDatum={(_datum, index) => {
+                    const point = pace.points[index];
+                    return point
+                        ? spokenRow(fmt.date(point.day), [
+                              [labels.spent, point.spent === null ? null : fmt.amount(point.spent)],
+                              [labels.usual, point.usual === null ? null : fmt.amount(point.usual)],
+                          ])
+                        : "";
+                }}
                 xDataKey="day"
             >
                 <AreaChart.Grid rows={3} />

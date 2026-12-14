@@ -11,6 +11,7 @@ import { useIntlayer } from "react-intlayer";
 
 import { Glyph } from "@/components/dashboard/accounts/glyph";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
+import { spokenRow } from "@/lib/chart-speech";
 import { viewTransition } from "@/lib/motion";
 
 import { useInsightsFormat } from "../format";
@@ -57,6 +58,10 @@ export function DailySpending({ recap }: { recap: Recap }) {
                 data={daily}
                 domainDuration={0}
                 label={measures.spent.value}
+                labelForDatum={(_datum, index) => {
+                    const day = daily[index];
+                    return day ? spokenRow(day.day, [[measures.spent.value, fmt.amount(day.spent)]]) : "";
+                }}
                 xDataKey="day"
             >
                 <BarChart.Grid rows={3} />
