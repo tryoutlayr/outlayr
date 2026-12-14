@@ -7,6 +7,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import type { IconSvgElement } from "@hugeicons/react";
 import { wall } from "@outlayr/money/ledger-zone";
 import { LANGUAGES } from "@outlayr/shared/i18n";
+import { useMirror } from "@outlayr/shared/lifecycle";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Avatar } from "panelui-web/avatar";
@@ -14,7 +15,7 @@ import { Badge } from "panelui-web/badge";
 import { Button } from "panelui-web/button";
 import { Dialog } from "panelui-web/dialog";
 import { useToast } from "panelui-web/toast";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 import { Skeleton } from "skullet/react";
@@ -26,6 +27,7 @@ import { DialogContent } from "@/components/ui/dialog-content";
 import { FormError } from "@/components/ui/form-error";
 import { TextField as LabeledInput } from "@/components/ui/text-field";
 import type { TextFieldProps } from "@/components/ui/text-field";
+import { AuthFailure } from "@/lib/account";
 import { convexDeletionSteps, deletionProvider, runDeletion, storedDeletion } from "@/lib/account-deletion";
 import { accountsQuery, limitsQuery, planQuery, sessionsQuery, useProfile } from "@/lib/account-state";
 import { authClient } from "@/lib/auth-client";
@@ -33,6 +35,8 @@ import { convexClient } from "@/lib/convex";
 import { sessionDevice } from "@/lib/session-device";
 import { settleJob } from "@/lib/settle";
 
+import { accountFailure } from "./account-failure";
+import type { AccountFailure, AccountLimit } from "./account-failure";
 import { ConfirmAction } from "./confirm-action";
 import { Row, SectionHead, SettingsCard, Tray } from "./parts";
 
@@ -40,12 +44,18 @@ const SAMPLE_SESSIONS = [{ id: "sample", updatedAt: 0, userAgent: null }];
 const LINK_RETURN = "/settings/account";
 const MIN_PASSWORD = 8;
 
-type AuthResult = Promise<{ error: unknown }>;
+interface AuthError {
+    code?: string | undefined;
+    message?: string | undefined;
+    status?: number | undefined;
+}
+
+type AuthResult = Promise<{ error: AuthError | null }>;
 
 async function succeed(call: AuthResult) {
     const { error } = await call;
     if (error) {
-        throw new Error("Auth request refused");
+        throw new AuthFailure({ code: error.code, message: error.message, status: error.status });
     }
 }
 
@@ -72,36 +82,54 @@ function TextField(props: TextFieldProps) {
 function FormBody({
     children,
     description,
+    limit,
     onSubmit,
     pending,
     submit,
     title,
 }: {
-    children: ReactNode;
+    children: (error: ReactNode) => ReactNode;
     description?: ReactNode;
+    limit?: AccountLimit;
     onSubmit: (data: FormData) => Promise<void>;
     pending: ReactNode;
     submit: ReactNode;
     title: ReactNode;
 }) {
     const { account } = useIntlayer("dashboard-settings");
+    const signIn = useIntlayer("sign-in");
     const { form: formCopy } = useIntlayer("dashboard-shell").loadError;
     const formId = useId();
+    const form = useRef<HTMLFormElement>(null);
     const [busy, setBusy] = useState(false);
-    const [failed, setFailed] = useState(false);
+    const [failure, setFailure] = useState<AccountFailure | null>(null);
     const handle = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         setBusy(true);
-        setFailed(false);
+        setFailure(null);
         return settleJob(() => onSubmit(new FormData(event.currentTarget)), {
             done: () => setBusy(false),
-            failed: () => setFailed(true),
+            failed: (cause) => setFailure(accountFailure(cause, limit)),
         });
     };
+    const inline = {
+        codeLimited: account.codeLimited,
+        sendLimited: account.sendLimited,
+        wrongCode: signIn.failures.code,
+    };
+    const saveFailed = failure === "save";
+    const message = failure === null || saveFailed ? null : inline[failure];
+    // After the render, so the field already says why it is invalid when a screen reader lands on it.
+    useMirror([failure], ([shown]) => {
+        if (shown !== null && shown !== "save") {
+            form.current?.querySelector<HTMLElement>("[aria-invalid='true']")?.focus();
+        }
+        return undefined;
+    });
     let submitLabel = submit;
     if (busy) {
         submitLabel = pending;
-    } else if (failed) {
+    } else if (saveFailed) {
         submitLabel = formCopy.tryAgain;
     }
     return (
@@ -111,12 +139,12 @@ function FormBody({
                 {description ? <Dialog.Description>{description}</Dialog.Description> : null}
             </Dialog.Header>
             <Dialog.Body>
-                <form className="flex flex-col gap-3" id={formId} onSubmit={handle}>
-                    {children}
+                <form className="flex flex-col gap-3" id={formId} onSubmit={handle} ref={form}>
+                    {children(message)}
                 </form>
             </Dialog.Body>
             <Dialog.Footer>
-                {failed ? (
+                {saveFailed ? (
                     <FormError>{formCopy.saveFailed}</FormError>
                 ) : (
                     <Dialog.Close render={<Button variant="secondary" />}>{account.cancel}</Dialog.Close>
@@ -151,7 +179,16 @@ function NameBody({ name, onClose }: { name: string; onClose: () => void }) {
             submit={account.save}
             title={account.nameTitle}
         >
-            <TextField autoComplete="name" autoFocus defaultValue={name} label={account.name} name="name" required />
+            {() => (
+                <TextField
+                    autoComplete="name"
+                    autoFocus
+                    defaultValue={name}
+                    label={account.name}
+                    name="name"
+                    required
+                />
+            )}
         </FormBody>
     );
 }
@@ -162,6 +199,7 @@ function EmailBody({ onClose }: { onClose: () => void }) {
     if (newEmail === null) {
         return (
             <FormBody
+                limit="send"
                 onSubmit={async (data) => {
                     const address = text(data, "email");
                     await succeed(authClient.emailOtp.requestEmailChange({ newEmail: address }));
@@ -171,7 +209,17 @@ function EmailBody({ onClose }: { onClose: () => void }) {
                 submit={account.sendCode}
                 title={account.emailTitle}
             >
-                <TextField autoComplete="email" autoFocus label={account.newEmail} name="email" required type="email" />
+                {(error) => (
+                    <TextField
+                        autoComplete="email"
+                        autoFocus
+                        error={error}
+                        label={account.newEmail}
+                        name="email"
+                        required
+                        type="email"
+                    />
+                )}
             </FormBody>
         );
     }
@@ -179,6 +227,7 @@ function EmailBody({ onClose }: { onClose: () => void }) {
         <FormBody
             description={account.codeSent}
             key={newEmail}
+            limit="code"
             onSubmit={async (data) => {
                 await succeed(authClient.emailOtp.changeEmail({ newEmail, otp: text(data, "code") }));
                 authClient.$store.notify("$sessionSignal");
@@ -188,14 +237,17 @@ function EmailBody({ onClose }: { onClose: () => void }) {
             submit={account.confirm}
             title={account.emailTitle}
         >
-            <TextField
-                autoComplete="one-time-code"
-                autoFocus
-                inputMode="numeric"
-                label={account.code}
-                name="code"
-                required
-            />
+            {(error) => (
+                <TextField
+                    autoComplete="one-time-code"
+                    autoFocus
+                    error={error}
+                    inputMode="numeric"
+                    label={account.code}
+                    name="code"
+                    required
+                />
+            )}
         </FormBody>
     );
 }
@@ -217,22 +269,26 @@ function ChangePasswordBody({ onClose }: { onClose: () => void }) {
             submit={account.save}
             title={account.passwordTitle}
         >
-            <TextField
-                autoComplete="current-password"
-                autoFocus
-                label={account.currentPassword}
-                name="current"
-                required
-                type="password"
-            />
-            <TextField
-                autoComplete="new-password"
-                label={account.newPassword}
-                minLength={MIN_PASSWORD}
-                name="next"
-                required
-                type="password"
-            />
+            {() => (
+                <>
+                    <TextField
+                        autoComplete="current-password"
+                        autoFocus
+                        label={account.currentPassword}
+                        name="current"
+                        required
+                        type="password"
+                    />
+                    <TextField
+                        autoComplete="new-password"
+                        label={account.newPassword}
+                        minLength={MIN_PASSWORD}
+                        name="next"
+                        required
+                        type="password"
+                    />
+                </>
+            )}
         </FormBody>
     );
 }
@@ -244,6 +300,7 @@ function AddPasswordBody({ email }: { email: string }) {
         return (
             <FormBody
                 description={account.addPasswordBody}
+                limit="send"
                 onSubmit={async () => {
                     await succeed(authClient.emailOtp.requestPasswordReset({ email }));
                     setSent(true);
@@ -252,7 +309,12 @@ function AddPasswordBody({ email }: { email: string }) {
                 submit={account.sendCode}
                 title={account.addPasswordTitle}
             >
-                <p className="text-app-body">{email}</p>
+                {(error) => (
+                    <>
+                        <p className="text-app-body">{email}</p>
+                        {error ? <FormError>{error}</FormError> : null}
+                    </>
+                )}
             </FormBody>
         );
     }
@@ -260,6 +322,7 @@ function AddPasswordBody({ email }: { email: string }) {
         <FormBody
             description={account.addPasswordBody}
             key="code"
+            limit="code"
             onSubmit={async (data) => {
                 await succeed(
                     authClient.emailOtp.resetPassword({
@@ -274,22 +337,27 @@ function AddPasswordBody({ email }: { email: string }) {
             submit={account.save}
             title={account.addPasswordTitle}
         >
-            <TextField
-                autoComplete="one-time-code"
-                autoFocus
-                inputMode="numeric"
-                label={account.code}
-                name="code"
-                required
-            />
-            <TextField
-                autoComplete="new-password"
-                label={account.newPassword}
-                minLength={MIN_PASSWORD}
-                name="next"
-                required
-                type="password"
-            />
+            {(error) => (
+                <>
+                    <TextField
+                        autoComplete="one-time-code"
+                        autoFocus
+                        error={error}
+                        inputMode="numeric"
+                        label={account.code}
+                        name="code"
+                        required
+                    />
+                    <TextField
+                        autoComplete="new-password"
+                        label={account.newPassword}
+                        minLength={MIN_PASSWORD}
+                        name="next"
+                        required
+                        type="password"
+                    />
+                </>
+            )}
         </FormBody>
     );
 }
