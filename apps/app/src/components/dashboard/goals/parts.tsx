@@ -52,19 +52,26 @@ const clamp = (value: number) => Math.min(1, Math.max(0, value));
 export function GoalBar({
     className = "",
     even,
-    reached,
+    reached = false,
+    tone,
     value,
 }: {
     className?: string;
     /** Where an even pace should stand today, drawn as a tick. */
     even?: number | null;
-    reached: boolean;
+    reached?: boolean;
+    /** Savings progress is green; a caller outside goals keeps the accent until it is reached. */
+    tone?: "income" | "tint";
     value: number;
 }) {
+    let color = tone;
+    if (color === undefined) {
+        color = reached ? "income" : "tint";
+    }
     return (
         <span className={`relative block ${className}`}>
             <Kpi.Progress
-                className={`[&>[role=progressbar]]:bg-app-fill w-full gap-0 ${reached ? "[--pu-color:var(--color-app-income)]" : "[--pu-color:var(--color-app-tint)]"}`}
+                className={`[&>[role=progressbar]]:bg-app-fill w-full gap-0 ${color === "income" ? "[--pu-color:var(--color-app-income)]" : "[--pu-color:var(--color-app-tint)]"}`}
                 maxValue={1}
                 value={clamp(value)}
             />

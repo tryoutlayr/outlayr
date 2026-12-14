@@ -23,7 +23,7 @@ export type RecurringPatch = { [Key in keyof RecurringSearch]?: string | null };
 
 export type SetRecurringSearch = (patch: RecurringPatch, options?: { replace?: boolean }) => void;
 
-export const RECURRING_TABS = ["upcoming", "all", "paused"] as const;
+export const RECURRING_TABS = ["upcoming", "detected", "all", "paused"] as const;
 
 export type RecurringTab = "upcoming" | "calendar" | "all" | "detected" | "paused";
 

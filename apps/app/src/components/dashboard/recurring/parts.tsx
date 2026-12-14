@@ -16,7 +16,7 @@ import type { Candidate, lastPriceChange, Seed } from "@/lib/recurring";
 
 import { useCategoryName } from "../home/format";
 
-export const CELL = "h-14 px-3 py-0 align-middle first:ps-4 last:pe-3";
+export const CELL = "h-15 px-3 py-0 align-middle first:ps-4 last:pe-3";
 export const HEAD = "text-app-caption! h-8 px-3 font-medium whitespace-nowrap first:ps-4 last:pe-3";
 export const FIGURE = "dash-figure whitespace-nowrap";
 export const MUTED = "text-muted-foreground whitespace-nowrap";
@@ -211,18 +211,18 @@ export function CategoryBadge({ id }: { id: string | null }) {
     const found = look(id);
     if (!found) {
         return (
-            <span className="text-muted-foreground text-app-label block max-w-full min-w-0 truncate">
+            <span className="text-muted-foreground text-app-label block max-w-full min-w-0 wrap-anywhere whitespace-normal">
                 {test.noCategory}
             </span>
         );
     }
     return (
         <Badge
-            className="text-app-caption! h-6 max-w-full min-w-0 gap-1.5 overflow-hidden rounded-md px-2 font-medium"
+            className="text-app-caption! h-auto min-h-6 max-w-full min-w-0 gap-1.5 overflow-hidden rounded-md px-2 py-0.5 font-medium whitespace-normal"
             variant="outline"
         >
             <i className="size-1.5 flex-none rounded-full" style={{ backgroundColor: found.color }} />
-            <span className="min-w-0 truncate">{found.name}</span>
+            <span className="min-w-0 wrap-anywhere">{found.name}</span>
         </Badge>
     );
 }
@@ -249,7 +249,7 @@ export function Row({ children, label }: { children: ReactNode; label: ReactNode
     return (
         <div className="text-app-label flex min-h-9.5 items-center gap-3 border-b">
             <span className="text-muted-foreground">{label}</span>
-            <span className="ml-auto flex min-w-0 items-center gap-2 text-right">{children}</span>
+            <span className="ms-auto flex min-w-0 items-center gap-2 text-end">{children}</span>
         </div>
     );
 }
@@ -257,8 +257,8 @@ export function Row({ children, label }: { children: ReactNode; label: ReactNode
 export function Section({ children, right, title }: { children: ReactNode; right?: ReactNode; title: ReactNode }) {
     return (
         <section className="mt-4">
-            <div className="mb-1.5 flex items-baseline gap-2">
-                <h3 className="text-muted-foreground text-app-caption">{title}</h3>
+            <div className="mb-1.5 flex flex-wrap items-baseline gap-2">
+                <h3 className="text-foreground text-app-label font-medium">{title}</h3>
                 {right ? (
                     <span className="dash-figure text-muted-foreground text-app-caption ms-auto">{right}</span>
                 ) : null}

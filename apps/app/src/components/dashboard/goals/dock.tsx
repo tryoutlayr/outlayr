@@ -2,7 +2,6 @@ import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
 import ArrowUpRight01Icon from "@hugeicons/core-free-icons/ArrowUpRight01Icon";
 import PencilEdit01Icon from "@hugeicons/core-free-icons/PencilEdit01Icon";
 import { Link } from "@tanstack/react-router";
-import { Badge } from "panelui-web/badge";
 import { Button } from "panelui-web/button";
 import { Sheet } from "panelui-web/sheet";
 import { useRef, useState } from "react";
@@ -15,29 +14,22 @@ import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { SheetContent } from "@/components/ui/sheet-content";
 import { viewTransition } from "@/lib/motion";
 
-import { Dot, HistoryBars, useMonthNames } from "../budgets/parts";
+import { HistoryBars, useMonthNames } from "../budgets/parts";
 import { useWide } from "../insights/use-wide";
 import { PanelAside } from "../panel-aside";
 import { PanelBar, useDockOpening, useDockedKeys } from "../recurring/dock";
 import { GoalChartPlot } from "./chart";
 import { useGoalFlows } from "./flow-context";
 import { standingOf } from "./model";
-import type { GoalsSummary, GoalView } from "./model";
-import { BADGE, GoalBar, GoalMenu, GoalTile, PaceBadge, ReachedBadge, percentOf, useGoalMoney } from "./parts";
+import type { GoalView } from "./model";
+import { GoalBar, GoalMenu, GoalTile, PaceBadge, ReachedBadge, percentOf, useGoalMoney } from "./parts";
 import { Pace, Section, useGoalDetail } from "./shared";
 import type { GoalDetailData } from "./shared";
 
 const PANEL_CHART = 350 / 140;
 const RECENT_ROWS = 5;
 const PERCENT = 100;
-const TINT = "var(--color-app-tint)";
 const INCOME = "var(--color-app-income)";
-
-interface LastMonth {
-    income: number;
-    kept: number;
-    month: string;
-}
 
 function PanelBody({
     children,
@@ -58,13 +50,13 @@ function PanelBody({
     }
     if (frame === "docked") {
         return (
-            <div className={`min-h-0 flex-1 overflow-y-auto px-5 pt-4 pb-2 ${motion}`} data-step={step}>
+            <div className={`min-h-0 flex-1 overflow-y-auto px-6 pt-4 pb-2 ${motion}`} data-step={step}>
                 {children}
             </div>
         );
     }
     return (
-        <Sheet.Body className={`px-5 pt-4 pb-6 ${motion}`} data-step={step}>
+        <Sheet.Body className={`w-full min-w-0! pt-4 pb-6 ${motion}`} data-step={step}>
             {children}
         </Sheet.Body>
     );
@@ -75,7 +67,7 @@ function Head({ note, view }: { note: ReactNode; view: GoalView }) {
         <div className="flex min-w-0 items-center gap-2.5">
             <GoalTile reached={view.progress.reached} />
             <div className="min-w-0">
-                <b className="text-app-title block truncate font-semibold">{view.name}</b>
+                <b className="text-app-title block font-semibold wrap-anywhere">{view.name}</b>
                 <small className="text-muted-foreground text-app-caption block truncate">{note}</small>
             </div>
         </div>
@@ -107,12 +99,14 @@ function Contributions({ detail, view }: { detail: GoalDetailData; view: GoalVie
                 rows.slice(0, RECENT_ROWS).map((row) => (
                     <div className="flex items-center gap-2.5 border-b py-2 last:border-0" key={row.id}>
                         <div className="min-w-0 flex-1">
-                            <b className="text-app-label block truncate font-medium">{row.from}</b>
+                            <b className="text-app-label block font-medium wrap-anywhere whitespace-normal">
+                                {row.from}
+                            </b>
                             <small className="text-muted-foreground text-app-caption block truncate">
                                 {date.day(row.day)}
                             </small>
                         </div>
-                        <span className="dash-figure text-app-income text-app-label">
+                        <span className="dash-figure text-app-income text-app-label shrink-0">
                             {format(row.added, view.account.currency, "always")}
                         </span>
                     </div>
@@ -170,7 +164,7 @@ function GoalBody({
     return (
         <PanelBody frame={frame} opening={opening} step={step}>
             <Head note={note} view={view} />
-            <p className="mt-3 flex items-baseline gap-1.5">
+            <p className="mt-3 flex flex-wrap items-baseline gap-1.5">
                 <span className="dash-figure text-app-figure font-semibold">
                     {format(view.saved, view.savedCurrency)}
                 </span>
@@ -190,7 +184,9 @@ function GoalBody({
                 </span>
             </p>
             <Section title={copy.chart.progress}>
-                {view.comparable ? <GoalBar even={even} reached={reached} value={view.progress.fraction} /> : null}
+                {view.comparable ? (
+                    <GoalBar tone="income" even={even} reached={reached} value={view.progress.fraction} />
+                ) : null}
                 <div className="text-muted-foreground text-app-caption mt-2 flex flex-wrap gap-x-4 gap-y-1">
                     {view.comparable ? (
                         <span>
@@ -218,6 +214,7 @@ function GoalBody({
                     <GoalChartPlot chart={detail.chart} ratio={PANEL_CHART} view={view} />
                 </Section>
             )}
+            <Contributions detail={detail} view={view} />
             {plan === null ? null : <Pace plan={plan} />}
             <Section
                 right={
@@ -233,25 +230,29 @@ function GoalBody({
                 <HistoryBars
                     animate
                     bars={bars}
-                    color={reached ? INCOME : TINT}
+                    color={INCOME}
                     height={84}
                     limit={sameCurrency ? (plan?.needed ?? null) : null}
                     limitLine
                     selected={bars.length - 1}
                 />
             </Section>
-            <Contributions detail={detail} view={view} />
         </PanelBody>
     );
 }
 
-function GoalFoot({ view }: { view: GoalView }) {
+function GoalFoot({ frame, view }: { frame: "docked" | "sheet"; view: GoalView }) {
     const copy = useIntlayer("dashboard-goals");
     const { open } = useGoalFlows();
+    const sheet = frame === "sheet";
     return (
-        <div className="flex flex-wrap items-center gap-2 border-t px-5 py-3">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 border-t px-5 py-3">
             {view.progress.reached ? null : (
-                <Button onClick={() => open({ goalId: view.id, kind: "add" })} size="sm">
+                <Button
+                    className={sheet ? "w-full" : undefined}
+                    onClick={() => open({ goalId: view.id, kind: "add" })}
+                    size={sheet ? undefined : "sm"}
+                >
                     <Glyph icon={Add01Icon} size={15} />
                     {copy.menu.addMoney}
                 </Button>
@@ -282,196 +283,16 @@ function GoalFoot({ view }: { view: GoalView }) {
     );
 }
 
-function SummaryBar() {
-    const { panel } = useIntlayer("dashboard-goals");
-    return (
-        <div className="text-muted-foreground text-app-caption flex h-12 shrink-0 items-center border-b px-4">
-            {panel.all}
-        </div>
-    );
-}
-
-function SummaryBody({
-    active,
-    last,
-    summary,
-}: {
-    active: readonly GoalView[];
-    last: LastMonth;
-    summary: GoalsSummary;
-}) {
-    const copy = useIntlayer("dashboard-goals");
-    const { ledger } = useDashboard();
-    const format = useGoalMoney();
-    const monthYear = useMonthYear();
-    const names = useMonthNames();
-    const needed = summary.monthly;
-    const { kept } = last;
-    const free = Math.max(0, kept - needed);
-    const covered = kept >= needed;
-    const scale = Math.max(kept, needed, 1);
-    const segments = summary.needs.flatMap(({ account, monthly }) =>
-        monthly > 0 ? [{ color: account.look.color ?? TINT, id: account.id, width: (monthly / scale) * PERCENT }] : []
-    );
-    const upcoming = summary.upcoming.slice(0, 4);
-    return (
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-4 pb-2">
-            <div className="flex min-w-0 items-center gap-2.5">
-                <GoalTile />
-                <div className="min-w-0">
-                    <b className="text-app-title block font-semibold">{copy.kpi.toGo}</b>
-                    <small className="text-muted-foreground text-app-caption block">
-                        {copy.panel.counts({
-                            active: String(summary.active.length),
-                            reached: String(summary.reached.length),
-                        })}
-                    </small>
-                </div>
-            </div>
-            <p className="dash-figure text-app-figure mt-3 font-semibold">{format(summary.toGo, ledger.currency)}</p>
-            <p className="mt-1 flex flex-wrap items-center gap-2">
-                {summary.partial ? (
-                    <span className="text-muted-foreground text-app-caption">{copy.kpi.noRate}</span>
-                ) : (
-                    <Badge className={BADGE} dot variant={covered ? "success" : "destructive"}>
-                        {covered
-                            ? copy.panel.covered
-                            : copy.panel.short({ amount: format(needed - kept, ledger.currency) })}
-                    </Badge>
-                )}
-                <span className="text-muted-foreground text-app-caption">
-                    {copy.panel.neededKept({
-                        needed: format(needed, ledger.currency),
-                        kept: format(kept, ledger.currency),
-                        month: names.month(last.month),
-                    })}
-                </span>
-            </p>
-            <Section title={copy.panel.capacity}>
-                {summary.partial ? null : (
-                    <div className="bg-app-fill flex h-2.5 overflow-hidden rounded-full">
-                        {segments.map((segment) => (
-                            <i
-                                className="block h-full flex-none"
-                                key={segment.id}
-                                style={{ background: segment.color, width: `${segment.width}%` }}
-                            />
-                        ))}
-                        {free > 0 ? <i className="block h-full flex-1" /> : null}
-                    </div>
-                )}
-                <div className="text-muted-foreground text-app-caption mt-1.5 flex flex-wrap gap-x-3 gap-y-1">
-                    <span>
-                        {copy.panel.needed}{" "}
-                        <b className="dash-figure text-foreground font-medium">{format(needed, ledger.currency)}</b>
-                    </span>
-                    <span>
-                        {copy.panel.kept}{" "}
-                        <b className="dash-figure text-foreground font-medium">{format(kept, ledger.currency)}</b>
-                    </span>
-                    {summary.partial ? null : (
-                        <span>
-                            {copy.panel.free}{" "}
-                            <b
-                                className={`dash-figure font-medium ${free > 0 ? "text-app-income" : "text-foreground"}`}
-                            >
-                                {format(free, ledger.currency)}
-                            </b>
-                        </span>
-                    )}
-                </div>
-            </Section>
-            <Section right={format(needed, ledger.currency)} title={copy.panel.neededAMonth}>
-                {summary.needs.length === 0 ? (
-                    <p className="text-muted-foreground text-app-label py-2">
-                        {summary.partial ? copy.kpi.noRate : copy.kpi.activeNone}
-                    </p>
-                ) : (
-                    summary.needs.map(({ account, monthly }) => {
-                        const goalNames = active
-                            .filter((view) => view.account.id === account.id && view.comparable)
-                            .map((view) => view.name)
-                            .join(", ");
-                        return (
-                            <div className="text-app-label flex h-8 items-center gap-2.5 border-t" key={account.id}>
-                                <Dot color={account.look.color ?? TINT} />
-                                <span className="min-w-0 flex-1 truncate">
-                                    {account.name}
-                                    {goalNames === "" ? null : (
-                                        <span className="text-muted-foreground"> · {goalNames}</span>
-                                    )}
-                                </span>
-                                <span className="dash-figure text-app-label flex-none">
-                                    {monthly === 0 ? copy.panel.none : format(monthly, ledger.currency)}
-                                </span>
-                            </div>
-                        );
-                    })
-                )}
-            </Section>
-            <Section title={copy.panel.nextDates}>
-                {upcoming.length === 0 ? (
-                    <p className="text-muted-foreground text-app-label py-2">{copy.panel.noDate}</p>
-                ) : (
-                    upcoming.map(({ day, view }) => (
-                        <div className="text-app-label flex h-8 items-center gap-2.5 border-t" key={view.id}>
-                            <span className="dash-figure text-muted-foreground text-app-caption w-16 flex-none">
-                                {monthYear(day)}
-                            </span>
-                            <span className="min-w-0 flex-1 truncate">{view.name}</span>
-                        </div>
-                    ))
-                )}
-            </Section>
-            <Section title={copy.sections.reached}>
-                {summary.reached.length === 0 ? (
-                    <p className="text-muted-foreground text-app-label py-2">{copy.kpi.reachedNone}</p>
-                ) : (
-                    summary.reached.map((view) => (
-                        <div className="text-app-label flex h-8 items-center gap-2.5 border-t" key={view.id}>
-                            <span className="dash-figure text-muted-foreground text-app-caption w-16 flex-none">
-                                {view.targetDay === null ? copy.panel.noDate : monthYear(view.targetDay)}
-                            </span>
-                            <span className="min-w-0 flex-1 truncate">{view.name}</span>
-                            <span className="dash-figure text-app-label flex-none">
-                                {format(view.saved, view.savedCurrency)}
-                            </span>
-                        </div>
-                    ))
-                )}
-            </Section>
-        </div>
-    );
-}
-
-function SummaryFoot() {
-    const copy = useIntlayer("dashboard-goals");
-    const { open } = useGoalFlows();
-    return (
-        <div className="flex items-center border-t px-5 py-3">
-            <Button onClick={() => open({ kind: "create" })} size="sm" variant="outline">
-                <Glyph icon={Add01Icon} className="text-muted-foreground" size={15} />
-                {copy.newGoal}
-            </Button>
-        </div>
-    );
-}
-
 export function GoalPanel({
-    active,
     docked,
-    last,
     onClose,
     onStep,
     openerOf,
     position,
     row,
     step,
-    summary,
 }: {
-    active: readonly GoalView[];
     docked: boolean;
-    last: LastMonth;
     onClose: () => void;
     onStep: ((by: 1 | -1) => void) | null;
     /** The row that opened the panel, or the list itself, for the sheet to hand focus back to. */
@@ -479,7 +300,6 @@ export function GoalPanel({
     position: ReactNode;
     row: GoalView | null;
     step?: "next" | "prev";
-    summary: GoalsSummary;
 }) {
     const wide = useWide();
     const animate = useDockOpening(row?.id ?? null);
@@ -491,19 +311,7 @@ export function GoalPanel({
         setShown(row);
     }
     const detail = useGoalDetail(shown);
-    if (summary.active.length === 0 && summary.reached.length === 0) {
-        return null;
-    }
-    if (docked && row === null) {
-        return (
-            <PanelAside animate={false} slotRef={surface}>
-                <SummaryBar />
-                <SummaryBody active={active} last={last} summary={summary} />
-                <SummaryFoot />
-            </PanelAside>
-        );
-    }
-    if (shown === null || detail === null) {
+    if ((docked && row === null) || shown === null || detail === null) {
         return null;
     }
     const body = (
@@ -518,10 +326,10 @@ export function GoalPanel({
     );
     if (docked) {
         return (
-            <PanelAside animate={false} slotRef={surface}>
+            <PanelAside animate={animate} slotRef={surface}>
                 <PanelBar docked onClose={onClose} onStep={onStep} position={position} title={shown.name} />
                 {body}
-                <GoalFoot view={shown} />
+                <GoalFoot frame="docked" view={shown} />
             </PanelAside>
         );
     }
@@ -540,7 +348,7 @@ export function GoalPanel({
             >
                 <PanelBar docked={false} onClose={onClose} onStep={onStep} position={position} title={shown.name} />
                 {body}
-                <GoalFoot view={shown} />
+                <GoalFoot frame="sheet" view={shown} />
             </SheetContent>
         </Sheet>
     );

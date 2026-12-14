@@ -43,11 +43,13 @@ export function useGoalDetail(view: GoalView | null): GoalDetailData | null {
 
 export function Section({ children, right, title }: { children: ReactNode; right?: ReactNode; title: ReactNode }) {
     return (
-        <section className="mt-5 border-t pt-4">
-            <div className="mb-1.5 flex items-baseline gap-2">
+        <section className="@container mt-5 min-w-0 border-t pt-4">
+            <div className="mb-1.5 flex flex-wrap items-baseline gap-2">
                 <h2 className="text-app-label font-semibold">{title}</h2>
                 {right ? (
-                    <span className="dash-figure text-muted-foreground text-app-caption ms-auto">{right}</span>
+                    <span className="dash-figure text-muted-foreground text-app-caption ms-auto wrap-anywhere whitespace-normal">
+                        {right}
+                    </span>
                 ) : null}
             </div>
             {children}
