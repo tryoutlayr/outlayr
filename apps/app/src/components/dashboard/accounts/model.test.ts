@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { cardStatement, checkedAge, openCycle, statementCycle } from "./model";
+import { cardStatement, checkedAge, monthlyChanges, openCycle, statementCycle } from "./model";
 
 describe("statement cycle", () => {
     it("closes this month once the statement day has passed", () => {
@@ -117,4 +117,9 @@ describe("checked age", () => {
             state: "today",
         });
     });
+});
+
+it("uses the preceding close for each monthly change, including a move out of debt", () => {
+    const months = monthlyChanges([{ net: -125 }, { net: 75 }, { net: 40 }]);
+    expect(months.map(({ change }) => change)).toStrictEqual([200, -35]);
 });

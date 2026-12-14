@@ -66,7 +66,7 @@ export function CheckDialog({ account, onClose }: { account: Account; onClose: (
                         </div>
                         <p className="text-muted-foreground text-app-label mt-1">{flows.checkCompare}</p>
                     </div>
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                         <Button onClick={() => setDifferent(true)} variant="outline">
                             {flows.checkDifferent}
                         </Button>

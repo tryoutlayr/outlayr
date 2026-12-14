@@ -1,9 +1,6 @@
 import Archive02Icon from "@hugeicons/core-free-icons/Archive02Icon";
 import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
-import BankIcon from "@hugeicons/core-free-icons/BankIcon";
-import CreditCardIcon from "@hugeicons/core-free-icons/CreditCardIcon";
 import Delete02Icon from "@hugeicons/core-free-icons/Delete02Icon";
-import Wallet01Icon from "@hugeicons/core-free-icons/Wallet01Icon";
 import { toAccountKind } from "@outlayr/money/account-kind";
 import { PICKABLE_CURRENCY_CODES } from "@outlayr/money/catalog";
 import { decimalsFor } from "@outlayr/money/currency";
@@ -51,10 +48,6 @@ const DEFAULT_ICON: Record<AccountType, string> = { bank: "Bank", card: "CreditC
 const DAYS = Array.from({ length: 28 }, (_, index) => String(index + 1));
 const DEFAULT_STATEMENT = 25;
 const DEFAULT_PAYMENT = 20;
-const TYPE_ITEM =
-    "border-border bg-app-hover hover:bg-muted/60 data-checked:border-primary data-checked:bg-app-tint/14 h-11 flex-row items-center gap-2 rounded-app-md border px-3 py-0 data-checked:outline-none [&>[data-slot=choice-cards-check]]:hidden [&>[data-slot=choice-cards-text]]:min-w-0 [&>[data-slot=choice-cards-text]]:p-0";
-const TYPE_MEDIA =
-    "text-muted-foreground group-data-checked/choice:text-primary aspect-auto w-auto flex-none rounded-none bg-transparent ring-0 group-data-checked/choice:[&>*]:scale-100 dark:bg-transparent";
 
 const blankIdentity = (type: AccountType): Identity => ({
     color: null,
@@ -194,7 +187,7 @@ function DayField({ label, onChange, value }: { label: ReactNode; onChange: (day
 }
 
 // Wider than an equal share when the row is full, and the padding the frames give a footer pill.
-const FOOTER_PILL = "min-w-max! px-3.5";
+const FOOTER_PILL = "min-w-0 px-3.5 max-sm:h-auto max-sm:py-2 max-sm:whitespace-normal";
 
 function startValues(account: Account | null, type: AccountType, balance: number, mainCurrency: string) {
     const currency = account?.currency ?? mainCurrency;
@@ -245,28 +238,30 @@ function accountDraft(
 function TypePicker({ onPick, value }: { onPick: (type: AccountType) => void; value: AccountType }) {
     const { flows } = useIntlayer("dashboard-accounts");
     const types = [
-        { icon: BankIcon, label: flows.bank, type: "bank" },
-        { icon: Wallet01Icon, label: flows.cash, type: "cash" },
-        { icon: CreditCardIcon, label: flows.cardOrLoan, type: "card" },
+        { label: flows.bank, value: "bank" },
+        { label: flows.cash, value: "cash" },
+        { label: flows.cardOrLoan, value: "card" },
     ] as const;
     return (
         <ChoiceCards
             aria-label={flows.accountType.value}
+            className="bg-app-rail rounded-app-sm grid grid-cols-[auto_auto_1fr] gap-0.5 p-0.75"
             onValueChange={(next) => {
-                const picked = types.find((each) => each.type === next);
+                const picked = types.find((each) => each.value === next);
                 if (picked) {
-                    onPick(picked.type);
+                    onPick(picked.value);
                 }
             }}
             value={value}
         >
-            {types.map(({ icon, label, type }) => (
-                <ChoiceCards.Item className={TYPE_ITEM} key={type} value={type}>
-                    <ChoiceCards.Media className={TYPE_MEDIA}>
-                        <Glyph icon={icon} size={17} />
-                    </ChoiceCards.Media>
-                    <ChoiceCards.Label className="text-foreground group-data-checked/choice:text-foreground">
-                        {label}
+            {types.map((type) => (
+                <ChoiceCards.Item
+                    className="rounded-app-xs data-checked:bg-app-group data-checked:shadow-app-segment min-h-7 min-w-0 justify-center border-0 bg-transparent px-2 py-1 text-center data-checked:outline-none [&>[data-slot=choice-cards-check]]:hidden [&>[data-slot=choice-cards-text]]:min-w-0 [&>[data-slot=choice-cards-text]]:p-0"
+                    key={type.value}
+                    value={type.value}
+                >
+                    <ChoiceCards.Label className="text-app-label group-data-checked/choice:text-app-tint wrap-anywhere whitespace-normal">
+                        {type.label}
                     </ChoiceCards.Label>
                 </ChoiceCards.Item>
             ))}
@@ -472,7 +467,7 @@ export function AccountForm({
                                         }}
                                         photoError={flows.photoFailed.value}
                                     />
-                                    <Field className="flex-1" invalid={Boolean(error)}>
+                                    <Field className="min-w-0 flex-1" invalid={Boolean(error)}>
                                         <Field.Label className="data-invalid:text-foreground">{flows.name}</Field.Label>
                                         <Input
                                             className="aria-invalid:ring-3"
@@ -545,7 +540,7 @@ export function AccountForm({
                                     />
                                 )}
                             </form.Field>
-                            <div className="grid grid-cols-2 gap-3">
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                 <form.Field name="statementDay">
                                     {(field) => (
                                         <DayField

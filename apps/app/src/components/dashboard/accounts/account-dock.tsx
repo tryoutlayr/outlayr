@@ -103,7 +103,7 @@ function EntryRows({ currency, rows }: { currency: string; rows: AccountEntry[] 
                 <EntryTile entry={entry} imageUrl={photoSrc(entry.imageKey)} />
                 <div className="min-w-0 flex-1">
                     <b className="text-app-label block truncate font-medium">{title}</b>
-                    <small className="text-muted-foreground text-app-caption block truncate">
+                    <small className="text-muted-foreground text-app-caption block wrap-anywhere">
                         {found ? (
                             <>
                                 <i
@@ -122,7 +122,7 @@ function EntryRows({ currency, rows }: { currency: string; rows: AccountEntry[] 
                     </small>
                 </div>
                 <span
-                    className={`font-mono text-sm whitespace-nowrap tabular-nums ${entry.value > 0 ? "text-app-income" : ""}`}
+                    className={`text-app-label shrink-0 font-mono whitespace-nowrap tabular-nums ${entry.value > 0 ? "text-app-income" : "text-app-spend"}`}
                 >
                     {money(entry.value, currency, "always")}
                 </span>
@@ -314,6 +314,9 @@ export function AccountDock({
         if (cardAccount) {
             return detail.card;
         }
+        if (row.kind === "liability") {
+            return detail.loan;
+        }
         return row.look.icon === "Wallet01" ? flows.cash : flows.bank;
     };
     const kind = kindOf();
@@ -446,6 +449,7 @@ export function AccountDock({
                         <div className="app-chart-in mt-2" key={range}>
                             <WorthChart
                                 aspectRatio={DOCK_CHART}
+                                color="var(--color-app-worth)"
                                 checked={checkedLabel === null ? null : { index: chart.marked, label: checkedLabel }}
                                 currency={row.currency}
                                 data={chart.data}

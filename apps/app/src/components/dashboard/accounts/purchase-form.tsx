@@ -268,17 +268,17 @@ function Summary({ currency, plan }: { currency: string; plan: ReturnType<typeof
                 </div>
             </div>
             {over > 0 ? (
-                <p className="text-destructive mt-1.5 text-xs" role="alert">
+                <p className="text-destructive text-app-caption mt-1.5" role="alert">
                     {purchase.overPrice({ amount: money(over, currency) })}
                 </p>
             ) : null}
             {upfrontTooHigh ? (
-                <p className="text-destructive mt-1.5 text-xs" role="alert">
+                <p className="text-destructive text-app-caption mt-1.5" role="alert">
                     {purchase.upfrontTooHigh}
                 </p>
             ) : null}
             {eachTooSmall ? (
-                <p className="text-destructive mt-1.5 text-xs" role="alert">
+                <p className="text-destructive text-app-caption mt-1.5" role="alert">
                     {purchase.eachTooSmall}
                 </p>
             ) : null}
@@ -614,7 +614,7 @@ export function PurchaseForm({
                         save();
                     }}
                 >
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
                         <Field invalid={attempted && nameMissing}>
                             <Field.Label>{purchase.for}</Field.Label>
                             <Input
@@ -627,7 +627,7 @@ export function PurchaseForm({
                         </Field>
                         <CategoryField onPick={setCategoryId} value={categoryId} />
                     </div>
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
                         <AccountField
                             error={attempted && !account}
                             onAdd={addApp}
@@ -688,7 +688,7 @@ export function PurchaseForm({
                             </Field.Error>
                         ) : null}
                     </Field>
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
                         <MoneyField
                             className="max-w-none"
                             codes={[currency]}
@@ -711,7 +711,7 @@ export function PurchaseForm({
                             />
                         </Field>
                     </div>
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
                         <ChoiceField
                             label={purchase.every}
                             onPick={setEvery}
@@ -744,7 +744,7 @@ export function PurchaseForm({
             <Dialog.Footer>
                 {blocked ? null : (
                     <Button
-                        className="min-w-max!"
+                        className="min-w-0 max-sm:h-auto max-sm:w-full! max-sm:flex-none! max-sm:basis-full! max-sm:py-2 max-sm:whitespace-normal"
                         onClick={() => onSwitch({ accountId: picked ?? undefined, kind: "scan" })}
                         variant="secondary"
                     >

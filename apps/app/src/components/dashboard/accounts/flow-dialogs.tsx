@@ -9,6 +9,7 @@ import { CheckDialog } from "./check-dialog";
 import { ArchiveDialog, DeleteDialog } from "./confirm-dialogs";
 import { useAccountFlows } from "./flows";
 import type { AccountFlow } from "./flows";
+import { MoveDialog } from "./move-dialog";
 import { PurchaseForm } from "./purchase-form";
 import { ScanDialog } from "./scan-dialog";
 
@@ -86,6 +87,9 @@ export default function FlowDialogs({
         }
         case "archive": {
             return <ArchiveDialog account={account} onClose={onClose} />;
+        }
+        case "move": {
+            return <MoveDialog account={account} onClose={onClose} />;
         }
         default: {
             return <DeleteDialog account={account} onClose={onClose} />;

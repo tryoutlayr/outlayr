@@ -4,6 +4,7 @@ import Archive02Icon from "@hugeicons/core-free-icons/Archive02Icon";
 import ArrowDataTransferHorizontalIcon from "@hugeicons/core-free-icons/ArrowDataTransferHorizontalIcon";
 import ArrowDownLeft01Icon from "@hugeicons/core-free-icons/ArrowDownLeft01Icon";
 import ArrowLeft02Icon from "@hugeicons/core-free-icons/ArrowLeft02Icon";
+import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
 import ArrowUpRight01Icon from "@hugeicons/core-free-icons/ArrowUpRight01Icon";
 import BalanceScaleIcon from "@hugeicons/core-free-icons/BalanceScaleIcon";
 import BankIcon from "@hugeicons/core-free-icons/BankIcon";
@@ -13,7 +14,6 @@ import CheckmarkCircle02Icon from "@hugeicons/core-free-icons/CheckmarkCircle02I
 import Clock01Icon from "@hugeicons/core-free-icons/Clock01Icon";
 import CreditCardIcon from "@hugeicons/core-free-icons/CreditCardIcon";
 import Delete02Icon from "@hugeicons/core-free-icons/Delete02Icon";
-import Exchange01Icon from "@hugeicons/core-free-icons/Exchange01Icon";
 import Flag01Icon from "@hugeicons/core-free-icons/Flag01Icon";
 import ImageAdd01Icon from "@hugeicons/core-free-icons/ImageAdd01Icon";
 import MoreVerticalIcon from "@hugeicons/core-free-icons/MoreVerticalIcon";
@@ -57,6 +57,7 @@ import { checkedAccount } from "@/lib/account-writes";
 import { bankBalanceGap, linkedBankForAccount } from "@/lib/bank-balance";
 import { editableDoc } from "@/lib/bulk-writes";
 import { openAccounts } from "@/lib/dashboard-series-ledger";
+import type { Ledger } from "@/lib/dashboard-series-ledger";
 import { isPlanPurchase } from "@/lib/entry-writes";
 import { addDays } from "@/lib/ledger";
 import { useSyncedThrough } from "@/lib/ledger-db";
@@ -65,7 +66,7 @@ import { viewTransition } from "@/lib/motion";
 import { photoSrc } from "@/lib/photo-src";
 
 import { UpcomingCard } from "./accounts-screen";
-import { Card, Cell, DataTable, INCOME, MUTED, PERCENT, SPEND, rateText } from "./accounts-ui";
+import { Card, Cell, DataTable, PERCENT, Section, rateText } from "./accounts-ui";
 import { EntryTile } from "./entry-tile";
 import { useAccountFlows } from "./flows";
 import { Glyph } from "./glyph";
@@ -81,7 +82,6 @@ import {
     inMain,
     isCard,
     monthStart,
-    onlyCounterpart,
     periodFlows,
     rangeDays,
     ratesFor,
@@ -89,14 +89,14 @@ import {
     statementOf,
 } from "./model";
 import type { AccountEntry, AccountRow, WorthRange } from "./model";
-import { KpiBand, KpiCell, Meter, PhoneItem, Segments, Trend, useCheckedText } from "./parts";
+import { moveTargets } from "./move-entries";
+import { Meter, MetricBand, MetricTile, PhoneItem, Segments, Trend, useCheckedText } from "./parts";
 import { WorthChart } from "./worth-chart";
 
 const DETAIL_CHART = 778 / 172;
 const FOREIGN_CHART = 778 / 256;
-const IN_MAIN = "var(--color-app-info)";
 const IN_MAIN_COLUMN: EmptyColumn = { align: "end", bar: "w-20", className: "max-sm:hidden" };
-const FIELD = "text-app-label flex h-9 items-center justify-between gap-3 border-b last:border-0";
+const FIELD = "text-app-label flex min-h-9 items-center justify-between gap-3 border-b py-1.5 last:border-0";
 
 const monthBack = (key: string, back: number) => {
     const [year, month] = key.split("-").map(Number);
@@ -120,20 +120,24 @@ function DetailBar({ row }: { row: AccountRow }) {
     const { open } = useAccountFlows();
     const { open: openDebt } = useDebtFlows();
     const card = isCard(row);
+    const loan = row.kind === "liability" && !card;
+    const movable = flowsOf(ledger, row.id).length > 0 && movableFrom(ledger, row.id);
     return (
         <PageBar
+            leading={
+                <Button
+                    aria-label={detail.back.value}
+                    className="mr-1"
+                    nativeButton={false}
+                    render={<Link to="/accounts" viewTransition={viewTransition("push-left", { back: true })} />}
+                    size="icon"
+                    variant="outline"
+                >
+                    <Glyph icon={ArrowLeft02Icon} className="text-muted-foreground" />
+                </Button>
+            }
             title={
                 <span className="flex min-w-0 items-center gap-2">
-                    <Button
-                        aria-label={detail.back.value}
-                        className="mr-1"
-                        nativeButton={false}
-                        render={<Link to="/accounts" viewTransition={viewTransition("push-left", { back: true })} />}
-                        size="icon"
-                        variant="outline"
-                    >
-                        <Glyph icon={ArrowLeft02Icon} className="text-muted-foreground" />
-                    </Button>
                     <AccountTile account={row.look} size="logo" />
                     <span className="truncate">{row.name}</span>
                     {row.currency === ledger.currency ? null : (
@@ -144,22 +148,31 @@ function DetailBar({ row }: { row: AccountRow }) {
                 </span>
             }
         >
-            <Button
-                className="max-sm:hidden"
-                onClick={() => open({ accountId: row.id, kind: "transfer" })}
-                variant="outline"
-            >
-                <Glyph icon={ArrowDataTransferHorizontalIcon} className="text-muted-foreground" size={16} />
-                {card ? detail.payCard : actions.transfer}
-            </Button>
-            <Button
-                className="max-sm:hidden"
-                onClick={() => open({ accountId: row.id, kind: "edit" })}
-                variant="outline"
-            >
-                <Glyph icon={PencilEdit01Icon} className="text-muted-foreground" size={16} />
-                {actions.edit}
-            </Button>
+            {loan ? null : (
+                <Button
+                    className="max-sm:hidden"
+                    onClick={() => open({ accountId: row.id, kind: card ? "purchase" : "check" })}
+                    variant="outline"
+                >
+                    <Glyph
+                        icon={card ? CalendarCheckIn01Icon : CheckmarkCircle02Icon}
+                        className="text-muted-foreground"
+                        size={16}
+                    />
+                    {card ? actions.newPurchase : actions.check}
+                </Button>
+            )}
+            {card ? (
+                <Button onClick={() => open({ accountId: row.id, kind: "transfer" })}>
+                    <Glyph icon={CreditCardIcon} size={16} />
+                    {detail.payCard}
+                </Button>
+            ) : (
+                <Button onClick={() => open({ accountId: row.id, kind: "entry" })}>
+                    <Glyph icon={Add01Icon} size={16} />
+                    {detail.addEntry}
+                </Button>
+            )}
             <Menu>
                 <Menu.Trigger
                     aria-label={actions.more({ name: row.name }).value}
@@ -168,15 +181,22 @@ function DetailBar({ row }: { row: AccountRow }) {
                     <Glyph icon={MoreVerticalIcon} className="text-muted-foreground" />
                 </Menu.Trigger>
                 <MenuContent align="end" className={card ? "w-58" : "w-50"} sideOffset={4}>
-                    <Menu.Item className="sm:hidden" onClick={() => open({ accountId: row.id, kind: "edit" })}>
+                    <Menu.Item onClick={() => open({ accountId: row.id, kind: "edit" })}>
                         <Glyph icon={PencilEdit01Icon} size={16} />
                         {actions.edit}
                     </Menu.Item>
                     {card ? (
                         <>
-                            <Menu.Item onClick={() => open({ accountId: row.id, kind: "purchase" })}>
+                            <Menu.Item
+                                className="sm:hidden"
+                                onClick={() => open({ accountId: row.id, kind: "purchase" })}
+                            >
                                 <Glyph icon={CalendarCheckIn01Icon} size={16} />
                                 {actions.newPurchase}
+                            </Menu.Item>
+                            <Menu.Item onClick={() => open({ accountId: row.id, kind: "entry" })}>
+                                <Glyph icon={Add01Icon} size={16} />
+                                {detail.addEntry}
                             </Menu.Item>
                             <Menu.Item onClick={() => open({ accountId: row.id, kind: "scan" })}>
                                 <Glyph icon={ImageAdd01Icon} size={16} />
@@ -190,11 +210,32 @@ function DetailBar({ row }: { row: AccountRow }) {
                             ) : null}
                         </>
                     ) : (
-                        <Menu.Item onClick={() => open({ accountId: row.id, kind: "check" })}>
-                            <Glyph icon={CheckmarkCircle02Icon} size={16} />
-                            {actions.check}
-                        </Menu.Item>
+                        <>
+                            <Menu.Item onClick={() => open({ accountId: row.id, kind: "transfer" })}>
+                                <Glyph icon={ArrowDataTransferHorizontalIcon} size={16} />
+                                {actions.transfer}
+                            </Menu.Item>
+                            {loan && takesPayoffPlan(row) ? (
+                                <Menu.Item onClick={() => openDebt({ accountId: row.id, kind: "plan" })}>
+                                    <Glyph icon={Flag01Icon} size={16} />
+                                    {actions.payOffBy}
+                                </Menu.Item>
+                            ) : null}
+                            <Menu.Item
+                                className={loan ? "" : "sm:hidden"}
+                                onClick={() => open({ accountId: row.id, kind: "check" })}
+                            >
+                                <Glyph icon={CheckmarkCircle02Icon} size={16} />
+                                {actions.check}
+                            </Menu.Item>
+                        </>
                     )}
+                    {movable ? (
+                        <Menu.Item onClick={() => open({ accountId: row.id, kind: "move" })}>
+                            <Glyph icon={BankIcon} size={16} />
+                            {flows.moveTitle}
+                        </Menu.Item>
+                    ) : null}
                     <Menu.Separator />
                     <Menu.Item onClick={() => open({ accountId: row.id, kind: "archive" })}>
                         <Glyph icon={Archive02Icon} size={16} />
@@ -206,19 +247,11 @@ function DetailBar({ row }: { row: AccountRow }) {
                     </Menu.Item>
                 </MenuContent>
             </Menu>
-            <Button onClick={() => open({ accountId: row.id, kind: "entry" })}>
-                <Glyph icon={Add01Icon} size={16} />
-                {detail.addEntry}
-            </Button>
         </PageBar>
     );
 }
 
-const note = (children: ReactNode, tone = "text-muted-foreground") => (
-    <span className={`${tone} text-app-label min-w-0 truncate`}>{children}</span>
-);
-
-function BankSaysCell({ row }: { row: AccountRow }) {
+function BankSaysRow({ row }: { row: AccountRow }) {
     const { ledger } = useDashboard();
     const { detail, flows } = useIntlayer("dashboard-accounts");
     const { data } = useQuery(bankOverviewQuery);
@@ -289,116 +322,67 @@ function BankSaysCell({ row }: { row: AccountRow }) {
         void commit.settled.then(() => setBusy(false));
     };
     return (
-        <KpiCell
-            color="var(--color-app-warn)"
-            icon={BankIcon}
-            label={detail.bankSays({ bank: linked.account.institution, when })}
-            value={figure}
-        >
-            <span className="text-app-label text-muted-foreground min-w-0 truncate">
-                {(owed ? lineCopy.owed : lineCopy.plain)({ amount: difference })}
+        <div className="mt-3.5 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 border-b pb-3">
+            <Glyph icon={BankIcon} className="text-app-warn shrink-0" size={16} />
+            <span className="text-app-label min-w-0 flex-1 basis-40 wrap-anywhere">
+                <span className="text-muted-foreground block">
+                    {detail.bankSays({ bank: linked.account.institution, when })}
+                </span>
+                <span className="block">{(owed ? lineCopy.owed : lineCopy.plain)({ amount: difference })}</span>
             </span>
+            <span className="text-app-label shrink-0 font-mono font-medium tabular-nums">{figure}</span>
             <Button className="shrink-0" disabled={busy} onClick={match} size="sm" variant="outline">
                 {detail.match}
             </Button>
-        </KpiCell>
+        </div>
     );
 }
 
 function BankKpis({ row }: { row: AccountRow }) {
     const { ledger } = useDashboard();
-    const { columns, detail } = useIntlayer("dashboard-accounts");
+    const { detail } = useIntlayer("dashboard-accounts");
     const { money } = useDisplayFormat();
     const date = useDateFormat();
     const monthYear = useMonthYear();
     const from = monthStart(ledger.today);
-    const empty = flowsOf(ledger, row.id).length === 0;
-    // A new account reads as a plain band until it has history.
-    const icon = <T,>(glyph: T) => (empty ? undefined : glyph);
-    const [rate] = ratesFor(ledger, [row.currency]);
-    const period = date.month(ledger.today.slice(0, 7));
     const flows = periodFlows(flowsOf(ledger, row.id), from, ledger.today, row.currency);
-    const inMonth = accountEntries(ledger, row.id, from, ledger.today);
-    const corrections = inMonth.filter((entry) => entry.adjustment);
-    const adjusted = corrections.reduce((sum, entry) => sum + entry.value, 0);
-    const transfers = flows.transfers - corrections.length;
-    const other = onlyCounterpart(inMonth.filter((entry) => !entry.adjustment));
-    const lastCorrected = corrections[0]?.day ?? ledger.today;
-    const adjustedDay = lastCorrected === ledger.today ? detail.today : date.day(lastCorrected);
-    const otherName = other ? (ledger.accounts.get(other.id)?.name ?? "") : "";
+    const period = date.month(ledger.today.slice(0, 7));
     const entries = (count: number) => {
         if (count === 0) {
             return detail.noEntries({ period });
         }
-        if (rate) {
-            return count === 1 ? detail.entryCount : detail.entriesCount({ count });
-        }
         return count === 1 ? detail.entryIn({ period }) : detail.entriesIn({ count, period });
     };
-    let moved: ReactNode = detail.transfersIn({ count: transfers, period });
-    if (transfers === 0) {
-        moved = detail.noTransfers;
-    } else if (transfers === 1) {
-        if (other) {
-            moved = other.outbound ? detail.transferTo({ name: otherName }) : detail.transferFrom({ name: otherName });
-        } else {
-            moved = detail.oneTransferIn({ period });
-        }
-    }
-    const main = inMain(ledger, row.balance, row.currency);
+    const total = flows.cameIn + flows.wentOut;
     return (
-        <KpiBand>
-            <KpiCell
-                color={MUTED}
-                icon={icon(rate ? BankIcon : SafeIcon)}
+        <MetricBand>
+            <MetricTile
+                caption={detail.startedAt({
+                    amount: money(row.initialBalance, row.currency),
+                    date: monthYear(row.openedDay),
+                })}
+                color="var(--color-app-muted)"
+                icon={BankIcon}
                 label={detail.balance}
                 value={money(row.balance, row.currency)}
-            >
-                {note(
-                    detail.startedAt({
-                        amount: money(row.initialBalance, row.currency),
-                        date: monthYear(row.openedDay),
-                    })
-                )}
-            </KpiCell>
-            <BankSaysCell row={row} />
-            {rate ? (
-                <KpiCell
-                    color={IN_MAIN}
-                    icon={icon(Exchange01Icon)}
-                    label={columns.inMain({ currency: ledger.currency })}
-                    value={`${main.exact ? "" : "~"}${money(main.value, ledger.currency)}`}
-                >
-                    {note(detail.atRate({ date: date.day(ledger.today), rate: rateText(rate.rate) }))}
-                </KpiCell>
-            ) : null}
-            <KpiCell
-                color={INCOME}
-                icon={icon(ArrowDownLeft01Icon)}
-                label={rate ? detail.flowIn : detail.cameIn}
+            />
+            <MetricTile
+                caption={entries(flows.entriesIn)}
+                color="var(--color-app-income)"
+                icon={ArrowDownLeft01Icon}
+                label={detail.cameIn}
+                ratio={total > 0 ? flows.cameIn / total : 0}
                 value={money(flows.cameIn, row.currency)}
-            >
-                {note(entries(flows.entriesIn))}
-            </KpiCell>
-            <KpiCell
-                color={SPEND}
-                icon={icon(ArrowUpRight01Icon)}
-                label={rate ? detail.flowOut : detail.wentOut}
+            />
+            <MetricTile
+                caption={entries(flows.entriesOut)}
+                color="var(--color-app-trace)"
+                icon={ArrowUpRight01Icon}
+                label={detail.wentOut}
+                ratio={total > 0 ? flows.wentOut / total : 0}
                 value={money(flows.wentOut, row.currency)}
-            >
-                {note(entries(flows.entriesOut))}
-            </KpiCell>
-            {rate ? null : (
-                <KpiCell
-                    color={transfers === 0 && adjusted !== 0 ? "var(--color-app-warn)" : MUTED}
-                    icon={icon(transfers === 0 && adjusted !== 0 ? BalanceScaleIcon : ArrowDataTransferHorizontalIcon)}
-                    label={transfers === 0 && adjusted !== 0 ? detail.adjusted : detail.moved}
-                    value={money(transfers === 0 ? adjusted : flows.moved - adjusted, row.currency)}
-                >
-                    {note(transfers === 0 && adjusted !== 0 ? adjustedDay : moved)}
-                </KpiCell>
-            )}
-        </KpiBand>
+            />
+        </MetricBand>
     );
 }
 
@@ -411,7 +395,7 @@ function CardKpis({ row }: { row: AccountRow }) {
     const statement = statementOf(ledger, row);
     const limit = row.creditLimit ?? 0;
     const available = Math.max(0, limit + row.balance);
-    const used = limit > 0 ? Math.min(1, Math.max(0, -row.balance / limit)) : 0;
+    const availableShare = limit > 0 ? available / limit : 0;
     const overdue = statement?.overdue === true;
     let statementLine: ReactNode = null;
     if (statement) {
@@ -420,49 +404,72 @@ function CardKpis({ row }: { row: AccountRow }) {
             : detail.dueClosed({ closed: date.day(statement.cycle.closedOn), due: date.day(statement.cycle.dueOn) });
     }
     return (
-        <KpiBand>
-            <KpiCell
-                color={MUTED}
+        <MetricBand>
+            <MetricTile
+                caption={statement ? statementLine : detail.owedLine}
+                color={overdue ? "var(--color-app-spend)" : "var(--color-app-muted)"}
                 icon={CreditCardIcon}
                 label={detail.balance}
                 value={money(row.balance, row.currency)}
-            >
-                {note(detail.owedLine)}
-            </KpiCell>
-            <BankSaysCell row={row} />
-            <KpiCell
-                color={overdue ? SPEND : "var(--color-app-warn)"}
-                icon={overdue ? AlertCircleIcon : Note01Icon}
-                label={detail.statement}
-                tone={overdue ? "text-app-spend" : ""}
-                value={statement?.due === null || !statement ? "–" : money(statement.due, row.currency)}
-            >
-                {statement ? note(statementLine, overdue ? "text-app-spend" : undefined) : note(detail.noStatement)}
-            </KpiCell>
-            <KpiCell
-                color={SPEND}
-                icon={ArrowUpRight01Icon}
-                label={detail.since}
-                value={statement ? money(statement.since, row.currency) : "–"}
-            >
-                {statement ? note(detail.nextClose({ date: date.day(statement.cycle.nextCloseOn) })) : null}
-            </KpiCell>
-            <KpiCell
-                color={INCOME}
+            />
+            <MetricTile
+                caption={
+                    limit > 0
+                        ? detail.ofLimit({ limit: whole(limit), percent: Math.round(availableShare * PERCENT) })
+                        : undefined
+                }
+                color="var(--color-app-income)"
                 icon={SafeIcon}
                 label={detail.available}
+                ratio={availableShare}
                 value={limit > 0 ? money(available, row.currency) : "–"}
-            >
-                {limit > 0 ? (
-                    <>
-                        <Meter className="min-w-10 flex-1" max={1} value={used} />
-                        <span className="text-muted-foreground shrink-0 font-mono text-xs tabular-nums">
-                            {detail.ofLimit({ limit: whole(limit), percent: Math.round(used * PERCENT) })}
-                        </span>
-                    </>
-                ) : null}
-            </KpiCell>
-        </KpiBand>
+            />
+            <MetricTile
+                caption={
+                    statement ? detail.nextClose({ date: date.day(statement.cycle.nextCloseOn) }) : detail.noStatement
+                }
+                color={overdue ? "var(--color-app-spend)" : "var(--color-app-warn)"}
+                icon={overdue ? AlertCircleIcon : Note01Icon}
+                label={detail.statement}
+                ratio={limit > 0 && statement?.due ? Math.min(1, statement.due / limit) : 0}
+                value={statement?.due === null || !statement ? "–" : money(statement.due, row.currency)}
+            />
+        </MetricBand>
+    );
+}
+
+function LoanKpis({ row }: { row: AccountRow }) {
+    const { columns, detail } = useIntlayer("dashboard-accounts");
+    const { money } = useDisplayFormat();
+    const monthYear = useMonthYear();
+    // Adjustments can change the balance without a payment, so compare with the opening balance.
+    const change = row.balance - row.initialBalance;
+    return (
+        <MetricBand>
+            <MetricTile
+                color="var(--color-app-trace)"
+                icon={BalanceScaleIcon}
+                label={detail.balance}
+                value={money(row.balance, row.currency)}
+            />
+            <MetricTile
+                caption={monthYear(row.openedDay)}
+                color="var(--color-app-muted)"
+                icon={BankIcon}
+                label={detail.opening}
+                value={money(row.initialBalance, row.currency)}
+            />
+            <MetricTile
+                color={change >= 0 ? "var(--color-app-income)" : "var(--color-app-spend)"}
+                icon={change >= 0 ? ArrowDownLeft01Icon : ArrowUpRight01Icon}
+                label={columns.change}
+                value={
+                    <span className={change >= 0 ? "text-app-income" : "text-app-spend"}>
+                        {money(change, row.currency, "always")}
+                    </span>
+                }
+            />
+        </MetricBand>
     );
 }
 
@@ -470,7 +477,7 @@ function HistoryCard({ row }: { row: AccountRow }) {
     const { ledger } = useDashboard();
     const { detail, range: copy } = useIntlayer("dashboard-accounts");
     const { money } = useDisplayFormat();
-    const [range, setRange] = useState<WorthRange>("month");
+    const [range, setRange] = useState<WorthRange>("sixMonths");
     const owes = row.kind !== "asset";
     // A debt reads as what is owed, so the line climbs when it grows.
     const days = rangeDays(ledger, range);
@@ -483,20 +490,20 @@ function HistoryCard({ row }: { row: AccountRow }) {
     const change = (data.at(-1)?.value ?? 0) - (data[0]?.value ?? 0);
     const amount = money(change, row.currency, "always");
     return (
-        <Card
+        <Section
             action={
                 <Segments
                     onPick={setRange}
                     options={[
                         { label: copy.month, value: "month" },
                         { label: copy.quarter, value: "quarter" },
+                        { label: copy.sixMonths, value: "sixMonths" },
                         { label: copy.year, value: "year" },
                         { label: copy.all, value: "all" },
                     ]}
                     value={range}
                 />
             }
-            stackAction
             title={
                 <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
                     {detail.history}
@@ -506,16 +513,17 @@ function HistoryCard({ row }: { row: AccountRow }) {
                 </span>
             }
         >
-            <div className="p-4 pb-3.5" data-motion="dissolve" key={range}>
+            <div data-motion="dissolve" key={range}>
                 <WorthChart
                     aspectRatio={row.currency === ledger.currency ? DETAIL_CHART : FOREIGN_CHART}
+                    color="var(--color-app-worth)"
                     currency={row.currency}
                     data={data}
                     label={detail.history.value}
                     range={range}
                 />
             </div>
-        </Card>
+        </Section>
     );
 }
 
@@ -559,9 +567,17 @@ function ChipMenu({
 }) {
     return (
         <Menu>
-            <Menu.Trigger render={<Chip className="gap-1.5" pressed={on} size="lg" />}>
+            <Menu.Trigger
+                render={
+                    <Chip
+                        className="h-auto min-h-8 max-w-full gap-1.5 py-1 text-start whitespace-normal"
+                        pressed={on}
+                        size="lg"
+                    />
+                }
+            >
                 {icon}
-                {label}
+                <span className="min-w-0 wrap-anywhere">{label}</span>
             </Menu.Trigger>
             <MenuContent className="max-h-80 w-50 overflow-y-auto" sideOffset={6}>
                 {children}
@@ -670,9 +686,10 @@ function TransactionsCard({ row }: { row: AccountRow }) {
         }
     };
     return (
-        <Card
+        <Section
+            className="max-sm:[&_td]:px-1! max-sm:[&_th]:px-1! max-sm:[&_th]:whitespace-normal"
             action={
-                <span className="-mr-1 flex flex-wrap items-center gap-3">
+                <span className="flex flex-wrap items-center gap-2">
                     <ChipMenu
                         icon={<Glyph icon={Calendar03Icon} className="text-muted-foreground" size={14} />}
                         label={monthName(month)}
@@ -707,7 +724,7 @@ function TransactionsCard({ row }: { row: AccountRow }) {
                         {categories.map((each) => (
                             <Menu.Item key={each.id} onClick={() => setCategory(each.id)}>
                                 <i className="size-1.5 shrink-0 rounded-full" style={{ background: each.color }} />
-                                {each.name}
+                                <span className="min-w-0 wrap-anywhere whitespace-normal">{each.name}</span>
                                 {check(category === each.id)}
                             </Menu.Item>
                         ))}
@@ -724,17 +741,21 @@ function TransactionsCard({ row }: { row: AccountRow }) {
                     </Button>
                 </span>
             }
-            className="flex-1"
-            count={shown.length}
-            stackAction
-            title={detail.transactions}
+            title={
+                <span className="flex items-center gap-3">
+                    {detail.transactions}
+                    <span className="text-muted-foreground text-app-label font-mono font-normal tabular-nums">
+                        {shown.length}
+                    </span>
+                </span>
+            }
         >
             {shown.length === 0 ? (
                 <Empty
                     columns={[
-                        { bar: "w-40", lead: true },
+                        { bar: "w-40 max-sm:w-12", lead: true },
                         { bar: "w-24", className: "max-sm:hidden" },
-                        { bar: "w-20" },
+                        { bar: "w-20", className: "max-sm:hidden" },
                         { align: "end", bar: "w-20" },
                         ...(foreign ? [IN_MAIN_COLUMN] : []),
                         { bar: "hidden" },
@@ -761,7 +782,7 @@ function TransactionsCard({ row }: { row: AccountRow }) {
                         "",
                     ]}
                     numbers={foreign ? 2 : 1}
-                    phoneHidden={foreign ? [2, 5] : [2]}
+                    phoneHidden={foreign ? [2, 3, 5] : [2, 3]}
                 >
                     {shown.map((entry) => {
                         const found = entry.categoryId ? ledger.categories.get(entry.categoryId) : undefined;
@@ -774,7 +795,17 @@ function TransactionsCard({ row }: { row: AccountRow }) {
                         } else if (entry.kind === "inbound") {
                             title = entry.other ? detail.fromName({ name: otherName }) : detail.transfer;
                         }
-                        const income = entry.kind === "entry" && entry.value > 0;
+                        let categoryLabel: ReactNode = entry.kind === "entry" ? detail.category : detail.transfer;
+                        if (found) {
+                            categoryLabel = (
+                                <span className="flex min-w-0 items-baseline gap-1.5">
+                                    <i className="size-1.5 shrink-0 rounded-full" style={{ background: found.color }} />
+                                    <span className="min-w-0 wrap-anywhere whitespace-normal">{found.name}</span>
+                                </span>
+                            );
+                        } else if (entry.adjustment) {
+                            categoryLabel = detail.adjustmentChip;
+                        }
                         const checkedHere =
                             entry.adjustment && entry.at === row.checkedAt && entry.day === ledger.today;
                         return (
@@ -796,35 +827,28 @@ function TransactionsCard({ row }: { row: AccountRow }) {
                                     </Table.Row>
                                 ) : null}
                                 <Table.Row className="has-data-popup-open:bg-muted/40">
-                                    <Cell>
-                                        <span className="flex min-w-0 items-center gap-2.5 text-sm font-medium">
-                                            <EntryTile entry={entry} imageUrl={photoSrc(entry.imageKey)} />
-                                            <span className="max-w-30 truncate sm:max-w-65">{title}</span>
+                                    <Cell className="max-sm:w-full max-sm:max-w-0">
+                                        <span className="text-app-label flex min-w-0 items-center gap-2.5 font-medium">
+                                            <span className="max-sm:hidden">
+                                                <EntryTile entry={entry} imageUrl={photoSrc(entry.imageKey)} />
+                                            </span>
+                                            <span className="max-w-65 min-w-0 wrap-anywhere whitespace-normal">
+                                                {title}
+                                            </span>
+                                        </span>
+                                        <span className="text-app-caption text-muted-foreground mt-1 block wrap-anywhere whitespace-normal sm:hidden">
+                                            {categoryLabel}
+                                            <span className="block font-mono tabular-nums">{date.day(entry.day)}</span>
                                         </span>
                                     </Cell>
-                                    <Cell>
-                                        {found ? (
-                                            <Badge className={income ? "text-muted-foreground" : ""} variant="outline">
-                                                {income ? null : (
-                                                    <i
-                                                        className="size-1.5 rounded-full"
-                                                        style={{ background: found.color }}
-                                                    />
-                                                )}
-                                                {found.name}
-                                            </Badge>
-                                        ) : (
-                                            <Badge className="text-muted-foreground" variant="outline">
-                                                {entry.adjustment && detail.adjustmentChip}
-                                                {!entry.adjustment &&
-                                                    (entry.kind === "entry" ? detail.category : detail.transfer)}
-                                            </Badge>
-                                        )}
-                                    </Cell>
+                                    <Cell className="text-app-label max-w-48">{categoryLabel}</Cell>
                                     <Cell className="text-muted-foreground font-mono tabular-nums">
                                         {date.day(entry.day)}
                                     </Cell>
-                                    <Cell className={`font-normal ${entry.value > 0 ? "text-app-income" : ""}`} figure>
+                                    <Cell
+                                        className={`font-normal ${entry.value > 0 ? "text-app-income" : "text-app-spend"}`}
+                                        figure
+                                    >
                                         {money(entry.value, row.currency, "always")}
                                     </Cell>
                                     {foreign ? (
@@ -836,7 +860,7 @@ function TransactionsCard({ row }: { row: AccountRow }) {
                                             )}
                                         </Cell>
                                     ) : null}
-                                    <Cell className="w-10">
+                                    <Cell className="w-10 max-sm:[&>button]:mx-0!">
                                         <EntryMenu
                                             entry={entry}
                                             name={entry.title || detail.transfer.value}
@@ -857,7 +881,7 @@ function TransactionsCard({ row }: { row: AccountRow }) {
                 row={openedRow}
                 start={opened?.start}
             />
-        </Card>
+        </Section>
     );
 }
 
@@ -865,7 +889,7 @@ function EmptyEntries({ accountId }: { accountId: string }) {
     const { open } = useAccountFlows();
     const { detail } = useIntlayer("dashboard-accounts");
     return (
-        <Card className="flex-1" title={detail.transactions}>
+        <Section title={detail.transactions}>
             <Empty
                 action={
                     <>
@@ -885,12 +909,17 @@ function EmptyEntries({ accountId }: { accountId: string }) {
                     </>
                 }
                 body={detail.emptyBody}
-                columns={[{ bar: "w-40", lead: true }, { bar: "w-24" }, { bar: "w-20" }, { align: "end", bar: "w-20" }]}
+                columns={[
+                    { bar: "w-40 max-sm:w-12", lead: true },
+                    { bar: "w-24", className: "max-sm:hidden" },
+                    { bar: "w-20", className: "max-sm:hidden" },
+                    { align: "end", bar: "w-20" },
+                ]}
                 head={[detail.merchant, detail.category, detail.date, detail.amount]}
                 kind="list"
                 title={detail.emptyTitle}
             />
-        </Card>
+        </Section>
     );
 }
 
@@ -1013,9 +1042,11 @@ function SpentCard({ row }: { row: AccountRow }) {
                         <div className={FIELD} key={share.id}>
                             <span className="text-muted-foreground flex min-w-0 items-center gap-2">
                                 <i className="size-2 shrink-0 rounded-xs" style={{ background: share.color }} />
-                                <span className="truncate">{share.name}</span>
+                                <span className="min-w-0 wrap-anywhere">{share.name}</span>
                             </span>
-                            <span className="font-mono tabular-nums">{money(share.value, row.currency)}</span>
+                            <span className="shrink-0 font-mono whitespace-nowrap tabular-nums">
+                                {money(share.value, row.currency)}
+                            </span>
                         </div>
                     ))}
                 </div>
@@ -1039,9 +1070,9 @@ function SpentCard({ row }: { row: AccountRow }) {
                         <div className={FIELD} key={share.id}>
                             <span className="flex min-w-0 items-center gap-2">
                                 <i className="size-2 shrink-0 rounded-full" style={{ background: share.color }} />
-                                <span className="truncate">{share.name}</span>
+                                <span className="min-w-0 wrap-anywhere">{share.name}</span>
                             </span>
-                            <span className="font-mono tabular-nums">
+                            <span className="shrink-0 font-mono whitespace-nowrap tabular-nums">
                                 {whole(share.value)}
                                 <span className="text-muted-foreground ml-1.5">
                                     {Math.round((share.value / total) * PERCENT)}%
@@ -1057,7 +1088,7 @@ function SpentCard({ row }: { row: AccountRow }) {
 
 function DetailsCard({ row }: { row: AccountRow }) {
     const { ledger } = useDashboard();
-    const { detail, flows } = useIntlayer("dashboard-accounts");
+    const { columns, detail, flows, list } = useIntlayer("dashboard-accounts");
     const { money } = useDisplayFormat();
     const monthYear = useMonthYear();
     const months = accountSeries(ledger, row.id, rangeDays(ledger, "year")).filter(
@@ -1068,13 +1099,14 @@ function DetailsCard({ row }: { row: AccountRow }) {
     let type: ReactNode = detail.account;
     if (card) {
         type = detail.card;
-    } else if (row.kind !== "asset") {
+    } else if (row.kind === "liability") {
         type = detail.loan;
     } else if (row.look.icon === "Bank") {
         type = flows.bank;
     } else if (row.look.icon === "Wallet01") {
         type = flows.cash;
     }
+    const { locale } = useLocale();
     const count = flowsOf(ledger, row.id).length;
     const foreign = row.currency !== ledger.currency;
     const fields: [ReactNode, ReactNode, "words"?][] = [
@@ -1082,9 +1114,24 @@ function DetailsCard({ row }: { row: AccountRow }) {
         [detail.currency, row.currency],
     ];
     if (foreign) {
-        fields.push([detail.mainCurrency, ledger.currency]);
+        const main = inMain(ledger, row.balance, row.currency);
+        const [rate] = ratesFor(ledger, [row.currency]);
+        fields.push([
+            columns.inMain({ currency: ledger.currency }),
+            `${main.exact ? "" : "~"}${money(main.value, ledger.currency)}`,
+        ]);
+        if (rate) {
+            fields.push([
+                list.rateTo({ from: rate.from, to: rate.to }),
+                `${rate.exact ? "" : "~"}${rateText(rate.rate)}`,
+            ]);
+        }
     }
     if (card) {
+        const statement = statementOf(ledger, row);
+        if (statement) {
+            fields.push([detail.since, money(statement.since, row.currency)]);
+        }
         fields.push(
             [detail.limit, row.creditLimit === null ? "–" : money(row.creditLimit, row.currency)],
             [detail.statementDay, row.statementDay === null ? "–" : detail.day({ day: row.statementDay })],
@@ -1099,30 +1146,62 @@ function DetailsCard({ row }: { row: AccountRow }) {
         );
         if (count > 0) {
             fields.push(
-                [detail.entries, count.toLocaleString("en-US")],
+                [detail.entries, count.toLocaleString(locale)],
                 [detail.average, average === null ? "–" : money(average, row.currency)]
             );
         }
     }
     return (
-        <Card className="flex-1" title={detail.details}>
-            <div className="p-4">
-                {fields.map(([label, value, words], index) => (
-                    <div className={FIELD} key={index}>
-                        <span className="text-muted-foreground">{label}</span>
-                        <span
-                            className={
-                                words ? "" : `font-mono tabular-nums ${count > 0 ? "text-muted-foreground" : ""}`
-                            }
-                        >
-                            {value}
-                        </span>
-                    </div>
-                ))}
-            </div>
-        </Card>
+        <Section title={detail.details}>
+            {fields.map(([label, value, words], index) => (
+                <div className={FIELD} key={index}>
+                    <span className="text-muted-foreground">{label}</span>
+                    <span
+                        className={
+                            words
+                                ? ""
+                                : `font-mono whitespace-nowrap tabular-nums ${count > 0 ? "text-muted-foreground" : ""}`
+                        }
+                    >
+                        {value}
+                    </span>
+                </div>
+            ))}
+        </Section>
     );
 }
+
+const MANAGE_ROW =
+    "hover:bg-app-hover text-app-label flex min-h-11 w-full items-center gap-2 border-t px-1 text-start font-medium first:border-t-0";
+
+function ManageCard({ empty, row }: { empty: boolean; row: AccountRow }) {
+    const { ledger } = useDashboard();
+    const { open } = useAccountFlows();
+    const { detail, flows } = useIntlayer("dashboard-accounts");
+    const chevron = <Glyph icon={ArrowRight01Icon} className="text-muted-foreground shrink-0" size={16} />;
+    return (
+        <Section title={detail.manage}>
+            <div className="mt-1.5 flex flex-col">
+                <Link className={MANAGE_ROW} to="/import" viewTransition={viewTransition("push-left")}>
+                    <span className="min-w-0 flex-1 wrap-anywhere">{detail.importEntries}</span>
+                    {chevron}
+                </Link>
+                {!empty && movableFrom(ledger, row.id) ? (
+                    <button
+                        className={MANAGE_ROW}
+                        onClick={() => open({ accountId: row.id, kind: "move" })}
+                        type="button"
+                    >
+                        <span className="min-w-0 flex-1 wrap-anywhere">{flows.moveTitle}</span>
+                        {chevron}
+                    </button>
+                ) : null}
+            </div>
+        </Section>
+    );
+}
+
+const movableFrom = (ledger: Ledger, accountId: string) => moveTargets(ledger.books, accountId).length > 0;
 
 export function AccountDetail({ accountId }: { accountId: string }) {
     const { ledger, overview } = useDashboard();
@@ -1133,7 +1212,7 @@ export function AccountDetail({ accountId }: { accountId: string }) {
         return (
             <main className="min-w-0 px-4 pb-5 sm:px-6">
                 <PageBar title={detail.details} />
-                <p className="text-muted-foreground py-6 text-sm">
+                <p className="text-muted-foreground text-app-label py-6">
                     {detail.notFound}{" "}
                     <Link
                         className="text-foreground underline"
@@ -1147,14 +1226,23 @@ export function AccountDetail({ accountId }: { accountId: string }) {
         );
     }
     const empty = flowsOf(ledger, row.id).length === 0;
+    const card = isCard(row);
+    const loan = row.kind === "liability" && !card;
+    let kpis = <BankKpis row={row} />;
+    if (card) {
+        kpis = <CardKpis row={row} />;
+    } else if (loan) {
+        kpis = <LoanKpis row={row} />;
+    }
     return (
         <Toast.Provider position="bottom-center" toastManager={deleteToasts}>
             <DebtFlowsProvider>
                 <main className="@container flex min-h-dvh min-w-0 flex-col px-4 pb-5 sm:px-6">
                     <DetailBar row={row} />
-                    {isCard(row) ? <CardKpis row={row} /> : <BankKpis row={row} />}
-                    <div className="mt-4 grid flex-1 grid-cols-1 gap-4 @5xl:grid-cols-[minmax(0,1fr)_332px]">
-                        <div className="flex min-w-0 flex-col gap-4">
+                    {kpis}
+                    <BankSaysRow row={row} />
+                    <div className="mt-4 grid flex-1 grid-cols-1 gap-3.5 @5xl:grid-cols-[minmax(0,1fr)_332px]">
+                        <div className="flex min-w-0 flex-col gap-3.5">
                             {empty ? (
                                 <EmptyEntries accountId={row.id} />
                             ) : (
@@ -1164,11 +1252,12 @@ export function AccountDetail({ accountId }: { accountId: string }) {
                                 </>
                             )}
                         </div>
-                        <div className="flex min-w-0 flex-col gap-4">
-                            <CheckCard row={row} />
-                            <UpcomingCard accountId={row.id} showEmpty={!empty} />
-                            {isCard(row) ? <InstallmentsCard row={row} /> : <SpentCard row={row} />}
+                        <div className="flex min-w-0 flex-col gap-3.5">
                             <DetailsCard row={row} />
+                            {card ? <InstallmentsCard row={row} /> : <SpentCard row={row} />}
+                            <UpcomingCard accountId={row.id} showEmpty={!empty} />
+                            <CheckCard row={row} />
+                            <ManageCard empty={empty} row={row} />
                         </div>
                     </div>
                 </main>

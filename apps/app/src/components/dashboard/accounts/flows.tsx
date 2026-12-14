@@ -23,7 +23,7 @@ import type { PurchaseValues } from "./purchase-form";
 export type AccountType = "bank" | "card" | "cash";
 
 export type AccountFlow =
-    | { accountId: string; kind: "archive" | "check" | "delete" }
+    | { accountId: string; kind: "archive" | "check" | "delete" | "move" }
     | { accountId: string; draft?: AccountValues; kind: "edit" }
     | { draft?: AccountValues; kind: "create"; type: AccountType }
     | { accountId?: string; draft?: PurchaseValues; kind: "purchase"; seed?: PurchaseSeed }
@@ -155,7 +155,11 @@ export function AccountFlowsProvider({ children }: { children: ReactNode }) {
         };
     };
     const targetGone =
-        (flow?.kind === "archive" || flow?.kind === "check" || flow?.kind === "delete" || flow?.kind === "edit") &&
+        (flow?.kind === "archive" ||
+            flow?.kind === "check" ||
+            flow?.kind === "delete" ||
+            flow?.kind === "edit" ||
+            flow?.kind === "move") &&
         !ledger.books.accounts.some((row) => row.localId === flow.accountId && row.deletedAt === null);
     const flows = {
         open: setFlow,
@@ -173,7 +177,7 @@ export function AccountFlowsProvider({ children }: { children: ReactNode }) {
             {children}
             <Dialog onOpenChange={(next) => next || setFlow(null)} open={open && !targetGone}>
                 <DialogContent
-                    className="transition-none"
+                    className="min-w-0 transition-none max-sm:max-w-[calc(100dvw-1rem)]! [&_[data-slot=dialog-body]>div>div]:w-full! [&_[data-slot=dialog-body]>div>div]:min-w-0! max-sm:[&_[data-slot=dialog-footer]]:flex-wrap"
                     size={
                         flow?.kind === "entry" ||
                         flow?.kind === "purchase" ||

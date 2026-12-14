@@ -2,6 +2,8 @@ import { Frame } from "panelui-web/frame";
 import { Table } from "panelui-web/table";
 import type { ReactNode } from "react";
 
+import { cn } from "@/lib/utils";
+
 export const MUTED = "var(--color-app-muted)";
 export const INCOME = "var(--color-app-income)";
 export const SPEND = "var(--color-app-spend)";
@@ -130,5 +132,36 @@ export function Cell({
         >
             {children}
         </Table.Cell>
+    );
+}
+
+export function Section({
+    action,
+    aside,
+    children,
+    className = "",
+    title,
+}: {
+    action?: ReactNode;
+    aside?: ReactNode;
+    children?: ReactNode;
+    className?: string;
+    title: ReactNode;
+}) {
+    return (
+        <section className={cn("app-panel min-w-0 p-3 sm:p-4", className)}>
+            <header className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                <h2 className="text-app-title min-w-0 font-semibold wrap-anywhere">{title}</h2>
+                {aside ? (
+                    <span className="text-muted-foreground text-app-caption ms-auto min-w-0 truncate font-mono tabular-nums">
+                        {aside}
+                    </span>
+                ) : null}
+                {action ? (
+                    <span className={cn("max-w-full min-w-0 overflow-x-auto", !aside && "ms-auto")}>{action}</span>
+                ) : null}
+            </header>
+            {children ? <div className="mt-3.5 min-w-0">{children}</div> : null}
+        </section>
     );
 }

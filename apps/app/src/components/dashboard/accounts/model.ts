@@ -936,6 +936,14 @@ export function worthSeries(ledger: Ledger, days: readonly string[]) {
     return points.map((point, index) => ({ ...point, day: days[index] ?? ledger.today }));
 }
 
+/** The first close is the opening balance for the first displayed month. */
+export function monthlyChanges<Point extends { net: number }>(closes: readonly Point[]) {
+    return closes.slice(1).map((point, index) => {
+        const started = closes[index]?.net ?? 0;
+        return { change: point.net - started, point, started };
+    });
+}
+
 export const monthStart = (today: string) => `${today.slice(0, 8)}01`;
 
 const FLIP_BELOW = 0.01;

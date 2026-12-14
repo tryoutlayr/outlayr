@@ -1,3 +1,4 @@
+import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
 import ArrowLeft02Icon from "@hugeicons/core-free-icons/ArrowLeft02Icon";
 import DragDropVerticalIcon from "@hugeicons/core-free-icons/DragDropVerticalIcon";
 import { useTimers } from "@outlayr/shared/lifecycle";
@@ -16,12 +17,14 @@ import { openAccounts } from "@/lib/dashboard-series-ledger";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { viewTransition } from "@/lib/motion";
 
-import { Card } from "./accounts-ui";
+import { Card, Section } from "./accounts-ui";
 import { useAccountFlows } from "./flows";
 import { Glyph } from "./glyph";
 import { accountRows, groupRows, sortRows, storedSort } from "./model";
 import type { AccountRow, AccountSort } from "./model";
 import { Segments } from "./parts";
+
+const PREVIEW_COUNT = 3;
 
 const moved = (ids: readonly string[], id: string, to: number) => {
     const rest = ids.filter((each) => each !== id);
@@ -72,7 +75,7 @@ function Rows({ onMove, rows }: { onMove: (id: string, to: number) => void; rows
                 const lifted = dragging === row.id;
                 return (
                     <div
-                        className={`flex h-14 items-center gap-3 px-4 last:border-b-0 ${lifted ? "bg-card border-app-ghost shadow-app-popover rounded-app-lg relative z-10 -mx-1.5 border" : "border-b"}`}
+                        className={`flex min-h-14 items-center gap-2 px-2 py-2 last:border-b-0 sm:gap-3 sm:px-4 ${lifted ? "bg-card border-app-ghost shadow-app-popover rounded-app-lg relative z-10 -mx-1.5 border" : "border-b"}`}
                         key={row.id}
                     >
                         <Button
@@ -91,15 +94,15 @@ function Rows({ onMove, rows }: { onMove: (id: string, to: number) => void; rows
                         >
                             <Glyph icon={DragDropVerticalIcon} size={18} strokeWidth={2.5} />
                         </Button>
-                        <span className="text-muted-foreground text-app-caption w-4.5 shrink-0 text-end font-mono tabular-nums">
+                        <span className="text-muted-foreground text-app-caption w-4.5 shrink-0 text-end font-mono tabular-nums max-sm:hidden">
                             {index + 1}
                         </span>
                         <AccountTile account={row.look} size="logo" />
                         <div className="min-w-0 flex-1">
-                            <b className="text-app-body block truncate font-medium">{row.name}</b>
+                            <b className="text-app-body block font-medium wrap-anywhere">{row.name}</b>
                             <small className="text-muted-foreground text-app-body block truncate">{row.currency}</small>
                         </div>
-                        <span className="font-mono text-sm font-medium whitespace-nowrap tabular-nums">
+                        <span className="text-app-label font-mono font-medium whitespace-nowrap tabular-nums">
                             {money(row.balance, row.currency)}
                         </span>
                     </div>
@@ -111,17 +114,19 @@ function Rows({ onMove, rows }: { onMove: (id: string, to: number) => void; rows
 
 function Group({
     aside,
+    empty,
     onMove,
     rows,
     title,
 }: {
     aside?: ReactNode;
+    empty?: ReactNode;
     onMove: (id: string, to: number) => void;
     rows: readonly AccountRow[];
     title: ReactNode;
 }) {
     if (rows.length === 0) {
-        return null;
+        return empty ?? null;
     }
     return (
         <Card
@@ -136,11 +141,12 @@ function Group({
     );
 }
 
-/** Drafts the order here and writes only on Done; Cancel leaves the ledger untouched. */
+/** Drafts the order here and writes only on Save order; Cancel leaves the ledger untouched. */
 export function ReorderAccounts() {
     const { ledger, overview } = useDashboard();
-    const { actions, detail, flows, list } = useIntlayer("dashboard-accounts");
-    const { sort: saveSort } = useAccountFlows();
+    const { actions, detail, flows, kpi, list, table } = useIntlayer("dashboard-accounts");
+    const { open, sort: saveSort } = useAccountFlows();
+    const { money } = useDisplayFormat();
     const committer = useLedgerCommitter();
     const navigate = useNavigate();
     // Both stay unset until the first change: a reload paints the local copy, and sync may still move rows under it.
@@ -172,10 +178,10 @@ export function ReorderAccounts() {
 
     const done = () => {
         const openOnes = openAccounts(ledger.books);
-        const open = new Map(openOnes.map((row) => [row.localId, row]));
-        const shelved = ledger.books.accounts.filter((row) => row.deletedAt === null && !open.has(row.localId));
+        const opened = new Map(openOnes.map((row) => [row.localId, row]));
+        const shelved = ledger.books.accounts.filter((row) => row.deletedAt === null && !opened.has(row.localId));
         const inGroups = groupRows(ordered);
-        const chosen = [...inGroups.assets, ...inGroups.cards].flatMap((row) => open.get(row.id) ?? []);
+        const chosen = [...inGroups.assets, ...inGroups.cards].flatMap((row) => opened.get(row.id) ?? []);
         const seen = new Set(chosen.map((row) => row.localId));
         const order = [...chosen, ...openOnes.filter((row) => !seen.has(row.localId)), ...shelved];
         if (sort === "order") {
@@ -187,35 +193,43 @@ export function ReorderAccounts() {
     };
 
     const hint = <span className="font-sans tracking-normal">{flows.reorderHint}</span>;
+    const netWorth = kpi.netWorth.value;
+    const preview = (
+        <div className="flex flex-col">
+            {[...assets, ...cards].slice(0, PREVIEW_COUNT).map((row) => (
+                <div className="flex h-9 min-w-0 items-center gap-2" key={row.id}>
+                    <AccountTile account={row.look} size="logo" />
+                    <span className="text-app-label min-w-0 truncate">{row.name}</span>
+                    <span className="text-app-label ms-auto font-mono tabular-nums">
+                        {money(row.balance, row.currency)}
+                    </span>
+                </div>
+            ))}
+            <div className="mt-2 flex h-9 items-center gap-3 border-t pt-2">
+                <span className="text-app-label text-muted-foreground">{netWorth}</span>
+                <span className="text-app-label ms-auto font-mono font-medium tabular-nums">
+                    {money(overview.balances.net, ledger.currency)}
+                </span>
+            </div>
+        </div>
+    );
     return (
         <main className="@container min-w-0 px-4 pb-5 sm:px-6">
             <PageBar
-                title={
-                    <span className="flex min-w-0 items-center gap-3">
-                        <Button
-                            aria-label={detail.back.value}
-                            className="rounded-app-md shrink-0"
-                            nativeButton={false}
-                            render={
-                                <Link to="/accounts" viewTransition={viewTransition("push-left", { back: true })} />
-                            }
-                            size="icon"
-                            variant="outline"
-                        >
-                            <Glyph icon={ArrowLeft02Icon} className="text-muted-foreground" size={17} />
-                        </Button>
-                        <span className="truncate">{actions.reorder}</span>
-                    </span>
+                leading={
+                    <Button
+                        aria-label={detail.back.value}
+                        className="rounded-app-md shrink-0"
+                        nativeButton={false}
+                        render={<Link to="/accounts" viewTransition={viewTransition("push-left", { back: true })} />}
+                        size="icon"
+                        variant="outline"
+                    >
+                        <Glyph icon={ArrowLeft02Icon} className="text-muted-foreground" size={17} />
+                    </Button>
                 }
+                title={actions.reorder}
             >
-                <Segments
-                    onPick={setSort}
-                    options={[
-                        { label: actions.yourOrder, value: "order" },
-                        { label: actions.byBalance, value: "balance" },
-                    ]}
-                    value={sort}
-                />
                 <Button
                     nativeButton={false}
                     render={<Link to="/accounts" viewTransition={viewTransition("push-left", { back: true })} />}
@@ -225,14 +239,45 @@ export function ReorderAccounts() {
                 </Button>
                 <Button onClick={done}>{flows.reorderDone}</Button>
             </PageBar>
-            <div className="mx-auto flex max-w-190 flex-col gap-4" data-motion="dissolve" key={sort}>
-                <Group aside={hint} onMove={moveIn(assets)} rows={assets} title={list.accounts} />
-                <Group
-                    aside={assets.length === 0 ? hint : undefined}
-                    onMove={moveIn(cards)}
-                    rows={cards}
-                    title={list.cards}
-                />
+            <Segments
+                onPick={setSort}
+                options={[
+                    { label: actions.yourOrder, value: "order" },
+                    { label: actions.byBalance, value: "balance" },
+                ]}
+                value={sort}
+            />
+            <div className="mt-3.5 grid min-w-0 grid-cols-1 gap-3.5 @4xl:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)]">
+                <div className="flex min-w-0 flex-col gap-3.5">
+                    <Group aside={hint} onMove={moveIn(assets)} rows={assets} title={list.accounts} />
+                    <Group
+                        aside={assets.length === 0 ? hint : undefined}
+                        empty={
+                            <Section title={list.cards}>
+                                <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+                                    <span className="text-app-label text-muted-foreground">{table.none}</span>
+                                    <Button
+                                        className="ms-auto"
+                                        onClick={() => open({ kind: "create", type: "card" })}
+                                        size="sm"
+                                        variant="outline"
+                                    >
+                                        <Glyph icon={Add01Icon} className="text-muted-foreground" size={16} />
+                                        {flows.newCardTitle}
+                                    </Button>
+                                </div>
+                            </Section>
+                        }
+                        onMove={moveIn(cards)}
+                        rows={cards}
+                        title={list.cards}
+                    />
+                </div>
+                <Section title={flows.orderPreview}>
+                    <div data-motion="dissolve" key={sort}>
+                        {preview}
+                    </div>
+                </Section>
             </div>
         </main>
     );

@@ -251,7 +251,7 @@ export function FlowDialog({ children, head, label }: { children: ReactNode; hea
             <Dialog.Header>
                 <div className="flex items-center gap-2">
                     {head}
-                    <Dialog.Title>{label}</Dialog.Title>
+                    <Dialog.Title className="min-w-0 wrap-anywhere">{label}</Dialog.Title>
                 </div>
             </Dialog.Header>
             {children}
@@ -261,9 +261,9 @@ export function FlowDialog({ children, head, label }: { children: ReactNode; hea
 
 export function Fact({ children, label }: { children: ReactNode; label: ReactNode }) {
     return (
-        <div className="text-app-label flex h-9 items-center gap-2 border-b last:border-0">
+        <div className="text-app-label flex min-h-9 items-center gap-2 border-b py-1.5 last:border-0">
             <span className="text-muted-foreground flex min-w-0 items-center gap-2 [&>svg]:flex-none">{label}</span>
-            <span className="dash-figure ml-auto">{children}</span>
+            <span className="dash-figure ms-auto shrink-0 whitespace-nowrap">{children}</span>
         </div>
     );
 }
