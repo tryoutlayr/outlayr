@@ -1,6 +1,6 @@
-import ArrowDownLeft01Icon from "@hugeicons/core-free-icons/ArrowDownLeft01Icon";
+import ArrowLeft01Icon from "@hugeicons/core-free-icons/ArrowLeft01Icon";
+import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
 import ArrowUpRight01Icon from "@hugeicons/core-free-icons/ArrowUpRight01Icon";
-import Calendar03Icon from "@hugeicons/core-free-icons/Calendar03Icon";
 import Clock01Icon from "@hugeicons/core-free-icons/Clock01Icon";
 import Delete02Icon from "@hugeicons/core-free-icons/Delete02Icon";
 import ImageAdd01Icon from "@hugeicons/core-free-icons/ImageAdd01Icon";
@@ -16,17 +16,17 @@ import { Menu } from "panelui-web/menu";
 import { Select } from "panelui-web/select";
 import { Table } from "panelui-web/table";
 import { Tabs } from "panelui-web/tabs";
-import { Fragment, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
-import { Cell, DataTable, MUTED } from "@/components/dashboard/accounts/accounts-ui";
+import { Cell, DataTable } from "@/components/dashboard/accounts/accounts-ui";
 import { useAccountFlows } from "@/components/dashboard/accounts/flows";
 import { Glyph } from "@/components/dashboard/accounts/glyph";
 import { inMain } from "@/components/dashboard/accounts/model";
-import { KpiBand, KpiCell } from "@/components/dashboard/accounts/parts";
 import { Empty } from "@/components/dashboard/home/empty";
 import { useDateFormat } from "@/components/dashboard/home/format";
+import { useDocked } from "@/components/dashboard/insights/use-wide";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { PageBar } from "@/components/dashboard/shell/page-bar";
 import { AccountTile } from "@/components/ledger/tiles";
@@ -35,6 +35,8 @@ import { SelectContent } from "@/components/ui/select-content";
 import { daysBetween } from "@/lib/ledger";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 
+import { EmptyList, Stat, Stats } from "../debts/figures";
+import { PanelBar, useDockedKeys } from "../recurring/dock";
 import { useInstallmentFlows } from "./flow-context";
 import { InstallmentDock } from "./installment-detail";
 import { useDeleteInstallment } from "./installment-dialogs";
@@ -50,7 +52,7 @@ import {
     visibleRows,
 } from "./model";
 import type { ComingRow, InstallmentsSummary, InstallmentView, MonthTotal, PlanView } from "./model";
-import { BADGE, OrderTile, OverdueBadge, PlanMenu, usePlanTerms } from "./parts";
+import { BADGE, OrderTile, OverdueBadge, PlanMenu, PlanSummary, usePlanTerms, useRowLabel } from "./parts";
 import type { InstallmentsSearch, SetInstallmentsSearch } from "./search";
 
 type Tab = "coming" | "orders" | "paidOff";
@@ -61,16 +63,11 @@ const MONTHS_SHOWN = 8;
 const MONTH_KEY = /^\d{4}-(0[1-9]|1[0-2])$/;
 const NOOP: SetInstallmentsSearch = () => undefined;
 const EMPTY_SEARCH: InstallmentsSearch = {};
-// Base UI measures the underline's right edge against `scrollWidth`, which shrinks it once
-// the row scrolls at phone width.
-const TAB_LIST =
-    "max-w-full gap-0! overflow-x-auto max-sm:[&_button]:px-2! [&>[data-slot=tabs-indicator]]:right-auto! [&>[data-slot=tabs-indicator]]:w-(--active-tab-width)!";
+const TABLE =
+    "[&_thead_th]:h-9.25 [&_thead_th]:px-4 [&_tbody_td]:px-4 @max-[48rem]:[&_tr>*]:px-2! @max-[48rem]:[&_th]:whitespace-normal!";
+const GROUP = "bg-app-fill/50 text-muted-foreground text-app-caption px-4 py-2 font-medium";
 
 const monthIndex = (day: string) => Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7)) - 1;
-
-const quiet = (children: ReactNode) => (
-    <span className="text-muted-foreground text-app-label min-w-0 truncate leading-5">{children}</span>
-);
 
 // SAFETY: `--i` is a custom property the stagger keyframes read, which CSSProperties does not list.
 const rowStyle = (index: number): CSSProperties => ({ "--i": Math.min(index, 12) }) as CSSProperties;
@@ -86,56 +83,70 @@ function Kpis({ summary }: { summary: InstallmentsSummary }) {
     const { kpi, v2 } = useIntlayer("dashboard-installments");
     const { money: format } = useDisplayFormat();
     const date = useDateFormat();
-    const { dueMonth, left, overdue, paid, scheduled } = summary;
+    const { left, overdue, paid, scheduled } = summary;
     const money = (amount: number) => format(amount, ledger.currency);
-    const ordersNote = summary.active.length === 1 ? kpi.ordersOne : kpi.orders({ count: summary.active.length });
-    let dueNote: ReactNode = quiet(dueMonth.count === 1 ? kpi.paymentsOne : kpi.payments({ count: dueMonth.count }));
-    if (dueMonth.late > 0) {
-        dueNote = quiet(
-            dueMonth.count === 1
-                ? v2.dueMonthOne({ late: dueMonth.late })
-                : v2.dueMonthLate({ count: dueMonth.count, late: dueMonth.late })
-        );
-    }
     return (
-        <KpiBand stacked={false}>
-            <KpiCell
-                color={MUTED}
-                icon={Calendar03Icon}
-                label={v2.dueInMonth({ month: date.month(ledger.today.slice(0, 7)) })}
-                tone={dueMonth.total === 0 ? "text-muted-foreground" : ""}
-                value={<span className="app-rise-in">{money(dueMonth.total)}</span>}
-            >
-                {dueMonth.count === 0 ? quiet(v2.nothingDue) : dueNote}
-            </KpiCell>
-            <KpiCell
-                color={MUTED}
-                icon={ArrowDownLeft01Icon}
-                label={kpi.overdue}
-                tone={(overdue?.amount ?? 0) === 0 ? "text-muted-foreground" : ""}
-                value={<span className="app-rise-in">{money(overdue?.amount ?? 0)}</span>}
-            >
-                {overdue ? quiet(kpi.since({ date: date.day(overdue.since) })) : quiet(kpi.nothingOverdue)}
-            </KpiCell>
-            <KpiCell
-                color={MUTED}
-                icon={Invoice01Icon}
+        <Stats>
+            <Stat
                 label={kpi.leftToPay}
-                tone={left === 0 ? "text-muted-foreground" : ""}
+                note={summary.active.length === 1 ? kpi.ordersOne : kpi.orders({ count: summary.active.length })}
                 value={<span className="app-rise-in">{money(left)}</span>}
-            >
-                {quiet(ordersNote)}
-            </KpiCell>
-            <KpiCell
-                color={MUTED}
-                icon={Tick02Icon}
+            />
+            <Stat
+                compactHidden
                 label={kpi.paidSoFar}
-                tone={paid === 0 ? "text-muted-foreground" : ""}
+                note={paid === 0 ? v2.noPayments : kpi.ofTotal({ amount: money(scheduled) })}
                 value={<span className="app-rise-in">{money(paid)}</span>}
+            />
+            <Stat
+                label={kpi.overdue}
+                note={overdue ? kpi.since({ date: date.day(overdue.since) }) : kpi.nothingOverdue}
+                tone={(overdue?.amount ?? 0) > 0 ? "text-app-warn" : ""}
+                value={<span className="app-rise-in">{money(overdue?.amount ?? 0)}</span>}
+            />
+        </Stats>
+    );
+}
+
+function MonthNav({
+    month,
+    months,
+    onMonth,
+    today,
+}: {
+    month: string;
+    months: readonly MonthTotal[];
+    onMonth: (key: string) => void;
+    today: string;
+}) {
+    const { v2 } = useIntlayer("dashboard-installments");
+    const date = useDateFormat();
+    const current = month === today.slice(0, 7);
+    const previous = months.findLast((each) => each.key < month);
+    const next = months.find((each) => each.key > month);
+    return (
+        <div className="flex shrink-0 items-center gap-1">
+            <Button
+                aria-label={v2.previousMonth.value}
+                disabled={!previous}
+                onClick={() => previous && onMonth(previous.key)}
+                size="icon-sm"
+                variant="ghost"
             >
-                {quiet(paid === 0 ? v2.noPayments : kpi.ofTotal({ amount: money(scheduled) }))}
-            </KpiCell>
-        </KpiBand>
+                <Glyph icon={ArrowLeft01Icon} size={16} />
+            </Button>
+            <span className="text-app-label min-w-24 text-center font-medium">{date.monthYear(month)}</span>
+            <Button
+                aria-label={v2.nextMonth.value}
+                disabled={!next}
+                onClick={() => next && onMonth(next.key)}
+                size="icon-sm"
+                variant="ghost"
+            >
+                <Glyph icon={ArrowRight01Icon} size={16} />
+            </Button>
+            {current ? <span className="sr-only">{v2.currentMonth}</span> : null}
+        </div>
     );
 }
 
@@ -155,11 +166,10 @@ function MonthStrip({
     const { ledger } = useDashboard();
     const { v2 } = useIntlayer("dashboard-installments");
     const max = Math.max(...totals.map((month) => month.total), 1);
-    // A strip crossing a year boundary names the year, so "January" never means two different months.
     const spanning = new Set(totals.map((month) => month.key.slice(0, 4))).size > 1;
     const label = spanning ? date.monthYear : date.month;
     return (
-        <div className="border-border flex gap-0 overflow-x-auto border-b px-2">
+        <div className="flex gap-0 overflow-x-auto">
             {totals.map((month, index) => {
                 const current = month.key === today.slice(0, 7);
                 const chosen = month.key === selected;
@@ -168,7 +178,7 @@ function MonthStrip({
                 return (
                     <button
                         aria-pressed={chosen}
-                        className={`app-rise-in border-border flex min-w-20 flex-1 flex-col items-start gap-1.5 border-s px-2 py-3 text-left first:border-s-0 ${
+                        className={`app-rise-in border-border flex min-w-max flex-1 flex-col items-start gap-1.5 border-s px-2 py-3 text-left whitespace-nowrap first:border-s-0 ${
                             chosen ? "text-foreground" : "text-muted-foreground"
                         }`}
                         key={month.key}
@@ -176,15 +186,15 @@ function MonthStrip({
                         style={{ ...rowStyle(index) }}
                         type="button"
                     >
-                        <span className="text-app-caption w-full truncate">{label(month.key)}</span>
-                        <span className="dash-figure text-app-label font-medium">
+                        <span className="text-app-caption w-full">{label(month.key)}</span>
+                        <span className="dash-figure text-app-label font-medium tabular-nums">
                             {format(month.total, ledger.currency)}
                         </span>
                         {month.total > 0 ? (
                             <span className="bg-app-fill relative h-1 w-full overflow-hidden rounded-full">
                                 <span
                                     className={`app-bar-scale-in absolute inset-y-0 start-0 block rounded-full ${
-                                        chosen ? "bg-foreground" : "bg-app-muted/40"
+                                        chosen ? "bg-app-trace" : "bg-app-trace/40"
                                     }`}
                                     style={{ width: `${bar * 100}%` }}
                                 >
@@ -246,11 +256,11 @@ function AccountFilter({
     );
 }
 
-function ImportButton() {
+function ImportButton({ className = "" }: { className?: string }) {
     const { importScreenshot } = useIntlayer("dashboard-installments");
     const { open } = useAccountFlows();
     return (
-        <Button onClick={() => open({ kind: "scan" })} size="sm" variant="outline">
+        <Button className={className} onClick={() => open({ kind: "scan" })} size="sm" variant="outline">
             <Glyph icon={ImageAdd01Icon} className="text-muted-foreground" size={16} />
             {importScreenshot}
         </Button>
@@ -271,14 +281,11 @@ function EmptyOrders() {
     const { columns, empty, newPurchase } = useIntlayer("dashboard-installments");
     const { open } = useAccountFlows();
     return (
-        <Empty
+        <EmptyList
             action={
-                <>
-                    <ImportButton />
-                    <Button onClick={() => open({ kind: "purchase" })} variant="secondary">
-                        {newPurchase}
-                    </Button>
-                </>
+                <Button onClick={() => open({ kind: "purchase" })} variant="secondary">
+                    {newPurchase}
+                </Button>
             }
             body={empty.line}
             columns={[
@@ -289,7 +296,7 @@ function EmptyOrders() {
                 { align: "end", bar: "w-20" },
             ]}
             head={[columns.date, columns.order, columns.status, columns.amount, columns.leftAfter]}
-            kind="list"
+
             title={empty.title}
         />
     );
@@ -298,7 +305,8 @@ function EmptyOrders() {
 function OrderLink({ onOpen, view }: { onOpen: () => void; view: PlanView }) {
     return (
         <button
-            className="text-app-label flex max-w-34 min-w-0 items-center gap-2.5 text-start font-medium hover:underline sm:max-w-none"
+            className="text-app-label flex w-full min-w-0 items-center gap-2.5 text-start font-medium hover:underline"
+            data-recurring-opener={view.id}
             onClick={onOpen}
             type="button"
         >
@@ -310,92 +318,160 @@ function OrderLink({ onOpen, view }: { onOpen: () => void; view: PlanView }) {
 
 const SOFT = "dash-figure text-muted-foreground text-app-label";
 
-function OrdersTable({ onOpen, views }: { onOpen: (planId: string) => void; views: readonly PlanView[] }) {
+interface OrderTableProps {
+    onOpen: (planId: string) => void;
+    selected: string | null;
+    views: readonly PlanView[];
+}
+
+function CompactOrders({ onOpen, selected, views }: OrderTableProps) {
+    const { money } = useDisplayFormat();
+    const date = useDateFormat();
+    return (
+        <ul className="divide-y @[36rem]:hidden">
+            {views.map((view) => {
+                const day = view.paidOff ?? view.next?.day;
+                return (
+                    <li
+                        className={`relative flex items-center gap-3 px-4 py-3 ${selected === view.id ? "bg-app-tint/10" : ""}`}
+                        key={view.id}
+                    >
+                        <OrderTile look={view.look} />
+                        <div className="min-w-0 flex-1">
+                            <button
+                                className="text-app-label block w-full truncate text-start font-medium after:absolute after:inset-0 focus-visible:underline"
+                                aria-current={selected === view.id || undefined}
+                                data-recurring-opener={view.id}
+                                onClick={() => onOpen(view.id)}
+                                type="button"
+                            >
+                                {view.name}
+                            </button>
+                            <span className="text-muted-foreground text-app-caption block truncate">
+                                {view.account.name}
+                            </span>
+                        </div>
+                        <div className="dash-figure text-app-label text-end">
+                            {money(view.finished ? view.price : view.left, view.currency)}
+                            {day ? (
+                                <div
+                                    className={`text-app-caption ${view.next?.overdue ? "text-app-warn" : "text-muted-foreground"}`}
+                                >
+                                    {date.day(day)}
+                                </div>
+                            ) : null}
+                        </div>
+                        <span className="relative">
+                            <PlanMenu view={view} />
+                        </span>
+                    </li>
+                );
+            })}
+        </ul>
+    );
+}
+
+function OrdersTable({ onOpen, selected, views }: OrderTableProps) {
     const { columns, progress } = useIntlayer("dashboard-installments");
     const { money: format } = useDisplayFormat();
     const terms = usePlanTerms();
     const due = useDateFormat();
     return (
-        <DataTable
-            density="comfortable"
-            head={[columns.order, columns.plan, columns.progress, columns.next, columns.leftToPay]}
-            numbers={0}
-            phoneHidden={[2, 3]}
-        >
-            {views.map((view) => (
-                <Table.Row className="h-13.5" key={view.id}>
-                    <Cell>
-                        <OrderLink onOpen={() => onOpen(view.id)} view={view} />
-                    </Cell>
-                    <Cell className={SOFT}>{terms(view)}</Cell>
-                    <Cell className="w-50">
-                        <span className="dash-figure text-muted-foreground text-app-caption">
-                            {progress({ count: view.count, paid: view.paidCount })}
-                        </span>
-                    </Cell>
-                    <Cell>
-                        {view.next?.overdue ? (
-                            <OverdueBadge />
-                        ) : (
-                            <span className={SOFT}>{view.next ? due.day(view.next.day) : "–"}</span>
-                        )}
-                    </Cell>
-                    <Cell>
-                        <span className="flex items-center justify-end gap-3">
-                            <span className="dash-figure text-app-body font-medium">
-                                {format(view.left, view.currency)}
-                            </span>
-                            <PlanMenu view={view} />
-                        </span>
-                    </Cell>
-                </Table.Row>
-            ))}
-        </DataTable>
+        <>
+            <CompactOrders onOpen={onOpen} selected={selected} views={views} />
+            <div className="hidden @[36rem]:block @max-[48rem]:[&_tr>*:nth-child(2)]:hidden">
+                <DataTable
+                    head={[columns.order, columns.plan, columns.progress, columns.next, columns.leftToPay]}
+                    numbers={1}
+                >
+                    {views.map((view) => (
+                        <Table.Row
+                            aria-selected={selected === view.id}
+                            className="aria-selected:bg-app-tint/10 h-14.75"
+                            key={view.id}
+                        >
+                            <Cell className="w-full max-w-0 min-w-32">
+                                <OrderLink onOpen={() => onOpen(view.id)} view={view} />
+                            </Cell>
+                            <Cell className={SOFT}>{terms(view)}</Cell>
+                            <Cell className="w-36">
+                                <span className="dash-figure text-muted-foreground text-app-caption">
+                                    {progress({ count: view.count, paid: view.paidCount })}
+                                </span>
+                            </Cell>
+                            <Cell>
+                                {view.next?.overdue ? (
+                                    <OverdueBadge />
+                                ) : (
+                                    <span className={SOFT}>{view.next ? due.day(view.next.day) : "–"}</span>
+                                )}
+                            </Cell>
+                            <Cell figure>
+                                <span className="flex items-center justify-end gap-3">
+                                    <span className="dash-figure text-app-label font-medium tabular-nums">
+                                        {format(view.left, view.currency)}
+                                    </span>
+                                    <PlanMenu view={view} />
+                                </span>
+                            </Cell>
+                        </Table.Row>
+                    ))}
+                </DataTable>
+            </div>
+        </>
     );
 }
 
-function PaidOffTable({ onOpen, views }: { onOpen: (planId: string) => void; views: readonly PlanView[] }) {
+function PaidOffTable({ onOpen, selected, views }: OrderTableProps) {
     const { columns } = useIntlayer("dashboard-installments");
     const { money: format } = useDisplayFormat();
     const terms = usePlanTerms();
     const date = useDateFormat();
     return (
-        <DataTable
-            density="comfortable"
-            head={[columns.order, columns.plan, columns.account, columns.paidOff, columns.price]}
-            numbers={0}
-            phoneHidden={[2, 3]}
-        >
-            {views.map((view) => (
-                <Table.Row className="h-13.5" key={view.id}>
-                    <Cell>
-                        <OrderLink onOpen={() => onOpen(view.id)} view={view} />
-                    </Cell>
-                    <Cell className={SOFT}>{terms(view)}</Cell>
-                    <Cell>
-                        <span className="text-app-label flex min-w-0 items-center gap-2">
-                            <AccountTile account={view.account.look} size="sm" />
-                            <span className="truncate">{view.account.name}</span>
-                        </span>
-                    </Cell>
-                    <Cell>
-                        {view.paidOff ? (
-                            <span className={`${BADGE} bg-app-income/14 text-app-income inline-flex items-center`}>
-                                {date.day(view.paidOff)}
-                            </span>
-                        ) : null}
-                    </Cell>
-                    <Cell figure>{format(view.price, view.currency)}</Cell>
-                </Table.Row>
-            ))}
-        </DataTable>
+        <>
+            <CompactOrders onOpen={onOpen} selected={selected} views={views} />
+            <div className="hidden @[36rem]:block @max-[48rem]:[&_tr>*:nth-child(2)]:hidden">
+                <DataTable
+                    head={[columns.order, columns.plan, columns.account, columns.paidOff, columns.price]}
+                    numbers={1}
+                >
+                    {views.map((view) => (
+                        <Table.Row
+                            aria-selected={selected === view.id}
+                            className="aria-selected:bg-app-tint/10 h-14.75"
+                            key={view.id}
+                        >
+                            <Cell className="w-full max-w-0 min-w-32">
+                                <OrderLink onOpen={() => onOpen(view.id)} view={view} />
+                            </Cell>
+                            <Cell className={SOFT}>{terms(view)}</Cell>
+                            <Cell>
+                                <span className="text-app-label flex min-w-0 items-center gap-2">
+                                    <AccountTile account={view.account.look} size="sm" />
+                                    <span className="max-w-32 truncate">{view.account.name}</span>
+                                </span>
+                            </Cell>
+                            <Cell>
+                                {view.paidOff ? (
+                                    <span
+                                        className={`${BADGE} bg-app-income/14 text-app-income inline-flex items-center`}
+                                    >
+                                        {date.day(view.paidOff)}
+                                    </span>
+                                ) : null}
+                            </Cell>
+                            <Cell figure>{format(view.price, view.currency)}</Cell>
+                        </Table.Row>
+                    ))}
+                </DataTable>
+            </div>
+        </>
     );
 }
 
 function StatusCell({ item, view }: { item: InstallmentView; view: PlanView }) {
     const { status, v2 } = useIntlayer("dashboard-installments");
     const { today } = useDashboard().ledger;
-    const date = useDateFormat();
     if (item.status === "paid") {
         return <span className="text-muted-foreground text-app-label">{status.paid}</span>;
     }
@@ -419,7 +495,7 @@ function StatusCell({ item, view }: { item: InstallmentView; view: PlanView }) {
         }
         return <span className="text-muted-foreground text-app-label">{status.inDays({ count: days })}</span>;
     }
-    return <span className="dash-figure text-muted-foreground text-app-label">{date.day(item.day)}</span>;
+    return null;
 }
 
 function ComingMenu({ item, onOpen, view }: { item: InstallmentView; onOpen: () => void; view: PlanView }) {
@@ -442,6 +518,12 @@ function ComingMenu({ item, onOpen, view }: { item: InstallmentView; onOpen: () 
                     <Menu.Item onClick={() => open({ installmentId: item.id, kind: "pay", planId: view.id })}>
                         <Glyph icon={ArrowUpRight01Icon} size={16} />
                         {menu.pay({ amount: format(item.remaining, view.currency) })}
+                    </Menu.Item>
+                ) : null}
+                {next && view.left > item.remaining ? (
+                    <Menu.Item onClick={() => open({ kind: "payAll", planId: view.id })}>
+                        <Glyph icon={Tick02Icon} size={16} />
+                        {menu.payAll({ amount: format(view.left, view.currency) })}
                     </Menu.Item>
                 ) : null}
                 {next ? (
@@ -483,29 +565,17 @@ function ComingRowView({
     onOpen: (planId: string) => void;
     selected: boolean;
 }) {
-    const { v2 } = useIntlayer("dashboard-installments");
     const { money: format } = useDisplayFormat();
-    const { today } = useDashboard().ledger;
     const date = useDateFormat();
+    const rowLabel = useRowLabel();
     const { plan, row } = item;
-    const order = liveOrder(plan).get(row.id);
-    const days = daysBetween(today, row.day);
-    const when = row.day >= today && days <= 7 ? date.weekdayShort(row.day) : date.monthShort(row.day.slice(0, 7));
     return (
         <Table.Row
             aria-selected={selected}
-            className={`group hover:bg-app-hover relative h-11 ${enter ? "app-row-in" : ""} ${selected ? "app-tint-flash bg-app-tint/10" : ""}`}
+            className={`group hover:bg-app-hover relative h-14.75 ${enter ? "app-row-in" : ""} ${selected ? "app-tint-flash bg-app-tint/10" : ""}`}
             style={rowStyle(index)}
         >
-            <Cell>
-                <span className="flex flex-col leading-tight">
-                    <span className={`dash-figure text-app-label font-semibold ${row.overdue ? "text-app-warn" : ""}`}>
-                        {date.dayNumber(row.day)}
-                    </span>
-                    <span className="dash-figure text-muted-foreground text-app-micro">{when}</span>
-                </span>
-            </Cell>
-            <Cell className="w-full max-w-0">
+            <Cell className="w-full max-w-0 min-w-28">
                 <button
                     aria-current={selected ? "true" : undefined}
                     className="text-app-label flex w-full min-w-0 items-center gap-2.5 text-start font-medium outline-none after:absolute after:inset-0 focus-visible:underline"
@@ -514,25 +584,31 @@ function ComingRowView({
                     type="button"
                 >
                     <OrderTile look={plan.look} />
-                    <span className="flex min-w-0 flex-col">
-                        <span className="text-app-label block truncate font-medium">{plan.name}</span>
-                        <span className="text-muted-foreground text-app-micro block min-w-0 truncate">
-                            {v2.installmentsOf({
-                                account: plan.account.name,
-                                count: order?.total ?? plan.count,
-                                index: order?.index ?? row.sequence,
-                            })}
-                        </span>
-                    </span>
+                    <span className="min-w-0 truncate">{plan.name}</span>
                 </button>
             </Cell>
             <Cell>
-                <StatusCell item={row} view={plan} />
+                <span className="text-muted-foreground text-app-label flex min-w-0 items-center gap-2">
+                    <AccountTile account={plan.account.look} size="xs" />
+                    <span className="max-w-24 truncate">{plan.account.name}</span>
+                </span>
             </Cell>
-            <Cell figure>{format(row.remaining, plan.currency)}</Cell>
-            <Cell className="font-normal" figure>
-                <span className="dash-figure text-muted-foreground text-app-label">
-                    {format(row.leftAfter, plan.currency)}
+            <Cell>
+                <span className="text-muted-foreground text-app-label min-w-0 truncate">{rowLabel(plan, row)}</span>
+            </Cell>
+            <Cell>
+                <span className="flex min-w-0 flex-col leading-5">
+                    <span className={`dash-figure text-app-label ${row.overdue ? "text-app-warn font-medium" : ""}`}>
+                        {date.day(row.day)}
+                    </span>
+                    <span className={`text-app-caption ${row.overdue ? "text-app-warn" : "text-muted-foreground"}`}>
+                        <StatusCell item={row} view={plan} />
+                    </span>
+                </span>
+            </Cell>
+            <Cell figure>
+                <span className="dash-figure text-app-label font-medium tabular-nums">
+                    {format(row.remaining, plan.currency)}
                 </span>
             </Cell>
             <Cell>
@@ -546,27 +622,55 @@ function ComingRowView({
     );
 }
 
+function CompactComingRow({ item, onOpen }: { item: ComingRow; onOpen: (planId: string) => void }) {
+    const { money: format } = useDisplayFormat();
+    const date = useDateFormat();
+    const rowLabel = useRowLabel();
+    const { plan, row } = item;
+    return (
+        <div className="relative flex min-h-14 items-center gap-3 border-b px-4 py-2.5 last:border-b-0">
+            <OrderTile look={plan.look} />
+            <div className="min-w-0 flex-1">
+                <div className="flex items-baseline gap-3">
+                    <button
+                        className="text-app-label min-w-0 truncate text-start font-medium outline-none after:absolute after:inset-0 focus-visible:underline"
+                        data-recurring-opener={plan.id}
+                        onClick={() => onOpen(plan.id)}
+                        type="button"
+                    >
+                        {plan.name}
+                    </button>
+                    <span className="dash-figure text-app-label ms-auto shrink-0 font-medium tabular-nums">
+                        {format(row.remaining, plan.currency)}
+                    </span>
+                </div>
+                <div className="text-muted-foreground text-app-caption mt-0.5 flex min-w-0 items-center gap-2 leading-5">
+                    <span className="min-w-0 wrap-anywhere">
+                        {plan.account.name} · {rowLabel(plan, row)}
+                    </span>
+                    <span className={`dash-figure ms-auto shrink-0 ${row.overdue ? "text-app-warn" : ""}`}>
+                        {date.day(row.day)}
+                    </span>
+                </div>
+            </div>
+            <span className="relative z-10 shrink-0">
+                <ComingMenu item={row} onOpen={() => onOpen(plan.id)} view={plan} />
+            </span>
+        </div>
+    );
+}
+
 function GroupRow({ label, total }: { label: ReactNode; total: string }) {
-    // Two rows because colspan cannot change by width: the phone hides Status, so a two-column label
-    // keeps the total under Amount there while the desktop row spans Date, Order and Status.
     const cells = "text-muted-foreground text-app-caption h-8 min-w-0 truncate py-0 font-medium";
     const figure = "dash-figure text-muted-foreground text-app-caption h-8 py-0 text-end font-medium whitespace-nowrap";
     return (
-        <>
-            <Table.Row className="bg-app-bg hover:bg-app-bg max-sm:hidden">
-                <Table.Cell className={cells} colSpan={3}>
-                    {label}
-                </Table.Cell>
-                <Table.Cell className={figure}>{total}</Table.Cell>
-                <Table.Cell className="h-8" colSpan={2} />
-            </Table.Row>
-            <Table.Row className="bg-app-bg hover:bg-app-bg sm:hidden">
-                <Table.Cell className={cells} colSpan={2}>
-                    {label}
-                </Table.Cell>
-                <Table.Cell className={figure}>{total}</Table.Cell>
-            </Table.Row>
-        </>
+        <Table.Row className="bg-app-bg hover:bg-app-bg">
+            <Table.Cell className={cells} colSpan={4}>
+                {label}
+            </Table.Cell>
+            <Table.Cell className={figure}>{total}</Table.Cell>
+            <Table.Cell className="h-8" />
+        </Table.Row>
     );
 }
 
@@ -587,8 +691,6 @@ function ComingTable({
     selected: string | null;
     today: string;
 }) {
-    const { v2 } = useIntlayer("dashboard-installments");
-    const date = useDateFormat();
     const { money: format } = useDisplayFormat();
     const { ledger } = useDashboard();
     const total = (list: readonly ComingRow[]) =>
@@ -596,23 +698,7 @@ function ComingTable({
             list.reduce((sum, { plan, row }) => sum + inMain(ledger, row.remaining, plan.currency).value, 0),
             ledger.currency
         );
-    const current = month === today.slice(0, 7);
-    // A late row belongs to no month: it stays at the top whatever the strip selects.
-    const late = rows.filter(({ row }) => row.day < today);
-    const monthRows = rows.filter(({ row }) => row.day >= today && row.day.slice(0, 7) === month);
-    const week = current ? monthRows.filter(({ row }) => daysBetween(today, row.day) <= 7) : [];
-    const rest = current ? monthRows.filter(({ row }) => daysBetween(today, row.day) > 7) : monthRows;
-    const groups: readonly { key: string; label: ReactNode; rows: readonly ComingRow[] }[] = current
-        ? [
-              { key: "late", label: v2.late, rows: late },
-              { key: "week", label: v2.thisWeek, rows: week },
-              { key: `later:${month}`, label: v2.laterIn({ month: date.month(month) }), rows: rest },
-          ]
-        : [
-              { key: "late", label: v2.late, rows: late },
-              { key: month, label: date.month(month), rows: rest },
-          ];
-    const shown = groups.filter((group) => group.rows.length > 0);
+    const shown = useComingGroups(rows, month, today);
     const offsets = shown.map((_, group) => shown.slice(0, group).reduce((count, each) => count + each.rows.length, 0));
     return (
         <>
@@ -632,6 +718,56 @@ function ComingTable({
                 </Fragment>
             ))}
         </>
+    );
+}
+
+function useComingGroups(rows: readonly ComingRow[], month: string, today: string) {
+    const { v2 } = useIntlayer("dashboard-installments");
+    const date = useDateFormat();
+    const current = month === today.slice(0, 7);
+    // A late row belongs to no month: it stays at the top whatever the strip selects.
+    const late = rows.filter(({ row }) => row.day < today);
+    const monthRows = rows.filter(({ row }) => row.day >= today && row.day.slice(0, 7) === month);
+    const week = current ? monthRows.filter(({ row }) => daysBetween(today, row.day) <= 7) : [];
+    const rest = current ? monthRows.filter(({ row }) => daysBetween(today, row.day) > 7) : monthRows;
+    const groups: readonly { key: string; label: ReactNode; rows: readonly ComingRow[] }[] = current
+        ? [
+              { key: "late", label: v2.late, rows: late },
+              { key: "week", label: v2.thisWeek, rows: week },
+              { key: `later:${month}`, label: v2.laterIn({ month: date.month(month) }), rows: rest },
+          ]
+        : [
+              { key: "late", label: v2.late, rows: late },
+              { key: month, label: date.month(month), rows: rest },
+          ];
+    return groups.filter((group) => group.rows.length > 0);
+}
+
+function CompactComingTable({
+    month,
+    onOpen,
+    rows,
+    today,
+}: {
+    month: string;
+    onOpen: (planId: string) => void;
+    rows: readonly ComingRow[];
+    today: string;
+}) {
+    const groups = useComingGroups(rows, month, today);
+    return (
+        <div>
+            {groups.map((group) => (
+                <section key={group.key}>
+                    <div className={GROUP}>
+                        {group.label} · {group.rows.length}
+                    </div>
+                    {group.rows.map((item) => (
+                        <CompactComingRow item={item} key={item.row.id} onOpen={onOpen} />
+                    ))}
+                </section>
+            ))}
+        </div>
     );
 }
 
@@ -670,7 +806,7 @@ function Section({
     tabCounts: Record<Tab, number>;
     today: string;
 }) {
-    const { columns, comingUp, empty, tabs, v2 } = useIntlayer("dashboard-installments");
+    const { columns, comingUp, empty, kpi, tabs, v2 } = useIntlayer("dashboard-installments");
     const { money: format } = useDisplayFormat();
     const date = useDateFormat();
     const { ledger } = useDashboard();
@@ -679,10 +815,16 @@ function Section({
         orders: tabs.orders,
         paidOff: tabs.paidOff,
     };
+    const shorts: Record<Tab, ReactNode> = {
+        coming: tabs.comingShort,
+        orders: tabs.ordersShort,
+        paidOff: tabs.paidOffShort,
+    };
     const mine = (view: PlanView) => accountId === ALL || view.account.id === accountId;
     const active = summary.active.filter(mine);
     const shownOff = summary.paidOff.filter(mine);
     const priced = shownOff.reduce((sum, view) => sum + inMain(ledger, view.price, view.currency).value, 0);
+    const period = rows.reduce((sum, { plan, row }) => sum + inMain(ledger, row.remaining, plan.currency).value, 0);
     const clearAction =
         accountId === ALL ? undefined : (
             <Button onClick={() => onAccount(ALL)} variant="secondary">
@@ -709,44 +851,57 @@ function Section({
                     );
                 }
                 return (
-                    <Empty
+                    <EmptyList
                         action={action}
                         body={empty.comingLine}
                         columns={[
-                            { bar: "w-16" },
                             { bar: "w-32", lead: true },
                             { bar: "w-24" },
-                            { align: "end", bar: "w-20" },
+                            { bar: "w-20" },
+                            { bar: "w-16" },
                             { align: "end", bar: "w-20" },
                         ]}
-                        head={[columns.date, columns.order, columns.status, columns.amount, columns.leftAfter]}
-                        kind="list"
+                        head={[columns.order, columns.account, columns.installment, columns.due, columns.amount]}
+
                         title={current ? v2.nothingDue : empty.comingTitle({ month: date.month(month) })}
                     />
                 );
             }
             return (
-                <DataTable
-                    head={[columns.date, columns.order, columns.status, columns.amount, columns.leftAfter, ""]}
-                    numbers={2}
-                    phoneHidden={[3, 5]}
-                >
-                    <ComingTable
-                        enter={enter}
-                        enterIds={enterIds}
-                        month={month}
-                        onOpen={onOpen}
-                        rows={rows}
-                        selected={dock}
-                        today={today}
-                    />
-                </DataTable>
+                <>
+                    <div className="hidden @[36rem]:block">
+                        <DataTable
+                            head={[
+                                columns.order,
+                                columns.account,
+                                columns.installment,
+                                columns.due,
+                                columns.amount,
+                                "",
+                            ]}
+                            numbers={1}
+                        >
+                            <ComingTable
+                                enter={enter}
+                                enterIds={enterIds}
+                                month={month}
+                                onOpen={onOpen}
+                                rows={rows}
+                                selected={dock}
+                                today={today}
+                            />
+                        </DataTable>
+                    </div>
+                    <div className="@[36rem]:hidden">
+                        <CompactComingTable month={month} onOpen={onOpen} rows={rows} today={today} />
+                    </div>
+                </>
             );
         }
         if (tab === "orders") {
             if (active.length === 0) {
                 return (
-                    <Empty
+                    <EmptyList
                         action={clearAction}
                         body={empty.ordersLine}
                         columns={[
@@ -757,16 +912,16 @@ function Section({
                             { align: "end", bar: "w-20" },
                         ]}
                         head={[columns.order, columns.plan, columns.progress, columns.next, columns.leftToPay]}
-                        kind="list"
+
                         title={empty.ordersTitle}
                     />
                 );
             }
-            return <OrdersTable onOpen={onOpen} views={active} />;
+            return <OrdersTable onOpen={onOpen} selected={dock} views={active} />;
         }
         if (shownOff.length === 0) {
             return (
-                <Empty
+                <EmptyList
                     action={
                         accountId === ALL ? undefined : (
                             <Button onClick={() => onAccount(ALL)} variant="secondary">
@@ -783,56 +938,79 @@ function Section({
                         { align: "end", bar: "w-20" },
                     ]}
                     head={[columns.order, columns.plan, columns.account, columns.paidOff, columns.price]}
-                    kind="list"
+
                     title={empty.paidOffTitle}
                 />
             );
         }
         return (
             <>
-                <PaidOffTable onOpen={onOpen} views={shownOff} />
+                <PaidOffTable onOpen={onOpen} selected={dock} views={shownOff} />
                 <div className="text-app-label flex h-12 items-center justify-between px-4">
                     <span className="text-muted-foreground dash-figure">{shownOff.length}</span>
-                    <span className="dash-figure">{format(priced, ledger.currency)}</span>
+                    <span className="dash-figure tabular-nums">{format(priced, ledger.currency)}</span>
                 </div>
             </>
         );
     };
     return (
-        <Frame className="app-rise-in mt-3 min-w-0 flex-1" variant="plain">
-            <Frame.Panel className="rounded-app-xl">
-                <div className="border-border flex min-h-12 flex-wrap items-center gap-2 border-b px-4 py-1 sm:h-12 sm:flex-nowrap sm:py-0">
+        <Frame className="app-rise-in min-w-0 flex-1" variant="plain">
+            <Frame.Panel className={`rounded-app-xl ${TABLE}`}>
+                <div className="border-border flex min-h-14 flex-wrap items-center gap-2 border-b px-4 py-2">
                     <Tabs
                         className="min-w-0 max-sm:w-full sm:flex-1"
                         onValueChange={onTab}
                         value={tab}
-                        variant="underline"
+                        variant="segmented"
                     >
-                        <Tabs.List aria-label={comingUp.value} className={TAB_LIST}>
+                        <Tabs.List aria-label={comingUp.value} className="max-w-full overflow-x-auto">
                             {TABS.map((each) => (
                                 <Tabs.Trigger key={each} value={each}>
-                                    {labels[each]}
-                                    <span className="dash-figure text-muted-foreground text-app-caption ml-1">
+                                    <span className="@max-[42rem]:hidden">{labels[each]}</span>
+                                    <span className="hidden @max-[42rem]:inline">{shorts[each]}</span>
+                                    <span className="dash-figure text-muted-foreground text-app-caption tabular-nums">
                                         {tabCounts[each]}
                                     </span>
                                 </Tabs.Trigger>
                             ))}
                         </Tabs.List>
                     </Tabs>
-                    {hasPlans ? (
-                        <AccountFilter
-                            onPick={onAccount}
-                            value={accountId}
-                            views={[...summary.active, ...summary.paidOff]}
-                        />
-                    ) : null}
+                    <div className="ms-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
+                        {tab === "coming" ? (
+                            <MonthNav month={month} months={months} onMonth={onMonth} today={today} />
+                        ) : null}
+                        {hasPlans ? (
+                            <AccountFilter
+                                onPick={onAccount}
+                                value={accountId}
+                                views={[...summary.active, ...summary.paidOff]}
+                            />
+                        ) : null}
+                    </div>
                 </div>
-                {tab === "coming" ? (
-                    <MonthStrip onPick={onMonth} selected={month} today={today} totals={months} />
-                ) : null}
                 <div data-motion="dissolve" key={`${tab}-${month}-${accountId}`}>
                     {body()}
                 </div>
+                {tab === "coming" ? (
+                    <div className="border-border border-t">
+                        {rows.length > 0 ? (
+                            <div className="flex items-center justify-between gap-3 px-4 py-3">
+                                <span className="text-muted-foreground text-app-label">
+                                    {v2.total}
+                                    <span className="dash-figure ms-2 tabular-nums">
+                                        {rows.length === 1 ? kpi.paymentsOne : kpi.payments({ count: rows.length })}
+                                    </span>
+                                </span>
+                                <span className="dash-figure text-app-label font-medium tabular-nums">
+                                    {format(period, ledger.currency)}
+                                </span>
+                            </div>
+                        ) : null}
+                        <div className="border-border border-t px-2">
+                            <MonthStrip onPick={onMonth} selected={month} today={today} totals={months} />
+                        </div>
+                    </div>
+                ) : null}
             </Frame.Panel>
         </Frame>
     );
@@ -870,7 +1048,7 @@ function InstallmentsList({ search, setSearch }: { search: InstallmentsSearch; s
     const accountRows = rows.filter(({ plan }) => mine(plan));
     // One selector feeds the table, its tab count and the strip: the selected month plus anything overdue.
     const visible = visibleRows(accountRows, month, ledger.today);
-    const free = debtFree(rows);
+    const free = debtFree(accountRows);
     const freeMonth = free ?? ledger.today;
     const monthCount = Math.max(MONTHS_SHOWN, monthIndex(freeMonth) - monthIndex(ledger.today) + 1);
     const totals = monthTotals(
@@ -909,53 +1087,72 @@ function InstallmentsList({ search, setSearch }: { search: InstallmentsSearch; s
                 ? v2.overdueSince({ date: date.day(shownSummary.overdue?.since ?? free) }).value
                 : v2.debtFree({ date: date.day(free) }).value;
     }
+    const onAccount = (id: string) => {
+        setEnter(false);
+        setSearch({ account: id === ALL ? null : id }, { replace: true });
+    };
+    const onMonth = (key: string) => {
+        setEnter(false);
+        setSearch({ month: key === ledger.today.slice(0, 7) ? null : key }, { replace: true });
+    };
     return (
-        <main className="@container flex min-h-dvh min-w-0 items-start gap-4 px-4 pb-5 sm:px-6">
-            <div className="flex min-w-0 flex-1 flex-col">
+        <main className="@container min-h-dvh min-w-0 px-4 pb-5 sm:px-6 sm:pb-6">
+            <div className="flex min-w-0 flex-col gap-4.5">
                 <PageBar subline={subline} title={title}>
-                    <ImportButton />
+                    <span className="hidden @[42rem]:contents">
+                        <ImportButton />
+                    </span>
                     <NewPurchase />
                 </PageBar>
                 <Kpis summary={shownSummary} />
-                {empty ? (
-                    <Frame className="app-rise-in mt-3 min-w-0 flex-1" variant="plain">
-                        <Frame.Panel className="rounded-app-xl">
-                            <EmptyOrders />
-                        </Frame.Panel>
-                    </Frame>
-                ) : (
-                    <Section
-                        accountId={account}
-                        dock={dock}
-                        enter={enter}
-                        enterIds={enterIds}
-                        hasPlans={views.length > 0}
-                        month={month}
-                        months={totals}
-                        onAccount={(id) => {
-                            setEnter(false);
-                            setSearch({ account: id === ALL ? null : id }, { replace: true });
-                        }}
-                        onMonth={(key) => {
-                            setEnter(false);
-                            setSearch({ month: key === ledger.today.slice(0, 7) ? null : key }, { replace: true });
-                        }}
-                        onOpen={(planId) => setSearch({ plan: planId })}
-                        onTab={(next) => {
-                            setEnter(false);
-                            setTab(next);
-                        }}
-                        rows={visible}
-                        summary={summary}
-                        tab={tab}
-                        tabCounts={{
-                            coming: visible.length,
-                            orders: summary.active.filter(mine).length,
-                            paidOff: summary.paidOff.filter(mine).length,
-                        }}
-                        today={ledger.today}
-                    />
-                )}
+                <div className={`grid min-w-0 grid-cols-1 gap-4.5 ${empty ? "" : "xl:grid-cols-[1.9fr_1fr]"}`}>
+                    <div className="@container flex min-w-0 flex-col gap-4.5">
+                        {empty ? (
+                            <Frame className="app-rise-in min-w-0 flex-1" variant="plain">
+                                <Frame.Panel className={`rounded-app-xl ${TABLE}`}>
+                                    <EmptyOrders />
+                                </Frame.Panel>
+                            </Frame>
+                        ) : (
+                            <Section
+                                accountId={account}
+                                dock={dock}
+                                enter={enter}
+                                enterIds={enterIds}
+                                hasPlans={views.length > 0}
+                                month={month}
+                                months={totals}
+                                onAccount={onAccount}
+                                onMonth={onMonth}
+                                onOpen={(planId) => setSearch({ plan: planId })}
+                                onTab={(next) => {
+                                    setEnter(false);
+                                    setTab(next);
+                                }}
+                                rows={visible}
+                                summary={summary}
+                                tab={tab}
+                                tabCounts={{
+                                    coming: visible.length,
+                                    orders: summary.active.filter(mine).length,
+                                    paidOff: summary.paidOff.filter(mine).length,
+                                }}
+                                today={ledger.today}
+                            />
+                        )}
+                    </div>
+                    {empty ? null : (
+                        <InstallmentsSidebar
+                            onClose={() => setSearch({ plan: null })}
+                            onStep={onStep}
+                            position={at === -1 ? null : v2.position({ at: at + 1, total: order.length })}
+                            view={dockPlan}
+                        />
+                    )}
+                </div>
+                <div className="@[42rem]:hidden">
+                    <ImportButton className="w-full" />
+                </div>
             </div>
             <InstallmentDock
                 onClose={() => setSearch({ plan: null })}
@@ -964,6 +1161,50 @@ function InstallmentsList({ search, setSearch }: { search: InstallmentsSearch; s
                 view={dockPlan}
             />
         </main>
+    );
+}
+
+function InstallmentsSidebar({
+    onClose,
+    onStep,
+    position,
+    view,
+}: {
+    onClose: () => void;
+    onStep: ((by: 1 | -1) => void) | null;
+    position: string | null;
+    view: PlanView | null;
+}) {
+    const { detail } = useIntlayer("dashboard-installments");
+    const surface = useRef<HTMLElement>(null);
+    const docked = useDocked();
+    useDockedKeys({ active: docked && view !== null, onClose, onStep, surface });
+    if (!docked) {
+        return null;
+    }
+    return (
+        <aside
+            className="hidden min-w-0 xl:sticky xl:top-0 xl:flex xl:max-h-dvh xl:flex-col xl:self-start xl:overflow-y-auto"
+            ref={surface}
+        >
+            <section className="app-rise-in rounded-app-xl bg-card shrink-0 overflow-hidden border">
+                {view ? (
+                    <>
+                        <PanelBar
+                            docked
+                            more={<PlanMenu view={view} />}
+                            onClose={onClose}
+                            onStep={onStep}
+                            position={position ?? ""}
+                            title={view.name}
+                        />
+                        <PlanSummary view={view} />
+                    </>
+                ) : (
+                    <Empty body={detail.pickPurchaseLine} kind="dock" title={detail.pickPurchase} />
+                )}
+            </section>
+        </aside>
     );
 }
 

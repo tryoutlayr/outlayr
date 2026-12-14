@@ -21,7 +21,10 @@ export function InstallmentFlowsProvider({ children }: { children: ReactNode }) 
         <InstallmentFlowsContext value={{ open: setFlow }}>
             {children}
             <Dialog onOpenChange={(next) => next || setFlow(null)} open={open}>
-                <DialogContent size="md">
+                <DialogContent
+                    className="min-w-0 max-sm:max-w-[calc(100dvw-1rem)]! max-sm:[&_[data-slot=dialog-footer]]:flex-wrap"
+                    size={flow?.kind === "deletePending" ? "md" : "lg"}
+                >
                     {flow ? <InstallmentDialogs flow={flow} onClose={() => setFlow(null)} onSwitch={setFlow} /> : null}
                 </DialogContent>
             </Dialog>

@@ -42,7 +42,7 @@ import { AccountPick, Chips, DayField, FOOTER_PILL, LABEL, PersonField, Pick, ma
 import { useDebtFlows } from "./flow-context";
 import type { DebtFlow, MoveValues, NewDebtValues, NewVerb, OweValues, PayDay } from "./flow-context";
 import { planAsk, plansOf, standingOf, takesPayoffPlan } from "./model";
-import type { DebtRow } from "./model";
+import type { DebtRow, PlanLine } from "./model";
 import { liveLine, peopleOf, useDebts, useRemovePlan } from "./parts";
 import {
     createdPerson,
@@ -237,7 +237,7 @@ function MoveFields({
     const [crossReplaced, setCrossReplaced] = useState(0);
     return (
         <>
-            <div className="grid grid-cols-2 items-start gap-3">
+            <div className="grid min-w-0 items-start gap-3.5 sm:grid-cols-2">
                 <Field>
                     <Field.Label className={LABEL}>{accountLabel}</Field.Label>
                     <AccountPick
@@ -414,7 +414,7 @@ function DebtForm({
 }) {
     return (
         <form
-            className="flex flex-col gap-3.5"
+            className="flex min-w-0 flex-col gap-4.5"
             id={formId}
             noValidate
             onSubmit={(event) => {
@@ -526,14 +526,21 @@ function CategoryField({
                 onValueChange={(next) => next !== null && onPick(next)}
                 value={value}
             >
-                <Select.Trigger aria-invalid={error === null ? undefined : true} aria-label={form.category.value}>
+                <Select.Trigger
+                    className="h-auto min-h-10 py-2"
+                    aria-invalid={error === null ? undefined : true}
+                    aria-label={form.category.value}
+                >
                     {picked?.icon}
-                    <Select.Value placeholder={placeholder ?? form.categoryPlaceholder.value} />
+                    <Select.Value
+                        className="wrap-anywhere whitespace-normal!"
+                        placeholder={placeholder ?? form.categoryPlaceholder.value}
+                    />
                 </Select.Trigger>
                 <SelectContent>
                     {options.map((option) => (
                         <Select.Item
-                            className={option.parent ? SUB_OPTION : undefined}
+                            className={`h-auto min-h-9 wrap-anywhere whitespace-normal! ${option.parent ? SUB_OPTION : ""}`}
                             icon={option.icon}
                             key={option.value}
                             value={option.value}
@@ -675,9 +682,13 @@ function VerbTabs({ onVerb, verb }: { onVerb: (verb: NewVerb) => void; verb: New
     const { newForm } = useIntlayer("dashboard-debts");
     return (
         <Tabs onValueChange={(next: NewVerb) => onVerb(next)} value={verb} variant="segmented">
-            <Tabs.List className="w-full *:flex-auto *:px-1">
+            <Tabs.List className="grid! h-auto! w-full! min-w-0! grid-cols-2 *:min-w-0 *:px-1 sm:grid-cols-4">
                 {VERBS.map((each) => (
-                    <Tabs.Trigger key={each} value={each}>
+                    <Tabs.Trigger
+                        className="h-auto! min-h-9 py-1 text-center wrap-anywhere whitespace-normal!"
+                        key={each}
+                        value={each}
+                    >
                         {newForm.verbs[each]}
                     </Tabs.Trigger>
                 ))}
@@ -707,7 +718,7 @@ function CurrencyRow({
         return null;
     }
     return (
-        <div className="grid items-start gap-3">
+        <div className="grid items-start gap-3.5">
             {askCurrency ? (
                 <CurrencyField
                     inUse={[...new Set(accounts.map((row) => row.currency))]}
@@ -947,7 +958,7 @@ function NewDebt({
     const dim = Object.values(shown ?? {}).some(Boolean) || typed === null;
     return (
         <FlowDialog label={newForm.title}>
-            <Dialog.Body>
+            <Dialog.Body className="w-full! min-w-0! gap-4.5">
                 <DebtForm formId={formId} onSubmit={submit}>
                     <VerbTabs
                         onVerb={(next) => {
@@ -1223,7 +1234,7 @@ function SomethingIOwe({ draft: seed, onClose }: { draft?: OweValues; onClose: (
     ];
     return (
         <FlowDialog label={owe.title}>
-            <Dialog.Body>
+            <Dialog.Body className="w-full! min-w-0! gap-4.5">
                 <DebtForm formId={formId} onSubmit={submit}>
                     <AmountField
                         amount={typed}
@@ -1253,7 +1264,7 @@ function SomethingIOwe({ draft: seed, onClose }: { draft?: OweValues; onClose: (
                             trigger="people"
                         />
                     ) : null}
-                    <div className="grid grid-cols-2 items-start gap-3">
+                    <div className="grid min-w-0 items-start gap-3.5 sm:grid-cols-2">
                         <NoteField
                             label={owe.whatFor.value}
                             onText={setNote}
@@ -1324,6 +1335,51 @@ function PlainRow({ children, label }: { children: ReactNode; label: ReactNode }
         <div className="text-app-label flex min-h-9 items-center gap-3 border-b last:border-0">
             <span className="text-muted-foreground min-w-0 truncate">{label}</span>
             <span className="dash-figure ml-auto">{children}</span>
+        </div>
+    );
+}
+
+function AfterThis({
+    balance,
+    currency,
+    line,
+    move,
+    perMonth,
+    youOwe,
+}: {
+    balance: number;
+    currency: string;
+    line: PlanLine | null;
+    move: Move;
+    perMonth: number | null;
+    youOwe: boolean;
+}) {
+    const { pay } = useIntlayer("dashboard-debts");
+    const { money } = useDisplayFormat();
+    const date = useDateFormat();
+    if (!move.account && (perMonth === null || line === null)) {
+        return null;
+    }
+    return (
+        <div className="border-t pt-1">
+            {move.account ? (
+                <PlainRow label={pay.accountAfter({ account: move.account.name })}>
+                    {money(
+                        roundMoney(
+                            move.account.balance - (youOwe ? move.cross : -move.cross),
+                            decimalsFor(move.account.currency)
+                        ),
+                        move.account.currency
+                    )}
+                </PlainRow>
+            ) : null}
+            {perMonth !== null && line ? (
+                <PlainRow label={pay.until({ date: date.day(line.targetDay) })}>
+                    {(line.pace?.monthsLeft ?? 0) <= 1
+                        ? money(Math.min(perMonth, balance), currency)
+                        : pay.perMonth({ amount: money(perMonth, currency) })}
+                </PlainRow>
+            ) : null}
         </div>
     );
 }
@@ -1435,7 +1491,7 @@ function PayBack({ onClose, row, start }: { onClose: () => void; row: DebtRow; s
             : undefined;
     return (
         <FlowDialog label={(youOwe ? pay.payTitle : pay.gotTitle)({ name: person.name })}>
-            <Dialog.Body>
+            <Dialog.Body className="w-full! min-w-0! gap-4.5">
                 <DebtForm formId={formId} onSubmit={submit}>
                     <Chips>
                         {chips.map((chip) => (
@@ -1474,26 +1530,14 @@ function PayBack({ onClose, row, start }: { onClose: () => void; row: DebtRow; s
                         tried={tried}
                     />
                     <NoteField onText={setNote} text={note} />
-                    <div>
-                        {move.account ? (
-                            <PlainRow label={pay.accountAfter({ account: move.account.name })}>
-                                {money(
-                                    roundMoney(
-                                        move.account.balance - (youOwe ? move.cross : -move.cross),
-                                        decimalsFor(move.account.currency)
-                                    ),
-                                    move.account.currency
-                                )}
-                            </PlainRow>
-                        ) : null}
-                        {perMonth !== null && line ? (
-                            <PlainRow label={pay.until({ date: date.day(line.targetDay) })}>
-                                {(line.pace?.monthsLeft ?? 0) <= 1
-                                    ? money(Math.min(perMonth, balance), currency)
-                                    : pay.perMonth({ amount: money(perMonth, currency) })}
-                            </PlainRow>
-                        ) : null}
-                    </div>
+                    <AfterThis
+                        balance={balance}
+                        currency={currency}
+                        line={line}
+                        move={move}
+                        perMonth={perMonth}
+                        youOwe={youOwe}
+                    />
                     <ProblemLine problem={problem} />
                 </DebtForm>
             </Dialog.Body>
@@ -1551,7 +1595,7 @@ function Settle({ onClose, onSwitch, row }: { onClose: () => void; onSwitch: (fl
     const figure = money(amount, currency);
     return (
         <FlowDialog label={settle.title({ name: person.name })}>
-            <Dialog.Body>
+            <Dialog.Body className="w-full! min-w-0! gap-4.5">
                 <DebtForm formId={formId} onSubmit={submit}>
                     <Dialog.Description className="text-foreground text-wrap">
                         {settled
@@ -1644,7 +1688,7 @@ function PlanDialog({ onClose, row }: { onClose: () => void; row: DebtRow }) {
     };
     return (
         <FlowDialog label={live ? plan.title : plan.setTitle}>
-            <Dialog.Body>
+            <Dialog.Body className="w-full! min-w-0! gap-4.5">
                 <DebtForm formId={formId} onSubmit={submit}>
                     <Field invalid={invalid}>
                         <Field.Label className={LABEL}>{label}</Field.Label>
@@ -1738,7 +1782,7 @@ function Rename({ onClose, row }: { onClose: () => void; row: DebtRow }) {
     };
     return (
         <FlowDialog label={rename.title({ name: row.account.name })}>
-            <Dialog.Body>
+            <Dialog.Body className="w-full! min-w-0! gap-4.5">
                 <DebtForm formId={formId} onSubmit={submit}>
                     <Field invalid={tried && empty}>
                         <Field.Label className={LABEL}>{form.name}</Field.Label>
@@ -1783,7 +1827,7 @@ function DeleteDebt({ onClose, row }: { onClose: () => void; row: DebtRow }) {
     };
     return (
         <FlowDialog label={copy.title({ name: row.account.name })}>
-            <Dialog.Body>
+            <Dialog.Body className="w-full! min-w-0! gap-4.5">
                 <Dialog.Description className="text-foreground text-wrap">
                     {count === 1 ? copy.bodyOne({ amount }) : copy.body({ amount, count })}
                 </Dialog.Description>

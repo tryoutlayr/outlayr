@@ -276,6 +276,18 @@ const dashboardDebts = {
                 ja: "返済プラン",
                 ko: "상환 계획",
             }),
+            type: t({
+                en: "Type",
+                de: "Art",
+                es: "Tipo",
+                fr: "Type",
+                pt: "Tipo",
+                "pt-PT": "Tipo",
+                it: "Tipo",
+                nl: "Type",
+                ja: "種類",
+                ko: "유형",
+            }),
         },
         delete: {
             body: insert(
@@ -672,6 +684,31 @@ const dashboardDebts = {
             ),
         },
         empty: {
+            tabLine: t({
+                en: "This tab has no debts right now.",
+                de: "In diesem Tab stehen gerade keine Schulden.",
+                es: "Esta pestaña no tiene deudas ahora.",
+                "es-ES": "Esta pestaña no tiene deudas ahora.",
+                fr: "Cet onglet n'a aucune dette pour le moment.",
+                pt: "Esta aba não tem dívidas agora.",
+                "pt-PT": "Este separador não tem dívidas neste momento.",
+                it: "Questa scheda non ha debiti al momento.",
+                nl: "Dit tabblad heeft nu geen schulden.",
+                ja: "このタブに貸し借りはありません。",
+                ko: "이 탭에는 지금 빌린 돈이 없어요.",
+            }),
+            tabTitle: t({
+                en: "Nothing here",
+                de: "Hier ist nichts",
+                es: "Aquí no hay nada",
+                fr: "Rien ici",
+                pt: "Nada aqui",
+                "pt-PT": "Nada aqui",
+                it: "Niente qui",
+                nl: "Niets hier",
+                ja: "ここには何もありません",
+                ko: "여기에 아무것도 없어요",
+            }),
             line: t({
                 en: "And you owe nobody. What moves between you and someone else gathers here.",
                 de: "Und du schuldest niemandem etwas. Was zwischen dir und anderen hin- und hergeht, sammelt sich hier.",
@@ -1479,17 +1516,6 @@ const dashboardDebts = {
                     ko: "이후 {{account}}",
                 })
             ),
-            afterThis: t({
-                en: "After this",
-                de: "Danach",
-                es: "Después de esto",
-                fr: "Après ceci",
-                pt: "Depois disso",
-                it: "Dopo questo",
-                nl: "Hierna",
-                ja: "支払い後",
-                ko: "이후",
-            }),
             all: insert(
                 t({
                     en: "{{amount}} all",

@@ -14,7 +14,7 @@ import { DateField } from "@/components/ui/date-field";
 import { MenuContent } from "@/components/ui/menu-content";
 import { SelectContent } from "@/components/ui/select-content";
 
-export const FOOTER_PILL = "min-w-max! px-3.5";
+export const FOOTER_PILL = "h-auto min-h-9 min-w-0 px-3 py-2 text-center whitespace-normal";
 export const LABEL = "data-invalid:text-foreground has-[[aria-invalid=true]]:text-foreground";
 const NONE = "none";
 
@@ -104,7 +104,7 @@ export function Pick({
 }) {
     return (
         <Chip
-            className="dash-figure font-sans [&>[data-slot=chip-check]]:hidden"
+            className="dash-figure max-w-full min-w-0 font-sans [&>[data-slot=chip-check]]:hidden"
             onClick={onPress}
             pressed={pressed}
             size={size}
@@ -183,7 +183,7 @@ export function PersonField({
                 <Chips>
                     {quick.map((person) => (
                         <Pick key={person.id} onPress={() => onText(person.name)} pressed={picked?.id === person.id}>
-                            {person.name}
+                            <span className="min-w-0 truncate">{person.name}</span>
                         </Pick>
                     ))}
                 </Chips>
