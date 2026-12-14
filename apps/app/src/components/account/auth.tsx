@@ -8,7 +8,7 @@ import { Field } from "panelui-web/field";
 import { Input } from "panelui-web/input";
 import type { InputProps } from "panelui-web/input";
 import { useId, useState } from "react";
-import type { CSSProperties, ReactNode } from "react";
+import type { CSSProperties, ReactNode, Ref } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { Brand } from "@/components/logo-mark";
@@ -158,12 +158,14 @@ const LAST_SLOTS = [3, 4, 5] as const;
 export function CodeField({
     disabled = false,
     error,
+    inputRef,
     label,
     onChange,
     value,
 }: {
     disabled?: boolean;
     error?: ReactNode;
+    inputRef?: Ref<HTMLInputElement>;
     label?: ReactNode;
     onChange: (code: string) => void;
     value: string;
@@ -218,6 +220,7 @@ export function CodeField({
                     onBlur={() => setFocused(false)}
                     onChange={(event) => onChange(normalizeCode(event.target.value))}
                     onFocus={() => setFocused(true)}
+                    ref={inputRef}
                     value={value}
                 />
             </div>

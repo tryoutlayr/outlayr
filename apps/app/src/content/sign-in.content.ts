@@ -287,6 +287,20 @@ export default {
                 ko: "{{email}}(으)로 코드를 보냈어요",
             })
         ),
+        signupSent: insert(
+            t({
+                en: "We sent a verification code or sign-in instructions to {{email}}.",
+                de: "Wir haben einen Bestätigungscode oder eine Anleitung zur Anmeldung an {{email}} gesendet.",
+                es: "Enviamos un código de verificación o instrucciones para iniciar sesión a {{email}}.",
+                fr: "Nous avons envoyé un code de vérification ou des instructions de connexion à {{email}}.",
+                pt: "Enviamos um código de verificação ou instruções para entrar para {{email}}.",
+                "pt-PT": "Enviámos um código de verificação ou instruções para iniciar sessão para {{email}}.",
+                it: "Abbiamo inviato un codice di verifica o le istruzioni per accedere a {{email}}.",
+                nl: "We hebben een verificatiecode of inloginstructies naar {{email}} gestuurd.",
+                ja: "{{email}}に確認コードまたはログイン方法をお送りしました。",
+                ko: "{{email}}(으)로 인증 코드 또는 로그인 안내를 보냈어요.",
+            })
+        ),
         verify: t({
             en: "Verify",
             de: "Bestätigen",

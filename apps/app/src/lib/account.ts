@@ -41,6 +41,8 @@ export function withoutOneTimeToken(response: Response): Response {
 }
 
 const RATE_LIMITED = 429;
+// Sign-up's body schema rejects a malformed email before the handler's own INVALID_EMAIL check runs.
+const INVALID_EMAIL_FIELD = "[body.email]";
 export type FailureKey = keyof (typeof signIn)["content"]["failures"];
 
 const FAILURES = new Map<string, FailureKey>([
@@ -53,21 +55,31 @@ const FAILURES = new Map<string, FailureKey>([
 
 export class AuthFailure extends Schema.TaggedError<AuthFailure>()("AuthFailure", {
     code: Schema.optional(Schema.String),
+    message: Schema.optional(Schema.String),
     status: Schema.optional(Schema.Number),
 }) {}
 
+interface AuthError {
+    code?: string | undefined;
+    message?: string | undefined;
+    status?: number | undefined;
+}
+
 export const authRequest = Effect.fn("Account.request")(function* authRequest(
-    call: () => Promise<{ error: { code?: string; status?: number } | null }>
+    call: () => Promise<{ error: AuthError | null }>
 ) {
     const { error } = yield* Effect.tryPromise({ catch: () => new AuthFailure(), try: call });
     if (error) {
-        return yield* new AuthFailure({ code: error.code, status: error.status });
+        return yield* new AuthFailure({ code: error.code, message: error.message, status: error.status });
     }
 });
 
-export function failureKey(error: Pick<AuthFailure, "code" | "status"> = {}): FailureKey {
+export function failureKey(error: AuthError = {}): FailureKey {
     if (error.status === RATE_LIMITED) {
         return "rateLimited";
+    }
+    if (error.code === "VALIDATION_ERROR" && error.message?.startsWith(INVALID_EMAIL_FIELD)) {
+        return "email";
     }
     return (error.code === undefined ? undefined : FAILURES.get(error.code)) ?? "unknown";
 }
