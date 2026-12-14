@@ -23,6 +23,7 @@ import { ReceiptFrame } from "@/components/receipt/receipt-frame";
 import { ReceiptLines } from "@/components/receipt/receipt-lines";
 import { ThinkingOrb } from "@/components/thinking-orb/thinking-orb";
 import { useDatabase } from "@/contexts/local-data-context";
+import { getAccountById } from "@/data/accounts-core";
 import { useGlobalCurrency } from "@/data/app-meta";
 import { Meta } from "@/data/app-meta-core";
 import { getCategoryById } from "@/data/categories-core";
@@ -324,7 +325,7 @@ function ConversionLine({
     );
 }
 
-function ReviewSheet({
+export function ReviewSheet({
     categoryName,
     ledgerCurrency,
     photo,
@@ -341,6 +342,8 @@ function ReviewSheet({
 }) {
     const nowMs = useNow();
     const t = useTranslation();
+    const db = useDatabase();
+    const accountName = receipt.accountId ? (getAccountById(db, receipt.accountId)?.name ?? null) : null;
     const { language } = useLanguage();
     const mark = useMerchantMark(receipt.merchant.trim().length > 0 ? receipt.merchant : null, receipt.domain);
     const conversion = conversionOf(receipt, ledgerCurrency, rates);
@@ -374,9 +377,11 @@ function ReviewSheet({
                         <Text className="text-subtle"> · </Text>
                         {day}
                     </Text>
-                    {receipt.paymentMethod ? (
+                    {accountName || receipt.paymentMethod ? (
                         <Text className="text-subtle text-footnote font-sans" numberOfLines={1}>
-                            {t("receipt.review.paid", { method: receipt.paymentMethod })}
+                            {accountName
+                                ? t("receipt.review.paid", { method: accountName })
+                                : t("receipt.review.paidNoAccount", { method: receipt.paymentMethod })}
                         </Text>
                     ) : null}
                 </Animated.View>

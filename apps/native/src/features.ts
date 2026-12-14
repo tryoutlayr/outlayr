@@ -827,6 +827,12 @@ export const features = {
         says: ["the receipt consent ask", "read this receipt"],
         steps: [{ see: "Read this receipt?" }, { see: "See what's sent" }, { see: "Yes, read it" }],
     },
+    "receipt-review-cash": {
+        link: "/dev/sheets?sheet=receipt-review&state=cash",
+        proves: "A receipt paid in cash names the cash account it will save to, and a card line with no account says so.",
+        says: ["a cash receipt", "pagado con efectivo", "receipt paid with"],
+        steps: [{ see: "Farmatodo" }, { see: "Paid with Cash" }],
+    },
     "first-week-card": {
         link: "/dev/sheets?sheet=first-week",
         proves: "The first-week card shows entries, days out of 7 and categories, and its link opens Pro.",

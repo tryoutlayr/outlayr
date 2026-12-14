@@ -271,6 +271,13 @@ const receipt = {
             fr: "Payé avec {method}",
             pt: "Pago com {method}",
         }),
+        "receipt.review.paidNoAccount": t({
+            en: "{method} · No account yet",
+            de: "{method} · Noch kein Konto",
+            es: "{method} · Aún sin cuenta",
+            fr: "{method} · Pas encore de compte",
+            pt: "{method} · Ainda sem conta",
+        }),
         "receipt.review.rate": t({
             en: "{rate} {quote} per {base}",
             de: "{rate} {quote} pro {base}",

@@ -1,4 +1,4 @@
-import { isUsdValued } from "@outlayr/money/currency";
+import { isPickableCurrency, isUsdValued } from "@outlayr/money/currency";
 import { utcDateString } from "@outlayr/money/dates";
 import { roundMoney } from "@outlayr/money/round";
 import type { RateTable } from "@outlayr/money/valuation";
@@ -47,6 +47,36 @@ function roundLine(value: number | null, currency: string): number | null {
     return value === null ? null : roundMoney(value, minorUnitsFor(currency));
 }
 
+const CASH_WORDS = new Set(["cash", "efectivo", "dinheiro", "espèces", "especes", "bargeld"]);
+const CASH_FILLER = new Set(["bs", "en", "in", "paid", "pago", "pagado"]);
+const CASH_WORD = new RegExp(`(?<!\\p{L})(?:${[...CASH_WORDS].join("|")})(?!\\p{L})(?!\\s*app)`, "iu");
+
+// Only cash, currency and "paid in" words, no card digits: "Cash and Debit" or "Cash / 4242" is a split.
+function cashOnly(paymentMethod: string): boolean {
+    if (/[\p{Nd}•*]/u.test(paymentMethod)) {
+        return false;
+    }
+    const words = paymentMethod.toLowerCase().match(/\p{L}+/gu) ?? [];
+    return (
+        words.some((word) => CASH_WORDS.has(word)) &&
+        words.every((word) => CASH_WORDS.has(word) || CASH_FILLER.has(word) || isPickableCurrency(word.toUpperCase()))
+    );
+}
+
+// The model names accounts only from a bank, card or last digits, so a cash line lands on the one cash account here.
+function cashAccount(
+    accounts: readonly AccountCandidate[],
+    paymentMethod: string | null,
+    currency: string
+): AccountCandidate | null {
+    if (paymentMethod === null || !cashOnly(paymentMethod)) {
+        return null;
+    }
+    const cash = accounts.filter((candidate) => CASH_WORD.test(candidate.name));
+    const pool = cash.length > 1 ? cash.filter((candidate) => candidate.currency === currency) : cash;
+    return pool.length === 1 ? (pool[0] ?? null) : null;
+}
+
 export function resolveReceipt({
     accounts,
     accountsOmitted = false,
@@ -66,10 +96,13 @@ export function resolveReceipt({
         proposed !== null && category === null && !categoriesOmitted && !known(proposed)
             ? pendingCategoryFor(proposed, draft.parentCategoryName ?? null)
             : null;
-    const account = uniqueMatch(accounts, draft.accountName, (candidate) => candidate.name);
+    const account =
+        draft.accountName === null
+            ? cashAccount(accounts, draft.paymentMethod, paid)
+            : uniqueMatch(accounts, draft.accountName, (candidate) => candidate.name);
     return {
         accountId: account?.id ?? null,
-        accountUnresolved: draft.accountName === null ? accountsOmitted : account === null,
+        accountUnresolved: account === null && (draft.accountName !== null || accountsOmitted),
         amount: roundMoney(draft.total, minorUnitsFor(paid)),
         categoryId: category?.id ?? null,
         categoryUnresolved: categoriesOmitted,

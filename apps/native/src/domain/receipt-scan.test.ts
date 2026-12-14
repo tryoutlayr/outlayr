@@ -51,6 +51,31 @@ describe("resolveReceipt", () => {
         expect(receipt.date).toStrictEqual(new Date(2026, 8, 4, 12, 0, 0, 0));
     });
 
+    it("puts a cash-only receipt on the single cash account the model could not name", () => {
+        const cash = { ...DRAFT, accountName: null, currency: "USD", paymentMethod: "EFECTIVO" };
+        const efectivo = [
+            { currency: "USD", id: "acc-visa", name: "Visa" },
+            { currency: "USD", id: "acc-cash", name: "Efectivo" },
+        ];
+
+        expect(
+            resolveReceipt({ accounts: efectivo, categories: CATEGORIES, currency: "USD", draft: cash, now: NOW })
+                .accountId
+        ).toBe("acc-cash");
+        expect(resolve({ ...cash, paymentMethod: "Cash and Debit" }).accountId).toBeNull();
+        expect(resolve({ ...cash, paymentMethod: "Cash / •••• 4242" }).accountId).toBeNull();
+        expect(resolve({ ...cash, paymentMethod: "Cash App" }).accountId).toBeNull();
+        const twoCash = [
+            { currency: "VES", id: "acc-bs", name: "Efectivo Bs" },
+            { currency: "USD", id: "acc-usd", name: "Efectivo $" },
+            { currency: "USD", id: "acc-app", name: "Cash App" },
+        ];
+        expect(
+            resolveReceipt({ accounts: twoCash, categories: CATEGORIES, currency: "VES", draft: cash, now: NOW })
+                .accountId
+        ).toBe("acc-usd");
+    });
+
     it("files a refund under the income side only", () => {
         const receipt = resolve({ ...DRAFT, income: true });
 

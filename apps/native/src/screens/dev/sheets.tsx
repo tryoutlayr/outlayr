@@ -17,6 +17,7 @@ import { paywallHref } from "@/domain/paywall-trigger";
 import { FREE_FILLED_PER_MONTH } from "@/domain/pro-limits";
 import { useOnMount } from "@/lib/lifecycle";
 import { PRO_STATUS_STATES, ProStatusFixture } from "@/screens/dev/pro-status-fixture";
+import { ReceiptReviewFixture } from "@/screens/dev/receipt-review-fixture";
 import { heldCapturesFixture, TERMS_NOTICE_FIXTURE, UPDATE_FIXTURE } from "@/screens/dev/sheets-fixtures";
 import { VoiceAccountFixture } from "@/screens/dev/voice-account-fixture";
 import { FirstWeekCard } from "@/screens/log/components/log-first-week";
@@ -29,6 +30,7 @@ const SHEETS = [
     "ai-consent",
     "voice-consent",
     "receipt-consent",
+    "receipt-review",
     "log-suggest",
     "session-ended",
     "pro",
@@ -75,6 +77,7 @@ export function DevSheets() {
             {sheet === "ai-consent" ? <AiConsentPromptSheet onAnswer={close} open /> : null}
             {sheet === "voice-consent" ? <AiConsentGate ask="voice" /> : null}
             {sheet === "receipt-consent" ? <AiConsentPromptSheet ask="receipt" onAnswer={close} open /> : null}
+            {sheet === "receipt-review" ? <ReceiptReviewFixture paid={state === "card" ? "card" : "cash"} /> : null}
             {sheet === "log-suggest" ? (
                 <ScrollView contentContainerClassName="pt-safe pb-safe-offset-6 px-4">
                     <LogSuggestPrompt onAnswer={close} />
