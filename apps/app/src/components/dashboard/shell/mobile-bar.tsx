@@ -60,8 +60,9 @@ export function MobileBar() {
             </Sidebar.Trigger>
             {/* Names the section; the page under it owns the h1. */}
             <p className="text-app-compact min-w-0 flex-1 truncate font-semibold">{title}</p>
+            {/* Below 360px the title needs this slot; Search stays first in the drawer and on ⌘K. */}
             <IconButton
-                className="text-muted-foreground"
+                className="text-muted-foreground max-[360px]:hidden"
                 icon={Search01Icon}
                 label={nav.search.value}
                 onClick={() => setPaletteOpen(true)}
