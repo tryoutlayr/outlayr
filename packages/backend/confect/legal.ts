@@ -41,6 +41,9 @@ const DECEMBER_11_NOTICE_AT_MS = Date.UTC(2026, 11, 11);
 // The free allowance drops to 10 on deploy; feature requests and the calculator ride in the same email.
 export const FREE_ALLOWANCE_NOTICE_AT_MS = Date.UTC(2026, 11, 12);
 
+// The December 13 email used up that month's send, so the next one can go out from January 13.
+export const CANCEL_REASON_NOTICE_AT_MS = Date.UTC(2027, 0, 15);
+
 export const REMINDER_ANALYTICS_AT_MS = LATE_NOVEMBER_NOTICE_AT_MS;
 
 export const VOICE_KEYTERMS_AT_MS = LATE_NOVEMBER_NOTICE_AT_MS;
@@ -2155,6 +2158,43 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
         document: "privacy",
         effectiveAtMs: FREE_ALLOWANCE_NOTICE_AT_MS,
         postedAtMs: FREE_ALLOWANCE_NOTICE_AT_MS,
+    },
+    {
+        changes: {
+            de: [
+                {
+                    detail: "Wenn du das Kaufblatt des Stores abbrichst, kann die App höchstens einmal pro Sitzung fragen, was dich abgehalten hat. Wenn du antwortest, sendet sie den gewählten Grund, etwa keine Zahlungsmethode oder zu teuer, mit deinen anderen Nutzungsdaten an PostHog. Ist Einstellungen › Analysedaten teilen aus, wird nichts gesendet.",
+                    label: "Die App kann fragen, warum du einen Kauf nicht abgeschlossen hast",
+                },
+            ],
+            en: [
+                {
+                    detail: "If you back out of the store’s purchase sheet, the app may ask what stopped you, at most once per session. If you answer, it sends the reason you pick, such as no payment method or too expensive, to PostHog with your other usage analytics. With Settings › Share analytics off, nothing is sent.",
+                    label: "The app may ask why you didn’t finish a purchase",
+                },
+            ],
+            es: [
+                {
+                    detail: "Si cierras la hoja de compra de la tienda, la app puede preguntarte qué te frenó, como máximo una vez por sesión. Si respondes, envía el motivo que elijas, como no tener método de pago o que está muy caro, a PostHog junto con tus otras analíticas de uso. Con Configuración › Compartir analíticas desactivado, no se envía nada.",
+                    label: "La app puede preguntarte por qué no terminaste una compra",
+                },
+            ],
+            fr: [
+                {
+                    detail: "Si vous fermez la fenêtre d’achat de la boutique, l’app peut vous demander ce qui vous a retenu, au plus une fois par session. Si vous répondez, elle envoie la raison choisie, par exemple pas de moyen de paiement ou trop cher, à PostHog avec vos autres données d’utilisation. Si Réglages › Partager les données d’analyse est désactivé, rien n’est envoyé.",
+                    label: "L’app peut vous demander pourquoi vous n’avez pas terminé un achat",
+                },
+            ],
+            pt: [
+                {
+                    detail: "Se você fechar a tela de compra da loja, o app pode perguntar o que te impediu, no máximo uma vez por sessão. Se você responder, ele envia o motivo escolhido, como não ter forma de pagamento ou estar muito caro, ao PostHog junto com suas outras análises de uso. Com Ajustes › Compartilhar análises desativado, nada é enviado.",
+                    label: "O app pode perguntar por que você não concluiu uma compra",
+                },
+            ],
+        },
+        document: "privacy",
+        effectiveAtMs: CANCEL_REASON_NOTICE_AT_MS,
+        postedAtMs: Date.UTC(2026, 11, 14),
     },
 ];
 
