@@ -1,10 +1,10 @@
-import { HugeiconsIcon } from "@hugeicons/react-native";
 import { Image } from "expo-image";
 import { StyleSheet, View } from "react-native";
 
 import accountsArt from "@/assets/images/explore/ios/accounts.png";
 import banksArt from "@/assets/images/explore/ios/banks.png";
 import budgetsArt from "@/assets/images/explore/ios/budgets.png";
+import calculatorArt from "@/assets/images/explore/ios/calculator.png";
 import categoriesArt from "@/assets/images/explore/ios/categories.png";
 import debtsArt from "@/assets/images/explore/ios/debts.png";
 import deletedArt from "@/assets/images/explore/ios/deleted.png";
@@ -23,16 +23,14 @@ import walletArt from "@/assets/images/explore/ios/wallet.png";
 import webhooksArt from "@/assets/images/explore/ios/webhooks.png";
 import yearArt from "@/assets/images/explore/ios/year.png";
 import type { ToolId } from "@/domain/explore";
-import { withAlpha } from "@/theme/shade";
-import { useColors } from "@/theme/use-colors";
 
 import type { Tool } from "./tools";
 
-const ART: Record<ToolId, number | null> = {
+const ART: Record<ToolId, number> = {
     accounts: accountsArt,
     banks: banksArt,
     budgets: budgetsArt,
-    calculator: null,
+    calculator: calculatorArt,
     categories: categoriesArt,
     debts: debtsArt,
     deleted: deletedArt,
@@ -53,15 +51,9 @@ const ART: Record<ToolId, number | null> = {
 };
 
 export function ToolIcon({ tool }: { tool: Tool; compact?: boolean }) {
-    const colors = useColors();
-    const art = ART[tool.id];
     return (
-        <View style={[styles.tile, art === null ? { backgroundColor: withAlpha(colors.tint, 0.12) } : undefined]}>
-            {art === null ? (
-                <HugeiconsIcon color={colors.tint} icon={tool.icon} size={22} />
-            ) : (
-                <Image accessible={false} contentFit="contain" source={art} style={styles.art} transition={0} />
-            )}
+        <View style={styles.tile}>
+            <Image accessible={false} contentFit="contain" source={ART[tool.id]} style={styles.art} transition={0} />
         </View>
     );
 }

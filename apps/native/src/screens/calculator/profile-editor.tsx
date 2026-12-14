@@ -1,12 +1,11 @@
 import type { BottomSheetModal } from "@expo/ui/community/bottom-sheet";
-import { BottomSheetTextInput } from "@expo/ui/community/bottom-sheet";
 import Add01Icon from "@hugeicons-pro/core-stroke-rounded/Add01Icon";
 import Delete01Icon from "@hugeicons-pro/core-stroke-rounded/Delete01Icon";
 import Link01Icon from "@hugeicons-pro/core-stroke-rounded/Link01Icon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
 import { Button } from "panelui-native/components/button";
 import { useRef, useState } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, TextInput, View } from "react-native";
 
 import { CurrencyPickerSheet } from "@/components/currency-picker-sheet";
 import { Text, ROUNDED } from "@/components/text";
@@ -257,7 +256,7 @@ export function ProfileEditor({ onCancel, onDelete, onSave, profile, saving, sav
                                 })}
                             </View>
                             <View className="bg-surface flex-1 justify-center rounded-xl px-3.5">
-                                <BottomSheetTextInput
+                                <TextInput
                                     accessibilityLabel={t("calculator.profile.documentNumber")}
                                     autoCapitalize="characters"
                                     autoCorrect={false}
@@ -484,7 +483,7 @@ function Field({
     return (
         <View className="bg-surface gap-0.5 rounded-xl px-3.5 py-2">
             <Text className="text-muted text-caption font-sans">{label}</Text>
-            <BottomSheetTextInput
+            <TextInput
                 accessibilityLabel={label}
                 autoCapitalize={autoCapitalize}
                 autoCorrect={false}

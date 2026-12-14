@@ -1,4 +1,5 @@
 import { decimalsFor } from "@outlayr/money/currency";
+import { roundMoney } from "@outlayr/money/round";
 import * as BigDecimal from "effect/BigDecimal";
 
 import type { CalculatorRateQuote } from "@/domain/calculator";
@@ -10,12 +11,23 @@ export type CalculatorRateType = "custom" | "eur_reference" | "official";
 
 export const RATE_DECIMALS = 10;
 
-function formatRateFigure(value: number | string, language: Language) {
+function rateFigureParts(value: number | string) {
     const decimal = BigDecimal.fromStringUnsafe(String(value));
     const text = BigDecimal.format(BigDecimal.round(decimal, { mode: "half-even", scale: RATE_DECIMALS }));
-    const [whole, fraction = ""] = text.split(".");
-    const digits = fraction.padEnd(2, "0");
-    return `${formatFixed(Number(whole), 0, language)}${numberLocale(language).decimal}${digits}`;
+    const [whole = "0", fraction = ""] = text.split(".");
+    return { fraction: fraction.padEnd(2, "0"), whole };
+}
+
+function formatRateFigure(value: number | string, language: Language) {
+    const { fraction, whole } = rateFigureParts(value);
+    return `${formatFixed(Number(whole), 0, language)}${numberLocale(language).decimal}${fraction}`;
+}
+
+/** Shared and copied amounts get pasted into bank apps, which reject group separators and a comma decimal. */
+export function plainAmountText(value: number, code: string): string {
+    const decimals = decimalsFor(code);
+    const symbol = symbolPrefix(currencySymbol(code)).replace("\u00A0", " ");
+    return `${value < 0 ? "-" : ""}${symbol}${roundMoney(Math.abs(value), decimals).toFixed(decimals)}`;
 }
 
 /** `formatAmount` drops a sign, which a subtraction can leave on the screen. */
@@ -48,15 +60,16 @@ export function rateTypeKey(type: CalculatorRateType, base: string, quote: strin
     }
 }
 
+/** Plain numbers, like `plainAmountText`, since it rides along in the shared text. */
 export function conversionLine(
     t: TranslateFn,
-    language: Language,
     input: { amount: number; code: string; rate: CalculatorRateQuote }
 ): string {
+    const { fraction, whole } = rateFigureParts(input.rate.value);
     return t("calculator.share.conversion", {
-        amount: formatFixed(input.amount, decimalsFor(input.code), language),
+        amount: roundMoney(input.amount, decimalsFor(input.code)).toFixed(decimalsFor(input.code)),
         base: input.rate.base,
         code: input.code,
-        rate: `${formatRateFigure(input.rate.value, language)} ${input.rate.quote}`,
+        rate: `${whole}.${fraction} ${input.rate.quote}`,
     });
 }

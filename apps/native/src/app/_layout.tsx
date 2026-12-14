@@ -302,6 +302,7 @@ function RootStack() {
     const chrome = useStackChrome();
     const chromeOptions = (screen: RootScreen): NativeStackNavigationOptions => {
         switch (screen.chrome) {
+            case "contentSheet":
             case "titled":
             case "fitSheet":
             case "modal":

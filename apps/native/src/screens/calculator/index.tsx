@@ -6,8 +6,7 @@ import Copy01Icon from "@hugeicons-pro/core-stroke-rounded/Copy01Icon";
 import Download01Icon from "@hugeicons-pro/core-stroke-rounded/Download01Icon";
 import Share01Icon from "@hugeicons-pro/core-stroke-rounded/Share01Icon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { Stack } from "expo-router";
+import { useRouter } from "expo-router";
 import { HeaderHeightContext } from "expo-router/react-navigation";
 import { Button } from "panelui-native/components/button";
 import { use, useRef, useState } from "react";
@@ -20,8 +19,6 @@ import { CurrencyPickerSheet } from "@/components/currency-picker-sheet";
 import { Text } from "@/components/text";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useGlobalCurrency } from "@/data/app-meta";
-import { useTransferRates } from "@/data/transfer-rates";
-import { useNow } from "@/data/use-now";
 import {
     amountTextFor,
     convertAmount,
@@ -33,25 +30,19 @@ import {
     roundToCurrency,
     swapCalculator,
 } from "@/domain/calculator";
-import type { CalculatorOperator, CalculatorRateQuote, CalculatorSide } from "@/domain/calculator";
+import type { CalculatorOperator, CalculatorSide } from "@/domain/calculator";
 import { formatDayMonth } from "@/domain/dates";
 import { currencySymbol, symbolPrefix, minorUnitsFor } from "@/domain/money";
 import type { NumpadKey } from "@/domain/numpad";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { clearExpiredCalculatorImages } from "@/lib/calculator-image";
-import { useOnMount, useTimers } from "@/lib/lifecycle";
+import { useOnMount, useOnUnmount, useTimers } from "@/lib/lifecycle";
 import { useHaptics } from "@/lib/use-haptics";
 import { useColors } from "@/theme/use-colors";
 
-import { CalculatorActionsSheet } from "./actions-sheet";
-import type { CalculatorActionStart } from "./actions-sheet";
-import { calculatorAmountText, rateLineText, rateTypeKey } from "./format";
-import type { CalculatorRateType } from "./format";
-import { RateSheet } from "./rate-sheet";
-import { referenceRates } from "./rates";
-import { useCalculatorProfiles } from "./use-profiles";
-
-const NOTICE_KEY = "outlayr.calculator.payment-notice";
+import { calculatorAmountText, plainAmountText, rateLineText, rateTypeKey } from "./format";
+import { defaultRate, useCalculatorRates } from "./rate-state";
+import { calculatorSession, useCalculatorSession } from "./session-store";
 
 const OPERATORS: readonly { glyph: string; key: CalculatorOperator | "equals" }[] = [
     { glyph: "÷", key: "divide" },
@@ -60,32 +51,6 @@ const OPERATORS: readonly { glyph: string; key: CalculatorOperator | "equals" }[
     { glyph: "+", key: "add" },
     { glyph: "=", key: "equals" },
 ];
-
-interface RateState {
-    base: string;
-    customRate: string | null;
-    quote: string;
-    type: CalculatorRateType;
-}
-
-function defaultRate(top: string, bottom: string): RateState {
-    const reverse = top === "VES";
-    return { base: reverse ? bottom : top, customRate: null, quote: reverse ? top : bottom, type: "official" };
-}
-
-function useCalculatorRates(rate: RateState) {
-    const db = useDatabase();
-    const now = useNow();
-    const rateTables = useTransferRates(db, [rate.base, rate.quote], ["official", "eur_reference"]);
-    const rateOptions = referenceRates(rate.base, rate.quote, new Date(now), rateTables);
-    rateOptions.push({ date: null, type: "custom", value: rate.customRate });
-
-    const selected = rateOptions.find((option) => option.type === rate.type);
-    const rateValue = selected?.value ?? null;
-    const quote: CalculatorRateQuote | null =
-        rateValue === null ? null : { base: rate.base, quote: rate.quote, value: rateValue };
-    return { rateOptions, rateValue, quote, sourceDate: selected?.date ?? null };
-}
 
 export function CalculatorScreen() {
     const db = useDatabase();
@@ -98,7 +63,8 @@ export function CalculatorScreen() {
     const { height: windowHeight } = useWindowDimensions();
     const compact = windowHeight < 700;
     const timers = useTimers();
-    const profiles = useCalculatorProfiles();
+    const router = useRouter();
+    const session = useCalculatorSession();
 
     const home = useGlobalCurrency(db);
     const [currencies, setCurrencies] = useState({ bottom: home === "USD" ? "VES" : home, top: "USD" });
@@ -108,34 +74,22 @@ export function CalculatorScreen() {
     const [entry, setEntry] = useState("");
     const [arithmetic, setArithmetic] = useState(INITIAL_ARITHMETIC);
     const [failure, setFailure] = useState<string | null>(null);
-    const [rate, setRate] = useState(() => defaultRate(currencies.top, currencies.bottom));
     const [pickerSide, setPickerSide] = useState<CalculatorSide>("top");
-    const [rateSession, setRateSession] = useState(0);
-    const [actionSession, setActionSession] = useState(0);
-    const [actionStart, setActionStart] = useState<CalculatorActionStart>({ intent: "share", step: "share" });
-    const [noticeSeen, setNoticeSeen] = useState(false);
     const [copied, setCopied] = useState(false);
 
+    // The rate lives in the store so the rate sheet applies it and this screen reads the same one back.
+    const rate = session.rate ?? defaultRate(currencies.top, currencies.bottom);
+
     const currencySheet = useRef<BottomSheetModal>(null);
-    const rateSheet = useRef<BottomSheetModal>(null);
-    const actionsSheet = useRef<BottomSheetModal>(null);
 
     useOnMount(() => {
         clearExpiredCalculatorImages();
-        let live = true;
-        AsyncStorage.getItem(NOTICE_KEY)
-            .then((seen) => {
-                if (live && seen !== null) {
-                    setNoticeSeen(true);
-                }
-            })
-            .catch(() => undefined);
-        return () => {
-            live = false;
-        };
+        calculatorSession.loadNotice();
+        calculatorSession.loadProfiles();
     });
+    useOnUnmount(calculatorSession.reset);
 
-    const { rateOptions, rateValue, quote, sourceDate } = useCalculatorRates(rate);
+    const { rateValue, quote, sourceDate } = useCalculatorRates(rate);
     const activeCode = currencies[active];
     const inactive = otherSide(sourceSide);
     const inactiveCode = currencies[inactive];
@@ -145,7 +99,7 @@ export function CalculatorScreen() {
     const activeAmount = active === sourceSide ? typedAmount : (inactiveValue ?? 0);
     const bottomValue = sourceSide === "bottom" ? typedAmount : inactiveValue;
     const topValue = sourceSide === "top" ? typedAmount : inactiveValue;
-    const bottomAmountLine = bottomValue === null ? "" : calculatorAmountText(bottomValue, currencies.bottom, language);
+    const copiedAmount = bottomValue === null ? "" : plainAmountText(bottomValue, currencies.bottom);
     const typeLabel = t(rateTypeKey(rate.type, rate.base, rate.quote));
     const rateMeta = sourceDate === null ? typeLabel : `${formatDayMonth(sourceDate, language)} · ${typeLabel}`;
     const mainRate =
@@ -164,6 +118,8 @@ export function CalculatorScreen() {
     };
 
     const swap = () => {
+        // Pinned so the default can't re-derive in the other direction, which rounds a cent differently.
+        calculatorSession.setRate(rate);
         const swapped = swapCalculator(active, currencies);
         setCurrencies(swapped.currencies);
         setOperand((index) => index + 1);
@@ -189,7 +145,7 @@ export function CalculatorScreen() {
             (next.top === rate.base && next.bottom === rate.quote) ||
             (next.top === rate.quote && next.bottom === rate.base);
         if (!kept) {
-            setRate(defaultRate(next.top, next.bottom));
+            calculatorSession.setRate(null);
             setArithmetic(INITIAL_ARITHMETIC);
             setFailure(null);
         }
@@ -234,7 +190,7 @@ export function CalculatorScreen() {
     };
 
     const copyAmount = () => {
-        Clipboard.setString(bottomAmountLine);
+        Clipboard.setString(copiedAmount);
         setCopied(true);
         timers.after(2000, () => setCopied(false));
     };
@@ -245,24 +201,25 @@ export function CalculatorScreen() {
     };
 
     const openRate = () => {
-        setRateSession((count) => count + 1);
-        timers.frame(() => rateSheet.current?.present());
+        calculatorSession.setRate(rate);
+        router.push("/calculator/rate");
     };
 
-    const openActions = (start: CalculatorActionStart) => {
-        setActionStart(start);
-        setActionSession((count) => count + 1);
-        timers.frame(() => actionsSheet.current?.present());
-    };
-
-    const dismissNotice = () => {
-        setNoticeSeen(true);
-        AsyncStorage.setItem(NOTICE_KEY, "1").catch(() => undefined);
+    const openActions = (intent: "request" | "share") => {
+        calculatorSession.startShare({
+            intent,
+            pair: {
+                bottom: { amount: bottomValue ?? 0, code: currencies.bottom },
+                top: { amount: topValue ?? 0, code: currencies.top },
+            },
+            quote: hasConversion ? quote : null,
+            rateLine: rateMeta,
+        });
+        router.push(intent === "share" ? "/calculator/share" : "/calculator/payment");
     };
 
     return (
         <View className="bg-background flex-1">
-            <Stack.Screen options={{ headerTransparent: Platform.OS === "ios", title: t("nav.calculator") }} />
             <View
                 className="flex-1"
                 style={{
@@ -351,7 +308,7 @@ export function CalculatorScreen() {
                                 <Button
                                     className="flex-1 rounded-full"
                                     disabled={!hasConversion}
-                                    onPress={() => openActions({ intent: "share", step: "share" })}
+                                    onPress={() => openActions("share")}
                                     size="md"
                                     startContent={
                                         <HugeiconsIcon color={colors.foreground} icon={Share01Icon} size={18} />
@@ -362,7 +319,7 @@ export function CalculatorScreen() {
                                 </Button>
                                 <Button
                                     className="flex-1 rounded-full"
-                                    onPress={() => openActions({ intent: "request", step: "details" })}
+                                    onPress={() => openActions("request")}
                                     size="md"
                                     startContent={
                                         <HugeiconsIcon
@@ -411,7 +368,6 @@ export function CalculatorScreen() {
                                 fill
                                 keySize={compact ? 42 : 48}
                                 minorUnits={minorUnitsFor(activeCode)}
-                                mode="explicitSeparator"
                                 onChange={pressKey}
                                 showDisplay={false}
                                 value={arithmetic.replace || sourceSide !== active ? "" : entry}
@@ -422,37 +378,6 @@ export function CalculatorScreen() {
             </View>
 
             <CurrencyPickerSheet onSelect={chooseCurrency} ref={currencySheet} selected={currencies[pickerSide]} />
-
-            <RateSheet
-                base={rate.base}
-                customRate={rate.customRate}
-                onApply={(choice) => setRate({ ...rate, customRate: choice.customRate, type: choice.type })}
-                onClose={() => rateSheet.current?.dismiss()}
-                options={rateOptions}
-                quote={rate.quote}
-                ref={rateSheet}
-                selected={rate.type}
-                session={rateSession}
-            />
-
-            <CalculatorActionsSheet
-                pair={{
-                    top: { amount: topValue ?? 0, code: currencies.top },
-                    bottom: { amount: bottomValue ?? 0, code: currencies.bottom },
-                }}
-                quote={hasConversion ? quote : null}
-                noticeSeen={noticeSeen}
-                onClose={() => actionsSheet.current?.dismiss()}
-                onDeleteProfile={profiles.remove}
-                onNoticeSeen={dismissNotice}
-                onSaveProfile={profiles.save}
-                profiles={profiles.profiles ?? []}
-                profilesFailed={profiles.failed}
-                rateLine={rateMeta}
-                ref={actionsSheet}
-                session={actionSession}
-                start={actionStart}
-            />
         </View>
     );
 }

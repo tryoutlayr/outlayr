@@ -838,6 +838,29 @@ export const features = {
             { see: "30,000.00" },
         ],
     },
+    "calculator-share": {
+        link: "/calculator",
+        proves: "Sharing 2,000 dollars at 1,200 quotes Bs. 2400000.00 with no group separators, and payment details stack on top.",
+        says: ["share a conversion", "send a payment request", "share Pago Móvil details"],
+        steps: [
+            { see: "USD" },
+            { press: 'id="calculator-rate"' },
+            { press: 'id="calculator-rate-custom"' },
+            { press: 'label="1" role="button"' },
+            { press: 'label="2" role="button"' },
+            { press: 'label="0" role="button"' },
+            { press: 'label="0" role="button"' },
+            { press: 'id="calculator-apply-rate"' },
+            { press: 'label="2" role="button"' },
+            { press: 'label="0" role="button"' },
+            { press: 'label="0" role="button"' },
+            { press: 'label="0" role="button"' },
+            { press: 'label="Share"' },
+            { see: "Bs. 2400000.00" },
+            { press: 'label="Add payment details"' },
+            { see: "Payment details" },
+        ],
+    },
 } as const satisfies Record<string, Feature>;
 
 export type FeatureId = keyof typeof features;

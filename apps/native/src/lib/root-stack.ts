@@ -24,7 +24,7 @@ type Row<Kind extends keyof StackChrome, Fields = unknown> = Fields & {
 
 export type RootScreen =
     | Row<"bareModal" | "entrySheet" | "firstRunStep" | "headless" | "paywall" | "pushed">
-    | Row<"fitSheet" | "modal" | "search" | "titled", { titleKey: TranslationKey }>
+    | Row<"contentSheet" | "fitSheet" | "modal" | "search" | "titled", { titleKey: TranslationKey }>
     | Row<"sheet", { detent: number | "guide"; titleKey: TranslationKey }>
     /** Sized from the window height when the stack renders. */
     | Row<"identityPicker" | "pickerSheet">;
@@ -104,7 +104,12 @@ export const ROOT_STACK: readonly { group: RootStackGroup; screens: readonly Roo
         screens: [
             { chrome: "headless", name: "(tabs)" },
             { chrome: "search", name: "search", titleKey: "nav.search" },
-            { chrome: "pushed", name: "calculator" },
+            { chrome: "titled", name: "calculator", titleKey: "nav.calculator" },
+            { chrome: "contentSheet", name: "calculator/payment", titleKey: "calculator.payment.title" },
+            { chrome: "contentSheet", name: "calculator/profile", titleKey: "calculator.payment.newProfile" },
+            { chrome: "contentSheet", name: "calculator/rate", titleKey: "calculator.rate.title" },
+            { chrome: "contentSheet", name: "calculator/request", titleKey: "calculator.request.title" },
+            { chrome: "contentSheet", name: "calculator/share", titleKey: "calculator.action.share" },
             { chrome: "modal", name: "review", titleKey: "log.review.sheetTitle" },
             { chrome: "modal", name: "autolog-backlog", titleKey: "log.autolog.title" },
             { chrome: "paywall", name: "paywall" },

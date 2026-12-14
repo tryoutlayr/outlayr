@@ -38,6 +38,13 @@ function stackChrome(m3: MaterialRoleColors): StackChrome {
 
     return {
         bareModal: { animation: "slide_from_bottom", headerShown: false, presentation: "modal" },
+        // Sized by its content, not by detents, and `SheetHeader` draws the bar the sheet does not get.
+        contentSheet: (title) => ({
+            ...sheet,
+            sheetAllowedDetents: "fitToContents",
+            sheetResizeAnimationEnabled: false,
+            title,
+        }),
         // Sized by its content, not by detents (`use-resting-sheet.android.ts`).
         entrySheet: { ...sheet, sheetAllowedDetents: "fitToContents", sheetResizeAnimationEnabled: false, title: "" },
         fitSheet: (title) => ({ ...dialog, title }),

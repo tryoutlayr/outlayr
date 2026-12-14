@@ -21,6 +21,8 @@ export interface StackChrome {
     modal: (title: string) => Options;
     /** The screen sizes it to its content on iOS; Android keeps the modal dialog and its app bar. */
     fitSheet: (title: string) => Options;
+    /** A form sheet measured by its content on both platforms, so its screen writes no `flex-1` body. */
+    contentSheet: (title: string) => Options;
     bareModal: Options;
     search: (title: string) => Options;
     paywall: Options;
@@ -52,6 +54,13 @@ const modal = (title: string): Options => ({ ...TRANSPARENT_HEADER, ...MINIMAL_B
 
 const CHROME: StackChrome = {
     bareModal: { headerShown: false, presentation: "modal" },
+    contentSheet: (title) => ({
+        ...TRANSPARENT_HEADER,
+        presentation: "formSheet",
+        sheetAllowedDetents: "fitToContents",
+        sheetGrabberVisible: true,
+        title,
+    }),
     entrySheet: { ...TRANSPARENT_HEADER, presentation: "formSheet", title: "" },
     fitSheet,
     firstRunStep: {
