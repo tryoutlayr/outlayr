@@ -4,6 +4,7 @@ import Archive02Icon from "@hugeicons/core-free-icons/Archive02Icon";
 import ArrowDataTransferHorizontalIcon from "@hugeicons/core-free-icons/ArrowDataTransferHorizontalIcon";
 import ArrowDownLeft01Icon from "@hugeicons/core-free-icons/ArrowDownLeft01Icon";
 import ArrowLeft02Icon from "@hugeicons/core-free-icons/ArrowLeft02Icon";
+import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
 import ArrowUpRight01Icon from "@hugeicons/core-free-icons/ArrowUpRight01Icon";
 import BalanceScaleIcon from "@hugeicons/core-free-icons/BalanceScaleIcon";
 import BankIcon from "@hugeicons/core-free-icons/BankIcon";
@@ -56,6 +57,7 @@ import { checkedAccount } from "@/lib/account-writes";
 import { bankBalanceGap, linkedBankForAccount } from "@/lib/bank-balance";
 import { editableDoc } from "@/lib/bulk-writes";
 import { openAccounts } from "@/lib/dashboard-series-ledger";
+import type { Ledger } from "@/lib/dashboard-series-ledger";
 import { isPlanPurchase } from "@/lib/entry-writes";
 import { addDays } from "@/lib/ledger";
 import { useSyncedThrough } from "@/lib/ledger-db";
@@ -87,6 +89,7 @@ import {
     statementOf,
 } from "./model";
 import type { AccountEntry, AccountRow, WorthRange } from "./model";
+import { moveTargets } from "./move-entries";
 import { Meter, MetricBand, MetricTile, PhoneItem, Segments, Trend, useCheckedText } from "./parts";
 import { WorthChart } from "./worth-chart";
 
@@ -118,6 +121,7 @@ function DetailBar({ row }: { row: AccountRow }) {
     const { open: openDebt } = useDebtFlows();
     const card = isCard(row);
     const loan = row.kind === "liability" && !card;
+    const movable = flowsOf(ledger, row.id).length > 0 && movableFrom(ledger, row.id);
     return (
         <PageBar
             leading={
@@ -226,6 +230,12 @@ function DetailBar({ row }: { row: AccountRow }) {
                             </Menu.Item>
                         </>
                     )}
+                    {movable ? (
+                        <Menu.Item onClick={() => open({ accountId: row.id, kind: "move" })}>
+                            <Glyph icon={BankIcon} size={16} />
+                            {flows.moveTitle}
+                        </Menu.Item>
+                    ) : null}
                     <Menu.Separator />
                     <Menu.Item onClick={() => open({ accountId: row.id, kind: "archive" })}>
                         <Glyph icon={Archive02Icon} size={16} />
@@ -1161,6 +1171,38 @@ function DetailsCard({ row }: { row: AccountRow }) {
     );
 }
 
+const MANAGE_ROW =
+    "hover:bg-app-hover text-app-label flex min-h-11 w-full items-center gap-2 border-t px-1 text-start font-medium first:border-t-0";
+
+function ManageCard({ empty, row }: { empty: boolean; row: AccountRow }) {
+    const { ledger } = useDashboard();
+    const { open } = useAccountFlows();
+    const { detail, flows } = useIntlayer("dashboard-accounts");
+    const chevron = <Glyph icon={ArrowRight01Icon} className="text-muted-foreground shrink-0" size={16} />;
+    return (
+        <Section title={detail.manage}>
+            <div className="mt-1.5 flex flex-col">
+                <Link className={MANAGE_ROW} to="/import" viewTransition={viewTransition("push-left")}>
+                    <span className="min-w-0 flex-1 wrap-anywhere">{detail.importEntries}</span>
+                    {chevron}
+                </Link>
+                {!empty && movableFrom(ledger, row.id) ? (
+                    <button
+                        className={MANAGE_ROW}
+                        onClick={() => open({ accountId: row.id, kind: "move" })}
+                        type="button"
+                    >
+                        <span className="min-w-0 flex-1 wrap-anywhere">{flows.moveTitle}</span>
+                        {chevron}
+                    </button>
+                ) : null}
+            </div>
+        </Section>
+    );
+}
+
+const movableFrom = (ledger: Ledger, accountId: string) => moveTargets(ledger.books, accountId).length > 0;
+
 export function AccountDetail({ accountId }: { accountId: string }) {
     const { ledger, overview } = useDashboard();
     const { detail } = useIntlayer("dashboard-accounts");
@@ -1215,6 +1257,7 @@ export function AccountDetail({ accountId }: { accountId: string }) {
                             {card ? <InstallmentsCard row={row} /> : <SpentCard row={row} />}
                             <UpcomingCard accountId={row.id} showEmpty={!empty} />
                             <CheckCard row={row} />
+                            <ManageCard empty={empty} row={row} />
                         </div>
                     </div>
                 </main>

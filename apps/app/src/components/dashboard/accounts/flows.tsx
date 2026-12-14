@@ -23,7 +23,7 @@ import type { PurchaseValues } from "./purchase-form";
 export type AccountType = "bank" | "card" | "cash";
 
 export type AccountFlow =
-    | { accountId: string; kind: "archive" | "check" | "delete" }
+    | { accountId: string; kind: "archive" | "check" | "delete" | "move" }
     | { accountId: string; draft?: AccountValues; kind: "edit" }
     | { draft?: AccountValues; kind: "create"; type: AccountType }
     | { accountId?: string; draft?: PurchaseValues; kind: "purchase"; seed?: PurchaseSeed }
@@ -155,7 +155,11 @@ export function AccountFlowsProvider({ children }: { children: ReactNode }) {
         };
     };
     const targetGone =
-        (flow?.kind === "archive" || flow?.kind === "check" || flow?.kind === "delete" || flow?.kind === "edit") &&
+        (flow?.kind === "archive" ||
+            flow?.kind === "check" ||
+            flow?.kind === "delete" ||
+            flow?.kind === "edit" ||
+            flow?.kind === "move") &&
         !ledger.books.accounts.some((row) => row.localId === flow.accountId && row.deletedAt === null);
     const flows = {
         open: setFlow,

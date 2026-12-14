@@ -1,3 +1,4 @@
+import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
 import ArrowLeft02Icon from "@hugeicons/core-free-icons/ArrowLeft02Icon";
 import BankIcon from "@hugeicons/core-free-icons/BankIcon";
 import CreditCardIcon from "@hugeicons/core-free-icons/CreditCardIcon";
@@ -5,6 +6,7 @@ import Wallet05Icon from "@hugeicons/core-free-icons/Wallet05Icon";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Button } from "panelui-web/button";
 import { Plot } from "panelui-web/plot";
+import { Select } from "panelui-web/select";
 import { Table } from "panelui-web/table";
 import { useState } from "react";
 import type { ReactNode } from "react";
@@ -14,6 +16,7 @@ import { titled, useDateFormat } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { PageBar } from "@/components/dashboard/shell/page-bar";
 import { AccountTile } from "@/components/ledger/tiles";
+import { SelectContent } from "@/components/ui/select-content";
 import { RECENT_DAYS } from "@/lib/account-view";
 import { kpis } from "@/lib/dashboard-series";
 import { periodOf } from "@/lib/dashboard-series-period";
@@ -350,8 +353,49 @@ function MonthlyChange({ model }: { model: NetWorthModel }) {
     );
 }
 
+const RANGES = ["month", "quarter", "sixMonths", "year", "all"] as const satisfies readonly WorthRange[];
+
+/** Five German or Dutch tabs overrun a phone, so a phone gets the approved period dropdown instead. */
+function RangePicker({ onPick, value }: { onPick: (range: WorthRange) => void; value: WorthRange }) {
+    const { range: copy } = useIntlayer("dashboard-accounts");
+    const { filters } = useIntlayer("dashboard");
+    const options = RANGES.map((each) => ({ label: copy[each], value: each }));
+    return (
+        <>
+            <div className="max-w-full min-w-0 overflow-x-auto max-sm:hidden">
+                <Segments onPick={onPick} options={options} value={value} />
+            </div>
+            <Select
+                items={options.map((option) => ({ label: option.label.value, value: option.value }))}
+                onValueChange={(next) => {
+                    const picked = RANGES.find((each) => each === next);
+                    if (picked) {
+                        onPick(picked);
+                    }
+                }}
+                value={value}
+            >
+                <Select.Trigger
+                    aria-label={filters.period.value}
+                    className="w-auto sm:hidden"
+                    icon={<Glyph icon={ArrowDown01Icon} size={16} />}
+                >
+                    <Select.Value />
+                </Select.Trigger>
+                <SelectContent>
+                    {options.map((option) => (
+                        <Select.Item key={option.value} value={option.value}>
+                            {option.label}
+                        </Select.Item>
+                    ))}
+                </SelectContent>
+            </Select>
+        </>
+    );
+}
+
 export function NetWorthScreen() {
-    const { detail, kpi, list, range: copy } = useIntlayer("dashboard-accounts");
+    const { detail, kpi, list } = useIntlayer("dashboard-accounts");
     const [range, setRange] = useState<WorthRange>("sixMonths");
     const model = useNetWorthModel(range);
     const { ledger } = useDashboard();
@@ -373,21 +417,7 @@ export function NetWorthScreen() {
                     </Button>
                 }
             >
-                {model.rows.length === 0 ? null : (
-                    <div className="max-w-full min-w-0 overflow-x-auto">
-                        <Segments
-                            onPick={setRange}
-                            options={[
-                                { label: copy.month, value: "month" },
-                                { label: copy.quarter, value: "quarter" },
-                                { label: copy.sixMonths, value: "sixMonths" },
-                                { label: copy.year, value: "year" },
-                                { label: copy.all, value: "all" },
-                            ]}
-                            value={range}
-                        />
-                    </div>
-                )}
+                {model.rows.length === 0 ? null : <RangePicker onPick={setRange} value={range} />}
             </PageBar>
             {model.rows.length === 0 ? (
                 <>
