@@ -322,6 +322,7 @@ export function SignInFlow({ onDone, target }: { onDone: (method: SignInMethod) 
     if (step === "create") {
         return (
             <AuthSplit
+                anchored
                 actions={
                     <Button disabled={busy} onClick={() => go("sign-in")} size="sm" type="button" variant="ghost">
                         {copy.signIn}
@@ -362,7 +363,7 @@ export function SignInFlow({ onDone, target }: { onDone: (method: SignInMethod) 
     if (step === "verify") {
         const locked = error === "attempts";
         return (
-            <AuthSplit step={step}>
+            <AuthSplit anchored step={step}>
                 <BackLink disabled={busy} label={copy.back.value} onClick={() => go("sign-in")} />
                 <AuthHead
                     body={(fromCreate ? copy.signupSent : copy.codeSent)({
@@ -421,7 +422,7 @@ export function SignInFlow({ onDone, target }: { onDone: (method: SignInMethod) 
 
     if (step === "reset") {
         return (
-            <AuthSplit step={step}>
+            <AuthSplit anchored step={step}>
                 <BackLink disabled={busy} label={copy.back.value} onClick={() => go("sign-in")} />
                 <AuthHead body={copy.resetBody({ email })} title={copy.resetTitle} />
                 <form className="flex flex-col gap-4" onSubmit={reset}>
@@ -459,7 +460,7 @@ export function SignInFlow({ onDone, target }: { onDone: (method: SignInMethod) 
     }
 
     return (
-        <AuthSplit footer={<Agreement />} step={step}>
+        <AuthSplit anchored footer={<Agreement />} step={step}>
             <AuthHead title={copy.title} />
             <SocialRow disabled={busy} onApple={() => social("apple")} onGoogle={() => social("google")} />
             <Divider>{copy.or}</Divider>

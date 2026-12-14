@@ -20,6 +20,7 @@ import { LedgerPreview } from "./ledger-preview";
 
 export function AuthSplit({
     actions,
+    anchored = false,
     children,
     footer,
     panel,
@@ -28,6 +29,8 @@ export function AuthSplit({
     step,
 }: {
     actions?: ReactNode;
+    /** Error lines grow the form downward instead of re-centring it, so the heading stays put. */
+    anchored?: boolean;
     children: ReactNode;
     footer?: ReactNode;
     panel?: ReactNode;
@@ -49,8 +52,14 @@ export function AuthSplit({
                     <Brand className="mr-auto" />
                     {actions}
                 </header>
-                <main className="flex flex-1 items-center">
-                    <div className="m-auto w-full max-w-100 min-w-0 py-10 wrap-anywhere max-sm:py-8">
+                <main className={cn("flex flex-1", anchored ? "items-start" : "items-center")}>
+                    <div
+                        className={cn(
+                            "w-full max-w-100 min-w-0 py-10 wrap-anywhere max-sm:py-8",
+                            // The top a sign-in form of about 30rem gets when centred between the header and footer.
+                            anchored ? "mx-auto mt-[max(0px,calc(50dvh-20rem))]" : "m-auto"
+                        )}
+                    >
                         <div data-motion="dissolve" key={step}>
                             {children}
                         </div>
@@ -78,7 +87,7 @@ export function AuthSplit({
 export function AuthHead({ body, title }: { body?: ReactNode; title: ReactNode }) {
     return (
         <div className="mb-7">
-            <h1 className="text-app-figure font-semibold tracking-tight">{title}</h1>
+            <h1 className="text-app-figure font-semibold tracking-tight [word-break:auto-phrase]">{title}</h1>
             {body ? <p className="text-muted-foreground text-app-body mt-2">{body}</p> : null}
         </div>
     );
