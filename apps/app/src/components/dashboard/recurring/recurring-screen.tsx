@@ -177,17 +177,14 @@ function Kpis({ data, tab }: { data: RecurringData; tab: RecurringTab }) {
     );
 }
 
-function NothingYet({ onAdd }: { onAdd: () => void }) {
+function NothingYet({ add }: { add: ReactNode }) {
     const copy = useIntlayer("dashboard-recurring");
     const navigate = useNavigate();
     return (
         <Empty
             action={
                 <>
-                    <Button className="h-auto min-h-9 max-w-full py-2 whitespace-normal" onClick={onAdd}>
-                        <Glyph icon={Add01Icon} size={16} />
-                        {copy.add}
-                    </Button>
+                    {add}
                     <Button
                         className="h-auto min-h-9 max-w-full py-2 whitespace-normal"
                         onClick={() => navigate({ to: "/settings/data" })}
@@ -405,6 +402,7 @@ export function RecurringScreen({ data, search, setSearch, writes }: ScreenProps
     const navigate = useNavigate();
     const exportCsv = useExport(data);
     const [dialog, setDialog] = useState<Dialogs | null>(null);
+    const addButton = useRef<HTMLButtonElement>(null);
     const [stepDir, setStepDir] = useState<"next" | "prev" | undefined>(undefined);
     const opened = useRef<{ item: string; key: string } | null>(null);
     const latestSearch = useLatest(search);
@@ -587,6 +585,16 @@ export function RecurringScreen({ data, search, setSearch, writes }: ScreenProps
     };
 
     const fresh = model.schedules.length === 0 && candidates.length === 0;
+    const add = (
+        <Button
+            className={fresh ? "h-auto min-h-9 max-w-full py-2 whitespace-normal" : undefined}
+            onClick={() => setSearch({ edit: NEW_SCHEDULE })}
+            ref={addButton}
+        >
+            <Glyph icon={Add01Icon} size={16} />
+            {copy.add}
+        </Button>
+    );
 
     const pausedTotal = model.schedules.filter((each) => each.state !== "active").length;
     const badges: Record<(typeof RECURRING_TABS)[number], number> = {
@@ -669,7 +677,7 @@ export function RecurringScreen({ data, search, setSearch, writes }: ScreenProps
     };
     const body = () => {
         if (fresh && (tab === "upcoming" || tab === "all")) {
-            return <NothingYet onAdd={() => setSearch({ edit: NEW_SCHEDULE })} />;
+            return <NothingYet add={add} />;
         }
         if (tab === "calendar") {
             return <CalendarGrid {...calendar} />;
@@ -704,10 +712,7 @@ export function RecurringScreen({ data, search, setSearch, writes }: ScreenProps
                                 <Glyph icon={Download01Icon} size={16} />
                                 <span className="max-sm:hidden">{copy.exportCsv}</span>
                             </Button>
-                            <Button onClick={() => setSearch({ edit: NEW_SCHEDULE })}>
-                                <Glyph icon={Add01Icon} size={16} />
-                                {copy.add}
-                            </Button>
+                            {add}
                         </>
                     )}
                 </PageBar>
@@ -772,6 +777,7 @@ export function RecurringScreen({ data, search, setSearch, writes }: ScreenProps
                 step={stepDir}
             />
             <ScheduleForm
+                addFocus={() => (schedule || picked || dialog ? null : addButton.current)}
                 onClose={() => setSearch({ edit: null })}
                 onSave={save}
                 onStop={(target) => {

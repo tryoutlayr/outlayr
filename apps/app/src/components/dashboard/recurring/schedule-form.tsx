@@ -734,19 +734,27 @@ function FormView({
 }
 
 export function ScheduleForm({
+    addFocus,
     onClose,
     onSave,
     onStop,
     target,
 }: {
+    addFocus: () => HTMLElement | null;
     onClose: () => void;
     onSave: (schedule: Schedule | null, draft: ScheduleDraft) => void;
     onStop: (schedule: Schedule) => void;
     target: FormTarget | null;
 }) {
+    // The URL clears before the dialog resolves finalFocus. Edits return to their own menu or sheet.
+    const isNew = target?.schedule === null;
+    const [adding, setAdding] = useState(isNew);
+    if (target && adding !== isNew) {
+        setAdding(isNew);
+    }
     return (
         <Dialog onOpenChange={(open) => (open ? undefined : onClose())} open={target !== null}>
-            <DialogContent size="md" variant="plain">
+            <DialogContent finalFocus={adding ? addFocus : undefined} size="md" variant="plain">
                 {target ? (
                     <FormBody key={target.key} onClose={onClose} onSave={onSave} onStop={onStop} target={target} />
                 ) : null}
