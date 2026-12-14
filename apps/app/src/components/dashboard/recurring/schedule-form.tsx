@@ -746,17 +746,41 @@ export function ScheduleForm({
     onStop: (schedule: Schedule) => void;
     target: FormTarget | null;
 }) {
-    // The URL clears before the dialog resolves finalFocus. Edits return to their own menu or sheet.
-    const isNew = target?.schedule === null;
-    const [adding, setAdding] = useState(isNew);
-    if (target && adding !== isNew) {
-        setAdding(isNew);
+    const open = target !== null;
+    const [session, setSession] = useState({ open, revision: 0, target });
+    // Keep the draft through exit, but remount it if the same URL reopens before exit completes.
+    if (open !== session.open || (target && target !== session.target)) {
+        setSession({
+            open,
+            revision: open && !session.open ? session.revision + 1 : session.revision,
+            target: target ?? session.target,
+        });
     }
+    const shown = session.target;
     return (
-        <Dialog onOpenChange={(open) => (open ? undefined : onClose())} open={target !== null}>
-            <DialogContent finalFocus={adding ? addFocus : undefined} size="md" variant="plain">
-                {target ? (
-                    <FormBody key={target.key} onClose={onClose} onSave={onSave} onStop={onStop} target={target} />
+        <Dialog
+            onOpenChange={(next) => (next ? undefined : onClose())}
+            onOpenChangeComplete={(visible) => {
+                if (!visible && !open) {
+                    setSession({ open: false, revision: 0, target: null });
+                }
+            }}
+            open={open}
+        >
+            <DialogContent
+                finalFocus={shown?.schedule === null ? addFocus : undefined}
+                inert={!open}
+                size="md"
+                variant="plain"
+            >
+                {shown ? (
+                    <FormBody
+                        key={`${session.revision}:${shown.key}`}
+                        onClose={onClose}
+                        onSave={onSave}
+                        onStop={onStop}
+                        target={shown}
+                    />
                 ) : null}
             </DialogContent>
         </Dialog>

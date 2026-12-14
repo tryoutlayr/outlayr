@@ -5,7 +5,7 @@ import ListViewIcon from "@hugeicons/core-free-icons/ListViewIcon";
 import Upload04Icon from "@hugeicons/core-free-icons/Upload04Icon";
 import { decimalsFor } from "@outlayr/money/currency";
 import { useLatest } from "@outlayr/shared/lifecycle";
-import { useNavigate } from "@tanstack/react-router";
+import { useLoaderData, useNavigate } from "@tanstack/react-router";
 import { Badge } from "panelui-web/badge";
 import { Button } from "panelui-web/button";
 import { Frame } from "panelui-web/frame";
@@ -791,7 +791,16 @@ export function RecurringScreen({ data, search, setSearch, writes }: ScreenProps
 }
 
 export function LiveRecurring({ search, setSearch }: Pick<ScreenProps, "search" | "setSearch">) {
+    const { profileId, userId } = useLoaderData({ from: "/_account/_app" });
     const data = useRecurringData();
     const writes = useRecurringWrites();
-    return <RecurringScreen data={data} search={search} setSearch={setSearch} writes={writes} />;
+    return (
+        <RecurringScreen
+            data={data}
+            key={`${userId}:${profileId}`}
+            search={search}
+            setSearch={setSearch}
+            writes={writes}
+        />
+    );
 }
