@@ -2,11 +2,15 @@ import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
 import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
 import ArrowLeft01Icon from "@hugeicons/core-free-icons/ArrowLeft01Icon";
 import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
+import ArrowUpRight01Icon from "@hugeicons/core-free-icons/ArrowUpRight01Icon";
+import Coins01Icon from "@hugeicons/core-free-icons/Coins01Icon";
+import Flag02Icon from "@hugeicons/core-free-icons/Flag02Icon";
+import Wallet01Icon from "@hugeicons/core-free-icons/Wallet01Icon";
 import { monthKey } from "@outlayr/money/year-plan";
 import type { YearProjection } from "@outlayr/money/year-plan";
 import { useLayoutMirror } from "@outlayr/shared/lifecycle";
+import { useBox } from "@outlayr/shared/use-box";
 import { Link, useSearch } from "@tanstack/react-router";
-import { Badge } from "panelui-web/badge";
 import { Button } from "panelui-web/button";
 import { Frame } from "panelui-web/frame";
 import { useState, useId, useRef, useSyncExternalStore } from "react";
@@ -26,7 +30,7 @@ import { cn } from "@/lib/utils";
 
 import { BudgetFlowsProvider } from "./budget-flows";
 import { useBudgetFlows } from "./flow-context";
-import { BADGE, Stepper, useMoney } from "./parts";
+import { CardHead, KEPT, OK, Stepper, TRACE, WORTH, useMoney, KpiBand, KpiCell } from "./parts";
 import { cellValueOf, isEmptyValue, shadeOf, shadeTint } from "./plan-heat";
 import type { Shade } from "./plan-heat";
 import { periodKeyOfMonth, useYearPlan } from "./plan-model";
@@ -34,26 +38,23 @@ import type { PlanCategoryMeta, PlanGoalMeta, YearPlan } from "./plan-model";
 import { usePlanMonths, usePlanName } from "./plan-parts";
 
 const MONTHS = 12;
-const CHART_HEIGHT = 136;
-const ZERO_LINE = 102;
-const BAR_REACH = 76;
-const DEFICIT_REACH = 18;
-const MIN_BAR = 3;
 const HALF = 0.5;
+const BALANCE_HEIGHT = 188;
+const BALANCE_LEFT = 52;
+const BALANCE_RIGHT = 12;
+const BALANCE_TOP = 16;
+const BALANCE_BOTTOM = 26;
 
-const LAYOUT: HeatLayout = { first: 208, minWidth: 1120, trailing: [96] };
-/** Cents add two glyphs per amount, so a month column must still fit `$12,345.67` beside its padding. */
+const LAYOUT: HeatLayout = { first: 208, minWidth: 1120, trailing: [108] };
 /** Under `sm` the label column gives its width back to the months rather than crowd them off. */
 const NARROW_FIRST = 132;
 const NARROW = "(width < 40rem)";
-/** A visible chart label longer than this would clip digits, so the bar reads compact instead. */
-const CHART_LABEL_LIMIT = 6;
 
 const PINNED = "bg-card sticky left-0 z-10";
 const HEAD = "text-muted-foreground text-app-micro h-10 px-2 font-medium";
-const CELL = "h-9 px-2 align-middle";
+const CELL = "min-h-9 px-2 py-1.5 align-middle";
 const NUM = "dash-figure text-app-label whitespace-nowrap text-right";
-const MONTH = "overflow-hidden px-2 text-ellipsis";
+const MONTH = "overflow-hidden px-1 text-ellipsis";
 const TRAILING = "pe-2";
 const CURRENT_EDGE = "border-x border-app-tint/30";
 const DASH = "-";
@@ -71,15 +72,6 @@ const narrowNow = () => window.matchMedia(NARROW).matches;
 function useNarrowLabels() {
     return useSyncExternalStore(subscribeNarrow, narrowNow, () => false);
 }
-
-const barFill = (zero: boolean, short: boolean) => {
-    if (zero) {
-        return "var(--color-app-strong)";
-    }
-    return short ? "var(--color-app-spend)" : "var(--color-app-income)";
-};
-
-const barInk = (short: boolean) => (short ? "var(--color-app-spend)" : "var(--color-muted-foreground)");
 
 /** The year the plan reads: from `period` when it names one, the running year otherwise. */
 export function usePlanYear() {
@@ -100,7 +92,7 @@ export function usePlanYear() {
 
 export function PlanCrumbs({ back, children, parent }: { back: ReactNode; children: ReactNode; parent: ReactNode }) {
     return (
-        <span className="flex min-w-0 items-center gap-2">
+        <span className="flex min-w-0 flex-wrap items-center gap-2 whitespace-normal">
             {back}
             {parent}
             <Glyph icon={ArrowRight01Icon} className="text-muted-foreground flex-none" size={14} />
@@ -310,12 +302,12 @@ function SectionRow({
                             className="text-muted-foreground flex-none"
                             size={14}
                         />
-                        <span className="truncate">{label}</span>
+                        <span className="min-w-0 [overflow-wrap:anywhere]">{label}</span>
                     </button>
                 ) : (
                     <span className="flex min-w-0 items-center gap-1.5">
                         <span aria-hidden className="size-3.5 flex-none" />
-                        <span className="truncate">{label}</span>
+                        <span className="min-w-0 [overflow-wrap:anywhere]">{label}</span>
                     </span>
                 )}
             </th>
@@ -367,13 +359,13 @@ function GridRow({ cell, color, current, faded, figure, label, limit, money, tot
     return (
         <tr className="border-border border-t">
             <th className={cn(CELL, PINNED, "text-left font-medium")} scope="row">
-                <span className="flex min-w-0 items-center gap-2">
+                <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
                     <span
                         aria-hidden
                         className="size-2 flex-none rounded-full"
                         style={{ background: color ?? "var(--color-app-strong)" }}
                     />
-                    <span className="truncate">{label}</span>
+                    <span className="min-w-0 flex-1 basis-20 [overflow-wrap:anywhere]">{label}</span>
                     {limit !== undefined && limit > 0 ? (
                         <span className="dash-figure text-app-micro text-muted-foreground ms-1 flex-none">
                             {money(limit)}
@@ -412,100 +404,147 @@ function GridRow({ cell, color, current, faded, figure, label, limit, money, tot
     );
 }
 
-/** The zero line and one growing bar a month, laid in the table's own columns so both agree on where a month starts. */
-function LeftChartRow({
-    compact,
-    projection,
-    whole,
-}: {
-    compact: (value: number) => string;
-    projection: YearProjection;
-    whole: (value: number) => string;
-}) {
+/** The year's balance after each month, cumulative, so the year-end figure is the last point. */
+function BalanceChart({ projection }: { projection: YearProjection }) {
     const copy = useIntlayer("dashboard-budgets-plan");
     const names = usePlanMonths();
+    const { ledger } = useDashboard();
+    const { whole } = useWholeMoney(ledger.currency);
+    const [ref, { width }] = useBox<HTMLElement>({ height: 0, width: 0 });
     const { months } = projection;
-    // Surplus and deficit read against their own peak so one deep month cannot flatten the rest.
-    let up = 1;
-    let down = 1;
-    for (const month of months) {
-        if (month.left > HALF) {
-            up = Math.max(up, month.left);
-        } else if (month.left < -HALF) {
-            down = Math.max(down, -month.left);
-        }
-    }
+    const points = months.map((_, index) => months.slice(0, index + 1).reduce((sum, month) => sum + month.left, 0));
+    const top = Math.max(0, ...points);
+    const bottom = Math.min(0, ...points);
+    const span = top - bottom || 1;
+    const x = (index: number) =>
+        BALANCE_LEFT + (index / Math.max(1, months.length - 1)) * (width - BALANCE_LEFT - BALANCE_RIGHT);
+    const y = (value: number) => BALANCE_TOP + ((top - value) / span) * (BALANCE_HEIGHT - BALANCE_TOP - BALANCE_BOTTOM);
+    const line = (from: number, to: number) =>
+        points
+            .slice(from, to + 1)
+            .map((value, index) => `${index === 0 ? "M" : "L"}${x(from + index).toFixed(1)} ${y(value).toFixed(1)}`)
+            .join("");
+    const last = points.length - 1;
+    const split = months.findIndex((month) => month.status === "ahead");
+    const solidEnd = split === -1 ? last : Math.max(0, split - 1);
+    const levels = [...new Set([top, 0, bottom])];
+    const every = Math.max(1, Math.ceil((months.length * 42) / Math.max(1, width - BALANCE_LEFT - BALANCE_RIGHT)));
     return (
-        <tr>
-            <th
-                aria-label={copy.grid.chartLabel({ year: projection.year }).value}
-                className={cn(PINNED, "px-2 py-2 text-left align-top")}
-                scope="row"
-            >
-                <p className="text-app-label truncate leading-4.5 font-medium">{copy.chart.title}</p>
-                <p className="dash-figure text-app-micro text-muted-foreground mt-0.5 truncate">
-                    {copy.grid.leftTotal({ amount: whole(projection.unassigned) })}
-                </p>
-            </th>
-            {months.map((month, index) => {
-                const short = month.left < -HALF;
-                const zero = Math.abs(month.left) <= HALF;
-                const ahead = month.status === "ahead";
-                const fill = barFill(zero, short);
-                const peak = short ? down : up;
-                const reach = short ? DEFICIT_REACH : BAR_REACH;
-                const height = zero ? MIN_BAR : Math.max((Math.abs(month.left) / peak) * reach, MIN_BAR);
-                const top = short ? ZERO_LINE : ZERO_LINE - height;
-                const full = whole(month.left);
-                const label = full.length > CHART_LABEL_LIMIT ? compact(month.left) : full;
-                let textTop = ZERO_LINE - 15;
-                if (short) {
-                    textTop = ZERO_LINE + height + 2;
-                } else if (!zero) {
-                    textTop = top - 15;
-                }
-                let background = fill;
-                if (ahead) {
-                    background = "transparent";
-                } else if (short) {
-                    background = `repeating-linear-gradient(180deg, ${fill} 0 3px, transparent 3px 6px)`;
-                }
-                return (
-                    <td
-                        className={cn("p-0", month.status === "current" && CURRENT_EDGE)}
-                        key={month.key}
-                        style={{ height: CHART_HEIGHT }}
-                    >
-                        <span className="sr-only">{`${names.month(month.key)}: ${full}`}</span>
-                        <div aria-hidden className="relative w-full" style={{ height: CHART_HEIGHT }}>
-                            <div className="border-border absolute inset-x-0 border-t" style={{ top: ZERO_LINE }} />
-                            <div
-                                className="absolute left-1/2 -translate-x-1/2"
-                                style={{ height, top, width: "min(26px, 60%)" }}
+        <figure aria-label={copy.grid.chartLabel({ year: projection.year }).value} ref={ref}>
+            {width > 0 ? (
+                <svg aria-hidden className="block overflow-visible" height={BALANCE_HEIGHT} width={width}>
+                    <defs>
+                        <linearGradient id={`balance-${projection.year}`} x1="0" x2="0" y1="0" y2="1">
+                            <stop offset="0%" stopColor={WORTH} stopOpacity={0.22} />
+                            <stop offset="100%" stopColor={WORTH} stopOpacity={0.02} />
+                        </linearGradient>
+                    </defs>
+                    {levels.map((level) => (
+                        <g key={level}>
+                            <line
+                                stroke={level === 0 ? "var(--color-app-ghost)" : "var(--color-border)"}
+                                strokeDasharray={level === 0 ? "4 4" : undefined}
+                                x1={BALANCE_LEFT}
+                                x2={width - BALANCE_RIGHT}
+                                y1={y(level)}
+                                y2={y(level)}
+                            />
+                            <text
+                                className="dash-figure text-app-micro"
+                                fill="var(--color-muted-foreground)"
+                                style={{ textAnchor: "end" }}
+                                x={BALANCE_LEFT - 8}
+                                y={y(level) + 4}
                             >
-                                <div
-                                    className="app-column-grow h-full w-full rounded-sm"
-                                    data-down={short || undefined}
-                                    style={{
-                                        animationDelay: `${index * 18}ms`,
-                                        background,
-                                        border: ahead ? `1px dashed ${fill}` : undefined,
-                                        opacity: month.status === "current" ? 1 : 0.62,
-                                    }}
-                                />
-                            </div>
-                            <span
-                                className="dash-figure text-app-micro absolute -inset-x-2 text-center whitespace-nowrap"
-                                style={{ color: barInk(short), top: textTop }}
+                                {whole(level)}
+                            </text>
+                        </g>
+                    ))}
+                    <path
+                        d={`${line(0, last)}L${x(last).toFixed(1)} ${y(0).toFixed(1)}L${x(0).toFixed(1)} ${y(0).toFixed(1)}Z`}
+                        fill={`url(#balance-${projection.year})`}
+                        stroke="none"
+                    />
+                    <path
+                        className="app-chart-in"
+                        d={line(0, solidEnd)}
+                        fill="none"
+                        stroke={WORTH}
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                    />
+                    {split === -1 ? null : (
+                        <path
+                            d={line(Math.max(0, split - 1), last)}
+                            fill="none"
+                            stroke={WORTH}
+                            strokeDasharray="4 4"
+                            strokeLinejoin="round"
+                            strokeOpacity={0.7}
+                            strokeWidth={2}
+                        />
+                    )}
+                    {points.map((value, index) => (
+                        <circle
+                            cx={x(index)}
+                            cy={y(value)}
+                            fill={index === last ? WORTH : "var(--color-app-group)"}
+                            key={months[index]?.key ?? index}
+                            r={index === last ? 3.5 : 2.5}
+                            stroke={WORTH}
+                            strokeWidth={1.5}
+                        />
+                    ))}
+                    {months.map((month, index) => {
+                        let anchor: "end" | "middle" | "start" = "middle";
+                        if (index === 0) {
+                            anchor = "start";
+                        } else if (index === last) {
+                            anchor = "end";
+                        }
+                        const shown = index === last || (index % every === 0 && last - index >= every);
+                        return (
+                            <text
+                                className="dash-figure text-app-micro"
+                                fill={
+                                    month.status === "current"
+                                        ? "var(--color-foreground)"
+                                        : "var(--color-muted-foreground)"
+                                }
+                                key={month.key}
+                                style={{ textAnchor: anchor }}
+                                x={x(index)}
+                                y={BALANCE_HEIGHT - 6}
                             >
-                                {label}
-                            </span>
-                        </div>
-                    </td>
-                );
-            })}
-            <td aria-hidden className={TRAILING} />
-        </tr>
+                                {shown ? names.short(month.key) : ""}
+                            </text>
+                        );
+                    })}
+                </svg>
+            ) : (
+                <div style={{ height: BALANCE_HEIGHT }} />
+            )}
+        </figure>
+    );
+}
+
+function YearKpis({ plan }: { plan: YearPlan }) {
+    const { kpi } = useIntlayer("dashboard-budgets-plan");
+    const money = useMoney();
+    const { totals, unassigned } = plan.projection;
+    return (
+        <KpiBand plan>
+            <KpiCell color={OK} icon={Coins01Icon} label={kpi.income} value={money(totals.in)} />
+            <KpiCell color={TRACE} icon={ArrowUpRight01Icon} label={kpi.spending} value={money(totals.out)} />
+            <KpiCell color={KEPT} icon={Flag02Icon} label={kpi.setAside} value={money(totals.setAside)} />
+            <KpiCell
+                color={WORTH}
+                icon={Wallet01Icon}
+                label={kpi.yearEnd}
+                tone={unassigned < 0 ? "text-app-spend" : ""}
+                value={money(unassigned)}
+            />
+        </KpiBand>
     );
 }
 
@@ -535,13 +574,48 @@ function EmptyYear({ plan }: { plan: YearPlan }) {
 
 type SectionKey = "in" | "out" | "setAside";
 
+/** On a phone the wide grid scrolls sideways, so the months are also a plain list that opens each one. */
+function CompactMonths({ projection }: { projection: YearProjection }) {
+    const names = usePlanMonths();
+    const money = useMoney();
+    return (
+        <Frame className="mt-4 min-w-0 @[46rem]:hidden">
+            <Frame.Panel className="p-0">
+                <ul>
+                    {projection.months.map((month) => (
+                        <li className="border-t first:border-t-0" key={month.key}>
+                            <Link
+                                className="hover:bg-app-hover flex min-w-0 items-center gap-3 px-4 py-3"
+                                params={{ month: periodKeyOfMonth(month.key) }}
+                                search={(prev) => prev}
+                                to="/budgets/plan/$month"
+                                viewTransition={viewTransition("push-left")}
+                            >
+                                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                                    {names.month(month.key)}
+                                </span>
+                                <span
+                                    className={`dash-figure text-app-label ${month.left < -HALF ? "text-app-spend" : ""}`}
+                                >
+                                    {money(month.left)}
+                                </span>
+                                <Glyph icon={ArrowRight01Icon} className="text-muted-foreground flex-none" size={14} />
+                            </Link>
+                        </li>
+                    ))}
+                </ul>
+            </Frame.Panel>
+        </Frame>
+    );
+}
+
 function PlanGrid({ plan }: { plan: YearPlan }) {
     const copy = useIntlayer("dashboard-budgets-plan");
     const { months } = plan.projection;
     const planName = usePlanName();
     const names = usePlanMonths();
     const { ledger } = useDashboard();
-    const { compact, whole } = useWholeMoney(ledger.currency);
+    const { whole } = useWholeMoney(ledger.currency);
     const money = useMoney();
     const narrow = useNarrowLabels();
     const layout: HeatLayout = {
@@ -614,22 +688,17 @@ function PlanGrid({ plan }: { plan: YearPlan }) {
         node.scrollLeft = Math.max(target.offsetLeft - pinned.offsetWidth, 0);
     });
     return (
-        <Frame className="mt-4 mb-5 min-w-0">
-            <Frame.Panel className="divide-y-0 p-0">
-                <div className="overflow-x-auto" ref={scroller}>
+        <Frame className="mt-4 mb-5 w-full min-w-0 overflow-hidden">
+            <Frame.Panel className="w-full min-w-0 divide-y-0 p-0">
+                <div className="w-full min-w-0 overflow-x-auto [contain:inline-size_paint]" ref={scroller}>
                     <div style={{ minWidth: layout.minWidth }}>
-                        <table
-                            aria-label={label}
-                            className="text-app-body w-full table-fixed border-collapse"
-                            data-rows-enter=""
-                        >
+                        <table aria-label={label} className="text-app-body w-full border-collapse" data-rows-enter="">
                             <colgroup>
                                 {widths.map((width, index) => (
                                     <col key={index} style={{ width }} />
                                 ))}
                             </colgroup>
                             <thead>
-                                <LeftChartRow compact={compact} projection={plan.projection} whole={whole} />
                                 <tr>
                                     <th
                                         className={cn(PINNED, "text-app-label h-10 px-2 text-left font-semibold")}
@@ -678,7 +747,7 @@ function PlanGrid({ plan }: { plan: YearPlan }) {
                                     current={currentIndex}
                                     faded={ahead}
                                     id={`${id}-in`}
-                                    label={copy.columns.in}
+                                    label={copy.kpi.income}
                                     figure={whole}
                                     money={money}
                                     onToggle={inLines.length > 0 ? () => toggle("in") : undefined}
@@ -708,7 +777,7 @@ function PlanGrid({ plan }: { plan: YearPlan }) {
                                     current={currentIndex}
                                     faded={ahead}
                                     id={`${id}-out`}
-                                    label={copy.columns.out}
+                                    label={copy.kpi.spending}
                                     figure={whole}
                                     money={money}
                                     onToggle={outLines.length > 0 ? () => toggle("out") : undefined}
@@ -763,28 +832,30 @@ function PlanGrid({ plan }: { plan: YearPlan }) {
                                       ))
                                     : null}
                             </tbody>
+                            <tbody id={`${id}-left`}>
+                                <SectionRow
+                                    current={currentIndex}
+                                    faded={ahead}
+                                    id={`${id}-left`}
+                                    label={copy.columns.left}
+                                    figure={whole}
+                                    money={money}
+                                    open
+                                    total={plan.projection.unassigned}
+                                    values={months.map((month) => month.left)}
+                                />
+                            </tbody>
                         </table>
                     </div>
                 </div>
                 <footer className="border-border flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t px-4 py-3">
-                    <span className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-                        <span className="text-muted-foreground text-app-label">{copy.grid.leftAtYearEnd}</span>
-                        <span
-                            className={cn(
-                                "dash-figure text-app-figure font-semibold",
-                                plan.projection.unassigned < 0 && "text-app-spend"
-                            )}
-                        >
-                            {money(plan.projection.unassigned)}
-                        </span>
+                    <span className="text-app-label">
                         {plan.projection.unassigned < 0 ? (
-                            <Badge className={BADGE} dot variant="destructive">
+                            <span className="dash-figure text-app-spend">
                                 {copy.grid.short({ amount: money(-plan.projection.unassigned) })}
-                            </Badge>
+                            </span>
                         ) : (
-                            <Badge className={BADGE} dot variant="success">
-                                {copy.grid.onTrack}
-                            </Badge>
+                            <span className="text-app-income">{copy.grid.onTrack}</span>
                         )}
                     </span>
                     <span className="text-muted-foreground text-app-caption flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -815,12 +886,29 @@ function PlanGrid({ plan }: { plan: YearPlan }) {
 function PlanYearBody() {
     const year = usePlanYear();
     const plan = useYearPlan(year.year);
+    const copy = useIntlayer("dashboard-budgets-plan");
     const empty = plan.projection.months.every((month) => month.categories.length === 0 && month.goals.length === 0);
     return (
         <main className="@container flex min-h-full min-w-0 flex-col px-4 pb-5 sm:px-6">
             <YearBar year={year} />
-            <div className="flex flex-1 flex-col" data-motion="dissolve" key={year.year}>
-                {empty ? <EmptyYear plan={plan} /> : <PlanGrid plan={plan} />}
+            <div className="flex min-w-0 flex-1 flex-col" data-motion="dissolve" key={year.year}>
+                {empty ? (
+                    <EmptyYear plan={plan} />
+                ) : (
+                    <>
+                        <div className="mt-3.5">
+                            <YearKpis plan={plan} />
+                        </div>
+                        <Frame className="mt-4 min-w-0">
+                            <CardHead title={copy.grid.balance} />
+                            <Frame.Panel className="px-4 pt-4 pb-2">
+                                <BalanceChart projection={plan.projection} />
+                            </Frame.Panel>
+                        </Frame>
+                        <CompactMonths projection={plan.projection} />
+                        <PlanGrid plan={plan} />
+                    </>
+                )}
             </div>
         </main>
     );

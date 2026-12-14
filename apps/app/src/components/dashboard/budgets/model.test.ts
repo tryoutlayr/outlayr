@@ -83,6 +83,7 @@ const ledgerWith = (budgets: Doc<"budgets">[]) =>
             savingsGoals: [],
             transactionSplits: [],
             transactions: [
+                entry("jun", "food", "2026-06-08", 900),
                 entry("sep", "food", "2026-09-12", 200),
                 entry("oct", "food", "2026-10-08", 100),
                 entry("groceries", "groceries", "2026-11-03", 200),

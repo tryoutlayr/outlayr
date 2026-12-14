@@ -118,7 +118,7 @@ function PlanChart({
         dragging.current = null;
     };
     return (
-        <div className="relative" ref={ref}>
+        <div className="relative min-w-0 [contain:inline-size]" ref={ref}>
             {width > 0 ? (
                 <svg
                     aria-label={label}
@@ -231,7 +231,7 @@ function PlanCategoryPick({ choices, onPick }: { choices: readonly Choice[]; onP
                 <SelectContent>
                     {choices.map((choice) => (
                         <Select.Item icon={<Dot color={choice.color} />} key={choice.id} value={choice.id}>
-                            {choice.name}
+                            <span className="min-w-0 [overflow-wrap:anywhere] whitespace-normal">{choice.name}</span>
                         </Select.Item>
                     ))}
                 </SelectContent>
@@ -375,7 +375,7 @@ function PlanEditor({
     };
     return (
         <FlowDialog label={dialog.planTitle({ name: planName(meta), year })}>
-            <Dialog.Body>
+            <Dialog.Body className="min-w-0 [contain:inline-size]">
                 <form
                     id={formId}
                     noValidate
@@ -407,7 +407,7 @@ function PlanEditor({
                         step={step}
                     />
                     {selected === null ? null : (
-                        <div className="mt-4 grid grid-cols-2 gap-3">
+                        <div className="mt-4 flex flex-col gap-3.5">
                             <Field invalid={amountTried && amountDraft.pending}>
                                 <MoneyField
                                     key={selected}
@@ -440,7 +440,13 @@ function PlanEditor({
                             </Field>
                             <Field>
                                 <Field.Label>{dialog.fill}</Field.Label>
-                                <Button disabled={!canCopy} onClick={copyForward} type="button" variant="outline">
+                                <Button
+                                    className="h-auto min-h-9 whitespace-normal"
+                                    disabled={!canCopy}
+                                    onClick={copyForward}
+                                    type="button"
+                                    variant="outline"
+                                >
                                     {dialog.copyForward({ month: months.month(selected) })}
                                 </Button>
                             </Field>
@@ -461,10 +467,10 @@ function PlanEditor({
                     {run ? <Note icon={Calendar03Icon}>{run}</Note> : null}
                 </div>
             </Dialog.Body>
-            <Dialog.Footer>
+            <Dialog.Footer className="flex-wrap gap-y-2">
                 <Button
                     aria-pressed={same}
-                    className={`me-auto ${FOOTER_PILL} ${same ? "ring-app-tint ring-2" : ""}`}
+                    className={`me-auto max-sm:basis-full ${FOOTER_PILL} ${same ? "ring-app-tint ring-2" : ""}`}
                     onClick={() => {
                         const next = !same;
                         setSame(next);
@@ -512,10 +518,10 @@ function PlanDialog({ flow, onClose }: { flow: PlanFlow; onClose: () => void }) 
         .toSorted((a, b) => a.name.localeCompare(b.name));
     return (
         <FlowDialog label={flow.income ? dialog.addIncomeTitle : dialog.addTitle}>
-            <Dialog.Body>
+            <Dialog.Body className="min-w-0 [contain:inline-size]">
                 <PlanCategoryPick choices={choices} onPick={setCategoryId} />
             </Dialog.Body>
-            <Dialog.Footer>
+            <Dialog.Footer className="flex-wrap gap-y-2">
                 <Button className={FOOTER_PILL} onClick={onClose} variant="secondary">
                     {dialog.cancel}
                 </Button>
@@ -589,7 +595,7 @@ function TrimDialog({ flow, onClose }: { flow: TrimFlow; onClose: () => void }) 
     const [first] = effect.fixed;
     return (
         <FlowDialog label={dialog.trimTitle({ month, name })}>
-            <Dialog.Body>
+            <Dialog.Body className="min-w-0 [contain:inline-size]">
                 <form
                     id={formId}
                     noValidate
@@ -650,7 +656,7 @@ function TrimDialog({ flow, onClose }: { flow: TrimFlow; onClose: () => void }) 
                     <Note icon={Alert02Icon}>{dialog.notEnough}</Note>
                 ) : null}
             </Dialog.Body>
-            <Dialog.Footer>
+            <Dialog.Footer className="flex-wrap gap-y-2">
                 <Button className={FOOTER_PILL} onClick={onClose} variant="secondary">
                     {dialog.cancel}
                 </Button>

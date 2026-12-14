@@ -47,7 +47,7 @@ const PERCENT = 100;
 function Section({ children, right, title }: { children: ReactNode; right?: ReactNode; title: ReactNode }) {
     return (
         <section className="mt-5 border-t pt-4">
-            <div className="mb-1.5 flex items-baseline gap-2">
+            <div className="mb-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-1">
                 <h2 className="text-app-label font-semibold">{title}</h2>
                 {right ? (
                     <span className="dash-figure text-muted-foreground text-app-caption ms-auto">{right}</span>
@@ -72,7 +72,7 @@ function Head({ color, name, note }: { color: string; name: string; note?: React
         <div className="flex min-w-0 items-center gap-2.5">
             <Dot color={color} size={9} />
             <div className="min-w-0">
-                <b className="text-app-title block truncate font-semibold">{name}</b>
+                <b className="text-app-title block font-semibold [overflow-wrap:anywhere]">{name}</b>
                 {note === undefined ? null : (
                     <small className="text-muted-foreground text-app-caption block truncate">{note}</small>
                 )}
@@ -134,8 +134,7 @@ function RunOut({ line }: { line: BudgetLine }) {
     );
 }
 
-/** The line the removed PaceCard wrote under its chart, from the month's own pace. */
-function usePaceSummary() {
+export function usePaceSummary() {
     const copy = useIntlayer("dashboard-budgets").pace;
     const { ledger } = useDashboard();
     const { whole } = useWholeMoney(ledger.currency);
@@ -150,6 +149,9 @@ function usePaceSummary() {
                 return copy.ranOutLast(facts);
             }
             return pace.runOut.daysEarly === 1 ? copy.ranOutOne(facts) : copy.ranOut(facts);
+        }
+        if (over) {
+            return copy.over({ amount: whole(-pace.left) });
         }
         if (running) {
             return pace.daysLeft === 1
@@ -175,12 +177,14 @@ function Recent({ fallback, rows }: { fallback: string; rows: BudgetDetail["rows
                     return (
                         <div className="flex items-center gap-2.5 border-b py-2 last:border-0" key={row.id}>
                             <div className="min-w-0 flex-1">
-                                <b className="text-app-label block truncate font-medium">{row.note || fallback}</b>
+                                <b className="text-app-label block font-medium [overflow-wrap:anywhere]">
+                                    {row.note || fallback}
+                                </b>
                                 <small className="text-muted-foreground text-app-caption block truncate">
                                     {account ? `${account} · ${date.day(row.day)}` : date.day(row.day)}
                                 </small>
                             </div>
-                            <span className="dash-figure text-app-label">{money(-row.amount)}</span>
+                            <span className="dash-figure text-app-spend text-app-label">{money(-row.amount)}</span>
                         </div>
                     );
                 })
@@ -246,7 +250,10 @@ function PanelBody({
         );
     }
     return (
-        <Sheet.Body className={`px-5 pt-4 pb-6 ${step ? "app-step-in" : ""}`} data-step={step}>
+        <Sheet.Body
+            className={`min-w-0 px-4 pt-4 pb-6 [overflow-wrap:anywhere] [contain:inline-size] ${step ? "app-step-in" : ""}`}
+            data-step={step}
+        >
             {children}
         </Sheet.Body>
     );
@@ -325,7 +332,7 @@ function LimitBody({
             )}
             <Section
                 right={copy.detail.overCount({ count: over, total: detail.history.length })}
-                title={copy.detail.last[cadence]}
+                title={copy.detail.lastSix[cadence]}
             >
                 <HistoryBars
                     animate
@@ -407,7 +414,7 @@ function OverallBody({
             )}
             <Section
                 right={copy.detail.overCount({ count: over, total: history.length })}
-                title={copy.detail.last[cadence]}
+                title={copy.detail.lastSix[cadence]}
             >
                 <HistoryBars
                     animate
@@ -500,7 +507,7 @@ function OpenBody({
             />
             <p className="dash-figure text-app-figure mt-3 font-semibold">{money(line.spent)}</p>
             {typical ? <p className="text-muted-foreground text-app-caption mt-1">{typical}</p> : null}
-            <Section title={copy.detail.last.month}>
+            <Section title={copy.detail.lastSix.month}>
                 <HistoryBars
                     animate
                     bars={bars}
@@ -528,7 +535,7 @@ function Foot({ categoryId, line }: { categoryId: string | null; line: BudgetLin
                 <Glyph icon={line ? PencilEdit01Icon : Add01Icon} className="text-muted-foreground" size={15} />
                 {line ? copy.detail.edit : copy.addLimit}
             </Button>
-            <span className="ms-auto flex items-center gap-2">
+            <span className="ms-auto flex min-w-0 flex-wrap items-center gap-2">
                 {categoryId === null ? null : (
                     <Button
                         nativeButton={false}

@@ -28,12 +28,15 @@ export function BudgetFlowsProvider({ children }: { children: ReactNode }) {
     });
     const setFlow = (next: BudgetFlow | null) => setState((last) => ({ flow: next ?? last.flow, open: next !== null }));
     const value = { open: setFlow };
-    const wide = flow?.kind === "plan";
     return (
         <BudgetFlowsContext value={value}>
             {children}
             <Dialog onOpenChange={(next) => next || setFlow(null)} open={open}>
-                <DialogContent size={wide ? "lg" : "md"}>
+                <DialogContent
+                    className="[&_[data-slot=dialog-title]]:[overflow-wrap:anywhere] [&_[data-slot=dialog-title]]:whitespace-normal"
+                    size="md"
+                    variant="plain"
+                >
                     <Suspense fallback={null}>
                         {flow ? <BudgetDialogs flow={flow} onClose={() => setFlow(null)} onSwitch={setFlow} /> : null}
                     </Suspense>
