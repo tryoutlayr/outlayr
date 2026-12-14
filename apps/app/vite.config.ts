@@ -50,7 +50,14 @@ export default defineConfig({
                                     test: /\/apps\/app\/src\/(?:client|router)\.tsx$/u,
                                     includeDependenciesRecursively: true,
                                 },
-                                { name: "shared", minShareCount: 12, maxModuleSize: 15_000 },
+                                // Vendor only: shared app modules (pickers, form fields) would ride into Home,
+                                // which never uses them.
+                                {
+                                    name: "shared",
+                                    test: /node_modules/u,
+                                    minShareCount: 12,
+                                    maxModuleSize: 15_000,
+                                },
                             ],
                         },
                     },
