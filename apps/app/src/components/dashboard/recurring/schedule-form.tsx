@@ -39,6 +39,7 @@ import type { DraftProblem, ScheduleDraft } from "@/lib/recurring-writes";
 import { amountText, FlowDialog } from "../accounts/fields";
 import { Glyph } from "../accounts/glyph";
 import { NoteSlot, Pick, useCategoryNoun, useCategoryOptions } from "../transactions/entry-form";
+import { ScheduleAsk } from "./ask";
 import { ScheduleTile, useDay, useRepeatText } from "./parts";
 
 const NO_ACCOUNT = "none";
@@ -512,12 +513,13 @@ function FormView({
     onClose: () => void;
     onCustom: () => void;
     onSave: (draft: ScheduleDraft) => void;
-    onStop: (() => void) | null;
+    onStop: ((schedule: Schedule) => void) | null;
     schedule: Schedule | null;
     setValues: (values: Values) => void;
     values: Values;
 }) {
     const copy = useIntlayer("dashboard-recurring");
+    const [stopping, setStopping] = useState(false);
     const { ledger } = useDashboard();
     const { money } = useDisplayFormat();
     const numberLocale = useNumberLocale();
@@ -698,8 +700,8 @@ function FormView({
                 </Slot>
             </Dialog.Body>
             <Dialog.Footer className="flex-wrap items-center">
-                {onStop ? (
-                    <Button className="me-auto max-sm:w-full" onClick={onStop} variant="outline">
+                {onStop && schedule?.state === "active" ? (
+                    <Button className="me-auto max-sm:w-full" onClick={() => setStopping(true)} variant="outline">
                         <Glyph icon={CalendarRemove01Icon} size={16} />
                         {copy.actions.stop}
                     </Button>
@@ -729,18 +731,31 @@ function FormView({
                     {copy.form.save}
                 </Button>
             </Dialog.Footer>
+            {/* Stays while the schedule does, so a stop from elsewhere shows as a change instead of vanishing. */}
+            {onStop ? (
+                <ScheduleAsk
+                    kind="stop"
+                    onApprove={onStop}
+                    onClose={() => setStopping(false)}
+                    open={stopping}
+                    schedule={schedule}
+                />
+            ) : null}
         </FlowDialog>
     );
 }
 
 export function ScheduleForm({
     addFocus,
+    editFocus,
     onClose,
     onSave,
     onStop,
     target,
 }: {
     addFocus: () => HTMLElement | null;
+    /** Null keeps the default return to the Edit opener. */
+    editFocus: () => HTMLElement | null;
     onClose: () => void;
     onSave: (schedule: Schedule | null, draft: ScheduleDraft) => void;
     onStop: (schedule: Schedule) => void;
@@ -768,7 +783,7 @@ export function ScheduleForm({
             open={open}
         >
             <DialogContent
-                finalFocus={shown?.schedule === null ? addFocus : undefined}
+                finalFocus={shown?.schedule === null ? addFocus : editFocus}
                 inert={!open}
                 size="md"
                 variant="plain"
@@ -823,7 +838,7 @@ function FormBody({
             onClose={onClose}
             onCustom={() => setCustom(true)}
             onSave={(draft) => onSave(schedule, draft)}
-            onStop={schedule && schedule.state === "active" ? () => onStop(schedule) : null}
+            onStop={schedule ? onStop : null}
             schedule={schedule}
             setValues={setValues}
             values={values}

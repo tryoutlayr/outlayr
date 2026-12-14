@@ -43,6 +43,8 @@ import { Empty } from "../home/empty";
 import { csvOf } from "../transactions/model";
 import { useHandler } from "../transactions/use-handler";
 import { AllTable, allSchedules, nextDayOf } from "./all";
+import { ScheduleAsk } from "./ask";
+import type { AskKind } from "./ask";
 import { CalendarGrid, CalendarSide } from "./calendar";
 import { useRecurringData, useRecurringWrites } from "./data";
 import type { RecurringData, RecurringWrites } from "./data";
@@ -59,6 +61,7 @@ import { UpcomingTimeline, upcomingView } from "./upcoming";
 
 type Dialogs =
     | { candidate: Candidate; kind: "confirm" }
+    | { kind: AskKind; opener: HTMLElement | null; schedule: Schedule }
     | { charge: Charge; kind: "log"; schedule: Schedule }
     | { kind: "pause"; schedule: Schedule }
     | { kind: "remove"; schedule: Schedule };
@@ -261,6 +264,14 @@ const openerOf = (key: string) => document.querySelector<HTMLElement>(`[data-rec
 const firstOpenerOf = (id: string) =>
     openerOf(id) ?? document.querySelector<HTMLElement>(`[data-recurring-opener^="${CSS.escape(id)}:"]`);
 
+const sheetOrList = () =>
+    document.querySelector<HTMLElement>("[data-recurring-sheet]") ??
+    document.querySelector<HTMLElement>("[data-recurring-list]");
+
+/** A menu item opener is gone by close, so fall back to the row, then the open sheet or the list. */
+const askFocus = (opener: HTMLElement | null, id: string) =>
+    (opener?.isConnected ? opener : null) ?? firstOpenerOf(id) ?? sheetOrList();
+
 function useExport(data: RecurringData) {
     const copy = useIntlayer("dashboard-recurring");
     const { ledger } = useDashboard();
@@ -301,6 +312,7 @@ interface ScreenProps {
 function ScreenDialogs({
     dialog,
     model,
+    onAsked,
     onClose,
     onLogged,
     onRemoved,
@@ -308,6 +320,7 @@ function ScreenDialogs({
 }: {
     dialog: Dialogs;
     model: RecurringModel;
+    onAsked: (kind: AskKind, schedule: Schedule) => void;
     onClose: () => void;
     /** Returns what puts the panel back if the log is undone. */
     onLogged: (schedule: Schedule, charge: Charge) => () => void;
@@ -315,6 +328,7 @@ function ScreenDialogs({
     writes: RecurringWrites;
 }) {
     const { toast } = useIntlayer("dashboard-recurring");
+    const wrote = useRef(false);
     // A write can land under an open dialog, so it resolves against the model each render.
     const schedule =
         dialog.kind === "confirm" ? null : (model.schedules.find((row) => row.id === dialog.schedule.id) ?? null);
@@ -345,10 +359,10 @@ function ScreenDialogs({
                         writes.run(toast.logged({ name: schedule.name }).value, rows, onLogged(schedule, charge));
                         onClose();
                     }}
-                    onSkip={() => {
+                    onSkip={(current) => {
                         writes.run(
-                            toast.skipped({ name: schedule.name }).value,
-                            skippedDue(writes.current(), schedule, now())
+                            toast.skipped({ name: current.name }).value,
+                            skippedDue(writes.current(), current, now())
                         );
                         onClose();
                     }}
@@ -368,6 +382,20 @@ function ScreenDialogs({
                         onRemoved(schedule.id);
                         onClose();
                     }}
+                    schedule={schedule}
+                />
+            ) : null}
+            {dialog.kind === "skip" || dialog.kind === "stop" || dialog.kind === "restart" ? (
+                <ScheduleAsk
+                    // After a write the row moves or leaves its tab once the model catches up, so focus skips it.
+                    finalFocus={() => (wrote.current ? sheetOrList() : askFocus(dialog.opener, dialog.schedule.id))}
+                    kind={dialog.kind}
+                    onApprove={(current) => {
+                        wrote.current = true;
+                        onAsked(dialog.kind, current);
+                    }}
+                    onClose={onClose}
+                    open
                     schedule={schedule}
                 />
             ) : null}
@@ -403,6 +431,7 @@ export function RecurringScreen({ data, search, setSearch, writes }: ScreenProps
     const exportCsv = useExport(data);
     const [dialog, setDialog] = useState<Dialogs | null>(null);
     const addButton = useRef<HTMLButtonElement>(null);
+    const stoppedInForm = useRef(false);
     const [stepDir, setStepDir] = useState<"next" | "prev" | undefined>(undefined);
     const opened = useRef<{ item: string; key: string } | null>(null);
     const latestSearch = useLatest(search);
@@ -464,6 +493,25 @@ export function RecurringScreen({ data, search, setSearch, writes }: ScreenProps
             : null;
 
     const live = (each: Schedule) => byId.get(each.id) ?? null;
+    const askAbout = (kind: AskKind, each: Schedule) => {
+        const current = live(each);
+        if (current) {
+            const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+            setDialog({ kind, opener, schedule: current });
+        }
+    };
+    const asked = (kind: AskKind, current: Schedule) => {
+        if (kind === "skip") {
+            writes.run(toast.skipped({ name: current.name }).value, skippedDue(writes.current(), current, now()));
+        } else if (kind === "stop") {
+            writes.run(toast.stopped({ name: current.name }).value, stoppedSchedule(current, now()));
+        } else {
+            writes.run(
+                toast.restarted({ name: current.name }).value,
+                restartedSchedule(writes.current(), current, now())
+            );
+        }
+    };
     const actions: ScheduleActions = {
         confirm: (candidate) => setDialog({ candidate, kind: "confirm" }),
         dismiss: (candidate) =>
@@ -508,15 +556,7 @@ export function RecurringScreen({ data, search, setSearch, writes }: ScreenProps
                 setDialog({ kind: "remove", schedule: current });
             }
         },
-        restart: (each) => {
-            const current = live(each);
-            if (current) {
-                writes.run(
-                    toast.restarted({ name: current.name }).value,
-                    restartedSchedule(writes.current(), current, now())
-                );
-            }
-        },
+        restart: (each) => askAbout("restart", each),
         resume: (each) => {
             const current = live(each);
             if (current) {
@@ -526,12 +566,7 @@ export function RecurringScreen({ data, search, setSearch, writes }: ScreenProps
                 );
             }
         },
-        stop: (each) => {
-            const current = live(each);
-            if (current) {
-                writes.run(toast.stopped({ name: current.name }).value, stoppedSchedule(current, now()));
-            }
-        },
+        stop: (each) => askAbout("stop", each),
     };
 
     const openCandidate = (key: string) => {
@@ -564,9 +599,8 @@ export function RecurringScreen({ data, search, setSearch, writes }: ScreenProps
         setSearch({ edit: null });
     };
     const skipDue = (target: Schedule) => {
-        const current = live(target);
-        if (current && current.due.length > 0) {
-            writes.run(toast.skipped({ name: current.name }).value, skippedDue(writes.current(), current, now()));
+        if (live(target)?.due.length) {
+            askAbout("skip", target);
         }
     };
     const confirmAll = () => {
@@ -741,6 +775,7 @@ export function RecurringScreen({ data, search, setSearch, writes }: ScreenProps
                     <ScreenDialogs
                         dialog={dialog}
                         model={model}
+                        onAsked={asked}
                         onClose={close}
                         onLogged={follow}
                         onRemoved={(id) => (search.item === id ? setSearch({ item: null }) : undefined)}
@@ -778,10 +813,18 @@ export function RecurringScreen({ data, search, setSearch, writes }: ScreenProps
             />
             <ScheduleForm
                 addFocus={() => (schedule || picked || dialog ? null : addButton.current)}
+                editFocus={() => {
+                    const stopped = stoppedInForm.current;
+                    stoppedInForm.current = false;
+                    return stopped ? sheetOrList() : null;
+                }}
                 onClose={() => setSearch({ edit: null })}
                 onSave={save}
                 onStop={(target) => {
-                    actions.stop(target);
+                    stoppedInForm.current = true;
+                    if (live(target)?.state === "active") {
+                        asked("stop", target);
+                    }
                     setSearch({ edit: null });
                 }}
                 target={formOpen ? { key: search.edit ?? NEW_SCHEDULE, schedule: editing } : null}

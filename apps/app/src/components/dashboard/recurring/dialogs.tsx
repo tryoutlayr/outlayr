@@ -25,6 +25,7 @@ import type { PauseMode, ScheduleDraft } from "@/lib/recurring-writes";
 import { amountText, FlowDialog } from "../accounts/fields";
 import { Pick, useCategoryNoun, useCategoryOptions } from "../transactions/entry-form";
 import { StateBadge } from "./all";
+import { ScheduleAsk } from "./ask";
 import { CandidateTile, ScheduleTile, useChargeMoney, useDay, useRepeatText } from "./parts";
 import { AccountPick, DayField } from "./schedule-form";
 
@@ -163,12 +164,13 @@ export function LogDialog({
     charge: Charge;
     onClose: () => void;
     onLog: (override: LogOverride) => void;
-    onSkip: () => void;
+    onSkip: (schedule: Schedule) => void;
     schedule: Schedule;
 }) {
     const copy = useIntlayer("dashboard-recurring");
     const { ledger } = useDashboard();
     const days = useDay();
+    const [asking, setAsking] = useState(false);
     const currency = schedule.seed.currency ?? ledger.currency;
     const [day, setDay] = useState(charge.day);
     const [dayInvalid, setDayInvalid] = useState(false);
@@ -228,7 +230,7 @@ export function LogDialog({
                     </div>
                 </Dialog.Body>
                 <Dialog.Footer className="flex-wrap">
-                    <Button className="me-auto max-sm:w-full" onClick={onSkip} variant="outline">
+                    <Button className="me-auto max-sm:w-full" onClick={() => setAsking(true)} variant="outline">
                         {schedule.due.length > 1
                             ? copy.log.skipAll({ count: String(schedule.due.length) })
                             : copy.log.skip}
@@ -247,6 +249,14 @@ export function LogDialog({
                         {copy.actions.logIt}
                     </Button>
                 </Dialog.Footer>
+                {/* Nested, so Cancel and Escape land back on this form with its draft. */}
+                <ScheduleAsk
+                    kind="skip"
+                    onApprove={onSkip}
+                    onClose={() => setAsking(false)}
+                    open={asking}
+                    schedule={schedule}
+                />
             </FlowDialog>
         </Shell>
     );

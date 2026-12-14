@@ -307,7 +307,7 @@ export function SchedulePanel({
                 size={wide ? "auto" : "full"}
             >
                 {shown ? (
-                    <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col" ref={surface}>
+                    <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col" data-recurring-sheet ref={surface}>
                         <PanelBar
                             docked={false}
                             more={more}
