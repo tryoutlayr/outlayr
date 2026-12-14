@@ -9,23 +9,26 @@ export type Surface = "app" | "site";
 
 const LEGACY_CONSENT = "__ph_opt_in_out_";
 
-// A visitor may skip the build that introduces the stable key. Never import another token's grant.
-export function migrateConsent(storage: Storage, token: string, key: string) {
-    if (storage.getItem(key) !== null) {
-        return;
+// Pin the key, not a copy of the choice. An older open tab can still change the same value.
+export function consentStorageKey(storage: Storage, token: string, surface: Surface) {
+    const binding = `outlayr.posthog.consentKey.${surface}`;
+    const saved = storage.getItem(binding);
+    if (saved?.startsWith(LEGACY_CONSENT)) {
+        return saved;
     }
-    const previous = storage.getItem(LEGACY_CONSENT + token);
-    if (previous === "0" || previous === "1") {
-        storage.setItem(key, previous);
-        return;
-    }
-    for (let i = 0; i < storage.length; i += 1) {
-        const name = storage.key(i);
-        if (name?.startsWith(LEGACY_CONSENT) && storage.getItem(name) === "0") {
-            storage.setItem(key, "0");
-            return;
+    let key = LEGACY_CONSENT + token;
+    // A visitor may have skipped straight to the new region. Never import a different token's grant.
+    if (storage.getItem(key) === null) {
+        for (let i = 0; i < storage.length; i += 1) {
+            const name = storage.key(i);
+            if (name?.startsWith(LEGACY_CONSENT) && storage.getItem(name) === "0") {
+                key = name;
+                break;
+            }
         }
     }
+    storage.setItem(binding, key);
+    return key;
 }
 
 const PUBLIC_PAGE =

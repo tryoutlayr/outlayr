@@ -3,7 +3,7 @@ import * as Schema from "effect/Schema";
 import type { PostHog, Properties } from "posthog-js";
 
 import type { Surface } from "./analytics-privacy";
-import { migrateConsent, protectEvent, publicPage, safeUrl } from "./analytics-privacy";
+import { consentStorageKey, protectEvent, publicPage, safeUrl } from "./analytics-privacy";
 
 export type Consent = "denied" | "granted" | "pending";
 
@@ -129,12 +129,11 @@ export const startAnalytics = Effect.fn("Analytics.start")(function* startAnalyt
     });
     site = surface === "site";
     const marketing = publicPage(surface, new URL(location.href));
-    const consentKey = `outlayr.posthog.consent.${surface}`;
-    let storageAvailable = true;
+    let consentKey: string | undefined;
     try {
-        migrateConsent(localStorage, token, consentKey);
+        consentKey = consentStorageKey(localStorage, token, surface);
     } catch {
-        storageAvailable = false;
+        // Without a readable choice, leave consent pending.
     }
     client.init(token, {
         advanced_disable_feature_flags: true,
@@ -177,7 +176,7 @@ export const startAnalytics = Effect.fn("Analytics.start")(function* startAnalyt
         recordOnFirstInteraction(client);
     }
     const sendsGpc = "globalPrivacyControl" in navigator && navigator.globalPrivacyControl === true;
-    const asksFirst = !storageAvailable || country === null || ASK_FIRST.has(country) || sendsGpc;
+    const asksFirst = consentKey === undefined || country === null || ASK_FIRST.has(country) || sendsGpc;
     if (!asksFirst && client.get_explicit_consent_status() === "pending") {
         client.opt_in_capturing({ captureEventName: false });
     }

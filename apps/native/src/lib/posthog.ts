@@ -18,7 +18,6 @@ const crashStorage: PostHogCustomStorage = {
 };
 
 const options = {
-    before_send: [scrubQueryParams, groupStacklessExceptions, dropLaunchUrl],
     customAppProperties: (properties) => ({
         ...properties,
         $os_name: Platform.select({ android: "Android", ios: "iOS" }),
@@ -32,15 +31,40 @@ export let posthog: PostHog | null = null;
 // oxlint-disable-next-line import/no-mutable-exports -- the independent crash client waits for the same device read.
 export let crashReporter: PostHog | null = null;
 
-// The SDK can send launch events immediately, and its stored opt-outs are scoped to the project token.
+let allowAnalytics = false;
+let allowCrashes = false;
+let launchTarget: string | undefined;
+
+export function captureAppLink(target: string, initial: boolean) {
+    if (posthog === null && initial) {
+        launchTarget = target;
+    } else if (allowAnalytics) {
+        posthog?.capture("app_link_opened", { cold_start: initial, target });
+    }
+}
+
+const scrubbers = [scrubQueryParams, groupStacklessExceptions, dropLaunchUrl];
+
+// Persisted SDK grants override defaultOptIn, including during automatic launch events.
 export function startPostHog(share: boolean, crash: boolean) {
+    allowAnalytics = share;
+    allowCrashes = crash;
     const token = ENV.EXPO_PUBLIC_POSTHOG_PROJECT_TOKEN;
     if (__DEV__ || !token || posthog !== null) {
         return;
     }
-    posthog = new PostHog(token, { ...options, defaultOptIn: share });
+    posthog = new PostHog(token, {
+        ...options,
+        before_send: [(event) => (allowAnalytics ? event : null), ...scrubbers],
+        defaultOptIn: share,
+    });
+    if (launchTarget !== undefined) {
+        captureAppLink(launchTarget, true);
+        launchTarget = undefined;
+    }
     const reporter = new PostHog(token, {
         ...options,
+        before_send: [(event) => (allowCrashes ? event : null), ...scrubbers],
         captureAppLifecycleEvents: false,
         customStorage: crashStorage,
         defaultOptIn: crash,

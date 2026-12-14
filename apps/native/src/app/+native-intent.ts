@@ -6,7 +6,7 @@ import { backupHandover } from "@/lib/backup-handover";
 import { deepLinkTarget, inviteLink, redirectLaunchPath } from "@/lib/deep-links";
 import { holdInviteLink } from "@/lib/pending-invite-link";
 import { isPlaidOAuthReturn } from "@/lib/plaid-link";
-import { posthog } from "@/lib/posthog";
+import { captureAppLink } from "@/lib/posthog";
 import { prefetchProfileInvite } from "@/lib/profile-sharing";
 import { handOverStripeReturn, stripeReturnUrl } from "@/lib/stripe-link";
 
@@ -22,7 +22,7 @@ export function redirectSystemPath(event: { path: string | null; initial: boolea
     }
     const handover = event.path === null ? null : backupHandover(event.path);
     if (handover !== null) {
-        posthog?.capture("app_link_opened", { cold_start: event.initial, target: "backup_file" });
+        captureAppLink("backup_file", event.initial);
         if (event.initial) {
             drainLaunchURL();
         }
@@ -32,7 +32,7 @@ export function redirectSystemPath(event: { path: string | null; initial: boolea
     }
     const target = event.path === null ? null : deepLinkTarget(event.path);
     if (target !== null) {
-        posthog?.capture("app_link_opened", { cold_start: event.initial, target });
+        captureAppLink(target, event.initial);
     }
     const path = redirectLaunchPath(event, drainLaunchURL);
     const invite = path === null ? null : inviteLink(path);
