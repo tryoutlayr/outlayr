@@ -83,7 +83,7 @@ export function useInsightsFormat({
         signedShare: wholePercentFormat(numberLocale, "exceptZero"),
         /** A ratio as a signed percent to exactly one decimal, or "0%" when that rounds away: "+4.0%". */
         signedTenths: (ratio: number) => {
-            const tenth = Math.round(ratio * 1000) / 10;
+            const tenth = Math.round(ratio * 100 * 10) / 10;
             return tenth === 0 ? share(0) : tenthPercent.format(tenth);
         },
         /** A ratio as a whole number for copy that writes its own %: "1,167". */
