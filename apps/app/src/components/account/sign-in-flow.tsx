@@ -134,11 +134,14 @@ export function SignInFlow({ onDone, target }: { onDone: (method: SignInMethod) 
     const emailInput = useRef<HTMLInputElement>(null);
     const passwordInput = useRef<HTMLInputElement>(null);
     const codeInput = useRef<HTMLInputElement>(null);
-    const [refused, setRefused] = useState<{ key: FailureKey } | null>(null);
+    const newCodeButton = useRef<HTMLButtonElement>(null);
+    const [focusTo, setFocusTo] = useState<{ key: FailureKey } | null>(null);
 
     // After the render, so the field already says why it is invalid when a screen reader lands on it.
-    useMirror([refused], ([request]) => {
-        const fields: Partial<Record<FailureKey, HTMLInputElement | null>> = {
+    useMirror([focusTo], ([request]) => {
+        const fields: Partial<Record<FailureKey, HTMLElement | null>> = {
+            // Locked, the code input is disabled and would drop focus to the page.
+            attempts: newCodeButton.current,
             code: codeInput.current,
             credentials: passwordInput.current,
             email: emailInput.current,
@@ -160,7 +163,7 @@ export function SignInFlow({ onDone, target }: { onDone: (method: SignInMethod) 
 
     const fail = (key: FailureKey) => {
         setError(key);
-        setRefused({ key });
+        setFocusTo({ key });
     };
 
     const run = (program: Effect.Effect<void, AuthFailure>, action: Action = "other") => {
@@ -221,6 +224,7 @@ export function SignInFlow({ onDone, target }: { onDone: (method: SignInMethod) 
             resendVerificationCode(email, () => {
                 setCode("");
                 setResent(true);
+                setFocusTo({ key: "code" });
             })
         );
 
@@ -231,6 +235,7 @@ export function SignInFlow({ onDone, target }: { onDone: (method: SignInMethod) 
             resendResetCode(email, () => {
                 setCode("");
                 setResent(true);
+                setFocusTo({ key: "code" });
             })
         );
 
@@ -379,7 +384,14 @@ export function SignInFlow({ onDone, target }: { onDone: (method: SignInMethod) 
                 />
                 {band}
                 {locked ? (
-                    <Button className="w-full" disabled={busy} onClick={resendVerification} size="lg" type="button">
+                    <Button
+                        className="w-full"
+                        disabled={busy}
+                        onClick={resendVerification}
+                        ref={newCodeButton}
+                        size="lg"
+                        type="button"
+                    >
                         {copy.resend}
                     </Button>
                 ) : (
