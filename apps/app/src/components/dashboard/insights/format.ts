@@ -12,6 +12,10 @@ import { moneyFormatter } from "@/lib/money-format";
 
 const spanKind = (span: Period) => periodKindOf(span.key) ?? "month";
 
+/** A ratio as a signed percent to one decimal, in the reader's number locale: "+1,166.7%". */
+export const signedPercentFormat = (numberLocale: string) =>
+    new Intl.NumberFormat(numberLocale, { maximumFractionDigits: 1, signDisplay: "exceptZero", style: "percent" });
+
 export function useInsightsFormat({
     currency,
     firstDayOfMonth,
@@ -28,11 +32,7 @@ export function useInsightsFormat({
     const monthDay = new Intl.DateTimeFormat(dated, { day: "numeric", month: "short", timeZone: "UTC" });
     const plain = new Intl.NumberFormat(numberLocale, { maximumFractionDigits: 1, notation: "compact" });
     const tenths = new Intl.NumberFormat(numberLocale, { maximumFractionDigits: 1 });
-    const signedPercent = new Intl.NumberFormat(numberLocale, {
-        maximumFractionDigits: 1,
-        signDisplay: "exceptZero",
-        style: "percent",
-    });
+    const signedPercent = signedPercentFormat(numberLocale);
     const dayFormat = new Intl.DateTimeFormat(date, { day: "numeric", month: "short", timeZone: "UTC" });
     const shortMonth = new Intl.DateTimeFormat(dated, { month: "short", timeZone: "UTC" });
     const longMonth = new Intl.DateTimeFormat(date, { month: "long", timeZone: "UTC" });

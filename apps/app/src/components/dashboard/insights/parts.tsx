@@ -8,10 +8,12 @@ import type { ComponentProps, CSSProperties, ReactNode } from "react";
 
 import { Glyph } from "@/components/dashboard/accounts/glyph";
 import type { DashboardSearch } from "@/components/dashboard/shell/filters";
+import { useNumberLocale } from "@/lib/exchange-locale";
 import { viewTransition } from "@/lib/motion";
 
+import { signedPercentFormat } from "./format";
+
 const PERCENT = 100;
-const TENTHS = 10;
 
 export const FIGURE = "dash-figure";
 
@@ -156,11 +158,6 @@ export function MeasureStrip({ measures }: { measures: readonly Measure[] }) {
     );
 }
 
-const signedPercent = (delta: number) => {
-    const percent = Math.round(delta * PERCENT * TENTHS) / TENTHS;
-    return `${percent > 0 ? "+" : ""}${percent}%`;
-};
-
 export type Tone = "bad" | "flat" | "good";
 
 /** What a change means: up is good when more is better, and no change is flat. */
@@ -189,10 +186,11 @@ export function Pill({ children, tone }: { children: string; tone: Tone }) {
 
 /** A change against another span as a signed percent, coloured by whether that direction is good. */
 export function Change({ delta, goodDirection = "up" }: { delta: number | null; goodDirection?: KpiGoodDirection }) {
+    const numberLocale = useNumberLocale();
     if (delta === null) {
         return null;
     }
-    return <Pill tone={toneOf(delta, goodDirection)}>{signedPercent(delta)}</Pill>;
+    return <Pill tone={toneOf(delta, goodDirection)}>{signedPercentFormat(numberLocale).format(delta)}</Pill>;
 }
 
 /** A plain figure in the same pill as a change, for a share that is neither good nor bad. */
