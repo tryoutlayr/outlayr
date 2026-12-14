@@ -1,6 +1,6 @@
 import { wallNoon } from "@outlayr/money/ledger-zone";
 import { LANGUAGES } from "@outlayr/shared/i18n";
-import { Badge } from "panelui-web/badge";
+import { Fragment } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
@@ -9,9 +9,9 @@ import type { Condition } from "@/lib/rules";
 
 import { useCategoryName } from "../home/format";
 
-export const CELL = "h-14 px-3 py-0 align-middle first:ps-4 last:pe-3.5";
-export const HEAD = "text-app-caption! h-10 px-3 font-medium first:ps-4 last:pe-3.5";
-export const NAME = "text-app-body font-medium whitespace-nowrap";
+export const CELL = "h-14 px-3 py-1 align-middle whitespace-normal first:ps-4 last:pe-2 sm:h-16";
+export const HEAD = "text-app-caption! h-9 px-3 font-medium first:ps-4 last:pe-2";
+export const NAME = "text-app-body font-medium";
 export const FIGURE = "dash-figure whitespace-nowrap";
 export const LIT = "bg-primary/10 hover:bg-primary/10";
 export const NOTE = "text-muted-foreground text-app-label";
@@ -53,16 +53,17 @@ export function CategoryBadge({ id }: { id: string | null }) {
     const { test } = useIntlayer("dashboard-rules");
     const found = id === null ? null : look(id);
     if (!found) {
-        return <span className="text-muted-foreground text-app-label whitespace-nowrap">{test.noCategory}</span>;
+        return <span className="text-muted-foreground text-app-label">{test.noCategory}</span>;
     }
     return (
-        <Badge
-            className="rounded-app-xs text-app-caption h-6 gap-1.5 px-2 font-medium whitespace-nowrap"
-            variant="outline"
-        >
-            <i className="size-1.5 flex-none rounded-full" style={{ backgroundColor: found.color }} />
-            {found.name}
-        </Badge>
+        <span className="text-app-label inline-flex max-w-full min-w-0 items-start gap-1.5">
+            <i
+                aria-hidden
+                className="mt-1.5 size-1.5 flex-none rounded-full"
+                style={{ backgroundColor: found.color }}
+            />
+            <span className="min-w-0 wrap-anywhere">{found.name}</span>
+        </span>
     );
 }
 
@@ -74,7 +75,7 @@ export function TagMarks({ ids, names }: { ids: readonly string[]; names: Readon
                 return name === undefined
                     ? []
                     : [
-                          <span className="text-muted-foreground text-app-caption whitespace-nowrap" key={id}>
+                          <span className="text-muted-foreground text-app-caption wrap-anywhere" key={id}>
                               #{name}
                           </span>,
                       ];
@@ -104,10 +105,28 @@ export function useConditionText() {
 export function ConditionChip({ condition }: { condition: Condition }) {
     const text = useConditionText()(condition);
     return (
-        <span className="bg-app-fill rounded-app-xs text-app-caption inline-flex h-6 items-center gap-1 px-1.5 whitespace-nowrap">
-            <span className="text-muted-foreground">{text.field}</span>
-            {text.op}
-            <span className="dash-figure max-w-40 truncate">{text.value}</span>
+        <span className="text-app-label min-w-0 wrap-anywhere">
+            <span className="text-muted-foreground">
+                {text.field} {text.op}
+            </span>{" "}
+            <span className={condition.field === "amount" ? "dash-figure" : undefined}>{text.value}</span>
+        </span>
+    );
+}
+
+export function ConditionList({ conditions }: { conditions: readonly Condition[] }) {
+    return (
+        <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+            {conditions.map((condition, index) => (
+                <Fragment key={`${condition.field}:${condition.op}:${String(condition.value)}`}>
+                    {index === 0 ? null : (
+                        <span aria-hidden className="text-app-ghost">
+                            ·
+                        </span>
+                    )}
+                    <ConditionChip condition={condition} />
+                </Fragment>
+            ))}
         </span>
     );
 }
