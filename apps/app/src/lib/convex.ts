@@ -1,5 +1,6 @@
 import { createIsomorphicFn } from "@tanstack/react-start";
 import { ConvexReactClient } from "convex/react";
+import { startTransition } from "react";
 
 import { ENV } from "@/env";
 
@@ -44,9 +45,21 @@ export const serverConvexUrl = createIsomorphicFn()
     .server(() => ENV.CONVEX_INTERNAL_URL ?? process.env.CONVEX_INTERNAL_URL ?? convexUrls().convexUrl)
     .client(() => convexUrls().convexUrl);
 
+// The websocket confirms auth while server markup can still be hydrating. An urgent useConvexAuth change
+// there makes React drop that markup for an empty Suspense fallback; a transition keeps it on screen.
+class HydrationSafeClient extends ConvexReactClient {
+    override setAuth(...[fetchToken, onChange, onRefreshChange]: Parameters<ConvexReactClient["setAuth"]>) {
+        super.setAuth(
+            fetchToken,
+            onChange && ((isAuthenticated) => startTransition(() => onChange(isAuthenticated))),
+            onRefreshChange && ((isRefreshing) => startTransition(() => onRefreshChange(isRefreshing)))
+        );
+    }
+}
+
 let client: ConvexReactClient | undefined;
 
 export function convexClient() {
-    client ??= new ConvexReactClient(convexUrls().convexUrl, { expectAuth: true });
+    client ??= new HydrationSafeClient(convexUrls().convexUrl, { expectAuth: true });
     return client;
 }
