@@ -17,6 +17,15 @@ import { fill, IMPORT_APP_NAMES, parentName, targetName } from "./model";
 import type { Draft } from "./model";
 import { AppContextStrip, AppImportBar } from "./parts";
 
+function SummaryRow({ children, label }: { children: ReactNode; label: ReactNode }) {
+    return (
+        <div className="text-app-label flex min-h-9 items-center gap-3 border-b px-4 last:border-0">
+            <span className="text-muted-foreground min-w-0 flex-1 wrap-break-word">{label}</span>
+            <span className="dash-figure flex-none whitespace-nowrap">{children}</span>
+        </div>
+    );
+}
+
 interface Props {
     draft: Draft;
     onBack: () => void;
@@ -26,7 +35,7 @@ interface Props {
 const rowName = (view: CategoryView): ReactNode => (
     <span className="flex items-center gap-2.5">
         <LookTile look={{ color: view.color, emoji: null, icon: view.icon }} />
-        <span className="truncate">{view.title}</span>
+        <span className="min-w-0 wrap-anywhere whitespace-normal">{view.title}</span>
     </span>
 );
 
@@ -48,7 +57,7 @@ const valueOf = (target: CategoryTarget | undefined) => {
 };
 
 export function Categories({ draft, onBack, onChoices }: Props) {
-    const { bar, categories: copy } = useIntlayer("dashboard-import-app");
+    const { bar, categories: copy, shell, uncategorized: uncat } = useIntlayer("dashboard-import-app");
     const [tab, setTab] = useState<"expenses" | "income">("expenses");
     const { analysis, choices, ledger, snapshot } = draft;
 
@@ -122,121 +131,145 @@ export function Categories({ draft, onBack, onChoices }: Props) {
     const shown = tab === "income" && incomeRows.length > 0 ? "income" : "expenses";
     const rows = shown === "income" ? incomeRows : expenseRows;
     const tabs = (
-        <div className="flex min-w-0 flex-1 items-center gap-3">
-            <Tabs
-                className="min-w-0 flex-1"
-                onValueChange={(value) => setTab(value === "income" ? "income" : "expenses")}
-                value={shown}
-                variant="underline"
-            >
-                <Tabs.List aria-label={copy.title.value}>
-                    <Tabs.Trigger value="expenses">
-                        {copy.expenses}
+        <Tabs
+            className="min-w-0 flex-1"
+            onValueChange={(value) => setTab(value === "income" ? "income" : "expenses")}
+            value={shown}
+            variant="underline"
+        >
+            <Tabs.List aria-label={copy.title.value}>
+                <Tabs.Trigger value="expenses">
+                    {copy.expenses}
+                    <Tabs.Badge className="dash-figure text-muted-foreground bg-transparent! px-0">
+                        {expenseRows.length}
+                    </Tabs.Badge>
+                </Tabs.Trigger>
+                {incomeRows.length > 0 ? (
+                    <Tabs.Trigger value="income">
+                        {copy.income}
                         <Tabs.Badge className="dash-figure text-muted-foreground bg-transparent! px-0">
-                            {expenseRows.length}
+                            {incomeRows.length}
                         </Tabs.Badge>
                     </Tabs.Trigger>
-                    {incomeRows.length > 0 ? (
-                        <Tabs.Trigger value="income">
-                            {copy.income}
-                            <Tabs.Badge className="dash-figure text-muted-foreground bg-transparent! px-0">
-                                {incomeRows.length}
-                            </Tabs.Badge>
-                        </Tabs.Trigger>
-                    ) : null}
-                </Tabs.List>
-            </Tabs>
-            <span className="text-muted-foreground text-app-label">{copy.use}</span>
-            <Tabs
-                onValueChange={(value) => switchMode(value === "keep" ? "keep" : "match")}
-                value={choices.categoryMode}
-                variant="segmented"
-            >
-                <Tabs.List aria-label={copy.use.value}>
-                    <Tabs.Trigger value="match">{copy.outlayrs}</Tabs.Trigger>
-                    <Tabs.Trigger value="keep">{copy.mine}</Tabs.Trigger>
-                </Tabs.List>
-            </Tabs>
-        </div>
+                ) : null}
+            </Tabs.List>
+        </Tabs>
     );
 
     const kept = Object.values(choices.categories).filter((target) => target.kind !== "skip").length;
+    const newCount = Object.values(choices.categories).filter(
+        (target) => target.kind === "new" || target.kind === "sub"
+    ).length;
+    const uncategorized = analysis.uncategorized.expense + analysis.uncategorized.income;
 
     return (
         <ImportPage>
             <AppImportBar onBack={onBack} title={copy.title}>
                 <Button onClick={onBack}>{bar.done}</Button>
             </AppImportBar>
-            <AppContextStrip name={draft.name} source={draft.app} />
-            <Card head={tabs}>
-                <div className="max-sm:hidden">
-                    <DataTable
-                        head={[
-                            fill(copy.inMm.value, { app: IMPORT_APP_NAMES[draft.app] }),
-                            copy.entries,
-                            copy.goesTo,
-                            copy.how,
-                        ]}
-                        numbers={0}
-                        phoneHidden={[2, 4]}
-                    >
+            <AppContextStrip
+                name={draft.name}
+                source={draft.app}
+                trailing={
+                    <div className="text-app-label flex min-h-10 flex-wrap items-center gap-3">
+                        <span className="text-muted-foreground min-w-0 flex-1">{copy.use}</span>
+                        <Tabs
+                            onValueChange={(value) => switchMode(value === "keep" ? "keep" : "match")}
+                            value={choices.categoryMode}
+                            variant="segmented"
+                        >
+                            <Tabs.List aria-label={copy.use.value}>
+                                <Tabs.Trigger value="match">{copy.outlayrs}</Tabs.Trigger>
+                                <Tabs.Trigger value="keep">{copy.mine}</Tabs.Trigger>
+                            </Tabs.List>
+                        </Tabs>
+                    </div>
+                }
+            />
+            <div className="mt-4 grid min-w-0 items-start gap-4 @5xl:grid-cols-[minmax(0,1fr)_320px]">
+                <Card head={tabs}>
+                    <div className="max-sm:hidden">
+                        <DataTable
+                            head={[
+                                fill(copy.inMm.value, { app: IMPORT_APP_NAMES[draft.app] }),
+                                copy.entries,
+                                copy.goesTo,
+                                copy.how,
+                            ]}
+                            numbers={0}
+                            phoneHidden={[2, 4]}
+                        >
+                            {rows.map((view) => {
+                                const choice = choiceOf(view);
+                                return (
+                                    <Table.Row key={view.uid}>
+                                        <Cell className="w-2/5 min-w-40 whitespace-normal!">{rowName(view)}</Cell>
+                                        <Cell figure>{view.entryCount}</Cell>
+                                        <Cell className="w-2/5 min-w-52">
+                                            <Pick
+                                                className="h-auto! min-h-8 whitespace-normal! [&_span]:wrap-anywhere [&_span]:whitespace-normal!"
+                                                fallbackLabel={choice.fallbackLabel}
+                                                groups={choice.groups}
+                                                onPick={(value) => choice.actions[value]?.()}
+                                                value={choice.value}
+                                            />
+                                        </Cell>
+                                        <Cell className="whitespace-normal!">{howOf(view)}</Cell>
+                                    </Table.Row>
+                                );
+                            })}
+                        </DataTable>
+                    </div>
+                    <ul className="divide-border divide-y sm:hidden">
                         {rows.map((view) => {
                             const choice = choiceOf(view);
                             return (
-                                <Table.Row key={view.uid}>
-                                    <Cell className="w-full max-w-0">{rowName(view)}</Cell>
-                                    <Cell figure>{view.entryCount}</Cell>
-                                    <Cell>
-                                        <Pick
-                                            fallbackLabel={choice.fallbackLabel}
-                                            groups={choice.groups}
-                                            onPick={(value) => choice.actions[value]?.()}
-                                            value={choice.value}
-                                        />
-                                    </Cell>
-                                    <Cell>{howOf(view)}</Cell>
-                                </Table.Row>
+                                <li className="px-4 py-3" key={view.uid}>
+                                    <div className="flex min-w-0 items-baseline gap-2">
+                                        <span className="min-w-0 flex-1">{rowName(view)}</span>
+                                        <span className="dash-figure text-muted-foreground flex-none">
+                                            {view.entryCount}
+                                        </span>
+                                    </div>
+                                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                                        <span className="min-w-0 flex-1">
+                                            <Pick
+                                                className="h-auto! min-h-8 whitespace-normal! [&_span]:wrap-anywhere [&_span]:whitespace-normal!"
+                                                fallbackLabel={choice.fallbackLabel}
+                                                groups={choice.groups}
+                                                onPick={(value) => choice.actions[value]?.()}
+                                                value={choice.value}
+                                            />
+                                        </span>
+                                        <span className="text-muted-foreground text-app-caption max-w-1/2 wrap-anywhere">
+                                            {howOf(view)}
+                                        </span>
+                                    </div>
+                                </li>
                             );
                         })}
-                    </DataTable>
-                </div>
-                <ul className="divide-border divide-y sm:hidden">
-                    {rows.map((view) => {
-                        const choice = choiceOf(view);
-                        return (
-                            <li className="px-4 py-3" key={view.uid}>
-                                <div className="flex min-w-0 items-baseline gap-2">
-                                    <span className="min-w-0 flex-1">{rowName(view)}</span>
-                                    <span className="dash-figure text-muted-foreground flex-none">
-                                        {view.entryCount}
-                                    </span>
-                                </div>
-                                <div className="mt-2 flex items-center justify-between gap-2">
-                                    <span className="min-w-0 flex-1">
-                                        <Pick
-                                            fallbackLabel={choice.fallbackLabel}
-                                            groups={choice.groups}
-                                            onPick={(value) => choice.actions[value]?.()}
-                                            value={choice.value}
-                                        />
-                                    </span>
-                                    <span className="text-muted-foreground text-app-caption flex-none">
-                                        {howOf(view)}
-                                    </span>
-                                </div>
-                            </li>
-                        );
-                    })}
-                </ul>
-                <p className="text-muted-foreground text-app-label flex justify-between gap-4 px-4 py-3 leading-5">
-                    <span>{copy.note}</span>
-                    <span className="dash-figure flex-none">
-                        {copy.count.value
-                            .replace("{n}", String(kept))
-                            .replace("{total}", String(analysis.categories.length))}
-                    </span>
-                </p>
-            </Card>
+                    </ul>
+                    <p className="text-muted-foreground text-app-label flex justify-between gap-4 px-4 py-3 leading-5">
+                        <span>{copy.note}</span>
+                        <span className="dash-figure flex-none">
+                            {copy.count.value
+                                .replace("{n}", String(kept))
+                                .replace("{total}", String(analysis.categories.length))}
+                        </span>
+                    </p>
+                </Card>
+                <Card title={shell.thisImport}>
+                    <SummaryRow label={copy.title}>{analysis.categories.length.toLocaleString()}</SummaryRow>
+                    <SummaryRow label={copy.newTag}>{newCount.toLocaleString()}</SummaryRow>
+                    <SummaryRow label={uncat.title}>{uncategorized.toLocaleString()}</SummaryRow>
+                    <p className="text-muted-foreground text-app-label px-4 py-3 leading-5">
+                        {fill(uncat.subtitle.value, {
+                            expense: analysis.uncategorized.expense.toLocaleString(),
+                            income: analysis.uncategorized.income.toLocaleString(),
+                        })}
+                    </p>
+                </Card>
+            </div>
         </ImportPage>
     );
 }

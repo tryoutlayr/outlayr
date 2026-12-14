@@ -1,5 +1,6 @@
 import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import { Button } from "panelui-web/button";
+import { Frame } from "panelui-web/frame";
 import { useIntlayer } from "react-intlayer";
 
 import { Glyph } from "@/components/dashboard/accounts/glyph";
@@ -22,6 +23,13 @@ const ACCEPT = {
     moneyPro: MONEY_PRO_ACCEPT,
 } as const satisfies Record<WebImportApp, string>;
 
+const FORMAT = {
+    moneyManager: ".mmbackup",
+    tuCaja: ".xlsx",
+    bluecoins: ".fydb",
+    moneyPro: ".pdf",
+} as const satisfies Record<WebImportApp, string>;
+
 export function Intro({
     app,
     onCancel,
@@ -32,6 +40,7 @@ export function Intro({
     onFile: (file: File) => void;
 }) {
     const { bar, intro } = useIntlayer("dashboard-import-app");
+    const { history } = useIntlayer("dashboard-import");
     const drop = useFileDrop(onFile);
     const appName = IMPORT_APP_NAMES[app];
     const copy = {
@@ -70,8 +79,12 @@ export function Intro({
     }[app];
     return (
         <ImportPage>
-            <AppImportBar onBack={onCancel} title={fill(bar.title.value, { app: appName })} />
-            <div className="mt-4 flex flex-col gap-4">
+            <AppImportBar
+                backLabel={history.allSources}
+                onBack={onCancel}
+                title={fill(bar.title.value, { app: appName })}
+            />
+            <div className="mt-4 grid min-w-0 items-start gap-4 @4xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
                 <Card title={copy.title}>
                     <ol className="divide-border divide-y">
                         {copy.steps.map((step, index) => (
@@ -79,42 +92,55 @@ export function Intro({
                                 <span className="bg-app-fill dash-figure rounded-app-sm text-app-caption flex size-8 flex-none items-center justify-center border font-medium">
                                     {index + 1}
                                 </span>
-                                {step}
+                                <span className="min-w-0 wrap-break-word">{step}</span>
                             </li>
                         ))}
                     </ol>
-                    <FilePicker accept={ACCEPT[app]} onFile={onFile}>
-                        {(open) => (
-                            <div className="p-4" {...drop.props}>
-                                <div className={`${DROPZONE} h-56 ${drop.over ? "bg-app-fill" : ""}`}>
-                                    <DropTile />
-                                    <b className="text-app-body font-semibold">{copy.drop}</b>
-                                    <small className="text-muted-foreground text-app-label mt-1.5 mb-4">
-                                        {copy.hint}
-                                    </small>
-                                    <Button onClick={open}>{copy.choose}</Button>
-                                </div>
-                            </div>
-                        )}
-                    </FilePicker>
                 </Card>
-                <Card title={intro.comesOver}>
-                    <ul className="divide-border divide-y">
-                        {copy.items.map((item, index) => (
-                            <li
-                                className="text-muted-foreground text-app-label flex min-h-9 items-center justify-between gap-3 px-4"
-                                key={index}
-                            >
-                                {item}
-                                <Glyph className="text-muted-foreground" icon={Tick02Icon} size={14} />
-                            </li>
-                        ))}
-                    </ul>
-                </Card>
-                <Card title={intro.nothingFinal}>
-                    <p className="text-muted-foreground text-app-label px-4 py-3 leading-5">{intro.nothingFinalBody}</p>
-                </Card>
+                <div className="flex min-w-0 flex-col gap-4">
+                    <Frame className="min-w-0">
+                        <Frame.Panel>
+                            <FilePicker accept={ACCEPT[app]} onFile={onFile}>
+                                {(open) => (
+                                    <div className="p-4" {...drop.props}>
+                                        <div
+                                            className={`${DROPZONE} h-56 ${drop.over ? "border-primary bg-primary/6" : ""}`}
+                                        >
+                                            <DropTile />
+                                            <b className="text-app-body font-semibold">{copy.drop}</b>
+                                            <small className="text-muted-foreground text-app-label mt-1.5 wrap-break-word">
+                                                {appName} · {FORMAT[app]}
+                                            </small>
+                                            <small className="text-muted-foreground text-app-caption mt-1 max-w-xs text-center leading-4 wrap-break-word">
+                                                {copy.hint}
+                                            </small>
+                                            <Button className="mt-4" onClick={open}>
+                                                {copy.choose}
+                                            </Button>
+                                        </div>
+                                    </div>
+                                )}
+                            </FilePicker>
+                        </Frame.Panel>
+                    </Frame>
+                    <Card title={intro.comesOver}>
+                        <ul className="divide-border divide-y">
+                            {copy.items.map((item, index) => (
+                                <li
+                                    className="text-app-label flex min-h-9 items-center justify-between gap-3 px-4"
+                                    key={index}
+                                >
+                                    <span className="min-w-0 wrap-break-word">{item}</span>
+                                    <Glyph className="text-muted-foreground flex-none" icon={Tick02Icon} size={14} />
+                                </li>
+                            ))}
+                        </ul>
+                    </Card>
+                </div>
             </div>
+            <Card className="mt-4" title={intro.nothingFinal}>
+                <p className="text-muted-foreground text-app-label px-4 py-3 leading-5">{intro.nothingFinalBody}</p>
+            </Card>
         </ImportPage>
     );
 }

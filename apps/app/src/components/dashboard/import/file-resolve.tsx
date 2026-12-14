@@ -161,7 +161,7 @@ function FileAccounts({ draft, model, store }: { draft: Draft; model: FileModel;
             <div className="flex flex-col gap-4 p-4">
                 {model.accounts.map((account) => (
                     <div className="flex flex-col gap-2" key={account.value}>
-                        <span className="text-muted-foreground text-app-label truncate">
+                        <span className="text-muted-foreground text-app-label wrap-anywhere">
                             {account.value},{" "}
                             {account.count === 1 ? resolve.oneRow : resolve.rowsCount({ count: account.count })}
                         </span>
@@ -260,7 +260,7 @@ export function ResolveStep({
                 }
             >
                 <span className="text-app-label flex flex-wrap items-baseline gap-x-2">
-                    <b className="min-w-0 truncate font-medium">{fileLabel(draft)}</b>
+                    <b className="min-w-0 font-medium wrap-break-word">{fileLabel(draft)}</b>
                     <span className="text-muted-foreground dash-figure">
                         {resolve.readRows({ count: model.rows.length + model.faulty.length })}
                     </span>
@@ -324,8 +324,8 @@ export function ResolveStep({
                                 {resolve.stillHere}
                             </Banner>
                         ) : null}
-                        <Table containerClassName="overflow-x-auto">
-                            <Table.Header>
+                        <Table className="max-sm:block" containerClassName="overflow-x-auto">
+                            <Table.Header className="max-sm:sr-only">
                                 <Table.Row className="border-b-0">
                                     <Table.Head className={`${HEAD} md:w-[383px]`}>{columns.inYourFile}</Table.Head>
                                     <Table.Head align="end" className={`${HEAD} w-16`}>
@@ -337,10 +337,16 @@ export function ResolveStep({
                                     </Table.Head>
                                 </Table.Row>
                             </Table.Header>
-                            <Table.Body>
+                            <Table.Body className="max-sm:block">
                                 {visible.slice(0, shown).map((group, index) => (
-                                    <Table.Row key={group.key} {...rowProps(index)}>
-                                        <Table.Cell className={`${ROW} dash-figure text-app-label! max-w-0 truncate`}>
+                                    <Table.Row
+                                        className="max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:items-center max-sm:gap-y-1 max-sm:px-4 max-sm:py-2 max-sm:*:h-auto! max-sm:*:px-0!"
+                                        key={group.key}
+                                        {...rowProps(index)}
+                                    >
+                                        <Table.Cell
+                                            className={`${ROW} dash-figure text-app-label! wrap-anywhere whitespace-normal sm:max-w-44`}
+                                        >
                                             {group.label}
                                         </Table.Cell>
                                         <Table.Cell
@@ -349,7 +355,7 @@ export function ResolveStep({
                                         >
                                             {group.rows}
                                         </Table.Cell>
-                                        <Table.Cell className={ROW}>
+                                        <Table.Cell className={`${ROW} max-sm:col-span-2 sm:min-w-52`}>
                                             <CategoryPick
                                                 choice={group.choice}
                                                 income={group.income}
@@ -363,7 +369,7 @@ export function ResolveStep({
                                         </Table.Cell>
                                         <Table.Cell
                                             align="end"
-                                            className={`${ROW} text-muted-foreground text-app-body! whitespace-nowrap`}
+                                            className={`${ROW} text-muted-foreground text-app-body! whitespace-normal max-sm:col-span-2`}
                                         >
                                             <FoundBy found={group.found} />
                                         </Table.Cell>

@@ -5,12 +5,17 @@ import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { Glyph } from "@/components/dashboard/accounts/glyph";
+import { heldBalance } from "@/components/dashboard/accounts/model";
 import { useCategoryLook, useShortDay } from "@/components/dashboard/rules/parts";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { Pick, useCategoryOptions } from "@/components/dashboard/transactions/entry-form";
 import { AccountTile } from "@/components/ledger/tiles";
+import { openAccounts } from "@/lib/dashboard-series-ledger";
 import type { CategoryChoice } from "@/lib/import-plan";
+import { useDisplayFormat } from "@/lib/ledger-settings";
 import { transferAccounts } from "@/lib/transfer-create";
+
+import { Card } from "./parts";
 
 export const NONE = "none";
 
@@ -71,8 +76,52 @@ export function AccountPick({
     );
 }
 
-const CHIP =
-    "inline-flex h-6 max-w-full items-center gap-1.5 rounded-app-xs border px-2 text-app-caption font-medium whitespace-nowrap";
+/** The destination rail shared by upload and match: account, its currency and the balance it opens at. */
+export function DestinationCard({
+    accountId,
+    disabled = false,
+    onPick,
+}: {
+    accountId: string | null;
+    disabled?: boolean;
+    onPick: (value: string | null) => void;
+}) {
+    const { done, match, review } = useIntlayer("dashboard-import");
+    const { money } = useDisplayFormat();
+    const { ledger } = useDashboard();
+    const account = openAccounts(ledger.books).find((row) => row.localId === accountId) ?? null;
+    const balance = account === null ? null : heldBalance(ledger, account.localId);
+    const balanceLabel = account ? done.balance({ account: account.name }) : match.field.balance;
+    return (
+        <Card title={match.intoAccount}>
+            <div className="text-app-label flex min-h-10 items-center gap-3 border-b px-4">
+                <span className="text-muted-foreground flex-none">{review.account}</span>
+                <span className="ms-auto w-48 min-w-0">
+                    <AccountPick
+                        disabled={disabled}
+                        onPick={(value) => onPick(value === NONE ? null : value)}
+                        extra={[{ label: match.none.value, value: NONE }]}
+                        withCode
+                        placeholder={match.intoAccount.value}
+                        value={accountId ?? NONE}
+                    />
+                </span>
+            </div>
+            <div className="text-app-label flex min-h-9 items-center gap-3 border-b px-4 last:border-0">
+                <span className="text-muted-foreground flex-none">{match.field.currency}</span>
+                <span className="dash-figure ms-auto truncate">{account?.currency ?? "–"}</span>
+            </div>
+            <div className="text-app-label flex min-h-9 items-center gap-3 px-4">
+                <span className="text-muted-foreground min-w-0 flex-1 wrap-break-word">{balanceLabel}</span>
+                <span className="dash-figure flex-none whitespace-nowrap">
+                    {balance === null || account === null ? "–" : money(balance, account.currency)}
+                </span>
+            </div>
+        </Card>
+    );
+}
+
+const CHIP = "inline-flex min-w-0 max-w-full items-center gap-1.5 text-app-caption font-medium";
 
 const NEW = "new:";
 
@@ -117,7 +166,7 @@ export function CategoryPick({
     }
     return (
         <Pick
-            className="h-7"
+            className="h-auto! min-h-7 whitespace-normal! [&_span]:wrap-anywhere [&_span]:whitespace-normal!"
             disabled={disabled}
             onPick={(next) => {
                 if (next === NONE) {
@@ -137,18 +186,18 @@ export function CategoryPick({
     );
 }
 
-/** A finished import's category, read only: the same chip without the menu. */
+/** A finished import's category, read only: a colour dot and the name, with no pill around it. */
 export function CategoryShown({ id }: { id: string | null }) {
     const { importing } = useIntlayer("dashboard-import");
     const look = useCategoryLook();
     const found = id === null ? null : look(id);
     if (!found) {
-        return <span className={`${CHIP} border-primary/30 text-primary`}>{importing.noCategory}</span>;
+        return <span className={`${CHIP} text-primary`}>{importing.noCategory}</span>;
     }
     return (
         <span className={CHIP}>
             <i className="size-1.5 flex-none rounded-full" style={{ backgroundColor: found.color }} />
-            {found.name}
+            <span className="min-w-0 wrap-break-word">{found.name}</span>
         </span>
     );
 }

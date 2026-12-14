@@ -408,20 +408,6 @@ const dashboardImportApp = {
                 ja: "完了",
                 ko: "완료",
             }),
-            import: text(
-                "Import {n} entries",
-                "{n} Einträge importieren",
-                "Importar {n} movimientos",
-                "Importer {n} opérations",
-                "Importar {n} lançamentos",
-                {
-                    "pt-PT": "Importar {n} registos",
-                    it: "Importa {n} movimenti",
-                    nl: "{n} transacties importeren",
-                    ja: "{n}件の記録をインポート",
-                    ko: "기록 {n}건 가져오기",
-                }
-            ),
             title: text("{app}", "{app}", "{app}", "{app}", "{app}", {
                 it: "{app}",
                 nl: "{app}",

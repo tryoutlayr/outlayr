@@ -2,11 +2,32 @@ import { useIntlayer } from "react-intlayer";
 import { Skeleton } from "skullet/react";
 
 import { ImportTabs } from "./home";
-import { Card, ImportBar, ImportPage } from "./parts";
+import { ImportBar, ImportPage } from "./parts";
 
 const noop = () => undefined;
-const ROWS = [0, 1, 2, 3, 4, 5] as const;
-const STEPS = [0, 1, 2] as const;
+const FILE_ROWS = [0, 1, 2] as const;
+const APP_ROWS = [0, 1, 2, 3] as const;
+const RECENT = [0, 1, 2, 3] as const;
+
+function Group({ rows }: { rows: readonly number[] }) {
+    return (
+        <div className="flex min-w-0 flex-col gap-2">
+            <span className="bg-app-fill h-4 w-32 rounded-full" />
+            <div className="bg-card rounded-app-xl min-w-0 overflow-clip border">
+                {rows.map((row) => (
+                    <div className="flex items-center gap-3 border-t px-4 py-3 first:border-t-0" key={row}>
+                        <span className="bg-app-fill rounded-app-md size-10 flex-none" />
+                        <span className="flex min-w-0 flex-1 flex-col gap-1">
+                            <span className="bg-app-fill h-2 w-32 rounded-full" />
+                            <span className="bg-app-fill h-2 w-20 rounded-full opacity-60" />
+                        </span>
+                        <span className="bg-app-fill h-2 w-10 rounded-full" />
+                    </div>
+                ))}
+            </div>
+        </div>
+    );
+}
 
 export function ImportPending() {
     const { loadingLabel } = useIntlayer("dashboard");
@@ -15,49 +36,24 @@ export function ImportPending() {
             <ImportPage>
                 <ImportBar />
                 <ImportTabs count={0} onTab={noop} tab="new" />
-                <div className="mt-4">
-                    <Card>
-                        <div className="grid min-w-0 lg:grid-cols-[340px_minmax(0,1fr)]">
-                            <div className="border-border flex min-w-0 flex-col border-b lg:border-e lg:border-b-0">
-                                {ROWS.map((row) => (
-                                    <div className="border-border flex items-center gap-3 border-b px-4 py-3" key={row}>
-                                        <span className="bg-app-fill rounded-app-md size-10 flex-none" />
-                                        <span className="flex min-w-0 flex-1 flex-col gap-1">
-                                            <span className="bg-app-fill h-2 w-32 rounded-full" />
-                                            <span className="bg-app-fill h-2 w-20 rounded-full opacity-60" />
-                                        </span>
-                                        <span className="bg-app-fill h-2 w-10 rounded-full" />
-                                    </div>
-                                ))}
-                                <div className="flex items-center gap-2 px-4 py-3">
-                                    <span className="bg-app-fill rounded-app-xs size-4" />
-                                    <span className="bg-app-fill h-2 w-36 rounded-full" />
-                                </div>
-                            </div>
-                            <div className="min-w-0 p-5 lg:p-7">
-                                <div className="max-w-[640px]">
-                                    <div className="flex items-center gap-3">
-                                        <span className="bg-app-fill rounded-app-md size-12 flex-none" />
-                                        <div className="flex flex-col gap-1.5">
-                                            <span className="bg-app-fill h-3 w-36 rounded-full" />
-                                            <span className="bg-app-fill h-2 w-48 rounded-full opacity-60" />
-                                        </div>
-                                    </div>
-                                    <div className="mt-6 flex flex-col gap-3">
-                                        {STEPS.map((step) => (
-                                            <div className="flex items-center gap-3" key={step}>
-                                                <span className="bg-app-fill h-2 w-4 rounded-full" />
-                                                <span className="bg-app-fill h-2 w-full max-w-64 rounded-full" />
-                                            </div>
-                                        ))}
-                                    </div>
-                                    <div className="border-app-strong rounded-app-lg mt-6 flex min-h-28 items-center justify-center border border-dashed">
-                                        <span className="bg-app-fill h-2 w-40 rounded-full" />
-                                    </div>
-                                </div>
-                            </div>
+                <div className="mt-5 grid min-w-0 items-start gap-x-6 gap-y-7 md:grid-cols-2">
+                    <Group rows={FILE_ROWS} />
+                    <Group rows={APP_ROWS} />
+                </div>
+                <div className="bg-card rounded-app-xl mt-6 min-w-0 overflow-clip border">
+                    <div className="flex min-h-11 items-center gap-3 border-b px-4">
+                        <span className="bg-app-fill h-2.5 w-28 rounded-full" />
+                        <span className="bg-app-fill ms-auto h-2 w-16 rounded-full" />
+                    </div>
+                    {RECENT.map((row) => (
+                        <div className="flex items-center gap-3 border-t px-4 py-3 first:border-t-0" key={row}>
+                            <span className="bg-app-fill h-2 w-14 rounded-full" />
+                            <span className="bg-app-fill h-2 w-16 rounded-full opacity-60" />
+                            <span className="bg-app-fill h-2 w-24 rounded-full opacity-60" />
+                            <span className="bg-app-fill ms-auto h-2 w-8 rounded-full" />
+                            <span className="bg-app-fill h-2 w-12 rounded-full" />
                         </div>
-                    </Card>
+                    ))}
                 </div>
             </ImportPage>
         </Skeleton>
