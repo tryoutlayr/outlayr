@@ -9,7 +9,7 @@ import Purchases, { INTRO_ELIGIBILITY_STATUS, LOG_LEVEL } from "react-native-pur
 import type { CustomerInfo, IntroEligibility, PurchasesPackage, SubscriptionOption } from "react-native-purchases";
 
 import { heldProducts, productIdOf } from "@/domain/held-products";
-import { dateOf, proStatusOf } from "@/domain/pro-status";
+import { dateOf, fixPaymentUrlOf, proStatusOf } from "@/domain/pro-status";
 import { ENV } from "@/env";
 import { duringHandoff } from "@/lib/app-handoff";
 import type { AccountProfile } from "@/lib/auth-session";
@@ -140,6 +140,7 @@ export const proTerm = Effect.fn("RevenueCat.proTerm")(function* proTerm() {
     return {
         banking: bankingAccess(customerInfo),
         bankingStatus: proStatusOf(bank),
+        fixPaymentUrl: fixPaymentUrlOf(term, customerInfo.managementURL),
         held: heldProducts(customerInfo),
         manageUrl: customerInfo.managementURL,
         paidProductId: paid ? productId : null,

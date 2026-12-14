@@ -495,6 +495,14 @@ const settings = {
             fr: "Mensuel",
             pt: "Mensal",
         }),
+        "settings.proPlan.paymentFailed": t({
+            en: "Your payment failed. Update it to keep Pro.",
+            de: "Deine Zahlung ist fehlgeschlagen. Aktualisiere sie, um Pro zu behalten.",
+            es: "Tu pago falló. Actualízalo para mantener Pro.",
+            fr: "Ton paiement a échoué. Mets-le à jour pour garder Pro.",
+            pt: "Seu pagamento falhou. Atualize para manter o Pro.",
+            "pt-PT": "O seu pagamento falhou. Atualize-o para manter o Pro.",
+        }),
         "settings.proPlan.pro": t({
             en: "Pro",
             de: "Pro",

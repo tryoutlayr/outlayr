@@ -95,6 +95,7 @@ import type { SparklineData } from "./components/log-insights";
 import { LogInsights } from "./components/log-insights";
 import { LogNoResults } from "./components/log-no-results";
 import { LogPanes } from "./components/log-panes";
+import { LogPaymentFailed } from "./components/log-payment-failed";
 import { LogReview } from "./components/log-review";
 import { LogListRow, LogSelectedIdContext } from "./components/log-selection";
 import { LogShelf } from "./components/log-shelf";
@@ -605,6 +606,7 @@ export function Log() {
     const summaryHeader = (
         <>
             <PadProfileChip show={paneChip} />
+            <LogPaymentFailed />
             <LogBankRelink />
             {filter === "all" ? (
                 <LogInsights
@@ -697,6 +699,7 @@ export function Log() {
     const emptySummary = (
         <>
             <PadProfileChip show={paneChip} />
+            <LogPaymentFailed />
             <LogBankRelink />
             {accountsOverview || debts ? <AccountsBlock {...accountsProps} trailing={<AmountsEyeButton />} /> : null}
             {autologBanner}

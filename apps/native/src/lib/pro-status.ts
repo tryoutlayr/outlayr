@@ -12,6 +12,8 @@ interface ProTermView {
     readonly banking: boolean;
     /** The add-on's own term, whose next charge is the one a lifetime owner sees. */
     readonly bankingStatus: ProStatus | null;
+    /** Set while a Pro renewal charge is failing: where the customer replaces the card. */
+    readonly fixPaymentUrl: string | null;
     readonly held: readonly HeldProduct[];
     readonly manageUrl: string | null;
     readonly paidProductId: string | null;
@@ -30,6 +32,7 @@ interface ProTermView {
 export const UNKNOWN_PRO_TERM: ProTermView = {
     banking: false,
     bankingStatus: null,
+    fixPaymentUrl: null,
     held: [],
     manageUrl: null,
     paidProductId: null,

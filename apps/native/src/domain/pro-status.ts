@@ -23,6 +23,24 @@ export function proStatusOf(term: ProTerm | undefined): ProStatus | null {
     return { kind: term.periodType === "TRIAL" ? "trial" : "renews", on };
 }
 
+const STORE_SUBSCRIPTIONS = new Map([
+    ["APP_STORE", "https://apps.apple.com/account/subscriptions"],
+    ["PLAY_STORE", "https://play.google.com/store/account/subscriptions"],
+]);
+
+interface BillingTerm {
+    readonly billingIssueDetectedAtMillis: number | null;
+    readonly store: string;
+}
+
+/** RevenueCat clears the issue once a retry charges, so a set date means the store is still retrying the card. */
+export function fixPaymentUrlOf(term: BillingTerm | undefined, manageUrl: string | null): string | null {
+    if (term?.billingIssueDetectedAtMillis == null) {
+        return null;
+    }
+    return manageUrl ?? STORE_SUBSCRIPTIONS.get(term.store) ?? null;
+}
+
 export function dateOf(millis: number | undefined): Date | null {
     return millis === undefined ? null : new Date(millis);
 }

@@ -1,4 +1,7 @@
 import { useAtomValue } from "@effect/atom-react/Hooks";
+import AlertCircleIcon from "@hugeicons-pro/core-stroke-rounded/AlertCircleIcon";
+import ArrowRight01Icon from "@hugeicons-pro/core-stroke-rounded/ArrowRight01Icon";
+import { HugeiconsIcon } from "@hugeicons/react-native";
 import type { Period, Tier } from "@outlayr/money/pro-catalog";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { Pressable, View } from "react-native";
@@ -14,6 +17,7 @@ import type { TranslateFn } from "@/i18n/context";
 import type { Language } from "@/i18n/languages";
 import { proTermAtom, UNKNOWN_PRO_TERM } from "@/lib/pro-status";
 import { openWebLink } from "@/lib/web-link";
+import { useColors } from "@/theme/use-colors";
 
 const TIER_NAME = {
     banking: "settings.proPlan.banking",
@@ -51,8 +55,9 @@ function statusOf({ status }: HeldProduct, t: TranslateFn, language: Language): 
 export function ProPlanSection() {
     const t = useTranslation();
     const { language } = useLanguage();
+    const colors = useColors();
     const entitlement = useRevenueCat();
-    const { held, manageUrl } = AsyncResult.getOrElse(
+    const { fixPaymentUrl, held, manageUrl } = AsyncResult.getOrElse(
         useAtomValue(proTermAtom(entitlement.kind !== "unconfigured")),
         () => UNKNOWN_PRO_TERM
     );
@@ -67,6 +72,17 @@ export function ProPlanSection() {
         );
     return (
         <SettingsSection accessory={manage} title={t("settings.proPlan.title")}>
+            {fixPaymentUrl === null ? null : (
+                <Pressable
+                    accessibilityRole="link"
+                    className="border-border flex-row items-center gap-3 border-b py-3.5 active:opacity-60"
+                    onPress={() => openWebLink(fixPaymentUrl)}
+                >
+                    <HugeiconsIcon color={colors.danger} icon={AlertCircleIcon} size={18} strokeWidth={2} />
+                    <Text className="text-danger text-body flex-1">{t("settings.proPlan.paymentFailed")}</Text>
+                    <HugeiconsIcon color={colors.muted} icon={ArrowRight01Icon} size={16} strokeWidth={2.2} />
+                </Pressable>
+            )}
             {held.map((product) => (
                 <View className="border-border flex-row items-center gap-3 border-b py-3.5" key={product.productId}>
                     <Text className="text-body text-foreground flex-1">{nameOf(product, t)}</Text>
