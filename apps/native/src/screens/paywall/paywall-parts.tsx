@@ -3,7 +3,7 @@ import { useId } from "react";
 import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Svg, { Circle, Defs, Path, RadialGradient, Stop } from "react-native-svg";
+import Svg, { Circle, Defs, RadialGradient, Stop } from "react-native-svg";
 
 import { BusyText } from "@/components/busy-text";
 import { Text } from "@/components/text";
@@ -12,7 +12,7 @@ import { useTranslation } from "@/i18n/context";
 import type { TranslateFn } from "@/i18n/context";
 
 import { BANKING_ROWS, PRO_ROWS } from "./feature-rows";
-import { FeatureIcon, TileCheck } from "./paywall-icons";
+import { FeatureIcon, GoodCheck, TileCheck } from "./paywall-icons";
 import { PAYWALL } from "./paywall-palette";
 import type { PaywallMode } from "./sale-state";
 
@@ -175,16 +175,7 @@ export function KeepLine() {
                 paddingHorizontal: 12,
             }}
         >
-            <Svg height={15} viewBox="0 0 16 16" width={15}>
-                <Path
-                    d="M2 8.6 6 12.6 14 3.6"
-                    fill="none"
-                    stroke={PAYWALL.good}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                />
-            </Svg>
+            <GoodCheck />
             <Text className="shrink text-[12.5px] leading-[17px]" style={{ color: PAYWALL.muted }}>
                 {t("pro.v2.keep")}
             </Text>

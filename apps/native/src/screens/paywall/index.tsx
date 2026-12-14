@@ -15,6 +15,7 @@ import { openWebLink } from "@/lib/web-link";
 import { useWideScreen } from "@/navigation/screen-frame";
 
 import { BandChrome } from "./band-chrome";
+import { CancelAsk } from "./cancel-ask";
 import { FeatureRow, KeepRow } from "./feature-rows";
 import { LegalRow } from "./legal-row";
 import { PaywallCta } from "./paywall-cta";
@@ -279,6 +280,14 @@ export function PaywallView({ flow, personal }: { flow: PaywallFlow; personal?: 
                             onPress={flow.buy}
                             testID="paywall-cta"
                         />
+                        {flow.cancelAsk === null ? null : (
+                            <CancelAsk
+                                disabled={flow.busy !== null}
+                                onAnswer={flow.answerCancel}
+                                onSkip={flow.skipCancel}
+                                state={flow.cancelAsk}
+                            />
+                        )}
                         <TrialTerms plan={flow.plan} />
                     </>
                 ) : null}

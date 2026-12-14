@@ -22,6 +22,8 @@ import { SILENT } from "@/state/atom-command";
 import { buyPlanCommand, confirmEntitlementCommand, restorePlanCommand } from "@/state/settings-flow-commands";
 import { useAtomAction } from "@/state/use-atom-action";
 
+import { claimCancelAsk } from "./cancel-ask";
+import type { CancelAskState, CancelReason } from "./cancel-ask";
 import { purchaseNext, restoreNext } from "./purchase-result";
 import { buyableTiers, entryModeOf, paywallModeOf, saleStateOf, tiersOf } from "./sale-state";
 
@@ -133,6 +135,7 @@ export function usePaywallFlow(options: PaywallFlowOptions = {}) {
     const [failure, setFailure] = useState<TranslationKey | null>(null);
     const sale = useRef(purchaseProperties(null, trigger));
     const heldAtRestore = useRef(false);
+    const [cancelAsk, setCancelAsk] = useState<CancelAskState | null>(null);
 
     const retry = () => {
         setAttempt((count) => count + 1);
@@ -182,6 +185,8 @@ export function usePaywallFlow(options: PaywallFlowOptions = {}) {
                 const next = purchaseNext(outcome, mirrored);
                 if (next.failure !== null) {
                     setFailure(next.failure);
+                } else if (outcome === "cancelled" && claimCancelAsk()) {
+                    setCancelAsk("asking");
                 }
                 if (next.leave) {
                     leave(sale.current.tier === null || sale.current.tier === "pro" ? "pro" : "pro_banking");
@@ -223,6 +228,7 @@ export function usePaywallFlow(options: PaywallFlowOptions = {}) {
         }
         setBusy("buy");
         setFailure(null);
+        setCancelAsk(null);
         sale.current = purchaseProperties(plan, trigger);
         posthog?.capture("purchase_started", sale.current);
         const replaces = mode === "upgrade" ? subscriptionOf(term.productId) : null;
@@ -233,6 +239,15 @@ export function usePaywallFlow(options: PaywallFlowOptions = {}) {
             option: plan.trial?.option ?? null,
             replaces,
         });
+    };
+
+    const answerCancel = (reason: typeof CancelReason.Type) => {
+        posthog?.capture("purchase_cancel_reason", { ...sale.current, reason });
+        setCancelAsk("answered");
+    };
+
+    const skipCancel = () => {
+        setCancelAsk(null);
     };
 
     const restore = () => {
@@ -269,9 +284,11 @@ export function usePaywallFlow(options: PaywallFlowOptions = {}) {
     return {
         banking: term.banking,
         bankingStatus: term.bankingStatus,
+        answerCancel,
         busy,
         buy,
         canBuy,
+        cancelAsk,
         choices,
         confirm,
         empty: saleState === "plans_failed" || saleState === "no_plans",
@@ -295,6 +312,7 @@ export function usePaywallFlow(options: PaywallFlowOptions = {}) {
         retry,
         select,
         selectTier,
+        skipCancel,
         periodStart: term.periodStart,
         since: term.since,
         status: term.status,

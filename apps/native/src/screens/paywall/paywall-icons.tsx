@@ -204,6 +204,21 @@ export function BoltMark({ size }: { size: number }) {
     );
 }
 
+export function GoodCheck() {
+    return (
+        <Svg height={15} viewBox="0 0 16 16" width={15}>
+            <Path
+                d="M2 8.6 6 12.6 14 3.6"
+                fill="none"
+                stroke={PAYWALL.good}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+            />
+        </Svg>
+    );
+}
+
 /** The orange check on a selected tier tile. */
 export function TileCheck({ size }: { size: number }) {
     return (
