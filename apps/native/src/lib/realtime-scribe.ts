@@ -1,4 +1,3 @@
-import { VOICE_KEYTERMS_AT_MS } from "@outlayr/backend/confect/legal";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
@@ -96,10 +95,6 @@ export function voiceKeyterms({
     readonly accounts: readonly string[];
     readonly categoryTree: readonly { readonly children: readonly string[]; readonly name: string }[];
 }): VoiceKeyterms {
-    // The notice that announces ledger names takes effect in January; until then only currency words go out.
-    if (Date.now() < VOICE_KEYTERMS_AT_MS) {
-        return { accounts: [], categories: [] };
-    }
     return {
         accounts,
         categories: categoryTree.flatMap(({ children, name }) => [name, ...children]),

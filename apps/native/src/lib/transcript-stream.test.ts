@@ -1,5 +1,4 @@
-import { VOICE_KEYTERMS_AT_MS } from "@outlayr/backend/confect/legal";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 
 import { readOpenAiEvent } from "./realtime-openai";
 import { readScribeMessage, scribeUrl, voiceKeyterms } from "./realtime-scribe";
@@ -37,46 +36,18 @@ describe("readScribeMessage", () => {
     });
 
     it("keeps the keyterms within Scribe's 50 terms and 1,000 characters, accounts first", () => {
-        vi.useFakeTimers({ now: new Date(VOICE_KEYTERMS_AT_MS + 1000) });
-        try {
-            const accounts = ["Bancamiga", ...Array.from({ length: 4 }, (_, at) => `Account ${at}`)];
-            const children = Array.from({ length: 400 }, (_, at) => `C${at}`);
-            const sent = keytermsSent(voiceKeyterms({ accounts, categoryTree: [{ children, name: "Home" }] }));
-            expect(sent).toHaveLength(50);
-            expect(sent.reduce((chars, term) => chars + term.length, 0)).toBeLessThanOrEqual(1000);
-            expect(sent).toContain("bolívares");
-            expect(sent).toContain("Bancamiga");
+        const accounts = ["Bancamiga", ...Array.from({ length: 4 }, (_, at) => `Account ${at}`)];
+        const children = Array.from({ length: 400 }, (_, at) => `C${at}`);
+        const sent = keytermsSent(voiceKeyterms({ accounts, categoryTree: [{ children, name: "Home" }] }));
+        expect(sent).toHaveLength(50);
+        expect(sent.reduce((chars, term) => chars + term.length, 0)).toBeLessThanOrEqual(1000);
+        expect(sent).toContain("bolívares");
+        expect(sent).toContain("Bancamiga");
 
-            const long = Array.from({ length: 40 }, (_, at) => `${"Mantenimiento ".repeat(2)}${at}`);
-            const capped = keytermsSent(voiceKeyterms({ accounts, categoryTree: [{ children: long, name: "Casa" }] }));
-            expect(capped.length).toBeLessThan(50);
-            expect(capped.reduce((chars, term) => chars + term.length, 0)).toBeLessThanOrEqual(1000);
-        } finally {
-            vi.useRealTimers();
-        }
-    });
-
-    it("sends no ledger name before the notice that announces them takes effect", () => {
-        const request = {
-            accounts: ["Bancamiga"],
-            categoryTree: [{ children: ["Groceries"], name: "Food" }],
-        };
-        vi.useFakeTimers({ now: new Date(VOICE_KEYTERMS_AT_MS - 1000) });
-        try {
-            const before = keytermsSent(voiceKeyterms(request));
-            expect(before).not.toContain("Bancamiga");
-            expect(before).not.toContain("Food");
-            expect(before).not.toContain("Groceries");
-            expect(before).toContain("bolívares");
-
-            vi.setSystemTime(new Date(VOICE_KEYTERMS_AT_MS + 1000));
-            const after = keytermsSent(voiceKeyterms(request));
-            expect(after).toContain("Bancamiga");
-            expect(after).toContain("Food");
-            expect(after).toContain("Groceries");
-        } finally {
-            vi.useRealTimers();
-        }
+        const long = Array.from({ length: 40 }, (_, at) => `${"Mantenimiento ".repeat(2)}${at}`);
+        const capped = keytermsSent(voiceKeyterms({ accounts, categoryTree: [{ children: long, name: "Casa" }] }));
+        expect(capped.length).toBeLessThan(50);
+        expect(capped.reduce((chars, term) => chars + term.length, 0)).toBeLessThanOrEqual(1000);
     });
 });
 

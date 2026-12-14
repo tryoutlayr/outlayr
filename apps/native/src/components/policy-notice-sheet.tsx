@@ -128,7 +128,7 @@ export function PolicyNoticeSheetView({
                             {t("policyNotice.meta", {
                                 date: formatTargetDate(
                                     new Date(
-                                        `${utcDateString(Math.max(...notices.map((notice) => notice.effectiveAtMs)))}T12:00:00`
+                                        `${utcDateString(Math.max(...notices.map((notice) => notice.postedAtMs)))}T12:00:00`
                                     ),
                                     language
                                 ),

@@ -4,12 +4,12 @@ import type { Dictionary } from "intlayer";
 const policyNotice = {
     content: {
         "policyNotice.accept": t({
-            en: "Using Outlayr from that date means you accept these changes.",
-            de: "Wenn du Outlayr ab diesem Datum weiter nutzt, stimmst du diesen Änderungen zu.",
-            es: "Si sigues usando Outlayr desde esa fecha, aceptas estos cambios.",
-            fr: "Utiliser Outlayr à partir de cette date vaut acceptation de ces changements.",
-            pt: "Usar o Outlayr a partir dessa data significa aceitar essas mudanças.",
-            "pt-PT": "Usar o Outlayr a partir dessa data significa aceitar estas alterações.",
+            en: "These changes are already in effect. Using Outlayr means you accept them.",
+            de: "Diese Änderungen gelten bereits. Wenn du Outlayr weiter nutzt, stimmst du ihnen zu.",
+            es: "Estos cambios ya están vigentes. Si sigues usando Outlayr, los aceptas.",
+            fr: "Ces changements sont déjà en vigueur. Utiliser Outlayr vaut acceptation de ces changements.",
+            pt: "Essas mudanças já estão em vigor. Usar o Outlayr significa aceitá-las.",
+            "pt-PT": "Estas alterações já estão em vigor. Usar o Outlayr significa aceitá-las.",
         }),
         "policyNotice.both": t({
             en: "Updates to our Privacy Policy and Terms of Use",
@@ -19,11 +19,11 @@ const policyNotice = {
             pt: "Mudanças na nossa Política de Privacidade e nos nossos Termos de Uso",
         }),
         "policyNotice.meta": t({
-            en: "Takes effect · {date}",
-            de: "Gilt ab · {date}",
-            es: "Entra en vigor · {date}",
-            fr: "Entrée en vigueur · {date}",
-            pt: "Entra em vigor · {date}",
+            en: "Updated · {date}",
+            de: "Aktualisiert · {date}",
+            es: "Actualizado · {date}",
+            fr: "Mis à jour · {date}",
+            pt: "Atualizado · {date}",
         }),
         "policyNotice.ok": t({
             en: "Got it",
