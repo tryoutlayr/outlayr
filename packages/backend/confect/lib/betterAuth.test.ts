@@ -12,14 +12,17 @@ import { decodeJwt, exportJWK, generateKeyPair, SignJWT } from "jose";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import schema from "../../convex/schema";
-import { authLimiter, CallerLimit } from "./authLimits";
+import { AddressLimit, authLimiter, EmailLimit } from "./authLimits";
 import { createAuth } from "./betterAuth";
 import { EMAIL_CODE_TTL_SECONDS } from "./email";
 import { guestLimiter } from "./guestLimits";
+import { runEdge } from "./runEdge";
+import { sha256Hex } from "./sha256Hex";
 
 const modules = import.meta.glob("../../convex/**/*.ts");
 
-const isCallerBucket = Schema.is(Schema.Struct({ key: Schema.String, name: CallerLimit }));
+const isAddressLimit = Schema.is(AddressLimit);
+const isEmailBucket = Schema.is(Schema.Struct({ key: Schema.String, name: EmailLimit }));
 
 /** A throwaway P-256 key, only so `generateAppleClientSecret` has something to sign with. */
 const APPLE_TEST_KEY = `-----BEGIN PRIVATE KEY-----
@@ -470,12 +473,28 @@ describe("email limits per caller", () => {
         await expect(post("/sign-in/email", owner)).resolves.toMatchObject({ status: 200, token: expect.any(String) });
     });
 
+    it("caps sends to one address across callers, keyed on the auth secret", async () => {
+        stubEmail();
+        const { post } = emailAuth();
+        const send = (email: string, ip: number) =>
+            post("/email-otp/request-password-reset", { email }, "en", `192.0.2.${ip}`);
+        for (let ip = 1; ip <= 10; ip += 1) {
+            await expect(send(owner.email, ip)).resolves.toMatchObject({ status: 200 });
+        }
+        await expect(send(owner.email.toUpperCase(), 11)).resolves.toMatchObject({ status: 429 });
+
+        vi.stubEnv("BETTER_AUTH_SECRET", crypto.randomUUID());
+        await expect(send(owner.email, 12)).resolves.toMatchObject({ status: 200 });
+    });
+
     it("still caps password tries for one address spread over many callers", async () => {
         const { post } = await verifiedOwner();
+        const tries = [];
         for (const caller of ["192.0.2.1", "192.0.2.2", "192.0.2.3"]) {
-            await spendPasswordTries(post, owner.email, caller, 10);
+            tries.push(...(await spendPasswordTries(post, owner.email, caller, 10)));
         }
 
+        expect(tries.map(({ status }) => status)).toStrictEqual(Array.from({ length: 30 }, () => 400));
         await expect(post("/sign-in/email", owner, "en", "192.0.2.4")).resolves.toMatchObject({ status: 429 });
     });
 
@@ -533,6 +552,58 @@ describe("email limits per caller", () => {
         await expect(limited("nobody@example.com")).resolves.toStrictEqual(taken);
     });
 
+    it("keeps the address and its unkeyed hashes out of scheduled jobs and address bucket keys", async () => {
+        stubEmail();
+        const { post, t } = emailAuth();
+        const email = "Ana@Example.com";
+        await post("/sign-in/email", { email });
+        await post("/email-otp/request-password-reset", { email });
+        const jobs = await t.run(async (ctx) => ctx.db.system.query("_scheduled_functions").collect());
+        const args = JSON.stringify(jobs.map((job) => job.args));
+        for (const address of [email, email.toLowerCase()]) {
+            expect(args).not.toContain(address);
+            expect(args).not.toContain(await runEdge(sha256Hex(address)));
+        }
+        const buckets = jobs.flatMap(({ name, args: [arg] }) =>
+            name.includes("forgetEmailCaller") && isEmailBucket(arg) ? [arg] : []
+        );
+        for (const name of ["passwordPerAddress", "emailAuth"] as const) {
+            const key = buckets.find((bucket) => bucket.name === name)?.key;
+            expect(key).toMatch(/^[A-Za-z0-9+/]{43}=$/);
+            const bucket = await t.run((ctx) => authLimiter.getValue(ctx, name, { key }));
+            expect(bucket.ts).not.toBe(0);
+        }
+    });
+
+    it("keeps each address bucket until an hour after its last write", async () => {
+        const MINUTE = 60 * 1000;
+        stubEmail();
+        const { post, t } = emailAuth();
+        const spend = async () => {
+            await post("/sign-in/email", { email: owner.email });
+            await post("/email-otp/request-password-reset", { email: owner.email });
+        };
+        await spend();
+        const jobs = await t.run(async (ctx) => ctx.db.system.query("_scheduled_functions").collect());
+        const buckets = jobs.flatMap(({ args: [arg] }) =>
+            isEmailBucket(arg) && isAddressLimit(arg.name) ? [arg] : []
+        );
+        expect(buckets).toHaveLength(2);
+        const values = () =>
+            t.run(async (ctx) => Promise.all(buckets.map(({ key, name }) => authLimiter.getValue(ctx, name, { key }))));
+
+        vi.advanceTimersByTime(50 * MINUTE);
+        await spend();
+        const lastWrite = await values();
+        vi.advanceTimersByTime(10 * MINUTE);
+        await t.finishInProgressScheduledFunctions();
+        await expect(values()).resolves.toStrictEqual(lastWrite);
+
+        vi.advanceTimersByTime(50 * MINUTE);
+        await t.finishInProgressScheduledFunctions();
+        expect((await values()).map(({ ts }) => ts)).toStrictEqual([0, 0]);
+    });
+
     it("drops a caller's buckets an hour after its last try, not before", async () => {
         const MINUTE = 60 * 1000;
         const sent = stubEmail();
@@ -543,8 +614,12 @@ describe("email limits per caller", () => {
         await post("/sign-in/email", { ...owner, password: "guess" }, "en", stranger);
         await guess();
         const jobs = await t.run(async (ctx) => ctx.db.system.query("_scheduled_functions").collect());
-        const buckets = new Map(jobs.flatMap(({ args: [arg] }) => (isCallerBucket(arg) ? [[arg.name, arg.key]] : [])));
-        const touchedAt = (name: typeof CallerLimit.Type) =>
+        const buckets = new Map(
+            jobs.flatMap(({ args: [arg] }) =>
+                isEmailBucket(arg) && !isAddressLimit(arg.name) ? [[arg.name, arg.key]] : []
+            )
+        );
+        const touchedAt = (name: typeof EmailLimit.Type) =>
             t.run(async (ctx) => (await authLimiter.getValue(ctx, name, { key: buckets.get(name) ?? "" })).ts);
         expect([...buckets.keys()].toSorted()).toStrictEqual(["codeFailuresPerCaller", "passwordPerCaller"]);
 

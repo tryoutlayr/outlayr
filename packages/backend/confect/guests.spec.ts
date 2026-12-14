@@ -1,7 +1,7 @@
 import { FunctionSpec, GroupSpec } from "@confect/core";
 import * as Schema from "effect/Schema";
 
-import { CallerLimit } from "./lib/authLimits";
+import { AddressLimit, EmailLimit } from "./lib/authLimits";
 
 export default GroupSpec.make()
     .addFunction(
@@ -28,14 +28,21 @@ export default GroupSpec.make()
     .addFunction(
         FunctionSpec.internalMutation({
             name: "spendEmailCaller",
-            args: () => ({ key: Schema.String, name: CallerLimit, refund: Schema.Boolean }),
+            args: () => ({ key: Schema.String, name: EmailLimit, refund: Schema.Boolean }),
             returns: () => Schema.Boolean,
         })
     )
     .addFunction(
         FunctionSpec.internalMutation({
             name: "forgetEmailCaller",
-            args: () => ({ key: Schema.String, name: CallerLimit }),
+            args: () => ({ key: Schema.String, name: EmailLimit }),
             returns: () => Schema.Null,
+        })
+    )
+    .addFunction(
+        FunctionSpec.internalMutation({
+            name: "forgetUnkeyedAddressBuckets",
+            args: () => ({ name: AddressLimit, keys: Schema.Array(Schema.String) }),
+            returns: () => Schema.Number,
         })
     );

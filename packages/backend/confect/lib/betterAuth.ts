@@ -4,7 +4,6 @@ import { createClient } from "@convex-dev/better-auth";
 import type { GenericCtx } from "@convex-dev/better-auth";
 import { convex, crossDomain } from "@convex-dev/better-auth/plugins";
 import { requireActionCtx, requireRunMutationCtx } from "@convex-dev/better-auth/utils";
-import type { RateLimiter } from "@convex-dev/rate-limiter";
 import type { BetterAuthPlugin } from "better-auth";
 import { APIError, createAuthMiddleware, getSessionFromCtx, isAPIError } from "better-auth/api";
 import { makeSignature, symmetricDecrypt } from "better-auth/crypto";
@@ -22,8 +21,7 @@ import { importPKCS8, SignJWT } from "jose";
 import { components, internal } from "../../convex/_generated/api";
 import type { DataModel } from "../../convex/_generated/dataModel";
 import authConfig from "../../convex/auth.config";
-import type { CallerLimit } from "./authLimits";
-import { authLimiter } from "./authLimits";
+import type { EmailLimit } from "./authLimits";
 import { callerAddress } from "./callerAddress";
 import { authSettings } from "./config";
 import { accountExistsEmail, codeEmail, EMAIL_CODE_TTL_SECONDS, EmailError, emailLanguage } from "./email";
@@ -33,7 +31,6 @@ import { GUEST_BUCKET_REFILL_MS, guestLimiter } from "./guestLimits";
 import { AppleLifecycleError, appleCredentialLifecycle } from "./providerLifecycle";
 import { runEdge, runEdgeSync } from "./runEdge";
 import { sendEmail } from "./sendEmail";
-import { sha256Hex } from "./sha256Hex";
 
 function allowedHosts(siteUrl: string, convexSiteUrl: Option.Option<string>) {
     return [...new Set([siteUrl, ...Option.toArray(convexSiteUrl)].map((url) => new URL(url).host))];
@@ -85,16 +82,11 @@ const emailKeys = Effect.fn("BetterAuth.emailKeys")(function* emailKeys(endpoint
     const perCaller = yield* Effect.promise(() =>
         makeSignature(`${address}|${Option.getOrElse(caller, () => "unknown")}`, endpoint.context.secret)
     );
-    return Option.some({ perAddress: yield* sha256Hex(address), perCaller });
+    const perAddress = yield* Effect.promise(() => makeSignature(address, `${endpoint.context.secret}:perAddress`));
+    return Option.some({ perAddress, perCaller });
 });
 
-const limitEmail = (
-    ctx: GenericCtx<DataModel>,
-    name: typeof authLimiter extends RateLimiter<infer Limits> ? keyof Limits & string : never,
-    key: string
-) => Effect.promise(() => authLimiter.limit(requireRunMutationCtx(ctx), name, { key }));
-
-const spendEmailCaller = (ctx: GenericCtx<DataModel>, name: typeof CallerLimit.Type, key: string, refund = false) =>
+const spendEmailCaller = (ctx: GenericCtx<DataModel>, name: typeof EmailLimit.Type, key: string, refund = false) =>
     Effect.promise(() =>
         requireRunMutationCtx(ctx).runMutation(internal.guests.spendEmailCaller, { key, name, refund })
     );
@@ -107,7 +99,7 @@ const emailAllowed = Effect.fn("BetterAuth.emailAllowed")(function* emailAllowed
     if (path === "/sign-in/email") {
         return (
             (yield* spendEmailCaller(ctx, "passwordPerCaller", perCaller)) &&
-            (yield* limitEmail(ctx, "passwordPerAddress", perAddress)).ok
+            (yield* spendEmailCaller(ctx, "passwordPerAddress", perAddress))
         );
     }
     // Spent up front so parallel guesses can't all pass; a right code is credited back in `hooks.after`.
@@ -115,7 +107,7 @@ const emailAllowed = Effect.fn("BetterAuth.emailAllowed")(function* emailAllowed
         return yield* spendEmailCaller(ctx, "codeFailuresPerCaller", perCaller);
     }
     if (EMAIL_SENDING_PATHS.has(path)) {
-        return (yield* limitEmail(ctx, "emailAuth", perAddress)).ok;
+        return yield* spendEmailCaller(ctx, "emailAuth", perAddress);
     }
     return true;
 });

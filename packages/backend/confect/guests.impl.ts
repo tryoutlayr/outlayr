@@ -11,7 +11,7 @@ import { MutationCtx, MutationRunner, Scheduler } from "./_generated/services";
 import { forgetUsage } from "./accountDeletion";
 import spec from "./guests.spec";
 import { purgeUserBatch } from "./lib/account";
-import { authLimiter, CALLER_BUCKET_REFILL_MS } from "./lib/authLimits";
+import { authLimiter, emailBucketForgetDelayMs } from "./lib/authLimits";
 import { convexSiteUrl } from "./lib/config";
 import { GUEST_BUCKET_REFILL_MS, guestLimiter } from "./lib/guestLimits";
 import { outboundHttp } from "./lib/http";
@@ -125,8 +125,7 @@ const forgetCaller = FunctionImpl.make(
     }, Effect.orDie)
 );
 
-// Spends from (or refunds to) an email sign-in bucket keyed on a caller's IP. Every write moves its refill time, so the
-// job that drops it is scheduled in the same transaction: no bucket can outlive its window.
+// Each spend or refund moves the refill time, so schedule cleanup in the same transaction as the write.
 const spendEmailCaller = FunctionImpl.make(
     spec,
     "spendEmailCaller",
@@ -138,7 +137,7 @@ const spendEmailCaller = FunctionImpl.make(
         if (ok) {
             const scheduler = yield* Scheduler;
             yield* scheduler.runAfter(
-                Duration.millis(CALLER_BUCKET_REFILL_MS),
+                Duration.millis(emailBucketForgetDelayMs(name)),
                 refs.internal.guests.forgetEmailCaller,
                 { key, name }
             );
@@ -147,6 +146,7 @@ const spendEmailCaller = FunctionImpl.make(
     }, Effect.orDie)
 );
 
+// An earlier job must leave a caller or address bucket alone if a later write moved its refill time.
 const forgetEmailCaller = FunctionImpl.make(
     spec,
     "forgetEmailCaller",
@@ -154,10 +154,36 @@ const forgetEmailCaller = FunctionImpl.make(
         const ctx = yield* MutationCtx;
         const { ts } = yield* Effect.promise(() => authLimiter.getValue(ctx, name, { key }));
         const now = yield* Clock.currentTimeMillis;
-        if (now - ts >= CALLER_BUCKET_REFILL_MS) {
+        if (now - ts >= emailBucketForgetDelayMs(name)) {
             yield* Effect.promise(() => authLimiter.reset(ctx, name, { key }));
         }
         return null;
+    }, Effect.orDie)
+);
+
+const unkeyedAddress = /^[0-9a-f]{64}$/;
+
+const forgetUnkeyedAddressBuckets = FunctionImpl.make(
+    spec,
+    "forgetUnkeyedAddressBuckets",
+    Effect.fn("Guests.forgetUnkeyedAddressBuckets")(function* forgetUnkeyedAddressBuckets({ keys, name }) {
+        if (keys.length > 100) {
+            return yield* Effect.die(new Error("Pass at most 100 address keys per batch"));
+        }
+        const ctx = yield* MutationCtx;
+        let deleted = 0;
+        for (const key of keys) {
+            if (!unkeyedAddress.test(key)) {
+                continue;
+            }
+            // A missing bucket has timestamp zero. Reset alone cannot tell us whether it deleted anything.
+            const { ts } = yield* Effect.promise(() => authLimiter.getValue(ctx, name, { key }));
+            if (ts !== 0) {
+                yield* Effect.promise(() => authLimiter.reset(ctx, name, { key }));
+                deleted += 1;
+            }
+        }
+        return deleted;
     }, Effect.orDie)
 );
 
@@ -167,5 +193,6 @@ export default GroupImpl.make(spec).pipe(
     Layer.provide(forgetCaller),
     Layer.provide(spendEmailCaller),
     Layer.provide(forgetEmailCaller),
+    Layer.provide(forgetUnkeyedAddressBuckets),
     GroupImpl.finalize
 );

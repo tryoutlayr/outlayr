@@ -20,4 +20,5 @@ export default {
 ["forgetCaller"]: RegisteredConvexFunction.register({ ...definitions["forgetCaller"], handler: forward(definitions["forgetCaller"].handler) }),
 ["spendEmailCaller"]: RegisteredConvexFunction.register({ ...definitions["spendEmailCaller"], handler: forward(definitions["spendEmailCaller"].handler) }),
 ["forgetEmailCaller"]: RegisteredConvexFunction.register({ ...definitions["forgetEmailCaller"], handler: forward(definitions["forgetEmailCaller"].handler) }),
+["forgetUnkeyedAddressBuckets"]: RegisteredConvexFunction.register({ ...definitions["forgetUnkeyedAddressBuckets"], handler: forward(definitions["forgetUnkeyedAddressBuckets"].handler) }),
 } as RegisteredFunctions.FromGroupSpec<typeof import("../../guests.spec")["default"]>;
