@@ -2267,20 +2267,6 @@ const dashboardInstallments = {
                     ko: "다음 {{amount}}, {{date}}",
                 })
             ),
-            overdueSince: insert(
-                t({
-                    en: "Overdue since {{date}}",
-                    de: "Überfällig seit {{date}}",
-                    es: "Vencido desde el {{date}}",
-                    "es-ES": "Vencido desde el {{date}}",
-                    fr: "En retard depuis le {{date}}",
-                    pt: "Vencido desde {{date}}",
-                    it: "In ritardo dal {{date}}",
-                    nl: "Achterstallig sinds {{date}}",
-                    ja: "{{date}}から延滞中",
-                    ko: "{{date}}부터 연체",
-                })
-            ),
             noPayments: t({
                 en: "No payments",
                 de: "Keine Zahlungen",

@@ -30,6 +30,29 @@ import type { Cadence, InstallmentView, PlanView } from "./model";
 
 export const BADGE = "text-app-caption! h-6 rounded-md px-2 font-medium";
 
+/** A settled empty: title, one line and the real action. Outlines belong to the pending view only. */
+export function EmptyNote({
+    action,
+    body,
+    className = "px-4 py-8",
+    title,
+}: {
+    action?: ReactNode;
+    body?: ReactNode;
+    className?: string;
+    title: ReactNode;
+}) {
+    return (
+        <div className={`flex flex-wrap items-center justify-between gap-x-6 gap-y-4 ${className}`}>
+            <div className="min-w-0">
+                <p className="text-app-body text-foreground font-medium">{title}</p>
+                {body ? <p className="text-muted-foreground text-app-label mt-1 max-w-96">{body}</p> : null}
+            </div>
+            {action ? <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2">{action}</div> : null}
+        </div>
+    );
+}
+
 function FactRow({ label, note, value }: { label: ReactNode; note?: ReactNode; value: ReactNode }) {
     return (
         <div className="flex min-h-10 items-center gap-3 border-b py-1.5 last:border-0">
