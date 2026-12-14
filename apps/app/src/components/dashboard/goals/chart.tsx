@@ -6,6 +6,7 @@ import { MUTED } from "@/components/dashboard/accounts/accounts-ui";
 import { Y_LABEL, useMonthShort } from "@/components/dashboard/accounts/worth-chart";
 import { useDateFormat, useMonthYear, useWholeMoney } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
+import { useChartMotion } from "@/lib/chart-motion";
 
 import type { GoalChart, GoalView } from "./model";
 import { useGoalMoney } from "./parts";
@@ -97,6 +98,7 @@ export function GoalChartPlot({ chart, ratio, view }: { chart: GoalChart; ratio:
     const format = useGoalMoney();
     const { ledger } = useDashboard();
     const axis = useAxisMoney();
+    const chartMotion = useChartMotion();
     const { reached } = view.progress;
     const spoken = (_datum: PlotDatum, index: number) => {
         const point = chart.data[index];
@@ -136,6 +138,7 @@ export function GoalChartPlot({ chart, ratio, view }: { chart: GoalChart; ratio:
                 labelForDatum={spoken}
                 xDataKey="day"
                 yDomain={[floor, top]}
+                {...chartMotion}
             >
                 <Plot.Rule color="var(--color-border)" y={view.target} />
                 {reached ? null : <Plot.Line color={MUTED} dashArray="4 3" dataKey="pace" strokeWidth={1.25} />}
