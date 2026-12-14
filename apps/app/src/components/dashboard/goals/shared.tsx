@@ -67,7 +67,7 @@ function PaceMeter({ label, share, tone, value }: { label: ReactNode; share: num
                     style={{ background: tone, width: `${clamp(share) * PERCENT}%` }}
                 />
             </span>
-            <span className="dash-figure w-16 flex-none text-end">{value}</span>
+            <span className="dash-figure min-w-16 flex-none text-end">{value}</span>
         </div>
     );
 }
@@ -101,7 +101,7 @@ function Scenarios({ plan }: { plan: PacePlan }) {
                         className="text-app-label flex items-center gap-2 border-t py-1.5 first:border-t-0"
                         key={`${scenario.kind}-${index}`}
                     >
-                        <span className="dash-figure w-16 flex-none font-medium">
+                        <span className="dash-figure min-w-16 flex-none font-medium">
                             {format(scenario.amount, ledger.currency)}
                         </span>
                         {label}

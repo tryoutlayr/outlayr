@@ -50,7 +50,7 @@ export function MobileBar() {
     const openFlow = useOpenFlow();
     const title = useSectionTitle();
     return (
-        <header className="dash-mobile-bar bg-app-bg sticky top-0 z-20 flex items-center gap-1 lg:hidden">
+        <header className="dash-mobile-bar bg-app-bg sticky top-0 z-20 flex items-center gap-0.5 lg:hidden">
             <Sidebar.Trigger
                 collapseLabel={nav.close.value}
                 expandLabel={nav.open.value}
