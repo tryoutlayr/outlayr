@@ -5,6 +5,7 @@ import type { GenericCtx } from "@convex-dev/better-auth";
 import { convex, crossDomain } from "@convex-dev/better-auth/plugins";
 import { requireActionCtx, requireRunMutationCtx } from "@convex-dev/better-auth/utils";
 import { HOUR, RateLimiter } from "@convex-dev/rate-limiter";
+import type { BetterAuthPlugin } from "better-auth";
 import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { makeSignature, symmetricDecrypt } from "better-auth/crypto";
 import { betterAuth } from "better-auth/minimal";
@@ -96,6 +97,31 @@ const CODE_PURPOSES = new Map<string, "change" | "reset" | "verify">([
 ]);
 
 const decodeProviderBody = Schema.decodeUnknownOption(Schema.Struct({ provider: Schema.String }));
+
+const decodeHiddenCodeFailure = Schema.decodeUnknownOption(
+    Schema.Struct({ code: Schema.Literals(["OTP_EXPIRED", "TOO_MANY_ATTEMPTS"]) })
+);
+
+// An expired or used-up code answered apart from a wrong one tells a guesser that an address has a code pending.
+// `hooks.after` can swap the error body but not its status, so the response is replaced whole.
+const uniformCodeFailures = {
+    id: "uniform-code-failures",
+    onResponse: async (response) => {
+        if (response.status !== 400 && response.status !== 403) {
+            return;
+        }
+        const body: unknown = await response
+            .clone()
+            .json()
+            .catch(() => null);
+        if (Option.isNone(decodeHiddenCodeFailure(body))) {
+            return;
+        }
+        const headers = new Headers(response.headers);
+        headers.delete("content-length");
+        return { response: Response.json({ code: "INVALID_OTP", message: "Invalid OTP" }, { headers, status: 400 }) };
+    },
+} satisfies BetterAuthPlugin;
 
 export const authComponent = createClient<DataModel>(components.betterAuth);
 
@@ -348,6 +374,7 @@ function createAuth(ctx: GenericCtx<DataModel>) {
                 jwksRotateOnTokenGenerationError: true,
                 jwt: { expirationSeconds: CONVEX_JWT_SECONDS },
             }),
+            uniformCodeFailures,
         ],
         session: {
             expiresIn: LONGEST_COOKIE_MAX_AGE_SECONDS,

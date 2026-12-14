@@ -12,6 +12,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import schema from "../../convex/schema";
 import { createAuth } from "./betterAuth";
+import { EMAIL_CODE_TTL_SECONDS } from "./email";
 import { guestLimiter } from "./guestLimits";
 
 const modules = import.meta.glob("../../convex/**/*.ts");
@@ -187,7 +188,7 @@ function emailAuth() {
             },
             method: "POST",
         });
-        const json: { code?: string; token?: string | null } = await response.json();
+        const json: { code?: string; message?: string; token?: string | null } = await response.json();
         return { ...json, cookie: response.headers.get("set-cookie"), status: response.status };
     };
     return { drain, post, t };
@@ -331,6 +332,86 @@ describe("email sign-in", () => {
 
         expect(statuses.slice(0, 10)).toStrictEqual(Array.from({ length: 10 }, () => 401));
         expect(statuses.at(-1)).toBe(429);
+    });
+});
+
+describe("failed codes", () => {
+    const password = "correct horse";
+    const nobody = "nobody@example.com";
+    const otherThan = (code: string) => (code === "000000" ? "111111" : "000000");
+
+    function codeAuth() {
+        const sent = stubEmail();
+        const auth = emailAuth();
+        const latestCode = async () => {
+            await auth.drain();
+            return codeIn(sent.findLast(({ text }) => /\d{6}/u.test(text)));
+        };
+        return { ...auth, latestCode };
+    }
+
+    it("answers a wrong, expired or used-up verification code like one never sent", async () => {
+        const { advance, latestCode, post } = { ...codeAuth(), advance: vi.advanceTimersByTime };
+        const none = await post("/email-otp/verify-email", { email: nobody, otp: "000000" });
+        expect(none).toMatchObject({ code: "INVALID_OTP", status: 400 });
+
+        await post("/sign-up/email", { email: "ana@example.com", name: "", password });
+        const code = await latestCode();
+        for (let attempt = 0; attempt < 4; attempt += 1) {
+            await expect(
+                post("/email-otp/verify-email", { email: "ana@example.com", otp: otherThan(code) })
+            ).resolves.toStrictEqual(none);
+        }
+        await expect(post("/email-otp/verify-email", { email: "ana@example.com", otp: code })).resolves.toStrictEqual(
+            none
+        );
+
+        await post("/sign-up/email", { email: "bea@example.com", name: "", password });
+        const late = await latestCode();
+        advance((EMAIL_CODE_TTL_SECONDS + 1) * 1000);
+        await expect(post("/email-otp/verify-email", { email: "bea@example.com", otp: late })).resolves.toStrictEqual(
+            none
+        );
+
+        await post("/email-otp/send-verification-otp", { email: "bea@example.com", type: "email-verification" });
+        await expect(
+            post("/email-otp/verify-email", { email: "bea@example.com", otp: await latestCode() })
+        ).resolves.toMatchObject({ status: 200, token: expect.any(String) });
+    });
+
+    it("answers a wrong, expired or used-up reset code like one never sent", async () => {
+        const { latestCode, post } = codeAuth();
+        const email = "cy@example.com";
+        const reset = (otp: string, to = email) =>
+            post("/email-otp/reset-password", { email: to, otp, password: "new password!" });
+        const check = (otp: string, to = email) =>
+            post("/email-otp/check-verification-otp", { email: to, otp, type: "forget-password" });
+        const none = await reset("000000", nobody);
+        expect(none).toMatchObject({ code: "INVALID_OTP", status: 400 });
+        await expect(check("000000", nobody)).resolves.toStrictEqual(none);
+
+        await post("/sign-up/email", { email, name: "", password });
+        await post("/email-otp/verify-email", { email, otp: await latestCode() });
+        await post("/email-otp/request-password-reset", { email });
+        const code = await latestCode();
+        for (const guess of [check, reset, check, reset]) {
+            await expect(guess(otherThan(code))).resolves.toStrictEqual(none);
+        }
+        await expect(reset(code)).resolves.toStrictEqual(none);
+
+        await post("/email-otp/request-password-reset", { email });
+        const late = await latestCode();
+        vi.advanceTimersByTime((EMAIL_CODE_TTL_SECONDS + 1) * 1000);
+        await expect(check(late)).resolves.toStrictEqual(none);
+
+        await post("/email-otp/request-password-reset", { email });
+        const fresh = await latestCode();
+        await expect(check(fresh)).resolves.toMatchObject({ status: 200 });
+        await expect(reset(fresh)).resolves.toMatchObject({ status: 200 });
+        await expect(post("/sign-in/email", { email, password: "new password!" })).resolves.toMatchObject({
+            status: 200,
+            token: expect.any(String),
+        });
     });
 });
 
