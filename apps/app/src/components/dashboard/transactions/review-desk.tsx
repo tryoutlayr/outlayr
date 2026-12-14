@@ -1,5 +1,4 @@
 import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
-import ArrowLeft01Icon from "@hugeicons/core-free-icons/ArrowLeft01Icon";
 import ArrowUp01Icon from "@hugeicons/core-free-icons/ArrowUp01Icon";
 import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
 import { useEventListener, useOnChange } from "@outlayr/shared/lifecycle";
@@ -7,7 +6,7 @@ import { useBlocker } from "@tanstack/react-router";
 import { Button } from "panelui-web/button";
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { useIntlayer } from "react-intlayer";
+import { useIntlayer, useLocale } from "react-intlayer";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { MerchantTile } from "@/components/ledger/tiles";
@@ -21,7 +20,6 @@ import { photoSrc } from "@/lib/photo-src";
 import { useDateFormat } from "../home/format";
 import { figureOf } from "../home/rows";
 import type { FoldedRow } from "../home/rows";
-import { useDocked } from "../insights/use-wide";
 import { EntryEditor } from "./entry-form";
 import type { ReviewEditor } from "./entry-form";
 import { ReviewEvidence } from "./review-evidence";
@@ -235,7 +233,7 @@ function ReadRow({ children, label }: { children: ReactNode; label: ReactNode })
     return (
         <div className="border-border text-app-body flex min-h-11 items-center justify-between gap-3 border-b py-2">
             <span className="text-muted-foreground shrink-0">{label}</span>
-            <span className="min-w-0 truncate text-end font-medium">{children}</span>
+            <span className="min-w-0 text-end font-medium wrap-anywhere">{children}</span>
         </div>
     );
 }
@@ -268,7 +266,11 @@ function ReviewSummary({ list, name, row }: { list: LedgerList; name: string; ro
                         {row.income ? kind.income : kind.expense}
                     </span>
                 </span>
-                <span className="shrink-0 font-mono font-semibold tabular-nums">{amount}</span>
+                <span
+                    className={`shrink-0 font-mono font-semibold tabular-nums ${row.income ? "text-app-income" : "text-app-spend"}`}
+                >
+                    {amount}
+                </span>
             </div>
             <div>
                 <ReadRow label={columns.category}>{row.feeFor === null ? list.names.category(row.topId) : ""}</ReadRow>
@@ -299,25 +301,21 @@ function QueueDone({ empty, onExit, skipped }: { empty: boolean; onExit: () => v
 }
 
 function DeskHeading({
-    at,
     busy,
     next,
     onClose,
     onStep,
+    position,
     previous,
-    total,
 }: {
-    at: number;
     busy: boolean;
     next: string | undefined;
     onClose: () => void;
     onStep: (id: string) => void;
+    position: ReactNode;
     previous: string | undefined;
-    total: number;
 }) {
-    const words = useIntlayer("dashboard-review-desk");
     const { detail } = useIntlayer("dashboard-transactions");
-    const position = words.position({ at: String(at), total: String(total) });
     const step = (id: string | undefined, icon: typeof ArrowUp01Icon, label: string) => (
         <IconButton
             disabled={busy || id === undefined}
@@ -332,33 +330,17 @@ function DeskHeading({
         />
     );
     return (
-        <>
-            <IconButton
-                className="xl:hidden"
-                icon={ArrowLeft01Icon}
-                label={words.done.back.value}
-                onClick={onClose}
-                size="sm"
-            />
-            <span className="text-app-body min-w-0 truncate font-medium xl:hidden">{words.title}</span>
+        <span className="ms-auto flex shrink-0 items-center gap-1">
             <output
                 aria-live="polite"
-                className="text-muted-foreground text-app-caption min-w-0 truncate font-mono tabular-nums"
+                className="text-muted-foreground text-app-caption min-w-0 font-mono tabular-nums"
             >
                 {position}
             </output>
-            <span className="ms-auto flex items-center gap-1">
-                {step(previous, ArrowUp01Icon, detail.previous.value)}
-                {step(next, ArrowDown01Icon, detail.next.value)}
-                <IconButton
-                    className="max-xl:hidden"
-                    icon={Cancel01Icon}
-                    label={detail.hints.close.value}
-                    onClick={onClose}
-                    size="sm"
-                />
-            </span>
-        </>
+            {step(previous, ArrowUp01Icon, detail.previous.value)}
+            {step(next, ArrowDown01Icon, detail.next.value)}
+            <IconButton icon={Cancel01Icon} label={detail.hints.close.value} onClick={onClose} size="sm" />
+        </span>
     );
 }
 
@@ -390,13 +372,15 @@ function ReviewFooter({
                 <span className="text-muted-foreground text-app-label">{words.lastOne}</span>
             ) : (
                 <button
-                    className="hover:bg-app-hover focus-visible:ring-ring rounded-app-sm -mx-2 flex min-h-9 items-center gap-2 px-2 text-start outline-none focus-visible:ring-2"
+                    className="hover:bg-app-hover focus-visible:ring-ring rounded-app-sm -mx-2 flex min-h-9 flex-wrap items-center gap-x-2 gap-y-1 px-2 text-start outline-none focus-visible:ring-2"
                     onClick={() => onNext(next.id)}
                     type="button"
                 >
                     <span className="text-muted-foreground text-app-label shrink-0">{words.upNext}</span>
-                    <span className="min-w-0 truncate font-medium">{list.names.merchant(next)}</span>
-                    <span className="text-muted-foreground ms-auto shrink-0 font-mono tabular-nums">
+                    <span className="min-w-0 flex-1 basis-28 truncate font-medium">{list.names.merchant(next)}</span>
+                    <span
+                        className={`ms-auto max-w-full overflow-x-auto font-mono whitespace-nowrap tabular-nums ${entry?.income ? "text-app-income" : "text-app-spend"}`}
+                    >
                         {money(entry?.income ? figure.amount : -figure.amount, ledger.currency, "always")}
                     </span>
                 </button>
@@ -433,7 +417,8 @@ export function ReviewDesk(props: ReviewDeskProps) {
     const { dirty, list, onDirtyChange, onExit, rows } = props;
     const { ledger } = useDashboard();
     const { columns } = useIntlayer("dashboard-ledger");
-    const docked = useDocked();
+    const words = useIntlayer("dashboard-review-desk");
+    const { locale } = useLocale();
     const { active, position, total, confirm, busy, editor, goTo, leave, review, skip, skipped, skippedCount, step } =
         useReviewQueue(props);
 
@@ -475,17 +460,6 @@ export function ReviewDesk(props: ReviewDeskProps) {
         ) : null;
     const inspector = (
         <div className="flex min-h-0 flex-1 flex-col">
-            <div className="border-border flex h-12 shrink-0 items-center gap-1 border-b px-3">
-                <DeskHeading
-                    at={position}
-                    busy={busy}
-                    next={followingId}
-                    onClose={leave}
-                    onStep={goTo}
-                    previous={before(rows, skipped, active.id)}
-                    total={total}
-                />
-            </div>
             <div
                 className={`min-h-0 flex-1 px-4 py-3 ${step === undefined ? "" : "app-step-in"}`}
                 data-step={step}
@@ -500,13 +474,9 @@ export function ReviewDesk(props: ReviewDeskProps) {
                         onDirtyChange={onDirtyChange}
                     >
                         {labels}
-                        {docked ? null : evidence}
                     </EntryEditor>
                 ) : (
-                    <>
-                        <ReviewSummary list={list} name={name} row={active} />
-                        {docked ? null : evidence}
-                    </>
+                    <ReviewSummary list={list} name={name} row={active} />
                 )}
             </div>
             <ReviewFooter
@@ -522,25 +492,60 @@ export function ReviewDesk(props: ReviewDeskProps) {
     );
 
     return (
-        <div className="flex min-h-0 flex-1 flex-col xl:flex-row xl:items-stretch" data-review-desk>
+        <div
+            className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)] xl:items-start"
+            data-review-desk
+        >
             {confirm}
-            <div className="flex min-w-0 flex-1 flex-col max-xl:hidden">
-                <ReviewList
-                    activeId={active.id}
-                    list={list}
-                    onSelect={(id) => {
-                        if (!busy) {
-                            goTo(id);
-                        }
-                    }}
-                    rows={rows}
-                    skipped={skipped}
-                />
+            <div className="flex min-w-0 flex-col gap-4">
+                <section className="rounded-app-lg bg-card flex min-w-0 flex-col border">
+                    <header className="flex min-h-11 flex-wrap items-center gap-2 border-b px-4 py-1">
+                        <h2 className="text-app-title min-w-0 truncate font-semibold">{words.title}</h2>
+                        <span className="text-muted-foreground text-app-caption font-mono tabular-nums">
+                            {total.toLocaleString(locale)}
+                        </span>
+                    </header>
+                    <ReviewList
+                        activeId={active.id}
+                        list={list}
+                        onSelect={(id) => {
+                            if (!busy) {
+                                goTo(id);
+                            }
+                        }}
+                        rows={rows}
+                        skipped={skipped}
+                    />
+                </section>
+                {doc ? (
+                    <section className="rounded-app-lg bg-card flex min-w-0 flex-col border">
+                        <header className="flex min-h-11 flex-wrap items-center gap-2 border-b px-4 py-1">
+                            <h2 className="text-app-title min-w-0 truncate font-semibold">{words.originalTitle}</h2>
+                        </header>
+                        <div className="px-4 pt-3">
+                            <ReviewSummary list={list} name={name} row={active} />
+                        </div>
+                    </section>
+                ) : null}
                 {evidence}
             </div>
-            <aside className="border-border flex min-h-0 flex-1 flex-col xl:w-[392px] xl:flex-none xl:border-s">
+            <section className="rounded-app-lg bg-card flex min-w-0 flex-col border max-xl:order-first">
+                <header className="flex min-h-11 flex-wrap items-center gap-2 border-b px-4 py-1">
+                    <h2 className="text-app-title min-w-0 truncate font-semibold">{words.entryTitle}</h2>
+                    <DeskHeading
+                        busy={busy}
+                        next={followingId}
+                        onClose={leave}
+                        onStep={goTo}
+                        position={words.position({
+                            at: position.toLocaleString(locale),
+                            total: total.toLocaleString(locale),
+                        })}
+                        previous={before(rows, skipped, active.id)}
+                    />
+                </header>
                 {inspector}
-            </aside>
+            </section>
         </div>
     );
 }

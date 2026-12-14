@@ -30,8 +30,8 @@ interface ExportDialogProps {
 
 function Row({ children, label }: { children: ReactNode; label: ReactNode }) {
     return (
-        <div className="text-app-label flex min-h-10 items-center justify-between gap-4 border-b py-2 last:border-b-0">
-            <dt className="text-muted-foreground shrink-0">{label}</dt>
+        <div className="text-app-body flex min-h-11 items-center justify-between gap-3 border-b py-2 last:border-b-0">
+            <dt className="text-muted-foreground max-w-1/2 wrap-anywhere">{label}</dt>
             <dd className="min-w-0 text-end wrap-anywhere">{children}</dd>
         </div>
     );
@@ -71,7 +71,7 @@ export function ExportDialog({ onClose, onExport, open, summary }: ExportDialogP
                     </dl>
                     <section className="flex flex-col gap-2">
                         <h3 className="text-app-label font-semibold">{words.include}</h3>
-                        <label className="text-app-label flex items-center gap-2" htmlFor={checkboxId}>
+                        <label className="text-app-body flex min-h-10 items-center gap-2" htmlFor={checkboxId}>
                             <Checkbox
                                 checked={tagsAndNotes}
                                 id={checkboxId}

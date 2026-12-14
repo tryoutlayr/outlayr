@@ -12,7 +12,7 @@ import { useIntlayer } from "react-intlayer";
 import { Empty } from "@/components/dashboard/home/empty";
 import type { EmptyColumn, EmptyContent } from "@/components/dashboard/home/empty";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
-import { FeeTile, MerchantTile, TransferTile } from "@/components/ledger/tiles";
+import { AccountTile, FeeTile, MerchantTile, TransferTile } from "@/components/ledger/tiles";
 import { Checkbox } from "@/components/ui/checkbox";
 import { editableDoc } from "@/lib/bulk-writes";
 import { UNCATEGORIZED_ID } from "@/lib/dashboard-series-ledger";
@@ -35,26 +35,28 @@ import { TagPicker } from "./tag-picker";
 import type { EntryAuthors } from "./use-entry-authors";
 import type { LedgerList } from "./use-ledger-list";
 
-const FIGURE = "font-mono tabular-nums";
+const FIGURE = "font-mono tabular-nums @max-xl:w-px @max-xl:whitespace-nowrap";
 const MUTED = "text-muted-foreground truncate";
 const ROW = "group/row relative hover:bg-app-hover aria-selected:bg-app-tint/10";
 const OPEN = "before:absolute before:inset-y-0 before:start-0 before:w-0.5 before:bg-app-tint before:content-['']";
 const NO_ROWS: readonly FoldedRow[] = [];
-const PICK = "relative z-1 w-8 pe-0 ps-2 @xl:w-10 @xl:ps-3";
-const CAPTION = "text-muted-foreground text-app-caption block truncate font-normal";
+const PICK = "relative z-1 w-9 pe-0 ps-4 @max-xl:w-7";
+const CAPTION = "text-muted-foreground text-app-caption block min-w-0 font-normal";
+const CELL = "h-[52px]! py-0! in-data-[density=compact]:h-11!";
+const HEAD = "h-[37px]! py-0!";
 const ENTRY_COLUMNS: readonly Column[] = [
     "merchant",
     "category",
-    "tags",
     "account",
-    "loggedBy",
     "date",
+    "tags",
+    "loggedBy",
     "notes",
     "paidVia",
     "amount",
 ];
 
-type HeadKey = Column | "fee" | "from" | "note" | "to";
+type HeadKey = Column | "fee" | "from" | "received" | "sent" | "to";
 type LedgerCopy = ReturnType<typeof useIntlayer<"dashboard-ledger">>;
 type TransactionsCopy = ReturnType<typeof useIntlayer<"dashboard-transactions">>;
 
@@ -106,6 +108,7 @@ interface TableShared {
     onTagFocus: (id: string) => void;
     plans: ReturnType<typeof installmentTags>;
     received: TransactionsCopy["detail"]["received"];
+    sent: TransactionsCopy["detail"]["sent"];
     recurring: TransactionsCopy["recurring"];
     transfers: boolean;
     words: LedgerCopy;
@@ -131,6 +134,7 @@ interface LedgerTableProps {
     onTagEscape: (id: string) => void;
     onTagFocus: (id: string) => void;
     onUpcomingChange: (expanded: boolean) => void;
+    pagination?: ReactNode;
     picked: ReadonlySet<string>;
     picking: TablePicking;
     rows: readonly FoldedRow[];
@@ -157,7 +161,7 @@ const dueDay = (date: TableShared["date"], today: string, day: string) =>
     day.slice(0, 4) === today.slice(0, 4) ? date.day(day) : date.full(day);
 
 const openCell = (selected: boolean, barAnimate: boolean) =>
-    cn(PICK, selected && OPEN, selected && barAnimate && "app-bar-in");
+    cn(PICK, CELL, selected && OPEN, selected && barAnimate && "app-bar-in");
 
 const figureText = (
     moneyGroups: TableShared["moneyGroups"],
@@ -200,12 +204,12 @@ function Caption({
     const { account, color, tags } = extra ?? {};
     const { date, grouped, layout, ledger } = shared;
     const dayOf = planned ? (value: string) => dueDay(date, ledger.today, value) : (value: string) => date.day(value);
-    const when = (planned && grouped) || (!grouped && layout.shown("date")) ? dayOf(day) : null;
+    const when = planned || (!grouped && layout.shown("date")) ? dayOf(day) : null;
     const what = category !== null && layout.shown("category") ? category : null;
     const shownAccount = account && layout.shown("account") ? account : null;
     const shownTags = tags && layout.shown("tags") ? tags : null;
-    // Grouping drops the date column, so an upcoming row's caption is the only place its due date can show.
-    const dueOnly = planned && grouped;
+    // An upcoming row still needs a due date when the date column is hidden.
+    const dueOnly = planned && grouped && !layout.shown("date");
     const parts: CaptionPart[] = [];
     if (when !== null) {
         parts.push({ hide: dueOnly ? 4 : 1, key: "date", node: when });
@@ -223,7 +227,7 @@ function Caption({
                             style={{ backgroundColor: color }}
                         />
                     ) : null}
-                    <span className="truncate">{what}</span>
+                    <span className="min-w-0 wrap-anywhere whitespace-normal">{what}</span>
                 </span>
             ),
         });
@@ -280,7 +284,7 @@ function MerchantCell({
     const { record } = useIntlayer("dashboard-transactions");
     const plan = raw?.installmentId ? plans.get(raw.installmentId) : undefined;
     return (
-        <span className="relative flex min-w-0 items-center gap-3 font-medium">
+        <span className="relative flex min-w-0 items-center gap-2.5 font-medium">
             {reviewing ? (
                 <span
                     aria-label={words.review.dot.value}
@@ -288,7 +292,7 @@ function MerchantCell({
                 />
             ) : null}
             <span className="hidden @sm:contents">
-                {fee ? <FeeTile /> : <MerchantTile imageUrl={photoSrc(raw?.imageKey)} name={name} size="lg" />}
+                {fee ? <FeeTile /> : <MerchantTile imageUrl={photoSrc(raw?.imageKey)} name={name} size="md" />}
             </span>
             <span className="flex min-w-0 flex-col">
                 <span className="flex min-w-0 items-center gap-1">
@@ -389,8 +393,8 @@ function EntryRow({
                 const content = (
                     <span
                         className={cn(
-                            "min-w-0 text-end",
-                            row.income ? "text-app-income" : "text-app-spend",
+                            "block min-w-0 text-end whitespace-nowrap",
+                            row.income ? "text-app-income font-medium" : "text-app-spend font-medium",
                             planned && "underline decoration-dashed underline-offset-4"
                         )}
                     >
@@ -433,7 +437,9 @@ function EntryRow({
                     return null;
                 }
                 if (shared.selecting) {
-                    return <span className="block truncate">{list.names.category(row.topId)}</span>;
+                    return (
+                        <span className="block wrap-anywhere whitespace-normal">{list.names.category(row.topId)}</span>
+                    );
                 }
                 return (
                     <CategoryPicker
@@ -475,7 +481,7 @@ function EntryRow({
             }
             case "tags": {
                 const content = (
-                    <span className="text-muted-foreground flex min-w-0 gap-1.5 truncate">
+                    <span className="text-muted-foreground text-app-caption flex min-w-0 gap-1.5 truncate">
                         {rowTags.map((tag) => (
                             <span key={tag.localId}>#{tag.name}</span>
                         ))}
@@ -530,13 +536,13 @@ function EntryRow({
             {columns.map((column) => (
                 <Table.Cell
                     align={column === "amount" ? "end" : "start"}
-                    className={`${column === "date" || column === "amount" ? FIGURE : "max-w-0"} ${NARROW[column] ?? ""}`}
+                    className={`${CELL} ${column === "date" || column === "amount" ? FIGURE : "max-w-0"} ${NARROW[column] ?? ""}`}
                     key={column}
                 >
                     {cell(column)}
                 </Table.Cell>
             ))}
-            <Table.Cell className="relative z-1 hidden w-10 ps-0 @xl:table-cell">
+            <Table.Cell className={`${CELL} relative z-1 hidden w-9 ps-0 @xl:table-cell`}>
                 {shared.selecting ? null : (
                     <RowMenu
                         canEditMerchant={row.feeFor === null}
@@ -593,7 +599,11 @@ function TransferRow({ barAnimate, picked, row, selected, shared }: RowProps<Fol
         </span>
     );
     const name = list.names.merchant(row);
-    const tile = <TransferTile from={list.catalog.account(row.fromId)} to={list.catalog.account(row.toId)} />;
+    const note = [list.transferNote(row.id), authors.shared ? authors.labelOf(authors.authorOf(row)) : null]
+        .filter((part): part is string => Boolean(part))
+        .join(" · ");
+    const toLook = list.catalog.account(row.toId);
+    const tile = <TransferTile from={list.catalog.account(row.fromId)} to={toLook} />;
     const pickCell = (
         <Table.Cell className={openCell(selected, barAnimate)}>
             <Checkbox
@@ -604,7 +614,7 @@ function TransferRow({ barAnimate, picked, row, selected, shared }: RowProps<Fol
         </Table.Cell>
     );
     const menuCell = (
-        <Table.Cell className="relative z-1 hidden w-10 ps-0 @xl:table-cell">
+        <Table.Cell className={`${CELL} relative z-1 hidden w-9 ps-0 @xl:table-cell`}>
             {shared.selecting ? null : (
                 <RowMenu
                     canEditMerchant={false}
@@ -667,7 +677,7 @@ function TransferRow({ barAnimate, picked, row, selected, shared }: RowProps<Fol
                 {columns.map((column) => (
                     <Table.Cell
                         align={column === "amount" ? "end" : "start"}
-                        className={`${column === "date" || column === "amount" ? FIGURE : "max-w-0"} ${NARROW[column] ?? ""}`}
+                        className={`${CELL} ${column === "date" || column === "amount" ? FIGURE : "max-w-0"} ${NARROW[column] ?? ""}`}
                         key={column}
                     >
                         {cells[column]}
@@ -678,10 +688,14 @@ function TransferRow({ barAnimate, picked, row, selected, shared }: RowProps<Fol
         );
     }
     return (
-        <Table.Row aria-selected={picked || selected} className={ROW} key={row.id}>
+        <Table.Row
+            aria-selected={picked || selected}
+            className={cn(ROW, "[&>td]:h-[65px]! in-data-[density=compact]:[&>td]:h-11!")}
+            key={row.id}
+        >
             {pickCell}
-            <Table.Cell className="max-w-0">
-                <span className="flex min-w-0 items-center gap-3 font-medium">
+            <Table.Cell className="max-w-0 py-0!">
+                <span className="flex min-w-0 items-center gap-2.5 font-medium">
                     <span className="hidden @sm:contents">{tile}</span>
                     <span className="flex min-w-0 flex-col">
                         <button
@@ -693,26 +707,36 @@ function TransferRow({ barAnimate, picked, row, selected, shared }: RowProps<Fol
                         >
                             {list.names.account(row.fromId)}
                         </button>
-                        <span className={`${CAPTION} @3xl:hidden`}>
-                            <span className="@xl:hidden">{list.names.account(row.toId)} · </span>
+                        <span className={`${CAPTION} wrap-anywhere whitespace-normal @3xl:hidden`}>
+                            <span className="@xl:hidden">→ {list.names.account(row.toId)} · </span>
                             {date.day(row.day)}
                         </span>
+                        {note === "" ? null : (
+                            <span className={`${CAPTION} wrap-anywhere whitespace-normal`}>{note}</span>
+                        )}
                     </span>
                 </span>
             </Table.Cell>
-            <Table.Cell className={`max-w-0 truncate ${NARROW.to}`}>{list.names.account(row.toId)}</Table.Cell>
-            <Table.Cell className={`max-w-0 ${MUTED} ${NARROW.note}`}>{list.transferNote(row.id)}</Table.Cell>
-            {authors.shared ? (
-                <Table.Cell className="max-w-0">
-                    <AuthorCell authors={authors} row={row} />
-                </Table.Cell>
-            ) : null}
-            <Table.Cell className={`${FIGURE} text-muted-foreground ${NARROW.date}`}>{date.day(row.day)}</Table.Cell>
-            <Table.Cell align="end" className={`${FIGURE} text-muted-foreground ${NARROW.fee}`}>
-                {fee === null ? "" : figureText(moneyGroups, fee, ledger.currency)}
+            <Table.Cell className={`max-w-0 py-0! ${NARROW.to}`}>
+                <span className="flex min-w-0 items-center gap-2.5 font-medium">
+                    <span className="hidden @sm:contents">
+                        {toLook ? <AccountTile account={toLook} size="md" /> : null}
+                    </span>
+                    <span className="truncate">{list.names.account(row.toId)}</span>
+                </span>
             </Table.Cell>
-            <Table.Cell align="end" className={FIGURE}>
-                {amount}
+            <Table.Cell className={`py-0! ${FIGURE} text-muted-foreground ${NARROW.date}`}>
+                {date.day(row.day)}
+            </Table.Cell>
+            <Table.Cell align="end" className={`py-0! ${FIGURE}`}>
+                <span className="@xl:hidden">{amount}</span>
+                <span className="hidden @xl:inline">{figureText(moneyGroups, row.sent, row.sentCurrency)}</span>
+            </Table.Cell>
+            <Table.Cell align="end" className={`py-0! ${FIGURE} ${NARROW.received}`}>
+                {figureText(moneyGroups, arrived ?? row.arrived, row.arrivedCurrency)}
+            </Table.Cell>
+            <Table.Cell align="end" className={`py-0! ${FIGURE} ${NARROW.fee}`}>
+                {fee === null ? "" : figureText(moneyGroups, fee, ledger.currency)}
             </Table.Cell>
             {menuCell}
         </Table.Row>
@@ -723,7 +747,12 @@ function DayRow({ count, day, net, shared }: { count: number; day: string; net: 
     const { columns, date, ledger, moneyGroups, words } = shared;
     const netColumn = columns.includes("amount") ? "amount" : columns.at(-1);
     return (
-        <Table.Row className="bg-app-hover hover:bg-app-hover">
+        <Table.Row
+            className={cn(
+                "bg-app-hover hover:bg-app-hover [&>td]:h-9! [&>td]:py-1! [&>th]:h-9! [&>th]:py-1!",
+                columns.includes("date") && "@3xl:hidden"
+            )}
+        >
             {/* The label spans the pick and merchant columns the way an entry's two cells do. */}
             <Table.Head className="h-auto py-2 whitespace-normal" colSpan={2} scope="row">
                 <span className="text-app-body text-app-ink flex flex-wrap items-baseline gap-x-2 font-semibold wrap-anywhere">
@@ -755,7 +784,7 @@ function DayRow({ count, day, net, shared }: { count: number; day: string; net: 
                 }
                 return <Table.Cell className={`max-w-0 ${NARROW[column] ?? ""}`} key={column} />;
             })}
-            <Table.Cell className="hidden w-10 ps-0 @xl:table-cell" />
+            <Table.Cell className={`${CELL} hidden w-9 ps-0 @xl:table-cell`} />
         </Table.Row>
     );
 }
@@ -773,13 +802,14 @@ type SharedInput = Omit<
     | "plans"
     | "received"
     | "recurring"
+    | "sent"
     | "words"
 >;
 
 // A hook, so its result gets its own cache: built inline, the compiler folded it into the table's scope and remade it
 // on every keystroke, which re-rendered every row.
 function useTableShared(input: SharedInput): TableShared {
-    const { authors, grouped, layout, transfers } = input;
+    const { authors, layout, transfers } = input;
     const { ledger } = useDashboard();
     const words = useIntlayer("dashboard-ledger");
     const { bulk, detail, installmentOf, kind, recurring } = useIntlayer("dashboard-transactions");
@@ -790,9 +820,7 @@ function useTableShared(input: SharedInput): TableShared {
     const columns = transfers
         ? []
         : ENTRY_COLUMNS.filter(
-              (column) =>
-                  (column === "merchant" || (layout.shown(column) && (column !== "loggedBy" || authors.shared))) &&
-                  !(grouped && column === "date")
+              (column) => column === "merchant" || (layout.shown(column) && (column !== "loggedBy" || authors.shared))
           );
     return {
         ...input,
@@ -806,6 +834,7 @@ function useTableShared(input: SharedInput): TableShared {
         numberLocale,
         plans,
         received: detail.received,
+        sent: detail.sent,
         recurring,
         words,
     };
@@ -829,6 +858,7 @@ export function LedgerTable({
     onTagEscape,
     onTagFocus,
     onUpcomingChange,
+    pagination,
     picked,
     picking,
     rows,
@@ -885,13 +915,10 @@ export function LedgerTable({
         ? [
               { align: "start", key: "from", name: words.columns.from },
               { align: "start", key: "to", name: words.columns.to },
-              { align: "start", key: "note", name: words.columns.note },
-              ...(authors.shared
-                  ? [{ align: "start" as const, key: "loggedBy" as const, name: words.columns.loggedBy }]
-                  : []),
               { align: "start", key: "date", name: words.columns.date },
+              { align: "end", key: "sent", name: shared.sent },
+              { align: "end", key: "received", name: shared.received },
               { align: "end", key: "fee", name: words.columns.fee },
-              { align: "end", key: "amount", name: words.columns.amount },
           ]
         : columns.map((column) => ({
               align: column === "amount" ? "end" : "start",
@@ -918,100 +945,113 @@ export function LedgerTable({
         { bar: "w-6", className: "w-10" },
     ];
     return (
-        <Table aria-label={label} className="table-fixed" density={layout.density} framed>
-            <Table.Header>
-                <Table.Row>
-                    <Table.Head className={PICK}>
-                        <Checkbox
-                            aria-label={pageSelect.value}
-                            title={pageSelect.value}
-                            disabled={rows.length === 0}
-                            checked={picking.all}
-                            indeterminate={!picking.all && picking.some}
-                            onCheckedChange={picking.onPickAll}
-                        />
-                    </Table.Head>
-                    {heads.map((head) => (
-                        <Table.Head
-                            align={head.align}
-                            className={`${head.key === "date" && upcoming.length > 0 ? "w-36" : (WIDTHS[head.key] ?? "")} ${NARROW[head.key] ?? ""}`}
-                            key={head.key}
-                        >
-                            {head.name}
+        <div className="rounded-app-lg flex min-w-0 flex-1 flex-col overflow-clip border">
+            <Table
+                aria-label={label}
+                className="@xl:table-fixed @max-xl:[&_td]:px-1.5! @max-xl:[&_td]:py-1.5! @max-xl:[&_th]:px-1.5! @max-xl:[&_wbr]:hidden"
+                containerClassName="overflow-visible"
+                density={layout.density}
+                framed
+            >
+                <Table.Header className="hidden @xl:table-header-group">
+                    <Table.Row>
+                        <Table.Head className={`${PICK} ${HEAD}`}>
+                            <Checkbox
+                                aria-label={pageSelect.value}
+                                title={pageSelect.value}
+                                disabled={rows.length === 0}
+                                checked={picking.all}
+                                indeterminate={!picking.all && picking.some}
+                                onCheckedChange={picking.onPickAll}
+                            />
                         </Table.Head>
-                    ))}
-                    <Table.Head className="hidden w-10 @xl:table-cell" />
-                </Table.Row>
-            </Table.Header>
-            <Table.Body>
-                {empty && rows.length === 0 && upcoming.length === 0 ? (
-                    <Empty columns={emptyColumns} kind="list" {...empty} />
-                ) : null}
-                {transfers || upcoming.length === 0 ? null : (
-                    <Table.Row className="bg-app-hover hover:bg-app-hover">
-                        <Table.Cell className="py-0" colSpan={2}>
-                            <button
-                                aria-expanded={upcomingExpanded}
-                                className="text-app-label flex w-full min-w-0 flex-wrap items-center gap-x-2 py-2 text-start whitespace-normal"
-                                onClick={() => onUpcomingChange(!upcomingExpanded)}
-                                title={upcomingExpanded ? words.upcoming.hide.value : words.upcoming.show.value}
-                                type="button"
+                        {heads.map((head) => (
+                            <Table.Head
+                                align={head.align}
+                                className={`${HEAD} ${head.key === "date" && upcoming.length > 0 ? "w-36" : (WIDTHS[head.key] ?? "")} ${NARROW[head.key] ?? ""}`}
+                                key={head.key}
                             >
-                                <HugeiconsIcon
-                                    aria-hidden
-                                    className={`text-muted-foreground shrink-0 transition-transform ${upcomingExpanded ? "rotate-180" : ""}`}
-                                    icon={ArrowDown01Icon}
-                                    size={14}
-                                    strokeWidth={2}
-                                />
-                                <span className="font-semibold">{words.upcoming.title}</span>
-                                <span className="text-muted-foreground font-mono tabular-nums">{upcoming.length}</span>
-                                <span className="text-muted-foreground text-app-caption">
-                                    {words.upcoming.notCounted}
-                                </span>
-                            </button>
-                        </Table.Cell>
+                                {head.name}
+                            </Table.Head>
+                        ))}
+                        <Table.Head className={`${HEAD} hidden w-9 @xl:table-cell`} />
                     </Table.Row>
-                )}
-                {transfers || !upcomingExpanded ? null : upcoming.map((row) => rowNode(row, true))}
-                {runs === null
-                    ? rows.map((row) => rowNode(row, false))
-                    : runs.flatMap((run, index) => [
-                          <DayRow
-                              count={run.count}
-                              day={run.day}
-                              key={`day-${run.day}-${index}`}
-                              net={run.net}
-                              shared={shared}
-                          />,
-                          ...run.rows.map((row) => rowNode(row, false)),
-                      ])}
-            </Table.Body>
-        </Table>
+                </Table.Header>
+                <Table.Body>
+                    {empty && rows.length === 0 && upcoming.length === 0 ? (
+                        <Empty columns={emptyColumns} kind="list" {...empty} />
+                    ) : null}
+                    {transfers || upcoming.length === 0 ? null : (
+                        <Table.Row className="bg-app-hover hover:bg-app-hover">
+                            <Table.Cell className="py-0!" colSpan={2}>
+                                <button
+                                    aria-expanded={upcomingExpanded}
+                                    className="text-app-label flex w-full min-w-0 flex-wrap items-center gap-x-2 py-2 text-start whitespace-normal"
+                                    onClick={() => onUpcomingChange(!upcomingExpanded)}
+                                    title={upcomingExpanded ? words.upcoming.hide.value : words.upcoming.show.value}
+                                    type="button"
+                                >
+                                    <HugeiconsIcon
+                                        aria-hidden
+                                        className={`text-muted-foreground shrink-0 transition-transform ${upcomingExpanded ? "rotate-180" : ""}`}
+                                        icon={ArrowDown01Icon}
+                                        size={14}
+                                        strokeWidth={2}
+                                    />
+                                    <span className="font-semibold">{words.upcoming.title}</span>
+                                    <span className="text-muted-foreground font-mono tabular-nums">
+                                        {upcoming.length}
+                                    </span>
+                                    <span className="text-muted-foreground text-app-caption">
+                                        {words.upcoming.notCounted}
+                                    </span>
+                                </button>
+                            </Table.Cell>
+                        </Table.Row>
+                    )}
+                    {transfers || !upcomingExpanded ? null : upcoming.map((row) => rowNode(row, true))}
+                    {runs === null
+                        ? rows.map((row) => rowNode(row, false))
+                        : runs.flatMap((run, index) => [
+                              <DayRow
+                                  count={run.count}
+                                  day={run.day}
+                                  key={`day-${run.day}-${index}`}
+                                  net={run.net}
+                                  shared={shared}
+                              />,
+                              ...run.rows.map((row) => rowNode(row, false)),
+                          ])}
+                </Table.Body>
+            </Table>
+            {pagination}
+        </div>
     );
 }
 
 const NARROW: Partial<Record<HeadKey, string>> = {
     account: "hidden @4xl:table-cell",
     category: "hidden @xl:table-cell",
+    loggedBy: "hidden @5xl:table-cell",
     date: "hidden @3xl:table-cell",
     fee: "hidden @xl:table-cell",
-    note: "hidden @3xl:table-cell",
     notes: "hidden @7xl:table-cell",
     paidVia: "hidden @7xl:table-cell",
+    received: "hidden @xl:table-cell",
     tags: "hidden @5xl:table-cell",
     to: "hidden @xl:table-cell",
 };
 
 const WIDTHS: Partial<Record<HeadKey, string>> = {
-    account: "w-36",
-    amount: "w-32",
-    category: "w-44",
-    date: "w-24",
+    account: "w-[16%]",
+    amount: "w-[30%] @xl:w-[14%]",
+    category: "w-[19%]",
+    date: "w-[11%]",
     fee: "w-24",
     loggedBy: "w-32",
-    merchant: "@7xl:w-[26%]",
     notes: "w-48",
     paidVia: "w-32",
-    tags: "w-36",
+    received: "w-[30%] @xl:w-[14%]",
+    sent: "w-[30%] @xl:w-[14%]",
+    tags: "w-[10%]",
 };

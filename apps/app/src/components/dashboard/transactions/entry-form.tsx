@@ -563,7 +563,7 @@ function EntryTile({ imageUrl, name, onEdit }: { imageUrl?: string; name: string
     return (
         <button
             aria-label={merchant.edit.value}
-            className="focus-visible:ring-ring/30 shrink-0 rounded-xl outline-none focus-visible:ring-3"
+            className="focus-visible:ring-ring/30 rounded-app-lg shrink-0 outline-none focus-visible:ring-3"
             onClick={onEdit}
             title={merchant.edit.value}
             type="button"
@@ -807,7 +807,7 @@ function EntryFields({
                 )}
                 <Slot error={problem === "category" ? form.categoryRequired : null} label={form.category} quiet={quiet}>
                     <Pick
-                        className="w-full min-w-0"
+                        className="h-auto min-h-10 w-full min-w-0 whitespace-normal [&_.truncate]:wrap-anywhere [&_.truncate]:whitespace-normal"
                         invalid={problem === "category"}
                         noun={form.categoryNoun.value}
                         onPick={(categoryId) => onPick({ categoryId })}
@@ -820,7 +820,7 @@ function EntryFields({
                     />
                 </Slot>
                 {accounts.length === 0 && onCreateAccount ? (
-                    <p className="border-border text-app-label text-muted-foreground rounded-app-md col-span-full flex items-center gap-3 border px-3 py-2.5">
+                    <p className="border-border text-app-label text-muted-foreground col-span-full flex flex-wrap items-center gap-3 border-y py-2.5">
                         <span className="min-w-0 flex-1">{form.noAccountLine}</span>
                         <Button
                             className="text-app-tint shrink-0"

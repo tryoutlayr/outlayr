@@ -31,11 +31,11 @@ import { useCategoryLook } from "../rules/parts";
 import { merchantOf, SUB_OPTION, useCategoryOptions } from "./entry-form";
 import { entryNotices } from "./use-delete";
 
-const ROW = "border-app-rule flex min-h-10 items-center gap-3 border-b py-1";
+const ROW = "border-app-rule flex min-h-11 flex-wrap items-center gap-2 border-b py-2";
 const LABEL = "text-muted-foreground text-app-label w-18 shrink-0";
 const CHIP =
-    "border-app-rule rounded-app-sm text-app-label inline-flex h-app-control-sm items-center gap-1.5 border px-2.5 font-medium";
-const SECTION = "text-muted-foreground text-app-label pt-2";
+    "border-app-rule rounded-app-sm text-app-label inline-flex min-h-app-control-sm max-w-full wrap-anywhere items-center gap-1.5 border px-2.5 font-medium";
+const SECTION = "text-app-body font-medium";
 const TEXT_OPS = ["is", "contains", "startsWith"] as const satisfies readonly TextSeed["op"][];
 
 interface TextPick extends TextSeed {
@@ -68,7 +68,7 @@ function Row({
             <span className={LABEL} id={id}>
                 {label}
             </span>
-            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">{children}</div>
+            <div className="flex min-w-0 flex-1 basis-32 flex-wrap items-center gap-2">{children}</div>
         </div>
     );
 }
@@ -113,7 +113,7 @@ function TextRow({
                 {pick.op === "is" && pick.field === "merchant" ? (
                     <MerchantTile imageUrl={imageUrl} name={pick.value} size="sm" />
                 ) : null}
-                <span className="truncate">{pick.value}</span>
+                <span className="wrap-anywhere">{pick.value}</span>
             </span>
         </Row>
     );
@@ -315,7 +315,11 @@ function RuleForm({ onCreated, onDone, picked }: RuleFormProps) {
                             }}
                             value={categoryId}
                         >
-                            <Select.Trigger aria-label={copy.category.value} className="w-auto" size="sm">
+                            <Select.Trigger
+                                aria-label={copy.category.value}
+                                className="h-auto min-h-8 max-w-full wrap-anywhere whitespace-normal"
+                                size="sm"
+                            >
                                 {categories.find((option) => option.value === categoryId)?.icon}
                                 <Select.Value placeholder={copy.category.value} />
                             </Select.Trigger>

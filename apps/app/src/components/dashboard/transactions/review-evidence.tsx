@@ -47,9 +47,9 @@ export function ReviewEvidence({
     const decimals = decimalsFor(currency);
     const matches = roundMoney(total, decimals) === roundMoney(amount, decimals);
     return (
-        <section aria-label={words.receipt.value} className="border-border flex flex-col gap-3 border-t px-4 py-4">
+        <section aria-label={words.receipt.value} className="rounded-app-lg bg-card flex flex-col gap-3 border p-4">
             <div className="flex items-center justify-between gap-3">
-                <h3 className="text-app-body min-w-0 truncate font-medium">{card.of({ merchant })}</h3>
+                <h3 className="text-app-title min-w-0 truncate font-semibold">{card.of({ merchant })}</h3>
                 {imageUrl === undefined ? null : (
                     <Button
                         render={

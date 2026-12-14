@@ -2,6 +2,7 @@ import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
 import Download01Icon from "@hugeicons/core-free-icons/Download01Icon";
 import Mic01Icon from "@hugeicons/core-free-icons/Mic01Icon";
 import MoreHorizontalIcon from "@hugeicons/core-free-icons/MoreHorizontalIcon";
+import TickDouble02Icon from "@hugeicons/core-free-icons/TickDouble02Icon";
 import Upload01Icon from "@hugeicons/core-free-icons/Upload01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Link } from "@tanstack/react-router";
@@ -21,6 +22,7 @@ import { VoiceSheet } from "./voice-sheet";
 
 interface TransactionsBarProps {
     onExport: () => void;
+    onMarkAll?: (() => void) | null;
     search: PageSearch;
     setSearch: (patch: SearchPatch) => void;
     reviewing: boolean;
@@ -28,8 +30,16 @@ interface TransactionsBarProps {
     transfers: boolean;
 }
 
-export function TransactionsBar({ onExport, setup, transfers, search, setSearch, reviewing }: TransactionsBarProps) {
-    const { page, filters } = useIntlayer("dashboard-ledger");
+export function TransactionsBar({
+    onExport,
+    onMarkAll,
+    setup,
+    transfers,
+    search,
+    setSearch,
+    reviewing,
+}: TransactionsBarProps) {
+    const { page, filters, review } = useIntlayer("dashboard-ledger");
     const { detail } = useIntlayer("dashboard-transactions");
     const { add } = useIntlayer("dashboard");
     const voice = useIntlayer("dashboard-voice");
@@ -38,9 +48,22 @@ export function TransactionsBar({ onExport, setup, transfers, search, setSearch,
     const wide = useWide();
     const actions = (
         <div className="flex min-w-0 flex-wrap items-center gap-1.5 max-lg:pt-2">
-            <div className="me-auto min-w-0 lg:me-1">
+            {setup ? null : (
+                <Button className="max-lg:hidden" onClick={onExport} size="sm" variant="outline">
+                    <HugeiconsIcon icon={Download01Icon} strokeWidth={2} />
+                    {page.export}
+                </Button>
+            )}
+            <div className="me-auto min-w-0 lg:me-0">
                 <PeriodChip search={search} setSearch={setSearch} />
             </div>
+            {onMarkAll ? (
+                <Button className="max-sm:h-11" onClick={onMarkAll} size="sm" variant="outline">
+                    <HugeiconsIcon icon={TickDouble02Icon} strokeWidth={2} />
+                    <span className="@max-lg:sr-only">{review.markAll}</span>
+                </Button>
+            ) : null}
+            <span className="flex-1 max-lg:hidden" />
             <Menu>
                 <Menu.Trigger
                     aria-label={page.more.value}
