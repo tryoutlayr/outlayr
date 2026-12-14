@@ -16,9 +16,18 @@ export function syncRefusals(storage: Storage, key: string, explicitGrant = fals
     const refusals: string[] = [];
     for (let i = 0; i < storage.length; i += 1) {
         const name = storage.key(i);
-        if (name?.startsWith(LEGACY_CONSENT) && name !== key && storage.getItem(name) === "0") {
-            refusals.push(`${name}:${storage.getItem(`${name}_out_at`) ?? ""}`);
+        if (!name?.startsWith(LEGACY_CONSENT) || name === key) {
+            continue;
         }
+        const value = storage.getItem(name);
+        if (value !== "0" && value !== "false") {
+            continue;
+        }
+        // Older SDKs have no withdrawal timestamp. Both values mean denied, but a new refusal writes "0".
+        if (explicitGrant && value === "0") {
+            storage.setItem(name, "false");
+        }
+        refusals.push(`${name}:${storage.getItem(name)}:${storage.getItem(`${name}_out_at`) ?? ""}`);
     }
     if (refusals.length === 0) {
         storage.removeItem(seen);

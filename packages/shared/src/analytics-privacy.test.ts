@@ -124,6 +124,13 @@ test("honors a legacy refusal even when a visitor skips straight to a new projec
     entries.set(current, "1");
     syncRefusals(storage, current);
     expect(entries.get(current)).toBe("1");
+    // The old tab granted and then withdrew while the current project was closed.
+    entries.set(prior, "1");
+    entries.set(prior, "0");
+    syncRefusals(storage, current);
+    expect(entries.get(current)).toBe("0");
+    syncRefusals(storage, current, true);
+    entries.set(current, "1");
     entries.set("__ph_opt_in_out_us_out_at", "123456");
     syncRefusals(storage, current);
     expect(entries.get(current)).toBe("0");
