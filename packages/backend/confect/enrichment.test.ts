@@ -876,6 +876,17 @@ describe(sanitizeDomain, () => {
     ])("rejects %s before it reaches the logo fetcher", (_, domain) => {
         expect(sanitizeDomain(domain)).toBeNull();
     });
+
+    it.each(["caracas-coffee-roasters.my.canva.site", "ivoooivoo165.wixsite.com", "panaderia.square.site"])(
+        "rejects the site-builder page %s, whose favicon is the builder's",
+        (domain) => {
+            expect(sanitizeDomain(domain)).toBeNull();
+        }
+    );
+
+    it.each(["canva.com", "wix.com", "squarespace.com"])("keeps the builder's own %s as a merchant", (domain) => {
+        expect(sanitizeDomain(domain)).toBe(domain);
+    });
 });
 
 describe(sanitizeCurrencyCode, () => {
