@@ -14,6 +14,7 @@ import * as Schema from "effect/Schema";
 import { internal } from "../convex/_generated/api";
 import type { ActionCtx } from "../convex/_generated/server";
 import {
+    EMOJI_AND_TAGS_LINE,
     GROUNDED_REQUEST_TIMEOUT_MS,
     MERCHANT_RULES,
     catalogSearchHint,
@@ -33,6 +34,7 @@ import { logoExists } from "./lib/merchantLogo";
 import { corroborates, isKnowledgeKey, shouldPublish } from "./lib/merchantTrust";
 import type { KnowledgeCandidate } from "./lib/merchantTrust";
 import { budgetConfig, estimateMicros, measureMicros, WORST_CASE_SEARCH_CALLS } from "./lib/spend";
+import { tagLanguage } from "./merchantKnowledge";
 
 const FENCED_JSON = /```(?:json)?\s*([\s\S]*?)```/i;
 
@@ -114,7 +116,7 @@ function groundedInstructions(data: MerchantInput, hasHint: boolean): string {
         "Copy the bare domain from the official result, keeping its full country suffix. For a public attraction without a website, its official operator's page can qualify. Use high confidence for a clear match. Use medium when the distinctive brand and country match but the branch is unconfirmed. Never claim a branch exists based on the brand site. If sellers compete for the same name, the market conflicts or no official URL appears, return domain null and low confidence. Keep the identified brand and classify the purchase independently.",
         "If the results already show another confirmed official site of the same merchant in this market, include its distinct bare domain in alternateDomain. For example, a retailer may have separate storefront and company sites. Otherwise use null. Never search just for an alternate or include a directory, logo service or unrelated seller.",
         ...categoryLines(data.categoryTree),
-        "Set emoji to a single emoji that suits the category, or null. Suggest at most 3 short tags.",
+        EMOJI_AND_TAGS_LINE,
     ].join("\n");
 }
 
@@ -372,6 +374,7 @@ export const groundedAnswer: (
                 resolvedAt,
                 source: "web",
                 tags: [...candidate.tags],
+                tagLanguage: tagLanguage(args.locale),
             })
         );
     }

@@ -33,6 +33,7 @@ import { openAiGateFor, withinLimit } from "./lib/aiGate";
 import { liveIdentity, optionalBillingId, optionalUserId } from "./lib/auth";
 import { logoExists } from "./lib/merchantLogo";
 import { CANONICAL_CATEGORIES, isKnowledgeKey } from "./lib/merchantTrust";
+import { tagLanguage } from "./merchantKnowledge";
 import { isPro } from "./revenuecat";
 
 const USER_SUBMITTED_MODEL_ID = "user";
@@ -146,6 +147,7 @@ const suggest = FunctionImpl.make(
             // Tier 1.5 spends no rate limit and runs before the API key check, so a hit works without the key.
             const cached = yield* runQuery(refs.internal.merchantKnowledge.lookup, {
                 keys: knowledgeKeys(trimmedName, currency),
+                language: tagLanguage(locale),
                 now: yield* Clock.currentTimeMillis,
             });
             if (cached !== null) {

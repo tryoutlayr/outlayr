@@ -11,6 +11,11 @@ export function sourceOf(row: MerchantKnowledgeDoc): typeof KnowledgeSource.Type
     return row.source ?? "web";
 }
 
+/** The primary subtag, so es-VE and es-ES share tags. */
+export function tagLanguage(locale: string | undefined): string | undefined {
+    return locale?.split("-")[0]?.toLowerCase();
+}
+
 export function expiresAt(row: MerchantKnowledgeDoc): number {
     return row.expiresAt ?? row.resolvedAt + WEB_TTL_MS;
 }

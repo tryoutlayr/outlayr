@@ -21,6 +21,7 @@ import { traceModel } from "./lib/aiTracing";
 import type { EnrichmentResult } from "./lib/enrichmentResult";
 import { CANONICAL_CATEGORIES, isKnowledgeKey } from "./lib/merchantTrust";
 import { runEdge, runTransactionEdge } from "./lib/runEdge";
+import { tagLanguage } from "./merchantKnowledge";
 
 export const MAX_ACK_IDS = 100;
 export const MAX_RESULTS = 50;
@@ -61,6 +62,7 @@ export const share = Effect.fn("EnrichmentQueue.share")(function* share(
             resolvedAt,
             source: "model",
             tags: [...answer.tags],
+            tagLanguage: tagLanguage(row.locale),
         })
     );
     return answer;
@@ -87,6 +89,7 @@ export const resolveJob = Effect.fn("EnrichmentQueue.resolveJob")(function* reso
     const cached = yield* Effect.promise(() =>
         ctx.runQuery(internal.merchantKnowledge.lookup, {
             keys: knowledgeKeys(row.name, row.currency),
+            language: tagLanguage(row.locale),
             now,
         })
     );

@@ -18,7 +18,8 @@ const findByKey = Effect.fn("MerchantKnowledge.findByKey")(function* findByKey(k
 
 const findKnowledge = Effect.fn("MerchantKnowledge.findKnowledge")(function* findKnowledge(
     keys: readonly string[],
-    now: number
+    now: number,
+    language?: string
 ) {
     // The keys are tried in order of trust, raw name first, and the first live row answers.
     for (const key of keys.slice(0, MAX_KEYS)) {
@@ -34,7 +35,7 @@ const findKnowledge = Effect.fn("MerchantKnowledge.findKnowledge")(function* fin
                 parentCategoryName: row.parentCategoryName,
                 resolvedAt: row.resolvedAt,
                 source: sourceOf(row),
-                tags: row.tags,
+                tags: row.tagLanguage === language ? row.tags : [],
             };
         }
     }
@@ -45,7 +46,7 @@ const lookup = FunctionImpl.make(
     spec,
     "lookup",
     Effect.fn("MerchantKnowledge.lookup")(function* lookup(args) {
-        return yield* findKnowledge(args.keys, args.now);
+        return yield* findKnowledge(args.keys, args.now, args.language);
     }, Effect.orDie)
 );
 
@@ -67,6 +68,8 @@ const record = FunctionImpl.make(
         const writer = yield* DatabaseWriter;
         const row = {
             ...args,
+            // Convex drops an undefined argument, so a patch would otherwise keep the old tags' language.
+            tagLanguage: args.tagLanguage,
             expiresAt: args.resolvedAt + (args.source === "model" ? MODEL_TTL_MS : WEB_TTL_MS),
         };
         // One indexed point read and write per key, inside one transaction.

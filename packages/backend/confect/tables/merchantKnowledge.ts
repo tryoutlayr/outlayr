@@ -15,5 +15,7 @@ export default Table.make(() =>
         resolvedAt: Schema.Number,
         source: Schema.optional(Schema.Literals(["model", "user", "web"])),
         tags: Schema.Array(Schema.String),
+        // Tags are written in the requester's language, so only readers of that language get them.
+        tagLanguage: Schema.optional(Schema.String),
     })
 ).index("by_key", ["key"]);

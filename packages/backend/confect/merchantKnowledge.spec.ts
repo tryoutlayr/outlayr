@@ -15,7 +15,11 @@ export default GroupSpec.make()
     .addFunction(
         FunctionSpec.internalQuery({
             name: "lookup",
-            args: () => ({ keys: Schema.Array(Schema.String), now: Schema.Number }),
+            args: () => ({
+                keys: Schema.Array(Schema.String),
+                language: Schema.optional(Schema.String),
+                now: Schema.Number,
+            }),
             returns: () => Schema.NullOr(knowledgeRecord()),
         })
     )

@@ -7,6 +7,7 @@ import { internal } from "../convex/_generated/api";
 import * as merchantKnowledge from "../convex/merchantKnowledge";
 import schema from "../convex/schema";
 import { MODEL_TTL_MS } from "./lib/merchantTrust";
+import { tagLanguage } from "./merchantKnowledge";
 
 const modules = import.meta.glob("../convex/**/*.ts");
 
@@ -84,6 +85,44 @@ describe("time-bounded knowledge", () => {
         await expect(
             t.query(internal.merchantKnowledge.lookup, { keys: ["care4bag|eur"], now: now + 4 })
         ).resolves.toMatchObject({ domain: "care4bag.eu" });
+    });
+
+    it("serves cached tags only to readers of the language they were written in", async () => {
+        const t = convexTest(schema, modules);
+        const now = Date.UTC(2026, 8, 19);
+        await t.mutation(internal.merchantKnowledge.record, {
+            ...ANSWER,
+            keys: ["care4bag|eur"],
+            resolvedAt: now,
+            source: "model",
+            tagLanguage: tagLanguage("en-US"),
+        });
+        const read = (locale: string) =>
+            t.query(internal.merchantKnowledge.lookup, {
+                keys: ["care4bag|eur"],
+                language: tagLanguage(locale),
+                now,
+            });
+
+        await expect(read("es-VE")).resolves.toMatchObject({ domain: "care4bag.gr", tags: [] });
+        await expect(read("en-GB")).resolves.toMatchObject({ tags: ["luggage"] });
+
+        await t.mutation(internal.merchantKnowledge.record, {
+            ...ANSWER,
+            keys: ["care4bag|eur"],
+            resolvedAt: now + 1,
+            source: "model",
+            tags: ["equipaje"],
+            tagLanguage: tagLanguage("es-VE"),
+        });
+        await t.mutation(internal.merchantKnowledge.record, {
+            ...ANSWER,
+            keys: ["care4bag|eur"],
+            resolvedAt: now + 2,
+            source: "model",
+        });
+
+        await expect(read("es-VE")).resolves.toMatchObject({ tags: [] });
     });
 
     it("never lets a website someone adds replace a merchant already on the list, even once it expires", async () => {

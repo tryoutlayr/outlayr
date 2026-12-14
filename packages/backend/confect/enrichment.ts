@@ -259,6 +259,9 @@ export function merchantData({ categoryTree, currency, income, locale, name, reg
     };
 }
 
+export const EMOJI_AND_TAGS_LINE =
+    "Set emoji to a single emoji that suits the category, or null. Suggest at most 3 short tags, written in the language of locale even when the merchant name is in another language.";
+
 export const MERCHANT_RULES = [
     DESCRIPTOR_LINE,
     "Use the descriptor's location first, then the charge currency. The device regionCode breaks ties because the person may be travelling. Fall back to a globally known match if no local one fits.",
@@ -329,7 +332,7 @@ export const runSuggest = Effect.fn("Enrichment.runSuggest")(function* runSugges
             "Set purchase to what the money most likely paid for, in a few words.",
             ...CATEGORY_RULES,
             ...(model.route.model === "fast" ? FAST_CATEGORY_RULES : []),
-            "Set emoji to a single emoji that suits the category, or null. Suggest at most 3 short tags.",
+            EMOJI_AND_TAGS_LINE,
             "For a person-to-person payment, use the memo to categorize the expense if possible. The payment app only moved the money. Set brand and domain to null even if you recognize the app, unless the app itself sold the service.",
             DOMAIN_LINE,
         ].join("\n"),

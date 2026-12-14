@@ -16,6 +16,7 @@ import { share } from "./enrichmentQueue";
 import { traceModel } from "./lib/aiTracing";
 import type { EnrichmentResult } from "./lib/enrichmentResult";
 import { sha256Hex } from "./lib/sha256Hex";
+import { tagLanguage } from "./merchantKnowledge";
 
 // Under the intent's 5s request timeout: a Wallet automation waits on this before its push goes out.
 export const CAPTURE_TIMEOUT_MS = 3000;
@@ -47,7 +48,11 @@ export const quickAnswer = Effect.fn("CaptureLookup.quickAnswer")(function* quic
 ) {
     const now = yield* Clock.currentTimeMillis;
     const cached = yield* Effect.promise(() =>
-        ctx.runQuery(internal.merchantKnowledge.lookup, { keys: knowledgeKeys(row.name, row.currency), now })
+        ctx.runQuery(internal.merchantKnowledge.lookup, {
+            keys: knowledgeKeys(row.name, row.currency),
+            language: tagLanguage(row.locale),
+            now,
+        })
     );
     if (cached !== null && (!row.grounded || (cached.source === "web" && cached.merchantName !== undefined))) {
         const hit: QuickAnswer = { answer: applyToTree(row.categoryTree, cached), final: true };
