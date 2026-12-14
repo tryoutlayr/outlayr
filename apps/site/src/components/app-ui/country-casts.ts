@@ -1,5 +1,3 @@
-import type { PriceCountry } from "@outlayr/money/pro-prices";
-
 import type { CastRow } from "./cast";
 
 export const COUNTRY_CASTS = {
@@ -4424,7 +4422,7 @@ export const COUNTRY_CASTS = {
         },
         prices: { netflix: 7.99, spotify: 3.29 },
     },
-} satisfies Partial<Record<PriceCountry, CastRow>>;
+} satisfies Record<string, CastRow>;
 
 export const US_HISPANIC: CastRow = {
     ...COUNTRY_CASTS.US,

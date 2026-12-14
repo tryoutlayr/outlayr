@@ -1,4 +1,4 @@
-import { stripeMinorUnits } from "@outlayr/money/pro-prices";
+import { stripeMinorUnits } from "@outlayr/money/stripe-units";
 import * as Schema from "effect/Schema";
 
 export const Entitlement = Schema.Literals(["pro", "banking"]);

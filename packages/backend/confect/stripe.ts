@@ -1,6 +1,6 @@
 import { CATALOG_COUNTRIES, offerPrice, planOfPriceKey, portalSlot, webPriceKey } from "@outlayr/money/pro-catalog";
 import type { OfferPrice } from "@outlayr/money/pro-catalog";
-import { stripeMajorUnits } from "@outlayr/money/pro-prices";
+import { stripeMajorUnits } from "@outlayr/money/stripe-units";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as HttpClient from "effect/http/HttpClient";

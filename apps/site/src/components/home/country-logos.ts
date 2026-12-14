@@ -1,5 +1,3 @@
-import type { PriceCountry } from "@outlayr/money/pro-prices";
-
 type Four = readonly [string, string, string, string];
 
 interface CountryLogos {
@@ -428,7 +426,7 @@ const COUNTRY_LOGOS = {
         global: ["netflix.com", "spotify.com", "samsung.com", "kfc.com"],
         local: ["ecocash.co.zw", "zuvapetroleum.co.zw", "innbucks.co.zw", "chickeninn.co.zw"],
     },
-} satisfies Record<PriceCountry, Row>;
+} satisfies Record<string, Row>;
 
 const BY_COUNTRY = new Map<string, Row>(Object.entries(COUNTRY_LOGOS));
 const US: Row = COUNTRY_LOGOS.US;

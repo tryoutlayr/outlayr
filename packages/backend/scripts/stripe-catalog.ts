@@ -8,7 +8,7 @@ import {
     webPriceKey,
 } from "@outlayr/money/pro-catalog";
 import type { Entitlement, OfferPrice } from "@outlayr/money/pro-catalog";
-import { stripeMinorUnits } from "@outlayr/money/pro-prices";
+import { stripeMinorUnits } from "@outlayr/money/stripe-units";
 
 const STRIPE_API = "https://api.stripe.com/v1";
 const STRIPE_VERSION = "2026-04-22.dahlia";

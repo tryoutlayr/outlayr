@@ -1,11 +1,12 @@
-import { proPrice } from "@outlayr/money/pro-prices";
+import { useLoaderData } from "@tanstack/react-router";
 import { Tabs } from "panelui-web/tabs";
-import { useIntlayer } from "react-intlayer";
+import { useIntlayer, useLocale } from "react-intlayer";
 
 import { Empty } from "@/components/dashboard/home/empty";
 import { useCategoryName } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { periodKindOf } from "@/lib/dashboard-series-period";
+import { paywallPrices } from "@/lib/paywall-prices";
 
 import { InsightsBar } from "../bar";
 import { Strip } from "../flow/strip";
@@ -85,7 +86,9 @@ function useKeptNote(model: YearModel, choice: string | null, fmt: Fmt, times: n
 
 function useProMultiple(model: YearModel) {
     const { ledger } = useDashboard();
-    const price = proPrice(null, "annual");
+    const { locale } = useLocale();
+    const { country } = useLoaderData({ from: "__root__" });
+    const price = paywallPrices(country, locale).pro.figures.annual;
     const times = model.keptHere ? proMultiple(model.keptHere.kept, price, ledger.currency) : null;
     return times === null ? null : { cost: price.amount, times };
 }

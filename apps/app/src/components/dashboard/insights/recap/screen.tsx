@@ -2,7 +2,7 @@ import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
 import ArrowLeft01Icon from "@hugeicons/core-free-icons/ArrowLeft01Icon";
 import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
 import Share01Icon from "@hugeicons/core-free-icons/Share01Icon";
-import { proPrice } from "@outlayr/money/pro-prices";
+import { useLoaderData } from "@tanstack/react-router";
 import { Button } from "panelui-web/button";
 import { useState } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
@@ -14,6 +14,7 @@ import { useCategoryName } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { lastClosedPeriodKey, periodOf, shiftPeriodKey } from "@/lib/dashboard-series-period";
 import type { Period } from "@/lib/dashboard-series-period";
+import { paywallPrices } from "@/lib/paywall-prices";
 
 import { InsightsBar } from "../bar";
 import { Strip } from "../breakdown/parts";
@@ -26,7 +27,6 @@ import { proCostIfWorth, recapOf } from "./model";
 import { RecapOfferFooter } from "./offer-footer";
 import { ShareDialog } from "./share";
 
-const MONTHS_PER_YEAR = 12;
 const PERCENT = 100;
 const MONDAY_2024 = "2024-01-01";
 const DAY_MS = 86_400_000;
@@ -114,6 +114,8 @@ function MonthControls({ month, onShare, empty }: { empty: boolean; month: Perio
 export function RecapScreen({ offer = false }: { offer?: boolean }) {
     const { filters, ledger } = useDashboard();
     const copy = useIntlayer("dashboard-insights-recap");
+    const { locale } = useLocale();
+    const { country } = useLoaderData({ from: "__root__" });
     const { open } = useAccountFlows();
     const [sharing, setSharing] = useState(false);
     const { month } = useClosedMonth();
@@ -127,10 +129,10 @@ export function RecapScreen({ offer = false }: { offer?: boolean }) {
     const { savings } = recap;
     const missing = recap.days.length - recap.days.filter((day) => day.logged).length;
     const logged = recap.days.length - missing;
-    const monthly = proPrice(null, "annual").amount / MONTHS_PER_YEAR;
+    const perMonth = paywallPrices(country, locale).pro.figures.annualPerMonth;
     const proCost = proCostIfWorth(
         savings.kept,
-        { amount: Math.round(monthly * 100) / 100, currency: proPrice(null, "annual").currency },
+        { amount: Math.round(perMonth.amount * 100) / 100, currency: perMonth.currency },
         ledger.currency
     );
     const topCategory = savings.drop;
