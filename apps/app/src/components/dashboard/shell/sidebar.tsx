@@ -41,8 +41,7 @@ type Path =
     | "/rules"
     | "/transactions";
 
-const BADGE =
-    "app-badge h-5 min-w-5 rounded-app-xs! bg-app-fill font-app-mono text-app-micro text-muted-foreground group-data-[active]/item:bg-app-selected group-data-[active]/item:text-app-tint";
+const BADGE = "app-badge h-5 min-w-5 rounded-app-xs! bg-app-fill font-app-mono text-app-micro text-muted-foreground";
 
 const GROUP_RULE = "mt-3.5 border-t border-app-rule pt-2.25";
 
@@ -84,7 +83,7 @@ function Search({ mobile, onOpen }: { mobile: boolean; onOpen: () => void }) {
     return (
         <NavSidebar.Item
             className={cn(
-                "app-search border-app-edge text-app-label text-muted-foreground hover:border-app-strong hover:text-app-ink border px-2.75 data-[icons-only]:border-0 data-[icons-only]:px-0 [&_[data-slot=sidebar-label]]:flex [&_[data-slot=sidebar-label]]:items-center",
+                "app-search border-app-edge text-app-label text-muted-foreground hover:border-app-strong hover:text-app-ink border px-2.75 data-[icons-only]:border-0 [&_[data-slot=sidebar-label]]:flex [&_[data-slot=sidebar-label]]:items-center",
                 mobile && "mb-2"
             )}
             icon={<HugeiconsIcon icon={Search01Icon} size={16} strokeWidth={1.6} />}

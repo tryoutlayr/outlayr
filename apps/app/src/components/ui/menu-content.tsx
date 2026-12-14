@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 
 /** Portaled outside the shell, so it carries the shell's tokens itself. The canvas opens menus `instant`. */
 const MENU =
-    "app-shell app-menu ph-no-capture transition-none bg-app-float border-app-strong rounded-app-lg shadow-(--shadow-app-popover) w-62 text-app-body text-app-ink";
+    "app-shell app-menu ph-no-capture transition-none bg-app-float border-app-strong rounded-app-lg shadow-(--shadow-app-popover) w-62 max-w-[calc(100vw-1rem)] text-app-body text-app-ink";
 const POSITIONER = "z-60 outline-none";
 
 export interface MenuHeader {
@@ -49,14 +49,16 @@ export function MenuContent({
                     {header ? (
                         <>
                             <div className="flex items-start gap-2.5 px-2 pt-1.5 pb-2.5">
-                                <div className="min-w-0">
-                                    <div className="text-app-body truncate font-medium">{header.name}</div>
+                                <div className="min-w-0 flex-1">
+                                    <div className="text-app-body font-medium wrap-anywhere">{header.name}</div>
                                     {header.meta ? (
-                                        <div className="text-app-caption text-app-muted truncate">{header.meta}</div>
+                                        <div className="text-app-caption text-app-muted wrap-anywhere">
+                                            {header.meta}
+                                        </div>
                                     ) : null}
                                 </div>
                                 {header.amount ? (
-                                    <span className="text-app-body ms-auto font-mono font-medium tabular-nums">
+                                    <span className="text-app-body ms-auto min-w-0 text-right font-mono font-medium wrap-anywhere tabular-nums">
                                         {header.amount}
                                     </span>
                                 ) : null}

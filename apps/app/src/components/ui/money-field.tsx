@@ -234,7 +234,7 @@ export function MoneyField({
                     aria-invalid={warned || invalid || undefined}
                     aria-label={label === undefined ? amountIn(currencyDisplayFor(code).name) : undefined}
                     autoComplete="off"
-                    className="dash-figure text-app-figure rounded-app-sm aria-invalid:text-destructive w-full min-w-0 bg-transparent text-right font-semibold outline-none"
+                    className="dash-figure text-app-figure rounded-app-sm aria-invalid:text-app-warn min-w-0 flex-1 bg-transparent text-right font-semibold outline-none"
                     disabled={disabled}
                     id={inputId}
                     inputMode="decimal"
@@ -250,7 +250,7 @@ export function MoneyField({
             </div>
             {detail ? <span className="text-app-caption text-app-muted">{detail}</span> : null}
             {warned && !invalid ? (
-                <span className="text-destructive text-app-label" id={warnId} role="alert">
+                <span className="text-app-warn text-app-label" id={warnId} role="alert">
                     {form.amountRequired}
                 </span>
             ) : null}

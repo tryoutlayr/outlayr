@@ -83,6 +83,7 @@ function WorkspaceBar() {
 /** `bare` drops the sidebar and the scroll pane: onboarding owns the whole window. */
 export function DashboardShell({ bare = false, children }: { bare?: boolean; children: ReactNode }) {
     const settings = useLedgerSettings();
+    const staticCharts = !settings.animatedCharts || undefined;
     const { skip } = useIntlayer("dashboard-shell");
     const roomy = useDocked();
     const [unfolded, setUnfolded] = useState(false);
@@ -97,7 +98,7 @@ export function DashboardShell({ bare = false, children }: { bare?: boolean; chi
             <Tooltip.Provider>
                 <LedgerSettingsContext value={settings}>
                     <style>{accentCss(settings.accent)}</style>
-                    <div className="app-shell ph-no-capture min-h-dvh text-sm">
+                    <div className="app-shell ph-no-capture min-h-dvh text-sm" data-static-charts={staticCharts}>
                         <StatusBars placement="bare" />
                         <FlowRoot>{children}</FlowRoot>
                     </div>
@@ -114,6 +115,7 @@ export function DashboardShell({ bare = false, children }: { bare?: boolean; chi
                 <Sidebar.Provider
                     className="app-shell ph-no-capture max-lg:bg-app-bg lg:bg-app-rail h-dvh min-h-0"
                     collapsed={roomy ? undefined : !unfolded}
+                    data-static-charts={staticCharts}
                     defaultCollapsed={savedCollapsed ?? false}
                     mobileBreakpoint="64rem"
                     onCollapsedChange={(collapsed) => {

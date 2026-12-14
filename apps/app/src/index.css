@@ -1,7 +1,6 @@
 @import "tailwindcss" source(".");
 @import "@fontsource-variable/geist";
 @import "@fontsource-variable/geist-mono";
-@import "@fontsource-variable/nunito";
 @import "@outlayr/shared/tokens.css";
 @import "./web-tokens.css";
 @source "../../../packages/shared/src";
@@ -89,22 +88,7 @@
     }
 }
 
-@layer components {
-    .dark-only {
-        display: none;
-    }
-
-    :root[data-theme="dark"] .dark-only {
-        display: block;
-    }
-
-    :root[data-theme="dark"] .light-only {
-        display: none;
-    }
-}
-
 @theme inline {
-    --font-app: "Nunito Variable", ui-sans-serif, system-ui, sans-serif;
     --color-card: var(--color-app-group);
     --color-card-foreground: var(--color-app-ink);
     --color-popover: var(--color-app-group);
@@ -204,7 +188,7 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
 }
 
 /* A dialog stays mounted through its exit, and a second click on Save in that moment must not submit twice. */
-[role="dialog"][data-ending-style] {
+:is([role="dialog"], [role="alertdialog"])[data-ending-style] {
     pointer-events: none;
 }
 
@@ -264,139 +248,13 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
         white-space: nowrap;
     }
 
-    .app-control:hover {
+    .app-control:not(:disabled, [aria-disabled="true"]):hover {
         background-color: var(--color-app-fill);
-    }
-
-    .dash-btn {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        height: var(--spacing-app-control);
-        padding-inline: 12px;
-        border-radius: var(--radius-app-sm);
-        font-size: var(--text-app-label);
-        font-weight: 500;
-        white-space: nowrap;
-        background: var(--color-app-tint);
-        color: var(--color-app-on-tint);
-        box-shadow: var(--shadow-app-tint);
     }
 
     .dash-mobile-bar {
         min-height: calc(52px + env(safe-area-inset-top));
         padding: env(safe-area-inset-top) max(8px, env(safe-area-inset-right)) 0 max(6px, env(safe-area-inset-left));
-    }
-
-    .dash-icon-btn {
-        display: inline-flex;
-        flex: none;
-        align-items: center;
-        justify-content: center;
-        width: 44px;
-        height: 44px;
-        border-radius: 12px;
-    }
-
-    @media (max-width: 1023px) {
-        .dash-chip {
-            position: relative;
-        }
-
-        .dash-chip::after {
-            content: "";
-            position: absolute;
-            inset: -6px -2px;
-        }
-    }
-
-    .dash-ob {
-        display: inline-flex;
-        align-items: center;
-        gap: 5px;
-        height: 30px;
-        padding: 0 10px;
-        border: 1px solid var(--color-app-rule);
-        border-radius: 8px;
-        font-size: 13px;
-        font-weight: 500;
-        white-space: nowrap;
-        background: var(--color-app-hover);
-    }
-
-    .dash-ob svg {
-        color: var(--color-app-muted);
-    }
-
-    .dash-chip {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        height: 32px;
-        padding: 0 12px;
-        border-radius: 999px;
-        border: 1px solid var(--color-app-rule);
-        background: var(--color-app-hover);
-        font-size: 13px;
-        font-weight: 500;
-        white-space: nowrap;
-    }
-
-    .dash-chip[data-on="true"] {
-        border-color: color-mix(in oklab, var(--color-app-tint) 40%, var(--color-app-bg));
-        background: color-mix(in oklab, var(--color-app-tint) 20%, var(--color-app-bg));
-        color: color-mix(in oklab, var(--color-app-tint), var(--color-app-ink) 35%);
-    }
-
-    .dash-chip[data-on="true"] svg {
-        color: inherit;
-    }
-
-    .dash-seg {
-        height: 30px;
-        padding: 0 12px;
-        border-radius: 8px;
-        display: flex;
-        align-items: center;
-        color: var(--color-app-muted);
-        font-size: 13px;
-        font-weight: 500;
-    }
-
-    .dash-seg[data-on="true"] {
-        background: var(--color-app-float);
-        color: var(--color-app-ink);
-        box-shadow: var(--shadow-app-segment);
-    }
-
-    .dash-swatch {
-        width: 24px;
-        height: 24px;
-        border-radius: 999px;
-        background: currentColor;
-    }
-
-    .dash-swatch[aria-pressed="true"] {
-        box-shadow:
-            0 0 0 2px var(--color-background),
-            0 0 0 4px currentColor;
-    }
-
-    .dash-menu {
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-        padding: 8px;
-        border-radius: 16px;
-        border: 1px solid var(--color-app-strong);
-        background: var(--color-app-float);
-        box-shadow: var(--shadow-app-popover);
-    }
-
-    .dash-menu-rule {
-        height: 1px;
-        margin: 0 8px;
-        background: var(--color-app-strong);
     }
 
     .dash-menu-list {
@@ -413,70 +271,6 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
     .dash-menu-list::-webkit-scrollbar-thumb {
         border-radius: 2px;
         background: var(--color-app-strong);
-    }
-
-    .dash-check {
-        position: relative;
-        display: block;
-        flex: none;
-        width: 16px;
-        height: 16px;
-        border-radius: 5px;
-        border: 1px solid var(--color-app-strong);
-    }
-
-    .dash-check[data-on="true"] {
-        border-color: var(--color-app-tint);
-        background: var(--color-app-tint);
-        color: var(--color-app-on-tint);
-    }
-
-    .dash-cover {
-        position: absolute;
-        inset: 52px 0 0;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: flex-end;
-        padding: 0 24px 22px;
-        text-align: center;
-    }
-
-    .dash-step {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        font-size: 13px;
-        color: var(--color-app-muted);
-    }
-
-    .dash-step > u {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        width: 22px;
-        height: 22px;
-        border: 1px solid var(--color-app-rule);
-        border-radius: 50%;
-        font: 500 12px/1 var(--font-mono);
-        text-decoration: none;
-    }
-
-    .dash-step[data-state="on"] {
-        font-weight: 500;
-        color: var(--color-app-ink);
-    }
-
-    .dash-step[data-state="on"] > u {
-        border-color: var(--color-app-tint);
-        background: var(--color-app-tint);
-        color: var(--color-app-on-tint);
-    }
-
-    .dash-step[data-state="ok"] > u {
-        border-color: transparent;
-        background: color-mix(in oklab, var(--color-app-income) 16%, transparent);
-        color: var(--color-app-income);
     }
 }
 
@@ -518,6 +312,8 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
     border-radius: var(--radius-app-xs);
     background-color: var(--color-app-group);
     box-shadow: var(--shadow-app-segment);
+    transition-duration: var(--duration-app-dissolve);
+    transition-timing-function: var(--ease-app-dissolve);
 }
 
 .app-shell [data-slot="tabs"][data-variant="underline"] > [data-slot="tabs-list"] > [data-slot="tabs-indicator"] {
@@ -562,6 +358,8 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
         [data-slot="menu-sub-trigger"]
     ) {
     gap: 12px;
+    white-space: normal;
+    overflow-wrap: anywhere;
     min-height: var(--spacing-app-control);
     padding-block: 8px;
     border-radius: var(--radius-app-sm);
@@ -669,19 +467,6 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
     color: var(--color-app-muted);
 }
 
-.app-menu [data-slot="menu-badge"] {
-    height: 18px;
-    min-width: 20px;
-    padding: 0 6px;
-    border-radius: var(--radius-app-xs);
-    background-color: var(--color-app-count);
-    color: var(--color-app-on-count);
-    font-family: var(--font-mono);
-    font-size: var(--text-app-caption);
-    line-height: 18px;
-    text-align: center;
-}
-
 .app-menu [data-slot="menu-separator"],
 .app-list [data-slot="select-separator"] {
     height: 1px;
@@ -698,7 +483,7 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
 .app-list [data-slot="select-item"] {
     gap: 8px;
     min-height: var(--spacing-app-control-sm);
-    padding-block: 0;
+    padding-block: 3px;
     border-radius: var(--radius-app-sm);
     font-size: var(--text-app-body);
     line-height: var(--text-app-body--line-height);
@@ -723,12 +508,15 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
 }
 
 .app-list [data-slot="select-group-label"] {
-    height: 28px;
+    height: auto;
+    min-height: 28px;
     padding: 8px 8px 0;
     font-size: var(--text-app-caption);
     line-height: var(--text-app-caption--line-height);
     font-weight: 500;
     color: var(--color-app-ink);
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
 
 /* The palette still opens instantly; only its result rows rise once. */
@@ -788,7 +576,8 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
 }
 
 .app-palette [data-slot="command-group"] > :first-child:not([data-slot="command-item"]) {
-    height: 28px;
+    height: auto;
+    min-height: 28px;
     padding: 8px 8px 0;
     font-size: var(--text-app-caption);
     line-height: var(--text-app-caption--line-height);
@@ -796,13 +585,15 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
     letter-spacing: 0;
     text-transform: none;
     color: var(--color-app-muted);
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
 
 .app-palette [data-slot="command-item"] {
     height: auto;
     min-height: 36px;
     gap: 10px;
-    padding: 0 8px;
+    padding: 4px 8px;
     border-radius: var(--radius-app-sm);
     font-size: var(--text-app-body);
     line-height: var(--text-app-body--line-height);
@@ -813,6 +604,18 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
     color: var(--color-app-ink);
 }
 
+/* PanelUI truncates the title and subtitle, including the search match. */
+.app-palette [data-slot="command-item"] > .truncate {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.app-palette [data-slot="command-item"] > span:last-child:nth-child(3) {
+    max-width: 45%;
+    text-align: end;
+    overflow-wrap: anywhere;
+}
+
 /* 6% vanishes on the dark float surface. */
 :root[data-theme="dark"] .app-palette [data-slot="command-item"][data-highlighted] {
     background-color: color-mix(in srgb, var(--color-foreground) 10%, transparent);
@@ -821,7 +624,7 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
 /* Entries carry a second line: category or note, account and date. */
 .app-palette [data-slot="command-item"]:has(> span:nth-child(4)) {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr) fit-content(45%);
     grid-template-rows: auto auto;
     align-items: center;
     column-gap: 10px;
@@ -846,6 +649,9 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
 
 .app-palette [data-slot="command-item"]:has(> span:nth-child(4)) > span:nth-child(4) {
     grid-area: 1 / 3 / 3 / 4;
+    min-width: 0;
+    text-align: end;
+    overflow-wrap: anywhere;
 }
 
 .app-notice-row.app-row-in {
@@ -879,6 +685,37 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
         min-height: 36px;
         margin-inline-start: auto;
     }
+}
+
+/* Consent is shared with the site and mounts outside the shell. */
+[data-consent-banner] {
+    border: 1px solid var(--color-app-edge);
+    border-radius: var(--radius-app-lg);
+    background-color: var(--color-app-group);
+    box-shadow: var(--shadow-app-popover);
+    color: var(--color-app-ink);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+}
+
+[data-consent-banner] p {
+    color: var(--color-app-muted);
+    font-size: var(--text-app-label);
+}
+
+[data-consent-banner] button {
+    min-height: var(--spacing-app-control);
+    padding-block: 4px;
+    border-color: var(--color-app-edge);
+    border-radius: var(--radius-app-sm);
+    font-size: var(--text-app-label);
+    font-weight: 500;
+    overflow-wrap: anywhere;
+}
+
+[data-consent-banner] button:last-child {
+    background-color: var(--color-app-tint);
+    color: var(--color-app-on-tint);
 }
 
 /* PanelUI's typing effect takes its ink from these; red and green stay money only. */
@@ -1068,18 +905,6 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
     }
 }
 
-@keyframes app-slide-up {
-    from {
-        translate: 0 100%;
-    }
-}
-
-@keyframes app-slide-down {
-    to {
-        translate: 0 100%;
-    }
-}
-
 @keyframes app-dissolve-in {
     from {
         opacity: 0;
@@ -1102,12 +927,6 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
 @keyframes app-grow-in {
     from {
         transform: scaleX(0);
-    }
-}
-
-@keyframes app-fade-in {
-    from {
-        opacity: 0;
     }
 }
 
@@ -1144,14 +963,12 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
     }
 }
 
-.app-spark-in {
-    animation: app-rise-in var(--duration-app-dissolve) var(--ease-app-dissolve) both;
-}
-
-.app-bulk-in {
-    animation: app-rise-in var(--duration-app-dissolve) var(--ease-app-dissolve) both;
-}
-
+.app-spark-in,
+.app-bulk-in,
+.app-rise-in,
+.app-rate-in,
+.app-accounts-in > li,
+.app-row-in,
 .app-step-in[data-step="next"] {
     animation: app-rise-in var(--duration-app-dissolve) var(--ease-app-dissolve) both;
 }
@@ -1177,16 +994,11 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
     animation: app-wipe-in var(--duration-app-dissolve) var(--ease-app-dissolve) both;
 }
 
-.app-rise-in {
-    animation: app-rise-in var(--duration-app-dissolve) var(--ease-app-dissolve) both;
-}
-
 .app-bar-scale-in {
     transform-origin: 50% 100%;
     animation: app-bar-grow-in var(--duration-app-dissolve) var(--ease-app-dissolve) both;
 }
 
-/* A share bar grows along x once; the vertical bar above grows along y. */
 .app-bar-grow-in {
     transform-origin: 0 50%;
     animation: app-bar-grow-in var(--duration-app-dissolve) var(--ease-app-dissolve) both;
@@ -1195,12 +1007,15 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
 .app-segment-in {
     transform-origin: 0 50%;
     animation: app-grow-in var(--duration-app-dissolve) var(--ease-app-dissolve) both;
-    animation-delay: calc(var(--i, 0) * 26ms);
+    animation-delay: min(156ms, calc(var(--i, 0) * 26ms));
+}
+
+.app-accounts-in > li {
+    animation-delay: min(160ms, calc((sibling-index() - 1) * 40ms));
 }
 
 .app-row-in {
-    animation: app-rise-in var(--duration-app-dissolve) var(--ease-app-dissolve) both;
-    animation-delay: calc(var(--i, 0) * 24ms);
+    animation-delay: min(144ms, calc(var(--i, 0) * 24ms));
 }
 
 /* The selected compare column: a 6% wash with the plan's top rule, fading on a tier change. */
@@ -1271,20 +1086,9 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
     animation-delay: calc(var(--i, 0) * 28ms);
 }
 
-/* The paywall's picks cross-fade their frame without moving, and the chosen dot's fill grows in. */
-.app-pick {
-    transition:
-        border-color var(--duration-app-dissolve) var(--ease-app-dissolve),
-        background-color var(--duration-app-dissolve) var(--ease-app-dissolve);
-}
-
-.app-pick-dot {
-    transition: scale var(--duration-app-dissolve) var(--ease-app-dissolve);
-}
-
 .app-days-in > button,
 .app-days-in > span > span {
-    animation: app-fade-in var(--duration-app-dissolve) var(--ease-app-dissolve) both;
+    animation: app-dissolve-in var(--duration-app-dissolve) var(--ease-app-dissolve) both;
     animation-delay: calc(sibling-index() * 3ms);
 }
 
@@ -1301,22 +1105,6 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
     }
 }
 
-[data-motion="push-left"] {
-    animation: app-push-in var(--duration-app-push) var(--ease-app-slide) both;
-}
-
-[data-motion="push-left"][data-back] {
-    animation-name: app-push-back-in;
-}
-
-[data-motion="slide-up"] {
-    animation: app-slide-up var(--duration-app-slide) var(--ease-app-slide) both;
-}
-
-[data-motion="slide-down"] {
-    animation: app-slide-down var(--duration-app-slide) var(--ease-app-slide) both;
-}
-
 [data-motion="dissolve"] {
     animation: app-dissolve-in var(--duration-app-dissolve) var(--ease-app-dissolve) both;
 }
@@ -1326,11 +1114,6 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
 [data-motion="dissolve"] .app-rise-in,
 [data-motion="dissolve"] .app-empty-row,
 [data-motion="dissolve"] [data-rows-enter] tbody tr {
-    animation: none;
-    transition: none;
-}
-
-[data-motion="instant"] {
     animation: none;
     transition: none;
 }
@@ -1346,15 +1129,6 @@ html:active-view-transition-type(push-left, dissolve)::view-transition-new(root)
 
 html:active-view-transition-type(push-left, dissolve)::view-transition-group(app-content) {
     overflow: clip;
-}
-
-/* Also covers browsers without typed view transitions, which fall back to the UA crossfade. */
-@media (prefers-reduced-motion: reduce) {
-    ::view-transition-group(*),
-    ::view-transition-old(*),
-    ::view-transition-new(*) {
-        animation: none;
-    }
 }
 
 html:active-view-transition-type(push-left)::view-transition-old(app-content) {
@@ -1391,7 +1165,15 @@ div:has(> * > .app-palette) > * {
     ::after {
         animation-delay: 0s !important;
         animation-duration: 0s !important;
+        transition-delay: 0s !important;
         transition-duration: 0s !important;
+    }
+
+    /* Also cover untyped browser crossfades and a preference change mid-navigation. */
+    ::view-transition-group(*),
+    ::view-transition-old(*),
+    ::view-transition-new(*) {
+        animation: none !important;
     }
 }
 
@@ -1411,7 +1193,7 @@ div:has(> * > .app-palette) > * {
     }
 }
 
-.app-nav .app-badge {
+.app-nav :is(.app-badge, [data-slot="sidebar-badge"]) {
     animation: app-badge-tick var(--duration-app-dissolve) var(--ease-app-dissolve) both;
 }
 
@@ -1456,31 +1238,30 @@ div:has(> * > .app-palette) > * {
     rotate: 90deg;
 }
 
-.app-accounts-in > li {
-    animation: app-rise-in var(--duration-app-dissolve) var(--ease-app-dissolve) both;
-    animation-delay: calc(sibling-index() * 40ms);
-}
-
 /* A column chart's bars rise once on first paint; a month below zero grows downward from the same line. */
-@keyframes app-column-grow {
-    from {
-        transform: scaleY(0);
-    }
-}
-
 .app-column-grow {
     transform-box: fill-box;
     transform-origin: 50% 100%;
-    animation: app-column-grow var(--duration-app-dissolve) var(--ease-app-dissolve) both;
+    animation: app-bar-grow-in var(--duration-app-dissolve) var(--ease-app-dissolve) both;
 }
 
 .app-column-grow[data-down] {
     transform-origin: 50% 0;
 }
 
-/* The rate row and its rule arrive when the two currencies start to differ. */
-.app-rate-in {
-    animation: app-rise-in var(--duration-app-dissolve) var(--ease-app-dissolve) both;
+/* Charts in portaled sheets share the ledger preference, even outside the shell. */
+body:has(.app-shell[data-static-charts])
+    :is(
+        .app-chart-in,
+        .app-spark-in,
+        .app-column-grow,
+        .app-bar-scale-in,
+        .app-bar-grow-in,
+        .app-segment-in,
+        .app-days-in > button,
+        .app-days-in > span > span
+    ) {
+    animation: none;
 }
 
 .app-rule-in {

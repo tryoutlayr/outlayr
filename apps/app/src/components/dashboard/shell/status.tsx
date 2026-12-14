@@ -55,9 +55,10 @@ function ClockTime({ at }: { at: number }) {
 }
 
 const CARD =
-    "app-shell ph-no-capture bg-popover text-popover-foreground border-border rounded-app-xl text-app-label fixed end-4 bottom-4 z-40 flex w-80 items-center gap-3 border p-3 shadow-(--shadow-app-popover)";
+    "app-shell ph-no-capture bg-popover text-popover-foreground border-border rounded-app-xl text-app-label fixed end-4 bottom-4 z-40 flex w-[min(20rem,calc(100vw-2rem))] items-center gap-3 border p-3 shadow-(--shadow-app-popover)";
 
-const BAR = "border-border text-app-label mb-3 flex min-h-10 items-center gap-2 border-y ps-4 pe-2";
+const BAR =
+    "border-border text-app-label mb-3 flex min-h-10 flex-wrap items-center gap-x-2 gap-y-1 border-y ps-4 pe-2 py-1";
 
 export function SyncCard() {
     const online = useOnline();
@@ -145,7 +146,7 @@ export function StatusBarsProvider({ children }: { children: ReactNode }) {
         bar = (
             <Bar onRise={onRise} risen={risen}>
                 <HugeiconsIcon className="text-app-warn shrink-0" icon={LockKeyIcon} size={16} />
-                <output className="block min-w-0 flex-1 truncate">
+                <output className="block min-w-0 flex-1 basis-40 wrap-anywhere">
                     {session.bar} <span className="text-muted-foreground">{session.barLine}</span>
                 </output>
                 {waiting > 0 ? (
@@ -166,7 +167,7 @@ export function StatusBarsProvider({ children }: { children: ReactNode }) {
         bar = (
             <Bar className="text-app-warn" onRise={onRise} risen={risen}>
                 <HugeiconsIcon className="shrink-0" icon={WifiOff01Icon} size={14} strokeWidth={2} />
-                <output className="block min-w-0 flex-1 truncate">{offline.line}</output>
+                <output className="block min-w-0 flex-1 basis-40 wrap-anywhere">{offline.line}</output>
                 {waiting > 0 ? <span className="shrink-0 font-mono">{offline.waiting({ count: waiting })}</span> : null}
             </Bar>
         );
@@ -174,7 +175,7 @@ export function StatusBarsProvider({ children }: { children: ReactNode }) {
         bar = (
             <Bar onRise={onRise} risen={risen}>
                 <HugeiconsIcon className="text-app-warn shrink-0" icon={DatabaseSync01Icon} size={16} />
-                <output className="block min-w-0 flex-1">
+                <output className="block min-w-0 flex-1 basis-40 wrap-anywhere">
                     {sync.failedLine}
                     {lastSyncedAt === null ? null : (
                         <span className="text-muted-foreground">

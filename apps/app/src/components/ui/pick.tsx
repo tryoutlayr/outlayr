@@ -19,11 +19,13 @@ import { cn } from "@/lib/utils";
 const SEARCH_FROM = 8;
 // SAFETY: Combobox.Root's type omits the "always" mode its engine reads; the first row needs it on open.
 const OPEN_HIGHLIGHT = "always" as never;
-const TRIGGER = "app-pick-trigger aria-invalid:border-destructive";
+// Import and onboarding set their own heights. Let the content raise that floor for long labels.
+const TRIGGER =
+    "h-app-control min-h-min min-w-0 shrink px-3 py-1 text-start text-app-label font-normal whitespace-normal";
 const POPUP =
-    "app-shell app-list ph-no-capture transition-none bg-app-float border border-app-strong rounded-app-lg shadow-(--shadow-app-popover) flex max-h-(--available-height) min-w-(--anchor-width) max-w-80 flex-col overflow-hidden p-1 outline-none";
+    "app-shell app-list ph-no-capture transition-none bg-app-float border border-app-strong rounded-app-lg shadow-(--shadow-app-popover) flex max-h-(--available-height) min-w-[min(var(--anchor-width),var(--available-width))] max-w-[min(20rem,var(--available-width))] flex-col overflow-hidden p-1 outline-none";
 const OPTION =
-    "data-disabled:text-app-muted data-disabled:pointer-events-none data-highlighted:bg-(--color-app-highlight) data-highlighted:text-app-ink flex cursor-default items-center gap-2 rounded-app-sm text-app-body outline-none select-none";
+    "data-disabled:text-app-muted data-disabled:pointer-events-none data-highlighted:bg-(--color-app-highlight) data-highlighted:text-app-ink flex cursor-default items-center gap-2 rounded-app-sm py-0.75 text-app-body outline-none select-none";
 const SEARCH_ROW =
     "border-app-rule text-app-muted -mx-1 -mt-1 mb-1 flex h-app-control shrink-0 items-center gap-2 border-b px-3";
 const FOOTER =
@@ -74,7 +76,7 @@ interface PickBase {
     bare?: boolean;
     /** Classes for the trigger, when a caller needs it to fill its column. */
     className?: string;
-    /** Classes for the popup, whose search input sits in a portal outside the caller's layout. */
+    /** Both popup variants render in a portal outside the caller's layout. */
     contentClassName?: string;
     /** The noun the footer counts, when it is not the plain "n of total". */
     countUnit?: "currency";
@@ -176,12 +178,15 @@ function OptionBody({ option, query, selected }: { option: PickOption; query: st
     return (
         <>
             {option.icon}
-            <span className="flex min-w-0 flex-1 flex-col">
-                <span className={cn("truncate", option.archived && "text-app-muted")} lang={option.lang}>
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span
+                    className={cn("min-w-0 wrap-anywhere whitespace-normal", option.archived && "text-app-muted")}
+                    lang={option.lang}
+                >
                     <Marked label={option.label} query={query} />
                 </span>
                 {secondary ? (
-                    <span className="text-app-caption text-app-muted truncate">
+                    <span className="text-app-caption text-app-muted min-w-0 wrap-anywhere whitespace-normal">
                         <Marked label={secondary} query={query} />
                     </span>
                 ) : null}
@@ -198,11 +203,11 @@ function OptionBody({ option, query, selected }: { option: PickOption; query: st
 function GroupHead({ group }: { group: PickGroup }) {
     return (
         <>
-            <span className="min-w-0 truncate">{group.label}</span>
+            <span className="min-w-0 flex-1 wrap-anywhere whitespace-normal">{group.label}</span>
             {group.total ? (
                 <span
                     className={cn(
-                        "text-app-caption ms-auto font-mono font-normal tabular-nums",
+                        "text-app-caption ms-auto shrink-0 text-right font-mono font-normal tabular-nums",
                         group.negative ? "text-app-spend" : "text-app-muted"
                     )}
                 >
@@ -215,7 +220,7 @@ function GroupHead({ group }: { group: PickGroup }) {
 
 function GroupHeadLine({ children }: { children: ReactNode }) {
     return (
-        <Combobox.GroupLabel className="text-app-caption text-app-ink flex h-7 items-baseline px-2 pt-2 font-medium">
+        <Combobox.GroupLabel className="text-app-caption text-app-ink flex min-h-7 items-baseline gap-2 px-2 pt-2 font-medium">
             {children}
         </Combobox.GroupLabel>
     );
@@ -263,13 +268,14 @@ function EmptyState({
 }
 
 function triggerClasses(quiet: boolean, align: "start" | "end") {
-    if (quiet) {
-        return cn(
-            "text-muted-foreground data-popup-open:bg-accent data-popup-open:text-accent-foreground font-normal active:not-disabled:scale-100",
-            align === "start" ? "-ms-2 me-0 min-w-0" : "-me-2 ml-auto min-w-0"
-        );
+    if (!quiet) {
+        return cn(TRIGGER, "app-pick-trigger aria-invalid:border-destructive w-full justify-start");
     }
-    return cn(TRIGGER, "w-full min-w-0 justify-start font-normal");
+    return cn(
+        TRIGGER,
+        "text-muted-foreground data-popup-open:bg-accent data-popup-open:text-accent-foreground active:not-disabled:scale-100",
+        align === "start" ? "-ms-2 me-0" : "-me-2 ml-auto"
+    );
 }
 
 function SelectRow({ indent, option, selected }: { indent: boolean; option: PickOption; selected: boolean }) {
@@ -320,6 +326,7 @@ function SingleSelect({
     align = "end",
     bare = false,
     className,
+    contentClassName,
     disabled = false,
     fallbackLabel,
     id,
@@ -358,13 +365,15 @@ function SingleSelect({
                 variant={quiet ? "ghost" : "default"}
             >
                 {selected?.icon}
-                <Select.Value placeholder={placeholder}>{shown}</Select.Value>
+                <Select.Value className="wrap-anywhere whitespace-normal" placeholder={placeholder}>
+                    {shown}
+                </Select.Value>
             </Select.Trigger>
-            <SelectContent align={quiet ? align : "start"}>
+            <SelectContent align={quiet ? align : "start"} className={contentClassName}>
                 {groups.map((group, index) => (
                     <Select.Group key={group.label === "" ? index : group.label}>
                         {group.label === "" ? null : (
-                            <Select.GroupLabel className="flex items-baseline">
+                            <Select.GroupLabel className="flex items-baseline gap-2">
                                 <GroupHead group={group} />
                             </Select.GroupLabel>
                         )}
@@ -539,7 +548,10 @@ function SingleSearchPick({
                 }
             >
                 {selected?.icon}
-                <span className="truncate" data-placeholder={selected === null ? "" : undefined}>
+                <span
+                    className="min-w-0 flex-1 wrap-anywhere whitespace-normal"
+                    data-placeholder={selected === null ? "" : undefined}
+                >
                     {triggerText(selected) ?? fallbackLabel ?? placeholder}
                 </span>
                 <Chevron bare={bare} />
