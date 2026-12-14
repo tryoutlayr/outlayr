@@ -2,32 +2,54 @@
 const DOUBLE_PRESS_MS = 500;
 
 const SURFACE = '[role="dialog"], [role="alertdialog"]';
-const CONTROL = 'button, a[href], input[type="submit"], [role="button"]';
+const CONTROL = 'button, a[href], input[type="submit"], [role="button"], [role="menuitem"]';
+/** Base UI portals every overlay (dialog, sheet, menu, select, toast) into its own container. */
+const LAYER = "[data-base-ui-portal]";
 
-type Point = Pick<MouseEvent, "clientX" | "clientY" | "timeStamp">;
-
-interface Pressed {
-    at: number;
-    rect: Pick<DOMRect, "bottom" | "left" | "right" | "top">;
-    surface: Pick<HTMLElement, "dataset" | "isConnected">;
+interface Layer<L> {
+    contains: (other: L | null) => boolean;
 }
 
-let pressed: Pressed | null = null;
+interface Press<L> extends Pick<MouseEvent, "clientX" | "clientY" | "timeStamp"> {
+    /** The overlay the press lands in, or null for the page. */
+    layer: L | null;
+}
+
+interface Pressed<L> {
+    at: number;
+    layer: L | null;
+    rect: Pick<DOMRect, "bottom" | "left" | "right" | "top">;
+    surface: Pick<HTMLElement, "dataset" | "isConnected"> | null;
+}
+
+let pressed: Pressed<Element> | null = null;
 let eating = false;
 
-const closed = (surface: Pressed["surface"]) =>
-    !surface.isConnected || Object.hasOwn(surface.dataset, "closed") || Object.hasOwn(surface.dataset, "endingStyle");
+const closed = ({ surface }: Pressed<unknown>) =>
+    surface !== null &&
+    (!surface.isConnected || Object.hasOwn(surface.dataset, "closed") || Object.hasOwn(surface.dataset, "endingStyle"));
 
-const within = ({ rect }: Pressed, event: Point) =>
+// A layer that is not the control's own or one it sits in was opened by the first press.
+const opened = <L extends Layer<L>>({ layer }: Pressed<L>, press: Press<L>) =>
+    press.layer !== null && press.layer !== layer && !press.layer.contains(layer);
+
+const within = ({ rect }: Pressed<unknown>, event: Press<unknown>) =>
     event.clientX >= rect.left &&
     event.clientX <= rect.right &&
     event.clientY >= rect.top &&
     event.clientY <= rect.bottom;
 
-/** Whether a press is the second half of a double press on a control whose surface the first half closed. */
-export function isEcho(last: Pressed | null, event: Point) {
-    return last !== null && event.timeStamp - last.at <= DOUBLE_PRESS_MS && within(last, event) && closed(last.surface);
+/** Whether a press is the second half of a double press that closed its dialog or opened one over it. */
+export function isEcho<L extends Layer<L>>(last: Pressed<L> | null, press: Press<L>) {
+    return (
+        last !== null &&
+        press.timeStamp - last.at <= DOUBLE_PRESS_MS &&
+        within(last, press) &&
+        (closed(last) || opened(last, press))
+    );
 }
+
+const layerOf = (target: EventTarget | null) => (target instanceof Element ? target.closest(LAYER) : null);
 
 const swallow = (event: Event) => {
     event.preventDefault();
@@ -36,7 +58,14 @@ const swallow = (event: Event) => {
 
 function onPointerDown(event: PointerEvent) {
     // Decided once per gesture, so a slow second tap is dropped whole or delivered whole.
-    eating = isEcho(pressed, event);
+    eating =
+        event.button === 0 &&
+        isEcho(pressed, {
+            clientX: event.clientX,
+            clientY: event.clientY,
+            layer: layerOf(event.target),
+            timeStamp: event.timeStamp,
+        });
     if (eating) {
         swallow(event);
     }
@@ -63,18 +92,25 @@ function onClick(event: MouseEvent) {
     }
     if (eating) {
         swallow(event);
+        // The record stays, so a third press inside the same window is dropped too.
         eating = false;
-        pressed = null;
         return;
     }
     const control = event.target.closest(CONTROL);
-    const surface = control?.closest<HTMLElement>(SURFACE);
-    pressed = control && surface ? { at: event.timeStamp, rect: control.getBoundingClientRect(), surface } : null;
+    pressed = control
+        ? {
+              at: event.timeStamp,
+              layer: control.closest(LAYER),
+              rect: control.getBoundingClientRect(),
+              surface: control.closest<HTMLElement>(SURFACE),
+          }
+        : null;
 }
 
 /**
- * A press that closes a dialog takes its overlay away at once, so a double tap's second press
- * would land on whatever is behind: a chip, a row, or the sheet the first press opened.
+ * A press that closes a dialog takes its overlay away at once, and one that opens a dialog puts
+ * a backdrop under the pointer, so a double press's second half would dismiss the new dialog or
+ * land on whatever is behind: a chip, a row, a control in the new sheet.
  */
 if (typeof window !== "undefined") {
     const capture = { capture: true };
