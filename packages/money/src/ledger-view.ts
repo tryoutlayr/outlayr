@@ -31,7 +31,7 @@ import {
 import type { OffsetAt } from "./ledger-zone";
 import { lastBy } from "./memo";
 import { P2P_RATE_TYPES } from "./rates";
-import { landingDate, RECURRING_TYPE } from "./recurrence";
+import { RECURRING_TYPE, stepWall } from "./recurrence";
 import { roundMoney } from "./round";
 import { allocationsFor, partsByEntry } from "./split";
 import type { StoredPart } from "./split";
@@ -605,30 +605,18 @@ export function budgetStandings(books: BudgetBooks, currency: string, rates: Rat
     ];
 }
 
-// `landingDate` steps in the runtime zone's local fields; a wall date keeps the ledger's time in its UTC fields.
-// Without the bridge a browser east of the server lands each charge a day early and fails hydration.
-const asLocal = (date: Date) =>
-    new Date(
-        date.getUTCFullYear(),
-        date.getUTCMonth(),
-        date.getUTCDate(),
-        date.getUTCHours(),
-        date.getUTCMinutes(),
-        date.getUTCSeconds(),
-        date.getUTCMilliseconds()
-    );
-const asWall = (date: Date) =>
-    new Date(
-        Date.UTC(
-            date.getFullYear(),
-            date.getMonth(),
-            date.getDate(),
-            date.getHours(),
-            date.getMinutes(),
-            date.getSeconds(),
-            date.getMilliseconds()
-        )
-    );
+// One step on the ledger's wall clock, as `landingDate` takes it: from the start of the day the row was dated.
+// UTC getters only, so the runtime's zone (the server's, then the browser's) never moves the day.
+function landsOnWall(row: Transaction, offsetAt: OffsetAt, today: number): Date {
+    const dated = row.date + offsetAt(row.date);
+    if (dated > today) {
+        return new Date(dated);
+    }
+    const midnight = dated - (((dated % DAY_MS) + DAY_MS) % DAY_MS);
+    const anchor = row.recurringAnchorDay ?? new Date(dated).getUTCDate();
+    const next = stepWall(midnight, row.recurringType, row.recurringCoefficient ?? 1, anchor);
+    return new Date(next ?? dated);
+}
 
 function scheduleOf(
     books: { categories: readonly Category[]; transactions: readonly Transaction[] },
@@ -641,13 +629,16 @@ function scheduleOf(
     const scheduled = live(books.transactions)
         .filter((row) => row.recurringType > RECURRING_TYPE.none || row.date > now)
         .sort(bySeq);
+    // Ended schedules are dropped here on the ledger's days; the shared helper compares in the runtime's zone.
+    const todayKey = wallDay(today);
     const perMonth = monthlySubscriptionCost(
-        scheduled.map((row) => ({
-            ...row,
-            date: new Date(row.date),
-            recurringEndDate:
-                row.recurringEndDate === null ? null : wall(row.recurringEndDate, offsetAt(row.recurringEndDate)),
-        })),
+        scheduled
+            .filter(
+                (row) =>
+                    row.recurringEndDate === null ||
+                    isoDay(row.recurringEndDate, offsetAt(row.recurringEndDate)) >= todayKey
+            )
+            .map((row) => ({ ...row, date: new Date(row.date), recurringEndDate: null })),
         currency,
         rates,
         today
@@ -656,17 +647,7 @@ function scheduleOf(
         categories,
         charges: scheduled
             .map((row) => ({
-                landsOn: asWall(
-                    landingDate(
-                        {
-                            date: asLocal(wall(row.date, offsetAt(row.date))),
-                            recurringAnchorDay: row.recurringAnchorDay ?? null,
-                            recurringCoefficient: row.recurringCoefficient,
-                            recurringType: row.recurringType,
-                        },
-                        asLocal(today)
-                    )
-                ),
+                landsOn: landsOnWall(row, offsetAt, today.getTime()),
                 row,
             }))
             .sort((a, b) => a.landsOn.getTime() - b.landsOn.getTime()),

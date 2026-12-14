@@ -332,23 +332,41 @@ function inZone<T>(runtime: string, run: () => T): T {
 }
 
 describe("upcoming charges", () => {
-    // The server renders in its own zone and the browser hydrates in the reader's; both must name the ledger's day.
-    it.each(["UTC", "Europe/Berlin", "Pacific/Kiritimati", "Pacific/Pago_Pago", "America/Caracas"])(
-        "lands a monthly charge on the ledger's day when the runtime is in %s",
-        (runtime) => {
-            const rent = entry("rent", {
-                date: Date.UTC(2026, 10, 18, 15, 37),
-                day: Date.UTC(2026, 10, 18),
-                recurringType: RECURRING_TYPE.monthly,
-            });
-            const { upcoming } = inZone(runtime, () =>
-                ledgerOverview(
-                    { ...NO_BOOKS, appMeta: zone("UTC"), transactions: [rent] },
-                    Date.UTC(2026, 11, 14, 19, 44)
-                )
-            );
+    const RUNTIMES = ["UTC", "Europe/Berlin", "America/Santiago", "Pacific/Kiritimati", "Pacific/Pago_Pago"];
+    // The server renders in its own zone and the browser hydrates in the reader's; both must read the ledger's days.
+    const upcomingIn = (runtime: string, transactions: Entry[], now: number) =>
+        inZone(runtime, () => ledgerOverview({ ...NO_BOOKS, appMeta: zone("UTC"), transactions }, now).upcoming);
+    const monthly = (note: string, date: number, row: Partial<Entry> = {}) =>
+        entry(note, { date, day: date, recurringType: RECURRING_TYPE.monthly, ...row });
 
-            expect(upcoming.charges.map((charge) => charge.nextCharge)).toStrictEqual(["2026-12-18"]);
-        }
-    );
+    it.each(RUNTIMES)("lands a monthly charge on the ledger's day when the runtime is in %s", (runtime) => {
+        const { charges } = upcomingIn(
+            runtime,
+            [monthly("rent", Date.UTC(2026, 10, 18, 15, 37))],
+            Date.UTC(2026, 11, 14, 19, 44)
+        );
+
+        expect(charges.map((charge) => charge.nextCharge)).toStrictEqual(["2026-12-18"]);
+    });
+
+    it.each(RUNTIMES)("ignores a time the runtime's clocks skip, in %s", (runtime) => {
+        // 02:45 on 29 March doesn't exist in Berlin; read locally it would still be in the future at 03:15.
+        const { charges } = upcomingIn(
+            runtime,
+            [monthly("gym", Date.UTC(2026, 2, 29, 2, 45))],
+            Date.UTC(2026, 2, 29, 3, 15)
+        );
+
+        expect(charges.map((charge) => charge.nextCharge)).toStrictEqual(["2026-04-29"]);
+    });
+
+    it.each(RUNTIMES)("counts a schedule that ends today in the monthly cost, in %s", (runtime) => {
+        const { monthlyCost } = upcomingIn(
+            runtime,
+            [monthly("phone", Date.UTC(2026, 10, 14, 12), { recurringEndDate: Date.UTC(2026, 11, 14) })],
+            Date.UTC(2026, 11, 14, 18)
+        );
+
+        expect(monthlyCost.map((cost) => cost.schedules)).toStrictEqual([1]);
+    });
 });

@@ -3,7 +3,7 @@ import { decimalsFor } from "@outlayr/money/currency";
 import { DAY_MS, fromWall, isoDay, wallDay, wallMidnight, wallNoon } from "@outlayr/money/ledger-zone";
 import { merchantKey } from "@outlayr/money/merchant-key";
 import { occurrenceId } from "@outlayr/money/occurrence";
-import { RECURRING_TYPE } from "@outlayr/money/recurrence";
+import { RECURRING_TYPE, stepWall } from "@outlayr/money/recurrence";
 import { monthlyChargeCount } from "@outlayr/money/subscription-cost";
 import { valueDatedRowsIn } from "@outlayr/money/valuation";
 import * as Option from "effect/Option";
@@ -93,34 +93,6 @@ export const seedOf = (doc: Doc): Seed => ({
 });
 
 const MAX_STEPS = 1000;
-
-/** `nextDate` on the ledger's wall clock, read with UTC getters so the browser's own zone never leaks in. */
-export function stepWall(wallMs: number, type: number, every: number, anchor: number): number | null {
-    const n = Math.max(1, Math.round(every));
-    if (type === RECURRING_TYPE.daily) {
-        return wallMs + n * DAY_MS;
-    }
-    if (type === RECURRING_TYPE.weekly) {
-        return wallMs + 7 * n * DAY_MS;
-    }
-    const months = { [RECURRING_TYPE.monthly]: n, [RECURRING_TYPE.yearly]: 12 * n }[type];
-    if (months === undefined) {
-        return null;
-    }
-    const at = new Date(wallMs);
-    const year = at.getUTCFullYear();
-    const month = at.getUTCMonth() + months;
-    const last = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
-    return Date.UTC(
-        year,
-        month,
-        Math.min(Math.min(31, Math.max(1, anchor)), last),
-        at.getUTCHours(),
-        at.getUTCMinutes(),
-        at.getUTCSeconds(),
-        at.getUTCMilliseconds()
-    );
-}
 
 export interface Chain {
     anchor: number;

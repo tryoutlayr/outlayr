@@ -1,5 +1,5 @@
 import { occurrenceId } from "@outlayr/money/occurrence";
-import { RECURRING_TYPE } from "@outlayr/money/recurrence";
+import { RECURRING_TYPE, stepWall } from "@outlayr/money/recurrence";
 import { describe, expect, it } from "vite-plus/test";
 
 import { prepareLedger } from "./dashboard-series-ledger";
@@ -12,7 +12,6 @@ import {
     perYearOf,
     recurringModel,
     reverted,
-    stepWall,
     upcomingBuckets,
     upcomingOf,
 } from "./recurring";

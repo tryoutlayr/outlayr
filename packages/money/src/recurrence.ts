@@ -1,4 +1,5 @@
 import { addDays, startOfDay } from "./calendar";
+import { DAY_MS } from "./ledger-zone";
 
 // Mirrors the Swift `RecurringCadence` raw values, so a persisted `recurringType` reads the same in both apps.
 export const RECURRING_TYPE = {
@@ -183,5 +184,33 @@ export function landingDate(
     // Not the stored `day`: that is midnight in the writing device's zone and can read as the day before here.
     return (
         nextDate(startOfDay(row.date), row.recurringType, row.recurringCoefficient ?? 1, anchorDayOf(row)) ?? row.date
+    );
+}
+
+/** `nextDate` on the ledger's wall clock, read with UTC getters so the browser's own zone never leaks in. */
+export function stepWall(wallMs: number, type: number, every: number, anchor: number): number | null {
+    const n = Number.isFinite(every) ? Math.max(1, Math.round(every)) : 1;
+    if (type === RECURRING_TYPE.daily) {
+        return wallMs + n * DAY_MS;
+    }
+    if (type === RECURRING_TYPE.weekly) {
+        return wallMs + 7 * n * DAY_MS;
+    }
+    const months = { [RECURRING_TYPE.monthly]: n, [RECURRING_TYPE.yearly]: 12 * n }[type];
+    if (months === undefined) {
+        return null;
+    }
+    const at = new Date(wallMs);
+    const year = at.getUTCFullYear();
+    const month = at.getUTCMonth() + months;
+    const last = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+    return Date.UTC(
+        year,
+        month,
+        Math.min(Math.min(31, Math.max(1, Math.round(anchor))), last),
+        at.getUTCHours(),
+        at.getUTCMinutes(),
+        at.getUTCSeconds(),
+        at.getUTCMilliseconds()
     );
 }
