@@ -870,16 +870,15 @@ export function TransactionForm(props: TransactionFormProps) {
                 currency,
                 date: String(date.getTime()),
                 exchange: "1",
-                fromAccountId: account !== null && account.currency === currency ? account.id : undefined,
+                fromAccountId:
+                    account !== null && account.currency === currency && toAccountKind(account.kind) !== "liability"
+                        ? account.id
+                        : undefined,
                 note: merchantNote === "" ? undefined : merchantNote,
             },
             pathname: "/transactions/transfers/create",
         };
-        if (onHandOff) {
-            onHandOff(href);
-        } else {
-            router.push(href);
-        }
+        onHandOff?.(href);
     };
 
     const pickAccount = (picked: Account | null, amountNumber: number, merchant: string) => {

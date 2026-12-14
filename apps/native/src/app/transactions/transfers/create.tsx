@@ -31,21 +31,21 @@ export default function TransferCreateScreen() {
         toUnresolved?: string;
     }>();
     const exchange = params.exchange === "1";
-    const assetAccounts = bankAccounts.filter((account) => toAccountKind(account.kind) !== "liability");
-    const fromAccountId =
-        exchange && params.fromAccountId === undefined
-            ? assetAccounts.find((account) => account.currency === "USD")?.id
-            : params.fromAccountId;
-    const fromAccount =
-        fromAccountId === undefined ? undefined : bankAccounts.find((account) => account.id === fromAccountId);
-    const differentCurrency =
-        fromAccount === undefined ? [] : assetAccounts.filter((account) => account.currency !== fromAccount.currency);
-    const toAccountId =
-        exchange && params.toAccountId === undefined && fromAccount !== undefined
-            ? (differentCurrency.find((account) => account.currency === "VES") ?? differentCurrency[0])?.id
-            : params.toAccountId;
-    const missingFrom = exchange && params.fromAccountId === undefined && fromAccountId === undefined;
-    const missingTo = exchange && params.toAccountId === undefined && toAccountId === undefined;
+    const assets = bankAccounts.filter((account) => toAccountKind(account.kind) !== "liability");
+    const asset = (id: string | undefined) => assets.find((account) => account.id === id);
+    const fromAccount = asset(params.fromAccountId);
+    // Without a source, sell what the amount is in when an account holds it, else dollars.
+    const fromCurrency =
+        fromAccount?.currency ??
+        (assets.some((account) => account.currency === params.currency) ? params.currency : undefined) ??
+        "USD";
+    const exchangeFrom = fromAccount ?? assets.find((account) => account.currency === fromCurrency);
+    const exchangeTo =
+        asset(params.toAccountId) ??
+        assets.find((account) => account.currency === (fromCurrency === "VES" ? "USD" : "VES")) ??
+        assets.find((account) => account.currency !== fromCurrency);
+    const fromAccountId = exchange ? exchangeFrom?.id : params.fromAccountId;
+    const toAccountId = exchange ? exchangeTo?.id : params.toAccountId;
     const amount = Number(params.amount);
     const date = new Date(Number(params.date));
     const currencyKnown = params.currency === undefined || isPickableCurrency(params.currency);
@@ -54,10 +54,10 @@ export default function TransferCreateScreen() {
         currency: currencyKnown ? params.currency : undefined,
         date: date.getTime() > 0 ? date : undefined,
         fromAccountId,
-        fromUnresolved: params.fromUnresolved === "1" || missingFrom,
+        fromUnresolved: params.fromUnresolved === "1" || (exchange && fromAccountId === undefined),
         note: params.note,
         toAccountId,
-        toUnresolved: params.toUnresolved === "1" || missingTo,
+        toUnresolved: params.toUnresolved === "1" || (exchange && toAccountId === undefined),
     };
 
     return (

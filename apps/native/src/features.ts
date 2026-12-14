@@ -873,7 +873,7 @@ export const features = {
     },
     "exchange-dollars": {
         link: "/transactions/transfers/create?exchange=1",
-        proves: "A dollar sale opens the transfer editor titled Exchange dollars, seeding a dollar account and a bolívar account.",
+        proves: "The exchange entry opens the transfer editor titled Exchange dollars.",
         says: ["sell dollars", "cambiar dólares", "exchange currency"],
         steps: [{ see: "Exchange dollars" }],
     },
