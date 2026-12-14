@@ -1,4 +1,5 @@
 import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
+import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
 import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
 import CreditCardIcon from "@hugeicons/core-free-icons/CreditCardIcon";
 import Search01Icon from "@hugeicons/core-free-icons/Search01Icon";
@@ -43,23 +44,28 @@ const InSheet = createContext(false);
 const NO_CHECK = "[&>[data-slot=chip-check]]:hidden";
 const SHEET_LABEL = "text-muted-foreground text-app-caption px-2 pt-1.5 pb-0.5";
 
-const SHEET_ROW = "hover:bg-app-hover rounded-app-sm text-app-body flex h-11 w-full shrink-0 items-center gap-2 px-2";
-const FIGURE = "dash-figure text-muted-foreground text-app-label min-w-0 flex-1 pl-2 text-right whitespace-nowrap";
+const SHEET_ROW =
+    "hover:bg-app-hover rounded-app-sm text-app-body flex min-h-11 w-full shrink-0 items-center gap-2 px-2 py-1.5";
 function CheckRow({ children, figure, on, onToggle }: CheckRowProps) {
     const inSheet = useContext(InSheet);
+    // A long unbroken name wraps anywhere and pushes the figure to its own line instead of clipping either.
+    const content = (
+        <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5 wrap-anywhere whitespace-normal">
+            <span className="flex min-w-0 items-center gap-2">{children}</span>
+            <span className="dash-figure text-muted-foreground text-app-label ms-auto text-end">{figure}</span>
+        </span>
+    );
     if (inSheet) {
         return (
             <label className={SHEET_ROW}>
                 <Checkbox checked={on} onCheckedChange={onToggle} />
-                {children}
-                <span className={FIGURE}>{figure}</span>
+                {content}
             </label>
         );
     }
     return (
         <Menu.CheckboxItem checked={on} className="shrink-0" onCheckedChange={onToggle}>
-            {children}
-            <span className={FIGURE}>{figure}</span>
+            {content}
         </Menu.CheckboxItem>
     );
 }
@@ -68,6 +74,7 @@ interface FilterMenuProps {
     children: (matches: (name: string) => boolean) => ReactNode;
     compact?: boolean;
     count: number;
+    allLabel?: ReactNode;
     icon: IconSvgElement;
     label: ReactNode;
     onClear: () => void;
@@ -79,6 +86,7 @@ export function FilterMenu({
     children,
     compact = false,
     count,
+    allLabel,
     icon,
     label,
     onClear,
@@ -94,14 +102,30 @@ export function FilterMenu({
             setQuery("");
         }
     };
+    const home = allLabel !== undefined;
     const chip = (
         <>
-            <HugeiconsIcon icon={count > 0 ? icon : Add01Icon} strokeWidth={1.5} />
-            {label}
+            <HugeiconsIcon icon={home || count > 0 ? icon : Add01Icon} strokeWidth={1.5} />
+            {home && !count ? (
+                <>
+                    <span className="@max-[28rem]:hidden">{allLabel}</span>
+                    <span className="hidden @max-[28rem]:inline">{label}</span>
+                </>
+            ) : (
+                label
+            )}
             {count > 0 ? (
                 <Badge className="dash-figure ml-1.5" size="sm" variant="secondary">
                     {count}
                 </Badge>
+            ) : null}
+            {home ? (
+                <HugeiconsIcon
+                    className="text-muted-foreground @max-[28rem]:hidden"
+                    icon={ArrowDown01Icon}
+                    size={14}
+                    strokeWidth={2}
+                />
             ) : null}
         </>
     );
@@ -216,14 +240,22 @@ function AccountRows({
                         onToggle={() => setFilters({ accounts: toggledAccounts(filters.accounts, account.localId) })}
                     >
                         <AccountTile account={accountLook(account)} size="sm" />
-                        <span className="min-w-0 truncate">{account.name}</span>
+                        <span>{account.name}</span>
                     </CheckRow>
                 ))}
         </div>
     );
 }
 
-export function AccountMenu({ compact = false, quiet }: { compact?: boolean; quiet: boolean }) {
+export function AccountMenu({
+    compact = false,
+    home = false,
+    quiet,
+}: {
+    compact?: boolean;
+    home?: boolean;
+    quiet: boolean;
+}) {
     const { filters, ledger, setFilters } = useDashboard();
     const { filters: copy } = useIntlayer("dashboard");
     const accounts = openAccounts(ledger.books);
@@ -234,6 +266,7 @@ export function AccountMenu({ compact = false, quiet }: { compact?: boolean; qui
         <FilterMenu
             compact={compact}
             count={filters.accounts.length}
+            allLabel={home ? copy.allAccounts : undefined}
             icon={CreditCardIcon}
             label={copy.accountsChip}
             onClear={() => setFilters({ accounts: [] })}
@@ -291,7 +324,7 @@ function CategoryRows({
     );
 }
 
-export function CategoryMenu({ compact = false }: { compact?: boolean }) {
+export function CategoryMenu({ compact = false, home = false }: { compact?: boolean; home?: boolean }) {
     const { filters, ledger, setFilters } = useDashboard();
     const { filters: copy } = useIntlayer("dashboard");
     const categoryName = useCategoryName();
@@ -313,7 +346,7 @@ export function CategoryMenu({ compact = false }: { compact?: boolean }) {
                 }
             >
                 <u aria-hidden className="size-2 shrink-0 rounded-full" style={{ backgroundColor: each.color }} />
-                <span className="truncate">{categoryName(each)}</span>
+                <span>{categoryName(each)}</span>
             </CheckRow>
         );
     };
@@ -321,6 +354,7 @@ export function CategoryMenu({ compact = false }: { compact?: boolean }) {
         <FilterMenu
             compact={compact}
             count={filters.categories.length}
+            allLabel={home ? copy.allCategories : undefined}
             icon={Tag01Icon}
             label={copy.categoryChip}
             onClear={() => setFilters({ categories: [] })}

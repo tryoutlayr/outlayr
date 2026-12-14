@@ -8,7 +8,6 @@ import {
     endOfDay,
     foldParts,
     partsBetween,
-    periodTotal,
     rowsBetween,
     round,
     startOfDay,
@@ -30,19 +29,9 @@ import type { RangeKind, Period } from "../../../lib/dashboard-series-period";
 import { figureOf, foldFees } from "./rows";
 import type { FoldedRow } from "./rows";
 
-const SPARK_PERIODS = 12;
 const MONTHS_IN_YEAR = 12;
 const DAY_GRID_DAYS = 42;
 const WEEK_GRID_DAYS = 92;
-
-// Monthly for every range, so a quarter or a year still draws a year of points.
-const sparkPeriods = (ledger: Ledger, period: Period) =>
-    Array.from({ length: SPARK_PERIODS }, (_, index) =>
-        periodOf(
-            shiftPeriodKey(lastMonthIn(period, ledger.firstDayOfMonth), index + 1 - SPARK_PERIODS),
-            ledger.firstDayOfMonth
-        )
-    );
 
 /** How Every day draws a range: a custom one takes the shape of the month, quarter or year it is closest to. */
 export function everyDayKind(range: Period): RangeKind | "month" {
@@ -136,16 +125,11 @@ export function categorySpend(ledger: Ledger, period: Period, scope: Scope, cate
     const now = split(period.from, ledger.today < period.to ? ledger.today : period.to);
     const slice = priorSlice(period, ledger.today, ledger.firstDayOfMonth);
     const before = split(slice.from, slice.to);
-    const finished = sparkPeriods(ledger, period)
-        .filter((each) => each.to < ledger.today)
-        .map((each) => split(each.from, each.to));
     return {
         delta: change(now.value, before.value),
         prior: before.value,
         share: now.share,
         shareChange: now.share - before.share,
-        sharePoints: finished.map((each) => each.share),
-        spentPoints: finished.map((each) => each.value),
         value: now.value,
     };
 }
@@ -209,20 +193,6 @@ export function spendSplit(ledger: Ledger, period: Period, scope: Scope, categor
             share: share(slice.amount),
         })),
         total: all,
-    };
-}
-
-export function sparks(ledger: Ledger, period: Period, scope: Scope) {
-    const periods = sparkPeriods(ledger, period);
-    const finished = periods.filter((each) => each.to < ledger.today);
-    const income = finished.map((each) => periodTotal(ledger, scope, each, true));
-    const spent = finished.map((each) => periodTotal(ledger, scope, each, false));
-    const instants = periods.map((each) => Math.min(ledger.now, endOfDay(ledger, each.to)));
-    return {
-        income,
-        kept: income.map((value, index) => round(ledger, value - (spent[index] ?? 0))),
-        netWorth: netWorthPoints(ledger, scope, instants).map((point) => point.net),
-        spent,
     };
 }
 
@@ -386,8 +356,7 @@ function historyCovered(ledger: Ledger, period: Period, opening: NonNullable<Led
     if (
         history.currency !== ledger.currency ||
         history.until !== opening.cutoff ||
-        period.key !== periodKeyOf(ledger.today, ledger.firstDayOfMonth) ||
-        startOfDay(ledger, priorSlice(period, ledger.today, ledger.firstDayOfMonth).from) < opening.cutoff
+        period.key !== periodKeyOf(ledger.today, ledger.firstDayOfMonth)
     ) {
         return false;
     }
@@ -419,14 +388,11 @@ export function homeCovered(ledger: Ledger, period: Period) {
         return true;
     }
     const reaches = (day: string) => startOfDay(ledger, day) >= opening.cutoff;
-    const [earliest] = sparkPeriods(ledger, period);
     const recent = ledger.rows.filter((row) => row.at >= opening.cutoff).length;
     const carries = ledger.books.budgets.some((row) => row.deletedAt === null && row.rollover);
     return (
-        earliest !== undefined &&
-        startOfDay(ledger, earliest.from) >= (opening.history?.since ?? opening.cutoff) &&
         historyCovered(ledger, period, opening) &&
-        reaches(period.from) &&
+        reaches(priorSlice(period, ledger.today, ledger.firstDayOfMonth).from) &&
         recent >= SETUP_ENTRY_LIMIT &&
         !carries &&
         [...rangeBudgets(ledger, period).values()].every((standing) => reaches(standing.from))

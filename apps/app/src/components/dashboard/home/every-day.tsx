@@ -11,15 +11,12 @@ import { useNumberLocale } from "@/lib/exchange-locale";
 import { money as moneyIn } from "@/lib/ledger";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 
-import { Empty } from "./empty";
 import { categoryTone, useCategoryName, useDateFormat, useWeekLetters, useWholeMoney } from "./format";
 import { dayEntries, everyDay, everyMonth, monthsOf, everyDayKind } from "./model";
-import type { SetupState } from "./model";
 
 const WEEK = 7;
 const PERCENT = 100;
 const CARD_ENTRIES = 3;
-const EDGE = 0.25;
 // 2023-12-31 was a Sunday, the day firstWeekday 1 means.
 // The parts size and tint their dots by level with no per-level hook, so these key off the level's own class.
 const DOTS = [
@@ -46,9 +43,9 @@ function useMonthName(width: "narrow" | "short") {
 
 function Stat({ amount, day, label }: { amount: string; day?: string; label: string }) {
     return (
-        <div className="not-first:mt-4">
-            <div className="text-muted-foreground text-app-label w-0 min-w-full truncate">{label}</div>
-            <div className="dash-figure text-app-title font-medium whitespace-nowrap">{amount}</div>
+        <div className="wrap-anywhere not-first:mt-4">
+            <div className="text-muted-foreground text-app-label">{label}</div>
+            <div className="dash-figure text-app-title font-medium">{amount}</div>
             {day ? <div className="dash-figure text-muted-foreground text-app-caption">{day}</div> : null}
         </div>
     );
@@ -57,7 +54,6 @@ function Stat({ amount, day, label }: { amount: string; day?: string; label: str
 interface Pointed {
     index: number;
     left: number;
-    share: number;
     top: number;
 }
 
@@ -68,32 +64,29 @@ function DayCard({ amount, day, pointed }: { amount: number; day: string; pointe
     const categoryName = useCategoryName();
     const { money } = useDisplayFormat();
     const entries = dayEntries(ledger, day, { accounts: filters.accounts }, filters.categories);
-    let shift = "-50%";
-    if (pointed.share < EDGE) {
-        shift = "-12%";
-    } else if (pointed.share > 1 - EDGE) {
-        shift = "-88%";
-    }
     return (
         <div
             aria-hidden
-            className="bg-popover text-popover-foreground border-border rounded-app-lg pointer-events-none absolute z-30 mt-1.5 w-56 border p-3 shadow-(--shadow-app-popover)"
-            style={{ left: pointed.left, top: pointed.top, translate: `${shift} 0` }}
+            className="bg-popover text-popover-foreground border-border rounded-app-lg pointer-events-none absolute z-30 mt-1.5 w-56 max-w-full border p-3 wrap-anywhere shadow-(--shadow-app-popover)"
+            style={{ left: `clamp(0px, ${pointed.left}px - 7rem, 100% - 14rem)`, top: pointed.top }}
         >
             <div className="text-app-caption text-muted-foreground flex justify-between gap-2">
                 <span className="dash-figure">{date.weekday(day)}</span>
                 <span>{entries.length === 1 ? copy.oneEntry : copy.manyEntries({ count: entries.length })}</span>
             </div>
-            <div className="dash-figure text-app-heading mt-1 font-semibold">{money(amount, ledger.currency)}</div>
+            <div className="dash-figure text-app-title mt-1 font-semibold">{money(amount, ledger.currency)}</div>
             {entries.slice(0, CARD_ENTRIES).map((entry) => {
                 const category = ledger.categories.get(entry.topId);
                 return (
-                    <div className="text-app-label mt-1.5 flex items-center gap-2" key={entry.id}>
-                        <u
-                            className="size-1.5 shrink-0 rounded-full"
-                            style={{ backgroundColor: category?.color ?? "var(--color-app-strong)" }}
-                        />
-                        <span className="min-w-0 truncate">
+                    <div
+                        className="text-app-label mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5"
+                        key={entry.id}
+                    >
+                        <span>
+                            <u
+                                className="me-2 inline-block size-1.5 rounded-full align-middle"
+                                style={{ backgroundColor: category?.color ?? "var(--color-app-strong)" }}
+                            />
                             {entry.note || (category ? categoryName(category) : "")}
                         </span>
                         <span className="dash-figure ms-auto">{money(entry.amount, ledger.currency)}</span>
@@ -104,7 +97,7 @@ function DayCard({ amount, day, pointed }: { amount: number; day: string; pointe
     );
 }
 
-function Days({ days, quiet }: { days: ReturnType<typeof everyDay>; quiet: boolean }) {
+function Days({ days }: { days: ReturnType<typeof everyDay> }) {
     const { filters, ledger } = useDashboard();
     const copy = useIntlayer("dashboard-home").everyDay;
     const date = useDateFormat();
@@ -116,19 +109,16 @@ function Days({ days, quiet }: { days: ReturnType<typeof everyDay>; quiet: boole
     const quarter = everyDayKind(filters.range) === "quarter";
     const tone = categoryTone(filters.category ? ledger.categories.get(filters.category)?.color : undefined);
     const point = (button: HTMLElement | null | undefined) => {
-        const wide = box.current?.offsetWidth ?? 0;
         const index = button
             ? [...(button.parentElement?.querySelectorAll(":scope > button") ?? [])].indexOf(button)
             : -1;
-        if (!button || index < 0 || (days.cells[index]?.amount ?? 0) <= 0 || wide === 0) {
+        if (!button || index < 0 || (days.cells[index]?.amount ?? 0) <= 0) {
             setPointed(null);
             return;
         }
         const left = button.offsetLeft + button.offsetWidth / 2;
         setPointed((last) =>
-            last?.index === index
-                ? last
-                : { index, left, share: left / wide, top: button.offsetTop + button.offsetHeight }
+            last?.index === index ? last : { index, left, top: button.offsetTop + button.offsetHeight }
         );
     };
     const pointedCell = pointed ? days.cells[pointed.index] : undefined;
@@ -142,7 +132,7 @@ function Days({ days, quiet }: { days: ReturnType<typeof everyDay>; quiet: boole
     const columns: CSSProperties = { gridTemplateColumns: `repeat(${weeks}, minmax(0, 1fr))` };
     const cells = days.cells.map((cell, index) => ({
         label: `${date.day(cell.day)} · ${money(cell.amount, ledger.currency)}`,
-        level: index < days.measured.length && !quiet ? cell.level : 0,
+        level: index < days.measured.length ? cell.level : 0,
     }));
     return (
         <div className="flex flex-col gap-1">
@@ -172,7 +162,7 @@ function Days({ days, quiet }: { days: ReturnType<typeof everyDay>; quiet: boole
                         const { target } = event;
                         point(target instanceof Element ? target.closest("button") : null);
                     }}
-                    onValueChange={quiet ? undefined : (index) => point(box.current?.querySelectorAll("button")[index])}
+                    onValueChange={(index) => point(box.current?.querySelectorAll("button")[index])}
                     rows={quarter ? WEEK : undefined}
                     style={tone}
                     value={pointed?.index ?? null}
@@ -187,10 +177,10 @@ function Days({ days, quiet }: { days: ReturnType<typeof everyDay>; quiet: boole
 
 function PanelHead({ action, title }: { action?: ReactNode; title: ReactNode }) {
     return (
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-4 pt-4">
+        <div className="flex min-h-7 flex-wrap items-center justify-between gap-x-3 gap-y-1 pe-10">
             <h2 className="text-app-title font-semibold">{title}</h2>
             {action ? (
-                <span className="dash-figure text-muted-foreground text-app-label min-w-0 truncate">{action}</span>
+                <span className="dash-figure text-muted-foreground text-app-label min-w-0 wrap-anywhere">{action}</span>
             ) : null}
         </div>
     );
@@ -211,7 +201,7 @@ function EveryMonth() {
     return (
         <section className="flex min-w-0 flex-col">
             <PanelHead action={copy.aDay({ amount: money(months.average, ledger.currency) })} title={copy.monthTitle} />
-            <div className="flex flex-1 flex-col p-4" style={bar}>
+            <div className="flex flex-1 flex-col py-4" style={bar}>
                 <div className="flex min-h-40 flex-1 items-end gap-1.5">
                     {months.months.map((month) => (
                         <span
@@ -234,7 +224,7 @@ function EveryMonth() {
                     ))}
                 </div>
             </div>
-            <div className="text-app-caption flex flex-wrap items-baseline gap-x-4 gap-y-1 px-4 pb-4">
+            <div className="text-app-caption flex flex-wrap items-baseline gap-x-4 gap-y-1">
                 {months.highest ? (
                     <span className="flex items-baseline gap-1.5">
                         <span className="text-muted-foreground">{copy.highest}</span>
@@ -254,44 +244,25 @@ function EveryMonth() {
     );
 }
 
-export function EveryDayPanel({ quiet, setup }: { quiet: boolean; setup: SetupState | null }) {
+export function EveryDayPanel() {
+    const { filters } = useDashboard();
+    return everyDayKind(filters.range) === "year" ? <EveryMonth /> : <DayBreakdown />;
+}
+
+function DayBreakdown() {
     const { filters, ledger } = useDashboard();
-    const { everyDay: copy, setup: setupCopy } = useIntlayer("dashboard-home");
+    const { everyDay: copy } = useIntlayer("dashboard-home");
     const categoryName = useCategoryName();
     const date = useDateFormat();
     const numberLocale = useNumberLocale();
     const { money } = useDisplayFormat();
     const days = everyDay(ledger, filters.range, { accounts: filters.accounts }, filters.categories);
-    if (setup && !setup.done.entry) {
-        return (
-            <section className="flex min-w-0 flex-col">
-                <PanelHead title={copy.title} />
-                <Empty body={setupCopy.fillsIn} kind="panel" title={setupCopy.daysTitle} />
-            </section>
-        );
-    }
-    if (!quiet && everyDayKind(filters.range) === "year") {
-        return <EveryMonth />;
-    }
     const trimmed = (amount: number) => moneyIn(amount, ledger.currency, "auto", amount % 1 !== 0, numberLocale);
     const nameOf = (id: string | null) => {
         const category = id ? ledger.categories.get(id) : undefined;
         return category ? categoryName(category) : "";
     };
     const aDay = copy.aDay({ amount: money(days.average, ledger.currency) });
-    if (quiet) {
-        return (
-            <section className="flex min-w-0 flex-col">
-                <PanelHead action={aDay} title={copy.title} />
-                <div className="mx-auto mt-3 w-full max-w-56 px-4 pb-2">
-                    <Days days={days} quiet />
-                </div>
-                <p className="text-muted-foreground text-app-label px-4 pb-4">
-                    {copy.quietDays({ count: days.measured.length })}
-                </p>
-            </section>
-        );
-    }
     const picked = filters.categories.length > 0;
     let stats = (
         <>
@@ -322,20 +293,18 @@ export function EveryDayPanel({ quiet, setup }: { quiet: boolean; setup: SetupSt
     return (
         <section className="flex min-w-0 flex-col">
             <PanelHead action={aDay} title={copy.title} />
-            <div className="flex flex-1 flex-wrap gap-4 px-4 pt-3 pb-2">
+            <div className="flex flex-1 flex-wrap gap-4 pt-3 pb-2">
                 <div className={`min-w-0 grow self-start ${quarter ? "max-w-72 basis-48" : "max-w-56 basis-36"}`}>
-                    <Days days={days} quiet={false} />
+                    <Days days={days} />
                 </div>
-                <div className="min-w-24 flex-1">{stats}</div>
+                <div className="min-w-0 flex-[1_1_9rem]">{stats}</div>
             </div>
-            <div className="px-4 pb-4">
-                <DayGrid.Legend
-                    className={`${LEGEND} ${DOTS}`}
-                    less={copy.less}
-                    more={copy.more}
-                    style={categoryTone(filters.category ? ledger.categories.get(filters.category)?.color : undefined)}
-                />
-            </div>
+            <DayGrid.Legend
+                className={`${LEGEND} ${DOTS}`}
+                less={copy.less}
+                more={copy.more}
+                style={categoryTone(filters.category ? ledger.categories.get(filters.category)?.color : undefined)}
+            />
         </section>
     );
 }
