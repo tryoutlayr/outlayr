@@ -22,6 +22,7 @@ import { STACKED, TWO_BY_TWO } from "@/components/dashboard/home/kpi-group";
 import { MenuContent } from "@/components/ui/menu-content";
 import { viewTransition } from "@/lib/motion";
 import { stretch } from "@/lib/svg-stretch";
+import { cn } from "@/lib/utils";
 
 import { useAccountFlows } from "./flows";
 import { Glyph } from "./glyph";
@@ -87,6 +88,54 @@ export function Meter({ className = "", max, value }: { className?: string; max:
             value={value}
         />
     );
+}
+
+export function MetricBar({ className = "", color, ratio }: { className?: string; color: string; ratio: number }) {
+    const share = Math.max(0, Math.min(1, ratio));
+    return (
+        <div aria-hidden className={cn("bg-app-rule rounded-app-sm h-2 overflow-hidden", className)}>
+            <div
+                className="app-segment-in h-full rounded-full"
+                style={{ background: color, width: `${share * 100}%` }}
+            />
+        </div>
+    );
+}
+
+export function MetricTile({
+    caption,
+    color,
+    icon,
+    label,
+    ratio,
+    value,
+}: {
+    caption?: ReactNode;
+    color: string;
+    icon?: IconSvgElement;
+    label: ReactNode;
+    ratio?: number;
+    value: ReactNode;
+}) {
+    return (
+        <div className="app-panel app-spark-in flex h-full min-w-0 flex-col justify-between gap-2 p-4">
+            <span className="text-app-label flex min-w-0 items-center gap-2 font-medium" style={{ color }}>
+                {icon ? <Glyph className="shrink-0" icon={icon} size={16} /> : null}
+                <span className="wrap-anywhere">{label}</span>
+            </span>
+            <span className="text-app-figure min-w-0 overflow-x-auto font-mono font-semibold tracking-tight whitespace-nowrap tabular-nums">
+                {value}
+            </span>
+            {ratio === undefined ? null : <MetricBar color={color} ratio={ratio} />}
+            {caption ? (
+                <span className="text-muted-foreground text-app-caption block min-w-0 wrap-anywhere">{caption}</span>
+            ) : null}
+        </div>
+    );
+}
+
+export function MetricBand({ children, className = "" }: { children: ReactNode; className?: string }) {
+    return <div className={cn("grid min-w-0 grid-cols-1 gap-3.5 @2xl:grid-cols-3", className)}>{children}</div>;
 }
 
 /** `quiet` is the empty band: label and a muted zero, no footer. */

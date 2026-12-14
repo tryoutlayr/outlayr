@@ -1,6 +1,7 @@
 import { wallNoon } from "@outlayr/money/ledger-zone";
 import { LANGUAGES } from "@outlayr/shared/i18n";
 import { Plot } from "panelui-web/plot";
+import { useId } from "react";
 import { useLocale } from "react-intlayer";
 
 import { useDateFormat, useWholeMoney } from "@/components/dashboard/home/format";
@@ -12,8 +13,9 @@ import type { WorthRange } from "./model";
 import { useChartRatio } from "./parts";
 
 const TINT = "var(--color-app-tint)";
-const FILL = "worth-fill";
 export const Y_LABEL = "text-app-micro flex justify-end overflow-visible font-mono tabular-nums";
+const COMPACT_TICKS = 4;
+const MONTHLY_TICKS = 12;
 const DAILY_TICKS = 5;
 const THOUSAND = 1000;
 const FINE_STEP = 100;
@@ -39,12 +41,15 @@ const STEPS = 3;
 export function WorthChart({
     aspectRatio,
     checked,
+    color = TINT,
     currency,
     data,
     label,
     range,
 }: {
     aspectRatio: number;
+    /** Defaults to the user accent; net worth passes its own role. */
+    color?: string;
     /** A dashed rule on the row the account was last checked, when that row is in range. */
     checked?: { index: number; label: string } | null;
     /** Defaults to the main currency. */
@@ -60,7 +65,9 @@ export function WorthChart({
     const shownIn = currency ?? ledger.currency;
     const { compact, whole } = useWholeMoney(shownIn);
     const monthly = range !== "month" && range !== "quarter";
+    const ticks = monthly ? MONTHLY_TICKS : DAILY_TICKS;
     const ratio = useChartRatio(aspectRatio);
+    const fill = useId();
     const domain = niceDomain(data.map((datum) => datum.value));
     const [floor, top] = domain;
     const last = data.at(-1);
@@ -78,24 +85,24 @@ export function WorthChart({
         <>
             <svg aria-hidden className="absolute size-0">
                 <defs>
-                    <linearGradient id={FILL} x1="0" x2="0" y1="0" y2="1">
-                        <stop offset="0" style={{ stopColor: TINT, stopOpacity: 0.22 }} />
-                        <stop offset="1" style={{ stopColor: TINT, stopOpacity: 0 }} />
+                    <linearGradient id={fill} x1="0" x2="0" y1="0" y2="1">
+                        <stop offset="0" style={{ stopColor: color, stopOpacity: 0.22 }} />
+                        <stop offset="1" style={{ stopColor: color, stopOpacity: 0 }} />
                     </linearGradient>
                 </defs>
             </svg>
             <Plot aspectRatio={ratio} curve="linear" data={marked} label={label} xDataKey="day" yDomain={domain}>
                 <Plot.Grid dashArray="" rows={STEPS} />
-                <Plot.Area color={`url(#${FILL})`} dataKey="value" opacity={1} />
-                <Plot.Line color={TINT} dataKey="value" strokeWidth={1.75} />
-                <Plot.Dots color={TINT} dataKey="end" ringWidth={0} size={3.5} />
+                <Plot.Area color={`url(#${fill})`} dataKey="value" opacity={1} />
+                <Plot.Line color={color} dataKey="value" strokeWidth={1.75} />
+                <Plot.Dots color={color} dataKey="end" ringWidth={0} size={3.5} />
                 {checked && checked.index >= 0 ? (
                     <Plot.Rule dashed label={checked.label} labelPlacement="start" x={checked.index} />
                 ) : null}
                 <Plot.XAxis
                     className="text-app-micro font-mono tabular-nums"
                     format={(datum) => (monthly ? month(String(datum.day)) : date.day(String(datum.day)))}
-                    ticks={monthly ? data.length : DAILY_TICKS}
+                    ticks={Math.min(data.length, ratio === aspectRatio ? ticks : COMPACT_TICKS)}
                 />
                 <Plot.YAxis className={Y_LABEL} format={axis} ticks={STEPS} />
                 <Plot.Cursor showLine={false} />

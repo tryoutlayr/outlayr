@@ -3,16 +3,15 @@ import ArrowDataTransferHorizontalIcon from "@hugeicons/core-free-icons/ArrowDat
 import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
 import ArrowUp01Icon from "@hugeicons/core-free-icons/ArrowUp01Icon";
 import Delete02Icon from "@hugeicons/core-free-icons/Delete02Icon";
+import DragDropVerticalIcon from "@hugeicons/core-free-icons/DragDropVerticalIcon";
 import InboxUploadIcon from "@hugeicons/core-free-icons/InboxUploadIcon";
 import MoreVerticalIcon from "@hugeicons/core-free-icons/MoreVerticalIcon";
 import TransactionHistoryIcon from "@hugeicons/core-free-icons/TransactionHistoryIcon";
-import { isoDay } from "@outlayr/money/ledger-zone";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { Button } from "panelui-web/button";
 import { Frame } from "panelui-web/frame";
 import { Menu } from "panelui-web/menu";
 import { Table } from "panelui-web/table";
-import { Tabs } from "panelui-web/tabs";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
@@ -47,7 +46,7 @@ import {
     upcomingRows,
 } from "./model";
 import type { AccountRow, AccountSort, AccountsModel, ArchivedRow, UpcomingRow } from "./model";
-import { Meter, Spark } from "./parts";
+import { Meter, RowMenu, Segments, Spark } from "./parts";
 import type { AccountsTab } from "./search";
 
 const OPEN = "before:absolute before:inset-y-0 before:start-0 before:w-0.5 before:bg-app-tint before:content-['']";
@@ -68,24 +67,24 @@ function GroupRow({ count, label, total }: { count: number; label: ReactNode; to
     return (
         <Table.Row className="bg-muted/40 hover:bg-muted/40">
             <Table.Cell className="text-app-label overflow-visible font-medium">
-                <span className="flex items-center gap-2 whitespace-nowrap">
+                <span className="flex flex-wrap items-center gap-2 wrap-anywhere whitespace-normal">
                     {label}
                     <span className="text-muted-foreground font-mono font-normal tabular-nums">{count}</span>
                 </span>
             </Table.Cell>
             <Table.Cell />
             <Table.Cell />
-            <Table.Cell />
             <Table.Cell align="end" className="text-muted-foreground font-mono tabular-nums">
                 {total}
             </Table.Cell>
+            <Table.Cell />
         </Table.Row>
     );
 }
 
 function AccountNote({ row }: { row: AccountRow }) {
     const { ledger } = useDashboard();
-    const { flows, table } = useIntlayer("dashboard-accounts");
+    const { detail, flows, table } = useIntlayer("dashboard-accounts");
     const date = useDateFormat();
     if (isCard(row)) {
         if (row.statementDay === null || row.paymentDay === null) {
@@ -98,7 +97,8 @@ function AccountNote({ row }: { row: AccountRow }) {
         const cycle = openCycle(row.statementDay, row.paymentDay, ledger.today);
         return table.cardDates({ closes: date.day(cycle.closesOn), due: date.day(cycle.dueOn) });
     }
-    const kind = row.look.icon === "Wallet01" ? flows.cash : flows.bank;
+    const assetKind = row.look.icon === "Wallet01" ? flows.cash : flows.bank;
+    const kind = row.kind === "liability" ? detail.loan : assetKind;
     return (
         <>
             {kind} · {row.currency}
@@ -201,7 +201,7 @@ function ArchivedRows({ rows }: { rows: readonly ArchivedRow[] }) {
         >
             {rows.map((row) => (
                 <Table.Row className="hover:bg-app-hover" key={row.id}>
-                    <Cell>
+                    <Cell className="w-full max-w-0">
                         <div className="flex min-w-0 items-center gap-2.5">
                             <span className="shrink-0 opacity-60">
                                 <AccountTile account={row.look} size="logo" />
@@ -300,7 +300,7 @@ export function AccountsTable({
     onTab: (tab: AccountsTab) => void;
 }) {
     const { ledger } = useDashboard();
-    const { columns, list, table } = useIntlayer("dashboard-accounts");
+    const { actions, columns, list, table } = useIntlayer("dashboard-accounts");
     const { money } = useDisplayFormat();
     const date = useDateFormat();
     const { locale } = useLocale();
@@ -319,12 +319,6 @@ export function AccountsTable({
         cards: table.cards.value,
         cash: table.cash.value,
     } satisfies Record<AccountsTab, string>;
-    const counts = {
-        all: all.length,
-        archived: model.archived.length,
-        cards: cards.length,
-        cash: assets.length,
-    } satisfies Record<AccountsTab, number>;
     const rates = model.multi
         ? ratesFor(
               ledger,
@@ -355,12 +349,10 @@ export function AccountsTable({
         const valued = inMain(ledger, change, each.currency);
         const line = model.recent.get(each.id) ?? [];
         const selected = selectedId === each.id;
-        const checked =
-            each.checkedAt === null ? "-" : date.day(isoDay(each.checkedAt, ledger.offsetAt(each.checkedAt)));
         return (
             <Table.Row
                 aria-selected={selected}
-                className="hover:bg-app-hover aria-selected:bg-app-tint/10 relative"
+                className="hover:bg-app-hover aria-selected:bg-app-tint/10 relative [&>td]:py-2.5"
                 key={each.id}
             >
                 <Table.Cell className={`w-full max-w-0 ${bar(each.id)}`}>
@@ -372,7 +364,9 @@ export function AccountsTable({
                     >
                         <AccountTile account={each.look} size="logo" />
                         <span className="min-w-0">
-                            <b className="text-app-label block truncate font-medium">{each.name}</b>
+                            <b className="text-app-label block font-medium max-sm:wrap-anywhere max-sm:whitespace-normal sm:truncate">
+                                {each.name}
+                            </b>
                             <small className="text-muted-foreground text-app-caption block truncate">
                                 <AccountNote row={each} />
                             </small>
@@ -388,8 +382,10 @@ export function AccountsTable({
                         {money(valued.value, ledger.currency, "always")}
                     </span>
                 </Cell>
-                <Cell className="text-muted-foreground">{checked}</Cell>
                 <BalanceCell row={each} />
+                <Cell className="w-9 ps-0">
+                    <RowMenu row={each} />
+                </Cell>
             </Table.Row>
         );
     };
@@ -401,7 +397,7 @@ export function AccountsTable({
     const body = () => {
         if (tab === "archived") {
             if (model.archived.length === 0) {
-                return <EmptyTab archived />;
+                return <EmptyTab archived onClear={() => onTab("all")} />;
             }
             return (
                 <Skeleton loading={model.archived.some((each) => each.lastDay === undefined)}>
@@ -410,13 +406,13 @@ export function AccountsTable({
             );
         }
         if (visible.length === 0) {
-            return <EmptyTab />;
+            return <EmptyTab onClear={() => onTab("all")} />;
         }
         return (
             <DataTable
-                head={[columns.account, columns.days30, columns.change, columns.checked, columns.balance]}
-                numbers={3}
-                phoneHidden={[2, 4]}
+                head={[columns.account, columns.trend, columns.change, columns.balance, ""]}
+                numbers={2}
+                phoneHidden={[2, 3]}
             >
                 {tab === "all" ? (
                     <>
@@ -427,7 +423,7 @@ export function AccountsTable({
                         <Table.Row className="hover:bg-app-hover relative">
                             <Table.Cell className="overflow-visible">
                                 <button
-                                    className="text-app-label flex w-full items-center gap-2 text-start font-medium outline-none after:absolute after:inset-0 focus-visible:underline"
+                                    className="text-app-label flex w-full flex-wrap items-center gap-2 text-start font-medium wrap-anywhere whitespace-normal outline-none after:absolute after:inset-0 focus-visible:underline"
                                     onClick={() => onTab("archived")}
                                     type="button"
                                 >
@@ -440,10 +436,10 @@ export function AccountsTable({
                             </Table.Cell>
                             <Table.Cell />
                             <Table.Cell />
-                            <Table.Cell />
                             <Table.Cell align="end" className="text-muted-foreground font-mono tabular-nums">
                                 {archivedTotal}
                             </Table.Cell>
+                            <Table.Cell />
                         </Table.Row>
                     </>
                 ) : (
@@ -453,86 +449,79 @@ export function AccountsTable({
         );
     };
     return (
-        <section className="rounded-app-xl bg-card @container flex min-w-0 flex-col overflow-hidden border">
-            <div className="flex min-w-0 items-end gap-2 border-b px-3">
-                <Tabs
-                    className="min-w-0 flex-1"
-                    onValueChange={(value: string) => {
-                        const picked = TABS.find((each) => each === value);
-                        if (picked) {
-                            onTab(picked);
-                        }
-                    }}
-                    value={tab}
-                    variant="underline"
+        <section className="@container flex min-w-0 flex-col gap-3">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <div className="max-w-full min-w-0 [scrollbar-width:none] overflow-x-auto [&::-webkit-scrollbar]:hidden">
+                    <Segments
+                        onPick={onTab}
+                        options={TABS.map((each) => ({ label: names[each], value: each }))}
+                        value={tab}
+                    />
+                </div>
+                <Button
+                    className="ms-auto"
+                    nativeButton={false}
+                    render={<Link to="/accounts/reorder" viewTransition={viewTransition("push-left")} />}
+                    size="sm"
+                    variant="outline"
                 >
-                    <Tabs.List className="w-full max-w-full [scrollbar-width:none] flex-nowrap overflow-x-auto border-b-0 mask-r-from-[calc(100%-2rem)] pe-8 [&::-webkit-scrollbar]:hidden">
-                        {TABS.map((each) => (
-                            <Tabs.Trigger key={each} value={each}>
-                                {names[each]}
-                                <Tabs.Badge className="font-mono tabular-nums">{count(counts[each])}</Tabs.Badge>
-                            </Tabs.Trigger>
-                        ))}
-                    </Tabs.List>
-                </Tabs>
+                    <Glyph icon={DragDropVerticalIcon} className="text-muted-foreground" size={16} />
+                    {actions.reorder}
+                </Button>
             </div>
-            <div
-                aria-label={names[tab]}
-                className={`@container border-t ${tab === "archived" ? "" : "@max-2xl:[&_tr>*:nth-child(4)]:hidden"}`}
-                role="tabpanel"
-                {...rowsEnter}
-            >
-                {body()}
-            </div>
-            <Strip cards={cards} tab={tab} />
-            <footer className="text-app-label flex min-h-12 flex-wrap items-center gap-x-4 gap-y-1 border-t px-3 py-2">
-                <span className="text-muted-foreground font-mono tabular-nums">
-                    {table.showing({ shown: count(shown), total: count(every) })}
-                </span>
-                {rates.length === 0 ? null : (
-                    <span className="text-muted-foreground ms-auto flex flex-wrap items-center gap-x-3 gap-y-1 font-mono tabular-nums">
-                        {rates.map((rate) => (
-                            <span className={rate.exact ? "" : "text-app-warn"} key={`${rate.from}${rate.to}`}>
-                                {list.rateTo({ from: rate.from, to: rate.to })} {rateText(rate.rate)}
-                            </span>
-                        ))}
-                        <span className="font-sans">
-                            {list.rates} {date.day(ledger.today)}
-                        </span>
+            <div className="rounded-app-xl bg-card flex min-w-0 flex-col overflow-hidden border">
+                <div
+                    aria-label={names[tab]}
+                    className={`@container max-sm:[&_td]:px-1.5! max-sm:[&_th]:px-1.5! max-sm:[&_th]:whitespace-normal ${tab === "archived" ? "" : "@max-2xl:[&_tr>*:nth-child(2)]:hidden"}`}
+                    role="tabpanel"
+                    {...rowsEnter}
+                >
+                    {body()}
+                </div>
+                <footer className="text-app-label flex min-h-12 flex-wrap items-center gap-x-4 gap-y-1 border-t px-3 py-2">
+                    <span className="text-muted-foreground font-mono tabular-nums">
+                        {table.showing({ shown: count(shown), total: count(every) })}
                     </span>
-                )}
-            </footer>
+                    {rates.length === 0 ? null : (
+                        <span className="text-muted-foreground ms-auto flex flex-wrap items-center gap-x-3 gap-y-1 font-mono tabular-nums">
+                            {rates.map((rate) => (
+                                <span className={rate.exact ? "" : "text-app-warn"} key={`${rate.from}${rate.to}`}>
+                                    {list.rateTo({ from: rate.from, to: rate.to })} {rateText(rate.rate)}
+                                </span>
+                            ))}
+                            <span className="font-sans">
+                                {list.rates} {date.day(ledger.today)}
+                            </span>
+                        </span>
+                    )}
+                </footer>
+            </div>
         </section>
     );
 }
 
-function EmptyTab({ archived = false }: { archived?: boolean }) {
+function EmptyTab({ archived = false, onClear }: { archived?: boolean; onClear: () => void }) {
     const { columns, flows, table } = useIntlayer("dashboard-accounts");
-    if (archived) {
-        return (
-            <Empty
-                columns={[
-                    { bar: "w-36", lead: true },
-                    { bar: "w-24", className: "max-sm:hidden" },
-                    { align: "end", bar: "w-24" },
-                    { bar: "hidden" },
-                ]}
-                head={[columns.account, flows.lastEntry, columns.balance, ""]}
-                kind="list"
-                title={table.none}
-            />
-        );
-    }
+    const action = (
+        <Button onClick={onClear} variant="outline" size="sm">
+            {table.all}
+        </Button>
+    );
     return (
         <Empty
+            action={action}
             columns={[
-                { bar: "w-36", lead: true },
-                { bar: "w-20" },
-                { bar: "w-16" },
-                { bar: "w-20" },
-                { align: "end", bar: "w-24" },
+                { bar: "w-36 max-sm:w-12", lead: true },
+                { bar: "w-24", className: "max-sm:hidden" },
+                { bar: "w-16", className: "max-sm:hidden" },
+                { align: "end", bar: "w-20" },
             ]}
-            head={[columns.account, columns.days30, columns.change, columns.checked, columns.balance]}
+            head={[
+                columns.account,
+                archived ? flows.lastEntry : columns.trend,
+                archived ? "" : columns.change,
+                columns.balance,
+            ]}
             kind="list"
             title={table.none}
         />
@@ -540,19 +529,27 @@ function EmptyTab({ archived = false }: { archived?: boolean }) {
 }
 
 function Strip({ cards, tab }: { cards: readonly AccountRow[]; tab: AccountsTab }) {
+    return tab === "cards" ? (
+        <>
+            <PaymentsDue cards={cards} />
+            <CreditAvailable cards={cards} />
+        </>
+    ) : (
+        <>
+            <UpcomingColumn />
+            <TransfersColumn />
+        </>
+    );
+}
+
+/** The panels under the table: what is coming, and what moved, for the current tab. */
+export function RelatedPanels({ cards, tab }: { cards: readonly AccountRow[]; tab: AccountsTab }) {
+    if (tab === "archived") {
+        return null;
+    }
     return (
-        <div className="grid grid-cols-1 border-t @2xl:grid-cols-2 @2xl:divide-x">
-            {tab === "cards" ? (
-                <>
-                    <PaymentsDue cards={cards} />
-                    <CreditAvailable cards={cards} />
-                </>
-            ) : (
-                <>
-                    <UpcomingColumn />
-                    <TransfersColumn />
-                </>
-            )}
+        <div className="grid min-w-0 grid-cols-1 gap-3.5 @2xl:grid-cols-2">
+            <Strip cards={cards} tab={tab} />
         </div>
     );
 }
@@ -570,12 +567,14 @@ function ColumnHeader({ aside, title }: { aside?: ReactNode; title: ReactNode })
 
 function UpcomingColumn() {
     const { ledger, overview } = useDashboard();
-    const { list, table } = useIntlayer("dashboard-accounts");
+    const { kpi, list, table } = useIntlayer("dashboard-accounts");
     const { money } = useDisplayFormat();
     const date = useDateFormat();
-    const rows = upcomingRows(ledger, overview, addDays(ledger.today, UPCOMING_DAYS)).slice(0, STRIP_ROWS);
-    const unvalued = rows.some((each) => each.value === null);
-    const total = rows.reduce((sum, each) => sum + (each.value ?? 0) * (each.income ? -1 : 1), 0);
+    const upcoming = upcomingRows(ledger, overview, addDays(ledger.today, UPCOMING_DAYS));
+    const due = upcoming.filter((row) => !row.income);
+    const rows = upcoming.slice(0, STRIP_ROWS);
+    const unvalued = due.some((row) => row.value === null && row.currency !== ledger.currency);
+    const total = due.reduce((sum, row) => sum + (row.value ?? (row.currency === ledger.currency ? row.amount : 0)), 0);
     const titleOf = ({ source }: UpcomingRow) => {
         if (source.kind === "charge") {
             return source.charge.note;
@@ -587,8 +586,8 @@ function UpcomingColumn() {
         return source.sequence > 0 ? list.planNth({ count: source.count, name, sequence: source.sequence }) : name;
     };
     return (
-        <div className="min-w-0 px-4 py-3">
-            <ColumnHeader aside={unvalued ? null : money(total, ledger.currency)} title={list.upcoming} />
+        <div className="app-panel min-w-0 p-4">
+            <ColumnHeader title={list.upcoming} />
             {rows.length === 0 ? (
                 <p className="text-muted-foreground text-app-label py-2">{table.none}</p>
             ) : (
@@ -606,6 +605,15 @@ function UpcomingColumn() {
                     </div>
                 ))
             )}
+            {due.length > 0 ? (
+                <div className="text-app-label mt-1 flex flex-wrap items-center gap-2 border-t pt-2">
+                    <span className="text-muted-foreground">{kpi.due30}</span>
+                    <span className="ms-auto font-mono font-medium whitespace-nowrap tabular-nums">
+                        {unvalued ? "~" : ""}
+                        {money(total, ledger.currency)}
+                    </span>
+                </div>
+            ) : null}
         </div>
     );
 }
@@ -620,7 +628,7 @@ function TransfersColumn() {
     const month = titled(date.month(ledger.today.slice(0, 7)), locale);
     const inMonth = ledger.transfers.filter((each) => each.day.slice(0, 7) === ledger.today.slice(0, 7)).length;
     return (
-        <div className="min-w-0 px-4 py-3">
+        <div className="app-panel min-w-0 p-4">
             <ColumnHeader aside={table.transfersIn({ count: inMonth, month })} title={list.transfers} />
             {transfers.length === 0 ? (
                 <p className="text-muted-foreground text-app-label py-2">{table.none}</p>
@@ -661,7 +669,7 @@ function PaymentsDue({ cards }: { cards: readonly AccountRow[] }) {
             : [];
     });
     return (
-        <div className="min-w-0 px-4 py-3">
+        <div className="app-panel min-w-0 p-4">
             <ColumnHeader aside={list.cardCount({ count: rows.length })} title={table.paymentsDue} />
             {rows.length === 0 ? (
                 <p className="text-muted-foreground text-app-label py-2">{table.none}</p>
@@ -689,7 +697,7 @@ function CreditAvailable({ cards }: { cards: readonly AccountRow[] }) {
     const { money } = useDisplayFormat();
     const line = creditLine(ledger, cards);
     return (
-        <div className="min-w-0 px-4 py-3">
+        <div className="app-panel min-w-0 p-4">
             <ColumnHeader
                 aside={line ? `${line.exact ? "" : "~"}${money(line.available, ledger.currency)}` : null}
                 title={table.creditAvailable}

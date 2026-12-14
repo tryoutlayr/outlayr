@@ -6,6 +6,7 @@ import { Sampled, useSample } from "@/components/dashboard/shell/sampled";
 import { AccountDetail } from "./account-detail";
 import { AccountsScreen } from "./accounts-screen";
 import { NetWorthScreen } from "./net-worth";
+import { ReorderAccounts } from "./reorder";
 
 const DETAIL = /^\/accounts\/(?!reorder)[^/]+/u;
 const NET_WORTH = /^\/accounts\/net-worth/u;
@@ -13,6 +14,9 @@ const NET_WORTH = /^\/accounts\/net-worth/u;
 const STAY = () => undefined;
 
 function screenFor(path: string, sampleId: string | undefined) {
+    if (path === "/accounts/reorder") {
+        return <ReorderAccounts />;
+    }
     if (NET_WORTH.test(path)) {
         return <NetWorthScreen />;
     }
