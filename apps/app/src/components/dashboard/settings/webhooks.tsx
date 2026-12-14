@@ -28,6 +28,9 @@ import type { EndpointState, WebhookEndpoint, WebhookStatusView } from "@/lib/we
 
 import { SectionHead, SettingsCard, Tray } from "./parts";
 
+const WEBHOOK_TABLE =
+    "@max-3xl:table-fixed @max-3xl:[&_tbody_tr]:grid @max-3xl:[&_tbody_tr]:grid-cols-1 @max-3xl:[&_tbody_tr]:gap-2 @max-3xl:[&_tbody_tr]:py-3 @max-3xl:[&_td]:px-0";
+
 const useWebhookDay = () => {
     const date = useDateFormat();
     return (at: number) => date.full(new Date(at).toISOString().slice(0, 10));
@@ -40,20 +43,9 @@ interface ShownSecret {
 
 export function Webhooks() {
     const copy = useIntlayer("dashboard-webhooks");
-    const { sections } = useIntlayer("dashboard-settings");
     const limits = useQuery(limitsQuery);
     const status = useQuery(webhooksQuery);
-    const title = (
-        <span className="flex min-w-0 items-center gap-2">
-            <Link className="text-app-muted hover:text-app-ink max-lg:hidden" to="/settings/connections">
-                {sections.connections}
-            </Link>
-            <span aria-hidden className="text-app-muted max-lg:hidden">
-                ›
-            </span>
-            <span>{copy.webhooks}</span>
-        </span>
-    );
+    const title = copy.webhooks;
     const retry = () => {
         void limits.refetch();
         void status.refetch();
@@ -68,20 +60,18 @@ export function Webhooks() {
     }
     if (failure?.error) {
         return (
-            <>
+            <Tray>
                 <SectionHead backTo="/settings/connections" title={title} />
-                <Tray wide>
-                    <SettingsCard title={copy.receive}>
-                        <LoadError
-                            error={failure.error}
-                            kind="dock"
-                            onRetry={retry}
-                            retrying={failure.retrying}
-                            title={copy.loadFailed}
-                        />
-                    </SettingsCard>
-                </Tray>
-            </>
+                <SettingsCard title={copy.receive}>
+                    <LoadError
+                        error={failure.error}
+                        kind="dock"
+                        onRetry={retry}
+                        retrying={failure.retrying}
+                        title={copy.loadFailed}
+                    />
+                </SettingsCard>
+            </Tray>
         );
     }
     if (limits.data === undefined || status.data === undefined) {
@@ -111,21 +101,19 @@ export function Webhooks() {
 function Pending({ title }: { title: ReactNode }) {
     const copy = useIntlayer("dashboard-webhooks");
     return (
-        <>
+        <Tray>
             <SectionHead backTo="/settings/connections" title={title} />
-            <Tray wide>
-                <SettingsCard title={copy.receive}>
-                    <Skeleton loading>
-                        <div className="h-24" />
-                    </Skeleton>
-                </SettingsCard>
-                <SettingsCard title={copy.send}>
-                    <Skeleton loading>
-                        <div className="h-24" />
-                    </Skeleton>
-                </SettingsCard>
-            </Tray>
-        </>
+            <SettingsCard title={copy.receive}>
+                <Skeleton loading>
+                    <div className="h-24" />
+                </Skeleton>
+            </SettingsCard>
+            <SettingsCard title={copy.send}>
+                <Skeleton loading>
+                    <div className="h-24" />
+                </Skeleton>
+            </SettingsCard>
+        </Tray>
     );
 }
 
@@ -137,15 +125,13 @@ function FreePlan({
     title: ReactNode;
 }) {
     return (
-        <>
+        <Tray>
             <SectionHead backTo="/settings/connections" title={title} />
-            <Tray wide>
-                {stale ? (
-                    <StaleLine at={stale.at} error={stale.error} onRetry={stale.retry} retrying={stale.retrying} />
-                ) : null}
-                <FreePlanCard />
-            </Tray>
-        </>
+            {stale ? (
+                <StaleLine at={stale.at} error={stale.error} onRetry={stale.retry} retrying={stale.retrying} />
+            ) : null}
+            <FreePlanCard />
+        </Tray>
     );
 }
 
@@ -153,8 +139,8 @@ function FreePlanCard() {
     const copy = useIntlayer("dashboard-webhooks");
     return (
         <SettingsCard title={copy.free.title}>
-            <p className="text-app-body text-app-muted px-4 py-4">{copy.free.body}</p>
-            <div className="border-app-rule flex justify-end border-t px-4 py-3">
+            <p className="text-app-body text-app-muted py-3">{copy.free.body}</p>
+            <div className="border-app-rule flex justify-end border-t pt-3">
                 <Button render={<Link to="/settings/plan" />} size="sm" variant="outline">
                     {copy.free.upgrade}
                 </Button>
@@ -300,33 +286,38 @@ function WebhookSections({
 
     return (
         <>
-            <SectionHead
-                action={
-                    canManage ? (
-                        <Button onClick={() => setAdding(true)} variant="outline">
-                            <HugeiconsIcon icon={PlusIcon} size={16} />
-                            {copy.addAddress}
-                        </Button>
-                    ) : null
-                }
-                backTo="/settings/connections"
-                title={title}
-            />
-            {stale ? (
-                <StaleLine
-                    at={stale.at}
-                    error={stale.error}
-                    onRetry={stale.retry}
-                    retrying={stale.retrying}
-                    works={stale.works}
+            <Tray>
+                <SectionHead
+                    action={
+                        canManage ? (
+                            <Button onClick={() => setAdding(true)}>
+                                <HugeiconsIcon icon={PlusIcon} size={16} />
+                                {copy.addAddress}
+                            </Button>
+                        ) : null
+                    }
+                    backTo="/settings/connections"
+                    title={title}
                 />
-            ) : null}
-            <Tray wide>
+                {stale ? (
+                    <StaleLine
+                        at={stale.at}
+                        error={stale.error}
+                        onRetry={stale.retry}
+                        retrying={stale.retrying}
+                        works={stale.works}
+                    />
+                ) : null}
                 {canManage ? null : <FreePlanCard />}
                 {status.inbound !== null || canManage ? (
                     <SettingsCard footer={copy.receiveFooter} title={copy.receive}>
-                        <Table aria-label={copy.receive.value} data-rows-enter framed maxHeight="none">
-                            <Table.Header className="in-data-[sticky]:bg-card">
+                        <Table
+                            aria-label={copy.receive.value}
+                            className={WEBHOOK_TABLE}
+                            data-rows-enter
+                            maxHeight="none"
+                        >
+                            <Table.Header className="in-data-[sticky]:bg-card @max-3xl:sr-only">
                                 <Table.Row>
                                     <Table.Head>{copy.address}</Table.Head>
                                     <Table.Head>{copy.token}</Table.Head>
@@ -338,7 +329,7 @@ function WebhookSections({
                                 {status.inbound === null ? (
                                     <Table.Row>
                                         <Table.Cell colSpan={4}>
-                                            <span className="flex items-center justify-between gap-3">
+                                            <span className="flex flex-wrap items-center justify-between gap-3">
                                                 <span className="text-app-muted">{copy.noToken}</span>
                                                 <Button
                                                     disabled={tokenBusy}
@@ -354,10 +345,10 @@ function WebhookSections({
                                 ) : (
                                     <Table.Row>
                                         <Table.Cell>
-                                            <span className="flex min-w-0 items-center gap-2">
+                                            <span className="flex items-center gap-2 @3xl:min-w-48">
                                                 {inbound ? (
                                                     <span
-                                                        className="text-app-label min-w-0 truncate font-mono"
+                                                        className="text-app-label min-w-0 font-mono wrap-anywhere"
                                                         title={inbound.full}
                                                     >
                                                         {inbound.display}
@@ -376,15 +367,21 @@ function WebhookSections({
                                             </span>
                                         </Table.Cell>
                                         <Table.Cell>
+                                            <span className="text-app-caption text-app-muted mr-2 @3xl:hidden">
+                                                {copy.token}
+                                            </span>
                                             <span className="text-app-muted font-mono">{`••••${status.inbound.hint}`}</span>
                                         </Table.Cell>
                                         <Table.Cell>
+                                            <span className="text-app-caption text-app-muted mr-2 @3xl:hidden">
+                                                {copy.lastUsed}
+                                            </span>
                                             {status.inbound.lastUsedAt === undefined
                                                 ? copy.never
                                                 : day(status.inbound.lastUsedAt)}
                                         </Table.Cell>
                                         <Table.Cell>
-                                            <span className="flex justify-end gap-2">
+                                            <span className="flex flex-wrap justify-end gap-2">
                                                 {canManage ? (
                                                     <Button
                                                         disabled={tokenBusy}
@@ -421,8 +418,8 @@ function WebhookSections({
                         }
                         title={copy.send}
                     >
-                        <Table aria-label={copy.send.value} data-rows-enter framed maxHeight="none">
-                            <Table.Header className="in-data-[sticky]:bg-card">
+                        <Table aria-label={copy.send.value} className={WEBHOOK_TABLE} data-rows-enter maxHeight="none">
+                            <Table.Header className="in-data-[sticky]:bg-card @max-3xl:sr-only">
                                 <Table.Row>
                                     <Table.Head>{copy.address}</Table.Head>
                                     <Table.Head>{copy.status}</Table.Head>
@@ -437,7 +434,7 @@ function WebhookSections({
                                         <Table.Row key={endpoint._id}>
                                             <Table.Cell>
                                                 <span
-                                                    className="text-app-label block max-w-72 truncate font-mono"
+                                                    className="text-app-label block font-mono wrap-anywhere @3xl:max-w-72 @3xl:min-w-40"
                                                     title={endpoint.url}
                                                 >
                                                     {endpointAddress(endpoint.url)}
@@ -447,9 +444,15 @@ function WebhookSections({
                                                 <StateBadge state={endpointState(endpoint)} />
                                             </Table.Cell>
                                             <Table.Cell>
+                                                <span className="text-app-caption text-app-muted mr-2 @3xl:hidden">
+                                                    {copy.lastDelivery}
+                                                </span>
                                                 <DeliveryCell endpoint={endpoint} />
                                             </Table.Cell>
-                                            <Table.Cell align="end">
+                                            <Table.Cell align="end" className="@max-3xl:text-start">
+                                                <span className="text-app-caption text-app-muted mr-2 @3xl:hidden">
+                                                    {copy.failures}
+                                                </span>
                                                 <span
                                                     className={`font-app-mono tabular-nums ${endpoint.failures > 0 ? "text-app-warn" : "text-app-muted"}`}
                                                 >
@@ -457,7 +460,7 @@ function WebhookSections({
                                                 </span>
                                             </Table.Cell>
                                             <Table.Cell>
-                                                <span className="flex justify-end gap-1">
+                                                <span className="flex flex-wrap justify-end gap-1">
                                                     {canManage ? (
                                                         <Button
                                                             disabled={busyIds.has(endpoint._id)}
@@ -494,7 +497,7 @@ function WebhookSections({
                                 ) : (
                                     <Table.Row>
                                         <Table.Cell colSpan={5}>
-                                            <span className="flex items-center justify-between gap-3">
+                                            <span className="flex flex-wrap items-center justify-between gap-3">
                                                 <span className="text-app-muted">{copy.noEndpoints}</span>
                                                 <Button onClick={() => setAdding(true)} size="sm" variant="outline">
                                                     {copy.addAddress}

@@ -168,11 +168,11 @@ export function Term({ plan }: { plan: Held }) {
                         </Footer>
                     ) : null
                 }
-                footerClassName="bg-app-bg"
+                footerClassName="bg-transparent"
                 title={title}
             >
                 {trial && plan.expiresAtMs !== null ? (
-                    <div className="text-app-label px-4 py-3">
+                    <div className="text-app-label py-3">
                         <p className="font-medium">{trialEnds}</p>
                         <p className="text-app-muted">{copy.trialBody({ date: day(plan.expiresAtMs) })}</p>
                     </div>

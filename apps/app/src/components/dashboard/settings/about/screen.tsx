@@ -42,13 +42,13 @@ function Tile({ children }: { children: ReactNode }) {
 }
 
 const ROW =
-    "border-app-rule hover:bg-app-hover text-app-body flex min-h-12 w-full items-center gap-2.5 border-t px-4 text-left font-medium first:border-t-0";
+    "border-app-rule hover:bg-app-hover text-app-body flex min-h-11 w-full items-center gap-2.5 border-t py-3.5 text-left font-medium first:border-t-0";
 
 function ExternalRow({ href, icon, label }: { href: string; icon: ReactNode; label: ReactNode }) {
     return (
         <a className={ROW} href={href} rel="noreferrer" target="_blank">
             <Tile>{icon}</Tile>
-            <span className="min-w-0 flex-1 truncate">{label}</span>
+            <span className="min-w-0 flex-1 wrap-anywhere">{label}</span>
             <HugeiconsIcon icon={LinkSquare02Icon} className="text-app-muted size-4" />
         </a>
     );
@@ -58,7 +58,7 @@ function ActionRow({ icon, label, onClick }: { icon: ReactNode; label: ReactNode
     return (
         <button className={ROW} onClick={onClick} type="button">
             <Tile>{icon}</Tile>
-            <span className="min-w-0 flex-1 truncate">{label}</span>
+            <span className="min-w-0 flex-1 wrap-anywhere">{label}</span>
             <HugeiconsIcon icon={ArrowRight01Icon} className="text-app-muted size-4.5" />
         </button>
     );
@@ -76,7 +76,7 @@ function AboutTabView({ onLicenses }: { onLicenses: () => void }) {
         toast.add({ title: copy.copied.value });
     };
     return (
-        <Tray>
+        <>
             <SettingsCard
                 action={
                     <span className="text-app-muted text-app-label font-app-mono">
@@ -85,7 +85,7 @@ function AboutTabView({ onLicenses }: { onLicenses: () => void }) {
                 }
                 title="Outlayr"
             >
-                <p className="text-app-muted text-app-label px-4 py-3">{copy.intro}</p>
+                <p className="text-app-muted text-app-label py-2">{copy.intro}</p>
                 <div className="border-app-rule border-t">
                     <ActionRow
                         icon={<HugeiconsIcon icon={Share01Icon} size={15} />}
@@ -100,7 +100,7 @@ function AboutTabView({ onLicenses }: { onLicenses: () => void }) {
                 </div>
             </SettingsCard>
             <SettingsCard title={copy.licence}>
-                <div className="text-app-muted text-app-label flex flex-col gap-2.5 px-4 py-3">
+                <div className="text-app-muted text-app-label flex flex-col gap-2.5 py-2">
                     <p>{copy.fork}</p>
                     <p>{copy.copyright}</p>
                     <p>{copy.warranty}</p>
@@ -128,7 +128,7 @@ function AboutTabView({ onLicenses }: { onLicenses: () => void }) {
                     onClick={onLicenses}
                 />
             </SettingsCard>
-        </Tray>
+        </>
     );
 }
 
@@ -146,7 +146,7 @@ function LabTab() {
         />
     );
     return (
-        <Tray>
+        <>
             <SettingsCard title={about.labAdding}>
                 {toggle("confetti", false, lab.confetti.value, lab.confettiNote)}
             </SettingsCard>
@@ -159,7 +159,7 @@ function LabTab() {
             <SettingsCard title={about.labRows}>
                 {toggle("swapTimeLabel", false, lab.swapTime.value, lab.swapTimeNote)}
             </SettingsCard>
-        </Tray>
+        </>
     );
 }
 
@@ -182,7 +182,7 @@ export function AboutSettings() {
                     <Tabs.Trigger value="lab">{copy.featureLab}</Tabs.Trigger>
                 </Tabs.List>
             </Tabs>
-            <div data-motion="dissolve" key={tab}>
+            <div className="flex min-w-0 flex-col gap-4.5" data-motion="dissolve" key={tab}>
                 {tab === "about" ? <AboutTabView onLicenses={() => open("licenses")} /> : null}
                 {tab === "licenses" ? (
                     <Suspense fallback={null}>

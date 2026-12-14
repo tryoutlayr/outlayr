@@ -70,7 +70,7 @@ export function CurrencyConverter({
     };
     return (
         <SettingsCard title={text.convert}>
-            <div className="px-3 py-2">
+            <div className="py-2">
                 <ExchangeField
                     amount={{
                         code: from.code,

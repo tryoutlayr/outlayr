@@ -1,7 +1,6 @@
 import { api } from "@outlayr/backend/convex/_generated/api";
 import { wall } from "@outlayr/money/ledger-zone";
 import { useMutation } from "@tanstack/react-query";
-import { Frame } from "panelui-web/frame";
 import { useToast } from "panelui-web/toast";
 import type { ReactNode } from "react";
 import { useContext } from "react";
@@ -64,10 +63,10 @@ export function usePortal(upgrade?: { country: string | null }) {
 
 export function Fact({ children, label }: { children?: ReactNode; label: ReactNode }) {
     return (
-        <Frame.Row className="min-h-app-row text-app-label gap-3 px-4 py-3">
-            <Frame.Content className="text-app-muted">{label}</Frame.Content>
-            {children ? <Frame.Actions className="gap-2.5">{children}</Frame.Actions> : null}
-        </Frame.Row>
+        <div className="border-app-rule flex min-h-11 min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-t py-3.5 first:border-t-0">
+            <span className="text-app-muted text-app-label min-w-0 flex-1">{label}</span>
+            {children ? <span className="flex flex-wrap items-center gap-2.5">{children}</span> : null}
+        </div>
     );
 }
 

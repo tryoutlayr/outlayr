@@ -34,7 +34,7 @@ const CELL =
 function IconGrid({ onPick, selected }: { onPick: (key: string) => void; selected: string | null }) {
     const copy = useIntlayer("profiles");
     return (
-        <div className="grid grid-cols-10 gap-1">
+        <div className="grid grid-cols-[repeat(auto-fill,2rem)] gap-1">
             {PROFILE_ICON_KEYS.map((key) => {
                 const glyph = CATEGORY_ICONS.get(key) ?? CATEGORY_ICONS.get(DEFAULT_PROFILE_ICON);
                 return (
@@ -60,7 +60,7 @@ function IconGrid({ onPick, selected }: { onPick: (key: string) => void; selecte
 
 function EmojiGrid({ onPick, selected }: { onPick: (emoji: string) => void; selected: string | null }) {
     return (
-        <div className="grid grid-cols-10 gap-1">
+        <div className="grid grid-cols-[repeat(auto-fill,2rem)] gap-1">
             {PROFILE_EMOJI.map((emoji) => (
                 <button
                     aria-label={emoji}
@@ -207,7 +207,7 @@ export function ProfileEditor({
                         </div>
                     </form>
                 </Dialog.Body>
-                <Dialog.Footer>
+                <Dialog.Footer className="max-sm:flex-wrap max-sm:*:basis-auto">
                     {failed ? (
                         <FormError>{formCopy.saveFailed}</FormError>
                     ) : (
@@ -215,7 +215,12 @@ export function ProfileEditor({
                             {copy.cancel}
                         </Button>
                     )}
-                    <Button disabled={name.trim() === "" || busy} form={formId} type="submit">
+                    <Button
+                        className="h-auto min-h-9 max-w-full py-2 whitespace-normal"
+                        disabled={name.trim() === "" || busy}
+                        form={formId}
+                        type="submit"
+                    >
                         {submitLabel}
                     </Button>
                 </Dialog.Footer>

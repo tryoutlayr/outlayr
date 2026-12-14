@@ -43,13 +43,13 @@ function ReorderRow({
     };
     return (
         <div
-            className={`border-border flex h-11 items-center gap-2.5 border-t px-3 first:border-t-0 ${depth ? "pl-9" : ""} ${dragging ? "bg-muted" : ""}`}
+            className={`border-app-rule flex min-h-11 items-center gap-2.5 border-t py-2 first:border-t-0 ${depth ? "pl-7" : ""} ${dragging ? "bg-app-fill" : ""}`}
             data-reorder-id={row.localId}
             data-reorder-scope={scope}
         >
             <Button
                 aria-label={copy.move({ name: row.name ?? "" }).value}
-                className="text-muted-foreground cursor-grab touch-none active:cursor-grabbing"
+                className="text-app-muted cursor-grab touch-none active:cursor-grabbing"
                 onKeyDown={onKeyDown}
                 onPointerDown={onDragStart}
                 size="icon-sm"
@@ -58,7 +58,7 @@ function ReorderRow({
                 <HugeiconsIcon icon={DragDropVerticalIcon} size={16} />
             </Button>
             <LookTile look={row} />
-            <span className="text-app-label min-w-0 truncate font-medium">{row.name}</span>
+            <span className="text-app-label min-w-0 flex-1 font-medium wrap-anywhere">{row.name}</span>
         </div>
     );
 }

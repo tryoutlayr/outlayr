@@ -36,6 +36,7 @@ import { openAccounts } from "@/lib/dashboard-series-ledger";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { BANK_PROVIDER_NAMES, byInstitution, linkBank } from "@/lib/linked-banks";
 import type { BankInstitution, BankLinkOutcome, InstitutionGroup, LinkedBankAccount } from "@/lib/linked-banks";
+import { cn } from "@/lib/utils";
 
 import { Row, SettingsCard, Tray } from "./parts";
 
@@ -182,42 +183,47 @@ function BankGroup({
             {group.accounts.map((account) => {
                 const gone = account.status === "disconnected";
                 return (
-                    <Table.Row className={gone ? "text-muted-foreground" : undefined} key={account.id}>
-                        <Table.Cell className="ph-no-capture">
+                    <Table.Row
+                        className={cn(
+                            "@max-4xl:grid @max-4xl:grid-cols-[minmax(0,1fr)_auto] @max-4xl:gap-y-2 @max-4xl:py-3 @max-4xl:*:px-0",
+                            gone && "text-muted-foreground"
+                        )}
+                        key={account.id}
+                    >
+                        <Table.Cell className="ph-no-capture @4xl:min-w-54 @4xl:py-2">
                             <span className="flex min-w-0 items-center gap-2.5">
                                 <span className="bg-app-fill text-app-muted rounded-app-sm grid size-8 shrink-0 place-items-center">
                                     <HugeiconsIcon icon={BankIcon} size={16} />
                                 </span>
                                 <span className="min-w-0">
-                                    <span className="flex items-center gap-1 font-medium">
-                                        <span className="truncate">{account.name}</span>
+                                    <span className="flex flex-wrap items-center gap-1 font-medium">
+                                        <span className="min-w-0 wrap-anywhere">{account.name}</span>
                                         <Last4 last4={account.last4} />
                                     </span>
-                                    <span className="text-app-caption text-app-muted block truncate">
+                                    <span className="text-app-caption text-app-muted block wrap-anywhere">
                                         {group.institution} · {copy.linkedOn({ date: day(account.linkedAt) })}
+                                        <span className="block @4xl:hidden">
+                                            {copy.kinds[account.kind]} · {copy.lastPulled}{" "}
+                                            {account.pulledAt === null ? copy.notPulled : when(account.pulledAt)}
+                                        </span>
                                     </span>
                                 </span>
                             </span>
                         </Table.Cell>
-                        <Table.Cell className="max-sm:hidden">{copy.kinds[account.kind]}</Table.Cell>
-                        <Table.Cell className="ph-no-capture max-w-56">
+                        <Table.Cell className="@max-4xl:hidden">{copy.kinds[account.kind]}</Table.Cell>
+                        <Table.Cell className="ph-no-capture @max-4xl:col-span-full @4xl:max-w-56 @4xl:min-w-36">
+                            <span className="text-app-muted text-app-caption block @4xl:hidden">{copy.filesInto}</span>
                             <FilesInto account={account} onFile={(accountId) => onFile(account, accountId)} />
                         </Table.Cell>
-                        <Table.Cell>{statusOf(account)}</Table.Cell>
-                        <Table.Cell className="font-app-mono max-sm:hidden">
+                        <Table.Cell className="@max-4xl:col-span-full">{statusOf(account)}</Table.Cell>
+                        <Table.Cell className="font-app-mono @max-4xl:hidden">
                             {account.pulledAt === null ? copy.notPulled : when(account.pulledAt)}
                         </Table.Cell>
-                        <Table.Cell className="w-10 text-right">
+                        <Table.Cell className="w-10 text-right @max-4xl:col-start-2 @max-4xl:row-start-1">
                             <Menu>
                                 <Menu.Trigger
                                     aria-label={copy.more({ name: account.name }).value}
-                                    render={
-                                        <Button
-                                            className="text-muted-foreground -mr-1"
-                                            size="icon-sm"
-                                            variant="ghost"
-                                        />
-                                    }
+                                    render={<Button className="text-muted-foreground" size="icon-sm" variant="ghost" />}
                                 >
                                     <HugeiconsIcon icon={MoreVerticalIcon} size={17} />
                                 </Menu.Trigger>
@@ -239,8 +245,8 @@ function BankGroup({
 function BankTable({ children }: { children: ReactNode }) {
     const copy = useIntlayer("dashboard-banks");
     return (
-        <Table aria-label={copy.banks.value} data-rows-enter framed maxHeight="none">
-            <Table.Header className="in-data-[sticky]:bg-card">
+        <Table aria-label={copy.banks.value} className="@max-4xl:table-fixed" data-rows-enter maxHeight="none">
+            <Table.Header className="in-data-[sticky]:bg-card @max-4xl:sr-only">
                 <Table.Row>
                     <Table.Head>{copy.account}</Table.Head>
                     <Table.Head className="w-28 max-sm:hidden">{copy.kind}</Table.Head>
@@ -426,7 +432,7 @@ function ResultBody({
                                 key={account.id}
                             >
                                 <span className="min-w-0 flex-1">
-                                    <b className="ph-no-capture block truncate font-medium">
+                                    <b className="ph-no-capture block font-medium wrap-anywhere">
                                         {account.name}
                                         <Last4 last4={account.last4} />
                                     </b>
@@ -542,7 +548,7 @@ export function Banks({ children, header }: { children?: ReactNode; header?: Com
 
     if (!BANKING_READY || data === null || data?.access === "unavailable") {
         return (
-            <Tray wide>
+            <Tray>
                 {Header ? <Header action={null} /> : null}
                 {children}
             </Tray>
@@ -614,7 +620,7 @@ export function Banks({ children, header }: { children?: ReactNode; header?: Com
 
     return (
         <>
-            <Tray wide>
+            <Tray>
                 {Header ? <Header action={headerAction} /> : null}
                 <Skeleton loading={data === undefined && !firstLoadFailed}>
                     <SettingsCard

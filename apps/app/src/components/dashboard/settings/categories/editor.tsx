@@ -313,13 +313,17 @@ function ParentField({
                 onValueChange={(next) => onChange(!next || next === NO_PARENT ? null : next)}
                 value={value ?? NO_PARENT}
             >
-                <Select.Trigger className="w-full">
-                    <Select.Value />
+                <Select.Trigger className="h-auto min-h-9 w-full py-1.5">
+                    <Select.Value className="wrap-anywhere whitespace-normal" />
                 </Select.Trigger>
-                <SelectContent>
+                <SelectContent className="w-(--anchor-width)">
                     <Select.Item value={NO_PARENT}>{copy.none}</Select.Item>
                     {parents.map((row) => (
-                        <Select.Item key={row.localId} value={row.localId}>
+                        <Select.Item
+                            className="[&_.truncate]:wrap-anywhere [&_.truncate]:whitespace-normal"
+                            key={row.localId}
+                            value={row.localId}
+                        >
                             {row.name}
                         </Select.Item>
                     ))}
@@ -496,14 +500,14 @@ function CategoryEditorBody({ onClose, target }: { onClose: () => void; target: 
                         <ParentField onChange={setParentId} parents={parents} value={parentId} />
                     )}
                     {parent ? (
-                        <p className="text-muted-foreground text-app-label">
+                        <p className="text-muted-foreground text-app-label wrap-anywhere">
                             {copy.inheritsColor({ parent: parent.name ?? "" })}
                         </p>
                     ) : null}
                     {income || parent ? null : <ColorField onPick={setPicked} value={color} />}
                 </form>
             </Dialog.Body>
-            <Dialog.Footer>
+            <Dialog.Footer className="max-sm:flex-wrap max-sm:*:basis-auto">
                 {doc ? (
                     <Button
                         className="text-destructive mr-auto"
@@ -520,7 +524,7 @@ function CategoryEditorBody({ onClose, target }: { onClose: () => void; target: 
                 <Button onClick={onClose} type="button" variant="outline">
                     {copy.cancel}
                 </Button>
-                <Button form={formId} type="submit">
+                <Button className="h-auto min-h-9 max-w-full py-2 whitespace-normal" form={formId} type="submit">
                     {submitLabel}
                 </Button>
             </Dialog.Footer>

@@ -124,7 +124,7 @@ export function Sync() {
                 title={copy.replication}
             >
                 {showProgress ? (
-                    <div className="border-app-rule border-b px-4 py-4">
+                    <div className="border-app-rule border-b py-4">
                         <span className="bg-app-fill block h-1.5 overflow-hidden rounded-full">
                             <span
                                 className="bg-app-tint app-segment-in block h-full rounded-full"

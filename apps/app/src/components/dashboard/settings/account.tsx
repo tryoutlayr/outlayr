@@ -329,14 +329,14 @@ function Profile({ onOpen }: { onOpen: (dialog: OpenDialog) => void }) {
                     label={named || <span className="text-app-muted">{account.addName}</span>}
                     leading={<Avatar name={shownName} size="sm" src={user?.image ?? undefined} />}
                 >
-                    <Button onClick={() => onOpen("name")} size="sm" variant="ghost">
+                    <Button onClick={() => onOpen("name")} size="sm" variant="outline">
                         {account.edit}
                     </Button>
                 </Row>
                 <Row label={account.email}>
                     <span className="ph-no-capture text-app-body min-w-0 break-all max-sm:w-full">{user?.email}</span>
                     {user?.emailVerified ? <Badge variant="outline">{account.verified}</Badge> : null}
-                    <Button onClick={() => onOpen("email")} size="sm" variant="ghost">
+                    <Button onClick={() => onOpen("email")} size="sm" variant="outline">
                         {account.change}
                     </Button>
                 </Row>
@@ -344,7 +344,7 @@ function Profile({ onOpen }: { onOpen: (dialog: OpenDialog) => void }) {
             <Skeleton className="border-app-rule border-t" loading={!tierKnown}>
                 <Row label={account.plan}>
                     <span className="text-app-body">{renews ? account.renews({ date: renews }) : tier}</span>
-                    <Button render={<Link to="/settings/plan" />} size="sm" variant="ghost">
+                    <Button render={<Link to="/settings/plan" />} size="sm" variant="outline">
                         {account.manage}
                     </Button>
                 </Row>
@@ -384,7 +384,7 @@ function ProviderRow({
             <span className="text-app-muted text-app-label">{linked ? account.linkedOn : account.notLinked}</span>
             {linked ? (
                 <>
-                    <Button disabled={lastMethod} onClick={() => setUnlinking(true)} size="sm" variant="ghost">
+                    <Button disabled={lastMethod} onClick={() => setUnlinking(true)} size="sm" variant="outline">
                         {account.unlink}
                     </Button>
                     <ConfirmDialog
@@ -470,7 +470,7 @@ function Methods({ onOpen }: { onOpen: (dialog: OpenDialog) => void }) {
                     <span className="text-app-muted text-app-label">
                         {password ? account.linkedOn : account.notLinked}
                     </span>
-                    <Button onClick={() => onOpen(password ? "password" : "addPassword")} size="sm" variant="ghost">
+                    <Button onClick={() => onOpen(password ? "password" : "addPassword")} size="sm" variant="outline">
                         {password ? account.change : account.add}
                     </Button>
                 </Row>
@@ -571,7 +571,7 @@ function Sessions() {
                                         aria-label={account.signOutSession({ date: lastActive, device: label }).value}
                                         onClick={() => revoked(revokeSession(item.id))}
                                         size="sm"
-                                        variant="ghost"
+                                        variant="outline"
                                     >
                                         {account.signOut}
                                     </Button>
@@ -615,31 +615,42 @@ function DeleteCard() {
         }
     };
     return (
-        <SettingsCard title={account.deleteAccount}>
-            <Row hint={resumable ? account.deleteResume : account.deleteHint} label={account.deleteAccount}>
-                <Button disabled={accounts === undefined} onClick={() => setConfirming(true)} size="sm">
+        <div className="app-row-in flex flex-wrap items-center gap-3">
+            <div className="min-w-0 flex-1">
+                <button
+                    className="text-destructive text-app-body rounded-app-xs focus-visible:ring-ring font-medium outline-none hover:underline focus-visible:ring-2 disabled:opacity-50"
+                    disabled={accounts === undefined}
+                    onClick={() => setConfirming(true)}
+                    type="button"
+                >
                     {resumable ? account.deleteFinish : account.deleteAccount}
-                </Button>
-                <ConfirmDialog
-                    action={account.deleteAccount}
-                    actionClassName="bg-app-tint text-app-on-tint hover:not-disabled:bg-app-tint/90"
-                    body={account.deleteConfirmBody}
-                    bodyClassName="text-app-body"
-                    cancel={account.cancel}
-                    onAction={remove}
-                    onOpenChange={setConfirming}
-                    open={confirming}
-                    title={account.deleteConfirmTitle}
-                    titleClassName="text-app-heading font-semibold"
-                    tone="destructive"
-                />
-            </Row>
-        </SettingsCard>
+                </button>
+                <p className="text-app-caption text-app-muted">
+                    {resumable ? account.deleteResume : account.deleteHint}
+                </p>
+            </div>
+            <Button onClick={signOut} variant="outline">
+                {account.signOut}
+            </Button>
+            <ConfirmDialog
+                action={account.deleteAccount}
+                actionClassName="bg-app-tint text-app-on-tint hover:not-disabled:bg-app-tint/90"
+                body={account.deleteConfirmBody}
+                bodyClassName="text-app-body"
+                cancel={account.cancel}
+                onAction={remove}
+                onOpenChange={setConfirming}
+                open={confirming}
+                title={account.deleteConfirmTitle}
+                titleClassName="text-app-heading font-semibold"
+                tone="destructive"
+            />
+        </div>
     );
 }
 
 export function Account() {
-    const { account, sections } = useIntlayer("dashboard-settings");
+    const { sections } = useIntlayer("dashboard-settings");
     const profile = useProfile();
     const [open, setOpen] = useState<OpenDialog>(null);
     const close = () => setOpen(null);
@@ -651,14 +662,7 @@ export function Account() {
     return (
         <>
             <Tray>
-                <SectionHead
-                    action={
-                        <Button onClick={signOut} variant="outline">
-                            {account.signOut}
-                        </Button>
-                    }
-                    title={sections.account}
-                />
+                <SectionHead title={sections.account} />
                 <Profile onOpen={setOpen} />
                 <Methods onOpen={setOpen} />
                 <Sessions />
