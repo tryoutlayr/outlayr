@@ -22,7 +22,7 @@ import { SILENT } from "@/state/atom-command";
 import { buyPlanCommand, confirmEntitlementCommand, restorePlanCommand } from "@/state/settings-flow-commands";
 import { useAtomAction } from "@/state/use-atom-action";
 
-import { claimCancelAsk } from "./cancel-ask";
+import { cancelAskAvailable } from "./cancel-ask";
 import type { CancelAskState, CancelReason } from "./cancel-ask";
 import { purchaseNext, restoreNext } from "./purchase-result";
 import { buyableTiers, entryModeOf, paywallModeOf, saleStateOf, tiersOf } from "./sale-state";
@@ -185,7 +185,7 @@ export function usePaywallFlow(options: PaywallFlowOptions = {}) {
                 const next = purchaseNext(outcome, mirrored);
                 if (next.failure !== null) {
                     setFailure(next.failure);
-                } else if (outcome === "cancelled" && claimCancelAsk()) {
+                } else if (outcome === "cancelled" && cancelAskAvailable()) {
                     setCancelAsk("asking");
                 }
                 if (next.leave) {

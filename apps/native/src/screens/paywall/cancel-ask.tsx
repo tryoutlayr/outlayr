@@ -21,15 +21,14 @@ const LABELS = {
 export type CancelAskState = "asking" | "answered";
 
 // Module state lives as long as the app process, which is the session the question is capped to.
-let asked = false;
+const session = { asked: false };
 
-export function claimCancelAsk() {
-    if (asked) {
-        return false;
-    }
-    asked = true;
-    return true;
-}
+export const cancelAskAvailable = () => !session.asked;
+
+// Spent on layout, not when the purchase resolves: a paywall closed during the post-cancel refresh never showed it.
+const markAsked = () => {
+    session.asked = true;
+};
 
 function Answer({
     disabled,
@@ -94,7 +93,7 @@ export function CancelAsk({
         );
     }
     return (
-        <View style={{ gap: 8, paddingTop: 12 }} testID="paywall-cancel-ask">
+        <View onLayout={markAsked} style={{ gap: 8, paddingTop: 12 }} testID="paywall-cancel-ask">
             <View style={{ alignItems: "center", flexDirection: "row", justifyContent: "space-between" }}>
                 <Text
                     accessibilityRole="header"
