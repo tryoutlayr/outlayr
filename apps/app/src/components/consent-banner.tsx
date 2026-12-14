@@ -10,7 +10,7 @@ export function AppConsentBanner() {
             labels={labels}
             privacyLink={
                 <SiteLink
-                    className="text-muted hover:text-foreground text-sm underline underline-offset-4"
+                    className="text-app-muted hover:text-app-ink text-app-caption underline underline-offset-4"
                     hash={labels.anchor.value}
                     target="_blank"
                     to="/privacy"

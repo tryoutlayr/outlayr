@@ -265,7 +265,7 @@ function AmountInput({
                 className={cn(
                     "dash-figure text-app-figure w-full min-w-0 bg-transparent text-right font-semibold outline-none max-sm:text-[20px]",
                     FOCUS,
-                    (invalid || warned) && "text-destructive"
+                    (invalid || warned) && "text-app-warn"
                 )}
                 inputMode="decimal"
                 onBlur={blur}
@@ -373,7 +373,7 @@ function RateInput({
                     "text-app-body w-24 min-w-0 bg-transparent text-right font-mono tabular-nums outline-none",
                     FOCUS,
                     edited ? "border-app-ink border-b" : "border-app-rule border-b border-dotted",
-                    (invalid || warned) && "text-destructive"
+                    (invalid || warned) && "text-app-warn"
                 )}
                 inputMode="decimal"
                 onBlur={() => {
@@ -442,7 +442,7 @@ function Leg({ className, leg }: { className?: string; leg: ExchangeLeg }) {
             />
             {leg.detail ? <span className="text-app-muted text-app-caption font-mono">{leg.detail}</span> : null}
             {leg.error ? (
-                <span className="text-destructive text-app-label" role="alert">
+                <span className="text-app-warn text-app-label" role="alert">
                     {leg.error}
                 </span>
             ) : null}
@@ -570,7 +570,7 @@ export function ExchangeField({
                         )}
                     </div>
                     {rateMessage ? (
-                        <span className="text-destructive text-app-label text-right" id={rateWarnId} role="alert">
+                        <span className="text-app-warn text-app-label text-right" id={rateWarnId} role="alert">
                             {rateMessage}
                         </span>
                     ) : null}
@@ -634,7 +634,7 @@ export function ExchangeField({
                 </div>
             </div>
             {amountMessage ? (
-                <span className="text-destructive text-app-label mt-1" id={amountMessageId} role="alert">
+                <span className="text-app-warn text-app-label mt-1" id={amountMessageId} role="alert">
                     {amountMessage}
                 </span>
             ) : null}

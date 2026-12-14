@@ -95,14 +95,14 @@ function NoticeRow({ notice, onNavigate, unread }: { notice: Notice; onNavigate:
                 )}
             </span>
             <span className="min-w-0 flex-1">
-                <span className={`text-app-body block truncate ${unread ? "font-medium" : "font-normal"}`}>
+                <span className={`text-app-body block wrap-anywhere ${unread ? "font-medium" : "font-normal"}`}>
                     {notice.kind === "recurring"
                         ? (today ? notifications.dueToday : notifications.overdue)({ name: notice.schedule.name })
                         : (today ? notifications.installmentDueToday : notifications.installmentOverdue)({
                               name: notice.plan.name,
                           })}
                 </span>
-                <span className="text-app-label text-muted-foreground block truncate font-mono">
+                <span className="text-app-label text-muted-foreground block font-mono wrap-anywhere">
                     <span className="text-foreground">{amount}</span>
                     {detail === "" ? null : ` · ${detail}`}
                     {account === "" ? null : ` · ${account}`}
@@ -116,7 +116,7 @@ function NoticeRow({ notice, onNavigate, unread }: { notice: Notice; onNavigate:
         </>
     );
     const row =
-        "app-row-in app-notice-row hover:bg-app-highlight relative flex min-h-13 items-center gap-2.5 pr-2 pl-4.5";
+        "app-row-in app-notice-row hover:bg-app-highlight relative flex min-h-13 items-center gap-2.5 py-1 pr-2 pl-4.5";
     return notice.kind === "recurring" ? (
         <Link className={row} onClick={onNavigate} to="/recurring">
             {body}
@@ -134,10 +134,10 @@ function Loading() {
         <output aria-label={notifications.loading.value} className="flex flex-col py-2">
             {[0, 1, 2].map((bone) => (
                 <span className="flex min-h-13 items-center gap-2.5 pr-2 pl-4.5" key={bone}>
-                    <span className="bg-app-group size-7 shrink-0 rounded-full" />
+                    <span className="bg-app-fill size-7 shrink-0 rounded-full" />
                     <span className="flex flex-1 flex-col gap-1.5">
-                        <span className="bg-app-group rounded-app-xs h-3.5 w-3/5" />
-                        <span className="bg-app-group rounded-app-xs h-3 w-1/4" />
+                        <span className="bg-app-fill rounded-app-xs h-3.5 w-3/5" />
+                        <span className="bg-app-fill rounded-app-xs h-3 w-1/4" />
                     </span>
                 </span>
             ))}
@@ -149,6 +149,10 @@ function Empty({ onNavigate }: { onNavigate: () => void }) {
     const { notifications } = useIntlayer("dashboard-shell");
     return (
         <div className="flex flex-col items-start gap-1 px-4 py-6">
+            <div aria-hidden className="mb-2 flex w-full flex-col gap-1.5">
+                <span className="border-app-rule rounded-app-xs h-3.5 w-3/5 border" />
+                <span className="border-app-rule rounded-app-xs h-3 w-2/5 border" />
+            </div>
             <b className="text-app-body font-medium">{notifications.emptyTitle}</b>
             <p className="text-app-label text-muted-foreground">{notifications.emptyBody}</p>
             <Button

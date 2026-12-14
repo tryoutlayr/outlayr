@@ -17,7 +17,8 @@ import { viewTransition } from "@/lib/motion";
 import { DashboardContext } from "./dashboard";
 
 const ROWS = 3;
-const ROW = "hover:bg-app-hover rounded-app-sm flex h-8.75 items-center gap-2.5 px-2 transition-colors duration-150";
+const ROW =
+    "hover:bg-app-hover rounded-app-sm flex min-h-8.75 flex-wrap items-center gap-x-2 gap-y-0.5 px-1.5 py-1 transition-colors duration-150";
 
 const sidebarRowsOf = new WeakMap<Ledger, ReturnType<typeof buildSidebarRows>>();
 
@@ -103,9 +104,13 @@ export function SidebarAccounts() {
                                     to="/accounts/$accountId"
                                     viewTransition={viewTransition("push-left")}
                                 >
-                                    <AccountTile account={account.look} size="sm" />
-                                    <span className="text-app-label min-w-0 flex-1 truncate">{account.name}</span>
-                                    <span className="dash-figure text-app-caption whitespace-nowrap">
+                                    <span className="flex min-w-20 flex-1 items-center gap-2">
+                                        <AccountTile account={account.look} size="sm" />
+                                        <span className="text-app-label min-w-0 flex-1 wrap-anywhere whitespace-normal">
+                                            {account.name}
+                                        </span>
+                                    </span>
+                                    <span className="dash-figure text-app-caption ms-auto max-w-full shrink-0 text-right wrap-anywhere whitespace-normal">
                                         {money(account.balance, ledger.currency)}
                                     </span>
                                 </Link>
@@ -113,9 +118,9 @@ export function SidebarAccounts() {
                         ))}
                     </ul>
                 )}
-                <div className="border-app-rule mt-1.5 flex h-10.5 items-center border-t px-0.5">
-                    <span className="text-app-label">{copy.netWorth}</span>
-                    <span className="dash-figure text-app-label ms-auto font-medium whitespace-nowrap">
+                <div className="border-app-rule mt-1.5 flex min-h-10.5 flex-wrap items-center gap-x-2 gap-y-0.5 border-t px-px py-1">
+                    <span className="text-app-label min-w-0">{copy.netWorth}</span>
+                    <span className="dash-figure text-app-label ms-auto max-w-full shrink-0 text-right font-medium wrap-anywhere whitespace-normal">
                         {money(net, ledger.currency)}
                     </span>
                 </div>

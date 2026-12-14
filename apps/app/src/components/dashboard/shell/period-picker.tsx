@@ -12,11 +12,11 @@ import { customKeyOf, isCustomKey, periodOf, shiftPeriodKey } from "@/lib/dashbo
 import type { RangeChoice } from "@/lib/dashboard-series-period";
 import { daysBetween } from "@/lib/ledger";
 
-const ITEM = "data-checked:bg-app-fill";
+const ITEM = "data-checked:bg-app-selected whitespace-normal";
 const GROUP =
     "flex w-36 min-w-0 shrink-0 flex-col gap-0.5 border-e pe-1 max-lg:w-full max-lg:flex-row max-lg:flex-wrap max-lg:border-e-0 max-lg:border-b max-lg:pe-0 max-lg:pb-1";
 const SHEET_ITEM =
-    "text-app-label flex min-h-8 cursor-default items-center whitespace-nowrap rounded-lg px-2 py-1.5 text-left text-sm outline-none select-none hover:bg-app-hover focus-within:ring-2 focus-within:ring-ring/40";
+    "text-app-label flex min-h-8 cursor-default items-center rounded-app-sm px-2 py-1.5 text-left outline-none select-none whitespace-normal hover:bg-app-hover focus-within:ring-2 focus-within:ring-ring/40";
 
 type Preset = "today" | "week" | "current" | "previous" | "30d" | "year" | "all" | "custom";
 
@@ -149,7 +149,7 @@ export function PeriodPicker({ onDone, variant = "menu" }: { onDone: () => void;
                         return (
                             <button
                                 aria-pressed={on}
-                                className={`${SHEET_ITEM} ${on ? "bg-app-fill" : ""}`}
+                                className={`${SHEET_ITEM} ${on ? "bg-app-selected" : ""}`}
                                 key={preset.value}
                                 onClick={() => choose(preset.value)}
                                 type="button"
@@ -160,7 +160,7 @@ export function PeriodPicker({ onDone, variant = "menu" }: { onDone: () => void;
                     })}
                     <button
                         aria-pressed={selected === "custom"}
-                        className={`${SHEET_ITEM} ${selected === "custom" ? "bg-app-fill" : ""}`}
+                        className={`${SHEET_ITEM} ${selected === "custom" ? "bg-app-selected" : ""}`}
                         onClick={() => choose("custom")}
                         type="button"
                     >
