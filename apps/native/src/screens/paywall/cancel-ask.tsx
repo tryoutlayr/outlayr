@@ -23,10 +23,7 @@ export type CancelAskState = "asking" | "answered";
 // Module state lives as long as the app process, which is the session the question is capped to.
 const session = { asked: false };
 
-// The privacy notice for the answer takes effect on this day (CANCEL_REASON_NOTICE_AT_MS in the backend's legal.ts).
-const ASK_FROM_MS = Date.UTC(2027, 0, 15);
-
-export const cancelAskAvailable = () => !session.asked && Date.now() >= ASK_FROM_MS;
+export const cancelAskAvailable = () => !session.asked;
 
 // Spent on layout, not when the purchase resolves: a paywall closed during the post-cancel refresh never showed it.
 const markAsked = () => {
