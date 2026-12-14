@@ -45,6 +45,7 @@ Start with the [README](../README.md). Internal notes keep decisions, constraint
 - [Stuck guest retirement](./operations/guest-retirement.md)
 - [Auth signing key (JWKS)](./operations/auth-signing-key.md)
 - [Old email rate limits](./operations/auth-rate-limit-cleanup.md)
+- [Production origin lockdown](./operations/production-origin.md)
 - [Self-hosting with Docker](./operations/self-hosting.md)
 - [AI providers for a self-hosted deployment](./operations/self-hosted-ai.md)
 - [Security program and risk register](./operations/security-program.md)
