@@ -1,7 +1,10 @@
 import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
 import ArrowLeft01Icon from "@hugeicons/core-free-icons/ArrowLeft01Icon";
+import ArrowUpRight01Icon from "@hugeicons/core-free-icons/ArrowUpRight01Icon";
+import Coins01Icon from "@hugeicons/core-free-icons/Coins01Icon";
 import MoreVerticalIcon from "@hugeicons/core-free-icons/MoreVerticalIcon";
 import PencilEdit01Icon from "@hugeicons/core-free-icons/PencilEdit01Icon";
+import PieChartIcon from "@hugeicons/core-free-icons/PieChartIcon";
 import { entryLook } from "@outlayr/money/ledger-log";
 import { Link } from "@tanstack/react-router";
 import { Badge } from "panelui-web/badge";
@@ -15,7 +18,7 @@ import { useIntlayer } from "react-intlayer";
 import { Cell, DataTable } from "@/components/dashboard/accounts/accounts-ui";
 import { useLedgerDb } from "@/components/dashboard/accounts/flows";
 import { Glyph } from "@/components/dashboard/accounts/glyph";
-import { KpiBand, KpiCell, Trend } from "@/components/dashboard/accounts/parts";
+import { Trend } from "@/components/dashboard/accounts/parts";
 import { Empty } from "@/components/dashboard/home/empty";
 import { useCategoryName, useDateFormat, useWholeMoney } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
@@ -42,20 +45,23 @@ import {
     CardHead,
     Dot,
     HistoryBars,
+    KEPT,
     MonthStepper,
     PaceChart,
-    TINT,
+    TRACE,
+    WORTH,
     quiet,
     useBudgetMonth,
     useMoney,
+    KpiBand,
+    KpiCell,
 } from "./parts";
 import { BACK, PARENT, PlanCrumbs } from "./plan-year";
 
 const PERCENT = 100;
-const HISTORY_HEIGHT = 278;
-const CLOSED_HISTORY_HEIGHT = 262;
-const OPEN_HISTORY_HEIGHT = 160;
-const PACE_HEIGHT = 262;
+const HISTORY_HEIGHT = 168;
+const OPEN_HISTORY_HEIGHT = 128;
+const PACE_HEIGHT = 240;
 
 const percent = (ratio: number) => `${Math.round(ratio * PERCENT)}%`;
 
@@ -70,9 +76,9 @@ function DetailMenu({ line, name }: { line: BudgetLine; name: string }) {
         <Menu>
             <Menu.Trigger
                 aria-label={menu.more({ name }).value}
-                render={<Button className="text-muted-foreground" size="icon" variant="outline" />}
+                render={<Button className="text-muted-foreground" size="icon-sm" variant="ghost" />}
             >
-                <Glyph icon={MoreVerticalIcon} size={16} />
+                <Glyph icon={MoreVerticalIcon} size={17} />
             </Menu.Trigger>
             <MenuContent align="end" className="w-60" sideOffset={4}>
                 <BudgetMenuItems line={line} />
@@ -120,7 +126,7 @@ function DetailBar({ detail }: { detail: BudgetDetail }) {
                 >
                     <span className="flex min-w-0 items-center gap-2">
                         <Dot color={detail.color} size={10} />
-                        <span className="truncate">{name}</span>
+                        <span className="min-w-0 [overflow-wrap:anywhere] whitespace-normal">{name}</span>
                         {detail.phase === "closed" ? (
                             <Badge className={`${BADGE} ms-0.5`} variant="secondary">
                                 {copy.kpi.closed}
@@ -132,7 +138,10 @@ function DetailBar({ detail }: { detail: BudgetDetail }) {
         >
             <MonthStepper />
             {detail.line ? (
-                <DetailMenu line={detail.line} name={name} />
+                <Button onClick={() => open({ budgetId: detail.line?.id ?? "", kind: "edit" })} variant="outline">
+                    <Glyph icon={PencilEdit01Icon} className="text-muted-foreground" size={16} />
+                    {copy.detail.edit}
+                </Button>
             ) : (
                 <Button onClick={() => open({ categoryId: detail.categoryId, kind: "new" })}>
                     <Glyph icon={Add01Icon} size={16} />
@@ -146,7 +155,7 @@ function DetailBar({ detail }: { detail: BudgetDetail }) {
 function useTypicalNote() {
     const { columns } = useIntlayer("dashboard-budgets");
     const names = useWindowNames();
-    return (detail: BudgetDetail) => {
+    return (detail: Pick<BudgetDetail, "line" | "typical">) => {
         const { from, to } = detail.typical;
         if (from === null || to === null) {
             return null;
@@ -159,7 +168,6 @@ function useTypicalNote() {
 function LimitKpis({ detail, line }: { detail: BudgetDetail; line: BudgetLine }) {
     const { kpi } = useIntlayer("dashboard-budgets");
     const money = useMoney();
-    const typicalNote = useTypicalNote();
     const limit = line.standing.effectiveLimit;
     const { spent } = detail;
     const ratio = limit > 0 ? spent / limit : 0;
@@ -178,7 +186,7 @@ function LimitKpis({ detail, line }: { detail: BudgetDetail; line: BudgetLine })
             </Badge>
         );
     }
-    let leftTone = "text-app-income";
+    let leftTone = "text-app-kept";
     if (over) {
         leftTone = "text-app-spend";
     } else if (detail.phase === "ahead") {
@@ -186,7 +194,7 @@ function LimitKpis({ detail, line }: { detail: BudgetDetail; line: BudgetLine })
     }
     return (
         <KpiBand>
-            <KpiCell color={TINT} label={kpi.spent} value={money(spent)}>
+            <KpiCell color={TRACE} icon={ArrowUpRight01Icon} label={kpi.spent} value={money(spent)}>
                 <span className="flex min-w-0 items-center gap-2">
                     <Trend goodWhenUp={false} value={ratio > 1 ? 1 : 0}>
                         {percent(ratio)}
@@ -194,19 +202,17 @@ function LimitKpis({ detail, line }: { detail: BudgetDetail; line: BudgetLine })
                     {quiet(kpi.ofLimit)}
                 </span>
             </KpiCell>
-            <KpiCell color={TINT} label={kpi.limit} value={money(limit)}>
+            <KpiCell secondary color={WORTH} icon={PieChartIcon} label={kpi.limit} value={money(limit)}>
                 {quiet(kpi.cadence[cadenceOf(line.budget.type)])}
             </KpiCell>
             <KpiCell
-                color={TINT}
+                color={KEPT}
+                icon={Coins01Icon}
                 label={over ? kpi.over : kpi.left}
                 tone={leftTone}
                 value={money(Math.abs(limit - spent))}
             >
                 {standing}
-            </KpiCell>
-            <KpiCell color={TINT} label={kpi.typical} value={money(detail.typical.amount ?? 0)}>
-                {typicalNote(detail)}
             </KpiCell>
         </KpiBand>
     );
@@ -219,13 +225,20 @@ function OpenKpis({ detail }: { detail: BudgetDetail }) {
     const typicalNote = useTypicalNote();
     return (
         <KpiBand>
-            <KpiCell color={TINT} label={copy.kpi.spent} value={whole(detail.spent)}>
+            <KpiCell color={TRACE} icon={ArrowUpRight01Icon} label={copy.kpi.spent} value={whole(detail.spent)}>
                 {quiet(copy.shareOf({ percent: percent(detail.share) }))}
             </KpiCell>
-            <KpiCell color={TINT} label={copy.kpi.limit} tone="text-muted-foreground" value={copy.kpi.noLimit.value}>
+            <KpiCell
+                secondary
+                color={WORTH}
+                icon={PieChartIcon}
+                label={copy.kpi.limit}
+                tone="text-muted-foreground"
+                value={copy.kpi.noLimit.value}
+            >
                 {quiet(copy.kpi.notBudgeted)}
             </KpiCell>
-            <KpiCell color={TINT} label={copy.kpi.typical} value={whole(detail.typical.amount ?? 0)}>
+            <KpiCell color={KEPT} icon={Coins01Icon} label={copy.kpi.typical} value={whole(detail.typical.amount ?? 0)}>
                 {typicalNote(detail)}
             </KpiCell>
         </KpiBand>
@@ -279,6 +292,16 @@ function PaceCard({ detail, line }: { detail: BudgetDetail; line: BudgetLine }) 
                     limit={line.standing.effectiveLimit}
                     total={daysBetween(detail.window.from, detail.window.to) + 1}
                 />
+                <div className="text-muted-foreground text-app-caption mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+                    <span className="flex items-center gap-1.5">
+                        <span aria-hidden className="size-2 rounded-full" style={{ background: TRACE }} />
+                        {pace.spent}
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                        <span aria-hidden className="border-app-ghost w-4 border-t border-dashed" />
+                        {pace.even}
+                    </span>
+                </div>
             </Frame.Panel>
         </Frame>
     );
@@ -342,14 +365,16 @@ function TransactionsCard({ detail }: { detail: BudgetDetail }) {
                                             to="/transactions"
                                         >
                                             {tiled ? <EntryTile row={row} /> : null}
-                                            <span className="max-w-40 truncate sm:max-w-70">{merchant}</span>
+                                            <span className="max-w-70 min-w-0 [overflow-wrap:anywhere] whitespace-normal">
+                                                {merchant}
+                                            </span>
                                         </Link>
                                     </Cell>
                                     <Cell className="text-muted-foreground">
                                         {(row.accountId && ledger.accounts.get(row.accountId)?.name) ?? ""}
                                     </Cell>
                                     <Cell className="dash-figure text-muted-foreground">{date.day(row.day)}</Cell>
-                                    <Cell className="font-normal" figure>
+                                    <Cell className="text-app-spend font-normal" figure>
                                         {money(-row.amount)}
                                     </Cell>
                                 </Table.Row>
@@ -364,7 +389,7 @@ function TransactionsCard({ detail }: { detail: BudgetDetail }) {
 
 function Fact({ children, label }: { children: ReactNode; label: ReactNode }) {
     return (
-        <div className="text-app-label flex h-10.5 items-center justify-between gap-3 border-t px-4">
+        <div className="text-app-label flex min-h-10.5 items-center justify-between gap-3 border-t py-2">
             <span className="text-muted-foreground">{label}</span>
             {children}
         </div>
@@ -374,13 +399,14 @@ function Fact({ children, label }: { children: ReactNode; label: ReactNode }) {
 function BudgetCard({ detail, line }: { detail: BudgetDetail; line: BudgetLine }) {
     const copy = useIntlayer("dashboard-budgets");
     const { ledger } = useDashboard();
-    const { open } = useBudgetFlows();
     const db = useLedgerDb();
     const committer = useLedgerCommitter();
     const money = useMoney();
     const date = useDateFormat();
     const name = useDetailName()(detail);
+    const typicalNote = useTypicalNote();
     const { budget } = line;
+    const ratio = line.standing.effectiveLimit > 0 ? detail.spent / line.standing.effectiveLimit : 0;
     const from =
         budget.startDate === null
             ? line.standing.from
@@ -400,15 +426,7 @@ function BudgetCard({ detail, line }: { detail: BudgetDetail; line: BudgetLine }
     };
     return (
         <Frame className="min-w-0">
-            <CardHead
-                aside={
-                    <Button onClick={() => open({ budgetId: line.id, kind: "edit" })} size="sm" variant="outline">
-                        <Glyph icon={PencilEdit01Icon} className="text-muted-foreground" size={15} />
-                        {copy.detail.edit}
-                    </Button>
-                }
-                title={copy.detail.budget}
-            />
+            <CardHead aside={<DetailMenu line={line} name={name} />} title={copy.detail.budget} />
             <Frame.Panel className="px-4 pt-4 pb-1.5">
                 <Fact label={copy.detail.limit}>
                     <span className="dash-figure">{money(line.standing.limit)}</span>
@@ -416,6 +434,15 @@ function BudgetCard({ detail, line }: { detail: BudgetDetail; line: BudgetLine }
                 <Fact label={copy.detail.every}>{copy.cadence[cadenceOf(budget.type)]}</Fact>
                 <Fact label={copy.detail.from}>
                     <span className="dash-figure">{date.full(from)}</span>
+                </Fact>
+                <Fact label={copy.kpi.typical}>
+                    <span className="flex min-w-0 flex-col items-end gap-0.5">
+                        <span className="dash-figure">{money(detail.typical.amount ?? 0)}</span>
+                        {typicalNote(detail)}
+                    </span>
+                </Fact>
+                <Fact label={copy.columns.usage}>
+                    <span className="dash-figure">{percent(ratio)}</span>
                 </Fact>
                 <Fact label={copy.detail.carryOver}>
                     <Switch
@@ -430,7 +457,7 @@ function BudgetCard({ detail, line }: { detail: BudgetDetail; line: BudgetLine }
                     </p>
                 ) : (
                     <Fact label={copy.detail.name}>
-                        <span className="truncate">{line.customName ?? name}</span>
+                        <span className="min-w-0 [overflow-wrap:anywhere]">{line.customName ?? name}</span>
                     </Fact>
                 )}
             </Frame.Panel>
@@ -452,12 +479,7 @@ function HistoryCard({ detail }: { detail: BudgetDetail }) {
     }));
     const limit = line?.standing.effectiveLimit ?? null;
     const over = detail.history.filter((window) => window.limit !== null && window.spent > window.limit).length;
-    let height = HISTORY_HEIGHT;
-    if (!line) {
-        height = OPEN_HISTORY_HEIGHT;
-    } else if (detail.phase === "closed") {
-        height = CLOSED_HISTORY_HEIGHT;
-    }
+    const height = line ? HISTORY_HEIGHT : OPEN_HISTORY_HEIGHT;
     return (
         <Frame className={`min-w-0 ${line ? "flex-1" : ""}`}>
             <CardHead
@@ -468,10 +490,11 @@ function HistoryCard({ detail }: { detail: BudgetDetail }) {
                         </span>
                     ) : null
                 }
-                title={copy.detail.last[cadence]}
+                title={copy.detail.lastSix[cadence]}
             />
             <Frame.Panel className={line ? "px-4 pb-2" : "px-4"}>
                 <HistoryBars
+                    animate
                     bars={bars}
                     color={detail.color}
                     height={height}
@@ -480,7 +503,7 @@ function HistoryCard({ detail }: { detail: BudgetDetail }) {
                 />
             </Frame.Panel>
             {line ? (
-                <Frame.Panel className="p-0">
+                <Frame.Panel className="max-sm:[&_tr>*]:text-app-caption! p-0 max-sm:[&_tr>*]:px-2!">
                     <DataTable
                         head={[copy.columns.window[cadence], copy.columns.spent, copy.columns.against]}
                         numbers={1}
@@ -544,19 +567,17 @@ function DetailPage({ categoryId }: { categoryId: string }) {
     return (
         <main className="@container flex min-h-full min-w-0 flex-col px-4 pb-5 sm:px-6">
             <DetailBar detail={detail} />
-            <div
-                className="grid flex-1 gap-4 lg:grid-cols-[minmax(0,1fr)_296px]"
-                data-motion="dissolve"
-                key={period.key}
-            >
-                <div className="flex min-w-0 flex-col gap-4">
-                    {line ? <LimitKpis detail={detail} line={line} /> : <OpenKpis detail={detail} />}
-                    {line ? <PaceCard detail={detail} line={line} /> : null}
-                    <TransactionsCard detail={detail} />
-                </div>
-                <div className="flex min-w-0 flex-col gap-4">
-                    {line ? <BudgetCard detail={detail} line={line} /> : null}
-                    <HistoryCard detail={detail} />
+            <div className="mt-2 flex flex-1 flex-col gap-4" data-motion="dissolve" key={period.key}>
+                {line ? <LimitKpis detail={detail} line={line} /> : <OpenKpis detail={detail} />}
+                <div className="grid min-w-0 gap-4 @[54rem]:grid-cols-[minmax(0,1.86fr)_minmax(0,1fr)]">
+                    <div className="flex min-w-0 flex-col gap-4">
+                        {line ? <PaceCard detail={detail} line={line} /> : null}
+                        <TransactionsCard detail={detail} />
+                    </div>
+                    <div className="flex min-w-0 flex-col gap-4">
+                        {line ? <BudgetCard detail={detail} line={line} /> : null}
+                        <HistoryCard detail={detail} />
+                    </div>
                 </div>
             </div>
         </main>

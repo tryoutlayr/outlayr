@@ -32,14 +32,70 @@ export const BADGE = "h-5.5 rounded-md px-2 text-xs font-medium normal-nums";
 export const TINT = "var(--color-app-tint)";
 export const BAD = "var(--color-app-spend)";
 export const OK = "var(--color-app-income)";
+export const TRACE = "var(--color-app-trace)";
+export const KEPT = "var(--color-app-kept)";
+export const WORTH = "var(--color-app-worth)";
 const INK = "var(--color-app-ink)";
 const TICK = "dash-figure text-app-micro";
 const MUTED_FILL = "var(--color-muted-foreground)";
 const GRID = "var(--color-border)";
+const GHOST = "var(--color-app-ghost)";
 
 export const quiet = (children: ReactNode) => (
-    <span className="text-muted-foreground text-app-label min-w-0 truncate">{children}</span>
+    <span className="text-muted-foreground text-app-caption min-w-0 [overflow-wrap:anywhere] whitespace-normal">
+        {children}
+    </span>
 );
+
+export function KpiBand({ children, plan = false }: { children: ReactNode; plan?: boolean }) {
+    return (
+        <dl
+            className={`grid min-w-0 grid-cols-2 gap-2 @sm:gap-3.5 ${plan ? "@[48rem]:grid-cols-4" : "@[36rem]:grid-cols-3"}`}
+        >
+            {children}
+        </dl>
+    );
+}
+
+export function KpiCell({
+    children,
+    color,
+    icon,
+    label,
+    tone = "",
+    value,
+    secondary = false,
+}: {
+    children?: ReactNode;
+    color: string;
+    icon: IconSvgElement;
+    label: ReactNode;
+    tone?: string;
+    value: ReactNode;
+    secondary?: boolean;
+}) {
+    return (
+        <div
+            className={`app-rise-in rounded-app-xl min-w-0 px-2.5 py-2.5 @sm:px-4 @sm:py-3.5 ${secondary ? "hidden @[36rem]:block" : ""}`}
+            style={{ backgroundColor: `color-mix(in oklab, ${color} 7%, var(--color-app-group))` }}
+        >
+            <dt className="text-app-label flex items-center gap-1.5 font-medium [overflow-wrap:anywhere]">
+                <Glyph icon={icon} size={15} className="shrink-0" style={{ color }} />
+                {label}
+            </dt>
+            <dd
+                className={`dash-figure text-app-title @sm:text-app-heading @[52rem]:text-app-figure mt-1 font-semibold [overflow-wrap:anywhere] whitespace-normal ${tone}`}
+            >
+                {value}
+            </dd>
+            {children ? (
+                <dd className="text-app-caption mt-1 hidden min-w-0 @sm:block [&_span]:[overflow-wrap:anywhere] [&_span]:whitespace-normal">
+                    {children}
+                </dd>
+            ) : null}
+        </div>
+    );
+}
 
 export function useMonthNames() {
     const { locale } = useLocale();
@@ -305,19 +361,26 @@ export function PaceChart({
     const crossed = limit === null ? -1 : daily.findIndex((value) => value > limit);
     const under = crossed === -1 ? line(0, daily.length) : line(0, crossed);
     const past = crossed === -1 ? "" : line(Math.max(crossed - 1, 0), daily.length);
-    const ticks = tickIndexes(total);
-    const levels = limit === null ? [0] : [0, limit];
+    const ticks = width < 360 && total > 3 ? [0, Math.floor(total / 2), total - 1] : tickIndexes(total);
+    const levels = limit === null || limit <= 0 ? [0, top] : [0, limit];
     const dayAt = (index: number) => {
         const day = new Date(wallNoon(from) + index * 86_400_000).toISOString().slice(0, 10);
         return date.day(day);
     };
     return (
-        <figure aria-label={label} ref={ref} style={{ height }}>
+        <figure aria-label={label} className="w-full min-w-0 [contain:inline-size]" ref={ref} style={{ height }}>
             {width > 0 ? (
-                <svg aria-hidden className="block overflow-visible" height={height} width={width}>
+                <svg aria-hidden className="app-chart-in block overflow-visible" height={height} width={width}>
                     {levels.map((level) => (
                         <g key={level}>
-                            <line stroke={GRID} x1={CHART_LEFT} x2={width} y1={y(level)} y2={y(level)} />
+                            <line
+                                stroke={GRID}
+                                strokeDasharray="3 4"
+                                x1={CHART_LEFT}
+                                x2={width}
+                                y1={y(level)}
+                                y2={y(level)}
+                            />
                             <text
                                 className={TICK}
                                 fill={MUTED_FILL}
@@ -333,12 +396,14 @@ export function PaceChart({
                         <path
                             d={`M${x(0)} ${y(limit / total)}L${x(total - 1)} ${y(limit)}`}
                             fill="none"
-                            stroke={MUTED_FILL}
+                            stroke={GHOST}
                             strokeDasharray="4 4"
                             strokeWidth={1.5}
                         />
                     )}
-                    {under ? <path d={under} fill="none" stroke={TINT} strokeLinejoin="round" strokeWidth={2} /> : null}
+                    {under ? (
+                        <path d={under} fill="none" stroke={TRACE} strokeLinejoin="round" strokeWidth={2} />
+                    ) : null}
                     {past ? <path d={past} fill="none" stroke={BAD} strokeLinejoin="round" strokeWidth={2} /> : null}
                     {ticks.map((index) => {
                         let anchor: "end" | "middle" | "start" = "middle";
@@ -408,7 +473,10 @@ export function HistoryBars({
             </div>
             <div className="mt-1.5 flex gap-2">
                 {bars.map((bar) => (
-                    <span className="dash-figure text-muted-foreground text-app-micro flex-1 text-center" key={bar.key}>
+                    <span
+                        className="dash-figure text-muted-foreground text-app-micro min-w-0 flex-1 text-center [overflow-wrap:anywhere]"
+                        key={bar.key}
+                    >
                         {bar.label}
                     </span>
                 ))}
@@ -473,18 +541,20 @@ export function Note({
     return (
         <p className={`text-muted-foreground text-app-label flex items-start gap-2 border-t py-2.25 last:pb-0 ${tone}`}>
             <Glyph icon={icon} className={`mt-0.5 flex-none ${iconTone}`} size={15} />
-            <span className="min-w-0">{children}</span>
+            <span className="min-w-0 [overflow-wrap:anywhere]">{children}</span>
         </p>
     );
 }
 
 export function CardHead({ aside, title }: { aside?: ReactNode; title: ReactNode }) {
     return (
-        <Frame.Header>
-            <Frame.Title as="h2" className="whitespace-nowrap">
+        <Frame.Header className="flex! flex-wrap items-center justify-between gap-x-2 gap-y-1">
+            <Frame.Title as="h2" className="min-w-0 [overflow-wrap:anywhere] whitespace-normal">
                 {title}
             </Frame.Title>
-            {aside ? <Frame.Action className="row-span-1 self-center justify-self-end">{aside}</Frame.Action> : null}
+            {aside ? (
+                <Frame.Action className="min-w-0 [overflow-wrap:anywhere] whitespace-normal">{aside}</Frame.Action>
+            ) : null}
         </Frame.Header>
     );
 }
