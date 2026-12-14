@@ -10,7 +10,7 @@ import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { Empty } from "@/components/dashboard/home/empty";
-import type { EmptyColumn, EmptyContent } from "@/components/dashboard/home/empty";
+import type { EmptyContent } from "@/components/dashboard/home/empty";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { AccountTile, FeeTile, MerchantTile, TransferTile } from "@/components/ledger/tiles";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -925,25 +925,6 @@ export function LedgerTable({
               key: column,
               name: words.columns[column],
           }));
-    const emptyColumns: readonly EmptyColumn[] = [
-        { bar: "hidden", className: PICK },
-        ...heads.map((head) => {
-            const lead = head.key === "merchant" || head.key === "from";
-            let barWidth = "w-24";
-            if (lead) {
-                barWidth = "w-40";
-            } else if (head.align === "end") {
-                barWidth = "w-20";
-            }
-            return {
-                align: head.align,
-                bar: barWidth,
-                className: `${WIDTHS[head.key] ?? ""} ${NARROW[head.key] ?? ""}`,
-                lead,
-            };
-        }),
-        { bar: "w-6", className: "w-10" },
-    ];
     return (
         <div className="rounded-app-lg bg-card flex min-w-0 flex-1 flex-col overflow-clip border">
             <Table
@@ -979,7 +960,7 @@ export function LedgerTable({
                 </Table.Header>
                 <Table.Body>
                     {empty && rows.length === 0 && upcoming.length === 0 ? (
-                        <Empty columns={emptyColumns} kind="list" {...empty} />
+                        <Empty kind="row" span={heads.length + 2} {...empty} />
                     ) : null}
                     {transfers || upcoming.length === 0 ? null : (
                         <Table.Row className="bg-app-hover hover:bg-app-hover">

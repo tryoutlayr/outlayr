@@ -15,21 +15,9 @@ export function SuggestedTable({
     onDismiss: (suggestion: Suggestion) => void;
     suggestions: readonly Suggestion[];
 }) {
-    const { columns, suggested } = useIntlayer("dashboard-rules");
+    const { suggested } = useIntlayer("dashboard-rules");
     if (suggestions.length === 0) {
-        return (
-            <Empty
-                body={suggested.emptyLine}
-                columns={[
-                    { bar: "w-24 sm:w-40", lead: true },
-                    { bar: "w-28", className: "max-sm:hidden" },
-                    { align: "end", bar: "w-16 sm:w-24" },
-                ]}
-                head={[columns.rule, columns.outcome, ""]}
-                kind="list"
-                title={suggested.emptyTitle}
-            />
-        );
+        return <Empty body={suggested.emptyLine} kind="list" title={suggested.emptyTitle} />;
     }
     return (
         <div className="flex min-w-0 flex-col">

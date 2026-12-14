@@ -297,12 +297,6 @@ function FriendsCard({
                             </Button>
                         }
                         body={paid ? copy.emptyBodyPaid : copy.emptyBody({ days: REFERRAL_DAYS_TO_EARN })}
-                        columns={[
-                            { bar: "w-12 sm:w-32", lead: true },
-                            { bar: "w-14 sm:w-40" },
-                            { align: "end", bar: "w-16", className: "max-sm:hidden" },
-                        ]}
-                        head={[copy.name, copy.progress, ""]}
                         kind="list"
                         title={copy.emptyTitle}
                     />

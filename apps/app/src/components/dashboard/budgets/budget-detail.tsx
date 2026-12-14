@@ -334,17 +334,7 @@ function TransactionsCard({ detail }: { detail: BudgetDetail }) {
             />
             {detail.rows.length === 0 ? (
                 <Frame.Panel className="flex flex-1 flex-col divide-y-0">
-                    <Empty
-                        columns={[
-                            { bar: "w-40", lead: true },
-                            { bar: "w-24" },
-                            { bar: "w-20" },
-                            { align: "end", bar: "w-20" },
-                        ]}
-                        head={[columns.merchant, columns.account, columns.date, columns.amount]}
-                        kind="list"
-                        title={copy.detail.noSpending}
-                    />
+                    <Empty kind="list" title={copy.detail.noSpending} />
                 </Frame.Panel>
             ) : (
                 <Frame.Panel className="flex-1 p-0">

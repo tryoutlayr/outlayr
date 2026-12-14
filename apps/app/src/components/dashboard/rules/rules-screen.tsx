@@ -218,36 +218,8 @@ function Foot({
     );
 }
 
-const EMPTY_COLUMNS = [
-    { bar: "w-6 sm:w-10" },
-    { bar: "w-16 sm:w-32" },
-    { bar: "w-40", className: "max-sm:hidden" },
-    { bar: "w-24", className: "max-sm:hidden" },
-    { align: "end", bar: "w-16", className: "max-sm:hidden" },
-    { bar: "w-10 sm:w-20" },
-    { bar: "w-4 sm:w-6" },
-] as const;
-
 function RuleEmpty({ action, body, title }: { action: ReactNode; body?: ReactNode; title: ReactNode }) {
-    const copy = useIntlayer("dashboard-rules");
-    return (
-        <Empty
-            action={action}
-            body={body}
-            columns={[...EMPTY_COLUMNS]}
-            head={[
-                copy.columns.order,
-                copy.columns.rule,
-                copy.columns.when,
-                copy.columns.outcome,
-                copy.columns.matches,
-                copy.columns.on,
-                "",
-            ]}
-            kind="list"
-            title={title}
-        />
-    );
+    return <Empty action={action} body={body} kind="list" title={title} />;
 }
 
 function sheetTargetOf(

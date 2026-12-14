@@ -12,7 +12,6 @@ import { useDisplayFormat } from "@/lib/ledger-settings";
 import { cn } from "@/lib/utils";
 
 import { Empty } from "../dashboard/home/empty";
-import type { EmptyColumn } from "../dashboard/home/empty";
 
 function useWhen() {
     const { locale } = useLocale();
@@ -167,12 +166,10 @@ function Controls({
     );
 }
 
-/** A slot that could not load at all: the empty's message row, its outlines and a way back. */
+/** A slot that could not load at all: the empty's message and a way back. */
 export function LoadError({
     action,
-    columns,
     error,
-    head,
     kind = "panel",
     onRetry,
     retrying,
@@ -180,10 +177,8 @@ export function LoadError({
     works,
 }: {
     action?: ReactNode;
-    columns?: readonly EmptyColumn[];
     error: Error;
-    head?: readonly ReactNode[];
-    kind?: "list" | "panel" | "dock";
+    kind?: "row" | "panel" | "dock";
     onRetry: () => void;
     retrying: boolean;
     title: ReactNode;
@@ -193,8 +188,7 @@ export function LoadError({
     const [open, setOpen] = useState(false);
     // Starts the failure clock when the failure shows, not when Details opens.
     failedAt(error);
-    const count = Math.max(columns?.length ?? 0, head?.length ?? 0, 4);
-    const details = open ? <ErrorDetails error={error} id={id} inset={kind === "list"} works={works} /> : null;
+    const details = open ? <ErrorDetails error={error} id={id} inset={kind === "row"} works={works} /> : null;
     const controls = (
         <Controls
             action={action}
@@ -206,21 +200,10 @@ export function LoadError({
         />
     );
     return (
-        <Empty
-            action={controls}
-            body={works}
-            columns={columns}
-            head={head}
-            kind={kind}
-            messageClassName="app-rise-in"
-            messageLive
-            title={title}
-        >
-            {kind === "list" && details ? (
+        <Empty action={controls} body={works} kind={kind} messageClassName="app-rise-in" messageLive title={title}>
+            {kind === "row" && details ? (
                 <Table.Row className="border-b-0 hover:bg-transparent">
-                    <Table.Cell className="p-0" colSpan={count}>
-                        {details}
-                    </Table.Cell>
+                    <Table.Cell className="p-0">{details}</Table.Cell>
                 </Table.Row>
             ) : (
                 details

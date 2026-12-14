@@ -15,6 +15,7 @@ import { useIntlayer } from "react-intlayer";
 
 import { Cell, DataTable } from "@/components/dashboard/accounts/accounts-ui";
 import { Glyph } from "@/components/dashboard/accounts/glyph";
+import { Empty } from "@/components/dashboard/home/empty";
 import { useDateFormat } from "@/components/dashboard/home/format";
 import { useDocked } from "@/components/dashboard/insights/use-wide";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
@@ -26,7 +27,7 @@ import { useDisplayFormat } from "@/lib/ledger-settings";
 import { PanelBar, useDockedKeys } from "../recurring/dock";
 import { DebtDock } from "./debt-detail";
 import { DebtFlowsProvider } from "./debt-flows";
-import { EmptyList, Progress, Stat, Stats } from "./figures";
+import { Progress, Stat, Stats } from "./figures";
 import { useDebtFlows } from "./flow-context";
 import { askOf, dueRows, nextPayment, rowSections } from "./model";
 import type { DebtRow, DebtsModel, DueRow } from "./model";
@@ -131,6 +132,9 @@ function DueCell({ item }: { item: DueRow }) {
     const date = useDateFormat();
     const settled = item.account.standing === "settled";
     const showAmount = !settled && !item.late && item.behind <= 0 && item.next > 0;
+    if (!settled && !item.day && !item.late && item.behind <= 0) {
+        return <span className="text-muted-foreground text-app-label whitespace-nowrap">{v2.noPlan}</span>;
+    }
     let label: ReactNode = item.day ? date.day(item.day) : "–";
     let note: ReactNode = v2.noPlan;
     if (settled) {
@@ -474,7 +478,7 @@ function SortChip({ onSort, sort }: { onSort: (sort: Sort) => void; sort: Sort }
 }
 
 function EmptyTab({ counts, onTab, tab }: { counts: Record<Tab, number | null>; onTab: (tab: Tab) => void; tab: Tab }) {
-    const { columns, detail, empty, tabs, v2 } = useIntlayer("dashboard-debts");
+    const { empty, tabs, v2 } = useIntlayer("dashboard-debts");
     const fallback: Tab = TABS.find((each) => each !== tab && (counts[each] ?? 0) > 0) ?? "open";
     const labels: Record<Tab, ReactNode> = {
         open: v2.open,
@@ -484,22 +488,14 @@ function EmptyTab({ counts, onTab, tab }: { counts: Record<Tab, number | null>; 
     };
     const label = labels[fallback];
     return (
-        <EmptyList
+        <Empty
             action={
                 <Button onClick={() => onTab(fallback)} variant="secondary">
                     {label}
                 </Button>
             }
             body={empty.tabLine}
-            columns={[
-                { bar: "w-36", lead: true },
-                { bar: "w-14" },
-                { bar: "w-24" },
-                { bar: "w-16" },
-                { align: "end", bar: "w-20" },
-            ]}
-            head={[columns.name, columns.type, detail.paidBack, v2.columns.due, v2.columns.left]}
-
+            kind="list"
             title={empty.tabTitle}
         />
     );
@@ -589,10 +585,10 @@ function DebtsTable({
 }
 
 function EmptyDebts() {
-    const { columns, detail, empty, newDebt, somethingIOwe, v2 } = useIntlayer("dashboard-debts");
+    const { empty, newDebt, somethingIOwe } = useIntlayer("dashboard-debts");
     const { open } = useDebtFlows();
     return (
-        <EmptyList
+        <Empty
             action={
                 <>
                     <Button onClick={() => open({ kind: "owe" })} variant="outline">
@@ -606,15 +602,7 @@ function EmptyDebts() {
                 </>
             }
             body={empty.line}
-            columns={[
-                { bar: "w-36", lead: true },
-                { bar: "w-14" },
-                { bar: "w-24" },
-                { bar: "w-16" },
-                { align: "end", bar: "w-20" },
-            ]}
-            head={[columns.name, columns.type, detail.paidBack, v2.columns.due, v2.columns.left]}
-
+            kind="list"
             title={empty.title}
         />
     );

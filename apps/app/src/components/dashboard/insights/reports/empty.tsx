@@ -16,7 +16,7 @@ interface LandingProps {
     words: ReportWords;
 }
 
-/** The first visit: the report table it will fill, and the templates that fill it. */
+/** The first visit: the report it will fill, and the templates that fill it. */
 export function Landing({ currentKey, onBuild, onNew, words }: LandingProps) {
     const { copy } = words;
     return (
@@ -30,8 +30,6 @@ export function Landing({ currentKey, onBuild, onNew, words }: LandingProps) {
                         </Button>
                     }
                     body={copy.empty.body}
-                    columns={[{ bar: "w-32", lead: true }, { bar: "w-20" }, { bar: "w-16" }]}
-                    head={[copy.library.columns.report, copy.library.columns.rows, copy.library.columns.columns]}
                     kind="list"
                     title={copy.empty.title}
                 />
@@ -47,36 +45,24 @@ export function Landing({ currentKey, onBuild, onNew, words }: LandingProps) {
 
 interface NoDataProps {
     body: string;
-    columns: readonly string[];
-    corner: string;
     onClear: () => void;
     words: ReportWords;
 }
 
-/** The report's own table outline, with the filters that emptied it one press from gone. */
-export function NoData({ body, columns, corner, onClear, words }: NoDataProps) {
+/** The report's empty state, with the filters that emptied it one press from gone. */
+export function NoData({ body, onClear, words }: NoDataProps) {
     const { noData } = words.copy;
     return (
-        <div className="min-w-0 overflow-x-auto">
-            <Empty
-                action={
-                    <Button onClick={onClear} size="sm" variant="outline">
-                        <Glyph icon={Cancel01Icon} size={16} />
-                        {noData.clear}
-                    </Button>
-                }
-                body={body}
-                columns={[
-                    { bar: "w-24", lead: true },
-                    ...columns.map((_, index) => ({
-                        align: "end" as const,
-                        bar: index % 2 === 0 ? "w-16" : "w-20",
-                    })),
-                ]}
-                head={[corner, ...columns]}
-                kind="list"
-                title={noData.title}
-            />
-        </div>
+        <Empty
+            action={
+                <Button onClick={onClear} size="sm" variant="outline">
+                    <Glyph icon={Cancel01Icon} size={16} />
+                    {noData.clear}
+                </Button>
+            }
+            body={body}
+            kind="list"
+            title={noData.title}
+        />
     );
 }

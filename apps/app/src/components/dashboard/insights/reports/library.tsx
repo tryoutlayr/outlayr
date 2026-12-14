@@ -34,14 +34,6 @@ const SORTS = ["opened", "name"] as const;
 type Sharing = (typeof SHARING)[number];
 type Sort = (typeof SORTS)[number];
 
-const EMPTY_COLUMNS = [
-    { bar: "w-32", lead: true },
-    { bar: "w-16", className: WIDE },
-    { bar: "w-14", className: WIDE },
-    { bar: "w-16", className: WIDE },
-    { bar: "w-16", className: WIDE },
-] as const;
-
 interface LibraryProps {
     actions: ReportActions;
     /** The month the template ranges are built from. */
@@ -98,13 +90,6 @@ export function Library({
         shared.has(report.id) ? copy.library.sharing.linkOn : copy.library.sharing.private;
     const templates = templatesOf(currentKey, words);
     const counted = shown.length;
-    const heads = [
-        copy.library.columns.report,
-        copy.library.columns.rows,
-        copy.library.columns.columns,
-        copy.library.columns.visibility,
-        copy.library.columns.opened,
-    ];
     let emptyBody: ReactNode = copy.empty.body;
     let emptyTitle: ReactNode = copy.empty.title;
     if (reports.length > 0) {
@@ -195,16 +180,7 @@ export function Library({
                 </div>
                 <section className="border-border rounded-app-lg min-w-0 overflow-hidden border">
                     {reports.length === 0 || shown.length === 0 ? (
-                        <div className="min-w-0 overflow-x-auto">
-                            <Empty
-                                action={emptyAction}
-                                body={emptyBody}
-                                columns={EMPTY_COLUMNS}
-                                head={heads}
-                                kind="list"
-                                title={emptyTitle}
-                            />
-                        </div>
+                        <Empty action={emptyAction} body={emptyBody} kind="list" title={emptyTitle} />
                     ) : (
                         <Table containerClassName="overflow-x-auto" maxHeight="none">
                             <Table.Header>

@@ -552,13 +552,6 @@ export function ReportsScreen() {
                             empty ? (
                                 <NoData
                                     body={noDataBody}
-                                    columns={[
-                                        ...report.columns.map((column) =>
-                                            words.columnName(definition.columns, column, report.columns)
-                                        ),
-                                        ...(definition.columns === "none" ? [] : [copy.table.average.value]),
-                                    ]}
-                                    corner={copy.dimensions[definition.rows].value}
                                     onClear={() => {
                                         setFilters({ accounts: [] });
                                         patch({ tags: undefined });
