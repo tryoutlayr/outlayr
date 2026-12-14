@@ -879,29 +879,35 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
         if (!transfers || moves.length === 0) {
             return null;
         }
-        const cell = "@container flex min-w-0 flex-col gap-2 rounded-app-lg border bg-card px-4 py-3.5";
-        const label = "text-muted-foreground text-app-label flex items-center gap-2";
-        const value =
-            "text-app-figure @max-sm:text-app-title overflow-x-auto font-mono font-medium whitespace-nowrap tabular-nums";
+        const cell =
+            "@container flex min-w-0 flex-col gap-2 rounded-app-lg border bg-card px-2.5 py-2.5 @sm:px-4 @sm:py-3.5";
+        const label = "text-muted-foreground text-app-label flex min-w-0 items-center gap-2 wrap-anywhere";
+        const value = "text-app-figure @max-sm:text-app-title font-mono font-medium tabular-nums wrap-anywhere";
+        // Below 36rem (@xl) the tab menu already shows the transfer count, so the third tile would repeat it.
         return (
-            <div className="grid min-w-0 grid-cols-1 gap-3.5 sm:grid-cols-3">
+            <div className="grid min-w-0 grid-cols-2 gap-2 @sm:gap-3.5 @[36rem]:grid-cols-3">
                 <div className={cell}>
                     <span className={label}>
-                        <HugeiconsIcon icon={ArrowDataTransferHorizontalIcon} size={15} strokeWidth={1.6} />
+                        <HugeiconsIcon
+                            className="shrink-0"
+                            icon={ArrowDataTransferHorizontalIcon}
+                            size={15}
+                            strokeWidth={1.6}
+                        />
                         {words.kpi.moved}
                     </span>
                     <span className={value}>{cash(moved)}</span>
                 </div>
                 <div className={cell}>
                     <span className={label}>
-                        <HugeiconsIcon icon={CoinsDollarIcon} size={15} strokeWidth={1.6} />
+                        <HugeiconsIcon className="shrink-0" icon={CoinsDollarIcon} size={15} strokeWidth={1.6} />
                         {words.kpi.fees}
                     </span>
                     <span className={value}>{cash(fees)}</span>
                 </div>
-                <div className={cell}>
+                <div className={`${cell} @max-xl:hidden`}>
                     <span className={label}>
-                        <HugeiconsIcon icon={Invoice01Icon} size={15} strokeWidth={1.6} />
+                        <HugeiconsIcon className="shrink-0" icon={Invoice01Icon} size={15} strokeWidth={1.6} />
                         {words.tabs.transfers}
                     </span>
                     <span className={value}>{count(moves.length)}</span>
@@ -1249,10 +1255,10 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
     );
 
     return (
-        <main className="flex min-h-dvh min-w-0 flex-col px-2 pb-6 sm:px-6">
+        <main className="flex min-h-dvh min-w-0 flex-col px-4 pb-6 sm:px-6">
             <Keys onClear={clearPicked} onStep={step} open={reviewing || selected !== null} searchField={searchField} />
             <div className="@container flex min-h-dvh min-w-0 flex-1 flex-col gap-2">
-                <div className="rounded-app-xl bg-card flex min-w-0 flex-1 flex-col gap-3 border px-2 py-3 @xl:gap-[18px] @xl:p-6">
+                <div className="flex min-w-0 flex-1 flex-col gap-3 @xl:gap-[18px]">
                     <TransactionsBar
                         search={search}
                         setSearch={filtering}
