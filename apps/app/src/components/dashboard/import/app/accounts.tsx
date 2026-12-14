@@ -1,6 +1,8 @@
+import { writtenBalanceGaps } from "@outlayr/importer/plan";
 import type { AccountTarget, AccountGroup, AccountView, ImportChoices } from "@outlayr/importer/types";
 import { Button } from "panelui-web/button";
 import { Table } from "panelui-web/table";
+import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { Cell, DataTable } from "@/components/dashboard/accounts/accounts-ui";
@@ -10,7 +12,7 @@ import type { PickGroup } from "@/components/ui/pick";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 
 import { Card, ImportPage } from "../parts";
-import { fill, IMPORT_APP_NAMES } from "./model";
+import { fill, IMPORT_APP_NAMES, planOf, planSize } from "./model";
 import type { Draft } from "./model";
 import { AppContextStrip, AppImportBar } from "./parts";
 
@@ -91,12 +93,35 @@ interface Choice {
     value: string | null;
 }
 
+function SummaryRow({ label, tone = "", value }: { label: ReactNode; tone?: string; value: ReactNode }) {
+    return (
+        <div className="text-app-label flex min-h-9 items-center gap-3 border-b px-4 last:border-0">
+            <span className="text-muted-foreground min-w-0 flex-1 wrap-break-word">{label}</span>
+            <span className={`dash-figure flex-none whitespace-nowrap ${tone}`}>{value}</span>
+        </div>
+    );
+}
+
 export function Accounts({ draft, onAccountDestination, onBack, onChoices }: Props) {
     const { money } = useDisplayFormat();
-    const { accounts: copy, bar } = useIntlayer("dashboard-import-app");
+    const {
+        accounts: copy,
+        balances: balanceCopy,
+        bar,
+        overview,
+        shell,
+        uncategorized: uncat,
+    } = useIntlayer("dashboard-import-app");
+    const { history } = useIntlayer("dashboard-import");
     const app = IMPORT_APP_NAMES[draft.app];
     const groupTitle = { deleted: copy.groupDeleted, hidden: copy.groupHidden, open: copy.groupOpen };
-
+    const plan = planOf(draft);
+    const entries = planSize(plan);
+    const uncategorized = draft.analysis.uncategorized.expense + draft.analysis.uncategorized.income;
+    const targets = Object.values(draft.choices.categories).filter((target) => target.kind !== "skip");
+    const budgets = Object.values(draft.choices.budgets).filter(Boolean).length;
+    const gaps = writtenBalanceGaps(draft.snapshot, draft.analysis, draft.choices, draft.ledger);
+    const balances = plan.accounts.filter((account) => account.expectedBalance !== null);
     const choiceOf = (view: AccountView): Choice => {
         const target = draft.choices.accounts[view.uid];
         const actions: Record<string, () => void> = {};
@@ -220,56 +245,104 @@ export function Accounts({ draft, onAccountDestination, onBack, onChoices }: Pro
                 note={draft.unresolvedAccounts.length > 0 ? copy.chooseDestination.value : undefined}
                 source={draft.app}
             />
-            <div className="mt-4 flex flex-col gap-4">
-                {GROUPS.map((group) => {
-                    const rows = draft.analysis.accounts.filter((account) => account.group === group);
-                    return rows.length === 0 ? null : (
-                        <Card key={group} title={fill(groupTitle[group].value, { app })}>
-                            <DataTable
-                                head={[copy.title, copy.entries, fill(copy.inMm.value, { app }), copy.goesTo]}
-                                phoneHidden={[2, 3]}
-                            >
-                                {rows.map((view) => {
-                                    const unresolved = draft.unresolvedAccounts.includes(view.uid);
-                                    const choice = choiceOf(view);
-                                    return (
-                                        <Table.Row key={view.uid}>
-                                            <Cell className="w-full max-w-0">
-                                                <span className="flex items-center gap-2.5">
-                                                    <LookTile
-                                                        look={{ color: view.color, emoji: null, icon: view.icon }}
+            <div className="mt-4 grid min-w-0 items-start gap-4 @4xl:grid-cols-[minmax(0,1fr)_320px]">
+                <div className="flex min-w-0 flex-col gap-4">
+                    {GROUPS.map((group) => {
+                        const rows = draft.analysis.accounts.filter((account) => account.group === group);
+                        return rows.length === 0 ? null : (
+                            <Card key={group} title={fill(groupTitle[group].value, { app })}>
+                                <DataTable
+                                    head={[copy.title, copy.entries, fill(copy.inMm.value, { app }), copy.goesTo]}
+                                    phoneHidden={[2, 3]}
+                                >
+                                    {rows.map((view) => {
+                                        const unresolved = draft.unresolvedAccounts.includes(view.uid);
+                                        const choice = choiceOf(view);
+                                        return (
+                                            <Table.Row key={view.uid}>
+                                                <Cell className="w-full max-w-0 whitespace-normal!">
+                                                    <span className="flex min-w-0 items-center gap-2.5">
+                                                        <LookTile
+                                                            look={{ color: view.color, emoji: null, icon: view.icon }}
+                                                        />
+                                                        <span className="min-w-0 wrap-break-word">{view.title}</span>
+                                                    </span>
+                                                </Cell>
+                                                <Cell className="text-muted-foreground w-32" figure>
+                                                    {view.entryCount.toLocaleString()}
+                                                </Cell>
+                                                <Cell className="w-44" figure>
+                                                    {unresolved || view.balance === null
+                                                        ? ""
+                                                        : money(view.balance, view.currency)}
+                                                </Cell>
+                                                <Cell className="sm:w-56">
+                                                    <Pick
+                                                        fallbackLabel={choice.fallbackLabel}
+                                                        groups={choice.groups}
+                                                        invalid={unresolved}
+                                                        onPick={(value) => choice.actions[value]?.()}
+                                                        placeholder={copy.chooseDestination.value}
+                                                        value={choice.value}
                                                     />
-                                                    <span className="truncate">{view.title}</span>
-                                                </span>
-                                            </Cell>
-                                            <Cell className="text-muted-foreground w-32" figure>
-                                                {view.entryCount.toLocaleString()}
-                                            </Cell>
-                                            <Cell className="w-44" figure>
-                                                {unresolved || view.balance === null
-                                                    ? ""
-                                                    : money(view.balance, view.currency)}
-                                            </Cell>
-                                            <Cell className="sm:w-56">
-                                                <Pick
-                                                    fallbackLabel={choice.fallbackLabel}
-                                                    groups={choice.groups}
-                                                    invalid={unresolved}
-                                                    onPick={(value) => choice.actions[value]?.()}
-                                                    placeholder={copy.chooseDestination.value}
-                                                    value={choice.value}
-                                                />
-                                            </Cell>
-                                        </Table.Row>
-                                    );
-                                })}
-                            </DataTable>
+                                                </Cell>
+                                            </Table.Row>
+                                        );
+                                    })}
+                                </DataTable>
+                            </Card>
+                        );
+                    })}
+                    <p className="text-muted-foreground text-app-label leading-5">
+                        {draft.app === "tuCaja" ? copy.noteTuCaja : fill(copy.note.value, { app })}
+                    </p>
+                </div>
+                <div className="flex min-w-0 flex-col gap-4">
+                    <Card title={shell.thisImport}>
+                        <SummaryRow label={shell.railEntries} value={entries.toLocaleString()} />
+                        <SummaryRow label={overview.accounts} value={draft.analysis.accounts.length.toLocaleString()} />
+                        <SummaryRow label={overview.categories} value={targets.length.toLocaleString()} />
+                        <SummaryRow label={uncat.title} value={uncategorized.toLocaleString()} />
+                        <SummaryRow label={overview.budgets} value={budgets.toLocaleString()} />
+                    </Card>
+                    {balances.length > 0 || gaps.length > 0 ? (
+                        <Card
+                            footer={
+                                gaps.length ? (
+                                    <span className="text-muted-foreground">{balanceCopy.note}</span>
+                                ) : undefined
+                            }
+                            title={history.balanceCheck}
+                        >
+                            {balances.map((account) =>
+                                account.expectedBalance === null ? null : (
+                                    <SummaryRow
+                                        key={account.key}
+                                        label={account.name}
+                                        value={money(account.expectedBalance, account.currency)}
+                                    />
+                                )
+                            )}
+                            {gaps.map((gap) => (
+                                <SummaryRow
+                                    key={gap.accountUid}
+                                    label={
+                                        <>
+                                            {
+                                                draft.analysis.accounts.find(
+                                                    (account) => account.uid === gap.accountUid
+                                                )?.title
+                                            }{" "}
+                                            · {balanceCopy.off}
+                                        </>
+                                    }
+                                    tone="text-app-warn"
+                                    value={money(gap.stored - gap.computed, gap.currency, "always")}
+                                />
+                            ))}
                         </Card>
-                    );
-                })}
-                <p className="text-muted-foreground text-app-label leading-5">
-                    {draft.app === "tuCaja" ? copy.noteTuCaja : fill(copy.note.value, { app })}
-                </p>
+                    ) : null}
+                </div>
             </div>
         </ImportPage>
     );

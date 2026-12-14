@@ -9,6 +9,7 @@ import { Glyph } from "@/components/dashboard/accounts/glyph";
 import { FormError } from "@/components/ui/form-error";
 
 import type { Upload, UploadProblem } from "./file-flow";
+import { DestinationCard } from "./file-parts";
 import {
     Card,
     ContextStrip,
@@ -29,9 +30,6 @@ const ACCEPT: Record<Kind, string> = {
     csv: ".csv,.tsv,.txt,text/csv,text/plain",
     pdf: ".pdf,application/pdf",
 };
-
-const CSV_PROBLEMS = new Set<UploadProblem>(["fewColumns", "noRows", "notCsv"]);
-const WORKS_WITH = ["CSV", "PDF", "Money Manager", "Notion"] as const;
 
 interface ProblemText {
     hint: ReactNode;
@@ -89,7 +87,7 @@ function Choose({ kind, open }: { kind: Kind; open: () => void }) {
     );
 }
 
-function Needs({ kind }: { kind: Kind }) {
+function CsvNeeds() {
     const { flow, upload } = useIntlayer("dashboard-import");
     const rows = [
         [upload.columns, upload.columnsNeed],
@@ -97,10 +95,7 @@ function Needs({ kind }: { kind: Kind }) {
         [flow.numbers, flow.numbersNeed],
     ] as const;
     return (
-        <Card
-            footer={kind === "pdf" ? upload.worksWithNote : upload.needsNote}
-            title={kind === "pdf" ? flow.statementNeeds : upload.csvNeeds}
-        >
+        <Card footer={upload.needsNote} title={upload.csvNeeds}>
             {rows.map(([label, value]) => (
                 <div
                     className="text-app-label flex min-h-9 flex-wrap items-center gap-x-3 gap-y-1 border-b px-4 py-2 last:border-0"
@@ -108,38 +103,6 @@ function Needs({ kind }: { kind: Kind }) {
                 >
                     <span className="text-muted-foreground">{label}</span>
                     <span className="text-end max-sm:ps-0 sm:ms-auto">{value}</span>
-                </div>
-            ))}
-            <div className="text-app-label flex min-h-9 flex-wrap items-center gap-x-3 gap-y-1 border-t px-4 py-2">
-                <span className="text-muted-foreground">{upload.worksWith}</span>
-                <span className="max-sm:ps-0 sm:ms-auto sm:text-end">{WORKS_WITH.join(" · ")}</span>
-            </div>
-        </Card>
-    );
-}
-
-function Problems({ kind }: { kind: Kind }) {
-    const { upload } = useIntlayer("dashboard-import");
-    const { problem } = upload;
-    if (kind === "csv") {
-        return <Needs kind="csv" />;
-    }
-    const rows = [
-        [problem.tooLarge, problem.tooLargeHint],
-        [problem.noRows, problem.noRowsHint],
-        [problem.fewColumns, problem.fewColumnsHint],
-        [problem.cantOpen, problem.cantOpenHint],
-        [problem.overLimit, problem.overLimitHint],
-    ] as const;
-    return (
-        <Card title={upload.otherErrors}>
-            {rows.map(([label, hint]) => (
-                <div
-                    className="text-app-label flex min-h-9 items-center gap-3 border-b px-4 last:border-0"
-                    key={label.value}
-                >
-                    <span className="text-muted-foreground">{label}</span>
-                    <span className="text-muted-foreground ms-auto text-end">{hint}</span>
                 </div>
             ))}
         </Card>
@@ -179,8 +142,8 @@ function FileLine({
                     <Glyph icon={SOURCE_ICON[kind]} size={18} />
                 </span>
                 <div className="min-w-0 flex-1">
-                    <b className="text-app-body block truncate leading-5 font-medium">{file.name}</b>
-                    <small className="text-muted-foreground text-app-label block truncate leading-5">
+                    <b className="text-app-body block leading-5 font-medium wrap-break-word">{file.name}</b>
+                    <small className="text-muted-foreground text-app-label block leading-5 wrap-break-word">
                         {reading ? `${flow.dropped.value} · ${fileSize(file.size)}` : fileSize(file.size)}
                     </small>
                 </div>
@@ -189,7 +152,7 @@ function FileLine({
                 </Button>
             </div>
             {reading ? (
-                <div className="mt-3 flex items-center gap-3">
+                <div className="mt-3 flex flex-wrap items-center gap-3">
                     <div aria-hidden className={BAR}>
                         <div className={FILL} style={{ width: `${progress === "1/2" ? 50 : 100}%` }} />
                     </div>
@@ -248,26 +211,30 @@ function DropBody({
 }
 
 export function UploadStep({
+    intoAccountId,
     kind,
     onCancel,
     onCsvInstead,
     onFile,
+    onIntoAccount,
     onKind,
     onRemove,
     onTurnOnAi,
     upload: state,
 }: {
+    intoAccountId: string | null;
     kind: Kind;
     onCancel: () => void;
     onCsvInstead: () => void;
     onFile: (file: File) => void;
+    onIntoAccount: (value: string | null) => void;
     onKind: (kind: Kind) => void;
     onRemove: () => void;
     onTurnOnAi: (file: File) => void;
     upload: Upload;
 }) {
     const copy = useIntlayer("dashboard-import");
-    const { flow, sources, upload } = copy;
+    const { flow, home, sources, upload } = copy;
     const drop = useFileDrop(onFile);
     const file = state.kind === "idle" ? null : state.file;
     const source = kind === "pdf" ? "pdf" : "csv";
@@ -284,10 +251,14 @@ export function UploadStep({
     const limit = kind === "pdf" ? upload.pdfLimit : upload.csvLimit;
     const stripNote = kind === "pdf" ? flow.pdfGoesToAi : flow.nothingUploaded;
     const privacy = kind === "pdf" ? upload.privacyPdf : upload.worksWithNote;
+    const retry =
+        file !== null && (problem === "offline" || problem === "service" || problem === "cantOpen")
+            ? () => onFile(file)
+            : null;
 
     return (
         <ImportPage>
-            <ImportBar step="upload">
+            <ImportBar step="upload" title={kind === "pdf" ? upload.pdfCard : upload.csvCard}>
                 <Button onClick={onCancel} variant="outline">
                     {copy.cancel}
                 </Button>
@@ -296,7 +267,7 @@ export function UploadStep({
                 leading={<Glyph className="text-muted-foreground flex-none" icon={SOURCE_ICON[source]} size={16} />}
                 trailing={
                     <Button
-                        className="text-app-label h-auto p-0 text-start underline underline-offset-2 max-sm:whitespace-normal"
+                        className="text-app-label h-auto! max-w-full p-0! text-start whitespace-normal! underline underline-offset-2"
                         onClick={() => onKind(kind === "pdf" ? "csv" : "pdf")}
                         variant="ghost"
                     >
@@ -306,59 +277,79 @@ export function UploadStep({
             >
                 <span className="flex flex-wrap items-baseline gap-x-2">
                     <b className="font-medium">{kind === "pdf" ? sources.pdf : upload.csvCard}</b>
-                    <span className="text-muted-foreground">{stripNote}</span>
+                    <span className="text-muted-foreground wrap-break-word">{stripNote}</span>
                 </span>
                 <StepLine className="block pt-0.5" step="upload" />
             </ContextStrip>
-            <div className="mt-4 flex flex-col gap-4">
-                <Frame className="min-w-0">
-                    <Frame.Header className="min-h-10">
-                        <Frame.Title as="h2">{flow.yourFile}</Frame.Title>
-                        <Frame.Action className="text-muted-foreground text-app-label! justify-self-end">
-                            {limit}
-                        </Frame.Action>
-                    </Frame.Header>
-                    <Frame.Panel>
-                        <div className="p-4" {...(reading ? {} : drop.props)}>
-                            <div
-                                className={`${DROPZONE} ${showLine ? "items-stretch border-solid p-4 text-start" : "h-64"} ${drop.over ? "border-primary bg-primary/10 ring-primary/22 border-solid ring-3" : ""} ${problem !== null && problem !== "aiOff" ? "border-app-warn/40" : ""}`}
-                            >
-                                {showLine && file ? (
-                                    <FileLine
-                                        file={file}
-                                        kind={kind}
-                                        onRemove={onRemove}
-                                        phaseLabel={phaseLabel}
-                                        problem={problem}
-                                        progress={progress}
-                                        reading={reading}
-                                    />
-                                ) : (
-                                    <DropBody
-                                        kind={kind}
-                                        onCsvInstead={onCsvInstead}
-                                        onFile={onFile}
-                                        over={drop.over}
-                                        problem={problem}
-                                    />
-                                )}
+            <div className="mt-4 grid min-w-0 items-start gap-4 @4xl:grid-cols-[minmax(0,1fr)_320px]">
+                <div className="flex min-w-0 flex-col gap-4">
+                    <Frame className="min-w-0">
+                        <Frame.Header className="min-h-10">
+                            <Frame.Title as="h2">{flow.yourFile}</Frame.Title>
+                            <Frame.Action className="text-muted-foreground text-app-label! justify-self-end">
+                                {limit}
+                            </Frame.Action>
+                        </Frame.Header>
+                        <Frame.Panel>
+                            <div className="p-4" {...(reading ? {} : drop.props)}>
+                                <div
+                                    className={`${DROPZONE} ${showLine ? "items-stretch border-solid p-4 text-start" : "h-64"} ${drop.over ? "border-primary bg-primary/10 ring-primary/22 border-solid ring-3" : ""} ${problem !== null && problem !== "aiOff" ? "border-app-warn/40" : ""}`}
+                                >
+                                    {showLine && file ? (
+                                        <FileLine
+                                            file={file}
+                                            kind={kind}
+                                            onRemove={onRemove}
+                                            phaseLabel={phaseLabel}
+                                            problem={problem}
+                                            progress={progress}
+                                            reading={reading}
+                                        />
+                                    ) : (
+                                        <DropBody
+                                            kind={kind}
+                                            onCsvInstead={onCsvInstead}
+                                            onFile={onFile}
+                                            over={drop.over}
+                                            problem={problem}
+                                        />
+                                    )}
+                                </div>
                             </div>
-                        </div>
-                    </Frame.Panel>
-                    <Frame.Footer className="text-app-label!">
-                        <span className="text-muted-foreground">{privacy}</span>
+                        </Frame.Panel>
+                    </Frame>
+                    {kind === "pdf" ? (
+                        <Card title={flow.statementNeeds}>
+                            <p className="text-app-label px-4 py-3 leading-5">
+                                {upload.notPdfHint} {upload.problem.offlineHint}
+                            </p>
+                        </Card>
+                    ) : (
+                        <CsvNeeds />
+                    )}
+                </div>
+                <div className="flex min-w-0 flex-col gap-4">
+                    <DestinationCard accountId={intoAccountId} disabled={reading} onPick={onIntoAccount} />
+                    <Card title={home.privacy}>
+                        <p className="text-muted-foreground text-app-label px-4 py-3 leading-5 wrap-break-word">
+                            {privacy}
+                        </p>
                         {state.kind === "problem" && state.problem === "aiOff" && file ? (
-                            <Button onClick={() => onTurnOnAi(file)} size="sm">
-                                {upload.turnOn}
-                            </Button>
+                            <div className="flex flex-wrap gap-2 px-4 pb-4">
+                                <Button onClick={() => onTurnOnAi(file)} size="sm">
+                                    {upload.turnOn}
+                                </Button>
+                            </div>
                         ) : null}
-                    </Frame.Footer>
-                </Frame>
-                {problem && problem !== "aiOff" ? (
-                    <Problems kind={CSV_PROBLEMS.has(problem) ? "csv" : kind} />
-                ) : (
-                    <Needs kind={kind} />
-                )}
+                        {retry ? (
+                            <div className="flex flex-wrap gap-2 px-4 pb-4">
+                                <Button onClick={retry} size="sm" variant="outline">
+                                    {copy.tryAgain}
+                                </Button>
+                            </div>
+                        ) : null}
+                    </Card>
+                </div>
             </div>
         </ImportPage>
     );

@@ -7,6 +7,7 @@ import type { IconSvgElement } from "@hugeicons/react";
 import { accountLook } from "@outlayr/money/ledger-log";
 import { dayStart, isoDay, wall, wallMidnight } from "@outlayr/money/ledger-zone";
 import { useNavigate } from "@tanstack/react-router";
+import { AlertDialog } from "panelui-web/alert-dialog";
 import { Button } from "panelui-web/button";
 import { Menu } from "panelui-web/menu";
 import { Table } from "panelui-web/table";
@@ -23,6 +24,7 @@ import { MenuContent } from "@/components/ui/menu-content";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 
 import { totalsByCurrency } from "./done-totals";
+import { CategoryShown, useEntryDay } from "./file-parts";
 import { Card, SourceTile } from "./parts";
 import { undoable } from "./store";
 import type { ImportRecord, ImportSource, ImportStore } from "./store";
@@ -93,6 +95,13 @@ export function IntoCell({ record }: { record: Pick<ImportRecord, "accountIds"> 
     );
 }
 
+export function netTone(net: number) {
+    if (net === 0) {
+        return "";
+    }
+    return net > 0 ? "text-app-income" : "text-app-spend";
+}
+
 export function NetFigure({ record }: { record: ImportRecord }) {
     const { money } = useDisplayFormat();
     const { ledger } = useDashboard();
@@ -121,7 +130,7 @@ export function NetFigure({ record }: { record: ImportRecord }) {
         return (
             <span className={`${FIGURE} flex flex-col ${undone ? "text-muted-foreground line-through" : ""}`}>
                 {totals.map((currency) => (
-                    <span className={!undone && currency.net > 0 ? "text-app-income" : ""} key={currency.currency}>
+                    <span className={undone ? "" : netTone(currency.net)} key={currency.currency}>
                         {money(currency.net, currency.currency, "always")}
                     </span>
                 ))}
@@ -130,12 +139,7 @@ export function NetFigure({ record }: { record: ImportRecord }) {
     }
     const [only] = totals;
     const net = only?.net ?? record.in - record.out;
-    let tone = "";
-    if (undone) {
-        tone = "text-muted-foreground line-through";
-    } else if (net > 0) {
-        tone = "text-app-income";
-    }
+    const tone = undone ? "text-muted-foreground line-through" : netTone(net);
     return <span className={`${FIGURE} ${tone}`}>{money(net, only?.currency ?? record.currency, "always")}</span>;
 }
 
@@ -158,28 +162,73 @@ export function useSeeEntries() {
     };
 }
 
+function ForgetDialog({
+    record,
+    store,
+    children,
+}: {
+    record: ImportRecord;
+    store: ImportStore;
+    children: (ask: () => void) => ReactNode;
+}) {
+    const { cancel, flow, home } = useIntlayer("dashboard-import");
+    const [open, setOpen] = useState(false);
+    return (
+        <>
+            {children(() => setOpen(true))}
+            <AlertDialog open={open} onOpenChange={setOpen}>
+                <AlertDialog.Content
+                    className="app-shell ph-no-capture max-w-[min(448px,calc(100vw-2rem))]! min-w-0!"
+                    tone="destructive"
+                >
+                    <AlertDialog.Title className="wrap-anywhere">{home.forgetTitle}</AlertDialog.Title>
+                    <AlertDialog.Description className="text-app-label! leading-5 wrap-anywhere">
+                        {home.forgetBody({ file: record.name })}
+                    </AlertDialog.Description>
+                    <AlertDialog.Footer className="max-sm:flex-col-reverse max-sm:*:min-h-11 max-sm:*:w-full">
+                        <AlertDialog.Cancel>{cancel}</AlertDialog.Cancel>
+                        <AlertDialog.Action
+                            onClick={() => {
+                                store.forget(record.id);
+                            }}
+                        >
+                            {flow.remove}
+                        </AlertDialog.Action>
+                    </AlertDialog.Footer>
+                </AlertDialog.Content>
+            </AlertDialog>
+        </>
+    );
+}
+
 function RowMenu({ record, store }: { record: ImportRecord; store: ImportStore }) {
     const { home } = useIntlayer("dashboard-import");
     const see = useSeeEntries();
     return (
-        <Menu>
-            <Menu.Trigger
-                render={
-                    <IconButton
-                        className="ms-auto"
-                        icon={MoreVerticalIcon}
-                        label={home.importActions.value}
-                        size="sm"
+        <ForgetDialog record={record} store={store}>
+            {(ask) => (
+                <Menu>
+                    <Menu.Trigger
+                        render={
+                            <IconButton
+                                className="ms-auto"
+                                icon={MoreVerticalIcon}
+                                label={home.importActions.value}
+                                size="sm"
+                            />
+                        }
                     />
-                }
-            />
-            <MenuContent align="end" className="w-60">
-                {record.undoneAt === null ? <Menu.Item onClick={() => see(record)}>{home.seeEntries}</Menu.Item> : null}
-                <Menu.Item onClick={() => store.forget(record.id)} variant="destructive">
-                    {home.forget}
-                </Menu.Item>
-            </MenuContent>
-        </Menu>
+                    <MenuContent align="end" className="w-60">
+                        {record.undoneAt === null ? (
+                            <Menu.Item onClick={() => see(record)}>{home.seeEntries}</Menu.Item>
+                        ) : null}
+                        <Menu.Item onClick={ask} variant="destructive">
+                            {home.forget}
+                        </Menu.Item>
+                    </MenuContent>
+                </Menu>
+            )}
+        </ForgetDialog>
     );
 }
 
@@ -213,7 +262,7 @@ function UndoButton({ record, store }: { record: ImportRecord; store: ImportStor
     } else if (standing?.id === record.id) {
         action = (
             <span
-                className="text-muted-foreground text-app-caption max-w-[32ch] truncate"
+                className="text-muted-foreground text-app-caption max-w-[32ch] min-w-0 wrap-anywhere whitespace-normal"
                 title={history.undoRepairPending.value}
             >
                 {history.undoRepairPending}
@@ -239,29 +288,43 @@ function TimeCell({ record }: { record: ImportRecord }) {
 }
 
 export function ImportTable({
-    footer,
+    onSelect,
     records,
-    showReadBy = false,
+    selectedId = null,
     store,
 }: {
-    footer?: ReactNode;
+    onSelect?: (id: string) => void;
     records: readonly ImportRecord[];
-    showReadBy?: boolean;
+    selectedId?: string | null;
     store: ImportStore;
 }) {
-    const { columns, history } = useIntlayer("dashboard-import");
+    const { columns, history, status } = useIntlayer("dashboard-import");
     const day = useRecordDay();
     return (
         <>
             <ul className="divide-border divide-y sm:hidden">
                 {records.map((record) => (
-                    <li className="flex min-w-0 items-start gap-3 px-4 py-3" key={record.id}>
+                    <li
+                        className={`flex min-w-0 items-start gap-3 px-4 py-3 ${record.id === selectedId ? "bg-app-tint/10" : ""}`}
+                        key={record.id}
+                    >
                         <SourceTile size="sm" source={record.source} />
                         <div className="min-w-0 flex-1">
                             <div className="flex min-w-0 items-baseline gap-2">
-                                <b className="text-app-body min-w-0 flex-1 truncate leading-5 font-medium">
-                                    {record.name}
-                                </b>
+                                {onSelect ? (
+                                    <button
+                                        className="text-app-body min-w-0 flex-1 text-start leading-5 font-medium wrap-break-word hover:underline"
+                                        aria-pressed={record.id === selectedId}
+                                        onClick={() => onSelect(record.id)}
+                                        type="button"
+                                    >
+                                        {record.name}
+                                    </button>
+                                ) : (
+                                    <b className="text-app-body min-w-0 flex-1 leading-5 font-medium wrap-break-word">
+                                        {record.name}
+                                    </b>
+                                )}
                                 <span className="dash-figure flex-none">{entryCount(record).toLocaleString()}</span>
                             </div>
                             <div className="text-app-label text-muted-foreground flex flex-wrap items-center gap-x-2">
@@ -271,7 +334,7 @@ export function ImportTable({
                                 <span aria-hidden>·</span>
                                 <StatusText undone={record.undoneAt !== null} />
                             </div>
-                            <div className="mt-2 flex items-center justify-between gap-2">
+                            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                                 <NetFigure record={record} />
                                 <UndoButton record={record} store={store} />
                             </div>
@@ -283,10 +346,9 @@ export function ImportTable({
                 <Table containerClassName="overflow-x-auto" density="compact">
                     <Table.Header>
                         <Table.Row className="border-b-0">
-                            <Table.Head className={HEAD}>{columns.date}</Table.Head>
+                            <Table.Head className={HEAD}>{status.imported}</Table.Head>
                             <Table.Head className={HEAD}>{columns.source}</Table.Head>
-                            <Table.Head className={HEAD}>{columns.into}</Table.Head>
-                            {showReadBy ? <Table.Head className={HEAD}>{history.readBy}</Table.Head> : null}
+                            <Table.Head className={HEAD}>{history.account}</Table.Head>
                             <Table.Head align="end" className={HEAD}>
                                 {columns.entries}
                             </Table.Head>
@@ -294,29 +356,38 @@ export function ImportTable({
                                 {columns.net}
                             </Table.Head>
                             <Table.Head className={HEAD}>{columns.status}</Table.Head>
-                            <Table.Head className={HEAD} />
+                            <Table.Head className={`${HEAD} ${onSelect ? "@5xl:hidden" : ""}`} />
                         </Table.Row>
                     </Table.Header>
                     <Table.Body>
                         {records.map((record) => (
-                            <Table.Row key={record.id}>
+                            <Table.Row
+                                className={record.id === selectedId ? "bg-app-tint/10" : undefined}
+                                key={record.id}
+                            >
                                 <Table.Cell className={CELL}>
                                     <TimeCell record={record} />
                                 </Table.Cell>
                                 <Table.Cell className={CELL}>
                                     <span className="flex min-w-0 items-center gap-2.5 font-medium">
                                         <SourceTile size="sm" source={record.source} />
-                                        <span className="max-w-56 truncate">{record.name}</span>
+                                        {onSelect ? (
+                                            <button
+                                                className="max-w-40 min-w-0 text-start wrap-anywhere whitespace-normal hover:underline"
+                                                aria-pressed={record.id === selectedId}
+                                                onClick={() => onSelect(record.id)}
+                                                type="button"
+                                            >
+                                                {record.name}
+                                            </button>
+                                        ) : (
+                                            <span className="max-w-56 truncate">{record.name}</span>
+                                        )}
                                     </span>
                                 </Table.Cell>
                                 <Table.Cell className={CELL}>
                                     <IntoCell record={record} />
                                 </Table.Cell>
-                                {showReadBy ? (
-                                    <Table.Cell className={`${CELL} text-muted-foreground`}>
-                                        {history[READ_BY[record.source]]}
-                                    </Table.Cell>
-                                ) : null}
                                 <Table.Cell align="end" className={`${CELL} ${FIGURE}`}>
                                     {entryCount(record).toLocaleString()}
                                 </Table.Cell>
@@ -326,7 +397,7 @@ export function ImportTable({
                                 <Table.Cell className={`${CELL} text-muted-foreground`}>
                                     <StatusText undone={record.undoneAt !== null} />
                                 </Table.Cell>
-                                <Table.Cell align="end" className={`${CELL} w-0`}>
+                                <Table.Cell align="end" className={`${CELL} w-0 ${onSelect ? "@5xl:hidden" : ""}`}>
                                     <UndoButton record={record} store={store} />
                                 </Table.Cell>
                             </Table.Row>
@@ -334,8 +405,117 @@ export function ImportTable({
                     </Table.Body>
                 </Table>
             </div>
-            {footer}
         </>
+    );
+}
+
+function DetailLine({ children, label, plain = false }: { children: ReactNode; label: ReactNode; plain?: boolean }) {
+    return (
+        <div className="text-app-label flex min-h-9 items-center gap-3 border-b px-4 last:border-0">
+            <span className="text-muted-foreground min-w-0 flex-1 wrap-break-word">{label}</span>
+            <span className={`${plain ? "" : "dash-figure "}max-w-52 min-w-0 text-end wrap-break-word`}>
+                {children}
+            </span>
+        </div>
+    );
+}
+
+function RecordDetail({ record, store }: { record: ImportRecord; store: ImportStore }) {
+    const { columns, flow, history, home, review } = useIntlayer("dashboard-import");
+    const { money } = useDisplayFormat();
+    const { ledger } = useDashboard();
+    const day = useEntryDay();
+    const recordDay = useRecordDay();
+    const see = useSeeEntries();
+    const ids = new Set(record.entryIds);
+    const entries = ledger.books.transactions
+        .filter((row) => row.deletedAt === null && ids.has(row.localId))
+        .toSorted((left, right) => right.date - left.date)
+        .slice(0, 4);
+    const canUndo = record.undoneAt === null && undoable(store.snapshot())?.id === record.id;
+    return (
+        <Card
+            title={
+                <span className="flex min-w-0 flex-wrap items-center gap-2">
+                    <IntoCell record={record} />
+                    <span aria-hidden className="text-muted-foreground">
+                        ·
+                    </span>
+                    <span className="dash-figure text-muted-foreground flex-none">{recordDay.short(record.at)}</span>
+                </span>
+            }
+        >
+            <DetailLine label={columns.source} plain>
+                {record.name}
+            </DetailLine>
+            <DetailLine label={history.readBy} plain>
+                {history[READ_BY[record.source]]}
+            </DetailLine>
+            <DetailLine label={history.entries}>{entryCount(record).toLocaleString()}</DetailLine>
+            <DetailLine label={home.duplicatesSkipped}>{record.duplicates.toLocaleString()}</DetailLine>
+            <DetailLine label={review.currency}>{record.currency}</DetailLine>
+            <DetailLine label={flow.netChange}>
+                <NetFigure record={record} />
+            </DetailLine>
+            <div className="flex flex-wrap gap-2 border-t px-4 py-3">
+                {record.undoneAt === null ? (
+                    <Button onClick={() => see(record)} size="sm" variant="outline">
+                        {home.seeEntries}
+                    </Button>
+                ) : null}
+                {canUndo ? (
+                    <UndoDialog
+                        record={record}
+                        trigger={
+                            <Button className="gap-1.5" size="sm" variant="outline">
+                                <Glyph icon={Undo02Icon} size={14} />
+                                {home.undoImport}
+                            </Button>
+                        }
+                    />
+                ) : null}
+                <ForgetDialog key={record.id} record={record} store={store}>
+                    {(ask) => (
+                        <Button className="ms-auto" onClick={ask} size="sm" variant="ghost">
+                            {home.forget}
+                        </Button>
+                    )}
+                </ForgetDialog>
+            </div>
+            {record.repairPending ? (
+                <p className="text-muted-foreground text-app-label border-t px-4 py-3 leading-5">
+                    {history.undoRepairPending}
+                </p>
+            ) : null}
+            {entries.length > 0 ? (
+                <div className="border-t">
+                    <h3 className="text-app-label border-b px-4 py-2 font-medium">{history.entries}</h3>
+                    <ul className="divide-border divide-y">
+                        {entries.map((row) => (
+                            <li className="flex min-w-0 items-baseline gap-2 px-4 py-2" key={row.localId}>
+                                <span className="min-w-0 flex-1">
+                                    <b className="text-app-body block font-medium wrap-break-word">{row.note || "–"}</b>
+                                    <small className="text-app-caption text-muted-foreground flex flex-wrap items-center gap-x-1.5">
+                                        <CategoryShown id={row.categoryId} />
+                                        <span aria-hidden>·</span>
+                                        <span className="dash-figure">{day(row.date)}</span>
+                                    </small>
+                                </span>
+                                <span
+                                    className={`dash-figure flex-none whitespace-nowrap ${row.income ? "text-app-income" : "text-app-spend"}`}
+                                >
+                                    {money(
+                                        row.income ? row.amount : -row.amount,
+                                        row.currency ?? record.currency,
+                                        "always"
+                                    )}
+                                </span>
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            ) : null}
+        </Card>
     );
 }
 
@@ -390,6 +570,7 @@ export function HistoryView({ records, store }: { records: readonly ImportRecord
     const { flow, history, sources } = useIntlayer("dashboard-import");
     const named = useAccountNamed();
     const [filters, setFilters] = useState<Filters>({ account: null, source: null, span: "all" });
+    const [selectedId, setSelectedId] = useState<string | null>(null);
     const { ledger } = useDashboard();
     const nowDay = isoDay(ledger.now, ledger.offsetAt(ledger.now));
     const yearStart = dayStart(wallMidnight(`${nowDay.slice(0, 4)}-01-01`), ledger.offsetAt);
@@ -417,6 +598,7 @@ export function HistoryView({ records, store }: { records: readonly ImportRecord
         ["year", history.thisYear],
     ];
     const entries = shown.reduce((sum, record) => sum + (record.undoneAt === null ? entryCount(record) : 0), 0);
+    const active = shown.find((record) => record.id === selectedId) ?? shown[0] ?? null;
     const clear = () => setFilters({ account: null, source: null, span: "all" });
     return (
         <div className="mt-4 flex flex-1 flex-col gap-4">
@@ -479,16 +661,16 @@ export function HistoryView({ records, store }: { records: readonly ImportRecord
                     {flow.historyImports({ count: shown.length })}, {flow.historyEntries({ count: entries })}
                 </span>
             </div>
-            <Card
-                className="flex-1"
-                footer={
-                    <>
-                        <span className="text-muted-foreground">{history.onlyLast}</span>
-                        <span className="text-muted-foreground">{flow.filesStay}</span>
-                    </>
-                }
-            >
-                {shown.length === 0 ? (
+            {shown.length === 0 ? (
+                <Card
+                    className="flex-1"
+                    footer={
+                        <>
+                            <span className="text-muted-foreground">{history.onlyLast}</span>
+                            <span className="text-muted-foreground">{flow.filesStay}</span>
+                        </>
+                    }
+                >
                     <Empty
                         action={
                             <Button onClick={clear} size="sm" variant="outline">
@@ -499,15 +681,29 @@ export function HistoryView({ records, store }: { records: readonly ImportRecord
                         kind="panel"
                         title={history.noMatch}
                     />
-                ) : (
-                    <ImportTable
-                        key={`${filters.source}-${filters.account}-${filters.span}`}
-                        records={shown}
-                        showReadBy
-                        store={store}
-                    />
-                )}
-            </Card>
+                </Card>
+            ) : (
+                <div className="grid min-w-0 flex-1 items-start gap-4 @5xl:grid-cols-[minmax(0,1fr)_320px]">
+                    <Card
+                        className="min-w-0"
+                        footer={
+                            <>
+                                <span className="text-muted-foreground">{history.onlyLast}</span>
+                                <span className="text-muted-foreground">{flow.filesStay}</span>
+                            </>
+                        }
+                    >
+                        <ImportTable
+                            key={`${filters.source}-${filters.account}-${filters.span}`}
+                            onSelect={setSelectedId}
+                            records={shown}
+                            selectedId={active?.id ?? null}
+                            store={store}
+                        />
+                    </Card>
+                    {active ? <RecordDetail record={active} store={store} /> : null}
+                </div>
+            )}
         </div>
     );
 }

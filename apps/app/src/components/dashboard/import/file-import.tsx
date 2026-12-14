@@ -10,6 +10,7 @@ import { scrubLabel } from "@/lib/import-file";
 import { useLanded } from "@/lib/ledger-db";
 import { metaFlag, useMeta } from "@/lib/ledger-settings";
 import { viewTransition } from "@/lib/motion";
+import { transferAccounts } from "@/lib/transfer-create";
 
 import { askSuggestions, MAX_ASKED } from "./ai";
 import type { AiAnswer } from "./ai";
@@ -250,6 +251,7 @@ export function FileImport({ kind }: { kind: Kind }) {
     const [finished, setFinished] = useState<Finished | null>(null);
     // Kept above the keyed step: a failed batch keeps its rows and ids while review is left and reopened.
     const [run, setRun] = useState<Run>({ kind: "idle" });
+    const [into, setInto] = useState<string | null>();
     const [handed] = useState(peekHandOff);
     const reading = useRef(0);
     const pending = draft && store ? store.pending(draft.id) : null;
@@ -293,7 +295,12 @@ export function FileImport({ kind }: { kind: Kind }) {
         setUpload({ kind: "idle" });
         setFinished(null);
         setRun({ kind: "idle" });
-        store.start(outcome.draft);
+        // The destination chosen before reading wins, even when that choice was no account.
+        const chosen =
+            into !== undefined && !outcome.draft.targets.includes("account")
+                ? { ...outcome.draft, intoAccountId: into }
+                : outcome.draft;
+        store.start(chosen);
     };
 
     // A file dropped on the home page starts reading here once; a query runs it outside render without an effect.
@@ -399,6 +406,7 @@ export function FileImport({ kind }: { kind: Kind }) {
     }
     return wrap(
         <UploadStep
+            intoAccountId={into === undefined ? (transferAccounts(ledger.books)[0]?.localId ?? null) : into}
             kind={kind}
             onCancel={cancel}
             onCsvInstead={() => {
@@ -408,6 +416,7 @@ export function FileImport({ kind }: { kind: Kind }) {
             onFile={(file) => {
                 void read(file, "csv");
             }}
+            onIntoAccount={setInto}
             onKind={(next) => {
                 reset();
                 void toKind(next);

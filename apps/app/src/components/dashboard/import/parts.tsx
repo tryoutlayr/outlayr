@@ -93,10 +93,14 @@ export function ImportBar({
         <div>
             <div className="flex min-h-16 flex-wrap items-center gap-x-6 gap-y-2 py-3">
                 {back}
-                <h1 className="text-app-heading leading-6 font-semibold">{title ?? copy.title}</h1>
+                <h1 className="text-app-heading min-w-0 leading-6 font-semibold wrap-anywhere">
+                    {title ?? copy.title}
+                </h1>
                 {step ? <Stepper step={step} ticked={ticked} /> : null}
                 {tabs}
-                <div className="ml-auto flex items-center gap-2">{children}</div>
+                <div className="ms-auto flex min-w-0 flex-wrap items-center gap-2 [&_button]:max-w-full [&_button]:whitespace-normal">
+                    {children}
+                </div>
             </div>
             <StatusBars />
         </div>
@@ -271,7 +275,7 @@ export function Banner({
 const hasFiles = (event: DragEvent) => event.dataTransfer.types.includes("Files");
 
 /** Counts enter and leave, since dragging across a child fires a leave on the parent. */
-export function useFileDrop(onFile: (file: File) => void) {
+export function useFileDrop(onFile: (file: File, target: EventTarget) => void) {
     const depth = useRef(0);
     const [over, setOver] = useState(false);
     return {
@@ -302,7 +306,7 @@ export function useFileDrop(onFile: (file: File) => void) {
                 setOver(false);
                 const [file] = event.dataTransfer.files;
                 if (file) {
-                    onFile(file);
+                    onFile(file, event.target);
                 }
             },
         },
