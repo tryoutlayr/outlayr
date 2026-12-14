@@ -11,6 +11,7 @@ import { useIntlayer } from "react-intlayer";
 import { Glyph } from "@/components/dashboard/accounts/glyph";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { PageBar } from "@/components/dashboard/shell/page-bar";
+import { IconButton } from "@/components/ui/icon-button";
 import { periodKeyIn, periodKindOf, shiftPeriodKey } from "@/lib/dashboard-series-period";
 import type { Period, PeriodKind } from "@/lib/dashboard-series-period";
 import { viewTransition } from "@/lib/motion";
@@ -31,26 +32,60 @@ const KINDS = ["week", "month", "year"] as const satisfies readonly PeriodKind[]
 
 const SLOT = "flex flex-wrap min-w-0 items-center gap-2";
 
+function useActiveTab() {
+    const { tab } = useInsightsLayout();
+    return TABS.find(({ to }) => to === `/insights/${tab}`)?.id ?? "overview";
+}
+
 function BarFrame({ children, slotRef }: { children?: ReactNode; slotRef?: Ref<HTMLDivElement> }) {
     const { nav } = useIntlayer("dashboard");
+    const { tabs } = useIntlayer("dashboard-insights-bar");
+    const { phone } = useInsightsLayout();
+    const active = useActiveTab();
+    const slots = (
+        <>
+            {slotRef ? <div className={SLOT} inert ref={slotRef} /> : null}
+            {children ? <div className={SLOT}>{children}</div> : null}
+        </>
+    );
+    // A phone shows one tab at a time; the overview holds the tabs, every other tab steps back to it.
+    if (phone) {
+        return (
+            <header className="-mx-4 px-4 sm:-mx-6 sm:px-6">
+                <PageBar
+                    leading={
+                        <IconButton
+                            className="-ml-2.5"
+                            icon={ArrowLeft01Icon}
+                            label={nav.insights.value}
+                            render={
+                                <Link
+                                    search={(prev) => ({ accounts: prev.accounts, period: prev.period })}
+                                    to="/insights"
+                                    viewTransition={viewTransition("push-left", { back: true })}
+                                />
+                            }
+                        />
+                    }
+                    title={tabs[active]}
+                >
+                    {slots}
+                </PageBar>
+            </header>
+        );
+    }
     return (
         <header className="-mx-4 px-4 sm:-mx-6 sm:px-6 max-lg:[&_h1]:hidden">
-            <PageBar title={nav.insights}>
-                {slotRef ? <div className={SLOT} inert ref={slotRef} /> : null}
-                {children ? <div className={SLOT}>{children}</div> : null}
-            </PageBar>
+            <PageBar title={nav.insights}>{slots}</PageBar>
             <InsightsTabs />
         </header>
     );
 }
 
-const PHONE_TABS = TABS.filter(({ id }) => id === "overview" || id === "reports");
-
 export function InsightsTabs() {
     const { sections, tabs } = useIntlayer("dashboard-insights-bar");
-    const { phone, tab } = useInsightsLayout();
-    const visible = phone ? PHONE_TABS : TABS;
-    const active = visible.find(({ to }) => to === `/insights/${tab}`)?.id ?? "overview";
+    const { phone } = useInsightsLayout();
+    const active = useActiveTab();
     return (
         <Tabs className="[&_[data-slot=tabs-indicator]]:bg-app-tint min-w-0" value={active} variant="underline">
             <Tabs.List
@@ -58,7 +93,7 @@ export function InsightsTabs() {
                 className="h-11 [scrollbar-width:none] gap-[25px] overflow-x-auto [--border:var(--color-app-rule)]"
                 render={<nav />}
             >
-                {visible.map(({ id, to }) => (
+                {TABS.map(({ id, to }) => (
                     <Tabs.Trigger
                         className="text-app-label h-11 px-0 font-medium"
                         key={id}
@@ -67,7 +102,7 @@ export function InsightsTabs() {
                             <Link
                                 search={(prev) => ({ accounts: prev.accounts, period: prev.period })}
                                 to={to}
-                                viewTransition={viewTransition("dissolve")}
+                                viewTransition={viewTransition(phone ? "push-left" : "dissolve")}
                             />
                         }
                         value={id}

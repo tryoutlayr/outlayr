@@ -60,7 +60,7 @@ function subscribePhone(onChange: () => void) {
     return () => query.removeEventListener("change", onChange);
 }
 
-/** Phones group the analytical tabs into one overview. Reports keeps its own route and search state. */
+/** Phones summarise every tab on one overview at `/insights`; each other tab opens as its own screen. */
 export function useInsightsLayout() {
     // The URL can advance before Reports and Breakdown have the active match their search hooks read.
     const tab = useMatches({ select: (matches) => matches.at(-1)?.pathname.split("/")[2] ?? "" });
@@ -69,5 +69,5 @@ export function useInsightsLayout() {
         () => window.matchMedia(PHONE).matches,
         () => false
     );
-    return { aggregate: phone && tab !== "reports", phone, tab };
+    return { aggregate: phone && tab === "", phone, tab };
 }

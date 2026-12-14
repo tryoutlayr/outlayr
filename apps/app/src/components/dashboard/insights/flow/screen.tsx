@@ -260,7 +260,8 @@ function Flow() {
                                 })}
                             </span>
                         }
-                        className="min-h-140"
+                        // Too narrow for its labels on a phone. The lists below carry the same flows.
+                        className="min-h-140 max-md:hidden"
                         panelClassName="relative overflow-hidden p-0"
                         title={copy.chart}
                     >
