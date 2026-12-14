@@ -103,11 +103,15 @@ function Controls({ heat, onHeat, setCategory, setView, view }: ControlsProps) {
     return (
         <div className="mt-2.5 flex flex-wrap items-center gap-2">
             <Tabs
+                className="max-w-full min-w-0"
                 onValueChange={(by: Dimension) => setView({ by: by === "category" ? null : by, tag: null })}
                 value={view.dimension}
                 variant="segmented"
             >
-                <Tabs.List aria-label={copy.by.label.value}>
+                <Tabs.List
+                    aria-label={copy.by.label.value}
+                    className="max-w-full [scrollbar-width:none] overflow-x-auto"
+                >
                     {DIMENSIONS.map((dimension) => (
                         <Tabs.Trigger key={dimension} value={dimension}>
                             {copy.by[dimension]}
@@ -145,7 +149,7 @@ function Controls({ heat, onHeat, setCategory, setView, view }: ControlsProps) {
                     <span className="sr-only">{copy.cards.clearTag}</span>
                 </Chip>
             ) : null}
-            <div className="ml-auto flex items-center gap-4">
+            <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-2">
                 {incomeTracking ? (
                     <Tabs
                         onValueChange={(metric: Metric) => setView({ show: metric === "spent" ? null : metric })}
