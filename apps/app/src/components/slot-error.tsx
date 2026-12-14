@@ -5,12 +5,11 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Link, useRouter } from "@tanstack/react-router";
 import { Button } from "panelui-web/button";
 import { useState, useSyncExternalStore } from "react";
-import type { ComponentProps, CSSProperties, ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { PageBar } from "@/components/dashboard/shell/page-bar";
 import { errorRef } from "@/lib/error-ref";
-import { cn } from "@/lib/utils";
 
 type Kind = "lost" | "crash";
 type DetailPath = "/budgets" | "/debts" | "/goals" | "/installments";
@@ -26,8 +25,6 @@ type Section =
     | "rules"
     | "transactions";
 
-const WIDTHS = ["60%", "72%", "48%", "66%", "54%"] as const;
-const GHOST_ROWS = 5;
 const ACTION_BUTTON = "max-sm:min-h-11 max-sm:w-full";
 const ACTION_GROUP = "flex flex-wrap items-center gap-2 max-sm:w-full max-sm:flex-col max-sm:items-stretch";
 
@@ -43,9 +40,6 @@ const SECTION = new Map<string, Section>([
     ["rules", "rules"],
     ["transactions", "transactions"],
 ]);
-
-// SAFETY: `--i` and `--w` are the stagger and width custom properties the row keyframes read; CSSProperties omits them.
-const ghostStyle = (index: number): CSSProperties => ({ "--i": index, "--w": WIDTHS[index] }) as CSSProperties;
 
 const reload = () => window.location.reload();
 
@@ -158,23 +152,6 @@ function Message({
     );
 }
 
-function GhostRows() {
-    return (
-        <div aria-hidden className="app-ghost-rows app-rise-in mt-4 flex flex-col gap-2">
-            {Array.from({ length: GHOST_ROWS }, (_, index) => (
-                <span
-                    className={cn(
-                        "bg-app-fill rounded-app-sm app-row-in h-app-row block w-[var(--w)]",
-                        index === GHOST_ROWS - 1 && "max-sm:hidden"
-                    )}
-                    key={index}
-                    style={ghostStyle(index)}
-                />
-            ))}
-        </div>
-    );
-}
-
 export function SlotError({
     actions,
     error,
@@ -200,7 +177,6 @@ export function SlotError({
                 body={body}
                 title={heading}
             />
-            <GhostRows />
         </main>
     );
 }
@@ -234,7 +210,6 @@ export function SlotNotFound({
                 body={lost.body}
                 title={title}
             />
-            <GhostRows />
         </div>
     );
 }

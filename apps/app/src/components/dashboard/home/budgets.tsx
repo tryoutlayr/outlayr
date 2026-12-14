@@ -73,20 +73,6 @@ function BudgetRow({ category, standing }: { category: BudgetTarget; standing: C
     );
 }
 
-function FadedBars() {
-    return (
-        <div aria-hidden className="mt-4 flex flex-col gap-2">
-            {["w-2/3", "w-5/6", "w-1/2", "w-3/4", "w-1/3"].map((width, index) => (
-                <span
-                    key={width}
-                    className={`rounded-app-xs border-app-ghost h-2 border ${width}`}
-                    style={{ opacity: 0.6 - index * 0.12 }}
-                />
-            ))}
-        </div>
-    );
-}
-
 function NoBudgets({ setup }: { setup: SetupState | null }) {
     const { filters, ledger } = useDashboard();
     const { panel: copy, setup: setupCopy } = useIntlayer("dashboard-home");
@@ -114,7 +100,6 @@ function NoBudgets({ setup }: { setup: SetupState | null }) {
                 <p className="text-app-body text-app-ink font-medium">{copy.budgetsEmptyTitle}</p>
                 <p className="text-app-caption text-app-muted mt-1 max-w-96 wrap-anywhere">{line}</p>
             </div>
-            <FadedBars />
         </section>
     );
 }
