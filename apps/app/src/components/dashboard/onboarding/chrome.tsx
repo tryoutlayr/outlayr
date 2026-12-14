@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { Brand } from "@/components/logo-mark";
-import { ONBOARDING_STEPS, stepIndex } from "@/lib/onboarding";
+import { ONBOARDING_STEPS } from "@/lib/onboarding";
 import type { OnboardingScreen } from "@/lib/onboarding";
 
 export const HEADLINE = "text-app-heading lg:text-app-figure font-semibold tracking-tight";
@@ -14,60 +14,38 @@ export type StepMotion = "next" | "prev";
 /** The direction the last step change took, read by the body wrapper so it can animate on every remount. */
 export const StepMotionContext = createContext<StepMotion>("next");
 
-const STEP_COUNT = ONBOARDING_STEPS.length;
-const SEGMENTS = Array.from({ length: STEP_COUNT }, (_step, index) => index);
+const STEPS: readonly OnboardingScreen[] = ["welcome", ...ONBOARDING_STEPS, "done"];
 
-const stepNumber = (current: OnboardingScreen | undefined) => {
-    if (current === undefined || current === "done") {
-        return null;
-    }
-    return Math.min(stepIndex(current) + 1, STEP_COUNT);
-};
-
-function TopBar({ current }: { current?: OnboardingScreen }) {
+function TopBar({ step }: { step: number }) {
     const { stepOf } = useIntlayer("dashboard-onboarding");
-    const step = stepNumber(current);
     return (
-        <header className="flex h-14 shrink-0 items-center gap-3 px-5 lg:h-16 lg:px-10">
+        <header className="flex shrink-0 items-center gap-3 pt-6 pb-2 lg:pt-9">
             <Brand className="mr-auto" />
-            {step === null ? null : (
+            {step === 0 ? null : (
                 <span className="dash-figure text-app-label text-muted-foreground">
-                    {stepOf({ step, total: STEP_COUNT })}
+                    {stepOf({ step, total: STEPS.length })}
                 </span>
             )}
         </header>
     );
 }
 
-function Progress({ current }: { current: OnboardingScreen }) {
-    const filled = stepNumber(current) ?? 0;
+function Progress({ step }: { step: number }) {
     return (
-        <div aria-hidden className="mb-5 flex gap-1.5">
-            {SEGMENTS.map((segment) => (
+        <div aria-hidden className="mb-6 flex gap-1.5">
+            {STEPS.map((screen, index) => (
                 <span
-                    className={`h-[3px] flex-1 rounded-full ${segment < filled ? "bg-app-tint" : "bg-app-fill"}`}
-                    key={segment}
+                    className={`h-0.5 flex-1 rounded-full ${index < step ? "bg-app-tint" : "bg-app-rule"}`}
+                    key={screen}
                 />
             ))}
         </div>
     );
 }
 
-/** A screen outside the steps: the brand bar over one column, centred in the window rather than under the bar. */
-export function Solo({ children, width }: { children: ReactNode; width: string }) {
-    return (
-        <div className="flex min-h-dvh flex-col">
-            <TopBar />
-            <main className="flex flex-1 items-center justify-center px-5 pt-8 pb-24 lg:px-6">
-                <div className={`w-full ${width}`}>{children}</div>
-            </main>
-        </div>
-    );
-}
-
 /**
- * The step shell: a 600px column for the question and one live ledger panel beside it.
- * The band is the same panel's phone shape, drawn under the bar instead of beside the body.
+ * The step shell: one column for the question and one framed preview beside it.
+ * The band is the same preview's phone shape, drawn under the question instead of beside it.
  */
 export function Frame({
     band,
@@ -75,52 +53,42 @@ export function Frame({
     current,
     footer,
     panel,
-    width = "max-w-90",
 }: {
     band?: ReactNode;
     children: ReactNode;
-    current?: OnboardingScreen;
+    current: OnboardingScreen;
     footer?: ReactNode;
     panel?: ReactNode;
-    width?: string;
 }) {
     const motion = useContext(StepMotionContext);
+    const step = STEPS.indexOf(current) + 1;
     return (
-        <div className="bg-app-bg max-lg:[&_input]:text-app-field! flex min-h-dvh flex-col lg:grid lg:grid-cols-[600px_minmax(0,1fr)]">
-            <div className="flex min-h-dvh flex-col lg:min-h-0">
-                <TopBar current={current} />
-                {band ? <div className="lg:hidden">{band}</div> : null}
-                <main className="flex flex-1 items-start px-5 pt-7 pb-8 lg:items-center lg:px-10 lg:py-8">
-                    <div className={`mx-auto w-full ${width}`} key={current ?? "plain"}>
-                        <div className={current === undefined ? undefined : "app-step-in"} data-step={motion}>
-                            {current === undefined ? null : <Progress current={current} />}
+        <div className="bg-app-bg max-lg:[&_input]:text-app-field! grid min-h-dvh lg:grid-cols-2">
+            <div className="flex min-h-dvh min-w-0 flex-col px-4 sm:px-5 lg:min-h-0 lg:px-11">
+                <TopBar step={step} />
+                <main className="flex flex-1 items-center">
+                    <div className="m-auto w-full max-w-100 min-w-0 py-8 wrap-anywhere" key={current}>
+                        <div className="app-step-in" data-step={motion}>
+                            {step > 0 ? <Progress step={step} /> : null}
                             {children}
                         </div>
                     </div>
                 </main>
-                {footer ? (
-                    <div className="shrink-0 px-5 pt-4 pb-[max(1.75rem,env(safe-area-inset-bottom))] lg:min-h-16 lg:px-10 lg:pt-0 lg:pb-4">
-                        {footer}
+                {band ? (
+                    <div className="border-app-rule bg-app-rail -mx-4 border-t px-4 pt-4 pb-2 sm:-mx-5 sm:px-5 lg:hidden">
+                        {band}
                     </div>
                 ) : null}
+                <div className="shrink-0 pt-3 pb-[max(1.75rem,env(safe-area-inset-bottom))] lg:min-h-18 lg:pb-6">
+                    <div className="mx-auto w-full max-w-100">{footer}</div>
+                </div>
             </div>
             {panel ? (
-                <aside className="border-app-rule bg-app-group hidden min-h-0 border-l px-14 py-10 lg:flex lg:flex-col lg:justify-center lg:overflow-hidden">
-                    <div className="mx-auto w-full max-w-150">{panel}</div>
+                <aside className="border-app-rule bg-app-rail hidden min-h-0 border-l px-11 py-12 lg:flex lg:flex-col lg:justify-center xl:px-16">
+                    <div className="mx-auto w-full max-w-130">{panel}</div>
                 </aside>
             ) : null}
         </div>
-    );
-}
-
-/** The card with no header strip: one surface holding a headline, its fields and its actions. */
-export function Plate({ children, className = "" }: { children: ReactNode; className?: string }) {
-    return (
-        <section
-            className={`border-border bg-card rounded-app-3xl flex min-w-0 flex-col overflow-hidden border shadow-xs ${className}`}
-        >
-            {children}
-        </section>
     );
 }
 

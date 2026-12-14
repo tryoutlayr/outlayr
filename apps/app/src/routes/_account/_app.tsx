@@ -14,9 +14,10 @@ import {
 } from "@tanstack/react-router";
 import type { ErrorComponentProps } from "@tanstack/react-router";
 import { ConvexError } from "convex/values";
+import { Button } from "panelui-web/button";
 import { Table } from "panelui-web/table";
 import { Toast, useToast } from "panelui-web/toast";
-import { Suspense, lazy, useState, useSyncExternalStore } from "react";
+import { Suspense, lazy, useId, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
@@ -33,7 +34,9 @@ import { PageBar } from "@/components/dashboard/shell/page-bar";
 import { paletteListening, setPaletteOpen } from "@/components/dashboard/shell/palette-open";
 import { DashboardShell } from "@/components/dashboard/shell/shell";
 import { StatusBarsProvider, SyncCard, leaveSession } from "@/components/dashboard/shell/status";
-import { LoadError, StaleLine } from "@/components/ui/load-error";
+import { Brand } from "@/components/logo-mark";
+import { useCanGoBack } from "@/components/slot-error";
+import { ErrorDetails, LoadError, StaleLine } from "@/components/ui/load-error";
 import { offerProfile, joinedProfilesQuery, limitsQuery, profileMembersQuery } from "@/lib/account-state";
 import { accountFigures, accountViews, currentFigures } from "@/lib/account-view";
 import { useBankBalanceRefresh } from "@/lib/bank-balance-refresh";
@@ -42,6 +45,7 @@ import { convexClient } from "@/lib/convex";
 import { prepareLedger } from "@/lib/dashboard-series-ledger";
 import type { Ledger } from "@/lib/dashboard-series-ledger";
 import { serverSeeds } from "@/lib/db";
+import { errorRef, failedAt } from "@/lib/error-ref";
 import { watchKeyboardInset } from "@/lib/keyboard-inset";
 import type { LedgerBooks } from "@/lib/ledger-books";
 import { ledgerCommitter } from "@/lib/ledger-committer";
@@ -188,7 +192,7 @@ function App() {
             <Toast.Provider position="bottom-right">
                 <LostProfile profileId={lostProfileId} />
                 {lostProfileId === null ? <ProfileLostNotice /> : null}
-                <Suspense fallback={null}>
+                <Suspense fallback={<AccessPending />}>
                     <Paywall checkout={checkout} restore={restore} />
                 </Suspense>
             </Toast.Provider>
@@ -209,7 +213,7 @@ function Ledgered() {
     const onboarding = useLocation({ select: (location) => onOnboarding(location.pathname) });
     const gate = onboardingGate(progress, books, profileId, onboarding);
     if (gate === "pending") {
-        return <div className="bg-app-bg min-h-dvh" />;
+        return <AccessPending />;
     }
     if (gate === "onboarding" && !onboarding) {
         return <Navigate replace search to="/onboarding" />;
@@ -278,10 +282,36 @@ function Unlocked() {
     return null;
 }
 
+function AccessPending() {
+    return (
+        <main aria-busy="true" className="app-shell bg-app-bg grid min-h-dvh lg:grid-cols-2">
+            <div className="flex flex-col gap-8 px-4 py-5 sm:px-11 sm:py-9">
+                <Brand />
+                <div aria-hidden="true" className="m-auto flex w-full max-w-100 flex-col gap-4 pb-14">
+                    <div className="bg-app-rule rounded-app-sm h-6 w-2/3" />
+                    <div className="bg-app-rail rounded-app-sm h-3 w-full" />
+                    <div className="bg-app-rail rounded-app-sm h-3 w-4/5" />
+                    <div className="bg-app-rule rounded-app-md mt-2 h-11" />
+                </div>
+            </div>
+            <div aria-hidden="true" className="bg-app-rail hidden items-center px-12 lg:flex">
+                <div className="bg-app-bg border-app-rule rounded-app-xl mx-auto w-full max-w-130 border px-5">
+                    {["w-1/2", "w-2/5", "w-1/3", "w-3/5"].map((width) => (
+                        <div className="border-app-rule flex justify-between border-b py-5 last:border-0" key={width}>
+                            <span className={`bg-app-rule rounded-app-sm h-3 ${width}`} />
+                            <span className="bg-app-rule rounded-app-sm h-3 w-1/5" />
+                        </div>
+                    ))}
+                </div>
+            </div>
+        </main>
+    );
+}
+
 function Pending() {
     const onboarding = useLocation({ select: (location) => onOnboarding(location.pathname) });
     if (onboarding) {
-        return null;
+        return <AccessPending />;
     }
     // RoutePending is lazy and this renders as a Suspense fallback; a fallback that suspends with no boundary
     // of its own suspends the boundary above it, taking the outgoing page down too.
@@ -596,30 +626,59 @@ function FirstLoadFailed({ error }: { error: Error }) {
 }
 
 function NotSynced({ error }: ErrorComponentProps) {
-    const copy = useIntlayer("not-synced");
     const { checkout, restore } = Route.useSearch();
     const failure = error instanceof Error ? error : new Error(String(error));
     if (proRequired(failure)) {
         return (
             <Toast.Provider position="bottom-right">
-                <Suspense fallback={null}>
+                <Suspense fallback={<AccessPending />}>
                     <Paywall checkout={checkout} restore={restore} />
                 </Suspense>
             </Toast.Provider>
         );
     }
+    return <LedgerFailure error={failure} />;
+}
+
+function LedgerFailure({ error }: { error: Error }) {
+    const copy = useIntlayer("not-synced");
+    const { crash, loadError, lost } = useIntlayer("dashboard-shell");
+    const router = useRouter();
+    const canGoBack = useCanGoBack();
+    const detailsId = useId();
+    const [expanded, setExpanded] = useState(false);
+    // Support needs the time of the failure even if Details is opened much later.
+    failedAt(error);
     return (
         <BrandPage actions={<SessionEmail />}>
-            <Centered>
-                <div className="bg-card border-border rounded-app-xl overflow-hidden border shadow-xs">
-                    <LoadError
-                        error={failure}
-                        kind="panel"
-                        onRetry={startOver}
-                        retrying={false}
-                        title={copy.title}
-                        works={copy.body}
-                    />
+            <Centered className="max-w-110">
+                <div className="app-rise-in flex flex-col gap-4 wrap-anywhere">
+                    <div className="flex flex-col gap-3" role="alert">
+                        <p className="text-muted-foreground text-app-label font-mono select-all">
+                            {crash.ref({ id: errorRef(error) })}
+                        </p>
+                        <h1 className="text-app-heading sm:text-app-figure font-semibold">{copy.title}</h1>
+                        <p className="text-app-body text-muted-foreground">{copy.body}</p>
+                    </div>
+                    <Button onClick={startOver} size="lg">
+                        {copy.retry}
+                    </Button>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        {canGoBack ? (
+                            <Button onClick={() => router.history.back()} variant="outline">
+                                {lost.back}
+                            </Button>
+                        ) : null}
+                        <Button
+                            aria-controls={detailsId}
+                            aria-expanded={expanded}
+                            onClick={() => setExpanded((open) => !open)}
+                            variant="ghost"
+                        >
+                            {expanded ? loadError.hideDetails : loadError.details}
+                        </Button>
+                    </div>
+                    {expanded ? <ErrorDetails className="px-0" error={error} id={detailsId} works={copy.body} /> : null}
                 </div>
             </Centered>
         </BrandPage>

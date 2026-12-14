@@ -27,10 +27,10 @@ const PRESET_COLOR = new Map(
 const colorOf = (name: string) => PRESET_COLOR.get(name) ?? "var(--color-app-strong)";
 
 const KPIS = [
-    { key: "netWorth", previous: 23_568.15, value: 24_180.55 },
-    { key: "income", previous: 5980, value: 6240 },
-    { key: "spent", previous: 3122.4, value: 3410.2 },
-    { key: "left", previous: 1048.35, value: BALANCE },
+    { key: "netWorth", previous: 23_568.15, tone: "text-app-worth", value: 24_180.55 },
+    { key: "income", previous: 5980, tone: "text-app-income", value: 6240 },
+    { key: "spent", previous: 3122.4, tone: "text-app-trace", value: 3410.2 },
+    { key: "left", previous: 1048.35, tone: "text-app-kept", value: BALANCE },
 ] as const;
 
 const ROWS = [
@@ -85,6 +85,11 @@ const startOfMonth = (now: number) => {
     return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1);
 };
 
+const kpiCell = (index: number) =>
+    ["py-3", index % 2 === 0 ? "pr-4" : "border-app-rule border-l pl-4", index < 2 ? "" : "border-app-rule border-t"]
+        .filter((part) => part !== "")
+        .join(" ");
+
 export function LedgerPreview() {
     const copy = useIntlayer("sign-in");
     const { transactions } = useIntlayer("dashboard").nav;
@@ -95,23 +100,22 @@ export function LedgerPreview() {
     const monthKey = new Date(now).toISOString().slice(0, MONTH_LENGTH);
     const monthStart = startOfMonth(now);
     const kpis = [
-        { label: copy.netWorth, tone: "", ...KPIS[0] },
-        { label: copy.income, tone: "text-app-income", ...KPIS[1] },
-        { label: copy.spent, tone: "text-app-spend", ...KPIS[2] },
-        { label: copy.leftThisMonth, tone: "", ...KPIS[3] },
+        { label: copy.netWorth, ...KPIS[0] },
+        { label: copy.income, ...KPIS[1] },
+        { label: copy.spent, ...KPIS[2] },
+        { label: copy.leftThisMonth, ...KPIS[3] },
     ];
     return (
-        <div className="app-rise-in border-app-rule bg-background rounded-app-xl absolute top-22 left-16 w-[840px] border p-6 shadow-[var(--shadow-app-dialog)]">
-            {/* The card bleeds off the right edge, so the caption sits beside the title, not at the far end. */}
+        <div className="app-rise-in border-app-rule bg-background rounded-app-xl w-full border p-5">
             <div className="flex items-baseline gap-3">
                 <p className="text-app-heading font-semibold" suppressHydrationWarning>
                     {date.month(monthKey)}
                 </p>
                 <span className="text-muted-foreground text-app-caption">{copy.example}</span>
             </div>
-            <div className="border-app-rule mt-4 grid grid-cols-4 border-y">
+            <div className="border-app-rule mt-4 grid grid-cols-2 border-y">
                 {kpis.map((cell, index) => (
-                    <div className={index === 0 ? "py-3 pr-4" : "border-app-rule border-l px-4 py-3"} key={cell.key}>
+                    <div className={kpiCell(index)} key={cell.key}>
                         <p className="text-muted-foreground text-app-caption">{cell.label}</p>
                         <p className={`dash-figure text-app-title mt-1 font-semibold ${cell.tone}`}>
                             {money(cell.value, CURRENCY)}
@@ -126,57 +130,32 @@ export function LedgerPreview() {
             <div>
                 {ROWS.map((row, index) => (
                     <div
-                        className="app-row-in border-app-rule grid grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)_minmax(0,1fr)_72px_96px] items-center gap-3 border-b py-2.5 last:border-b-0"
-                        key={row.domain}
-                        style={stagger(index)}
-                    >
-                        <span className="flex min-w-0 items-center gap-2.5">
-                            <MerchantTile imageUrl={logoUrl(row.domain)} name={row.merchant} size="logo" />
-                            <span className="text-app-body truncate font-medium">{row.merchant}</span>
-                        </span>
-                        <span className="text-muted-foreground text-app-label flex min-w-0 items-center gap-1.5">
-                            <span
-                                aria-hidden
-                                className="size-1.5 shrink-0 rounded-full"
-                                style={{ backgroundColor: colorOf(row.category) }}
-                            />
-                            <span className="truncate">{presetLabel(row.category)}</span>
-                        </span>
-                        <span className="text-muted-foreground text-app-label truncate">{row.account}</span>
-                        {/* Server and browser clocks can sit on different UTC days. */}
-                        <span className="dash-figure text-muted-foreground text-app-label" suppressHydrationWarning>
-                            {date.day(dayAgo(now, monthStart, row.daysAgo))}
-                        </span>
-                        <span className={`dash-figure text-right ${row.amount > 0 ? "text-app-income" : ""}`}>
-                            {money(row.amount, CURRENCY, row.amount > 0 ? "always" : "auto")}
-                        </span>
-                    </div>
-                ))}
-            </div>
-        </div>
-    );
-}
-
-export function LedgerPreviewPeek() {
-    const copy = useIntlayer("sign-in");
-    const { money } = useDisplayFormat();
-    return (
-        <div className="app-rise-in border-app-rule bg-background rounded-app-xl absolute top-[108px] -right-10 left-6 border p-4 pe-14 shadow-[var(--shadow-app-dialog)]">
-            <div className="flex items-baseline gap-2">
-                <p className="text-muted-foreground text-app-caption">{copy.leftThisMonth}</p>
-                <span className="text-muted-foreground text-app-caption">{copy.example}</span>
-            </div>
-            <p className="dash-figure text-app-title mt-0.5 font-semibold">{money(BALANCE, CURRENCY)}</p>
-            <div className="mt-2">
-                {ROWS.slice(0, 2).map((row, index) => (
-                    <div
-                        className="app-row-in border-app-rule flex items-center gap-2 border-t py-2"
+                        className="app-row-in border-app-rule grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-3 border-b py-2.5 last:border-b-0"
                         key={row.domain}
                         style={stagger(index)}
                     >
                         <MerchantTile imageUrl={logoUrl(row.domain)} name={row.merchant} size="logo" />
-                        <span className="text-app-body min-w-0 flex-1 truncate font-medium">{row.merchant}</span>
-                        <span className="dash-figure text-app-label shrink-0">{money(row.amount, CURRENCY)}</span>
+                        <span className="min-w-0">
+                            <span className="text-app-body block truncate font-medium">{row.merchant}</span>
+                            <span className="text-muted-foreground text-app-caption flex min-w-0 flex-wrap items-center gap-x-1.5">
+                                <span
+                                    aria-hidden
+                                    className="size-1.5 shrink-0 rounded-full"
+                                    style={{ backgroundColor: colorOf(row.category) }}
+                                />
+                                <span className="min-w-0 flex-1 wrap-anywhere">{presetLabel(row.category)}</span>
+                                <span className="basis-full">{row.account}</span>
+                            </span>
+                        </span>
+                        {/* Server and browser clocks can sit on different UTC days. */}
+                        <span className="dash-figure text-muted-foreground text-app-caption" suppressHydrationWarning>
+                            {date.day(dayAgo(now, monthStart, row.daysAgo))}
+                        </span>
+                        <span
+                            className={`dash-figure text-app-body text-right font-medium whitespace-nowrap ${row.amount > 0 ? "text-app-income" : "text-app-spend"}`}
+                        >
+                            {money(row.amount, CURRENCY, row.amount > 0 ? "always" : "auto")}
+                        </span>
                     </div>
                 ))}
             </div>

@@ -5,7 +5,7 @@ import { useLedgerSettings } from "@/lib/ledger-settings";
 import { photoSrc } from "@/lib/photo-src";
 
 import { Frame, HEADLINE, QUIET } from "./chrome";
-import { LedgerPanel } from "./ledger-panel";
+import { LedgerBand, LedgerPanel } from "./ledger-panel";
 
 const WIDE = "w-full";
 
@@ -20,10 +20,12 @@ export function Welcome({ onContinue, onImport }: { onContinue: () => void; onIm
     const { currency } = useLedgerSettings();
     return (
         <Frame
+            current="welcome"
+            band={<LedgerBand currency={currency} draft={null} step="welcome" />}
             footer={<p className={QUIET}>{welcome.footer}</p>}
             panel={<LedgerPanel currency={currency} draft={null} reminder="unset" step="welcome" />}
         >
-            <h1 className={`mb-1.5 ${HEADLINE}`}>{welcome.title}</h1>
+            <h1 className={`mb-2 ${HEADLINE}`}>{welcome.title}</h1>
             <p className={`mb-6 ${QUIET}`}>{welcome.line}</p>
             <div className="flex flex-col gap-2.5">
                 <Button autoFocus className={WIDE} onClick={onContinue} size="lg">

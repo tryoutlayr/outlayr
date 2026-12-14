@@ -35,17 +35,15 @@ export function Rhythm({
             band={<LedgerBand currency={currency} draft={null} step="rhythm" />}
             current="rhythm"
             footer={
-                <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
-                    <div className="flex items-center gap-2 lg:contents">
-                        <Button onClick={onBack} size="sm" variant="ghost">
-                            {back}
-                        </Button>
-                        <Button className="ml-auto" onClick={() => onAnswer(null)} size="lg" variant="ghost">
-                            {rhythm.none}
-                        </Button>
-                    </div>
+                <div className="flex flex-wrap items-center gap-2">
+                    <Button onClick={onBack} size="sm" variant="ghost">
+                        {back}
+                    </Button>
+                    <Button className="ml-auto" onClick={() => onAnswer(null)} size="lg" variant="ghost">
+                        {rhythm.none}
+                    </Button>
                     <Button
-                        className="w-full lg:w-auto"
+                        className="max-sm:w-full"
                         disabled={!reachable || invalid || minute === null}
                         onClick={() => onAnswer(minute)}
                         size="lg"

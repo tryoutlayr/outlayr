@@ -1,3 +1,4 @@
+import LinkSquare02Icon from "@hugeicons/core-free-icons/LinkSquare02Icon";
 import PencilEdit01Icon from "@hugeicons/core-free-icons/PencilEdit01Icon";
 import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import ViewIcon from "@hugeicons/core-free-icons/ViewIcon";
@@ -19,7 +20,7 @@ import { authClient } from "@/lib/auth-client";
 import { authorize, findAuthRequest, getAuthRequest, redirectHost } from "@/lib/consent";
 import type { AuthRequest } from "@/lib/consent";
 
-import { AuthHead, AuthSplit, HeaderWho } from "./auth";
+import { AuthHead, AuthSplit, ContextPanel, HeaderWho } from "./auth";
 
 const SCOPE_ICONS = new Map([
     ["ledger:read", ViewIcon],
@@ -74,7 +75,17 @@ export function ConnectFlow({ requestId }: { requestId: string | undefined }) {
     return requestId === undefined ? <FindRequest /> : <Consent requestId={requestId} />;
 }
 
-function ConnectShell({ children, step }: { children: ReactNode; step: string }) {
+function ConnectShell({
+    children,
+    panel,
+    rail = true,
+    step,
+}: {
+    children: ReactNode;
+    panel?: ReactNode;
+    rail?: boolean;
+    step: string;
+}) {
     const copy = useIntlayer("connect");
     const email = authClient.useSession().data?.user.email;
     return (
@@ -88,10 +99,41 @@ function ConnectShell({ children, step }: { children: ReactNode; step: string })
                     </HeaderWho>
                 ) : null
             }
+            panel={panel}
+            rail={rail}
             step={step}
         >
             {children}
         </AuthSplit>
+    );
+}
+
+/** Who is asking, for the rail: the same client and code the decision names, with no sample ledger. */
+function RequestPanel({ target, device, userCode }: { target: string; device: boolean; userCode?: string }) {
+    const copy = useIntlayer("connect");
+    return (
+        <ContextPanel>
+            <div className="flex items-center gap-3">
+                <span
+                    aria-hidden
+                    className="bg-app-fill text-app-muted rounded-app-lg flex size-10 shrink-0 items-center justify-center"
+                >
+                    <HugeiconsIcon icon={LinkSquare02Icon} size={20} strokeWidth={1.8} />
+                </span>
+                <div className="min-w-0">
+                    <p className="text-app-title font-semibold wrap-anywhere">{target}</p>
+                    <p className="text-muted-foreground text-app-caption">{copy.unverified}</p>
+                </div>
+            </div>
+            {device && userCode ? (
+                <div className="border-app-rule mt-5 flex items-baseline justify-between gap-4 border-t pt-4">
+                    <span className="text-muted-foreground text-app-caption">{copy.showCode}</span>
+                    <span className="dash-figure text-app-title font-semibold tracking-[0.14em] whitespace-nowrap">
+                        {userCode}
+                    </span>
+                </div>
+            ) : null}
+        </ContextPanel>
     );
 }
 
@@ -121,7 +163,7 @@ function FindRequest() {
     };
 
     return (
-        <ConnectShell step="find">
+        <ConnectShell rail={false} step="find">
             <AuthHead title={copy.connectAgentTitle} />
             <form className="flex flex-col gap-4" onSubmit={submit}>
                 <TextField
@@ -149,14 +191,14 @@ function Consent({ requestId }: { requestId: string }) {
     const [answered, setAnswered] = useState<Answer | null>(null);
     if (request === undefined) {
         return (
-            <ConnectShell step="loading">
+            <ConnectShell panel={<RequestPanelBones />} step="loading">
                 <ConsentBones />
             </ConnectShell>
         );
     }
     if (request === null || (request.status !== "pending" && answered === null)) {
         return (
-            <ConnectShell step="closed">
+            <ConnectShell rail={false} step="closed">
                 <AuthHead body={copy.expiredBody} title={copy.closedTitle} />
                 <Button render={<Link to="/connect" />}>{copy.enterCode}</Button>
             </ConnectShell>
@@ -166,6 +208,20 @@ function Consent({ requestId }: { requestId: string }) {
 }
 
 const BONE = "bg-app-fill rounded-app-xs block";
+
+function RequestPanelBones() {
+    return (
+        <ContextPanel>
+            <div aria-hidden="true" className="flex items-center gap-3">
+                <span className={`${BONE} size-10 shrink-0`} />
+                <div className="min-w-0 flex-1">
+                    <span className={`${BONE} h-4 w-32`} />
+                    <span className={`${BONE} mt-2 h-3 w-20`} />
+                </div>
+            </div>
+        </ContextPanel>
+    );
+}
 
 function ConsentBones() {
     return (
@@ -273,7 +329,10 @@ function Decision({
     const approvingLabel = device ? copy.approving : copy.allowing;
 
     return (
-        <ConnectShell step={answered === null ? "consent" : "done"}>
+        <ConnectShell
+            panel={<RequestPanel target={target} device={device} userCode={request.userCode} />}
+            step={answered === null ? "consent" : "done"}
+        >
             <AuthHead
                 title={
                     <>
@@ -283,7 +342,7 @@ function Decision({
                 }
             />
             {device && request.userCode ? (
-                <div className="border-app-rule flex items-center justify-between gap-4 border-b py-3">
+                <div className="border-app-rule mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-y py-3">
                     <span className="text-muted-foreground text-app-label">{copy.showCode}</span>
                     <span className="dash-figure text-app-heading font-semibold tracking-[0.14em] whitespace-nowrap">
                         {request.userCode}
@@ -291,11 +350,11 @@ function Decision({
                 </div>
             ) : null}
             {answered === "denied" ? (
-                <p className="text-app-body mt-5">{copy.denied}</p>
+                <p className="text-app-body mt-2">{copy.denied}</p>
             ) : (
                 <>
-                    <p className="text-app-label mt-5 font-medium">{copy.willBeAble({ client: target })}</p>
-                    <div className="mt-1">
+                    <p className="text-app-label font-medium">{copy.willBeAble({ client: target })}</p>
+                    <div className="border-app-rule mt-1 border-t">
                         <ScopeRows scopes={request.scopes} />
                     </div>
                 </>
@@ -303,7 +362,7 @@ function Decision({
             {answered === null ? (
                 <>
                     {error ? <FormError className="mt-4">{error}</FormError> : null}
-                    <div className="mt-5 grid grid-cols-2 gap-2.5">
+                    <div className="mt-6 grid gap-2.5 min-[400px]:grid-cols-2">
                         <Button
                             aria-busy={busy === "deny"}
                             className="w-full"

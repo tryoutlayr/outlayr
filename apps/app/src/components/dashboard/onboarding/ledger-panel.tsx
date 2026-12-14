@@ -114,7 +114,7 @@ function GlyphRow({ icon, index, label }: { icon: IconSvgElement; index: number;
             <span aria-hidden className={`${TILE} bg-app-fill text-app-muted`}>
                 <HugeiconsIcon icon={icon} size={15} />
             </span>
-            <span className="text-app-label min-w-0 flex-1 truncate font-medium">{label}</span>
+            <span className="text-app-label min-w-0 flex-1 font-medium wrap-anywhere">{label}</span>
         </div>
     );
 }
@@ -136,13 +136,15 @@ function PanelRow({
 }) {
     const style = styleOf(index);
     return (
-        <div className={`${ROW} app-row-in`} style={style}>
+        <div className={`${ROW} app-row-in flex-wrap`} style={style}>
             {tile}
-            <span className="min-w-0 flex-1">
-                <span className="text-app-label block truncate font-medium">{name}</span>
+            <span className="min-w-0 flex-1 basis-28">
+                <span className="text-app-label block font-medium wrap-anywhere">{name}</span>
                 <span className="text-app-caption text-muted-foreground dash-figure block">{date}</span>
             </span>
-            <span className={`dash-figure text-app-label whitespace-nowrap ${income ? "text-app-income" : ""}`}>
+            <span
+                className={`dash-figure text-app-label ml-auto max-w-full wrap-anywhere ${income ? "text-app-income" : "text-app-spend"}`}
+            >
                 {amount}
             </span>
         </div>
@@ -277,21 +279,21 @@ export function LedgerPanel({
     }
 
     return (
-        <div className="w-full">
-            <div className="app-row-in mb-8 flex items-baseline justify-between gap-4" style={styleOf(0)}>
+        <div className="border-app-rule bg-background rounded-app-2xl w-full border p-6">
+            <div className="app-row-in mb-6 flex items-baseline justify-between gap-4" style={styleOf(0)}>
                 <span className="text-app-title font-semibold">{month}</span>
                 <span className="text-app-label text-muted-foreground">
                     {currencyCopy.inCode({ code: shownCurrency })}
                 </span>
             </div>
             <div className="app-row-in" style={styleOf(1)}>
-                <p className="dash-figure text-[56px] leading-[60px] font-semibold tracking-tight wrap-anywhere tabular-nums">
+                <p className="dash-figure text-app-figure leading-tight font-semibold tracking-tight wrap-anywhere tabular-nums">
                     <Flash text={figures}>{figures}</Flash>
                 </p>
-                <p className="text-app-title text-muted-foreground">{panel.spentThisMonth}</p>
+                <p className="text-app-body text-muted-foreground">{panel.spentThisMonth}</p>
             </div>
             {meter === null ? null : <SpendBar meter={meter} />}
-            <dl className="app-row-in border-app-rule mt-8 grid grid-cols-2 border-y" style={styleOf(2)}>
+            <dl className="app-row-in border-app-rule mt-6 grid grid-cols-2 border-y" style={styleOf(2)}>
                 <div className="py-3 pr-4">
                     <dt className="text-app-caption text-muted-foreground">{panel.entries}</dt>
                     <dd className="dash-figure text-app-label mt-0.5 font-medium">
@@ -308,7 +310,7 @@ export function LedgerPanel({
             {step === "rhythm" && reminder !== "unset" && reminder !== null ? (
                 <ReminderCard time={clockTime(clockOf(reminder))} />
             ) : null}
-            <div className="app-row-in mt-8 flex items-baseline justify-between gap-3" style={styleOf(3)}>
+            <div className="app-row-in mt-6 flex items-baseline justify-between gap-3" style={styleOf(3)}>
                 <h2 className="text-app-title font-semibold">{firstEntry.transactions}</h2>
                 {step === "done" ? (
                     <span className="dash-figure text-app-label text-muted-foreground">
@@ -318,7 +320,7 @@ export function LedgerPanel({
                     </span>
                 ) : null}
             </div>
-            <div className="mt-2">{body}</div>
+            <div className="mt-1">{body}</div>
             {step === "done" && reminder !== "unset" && reminder !== null ? (
                 <div className={`${ROW} text-app-label text-muted-foreground`}>
                     <LogoMark className="size-4 shrink-0" />
@@ -354,14 +356,14 @@ export function LedgerBand({
     const showDraft = step === "first-entry" && drafting && draft !== null;
     const shownCurrency = rows.length === 0 ? currency : ledger.currency;
     return (
-        <div className="border-app-rule bg-app-group border-y px-5 pt-3.5 pb-3.5">
+        <div className="border-app-rule bg-app-group rounded-app-xl border px-4 py-3">
             <div className="flex items-baseline justify-between gap-3">
                 <span className="text-app-title font-semibold">{month}</span>
                 <span className="text-app-label text-muted-foreground">
                     {currencyCopy.inCode({ code: shownCurrency })}
                 </span>
             </div>
-            <p className="dash-figure text-[36px] leading-10 font-semibold tracking-tight tabular-nums">
+            <p className="dash-figure text-app-figure font-semibold tracking-tight wrap-anywhere tabular-nums">
                 {money(spent, shownCurrency)}
             </p>
             {showDraft && draft !== null && facts !== null ? (

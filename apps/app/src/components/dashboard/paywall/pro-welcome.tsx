@@ -58,47 +58,39 @@ export function ProWelcome() {
     const portal = usePortal();
     return (
         <OfferCard sub={copy.welcomeSub} title={copy.proIsOn}>
-            <div className="mt-5 flex flex-col gap-6 @[640px]:flex-row @[640px]:items-start">
-                <ol className="min-w-0 flex-1 list-none">
-                    <li className="border-app-rule flex gap-3 border-t px-3 py-3">
-                        <span className="text-app-caption text-muted-foreground mt-0.5 w-3 shrink-0 font-mono tabular-nums">
-                            1
-                        </span>
-                        <div className="min-w-0 flex-1">
-                            <p className="text-app-label">{copy.welcomeGetApp}</p>
-                            <StoreBadges suffix={BADGE_SUFFIX[locale]} />
-                        </div>
-                    </li>
-                    <li className="border-app-rule flex gap-3 border-t px-3 py-3">
-                        <span className="text-app-caption text-muted-foreground mt-0.5 w-3 shrink-0 font-mono tabular-nums">
-                            2
-                        </span>
-                        <p className="text-app-label min-w-0 flex-1">
-                            {copy.welcomeSignIn({
-                                email: <span className="ph-no-capture">{session?.user.email}</span>,
-                            })}
-                        </p>
-                    </li>
-                    <li className="border-app-rule flex gap-3 border-t px-3 py-3">
-                        <span className="text-app-caption text-muted-foreground mt-0.5 w-3 shrink-0 font-mono tabular-nums">
-                            3
-                        </span>
-                        <p className="text-app-label min-w-0 flex-1">{copy.welcomeAuto}</p>
-                    </li>
-                </ol>
-                <div className="hidden shrink-0 flex-col items-center gap-2 @[640px]:flex">
-                    <img
-                        alt=""
-                        className="rounded-app-sm size-[140px]"
-                        height={140}
-                        src="/download-qr.svg"
-                        width={140}
-                    />
-                    <p className="text-app-caption text-muted-foreground">{copy.welcomeScan}</p>
-                </div>
+            <ol className="border-app-rule mt-6 list-none border-t">
+                <li className="border-app-rule flex gap-3 border-b py-3">
+                    <span className="text-app-caption text-muted-foreground mt-0.5 w-3 shrink-0 font-mono tabular-nums">
+                        1
+                    </span>
+                    <div className="min-w-0 flex-1">
+                        <p className="text-app-label">{copy.welcomeGetApp}</p>
+                        <StoreBadges suffix={BADGE_SUFFIX[locale]} />
+                    </div>
+                </li>
+                <li className="border-app-rule flex gap-3 border-b py-3">
+                    <span className="text-app-caption text-muted-foreground mt-0.5 w-3 shrink-0 font-mono tabular-nums">
+                        2
+                    </span>
+                    <p className="text-app-label min-w-0 flex-1">
+                        {copy.welcomeSignIn({
+                            email: <span className="ph-no-capture">{session?.user.email}</span>,
+                        })}
+                    </p>
+                </li>
+                <li className="border-app-rule flex gap-3 border-b py-3">
+                    <span className="text-app-caption text-muted-foreground mt-0.5 w-3 shrink-0 font-mono tabular-nums">
+                        3
+                    </span>
+                    <p className="text-app-label min-w-0 flex-1">{copy.welcomeAuto}</p>
+                </li>
+            </ol>
+            <div className="mt-5 hidden items-center gap-4 sm:flex">
+                <img alt="" className="rounded-app-sm size-24 shrink-0" height={96} src="/download-qr.svg" width={96} />
+                <p className="text-app-caption text-muted-foreground min-w-0">{copy.welcomeScan}</p>
             </div>
-            <div className="border-app-rule mt-4 border-t pt-4">
-                <Button className="h-11 w-full rounded-full" render={<a aria-label={copy.openWeb.value} href="/" />}>
+            <div className="border-app-rule mt-6 border-t pt-4">
+                <Button className="w-full" render={<a aria-label={copy.openWeb.value} href="/" />} size="lg">
                     {copy.openWeb}
                 </Button>
                 <p className="mt-3 text-center">

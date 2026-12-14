@@ -266,7 +266,6 @@ export function SignInFlow({ onDone, target }: { onDone: (method: SignInMethod) 
                     </Button>
                 }
                 footer={<Agreement />}
-                peek
                 step={step}
             >
                 <AuthHead title={copy.createTitle} />
@@ -403,7 +402,6 @@ export function SignInFlow({ onDone, target }: { onDone: (method: SignInMethod) 
                 </Button>
             }
             footer={<Agreement />}
-            peek
             step={step}
         >
             <AuthHead title={copy.title} />
@@ -446,16 +444,30 @@ export function SignInFlow({ onDone, target }: { onDone: (method: SignInMethod) 
 function SocialRow({ disabled, onApple, onGoogle }: { disabled: boolean; onApple: () => void; onGoogle: () => void }) {
     const copy = useIntlayer("sign-in");
     return (
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-1">
-            <Button className="w-full" disabled={disabled} onClick={onApple} size="lg" type="button" variant="outline">
+        <div className="grid grid-cols-2 gap-2.5">
+            <Button
+                aria-label={copy.apple.value}
+                className="w-full"
+                disabled={disabled}
+                onClick={onApple}
+                size="lg"
+                type="button"
+                variant="outline"
+            >
                 <AppleGlyph />
-                <span className="sm:hidden">{copy.appleShort}</span>
-                <span className="max-sm:hidden">{copy.apple}</span>
+                <span>{copy.appleShort}</span>
             </Button>
-            <Button className="w-full" disabled={disabled} onClick={onGoogle} size="lg" type="button" variant="outline">
+            <Button
+                aria-label={copy.google.value}
+                className="w-full"
+                disabled={disabled}
+                onClick={onGoogle}
+                size="lg"
+                type="button"
+                variant="outline"
+            >
                 <GoogleGlyph />
-                <span className="sm:hidden">{copy.googleShort}</span>
-                <span className="max-sm:hidden">{copy.google}</span>
+                <span>{copy.googleShort}</span>
             </Button>
         </div>
     );
