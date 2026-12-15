@@ -14,10 +14,12 @@ type Props = {
   onFocus?: () => void;
   /** What a screen reader calls the field while it is editable, e.g. "Headline, screen 2". */
   label?: string;
+  /** Replaces a single-line field's Enter, which otherwise ends the edit. */
+  onEnter?: (el: HTMLDivElement) => void;
 };
 
 /** Canvas copy that is edited in place. Read-only (and exported as plain text) unless `editable`. */
-export function EditableText({ value, editable, onChange, style, multiline = false, placeholder, onFocus, label }: Props) {
+export function EditableText({ value, editable, onChange, style, multiline = false, placeholder, onFocus, label, onEnter }: Props) {
   const ref = React.useRef<HTMLDivElement>(null);
   // True while this element's own input is being committed.
   const typing = React.useRef(false);
@@ -76,7 +78,8 @@ export function EditableText({ value, editable, onChange, style, multiline = fal
       onKeyDown={(e) => {
         if (!multiline && e.key === "Enter") {
           e.preventDefault();
-          e.currentTarget.blur();
+          if (onEnter) onEnter(e.currentTarget);
+          else e.currentTarget.blur();
         }
       }}
       onMouseDown={(e) => {
@@ -99,17 +102,63 @@ export function EditableText({ value, editable, onChange, style, multiline = fal
   );
 }
 
+/** Character offsets of the selection inside `el`, or its end when the selection is elsewhere. */
+function selectionOffsets(el: HTMLElement): [number, number] {
+  const end = el.textContent?.length ?? 0;
+  const selection = window.getSelection();
+  const range = selection?.rangeCount ? selection.getRangeAt(0) : null;
+  if (!range || !el.contains(range.startContainer) || !el.contains(range.endContainer)) return [end, end];
+  const offset = (node: Node, at: number) => {
+    const before = document.createRange();
+    before.selectNodeContents(el);
+    before.setEnd(node, at);
+    return before.toString().length;
+  };
+  return [offset(range.startContainer, range.startOffset), offset(range.endContainer, range.endOffset)];
+}
+
 export function HeadlineText({ value, accentColor, onChange, style, ...props }: Props & { accentColor?: string }) {
+  const box = React.useRef<HTMLDivElement>(null);
+  const focusAccent = React.useRef(false);
   const splitAt = accentColor ? value.indexOf("\n") : -1;
-  if (splitAt < 0) return <EditableText {...props} value={value} multiline onChange={onChange} style={style} />;
-  const first = value.slice(0, splitAt);
-  const rest = value.slice(splitAt + 1);
+  const first = splitAt < 0 ? value : value.slice(0, splitAt);
+  const rest = splitAt < 0 ? undefined : value.slice(splitAt + 1);
+
+  const focusAccentLine = () => {
+    const accent = box.current?.lastElementChild;
+    if (accent instanceof HTMLElement) accent.focus();
+  };
+  // The first break turns one field into two, which remounts them, so focus
+  // moves to the accent line once the split has rendered.
+  React.useLayoutEffect(() => {
+    if (!focusAccent.current) return;
+    focusAccent.current = false;
+    focusAccentLine();
+  });
+
+  // The first line only holds one line: Enter splits it at the caret, and the
+  // text after the caret starts the accent line.
+  const breakLine = (el: HTMLDivElement) => {
+    const text = el.textContent ?? "";
+    const [start, end] = selectionOffsets(el);
+    if (rest !== undefined && start === text.length) return focusAccentLine();
+    if (!onChange) return;
+    focusAccent.current = true;
+    onChange(`${text.slice(0, start)}\n${text.slice(end)}${rest === undefined ? "" : `\n${rest}`}`);
+  };
+
+  if (rest === undefined) {
+    return accentColor
+      ? <EditableText {...props} value={value} onChange={onChange} onEnter={breakLine} style={{ ...style, whiteSpace: "pre-wrap" }} />
+      : <EditableText {...props} value={value} multiline onChange={onChange} style={style} />;
+  }
   return (
-    <div>
+    <div ref={box}>
       <EditableText
         {...props}
         value={first}
         onChange={onChange ? (next) => onChange(`${next}\n${rest}`) : undefined}
+        onEnter={breakLine}
         style={{ ...style, whiteSpace: "pre-wrap" }}
       />
       <EditableText

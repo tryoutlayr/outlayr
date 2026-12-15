@@ -268,7 +268,8 @@ const TYPE_SCENE_KEYS = ["headlineWeight", "headlineScale", "headlineCase", "cap
 
 /** Replace every locked part of `look` with the same part of `base`. */
 export function withLocks(look: Look, base: Look, locks: Locks): Look {
-  const scene: Scene = { ...look.scene };
+  // Generated looks leave the brand lockup and frame finish unset, so the deck's own choice carries over.
+  const scene: Scene = { brandLockup: base.scene.brandLockup, deviceFinish: base.scene.deviceFinish, ...look.scene };
   if (locks.scene) {
     for (const key of Object.keys(DEFAULT_SCENE) as (keyof Scene)[]) {
       if (!(TYPE_SCENE_KEYS as readonly string[]).includes(key)) (scene as Record<string, unknown>)[key] = base.scene[key];
