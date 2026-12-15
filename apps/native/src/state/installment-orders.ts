@@ -4,7 +4,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
 import type { Account } from "@/data/accounts-core";
-import { installmentsRepo, liveInstallmentsQuery } from "@/data/installments-core";
+import { InstallmentsError, installmentsRepo, liveInstallmentsQuery } from "@/data/installments-core";
 import type { InstallmentOrderSource } from "@/data/installments-core";
 import type { Database } from "@/db/client";
 import { scannedOrder } from "@/domain/installment-scan";
@@ -117,7 +117,17 @@ const importScannedOrders = Effect.fn("InstallmentOrder.importScannedOrders")(fu
             },
             fees,
             { onFeesFailed, onOrdered: () => onSaved(position) }
+        ).pipe(
+            // The write re-reads the zone, so a scan the screen judged standing can come out empty.
+            // Skip it like before rather than abort the orders after it.
+            Effect.catchIf(
+                (error) => error instanceof InstallmentsError && error.reason === "empty-schedule",
+                () => Effect.succeed(null)
+            )
         );
+        if (transactionId === null) {
+            continue;
+        }
         yield* logged("Failed to queue the merchant lookup")(queueLookup(db, transactionId));
     }
 });

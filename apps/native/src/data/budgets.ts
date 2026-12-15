@@ -13,6 +13,7 @@ import type { DatedValuable, RateTable } from "@outlayr/money/valuation";
 import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import { DEVICE_ZONE } from "@outlayr/money/zoned-calendar";
 import { and, asc, desc, eq, getTableColumns, gte, inArray, isNull, lte, or } from "drizzle-orm";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Atom from "effect/reactivity/Atom";
 import { getCalendars } from "expo-localization";
@@ -47,19 +48,22 @@ export type Budget = typeof budgets.$inferSelect;
 interface StartAdvance {
     readonly id: string;
     readonly kind: "budget" | "main";
-    readonly now: Date;
 }
 
 const startAdvancesAtom = Atom.family((db: Database) =>
     Atom.family((advances: readonly StartAdvance[]) =>
         appRuntime
             .atom(
-                Effect.all(
-                    advances.map(({ id, kind, now }) =>
-                        budgetsRepo.advanceStart(db, kind, id, now, getCalendars()[0]?.timeZone)
+                // Keyed without the clock, so a pending advance runs once rather than on every tick.
+                DateTime.nowAsDate.pipe(
+                    Effect.flatMap((now) =>
+                        Effect.all(
+                            advances.map(({ id, kind }) =>
+                                budgetsRepo.advanceStart(db, kind, id, now, getCalendars()[0]?.timeZone)
+                            ),
+                            { concurrency: "unbounded", discard: true }
+                        )
                     ),
-                    { concurrency: "unbounded", discard: true }
-                ).pipe(
                     Effect.catch((error) => Effect.logWarning(error.message, error)),
                     Effect.uninterruptible
                 )
@@ -78,7 +82,7 @@ function pendingAdvances(
     const advances: StartAdvance[] = [];
     for (const row of rows) {
         if (nextBudgetStart(row, now, healDrift, zone)) {
-            advances.push({ id: row.id, kind, now });
+            advances.push({ id: row.id, kind });
         }
     }
     return advances;

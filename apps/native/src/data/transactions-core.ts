@@ -380,24 +380,31 @@ export interface CreateOptions<E = never> {
     inSameTransaction?: (id: string) => Effect.Effect<void, E>;
 }
 
-// Imports, pending writes and installment orders already hold the SQLite transaction.
-const createInTransaction = Effect.fn("Transactions.createInTransaction")(function* createInTransaction<E = never>(
+const insertEntry = Effect.fn("Transactions.insertEntry")(function* insertEntry<E = never>(
     db: Database,
     input: TransactionInput,
-    options: CreateOptions<E> = {}
+    options: CreateOptions<E>
 ) {
     const id = options.id ?? newId();
     const row = yield* toRow(db, id, input);
     const fee = input.fee == null ? null : yield* cardFeeValues(db, id, feePurchase(row, input.paidTotal), input.fee);
-    const { inSameTransaction } = options;
     yield* query("create", () =>
         db.insert(transactions).values(fee === null ? [row] : [row, { ...fee, id: newId(), updatedAt: row.updatedAt }])
     );
-    if (inSameTransaction) {
-        yield* inSameTransaction(id);
+    if (options.inSameTransaction) {
+        yield* options.inSameTransaction(id);
     }
-    // Bookkeeping, so it cannot fail the save: a caller told otherwise would retry and write the row twice.
-    // Judged on the caller's merchant, not `row.note`, which falls back to the category name.
+    return { id, row };
+});
+
+// Bookkeeping, so it cannot fail the save: a caller told otherwise would retry and write the row twice.
+// Judged on the caller's merchant, not `row.note`, which falls back to the category name.
+const noteLogoCandidate = Effect.fn("Transactions.noteLogoCandidate")(function* noteLogoCandidate<E>(
+    db: Database,
+    { id, row }: Effect.Success<ReturnType<typeof insertEntry>>,
+    input: TransactionInput,
+    options: CreateOptions<E>
+) {
     if (options.logoCandidate !== false && isLogoCandidate({ ...row, note: input.note })) {
         yield* rememberLogoCandidate(db, id, row.updatedAt.getTime(), LOGO_CANDIDATE_KEEP_MS).pipe(
             Effect.catchTags({
@@ -409,13 +416,23 @@ const createInTransaction = Effect.fn("Transactions.createInTransaction")(functi
     return id;
 });
 
+// Imports, pending writes and installment orders already hold the SQLite transaction.
+const createInTransaction = Effect.fn("Transactions.createInTransaction")(function* createInTransaction<E = never>(
+    db: Database,
+    input: TransactionInput,
+    options: CreateOptions<E> = {}
+) {
+    return yield* noteLogoCandidate(db, yield* insertEntry(db, input, options), input, options);
+});
+
 export const transactionsRepo = {
     create: Effect.fn("Transactions.create")(function* create<E = never>(
         db: Database,
         input: TransactionInput,
         options: CreateOptions<E> = {}
     ) {
-        return yield* transaction(db, createInTransaction(db, input, options), failedAt("create"));
+        const written = yield* transaction(db, insertEntry(db, input, options), failedAt("create"));
+        return yield* noteLogoCandidate(db, written, input, options);
     }),
 
     createInTransaction,
