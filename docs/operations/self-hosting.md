@@ -102,6 +102,7 @@ Builds need no Hugeicons Pro token: only the native app and the marketing site u
 | `STRIPE_SECRET_KEY`, `STRIPE_BANKING_WEBHOOK_SECRET`, `PLAID_CLIENT_ID`, `PLAID_SECRET`, `PLAID_ENV`, `PLAID_REDIRECT_URI`, `PLAID_ANDROID_PACKAGE` | No | Bank syncing. `PLAID_ENV` is `sandbox` or `production`; each provider is enabled once its own variables are set. Plaid Link needs a dashboard customization for each language besides English: copies of `default` named `default_de`, `default_es`, `default_fr`, `default_it`, `default_nl` and `default_pt`, each set to its language and the United States, or Link fails to open in that language. |
 | `POSTHOG_PROJECT_TOKEN`, `POSTHOG_PROJECT_ID`, `POSTHOG_PERSONAL_API_KEY` | No | Configure all three for server-side analytics. The personal key needs access to query the project and erase people. Without erasure access, guest cleanup keeps retrying. |
 | `POSTHOG_REGION` | No | Server ingestion and API region, `us` by default or `eu`. Use credentials from the same region. |
+| `POSTHOG_ERROR_RELAY_KEY` | No | Use a separate shared secret as the API key for the Convex PostHog Error Tracking stream pointing at your Convex site. |
 | `MCP_CONSENT_URL` | No | Where MCP clients send people to approve a connection. |
 
 ### Baked into the image

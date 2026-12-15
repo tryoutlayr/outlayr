@@ -32,7 +32,7 @@ async function setup() {
         account.mutation(api.analyticsChoices.set, { deviceId, profileId, share });
     const clear = (deviceId: string) => account.mutation(api.analyticsChoices.clear, { deviceId });
     const drain = () => t.finishAllScheduledFunctions(vi.runAllTimers);
-    return { clear, drain, reports, set, t, userId: identity.userId };
+    return { account, clear, drain, reports, set, t, userId: identity.userId };
 }
 
 test("a free account gets its first plan without a purchase or store sync, once per consent transition", async () => {
@@ -101,4 +101,18 @@ test("an app-open report replaces the pending consent report", async () => {
     await t.action(internal.revenuecat.reportPlan, { appUserId: userId });
     await drain();
     expect(reports).toMatchObject([{ properties: { $set: { plan: "free" } } }]);
+});
+
+test("an older app changing analytics preserves the device's crash consent", async () => {
+    const { account, set, t, userId } = await setup();
+    await account.mutation(api.analyticsChoices.set, {
+        crash: true,
+        deviceId: "phone",
+        profileId: "home",
+        share: true,
+    });
+    await set("phone", false);
+    await expect(t.query(internal.analyticsChoices.crashReportUsers, { userIds: [userId] })).resolves.toStrictEqual([
+        userId,
+    ]);
 });

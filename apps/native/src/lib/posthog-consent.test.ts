@@ -99,7 +99,21 @@ describe("useAnalyticsConsent", () => {
         expect(report.fire).toHaveBeenLastCalledWith(
             expect.anything(),
             report.command,
-            { profileId: "personal", share: false },
+            { crash: true, profileId: "personal", share: false },
+            {},
+            { reportDefect: false, reportFailure: false }
+        );
+    });
+
+    it("reports crash reports turning off, so the server stops linking errors", async () => {
+        mockState.db = {};
+        const { rerender } = await renderHook(useAnalyticsConsent);
+        mockState.crash = false;
+        await rerender(undefined);
+        expect(report.fire).toHaveBeenLastCalledWith(
+            expect.anything(),
+            report.command,
+            { crash: false, profileId: "personal", share: true },
             {},
             { reportDefect: false, reportFailure: false }
         );

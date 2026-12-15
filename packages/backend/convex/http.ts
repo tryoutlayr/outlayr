@@ -13,6 +13,7 @@ import * as Schema from "effect/Schema";
 import { receiveBankEvent } from "../confect/banking";
 import { captureEnrich } from "../confect/captureLookup";
 import { CampaignTags, CheckoutTrigger } from "../confect/checkout";
+import { errorRelay } from "../confect/errorRelay";
 import { subscribe, unsubscribe } from "../confect/hookSubscriptions";
 import { authUserById } from "../confect/lib/authUser";
 import { authComponent, createAuth } from "../confect/lib/betterAuth";
@@ -273,6 +274,18 @@ http.route({
     handler: httpAction((ctx, request) => runEdge(captureEnrich(ctx, request))),
     method: "POST",
     path: "/capture/enrich",
+});
+
+http.route({
+    handler: httpAction((ctx, request) => runEdge(errorRelay(ctx, request, "decide"))),
+    method: "POST",
+    path: "/decide",
+});
+
+http.route({
+    handler: httpAction((ctx, request) => runEdge(errorRelay(ctx, request, "events"))),
+    method: "POST",
+    path: "/i/v0/e/",
 });
 
 http.route({

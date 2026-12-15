@@ -30,6 +30,7 @@ const installId = Effect.gen(function* installId() {
 });
 
 interface AnalyticsChoice {
+    crash: boolean;
     /** Each profile keeps its own switch, so one left on must not undo another turned off. */
     profileId: string;
     share: boolean;

@@ -18,4 +18,5 @@ export default {
 ["set"]: RegisteredConvexFunction.register({ ...definitions["set"], handler: forward(definitions["set"].handler) }),
 ["clear"]: RegisteredConvexFunction.register({ ...definitions["clear"], handler: forward(definitions["clear"].handler) }),
 ["sharedBy"]: RegisteredConvexFunction.register({ ...definitions["sharedBy"], handler: forward(definitions["sharedBy"].handler) }),
+["crashReportUsers"]: RegisteredConvexFunction.register({ ...definitions["crashReportUsers"], handler: forward(definitions["crashReportUsers"].handler) }),
 } as RegisteredFunctions.FromGroupSpec<typeof import("../../analyticsChoices.spec")["default"]>;

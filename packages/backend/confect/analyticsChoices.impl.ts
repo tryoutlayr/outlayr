@@ -9,7 +9,7 @@ import { DatabaseReader, DatabaseWriter, MutationCtx, QueryCtx } from "./_genera
 import analyticsChoicesTable from "./_generated/tables/analyticsChoices";
 import spec, { SharedBy } from "./analyticsChoices.spec";
 import { MAX_ID_LENGTH } from "./captureLookup.spec";
-import { scheduleInitialPlan, setPlanCheck, sharesAnalytics } from "./lib/analyticsSharing";
+import { linksCrashReports, scheduleInitialPlan, setPlanCheck, sharesAnalytics } from "./lib/analyticsSharing";
 import { requireUserId } from "./lib/auth";
 import { dieAsConvexError } from "./lib/convexError";
 import { refuseWhileDeleting } from "./lib/syncGuards";
@@ -34,7 +34,7 @@ const set = FunctionImpl.make(
     spec,
     "set",
     Effect.fn("AnalyticsChoices.set")(
-        function* set({ deviceId, profileId, share }) {
+        function* set({ crash, deviceId, profileId, share }) {
             const ctx = yield* MutationCtx;
             const userId = yield* requireUserId(ctx);
             if ([deviceId, profileId].some((id) => id.length === 0 || id.length > MAX_ID_LENGTH)) {
@@ -44,13 +44,18 @@ const set = FunctionImpl.make(
                 return false;
             }
             const existing = yield* choiceFor(userId, deviceId, profileId);
-            if (existing?.share === share) {
+            const shareChanged = existing?.share !== share;
+            if (!shareChanged && (crash === undefined || existing?.crash === crash)) {
                 return true;
             }
             const choices = (yield* DatabaseWriter).table(analyticsChoicesTable);
+            const choice = crash === undefined ? { share } : { crash, share };
             yield* existing === null
-                ? choices.insert({ deviceId, profileId, share, userId })
-                : choices.patch(existing._id, { share });
+                ? choices.insert({ ...choice, deviceId, profileId, userId })
+                : choices.patch(existing._id, choice);
+            if (!shareChanged) {
+                return true;
+            }
             if (!share) {
                 yield* setPlanCheck(ctx, userId, null);
             } else if (existing === null) {
@@ -117,9 +122,18 @@ const sharedBy = FunctionImpl.make(
     }, Effect.orDie)
 );
 
+const crashReportUsers = FunctionImpl.make(
+    spec,
+    "crashReportUsers",
+    Effect.fn("AnalyticsChoices.crashReportUsers")(function* crashReportUsers({ userIds }) {
+        return yield* Effect.filter(new Set(userIds), linksCrashReports);
+    }, Effect.orDie)
+);
+
 export default GroupImpl.make(spec).pipe(
     Layer.provide(set),
     Layer.provide(clear),
     Layer.provide(sharedBy),
+    Layer.provide(crashReportUsers),
     GroupImpl.finalize
 );

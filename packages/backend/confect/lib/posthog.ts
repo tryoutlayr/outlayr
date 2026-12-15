@@ -17,9 +17,15 @@ const POSTHOG_TIMEOUT = Duration.seconds(10);
 
 export const BACKEND_DISTINCT_ID = "outlayr-backend";
 
+interface CaptureEvent {
+    distinct_id: string;
+    event: string;
+    properties: object;
+}
+
 export const capturePostHogEvent = Effect.fn("PostHog.capture")(function* capturePostHogEvent(
-    event: { distinct_id: string; event: string; properties: object },
-    timeout: Duration.Input
+    event: CaptureEvent | { batch: readonly CaptureEvent[] },
+    timeout: Duration.Input = POSTHOG_TIMEOUT
 ) {
     const config = yield* postHogCaptureConfig;
     if (Option.isNone(config)) {

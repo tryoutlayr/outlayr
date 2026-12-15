@@ -63,6 +63,14 @@ const CODE_CHECK_PATHS = new Set([
     "/email-otp/verify-email",
 ]);
 
+const isAuthAttempt = (path: string) =>
+    path.startsWith("/sign-in/") || CODE_CHECK_PATHS.has(path) || EMAIL_SENDING_PATHS.has(path);
+
+// The refused sign-in alert counts these in PostHog Logs (docs/operations/backend-logs.md). Path and status only:
+// an email or address here would be kept for 90 days. A 5xx is our outage, not a refusal.
+const logAuthRefusal = (path: string, status: number) =>
+    status >= 500 ? Effect.void : Effect.logWarning("auth.refused").pipe(Effect.annotateLogs({ path, status }));
+
 /** More than a stranger's `codeFailuresPerCaller`, so the owner keeps tries on a code someone else has guessed at. */
 const CODE_TRIES = 5;
 
@@ -342,7 +350,11 @@ function createAuth(ctx: GenericCtx<DataModel>) {
         },
         hooks: {
             after: createAuthMiddleware(async (endpoint) => {
-                if (CODE_CHECK_PATHS.has(endpoint.path) && !isAPIError(endpoint.context.returned)) {
+                const { returned } = endpoint.context;
+                if (isAPIError(returned) && isAuthAttempt(endpoint.path)) {
+                    await runEdge(logAuthRefusal(endpoint.path, returned.statusCode));
+                }
+                if (CODE_CHECK_PATHS.has(endpoint.path) && !isAPIError(returned)) {
                     await runEdge(creditRightCode(ctx, endpoint));
                     return;
                 }
@@ -407,7 +419,11 @@ function createAuth(ctx: GenericCtx<DataModel>) {
                                 new APIError("TOO_MANY_REQUESTS", { message: "Too many attempts for this email" })
                             );
                         }
-                    })
+                    }).pipe(
+                        Effect.tapError((error) =>
+                            isAuthAttempt(endpoint.path) ? logAuthRefusal(endpoint.path, error.statusCode) : Effect.void
+                        )
+                    )
                 )
             ),
         },

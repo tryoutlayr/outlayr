@@ -10,17 +10,36 @@ import type { Id } from "../_generated/id";
 import { DatabaseReader } from "../_generated/services";
 import analyticsChoicesTable from "../_generated/tables/analyticsChoices";
 import { postHogCaptureConfig } from "./config";
+import { refuseWhileDeleting } from "./syncGuards";
 
 // An app-open store sync can report first and replace this fallback with the actual expiry check.
 const INITIAL_PLAN_DELAY_MS = Duration.toMillis(Duration.seconds(10));
+const MAX_CRASH_CHOICES = 50;
+
+const choicesFor = Effect.fn("AnalyticsChoices.choicesFor")(function* choicesFor(userId: string, limit?: number) {
+    const choices = (yield* DatabaseReader)
+        .table(analyticsChoicesTable)
+        .index("by_userId", (q) => q.eq("userId", userId));
+    return yield* limit === undefined ? choices.collect() : choices.take(limit);
+});
 
 // No row means no device ever consented, so sharing needs at least one row and no dissent.
 export const sharesAnalytics = Effect.fn("AnalyticsChoices.sharesAnalytics")(function* sharesAnalytics(userId: string) {
-    const rows = yield* (yield* DatabaseReader)
-        .table(analyticsChoicesTable)
-        .index("by_userId", (q) => q.eq("userId", userId))
-        .collect();
+    const rows = yield* choicesFor(userId);
     return rows.length > 0 && rows.every((row) => row.share);
+});
+
+// Older apps never reported a crash choice, so a missing choice vetoes linking too.
+export const linksCrashReports = Effect.fn("AnalyticsChoices.linksCrashReports")(function* linksCrashReports(
+    userId: string
+) {
+    const rows = yield* choicesFor(userId, MAX_CRASH_CHOICES + 1);
+    return (
+        rows.length > 0 &&
+        rows.length <= MAX_CRASH_CHOICES &&
+        rows.every((row) => row.crash === true) &&
+        (yield* Effect.isSuccess(refuseWhileDeleting(userId)))
+    );
 });
 
 const isPending = Effect.fn("AnalyticsChoices.isPending")(function* isPending(

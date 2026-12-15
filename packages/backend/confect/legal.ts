@@ -20,6 +20,7 @@ const DECEMBER_6_NOTICE_AT_MS = Date.UTC(2026, 11, 6);
 const FREE_ALLOWANCE_NOTICE_AT_MS = Date.UTC(2026, 11, 12);
 // Clients compare both fields to the install instant. Include the publication day even on older builds.
 const DECEMBER_14_NOTICE_AT_MS = Date.UTC(2026, 11, 14, 23, 59, 59, 999);
+const SERVER_ERRORS_NOTICE_AT_MS = Date.UTC(2026, 11, 15, 23, 59, 59, 999);
 
 export const POLICY_NOTICES: readonly PolicyNotice[] = [
     {
@@ -2162,5 +2163,62 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
         document: "terms",
         effectiveAtMs: DECEMBER_14_NOTICE_AT_MS,
         postedAtMs: DECEMBER_14_NOTICE_AT_MS,
+    },
+    {
+        changes: {
+            de: [
+                {
+                    detail: "Fehler auf unserem Server tragen deine Konto-ID nur, solange Absturzberichte auf jedem Gerät und in jedem Profil deines Kontos eingeschaltet sind.",
+                    label: "Serverfehler gehen an PostHog",
+                },
+                {
+                    detail: "Welche Funktion ausgeführt wurde, wie lange es dauerte und ob sie fehlschlug, 90 Tage aufbewahrt, um Probleme zu beheben.",
+                    label: "Serverprotokolle",
+                },
+            ],
+            en: [
+                {
+                    detail: "Errors on our server carry your account ID only while crash reports are on for every device and profile on your account.",
+                    label: "Server errors go to PostHog",
+                },
+                {
+                    detail: "Which function ran, how long it took, and whether it failed, kept 90 days to fix problems.",
+                    label: "Server logs",
+                },
+            ],
+            es: [
+                {
+                    detail: "Los errores de nuestro servidor llevan tu ID de cuenta solo mientras los reportes de fallas están activados en cada dispositivo y perfil de tu cuenta.",
+                    label: "Los errores del servidor van a PostHog",
+                },
+                {
+                    detail: "Qué función se ejecutó, cuánto tardó y si falló, guardado 90 días para solucionar problemas.",
+                    label: "Registros del servidor",
+                },
+            ],
+            fr: [
+                {
+                    detail: "Les erreurs de notre serveur contiennent votre identifiant de compte uniquement tant que les rapports de plantage sont activés sur chaque appareil et profil de votre compte.",
+                    label: "Les erreurs du serveur vont à PostHog",
+                },
+                {
+                    detail: "Quelle fonction s’est exécutée, combien de temps cela a pris et si elle a échoué, conservé 90 jours pour corriger des problèmes.",
+                    label: "Journaux du serveur",
+                },
+            ],
+            pt: [
+                {
+                    detail: "Os erros do nosso servidor levam seu ID de conta só enquanto os relatórios de falhas estiverem ativados em cada dispositivo e perfil da sua conta.",
+                    label: "Os erros do servidor vão para o PostHog",
+                },
+                {
+                    detail: "Qual função foi executada, quanto tempo levou e se falhou, guardado por 90 dias para corrigir problemas.",
+                    label: "Registros do servidor",
+                },
+            ],
+        },
+        document: "privacy",
+        effectiveAtMs: SERVER_ERRORS_NOTICE_AT_MS,
+        postedAtMs: SERVER_ERRORS_NOTICE_AT_MS,
     },
 ];

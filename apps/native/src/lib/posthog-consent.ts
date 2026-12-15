@@ -31,12 +31,12 @@ export function useAnalyticsConsent() {
         }
         void (crash ? crashReporter.optIn() : crashReporter.optOut());
     });
-    useMirror([db, share, account], () => {
+    useMirror([db, share, crash, account], () => {
         if (db !== null && account) {
             fireAtomCommand(
                 appAtomRegistry,
                 reportAnalyticsChoiceCommand,
-                { profileId: ledgerKey(activeProfileId()), share },
+                { crash, profileId: ledgerKey(activeProfileId()), share },
                 {},
                 SILENT
             );

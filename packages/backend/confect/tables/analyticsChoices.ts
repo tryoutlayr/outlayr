@@ -3,6 +3,7 @@ import * as Schema from "effect/Schema";
 
 export default Table.make(() =>
     Schema.Struct({
+        crash: Schema.optional(Schema.Boolean),
         deviceId: Schema.String,
         profileId: Schema.String,
         share: Schema.Boolean,
