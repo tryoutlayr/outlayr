@@ -16,7 +16,7 @@ import { warnAndContinue } from "@/lib/warn-and-continue";
 import { Meta } from "./app-meta-core";
 import { ledgerZoneOf } from "./ledger-zone";
 
-const CHUNK = 2000;
+const CHUNK = 1000;
 // JS Date stops here; an offset probe one past it throws.
 const LAST_INSTANT = 8.64e15;
 const UI_YIELD = Duration.millis(1);
