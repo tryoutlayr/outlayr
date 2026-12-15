@@ -329,7 +329,7 @@ describe("paceCallouts", () => {
             entry(15, "2026-10-20", "rent", 900),
             entry(16, "2026-09-20", "rent", 900),
         ],
-    } as unknown as LedgerBooks;
+    };
     const paced = prepareLedger(books, NOW);
 
     it("includes a $0.57 day at exactly 15% of a $3.80 period", () => {
@@ -337,7 +337,7 @@ describe("paceCallouts", () => {
             {
                 ...books,
                 transactions: [entry(10, "2026-10-01", "food", 0.57), entry(11, "2026-10-02", "rent", 3.23)],
-            } as unknown as LedgerBooks,
+            },
             NOW
         );
         expect(paceCallouts(boundary, period, SCOPE, []).map((day) => day.total)).toEqual([0.57, 3.23]);
