@@ -2226,31 +2226,31 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
         changes: {
             de: [
                 {
-                    detail: "Kann die App eine Datei, die du aus einer anderen App importierst, nicht lesen, sendet sie an PostHog die gewählte App und den Grund, etwa dass die Datei kein Export dieser App ist. Nie die Datei oder ihren Inhalt. Ist Einstellungen › Analysedaten teilen aus, wird nichts gesendet.",
+                    detail: "Kann die App eine Datei, die du aus einer anderen App importierst, nicht lesen, sendet sie an PostHog, als Export welcher App sie die Datei lesen wollte, und den Grund, etwa dass die Datei nicht im Format dieser App ist. Nie die Datei oder ihren Inhalt. Ist Einstellungen › Analysedaten teilen aus, wird nichts gesendet.",
                     label: "Warum ein Import aus einer anderen App fehlschlug",
                 },
             ],
             en: [
                 {
-                    detail: "When the app can’t read a file you import from another app, it sends PostHog which app you chose and why, such as the file not being that app’s export. Never the file or anything in it. With Settings › Share analytics off, nothing is sent.",
+                    detail: "When the app can’t read a file you import from another app, it sends PostHog which app’s export it tried to read and why it couldn’t, such as the file not being in that app’s format. Never the file or anything in it. With Settings › Share analytics off, nothing is sent.",
                     label: "Why an import from another app failed",
                 },
             ],
             es: [
                 {
-                    detail: "Cuando la app no puede leer un archivo que importas desde otra app, envía a PostHog la app que elegiste y el motivo, por ejemplo que el archivo no es una exportación de esa app. Nunca el archivo ni su contenido. Con Configuración › Compartir analíticas desactivado, no se envía nada.",
+                    detail: "Cuando la app no puede leer un archivo que importas desde otra app, envía a PostHog como exportación de qué app intentó leerlo y el motivo, por ejemplo que el archivo no tiene el formato de esa app. Nunca el archivo ni su contenido. Con Configuración › Compartir analíticas desactivado, no se envía nada.",
                     label: "Por qué falló una importación desde otra app",
                 },
             ],
             fr: [
                 {
-                    detail: "Quand l’app ne peut pas lire un fichier que vous importez depuis une autre app, elle envoie à PostHog l’app choisie et la raison, par exemple que le fichier n’est pas un export de cette app. Jamais le fichier ni son contenu. Si Réglages › Partager les données d’analyse est désactivé, rien n’est envoyé.",
+                    detail: "Quand l’app ne peut pas lire un fichier que vous importez depuis une autre app, elle envoie à PostHog l’app dont elle a essayé de lire l’export et la raison, par exemple que le fichier n’est pas au format de cette app. Jamais le fichier ni son contenu. Si Réglages › Partager les données d’analyse est désactivé, rien n’est envoyé.",
                     label: "Pourquoi un import depuis une autre app a échoué",
                 },
             ],
             pt: [
                 {
-                    detail: "Quando o app não consegue ler um arquivo que você importa de outro app, ele envia ao PostHog o app escolhido e o motivo, como o arquivo não ser uma exportação desse app. Nunca o arquivo nem o conteúdo dele. Com Ajustes › Compartilhar análises desativado, nada é enviado.",
+                    detail: "Quando o app não consegue ler um arquivo que você importa de outro app, ele envia ao PostHog de qual app tentou ler a exportação e o motivo, como o arquivo não estar no formato desse app. Nunca o arquivo nem o conteúdo dele. Com Ajustes › Compartilhar análises desativado, nada é enviado.",
                     label: "Por que uma importação de outro app falhou",
                 },
             ],
