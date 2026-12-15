@@ -258,35 +258,35 @@
       ],
       "faq": [
         {
-          "answer": "Ingresa lo que pagó cada persona y la calculadora hace el resto. Por ejemplo, Ana pagó $90 por las compras del supermercado, Luis $30 por gasolina y Marta nada. El total es $120, así que a cada persona le corresponde pagar $40: Marta le paga $40 a Ana y Luis le paga $10 a Ana.",
-          "question": "¿Cómo divido las facturas entre 3 personas?"
+          "answer": "Anota lo que pagó cada persona y la calculadora hace el resto. Por ejemplo, Ana pagó $90 del súper, Luis $30 de gasolina y Marta nada. El total es $120, así que a cada uno le tocan $40: Marta le paga $40 a Ana y Luis le paga $10.",
+          "question": "¿Cómo divido los gastos entre 3 personas?"
         },
         {
-          "answer": "Divide el ingreso de cada persona entre el ingreso total de ambas para calcular la proporción que le corresponde. Por ejemplo, con sueldos netos de $4,000 y $2,000 al mes, las proporciones son del 67% y del 33%, así que un alquiler de $1,500 se reparte en $1,000 y $500. Esta calculadora divide en partes iguales, así que haz este cálculo primero.",
-          "question": "¿Cómo divido las facturas según los ingresos?"
+          "answer": "Divide el ingreso de cada uno entre el total de los dos. Por ejemplo, con sueldos netos de $4,000 y $2,000 al mes, las partes son 67% y 33%: una renta de $1,500 queda en $1,000 y $500. Esta calculadora divide en partes iguales, así que calcula esto antes.",
+          "question": "¿Cómo divido los gastos según los ingresos?"
         },
         {
-          "answer": "Las parejas suelen elegir entre tres opciones: dividir cada factura en partes iguales, dividirla en proporción a los ingresos o pagar todo desde una cuenta conjunta. Elijan la que les parezca justa a ambos, anótenla y revísenla cuando cambien los ingresos de cualquiera de los dos.",
-          "question": "¿Cómo debería dividir las facturas con mi cónyuge o pareja?"
+          "answer": "Las parejas suelen elegir una de tres formas: mitad y mitad, en proporción a los ingresos o todo desde una cuenta conjunta. Elijan la que a los dos les parezca justa, anótenla y revísenla cuando cambie el ingreso de alguno.",
+          "question": "¿Cómo divido los gastos con mi esposo, esposa o pareja?"
         },
         {
-          "answer": "Agrega el impuesto y la propina a la factura antes de dividirla. Por ejemplo, una cena de $80 con un impuesto del 8% y una propina del 20% sobre los $80 da un total de $102.40, unos $34.13 por persona si son tres. Si una persona pagó todo, ingresa $102.40 para ella y $0 para las demás.",
-          "question": "¿Cómo divido una factura con propina e impuesto?"
+          "answer": "Suma los impuestos y la propina antes de dividir. Por ejemplo, una cena de $80 con 8% de impuestos y 20% de propina sobre los $80 da $102.40, unos $34.13 por persona entre tres. Si una persona pagó todo, anota $102.40 para ella y $0 para las demás.",
+          "question": "¿Cómo divido una cuenta con propina e impuestos?"
         },
         {
-          "answer": "Usa la calculadora para cada parte del viaje, incluyendo solo a quienes estuvieron en esa parte, y luego suma lo que debe cada persona.",
-          "question": "¿Qué pasa si alguien se unió solo durante una parte del viaje?"
+          "answer": "Usa la calculadora una vez por cada parte del viaje, solo con quienes estuvieron, y luego suma lo que debe cada persona.",
+          "question": "¿Y si alguien solo estuvo en una parte del viaje?"
         },
         {
-          "answer": "Primero convierte todos los montos a una sola moneda, al tipo de cambio que acuerden, y luego ingrésalos aquí.",
+          "answer": "Convierte primero cada monto a una sola moneda, con la tasa que acuerden, y luego anótalos aquí.",
           "question": "Algunos pagamos en otra moneda. ¿Qué hago?"
         },
         {
-          "answer": "Sí. Cada persona tiene su propia cuenta en Outlayr, así que los préstamos que diste o recibiste, las ventas a crédito y lo que debes por un trabajo o una compra aparecen como saldo hasta que se paguen. Agrega un plan de pago con una fecha y Outlayr te muestra cuánto necesitas pagar al mes y si vas adelantado o atrasado. El plan gratis permite tener 4 cuentas y personas, y 2 planes de pago.",
-          "question": "¿Outlayr puede llevar un registro de quién me debe?"
+          "answer": "Sí. Cada persona tiene su propia cuenta en Outlayr, así que lo que prestaste, lo que te prestaron, lo que vendiste a crédito o lo que debes por un trabajo o una compra queda como saldo hasta que se paga. Ponle un plan de pago con fecha y Outlayr te muestra cuánto toca al mes y si vas adelantado o atrasado. El plan gratis permite 4 cuentas y personas y 2 planes de pago.",
+          "question": "¿Outlayr puede llevar quién me debe?"
         },
         {
-          "answer": "No. Los cálculos se hacen en tu navegador y nada de lo que escribes se guarda ni se envía a ningún lado.",
+          "answer": "No. Las cuentas se hacen en tu navegador, y nada de lo que escribes se guarda ni se envía.",
           "question": "¿Se guarda lo que escribo?"
         }
       ],
@@ -296,7 +296,7 @@
       },
       "lead": "Anota lo que pagó cada persona en un viaje, una cena o una casa compartida, y mira quién le paga a quién para quedar a mano.",
       "meta": {
-        "description": "Anota lo que pagó cada persona en un viaje, una cena o una casa compartida, y mira quién le paga a quién. Además, descubre cómo dividir los gastos según el ingreso, con tu esposo o esposa o incluyendo propina e impuestos.",
+        "description": "Anota lo que pagó cada persona en un viaje, una cena o una casa compartida y mira quién le paga a quién. Además: dividir según ingresos, en pareja o con propina.",
         "title": "Calculadora para dividir gastos: quién le debe a quién"
       },
       "method": [

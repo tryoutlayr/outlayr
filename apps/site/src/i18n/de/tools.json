@@ -258,36 +258,36 @@
       ],
       "faq": [
         {
-          "answer": "Gib ein, was jede Person bezahlt hat, und der Rechner erledigt den Rest. Zum Beispiel hat Ana $90 für Lebensmittel bezahlt, Luis $30 fürs Tanken und Marta nichts. Insgesamt sind es $120, also entfallen auf jede Person $40: Marta zahlt Ana $40 und Luis zahlt Ana $10.",
-          "question": "Wie teile ich Rechnungen unter 3 Personen auf?"
+          "answer": "Gib ein, was jede Person bezahlt hat, und der Rechner erledigt den Rest. Zum Beispiel hat Ana $90 für Lebensmittel bezahlt, Luis $30 fürs Tanken und Marta nichts. Insgesamt sind es $120, also $40 pro Person: Marta zahlt Ana $40, Luis zahlt Ana $10.",
+          "question": "Wie teile ich Kosten unter 3 Personen auf?"
         },
         {
-          "answer": "Teile die Einnahmen jeder Person durch eure gesamten Einnahmen, um ihren jeweiligen Anteil zu ermitteln. Bei monatlichen Nettogehältern von $4,000 und $2,000 betragen die Anteile zum Beispiel 67% und 33%. Eine Miete von $1,500 wird also in $1,000 und $500 aufgeteilt. Dieser Rechner teilt zu gleichen Teilen auf. Berechne diese Anteile deshalb zuerst.",
-          "question": "Wie teile ich Rechnungen im Verhältnis zu den Einnahmen auf?"
+          "answer": "Teile das Einkommen jeder Person durch euer gemeinsames Einkommen. Bei Nettogehältern von $4,000 und $2,000 im Monat sind die Anteile zum Beispiel 67% und 33%: Eine Miete von $1,500 teilt sich in $1,000 und $500. Dieser Rechner teilt gleichmäßig, rechne das also vorher aus.",
+          "question": "Wie teile ich Kosten nach Einkommen auf?"
         },
         {
-          "answer": "Paare wählen meist eine von drei Möglichkeiten: jede Rechnung zu gleichen Teilen aufteilen, sie im Verhältnis zu den Einnahmen aufteilen oder alles von einem Gemeinschaftskonto bezahlen. Wählt die Möglichkeit, die ihr beide fair findet, haltet sie schriftlich fest und prüft sie erneut, wenn sich bei einem von euch die Einnahmen ändern.",
-          "question": "Wie sollte ich Rechnungen mit meinem Ehe- oder Lebenspartner aufteilen?"
+          "answer": "Paare wählen meist eine von drei Varianten: halbe-halbe, im Verhältnis zum Einkommen oder alles über ein Gemeinschaftskonto. Wählt die, die ihr beide fair findet, haltet sie fest und prüft sie neu, wenn sich ein Einkommen ändert.",
+          "question": "Wie teile ich Kosten mit meinem Ehe- oder Lebenspartner?"
         },
         {
-          "answer": "Rechne Steuern und Trinkgeld zur Rechnung hinzu, bevor du sie aufteilst. Ein Abendessen für $80 mit 8% Steuern und 20% Trinkgeld auf die $80 kostet zum Beispiel insgesamt $102.40. Bei drei Personen sind das etwa $34.13 pro Person. Wenn eine Person alles bezahlt hat, gib für sie $102.40 und für die anderen jeweils $0 ein.",
-          "question": "Wie teile ich eine Rechnung mit Trinkgeld und Steuern auf?"
+          "answer": "Rechne Steuern und Trinkgeld vor dem Teilen dazu. Ein Abendessen für $80 mit 8% Steuern und 20% Trinkgeld auf die $80 kostet zum Beispiel $102.40, bei drei Personen etwa $34.13 pro Person. Hat eine Person alles bezahlt, gib für sie $102.40 und für die anderen $0 ein.",
+          "question": "Wie teile ich eine Rechnung mit Trinkgeld und Steuern?"
         },
         {
-          "answer": "Nutze den Rechner für jeden Reiseabschnitt einzeln und berücksichtige jeweils nur die Personen, die dabei waren. Rechne dann zusammen, wie viel jede Person insgesamt schuldet.",
-          "question": "Was ist, wenn jemand nur bei einem Teil der Reise dabei war?"
+          "answer": "Nutze den Rechner einmal für jeden Teil der Reise, nur mit den Leuten, die dabei waren, und rechne dann zusammen, was jeder schuldet.",
+          "question": "Was, wenn jemand nur bei einem Teil der Reise dabei war?"
         },
         {
-          "answer": "Rechne zuerst alle Beträge zum vereinbarten Wechselkurs in dieselbe Währung um und gib sie dann hier ein.",
-          "question": "Einige von uns haben in einer anderen Währung bezahlt. Was soll ich tun?"
+          "answer": "Rechne zuerst jeden Betrag in eine Währung um, zu dem Kurs, auf den ihr euch einigt, und gib sie dann hier ein.",
+          "question": "Einige von uns haben in einer anderen Währung bezahlt. Was tun?"
         },
         {
-          "answer": "Ja. Jede Person erhält in Outlayr ein eigenes Geldkonto. Geld, das du verliehen oder dir geliehen hast, das dir aus einem Verkauf auf Kredit zusteht oder das du für einen Auftrag oder Kauf schuldest, wird bis zur Rückzahlung als Saldo angezeigt. Füge einen Tilgungsplan mit einem Zieldatum hinzu. Outlayr zeigt dir, wie viel dafür monatlich nötig ist und ob du deinem Plan voraus bist oder hinterherhinkst. Der Gratis-Plan bietet Platz für 4 Geldkonten und Personen sowie 2 Tilgungspläne.",
-          "question": "Kann ich mit Outlayr im Blick behalten, wer mir Geld schuldet?"
+          "answer": "Ja. Jede Person bekommt in Outlayr ein eigenes Konto, sodass Geld, das du verliehen, geliehen, auf Kredit verkauft oder für eine Arbeit oder einen Kauf schuldest, als Saldo erscheint, bis es zurückgezahlt ist. Füge einen Rückzahlungsplan mit einem Datum hinzu, und Outlayr zeigt, was das im Monat bedeutet und ob du vorn oder hinten liegst. Der Gratis-Plan umfasst 4 Konten und Personen und 2 Rückzahlungspläne.",
+          "question": "Kann Outlayr festhalten, wer mir Geld schuldet?"
         },
         {
-          "answer": "Nein. Die Berechnung erfolgt in deinem Browser. Deine Eingaben werden weder gespeichert noch irgendwohin gesendet.",
-          "question": "Werden meine Eingaben gespeichert?"
+          "answer": "Nein. Die Berechnung läuft in deinem Browser, und nichts, was du eingibst, wird gespeichert oder irgendwohin gesendet.",
+          "question": "Wird gespeichert, was ich eingebe?"
         }
       ],
       "fields": {
@@ -296,7 +296,7 @@
       },
       "lead": "Gib ein, was jede Person für eine Reise, ein Abendessen oder ein gemeinsames Haus bezahlt hat, und sieh, wer wem etwas zahlt, damit es aufgeht.",
       "meta": {
-        "description": "Gib ein, was jede Person für eine Reise, ein Abendessen oder ein gemeinsames Haus bezahlt hat, und sieh, wer wem etwas zahlt. Erfahre außerdem, wie du Kosten nach Einnahmen, mit deinem Ehepartner oder unter Berücksichtigung von Trinkgeld und Steuern aufteilst.",
+        "description": "Gib ein, was jede Person für eine Reise, ein Essen oder ein geteiltes Zuhause bezahlt hat, und sieh, wer wem zahlt. Dazu: nach Einkommen, als Paar, mit Trinkgeld.",
         "title": "Rechner für geteilte Rechnungen: sehen, wer wem was schuldet"
       },
       "method": [
