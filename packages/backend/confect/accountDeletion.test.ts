@@ -772,7 +772,10 @@ describe("writes during account deletion", () => {
         }
     );
 
-    it("rechecks a store read that answered 504 for a deletion that starts afterwards", async () => {
+    it.each([
+        ["answered 504", () => Response.json({}, { status: 504 })],
+        ["sent an unreadable body", () => new Response("{", { status: 200 })],
+    ])("rechecks a store read that %s for a deletion that starts afterwards", async (_, answer) => {
         vi.useFakeTimers();
         try {
             const { client, resume, start, t, userId } = await preparedAccount();
@@ -782,7 +785,7 @@ describe("writes during account deletion", () => {
                     return Response.json({ deletion_errors: [] });
                 }
                 subscriber = init?.method !== "DELETE";
-                return Response.json({}, { status: subscriber ? 504 : 404 });
+                return subscriber ? answer() : Response.json({}, { status: 404 });
             });
             await client.action(api.revenuecat.syncFromStore, {});
             expect(subscriber).toBeTruthy();
