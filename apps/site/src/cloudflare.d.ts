@@ -10,6 +10,9 @@ interface Fetcher {
 interface Request {
     readonly cf?: Pick<import("@cloudflare/workers-types").IncomingRequestCfProperties, "country">;
 }
+interface RequestInit {
+    cf?: { cacheEverything?: boolean; cacheTtlByStatus?: Record<string, number> };
+}
 interface CacheStorage {
     readonly default: Cache;
 }

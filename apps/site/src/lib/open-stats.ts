@@ -2,6 +2,7 @@ import { ConvexHttpClient } from "convex/browser";
 import { makeFunctionReference } from "convex/server";
 
 import { ENV } from "@/env";
+import { edgeCached } from "@/lib/edge-cache";
 
 type Monthly<K extends string> = readonly ({ readonly month: string } & Readonly<Record<K, number>>)[];
 
@@ -22,13 +23,19 @@ export interface OpenStats {
 
 const latest = makeFunctionReference<"query", Record<string, never>, OpenStats | null>("openStats:latest");
 
+// The stats are recomputed on a schedule, so a few minutes of staleness costs nothing.
+const STATS_TTL_SECONDS = 600;
+
+const queryLatest = (url: string) =>
+    edgeCached("open-stats", STATS_TTL_SECONDS, () => new ConvexHttpClient(url).query(latest, {}));
+
 export async function getOpenStats() {
     const url = ENV.VITE_CONVEX_URL;
     if (!url) {
         return null;
     }
     try {
-        return await new ConvexHttpClient(url).query(latest, {});
+        return await queryLatest(url);
     } catch (error) {
         if (error instanceof Error && error.message.includes("Could not find public function")) {
             return null;
@@ -51,7 +58,7 @@ export async function getHomeStats() {
         timer = setTimeout(resolve, PROOF_TIMEOUT_MS, null);
     });
     try {
-        const stats = await Promise.race([new ConvexHttpClient(url).query(latest, {}), timeout]);
+        const stats = await Promise.race([queryLatest(url), timeout]);
         const week = stats?.posthog?.weeks.at(-1);
         const thisMonth = new Date().toISOString().slice(0, MONTH_LENGTH);
         return {

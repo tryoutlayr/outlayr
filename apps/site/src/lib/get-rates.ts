@@ -4,12 +4,15 @@ import type { Rate, RateSlug } from "./rates";
 const FRESH_FOR_MS = 3 * 60 * 60 * 1000;
 const RETRY_AFTER_MS = 60 * 1000;
 const FETCH_TIMEOUT_MS = 5000;
+const FEED_TTL_SECONDS = 900;
 
 const cache = new Map<RateSlug, { expires: number; rates: Promise<Rate[] | null> }>();
 
 async function fetchQuotes(url: string): Promise<unknown[] | null> {
     try {
         const response = await fetch(url, {
+            // Each Worker isolate starts with an empty cache, so the data center's cache holds the feed between them.
+            cf: { cacheEverything: true, cacheTtlByStatus: { "200-299": FEED_TTL_SECONDS, "300-599": 0 } },
             headers: { accept: "application/json" },
             signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
         });
