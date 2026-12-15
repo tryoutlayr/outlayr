@@ -17,6 +17,8 @@ import { Meta } from "./app-meta-core";
 import { ledgerZoneOf } from "./ledger-zone";
 
 const CHUNK = 2000;
+// JS Date stops here; an offset probe one past it throws.
+const LAST_INSTANT = 8.64e15;
 const UI_YIELD = Duration.millis(1);
 
 export class RefileDaysError extends Schema.TaggedError<RefileDaysError>()("RefileDaysError", {
@@ -38,10 +40,10 @@ function firstOffsetChange(from: number, to: number, offset: number, offsetAt: O
 
 // Spans of instants that share a filing. Inside one, the offset holds and no local midnight passes,
 // so the wall date and its filing do too; a few thousand spans replace a JS call per row.
-export function filingPieces(utcDays: readonly number[], offsetAt: OffsetAt): Piece[] {
+export function filingPieces(utcDays: Iterable<number>, offsetAt: OffsetAt): Piece[] {
     const pieces: Piece[] = [];
     for (const from of utcDays) {
-        const until = from + DAY_MS;
+        const until = Math.min(from + DAY_MS, LAST_INSTANT + 1);
         let start = from;
         while (start < until) {
             const offset = offsetAt(start);
@@ -50,51 +52,54 @@ export function filingPieces(utcDays: readonly number[], offsetAt: OffsetAt): Pi
                 end = firstOffsetChange(start, end - 1, offset, offsetAt);
             }
             const { day, month } = filedOn(start, offsetAt);
-            const last = pieces.at(-1);
-            if (last?.[1] === start && last[2] === day && last[3] === month) {
-                last[1] = end;
-            } else {
-                pieces.push([start, end, day, month]);
-            }
+            pieces.push([start, end, day, month]);
             start = end;
         }
     }
     return pieces;
 }
 
-function loadPieces(db: Database, zone: LedgerZone) {
-    const utcDays = db
-        .all<{ utcDay: number }>(
-            sql`SELECT DISTINCT date - ((date % ${DAY_MS}) + ${DAY_MS}) % ${DAY_MS} AS utcDay
-                FROM (SELECT date FROM transactions UNION ALL SELECT date FROM transfers) ORDER BY utcDay`
-        )
-        .map(({ utcDay }) => utcDay);
-    db.run(sql`DROP TABLE IF EXISTS temp.refile_pieces`);
-    db.run(sql`CREATE TEMP TABLE refile_pieces (start INTEGER PRIMARY KEY, end INTEGER NOT NULL,
-        day INTEGER NOT NULL, month INTEGER NOT NULL)`);
-    db.run(sql`INSERT INTO temp.refile_pieces SELECT value ->> 0, value ->> 1, value ->> 2, value ->> 3
-        FROM json_each(${JSON.stringify(filingPieces(utcDays, zone.offsetAt))})`);
-}
+const utcDayOf = sql`date - ((date % ${DAY_MS}) + ${DAY_MS}) % ${DAY_MS}`;
 
-// Rows whose UTC day had no piece were written after the scan, by a writer already filing in this zone.
 interface Chunk {
     changed: number;
     next: string | undefined;
 }
 
-function refileChunk(db: Database, table: "transactions" | "transfers", after: string): Chunk {
+// Spans come from the chunk's own rows inside its transaction, so a row written since the pass
+// began still finds one. `filed` holds the UTC days already in the temp table.
+function refileChunk(
+    db: Database,
+    table: "transactions" | "transfers",
+    zone: LedgerZone,
+    filed: Set<number>,
+    after: string | undefined
+): Chunk {
     const rows = sql.identifier(table);
+    const from = after === undefined ? sql`1` : sql`${rows}.id > ${after}`;
     const last = db.get<{ id: string | null }>(
-        sql`SELECT max(id) AS id FROM (SELECT id FROM ${rows} WHERE id > ${after} ORDER BY id LIMIT ${CHUNK})`
+        sql`SELECT max(id) AS id FROM (SELECT id FROM ${rows} WHERE ${from} ORDER BY id LIMIT ${CHUNK})`
     )?.id;
     if (last === null || last === undefined) {
         return { changed: 0, next: undefined };
     }
+    const inChunk = sql`${from} AND ${rows}.id <= ${last}`;
+    const utcDays = db
+        .all<{ utcDay: number }>(sql`SELECT DISTINCT ${utcDayOf} AS utcDay FROM ${rows} WHERE ${inChunk}`)
+        .map(({ utcDay }) => utcDay)
+        .filter((utcDay) => !filed.has(utcDay));
+    if (utcDays.length > 0) {
+        db.run(sql`INSERT INTO temp.refile_pieces SELECT value ->> 0, value ->> 1, value ->> 2, value ->> 3
+            FROM json_each(${JSON.stringify(filingPieces(utcDays, zone.offsetAt))})`);
+    }
     db.run(sql`UPDATE ${rows} SET day = piece.day, month = piece.month FROM temp.refile_pieces AS piece
-        WHERE ${rows}.id > ${after} AND ${rows}.id <= ${last}
+        WHERE ${inChunk}
         AND piece.start = (SELECT max(start) FROM temp.refile_pieces WHERE start <= ${rows}.date)
-        AND ${rows}.date < piece.end AND (${rows}.day != piece.day OR ${rows}.month != piece.month)`);
+        AND (${rows}.day != piece.day OR ${rows}.month != piece.month)`);
     const changed = db.get<{ changed: number }>(sql`SELECT changes() AS changed`)?.changed ?? 0;
+    for (const utcDay of utcDays) {
+        filed.add(utcDay);
+    }
     return { changed, next: last };
 }
 
@@ -106,6 +111,8 @@ const batch = Effect.fn("RefileDays.batch")(function* batch<A>(db: Database, run
     return { ms, result };
 });
 
+const dropPieces = (db: Database) => Effect.sync(() => db.run(sql`DROP TABLE IF EXISTS temp.refile_pieces`));
+
 export const refileDays = Effect.fn("RefileDays.refileDays")(
     function* refileDays(db: Database, zone: LedgerZone) {
         let changed = 0;
@@ -113,27 +120,37 @@ export const refileDays = Effect.fn("RefileDays.refileDays")(
         if (zone.timeZone === null || (yield* Meta.get(db, "dayZone")) === zone.timeZone) {
             return { changed, maxBatchMs };
         }
-        // If interrupted and switched back, the previous zone must not look complete either.
-        yield* Meta.remove(db, ["dayZone"]);
-        maxBatchMs = (yield* batch(db, () => loadPieces(db, zone))).ms;
+        // Never a zone name, so an interrupted pass looks incomplete to every zone. A restore mid-pass
+        // removes it, and the pass then leaves the zone unstamped for the queued one to redo.
+        const pending = `refiling:${zone.timeZone}`;
+        yield* Meta.set(db, "dayZone", pending);
+        yield* dropPieces(db);
+        db.run(sql`CREATE TEMP TABLE refile_pieces (start INTEGER PRIMARY KEY, end INTEGER NOT NULL,
+            day INTEGER NOT NULL, month INTEGER NOT NULL)`);
+        const filed = new Set<number>();
         for (const table of ["transactions", "transfers"] as const) {
-            let after: string | undefined = "";
-            while (after !== undefined) {
-                const cursor: string = after;
-                const { ms, result } = yield* batch(db, (): Chunk => refileChunk(db, table, cursor));
+            let after: string | undefined;
+            do {
+                const cursor = after;
+                const { ms, result } = yield* batch(db, (): Chunk => refileChunk(db, table, zone, filed, cursor));
                 maxBatchMs = Math.max(maxBatchMs, ms);
                 changed += result.changed;
                 after = result.next;
-            }
+            } while (after !== undefined);
         }
-        yield* Meta.set(db, "dayZone", zone.timeZone);
+        const { timeZone } = zone;
+        yield* transaction(
+            db,
+            Effect.gen(function* stamp() {
+                if ((yield* Meta.get(db, "dayZone")) === pending) {
+                    yield* Meta.set(db, "dayZone", timeZone);
+                }
+            }),
+            failed
+        );
         return { changed, maxBatchMs };
     },
-    (effect, db) =>
-        Effect.ensuring(
-            effect,
-            Effect.sync(() => db.run(sql`DROP TABLE IF EXISTS temp.refile_pieces`))
-        )
+    (effect, db) => Effect.ensuring(effect, dropPieces(db))
 );
 
 // Both zone keys are bookkeeping, outside the settings stream. Subscribe before the initial read so

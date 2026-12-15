@@ -138,7 +138,7 @@ describe("re-filing local ledger days", () => {
         sqlite.exec(`CREATE TRIGGER interrupt BEFORE UPDATE ON transactions WHEN OLD.id = '2001'
             BEGIN SELECT RAISE(ABORT, 'interrupted'); END`);
         await expect(Effect.runPromise(refileDays(db, caracas))).rejects.toThrow();
-        expect(Meta.getSync(db, "dayZone")).toBeNull();
+        expect(["America/Caracas", "Europe/Madrid"]).not.toContain(Meta.getSync(db, "dayZone"));
         const converted = () =>
             sqlite
                 .prepare("SELECT count(*) FROM transactions WHERE day = ? AND month = ?")
@@ -148,6 +148,39 @@ describe("re-filing local ledger days", () => {
         sqlite.exec("DROP TRIGGER interrupt");
         expect((await Effect.runPromise(refileDays(db, caracas))).changed).toBe(2);
         expect(converted()).toBe(2002);
+        expect(Meta.getSync(db, "dayZone")).toBe("America/Caracas");
+    });
+
+    it("leaves the zone unstamped when a restore lands between batches, so the next pass redoes it", async () => {
+        const sqlite = migratedSqlite();
+        withAsyncTransactions(sqlite);
+        const db = testDatabase(sqlite);
+        const date = new Date("2024-04-01T01:00Z");
+        const original = zonedCalendar(madrid).calendar(date);
+        const target = zonedCalendar(caracas).calendar(date);
+        const insert = sqlite.prepare(
+            "INSERT INTO transactions (id, date, day, month, amount, income, updatedAt) VALUES (?, ?, ?, ?, 1, 0, 1)"
+        );
+        for (let id = 0; id < 2002; id += 1) {
+            insert.run(String(id).padStart(4, "0"), date.getTime(), original.day.getTime(), original.month.getTime());
+        }
+        await Effect.runPromise(Meta.set(db, "dayZone", "Europe/Madrid"));
+        // What restoreArchive does: drop the marker and bring back rows the pass already moved.
+        sqlite.exec(`CREATE TRIGGER restore AFTER UPDATE OF day ON transactions WHEN NEW.id = '2001' BEGIN
+            DELETE FROM appMeta WHERE key = 'dayZone';
+            UPDATE transactions SET day = ${original.day.getTime()}, month = ${original.month.getTime()} WHERE id = '0000';
+        END`);
+        await Effect.runPromise(refileDays(db, caracas));
+        sqlite.exec("DROP TRIGGER restore");
+        expect(Meta.getSync(db, "dayZone")).toBeNull();
+
+        expect((await Effect.runPromise(refileDays(db, caracas))).changed).toBe(1);
+        expect(
+            sqlite
+                .prepare("SELECT count(*) FROM transactions WHERE day = ? AND month = ?")
+                .pluck()
+                .get(target.day.getTime(), target.month.getTime())
+        ).toBe(2002);
         expect(Meta.getSync(db, "dayZone")).toBe("America/Caracas");
     });
 });
