@@ -39,6 +39,7 @@
         "@edge-runtime/vm": "^5.0.0",
         "@types/node": "^26.6.5",
         "convex-test": "^0.0.71",
+        "fast-check": "^4.11.0",
         "react": "19.3.1",
         "typescript": "catalog:",
         "vite": "catalog:"

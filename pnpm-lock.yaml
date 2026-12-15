@@ -1080,6 +1080,9 @@ importers:
       convex-test:
         specifier: ^0.0.71
         version: 0.0.71(convex@1.51.1(patch_hash=9b98b9a0923daa32e6c72a75f60a6c6151f38808845acf4abf6c603138fddebc)(react@19.3.1))
+      fast-check:
+        specifier: ^4.11.0
+        version: 4.11.0
       react:
         specifier: 19.3.1
         version: 19.3.1

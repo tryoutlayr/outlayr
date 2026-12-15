@@ -25,6 +25,7 @@ Start with the [README](../README.md). Internal notes keep decisions, constraint
 - [Add button beside the tab bar (parked)](./internals/add-button-beside-tab-bar.md)
 - [Referrals](./internals/referrals.md)
 - [Guest purchases](./internals/guest-purchases.md)
+- [Pro entitlement](./internals/entitlements.md)
 - [Paywall analytics](./internals/paywall-analytics.md)
 - [Web app: server render, local clicks](./internals/web-rendering.md)
 - [App meta registry](./internals/app-meta.md)
