@@ -587,19 +587,38 @@ function statedBalances(resolved: Resolved, inputs: RunInputs) {
 function endingCents(written: Written, account: AccountRow): number {
     let balance = account.initialCents;
     for (const entry of written.entries) {
-        if (entry.account === account.key && entry.currency === account.currency) {
+        if (entry.account === account.key) {
             balance += entry.income ? entry.cents : -entry.cents;
         }
     }
     for (const transfer of written.transfers) {
-        if (transfer.fromAccount === account.key && transfer.fromCurrency === account.currency) {
+        if (transfer.fromAccount === account.key) {
             balance -= transfer.fromCents;
         }
-        if (transfer.toAccount === account.key && transfer.toCurrency === account.currency) {
+        if (transfer.toAccount === account.key) {
             balance += transfer.toCents;
         }
     }
     return balance;
+}
+
+// A movement in another currency cannot add to this balance, so its presence alone breaks the law.
+function movementCurrencies(written: Written, account: AccountRow): string[] {
+    const currencies = new Set<string>();
+    for (const entry of written.entries) {
+        if (entry.account === account.key) {
+            currencies.add(entry.currency);
+        }
+    }
+    for (const transfer of written.transfers) {
+        if (transfer.fromAccount === account.key) {
+            currencies.add(transfer.fromCurrency);
+        }
+        if (transfer.toAccount === account.key) {
+            currencies.add(transfer.toCurrency);
+        }
+    }
+    return [...currencies].filter((currency) => currency !== account.currency);
 }
 
 const STATES = [
@@ -806,6 +825,7 @@ const CONSTRUCTED = [
                 pairs: true,
                 entries: [
                     entry({ echo: true, withDefault: true }),
+                    entry({ account: 1, withDefault: true }),
                     entry({ account: 1, income: true, withDefault: true }),
                 ],
             }),
@@ -1028,11 +1048,12 @@ describe("import plan oracle", () => {
                     .map((row) => ({
                         currency: row.currency,
                         ending: endingCents(trace.written, row),
+                        foreignMovements: movementCurrencies(trace.written, row),
                         existingId: row.existingId,
                         stated: row.expectedCents,
                     }));
                 const verdict = differs(`ending balance of ${key}`, "balance lands", actual, [
-                    { currency, ending: stated, existingId: null, stated },
+                    { currency, ending: stated, existingId: null, foreignMovements: [], stated },
                 ]);
                 if (verdict != null) {
                     return verdict;
