@@ -123,6 +123,9 @@ export async function settleFinishedDeletion(
         }
         // Another account signed in meanwhile owns the stores now; a failed check throws and keeps the record.
         const signedIn = await hasSession();
+        if (readDeletion()?.resumeSecret !== stored.resumeSecret) {
+            return;
+        }
         rememberDeletion(null);
         if (!signedIn) {
             await forgetCopy();

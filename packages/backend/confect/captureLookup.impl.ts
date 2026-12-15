@@ -51,11 +51,11 @@ const register = FunctionImpl.make(
                 ctx.db
                     .query("captureKeys")
                     .withIndex("by_userId", (q) => q.eq("userId", userId))
-                    .take(MAX_DEVICES)
+                    .take(2 * MAX_DEVICES)
             );
-            const [oldest] = keys;
-            if (oldest && keys.length === MAX_DEVICES) {
-                yield* writer.table(captureKeysTable).delete(oldest._id);
+            // Older accounts can already exceed the cap. Leave one slot for this device.
+            for (const key of keys.slice(0, Math.max(0, keys.length + 1 - MAX_DEVICES))) {
+                yield* writer.table(captureKeysTable).delete(key._id);
             }
             const keyHash = yield* sha256Hex(args.key);
             yield* writer.table(captureKeysTable).insert({ deviceId: args.deviceId, keyHash, userId });

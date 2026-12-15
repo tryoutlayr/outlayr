@@ -53,6 +53,8 @@ const WebhookCustomer = Schema.Struct({
     aliases: Schema.optional(Schema.Unknown),
     transferred_from: Schema.optional(Schema.Unknown),
     transferred_to: Schema.optional(Schema.Unknown),
+    redeemed_by: Schema.optional(Schema.Unknown),
+    redeemed_from: Schema.optional(Schema.Unknown),
 });
 const hasPayload = Schema.is(Schema.Struct({ payload: WebhookCustomer }));
 
@@ -60,8 +62,15 @@ const hasPayload = Schema.is(Schema.Struct({ payload: WebhookCustomer }));
 const isCustomerId = Schema.is(Schema.String.check(Schema.isPattern(/^[a-z0-9]{32,37}$/)));
 
 function customerIds(payload: typeof WebhookCustomer.Type) {
-    const { app_user_id, original_app_user_id, aliases, transferred_from, transferred_to } = payload;
-    const ids = [app_user_id, original_app_user_id, aliases, transferred_from, transferred_to].flat();
+    const ids = [
+        payload.app_user_id,
+        payload.original_app_user_id,
+        payload.aliases,
+        payload.transferred_from,
+        payload.transferred_to,
+        payload.redeemed_by,
+        payload.redeemed_from,
+    ].flat();
     return [...new Set(ids.filter(isCustomerId))];
 }
 

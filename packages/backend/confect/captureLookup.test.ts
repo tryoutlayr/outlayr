@@ -97,6 +97,33 @@ describe("capture lookup", () => {
         ]);
     });
 
+    it("brings an existing over-cap account back under the limit, keeping its newest keys", async () => {
+        const t = setup();
+        const user = await seedAuthUser(t);
+        await t.run(async (ctx) => {
+            for (let n = 0; n < 25; n += 1) {
+                await ctx.db.insert("captureKeys", { userId: user.userId, deviceId: String(n), keyHash: String(n) });
+            }
+        });
+        const client = authenticatedAs(t, user);
+        for (const deviceId of ["phone", "tablet"]) {
+            await client.mutation(api.captureLookup.register, { deviceId, key: KEY + deviceId });
+        }
+        const rows = await t.run((ctx) => ctx.db.query("captureKeys").collect());
+        expect(rows.map((row) => row.deviceId)).toStrictEqual([
+            "17",
+            "18",
+            "19",
+            "20",
+            "21",
+            "22",
+            "23",
+            "24",
+            "phone",
+            "tablet",
+        ]);
+    });
+
     it("answers on the spot and leaves the answer under the capture id for the capturing phone only", async () => {
         const t = setup();
         const user = await deviceWithKey(t);

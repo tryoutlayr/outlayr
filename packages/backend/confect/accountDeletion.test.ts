@@ -170,7 +170,36 @@ describe("sweeping abandoned jobs", () => {
 
 describe("billing erasure", () => {
     afterEach(() => {
+        vi.unstubAllEnvs();
         vi.unstubAllGlobals();
+    });
+
+    it("erases every matching Stripe customer across search pages before finishing billing", async () => {
+        vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_deletion");
+        const { owner, resumeSecret, t } = await purgedJob();
+        const customers = new Set(["cus_first", "cus_second", "cus_third"]);
+        vi.stubGlobal("fetch", async (input: URL, init?: RequestInit) => {
+            const url = new URL(input);
+            if (url.pathname === "/v1/customers/search") {
+                expect(url.searchParams.get("query")).toBe(`metadata['app_user_id']:'${owner.userId}'`);
+                if (url.searchParams.get("page") === "page+2") {
+                    return Response.json({ data: [{ id: "cus_third" }], has_more: false });
+                }
+                return Response.json({
+                    data: [{ id: "cus_first" }, { id: "cus_second" }],
+                    has_more: true,
+                    next_page: "page+2",
+                });
+            }
+            if (url.hostname === "api.stripe.com" && init?.method === "DELETE") {
+                customers.delete(url.pathname.slice("/v1/customers/".length));
+            }
+            return Response.json({ deletion_errors: [] });
+        });
+        await expect(t.action(api.accountDeletion.eraseBilling, { resumeSecret })).resolves.toMatchObject({
+            phase: "billingErased",
+        });
+        expect(customers.size).toBe(0);
     });
 
     it("erases upstream first, then the mirror, and only then lets auth deletion proceed", async () => {
@@ -498,6 +527,20 @@ async function connectAgent(t: TestConvex<typeof schema>, userId: string) {
     await t.action(internal.mcp.createApiKeyForUser, { userId });
 }
 
+async function seedGrants(t: TestConvex<typeof schema>, userId: string, count: number) {
+    await t.run(async (ctx) => {
+        for (let n = 0; n < count; n += 1) {
+            await ctx.runMutation(components.mcp.grants.createApiKey, {
+                userId,
+                name: "agent",
+                resource: "https://example.convex.site/mcp",
+                scopes: ["ledger:read"],
+                hash: `hash-${n}`,
+            });
+        }
+    });
+}
+
 const agentConnections = (t: TestConvex<typeof schema>, userId: string) =>
     t.run((ctx) => ctx.runQuery(components.mcp.grants.list, { userId }));
 
@@ -706,12 +749,22 @@ describe("writes during account deletion", () => {
                             return Response.json({}, { status: 503 });
                         }
                         subscriber = false;
+                        return Response.json({}, { status: 404 });
                     }
                     return Response.json({ deletion_errors: [] });
                 });
                 await client.action(api.revenuecat.syncFromStore, {});
                 expect(subscriber).toBeTruthy();
-                await t.finishAllScheduledFunctions(vi.runAllTimers);
+                vi.advanceTimersByTime(0);
+                await t.finishInProgressScheduledFunctions();
+                vi.advanceTimersByTime(60_000);
+                await t.finishInProgressScheduledFunctions();
+                expect(subscriber).toBe(!passed);
+
+                // An upstream request can still commit after the first successful cleanup.
+                subscriber = true;
+                vi.advanceTimersByTime(14 * 60_000);
+                await t.finishInProgressScheduledFunctions();
                 expect(subscriber).toBe(!passed);
             } finally {
                 vi.useRealTimers();
@@ -719,11 +772,39 @@ describe("writes during account deletion", () => {
         }
     );
 
+    it("retries a queued RevenueCat deletion before the delayed confirmation", async () => {
+        vi.useFakeTimers();
+        try {
+            const { owner, t } = await purgedJob();
+            let subscriber = "present";
+            vi.stubGlobal("fetch", async (input: URL) => {
+                if (String(input) !== `https://api.revenuecat.com/v1/subscribers/${owner.userId}`) {
+                    return Response.json({ deletion_errors: [] });
+                }
+                if (subscriber === "present") {
+                    subscriber = "queued";
+                    return Response.json({});
+                }
+                subscriber = "gone";
+                return Response.json({}, { status: 404 });
+            });
+            await t.action(internal.accountDeletion.eraseLateWrites, { userId: owner.userId, attempt: 1 });
+            expect(subscriber).toBe("queued");
+            vi.advanceTimersByTime(60_000);
+            await t.finishInProgressScheduledFunctions();
+            expect(subscriber).toBe("gone");
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it("rejects MCP tools even if a token survives the first revocation page", async () => {
         vi.stubEnv("CONVEX_SITE_URL", "https://example.convex.site");
-        const { t, userId, start } = await preparedAccount();
+        const { client, t, userId, start } = await preparedAccount();
+        const { apiKey, id } = await client.action(api.mcp.createApiKey, { name: "agent" });
+        await seedGrants(t, userId, 12);
         await start();
-        const { apiKey } = await t.action(internal.mcp.createApiKeyForUser, { userId });
+        expect((await agentConnections(t, userId)).some((grant) => grant._id === id)).toBeTruthy();
         const response = await t.fetch("/mcp", {
             method: "POST",
             headers: {
@@ -754,16 +835,10 @@ describe("writes during account deletion", () => {
                         data: { createdAt: now, updatedAt: now, expiresAt: UNEXPIRED, userId, token: `session-${n}` },
                     },
                 });
-                await ctx.runMutation(components.mcp.grants.createApiKey, {
-                    userId,
-                    name: "agent",
-                    resource: "https://example.convex.site/mcp",
-                    scopes: ["ledger:read"],
-                    hash: `hash-${n}`,
-                });
                 await ctx.db.insert("captureKeys", { userId, deviceId: String(n), keyHash: String(n) });
             }
         });
+        await seedGrants(t, userId, 13);
         await start();
         const keys = () => t.run((ctx) => ctx.db.query("captureKeys").first());
         const ledger = () => t.run((ctx) => ctx.db.query("convertedPayments").first());
@@ -943,6 +1018,39 @@ describe("auth deletion", () => {
         await expect(authRows(t, "session", owner.userId)).resolves.toHaveLength(0);
     });
 
+    it("rolls back an OAuth account linked after the last auth sweep", async () => {
+        stubUpstream(200);
+        const { owner, resumeSecret, t } = await purgedJob();
+        const link = () =>
+            t.action(async (ctx) => {
+                const auth = await createAuth(ctx).$context;
+                return await auth.internalAdapter.linkAccount({
+                    userId: owner.userId,
+                    providerId: "google",
+                    accountId: "google-subject",
+                });
+            });
+        await expect(link()).resolves.toMatchObject({ userId: owner.userId });
+        await t.action(api.accountDeletion.eraseBilling, { resumeSecret });
+        await t.mutation(api.accountDeletion.advance, { resumeSecret });
+        await t.mutation(api.accountDeletion.advance, { resumeSecret });
+        await expect(link()).rejects.toThrow("Account no longer exists");
+        await expect(authRows(t, "account", owner.userId)).resolves.toHaveLength(0);
+    });
+
+    it("revokes an API key minted after the final sweep without returning its secret", async () => {
+        stubUpstream(200);
+        const { owner, resumeSecret, t } = await purgedJob();
+        await t.action(api.accountDeletion.eraseBilling, { resumeSecret });
+        await t.mutation(api.accountDeletion.advance, { resumeSecret });
+        await expect(t.mutation(api.accountDeletion.advance, { resumeSecret })).resolves.toMatchObject({
+            phase: "complete",
+        });
+
+        await expect(connectAgent(t, owner.userId)).rejects.toThrow("Not signed in");
+        await expect(agentConnections(t, owner.userId)).resolves.toHaveLength(0);
+    });
+
     it.each([true, false])("checks the owner of an exchanged OAuth code (erased: %s)", async (erased) => {
         vi.stubEnv("CONVEX_SITE_URL", "https://example.convex.site");
         stubUpstream(200);
@@ -993,13 +1101,17 @@ describe("auth deletion", () => {
         stubUpstream(200);
         const { owner, resumeSecret, t } = await purgedJob();
         await linkAppleAccount(t, owner.userId);
-        await connectAgent(t, owner.userId);
-        await expect(agentConnections(t, owner.userId)).resolves.toHaveLength(1);
+        await seedGrants(t, owner.userId, 12);
         await t.action(api.accountDeletion.eraseBilling, { resumeSecret });
         await expect(t.mutation(api.accountDeletion.advance, { resumeSecret })).resolves.toMatchObject({
             phase: "authDeleting",
         });
 
+        await expect(t.mutation(api.accountDeletion.advance, { resumeSecret })).resolves.toMatchObject({
+            phase: "authDeleting",
+        });
+        await expect(authRows(t, "user", owner.userId)).resolves.toHaveLength(1);
+        await expect(agentConnections(t, owner.userId)).resolves.not.toHaveLength(0);
         await expect(t.mutation(api.accountDeletion.advance, { resumeSecret })).resolves.toMatchObject({
             phase: "complete",
         });

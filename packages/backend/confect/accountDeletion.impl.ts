@@ -502,28 +502,23 @@ const revokeProviderToken = FunctionImpl.make(
     }, Effect.orDie)
 );
 
+// Each grant can cost 2,001 deletes. Leave room in the 16,000-write transaction for the rest of the sweep.
+const GRANT_DELETE_PAGE = 6;
+
 const revokeAgentConnections = Effect.fn("AccountDeletion.revokeAgentConnections")(function* revokeAgentConnections(
-    userId: string,
-    drain = false
+    userId: string
 ) {
     const ctx = yield* MutationCtx;
-    let grants = yield* Effect.promise(() => ctx.runQuery(components.mcp.grants.list, { userId }));
-    // Each page must be gone before the next read.
-    while (grants.length > 0) {
-        yield* Effect.all(
-            grants
-                .slice(0, AUTH_DELETE_PAGE)
-                .map((grant) =>
-                    Effect.promise(() => ctx.runMutation(components.mcp.grants.revoke, { grantId: grant._id, userId }))
-                ),
-            { concurrency: "unbounded", discard: true }
-        );
-        if (!drain) {
-            return grants.length <= AUTH_DELETE_PAGE;
-        }
-        grants = yield* Effect.promise(() => ctx.runQuery(components.mcp.grants.list, { userId }));
-    }
-    return true;
+    const grants = yield* Effect.promise(() => ctx.runQuery(components.mcp.grants.list, { userId }));
+    yield* Effect.all(
+        grants
+            .slice(0, GRANT_DELETE_PAGE)
+            .map((grant) =>
+                Effect.promise(() => ctx.runMutation(components.mcp.grants.revoke, { grantId: grant._id, userId }))
+            ),
+        { concurrency: "unbounded", discard: true }
+    );
+    return grants.length <= GRANT_DELETE_PAGE;
 });
 
 const revokeAccess = Effect.fn("AccountDeletion.revokeAccess")(function* revokeAccess(userId: string | null) {
@@ -580,6 +575,9 @@ const advance = FunctionImpl.make(
                 yield* writer.table(accountDeletionJobsTable).patch(job._id, { phase: "authDeleting" });
                 return publicStatus({ ...job, phase: "authDeleting" });
             }
+            if (!(yield* revokeAccess(userId))) {
+                return publicStatus(job);
+            }
             // Finish the last sweep and remove the user atomically so a late writer cannot slip between them.
             const sweep = yield* purgeUserBatch(ctx, userId);
             if (!sweep.done) {
@@ -587,8 +585,6 @@ const advance = FunctionImpl.make(
             }
             yield* Effect.promise(() => revenuecat.deleteCustomer(ctx, { appUserId: userId }));
             yield* forgetUsage(userId, job.tokenIdentifier);
-            yield* revokeAgentConnections(userId, true);
-            yield* deleteAuthRows("session", userId, true);
             yield* revokeNotion(userId);
             yield* revokeLinkedProviders(userId);
             yield* deleteAuthRows("account", userId, true);
@@ -673,12 +669,12 @@ const eraseLateWrites = FunctionImpl.make(
             [eraseStripeCustomer(userId), eraseUpstreamCustomer(userId), erasePostHogPerson(userId)],
             { concurrency: "unbounded", mode: "result" }
         ).pipe(Effect.provide(outboundHttp));
-        const failures = results.filter((result) => result._tag === "Failure");
-        if (failures.length === 0) {
+        const unfinished = results.filter((result) => result._tag === "Failure" || result.success === false);
+        if (unfinished.length === 0) {
             return null;
         }
         if (attempt >= 3) {
-            yield* Console.error("[accountDeletion] late writes could not be erased", failures);
+            yield* Console.error("[accountDeletion] late writes could not be erased", unfinished);
             return null;
         }
         yield* (yield* Scheduler).runAfter(

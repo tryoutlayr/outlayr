@@ -21,6 +21,7 @@ import { importPKCS8, SignJWT } from "jose";
 
 import { components, internal } from "../../convex/_generated/api";
 import type { DataModel } from "../../convex/_generated/dataModel";
+import type { MutationCtx } from "../../convex/_generated/server";
 import authConfig from "../../convex/auth.config";
 import type { EmailLimit } from "./authLimits";
 import { authUserById } from "./authUser";
@@ -188,19 +189,20 @@ const uniformCodeFailures = {
     },
 } satisfies BetterAuthPlugin;
 
-const MISSING_SESSION_OWNER = "MISSING_SESSION_OWNER";
+const MISSING_AUTH_OWNER = "MISSING_AUTH_OWNER";
+async function requireAuthOwner(ctx: MutationCtx, { userId }: { userId: string }) {
+    // Fresh sign-ins can recover a deletion secret until the final transaction removes the user.
+    if (!(await authUserById(ctx, userId))) {
+        throw new ConvexError(MISSING_AUTH_OWNER);
+    }
+}
+
 const authFunctions: AuthFunctions = { onCreate: internal.accountDeletion.onCreate };
 export const authComponent = createClient<DataModel>(components.betterAuth, {
     authFunctions,
     triggers: {
-        session: {
-            async onCreate(ctx, session) {
-                // A fresh sign-in can recover a deletion secret until the final transaction removes the user.
-                if (!(await authUserById(ctx, session.userId))) {
-                    throw new ConvexError(MISSING_SESSION_OWNER);
-                }
-            },
-        },
+        account: { onCreate: requireAuthOwner },
+        session: { onCreate: requireAuthOwner },
     },
 });
 export const { onCreate } = authComponent.triggersApi();
@@ -214,7 +216,7 @@ function authAdapter(ctx: GenericCtx<DataModel>) {
         try {
             return await ctx.runMutation(ref, ...args);
         } catch (error) {
-            if (error instanceof ConvexError && error.data === MISSING_SESSION_OWNER) {
+            if (error instanceof ConvexError && error.data === MISSING_AUTH_OWNER) {
                 throw new APIError("UNAUTHORIZED", { message: "Account no longer exists" });
             }
             throw error;

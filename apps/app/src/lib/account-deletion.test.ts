@@ -166,6 +166,24 @@ describe("account deletion", () => {
         expect(storedDeletion("user-a")).toBeNull();
     });
 
+    it("keeps a replacement job and its local copy when another tab starts deletion during the session check", async () => {
+        const job = { provider: "password", receiptChallenge: "a", resumeSecret: "a", userId: "user-a" };
+        memory.set("outlayr-account-deletion", JSON.stringify(job));
+        const forgetCopy = vi.fn(() => Promise.resolve());
+
+        await settleFinishedDeletion(
+            () => Promise.resolve({ phase: "complete" }),
+            forgetCopy,
+            () => {
+                memory.set("outlayr-account-deletion", JSON.stringify({ ...job, resumeSecret: "new" }));
+                return Promise.resolve(false);
+            }
+        );
+
+        expect(forgetCopy).not.toHaveBeenCalled();
+        expect(storedDeletion(job.userId)?.resumeSecret).toBe("new");
+    });
+
     it("keeps the job and the local copy when the session check fails", async () => {
         memory.set(
             "outlayr-account-deletion",

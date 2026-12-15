@@ -77,9 +77,19 @@ const WithId = Schema.Struct({ id: Schema.String });
 
 const quoted = (value: string) => value.replaceAll("\\", "\\\\").replaceAll("'", "\\'");
 
-export const findCustomer = Effect.fn("Stripe.findCustomer")(function* findCustomer(appUserId: string) {
+const CustomerPage = Schema.Struct({
+    data: Schema.Array(WithId),
+    next_page: Schema.optional(Schema.NullOr(Schema.String)),
+});
+
+function searchCustomers(appUserId: string, page?: string | null) {
     const query = encodeURIComponent(`metadata['app_user_id']:'${quoted(appUserId)}'`);
-    const { data } = yield* stripeCall(List(WithId), `/customers/search?query=${query}`);
+    const cursor = page ? `&page=${encodeURIComponent(page)}` : "";
+    return stripeCall(CustomerPage, `/customers/search?query=${query}${cursor}`);
+}
+
+export const findCustomer = Effect.fn("Stripe.findCustomer")(function* findCustomer(appUserId: string) {
+    const { data } = yield* searchCustomers(appUserId);
     return data[0]?.id ?? null;
 });
 
@@ -361,18 +371,28 @@ export const eraseStripeCustomer = Effect.fn("Stripe.eraseStripeCustomer")(funct
     if (Option.isNone(key)) {
         return;
     }
-    const customerId = yield* findCustomer(appUserId);
-    if (customerId === null) {
-        return;
-    }
-    const path = `/customers/${customerId}`;
-    const response = yield* HttpClient.execute(
-        HttpClientRequest.delete(`${STRIPE_API}${path}`).pipe(HttpClientRequest.bearerToken(Redacted.value(key.value)))
-    ).pipe(
-        Effect.timeout(TIMEOUT),
-        Effect.catchTags({ HttpClientError: transport(path), TimeoutError: transport(path) })
-    );
-    if ((response.status < 200 || response.status >= 300) && response.status !== 404) {
-        return yield* new StripeError({ path, reason: "status", status: response.status });
+    // Finish paging before deleting so removing a result cannot shift later pages.
+    const ids = new Set<string>();
+    let cursor: string | null | undefined;
+    do {
+        const page = yield* searchCustomers(appUserId, cursor);
+        for (const customer of page.data) {
+            ids.add(customer.id);
+        }
+        cursor = page.next_page;
+    } while (cursor);
+    for (const customerId of ids) {
+        const path = `/customers/${customerId}`;
+        const response = yield* HttpClient.execute(
+            HttpClientRequest.delete(`${STRIPE_API}${path}`).pipe(
+                HttpClientRequest.bearerToken(Redacted.value(key.value))
+            )
+        ).pipe(
+            Effect.timeout(TIMEOUT),
+            Effect.catchTags({ HttpClientError: transport(path), TimeoutError: transport(path) })
+        );
+        if ((response.status < 200 || response.status >= 300) && response.status !== 404) {
+            return yield* new StripeError({ path, reason: "status", status: response.status });
+        }
     }
 });
