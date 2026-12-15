@@ -174,8 +174,9 @@ function drive(h: History, observe: (checkpoint: string, value: unknown) => void
     }
 }
 
-function written(trace: readonly Observation[]) {
-    return trace.find((item) => item.checkpoint === "written")?.value as Written | undefined;
+function written(trace: readonly Observation[], field: "categories" | "budgets" = "categories") {
+    const plan = trace.find((item) => item.checkpoint === "written")?.value as Written | undefined;
+    return Array.isArray(plan?.[field]) ? plan : undefined;
 }
 
 function corrupt(change: (plan: Written) => Written) {
@@ -389,6 +390,9 @@ const claims = sides.flatMap((income) => {
         history(`${income} sole source`, [a]),
         history(`${income} shared preset`, [a, source("b", income, "Bills", t)]),
         history(`${income} untouched`, [existingSource], { ledger: [untouched] }),
+        history(`${income} shared untouched`, [existingSource, source("b", income, "Bills", existing)], {
+            ledger: [untouched],
+        }),
         history(`${income} custom`, [existingSource], { ledger: [{ ...untouched, customName: true }] }),
         history(`${income} renamed`, [existingSource], { ledger: [{ ...untouched, name: "Mine" }] }),
         history(`${income} ordinary`, [existingSource], { ledger: [row(income, "Mine")] }),
@@ -434,7 +438,19 @@ const uncategorized = (["leave", "review", "other"] as const).flatMap((choice) =
     )
 );
 for (const income of sides) {
-    uncategorized.push(history(`skipped ${income}`, [source("s", income, "Gone", skip)], { uncategorized: "other" }));
+    const name = income ? "Other income" : "Other";
+    uncategorized.push(
+        history(`skipped ${income}`, [source("s", income, "Gone", skip)], { uncategorized: "other" }),
+        history(`opposite planned fallback ${income}`, [source("s", !income, name, create)], {
+            missing: [income],
+            uncategorized: "other",
+        }),
+        history(`opposite ledger fallback ${income}`, [], {
+            ledger: [row(!income, name)],
+            missing: [income],
+            uncategorized: "other",
+        })
+    );
 }
 
 function entryAssignments(h: History) {
@@ -497,7 +513,9 @@ const driver = { driver: drive, label: (h: History) => h.label };
 const decision = "Decision by Daniel Esteves (GitHub danestves), 2026-12-15: ";
 
 function missingPlan(trace: readonly Observation[], law: string) {
-    return violation("written", String(trace.at(-1)?.value), law);
+    const last = trace.at(-1);
+    const detail = last?.checkpoint === "error" ? String(last.value) : "Missing result list in the import plan";
+    return violation("written", detail, law);
 }
 
 function claimedNames(plan: Written) {
@@ -886,6 +904,7 @@ describe("import category plan", () => {
     oracleProperty({
         ...driver,
         id: "import-category-budgets",
+        work: { ratio: 1 },
         law: {
             statement:
                 "For every destination without an existing budget, the plan has one budget summing all selected limits that land there, and none without selected limits.",
@@ -921,7 +940,7 @@ describe("import category plan", () => {
         },
         model: expectedBudgets,
         check: (_, trace, expected: string[]) => {
-            const plan = written(trace);
+            const plan = written(trace, "budgets");
             return plan
                 ? (differs(
                       "written",
