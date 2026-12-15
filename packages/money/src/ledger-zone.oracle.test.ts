@@ -684,14 +684,19 @@ oracleProperty<Stored, ReturnType<typeof stored>, StoredDays>({
     ],
 });
 
-const caches = [
-    { kind: "fixed", capacity: 256 },
-    { kind: "zone", capacity: 64 },
-    { kind: "day", capacity: 8192 },
-] as const;
-type Cache = (typeof caches)[number];
+const capacities = { fixed: 256, zone: 64, day: 8192 } as const;
+interface Cache {
+    kind: keyof typeof capacities;
+    capacity: number;
+    probe: number;
+}
+const caches: Cache[] = (["fixed", "zone", "day"] as const).flatMap((kind) => {
+    const capacity = capacities[kind];
+    return [1, capacity / 2, capacity - 1].map((probe) => ({ kind, capacity, probe }));
+});
 const epoch = Date.UTC(2000, 0, 1);
 const steadyZone = "Asia/Kolkata";
+const neighborZone = "Asia/Tokyo";
 
 function cacheZone(index: number) {
     const value = moreZones[index];
@@ -701,51 +706,62 @@ function cacheZone(index: number) {
     return value;
 }
 
-function expectedCache({ kind, capacity }: Cache) {
+function expectedCache({ kind, capacity, probe }: Cache) {
     const offset = (index: number) => {
         if (kind === "fixed") {
             return index * 60_000;
         }
         return kind === "day" ? intlOffset(steadyZone)(epoch + index * DAY) : intlOffset(cacheZone(index))(epoch);
     };
-    const first = offset(0);
-    const last = offset(capacity - 1);
-    const next = offset(capacity);
+    const neighbor = kind === "day" ? { offset: intlOffset(neighborZone)(epoch), reused: true } : null;
     return {
-        cold: { offset: first, reused: false },
-        full: { offset: first, reused: true },
-        overflow: { offset: next, reused: false },
-        last: { offset: last, reused: false },
-        first: { offset: first, reused: false },
-        refill: { offset: next, reused: true },
+        cold: { offset: offset(0), reused: false },
+        full: { offset: offset(0), reused: true },
+        neighborFull: neighbor,
+        overflow: { offset: offset(capacity), reused: false },
+        neighborOverflow: neighbor,
+        probe: { offset: offset(probe), reused: false },
+        refill: { offset: offset(capacity), reused: true },
     };
 }
 
-function sampleCache(capacity: number, read: (index: number) => { offset: number | undefined; reused: boolean }) {
+interface Read {
+    offset: number | undefined;
+    reused: boolean;
+}
+
+function sampleCache({ capacity, probe }: Cache, read: (index: number) => Read, neighbor?: () => Read) {
     const cold = read(0);
     for (let i = 1; i < capacity; i += 1) {
         read(i);
     }
     const full = read(0);
+    const neighborFull = neighbor?.() ?? null;
     const overflow = read(capacity);
-    const last = read(capacity - 1);
-    read(capacity + 1);
-    return { cold, full, overflow, last, first: read(0), refill: read(capacity) };
+    const neighborOverflow = neighbor?.() ?? null;
+    return { cold, full, neighborFull, overflow, neighborOverflow, probe: read(probe), refill: read(capacity) };
 }
 
-function probeCache({ kind, capacity }: Cache, ledger: typeof import("./ledger-zone")) {
-    if (kind === "day") {
-        const read = ledger.zoneOffsets(steadyZone);
+function probeCache(plan: Cache, ledger: typeof import("./ledger-zone")) {
+    if (plan.kind === "day") {
         using parts = vi.spyOn(Intl.DateTimeFormat.prototype, "formatToParts");
-        return sampleCache(capacity, (i) => {
+        const timed = (read: ((at: number) => number) | null, at: number) => {
             const before = parts.mock.calls.length;
-            const offset = read?.(epoch + i * DAY);
+            const offset = read?.(at);
             return { offset, reused: parts.mock.calls.length === before };
-        });
+        };
+        const neighbor = ledger.zoneOffsets(neighborZone);
+        timed(neighbor, epoch);
+        const read = ledger.zoneOffsets(steadyZone);
+        return sampleCache(
+            plan,
+            (i) => timed(read, epoch + i * DAY),
+            () => timed(neighbor, epoch)
+        );
     }
     const previous = new Map<number, ReturnType<typeof zoneOffsets>>();
-    return sampleCache(capacity, (i) => {
-        const fn = kind === "fixed" ? ledger.fixedOffset(i * 60_000) : ledger.zoneOffsets(cacheZone(i));
+    return sampleCache(plan, (i) => {
+        const fn = plan.kind === "fixed" ? ledger.fixedOffset(i * 60_000) : ledger.zoneOffsets(cacheZone(i));
         const reused = previous.get(i) === fn;
         previous.set(i, fn);
         return { offset: fn?.(epoch), reused };
@@ -758,11 +774,11 @@ oracleProperty<Cache, ReturnType<typeof expectedCache>>({
     law: {
         authority: `${decision}The caches hold at most 256 fixed offsets, 64 zones and 8192 days per zone, clearing on overflow without changing answers.`,
         statement:
-            "At capacity a repeated offset or zone reuses its function and a steady day needs no Intl read. The next distinct key clears all prior entries and starts a new cache with equally accurate answers.",
-        limits: "One fill and refill per cache from an empty module, using distinct minute offsets, Intl names and steady Kolkata days from 2000.",
+            "At capacity a repeated offset or zone reuses its function and a steady day needs no Intl read. The next distinct key clears every prior entry of that cache, and only that cache, with equally accurate answers.",
+        limits: "One fill and refill per cache from an empty module, using distinct minute offsets, Intl names and steady Kolkata days from 2000, with one Tokyo day cached alongside. After overflow one earlier key is revisited: the second, the middle or the last.",
     },
-    histories: { enumerated: caches, states: caches.map(({ kind }) => kind) },
-    label: ({ kind }) => kind,
+    histories: { enumerated: caches, states: Object.keys(capacities) },
+    label: ({ kind, probe }) => `${kind} ${probe}`,
     model: expectedCache,
     reached: ({ kind }) => [kind],
     driver: async (plan, observe) => {
@@ -773,12 +789,12 @@ oracleProperty<Cache, ReturnType<typeof expectedCache>>({
     check: exact("D1"),
     calibrations: [
         {
-            name: "retain the last entry across overflow",
+            name: "retain an earlier entry across overflow",
             law: "D1",
-            history: { enumerated: 0 },
+            history: { enumerated: 1 },
             corrupt: ([entry]) => {
                 const result = entry?.value as ReturnType<typeof expectedCache>;
-                return [{ checkpoint: "return", value: { ...result, last: { ...result.last, reused: true } } }];
+                return [{ checkpoint: "return", value: { ...result, probe: { ...result.probe, reused: true } } }];
             },
         },
     ],
