@@ -14,7 +14,7 @@ type Props = {
   onFocus?: () => void;
   /** What a screen reader calls the field while it is editable, e.g. "Headline, screen 2". */
   label?: string;
-  /** Replaces a single-line field's Enter, which otherwise ends the edit. */
+  /** Replaces Enter, which otherwise adds a line (multiline) or ends the edit. */
   onEnter?: (el: HTMLDivElement) => void;
 };
 
@@ -76,7 +76,9 @@ export function EditableText({ value, editable, onChange, style, multiline = fal
         if (e.currentTarget.textContent !== incoming) e.currentTarget.textContent = incoming;
       }}
       onKeyDown={(e) => {
-        if (!multiline && e.key === "Enter") {
+        // An IME confirms its composition with Enter; Safari reports that as keyCode 229, not isComposing.
+        const composing = e.nativeEvent.isComposing || e.keyCode === 229;
+        if (e.key === "Enter" && !composing && (onEnter || !multiline)) {
           e.preventDefault();
           if (onEnter) onEnter(e.currentTarget);
           else e.currentTarget.blur();
@@ -148,9 +150,8 @@ export function HeadlineText({ value, accentColor, onChange, style, ...props }: 
   };
 
   if (rest === undefined) {
-    return accentColor
-      ? <EditableText {...props} value={value} onChange={onChange} onEnter={breakLine} style={{ ...style, whiteSpace: "pre-wrap" }} />
-      : <EditableText {...props} value={value} multiline onChange={onChange} style={style} />;
+    // Multiline so pasted lines keep their break, which splits the headline.
+    return <EditableText {...props} value={value} multiline onChange={onChange} onEnter={accentColor ? breakLine : undefined} style={style} />;
   }
   return (
     <div ref={box}>
