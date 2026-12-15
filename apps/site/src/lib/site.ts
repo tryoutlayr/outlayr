@@ -177,10 +177,13 @@ export const PAGES_UPDATED = {
 
 export const CALCULATORS_UPDATED = new Date(Date.UTC(2026, 11, 3));
 
+// Daniel sets this day himself; a policy edit or a new notice never moves it.
+export const POLICY_EFFECTIVE_DAY = new Date(Date.UTC(2026, 11, 14));
+
 export const LEGAL_DAYS = {
     "delete-account": new Date(Date.UTC(2026, 11, 11)),
-    privacy: new Date(Date.UTC(2026, 11, 14)),
-    terms: new Date(Date.UTC(2026, 11, 14)),
+    privacy: POLICY_EFFECTIVE_DAY,
+    terms: POLICY_EFFECTIVE_DAY,
 } as const;
 
 export function legalDate(document: keyof typeof LEGAL_DAYS, dateLocale: string): string {

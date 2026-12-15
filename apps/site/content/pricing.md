@@ -7,6 +7,7 @@ Outlayr is the expense tracker that doesn't need your bank: log by sentence, voi
 | Free | $0 | CAD 0.00 | MXN 0 | |
 | Outlayr Pro monthly | {price:US:pro_monthly} | {price:CA:pro_monthly} | {price:MX:pro_monthly} | Every month |
 | Outlayr Pro yearly | {price:US:pro_annual} | {price:CA:pro_annual} | {price:MX:pro_annual} | Every year |
+| Outlayr Pro yearly (bought on the web) | {price:US:pro_annual:web} | {price:CA:pro_annual:web} | {price:MX:pro_annual:web} | Every year |
 | Pro + Banking monthly | {price:US:pro_banking_monthly} | {price:CA:pro_banking_monthly} | {price:MX:pro_banking_monthly} | Every month |
 | Pro + Banking yearly | {price:US:pro_banking_annual} | {price:CA:pro_banking_annual} | {price:MX:pro_banking_annual} | Every year |
 

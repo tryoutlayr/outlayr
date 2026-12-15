@@ -1,3 +1,4 @@
+import type { Channel } from "@outlayr/money/pro-catalog";
 import { OFFERS, OfferId, offerPrice } from "@outlayr/money/pro-catalog";
 import { expect, test } from "vite-plus/test";
 
@@ -20,14 +21,15 @@ const QUOTE = /\$(\d+\.\d{2})(?: a | \| (?:[A-Z]{3} [\d.,]+ \| )*Every )(month|y
 const CAD_PRICE = /CAD (\d+[.,]\d{2})/gu;
 const CA_DOLLAR = /CA\$|\$ ?CA\b/u;
 
-function usd(offer: OfferId): string {
-    return offerPrice(null, offer, "store").amount.toFixed(2);
+function usd(offer: OfferId, channel: Channel = "store"): string {
+    return offerPrice(null, offer, channel).amount.toFixed(2);
 }
 
 const CAD_AMOUNTS = new Set([
     ...(["pro_monthly", "pro_annual", "pro_banking_monthly", "pro_banking_annual"] as const).map((offer) =>
         offerPrice("CA", offer, "store").amount.toFixed(2)
     ),
+    offerPrice("CA", "pro_annual", "web").amount.toFixed(2),
     "0.00",
 ]);
 
@@ -44,7 +46,7 @@ test.each([
 ])("every US price quoted in %s is the catalog's for its billing period", (_, text) => {
     const allowed = {
         month: [usd("pro_monthly"), usd("pro_banking_monthly")],
-        year: [usd("pro_annual"), usd("pro_banking_annual")],
+        year: [usd("pro_annual"), usd("pro_banking_annual"), usd("pro_annual", "web")],
     } as const;
     const quotes = [...text.matchAll(QUOTE)].map(([, price, period]) => ({ period, price }));
     for (const price of [...allowed.month, ...allowed.year]) {
