@@ -5,7 +5,7 @@ import { Table } from "panelui-web/table";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
-import { Tooltip, TooltipContent } from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { limitsQuery } from "@/lib/account-state";
 import { FREE_AUTO_LOG, FREE_LIMITS } from "@/lib/free-limits";
 import { useLedgerBooks } from "@/lib/ledger-db";
@@ -76,12 +76,13 @@ export function UsageTable({ endsSoon = false, reason }: { endsSoon?: boolean; r
                                         {label}
                                         {hint ? (
                                             <Tooltip>
-                                                <Tooltip.Trigger
+                                                <TooltipTrigger
                                                     aria-label={hint.value}
                                                     className="text-app-muted hover:text-app-ink rounded-app-xs inline-flex size-5 items-center justify-center align-middle"
+                                                    type="button"
                                                 >
                                                     <HugeiconsIcon icon={InformationCircleIcon} size={14} />
-                                                </Tooltip.Trigger>
+                                                </TooltipTrigger>
                                                 <TooltipContent className="max-w-60 whitespace-normal">
                                                     {hint}
                                                 </TooltipContent>

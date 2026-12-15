@@ -1,50 +1,71 @@
-import { Popover } from "@base-ui/react/popover";
-import type { ComponentProps } from "react";
+import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
+import * as React from "react";
 
+import { OverlayHotkeys } from "@/components/ui/overlay-hotkeys";
 import { cn } from "@/lib/utils";
 
-import { OverlayHotkeys } from "./overlay-hotkeys";
+function Popover({ ...props }: PopoverPrimitive.Root.Props) {
+    return <PopoverPrimitive.Root data-slot="popover" {...props} />;
+}
 
-export { Popover } from "@base-ui/react/popover";
+function PopoverTrigger({ ...props }: PopoverPrimitive.Trigger.Props) {
+    return <PopoverPrimitive.Trigger data-slot="popover-trigger" {...props} />;
+}
 
-type PopoverContentProps = Pick<
-    ComponentProps<typeof Popover.Positioner>,
-    "side" | "align" | "sideOffset" | "alignOffset" | "anchor"
-> &
-    Pick<ComponentProps<typeof Popover.Popup>, "finalFocus" | "className" | "children">;
-
-/** The menu surface with no arrow, portaled with the shell's tokens. */
-export function PopoverContent({
-    side,
-    align = "start",
-    sideOffset = 6,
-    alignOffset,
-    anchor,
-    finalFocus,
+function PopoverContent({
     className,
+    align = "center",
+    alignOffset = 0,
+    side = "bottom",
+    sideOffset = 4,
+    anchor,
     children,
-}: PopoverContentProps) {
+    ...props
+}: PopoverPrimitive.Popup.Props &
+    Pick<PopoverPrimitive.Positioner.Props, "align" | "alignOffset" | "side" | "sideOffset" | "anchor">) {
     return (
-        <Popover.Portal>
-            <Popover.Positioner
+        <PopoverPrimitive.Portal>
+            <PopoverPrimitive.Positioner
                 align={align}
                 alignOffset={alignOffset}
                 anchor={anchor}
-                className="z-60"
                 side={side}
                 sideOffset={sideOffset}
+                className="isolate z-50"
             >
-                <Popover.Popup
+                <PopoverPrimitive.Popup
+                    data-slot="popover-content"
                     className={cn(
-                        "app-shell ph-no-capture bg-app-float border-app-strong rounded-app-lg text-app-body text-app-ink flex max-h-(--available-height) w-72 flex-col border shadow-(--shadow-app-popover) transition-none outline-none",
+                        "app-shell ph-no-capture bg-app-float text-app-ink border-app-strong rounded-app-lg text-app-body z-50 flex max-h-(--available-height) w-72 origin-(--transform-origin) flex-col gap-2.5 border p-2.5 shadow-(--shadow-app-popover) outline-hidden",
                         className
                     )}
-                    data-slot="popover"
-                    finalFocus={finalFocus}
+                    {...props}
                 >
                     <OverlayHotkeys>{children}</OverlayHotkeys>
-                </Popover.Popup>
-            </Popover.Positioner>
-        </Popover.Portal>
+                </PopoverPrimitive.Popup>
+            </PopoverPrimitive.Positioner>
+        </PopoverPrimitive.Portal>
     );
 }
+
+function PopoverHeader({ className, ...props }: React.ComponentProps<"div">) {
+    return (
+        <div data-slot="popover-header" className={cn("text-app-body flex flex-col gap-0.5", className)} {...props} />
+    );
+}
+
+function PopoverTitle({ className, ...props }: PopoverPrimitive.Title.Props) {
+    return <PopoverPrimitive.Title data-slot="popover-title" className={cn("font-medium", className)} {...props} />;
+}
+
+function PopoverDescription({ className, ...props }: PopoverPrimitive.Description.Props) {
+    return (
+        <PopoverPrimitive.Description
+            data-slot="popover-description"
+            className={cn("text-muted-foreground", className)}
+            {...props}
+        />
+    );
+}
+
+export { Popover, PopoverContent, PopoverDescription, PopoverHeader, PopoverTitle, PopoverTrigger };

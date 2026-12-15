@@ -1,4 +1,3 @@
-import { Popover } from "@base-ui/react/popover";
 import PencilEdit01Icon from "@hugeicons/core-free-icons/PencilEdit01Icon";
 import Search01Icon from "@hugeicons/core-free-icons/Search01Icon";
 import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
@@ -11,7 +10,7 @@ import type { ChangeEvent, ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { CATEGORY_ICONS } from "@/components/ledger/category-icons";
-import { PopoverContent } from "@/components/ui/popover";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { UnreadablePhotoError, useUploadPhoto } from "@/lib/photo-upload";
 
 import { Glyph } from "./glyph";
@@ -209,8 +208,8 @@ export function IdentityPicker({
     };
 
     return (
-        <Popover.Root>
-            <Popover.Trigger
+        <Popover>
+            <PopoverTrigger
                 aria-label={label}
                 ref={trigger}
                 render={<Button className="rounded-app-xl relative size-14 flex-none" size="icon" variant="ghost" />}
@@ -219,7 +218,7 @@ export function IdentityPicker({
                 <span className="border-app-strong bg-app-fill text-app-ink absolute -right-1.25 -bottom-1.25 flex size-5.5 items-center justify-center rounded-full border">
                     <Glyph icon={PencilEdit01Icon} className="size-3" />
                 </span>
-            </Popover.Trigger>
+            </PopoverTrigger>
             <PopoverContent
                 align="start"
                 anchor={() => trigger.current?.closest("[role=dialog]") ?? null}
@@ -353,6 +352,6 @@ export function IdentityPicker({
                     </Tabs.Content>
                 </Tabs>
             </PopoverContent>
-        </Popover.Root>
+        </Popover>
     );
 }

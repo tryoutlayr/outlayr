@@ -1,4 +1,5 @@
 import Analytics01Icon from "@hugeicons/core-free-icons/Analytics01Icon";
+import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
 import BankIcon from "@hugeicons/core-free-icons/BankIcon";
 import CalendarCheckIn01Icon from "@hugeicons/core-free-icons/CalendarCheckIn01Icon";
 import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
@@ -15,11 +16,30 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import type { IconSvgElement } from "@hugeicons/react";
 import { useWhen } from "@outlayr/shared/lifecycle";
 import { Link, useLocation, useRouter } from "@tanstack/react-router";
+import { useState } from "react";
+import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { ProfileSwitcher } from "@/components/dashboard/profile/switcher";
 import { LogoMark } from "@/components/logo-mark";
-import { Sidebar as NavSidebar, useSidebar } from "@/components/ui/sidebar";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Kbd } from "@/components/ui/kbd";
+import {
+    Sidebar as NavSidebar,
+    SidebarContent,
+    SidebarFooter,
+    SidebarGroup,
+    SidebarGroupContent,
+    SidebarGroupLabel,
+    SidebarHeader,
+    SidebarMenu,
+    SidebarMenuBadge,
+    SidebarMenuButton,
+    SidebarMenuItem,
+    SidebarSeparator,
+    SidebarTrigger,
+    useSidebar,
+} from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 
 import { UserMenu } from "./account-menu";
@@ -41,10 +61,6 @@ type Path =
     | "/rules"
     | "/transactions";
 
-const BADGE = "app-badge h-5 min-w-5 rounded-app-xs! bg-app-fill font-app-mono text-app-micro text-muted-foreground";
-
-const GROUP_RULE = "mt-3.5 border-t border-app-rule pt-2.25";
-
 function Destination({
     badge = null,
     icon,
@@ -59,132 +75,193 @@ function Destination({
     const active = useLocation({
         select: ({ pathname }) => (to === "/" ? pathname === "/" : pathname === to || pathname.startsWith(`${to}/`)),
     });
+    const { isMobile, setOpenMobile, state } = useSidebar();
+    const showTooltip = state === "collapsed" && !isMobile;
     return (
-        <NavSidebar.Item
-            active={active}
-            href={to}
-            icon={<HugeiconsIcon icon={icon} size={18} strokeWidth={1.6} />}
-            label={label}
-            render={<Link to={to} />}
-        >
-            {label}
-            {/* Keyed by its text so a new count replays the tick. */}
-            {badge ? (
-                <NavSidebar.Badge className={BADGE} key={badge}>
-                    {badge}
-                </NavSidebar.Badge>
-            ) : null}
-        </NavSidebar.Item>
+        <SidebarMenuItem>
+            <SidebarMenuButton
+                isActive={active}
+                onClick={() => setOpenMobile(false)}
+                render={<Link to={to} />}
+                tooltip={showTooltip ? label : undefined}
+            >
+                <HugeiconsIcon icon={icon} size={18} strokeWidth={1.6} />
+                <span>{label}</span>
+            </SidebarMenuButton>
+            {badge ? <SidebarMenuBadge key={badge}>{badge}</SidebarMenuBadge> : null}
+        </SidebarMenuItem>
     );
 }
 
-function Search({ mobile, onOpen }: { mobile: boolean; onOpen: () => void }) {
+function TransactionsDestination() {
+    const { nav } = useIntlayer("dashboard");
+    const active = useLocation({
+        select: ({ pathname }) => pathname === "/transactions" || pathname.startsWith("/transactions/"),
+    });
+    const { isMobile, setOpenMobile, state } = useSidebar();
+    const showTooltip = state === "collapsed" && !isMobile;
+    const toReview = useReviewCount();
+    const { review } = useIntlayer("dashboard-ledger");
+    const close = () => setOpenMobile(false);
+    return (
+        <SidebarMenuItem>
+            <SidebarMenuButton
+                isActive={active}
+                onClick={close}
+                render={<Link to="/transactions" />}
+                tooltip={showTooltip ? nav.transactions.value : undefined}
+            >
+                <HugeiconsIcon icon={TransactionHistoryIcon} size={18} strokeWidth={1.6} />
+                <span>{nav.transactions.value}</span>
+            </SidebarMenuButton>
+            {toReview ? (
+                <SidebarMenuBadge
+                    className="group-data-[collapsible=icon]:text-app-micro pointer-events-auto p-0 group-data-[collapsible=icon]:top-0 group-data-[collapsible=icon]:right-0.5 group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:h-auto group-data-[collapsible=icon]:min-w-0 group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:p-0"
+                    key={toReview}
+                >
+                    <Link
+                        aria-label={`${review.dot.value} · ${toReview}`}
+                        className="rounded-app-xs hover:bg-sidebar-accent flex h-5 min-w-5 items-center justify-center px-1 group-data-[collapsible=icon]:h-auto group-data-[collapsible=icon]:min-w-0 group-data-[collapsible=icon]:px-0"
+                        onClick={close}
+                        search={{ span: "all", type: "review" }}
+                        to="/transactions"
+                    >
+                        {toReview}
+                    </Link>
+                </SidebarMenuBadge>
+            ) : null}
+        </SidebarMenuItem>
+    );
+}
+
+function Search({ onOpen }: { onOpen: () => void }) {
     const { nav } = useIntlayer("dashboard");
     return (
-        <NavSidebar.Item
-            className={cn(
-                "app-search border-app-edge text-app-label text-muted-foreground hover:border-app-strong hover:text-app-ink border px-2.75 data-[icons-only]:border-0 [&_[data-slot=sidebar-label]]:flex [&_[data-slot=sidebar-label]]:items-center",
-                mobile && "mb-2"
-            )}
-            icon={<HugeiconsIcon icon={Search01Icon} size={16} strokeWidth={1.6} />}
-            label={nav.search.value}
+        <button
+            className="app-search border-sidebar-border text-sidebar-foreground/65 hover:border-sidebar-foreground/25 hover:text-sidebar-foreground rounded-app-sm text-app-label focus-visible:ring-sidebar-ring mx-3 mb-2 flex h-9 shrink-0 items-center gap-2.5 border px-2.5 transition-colors outline-none focus-visible:ring-2"
             onClick={() => {
                 onOpen();
                 setPaletteOpen(true);
             }}
+            type="button"
         >
-            {nav.search}
-            <kbd className="text-muted-foreground font-app-mono text-app-micro ms-auto pointer-coarse:hidden">⌘K</kbd>
-        </NavSidebar.Item>
+            <HugeiconsIcon className="shrink-0" icon={Search01Icon} size={16} strokeWidth={1.6} />
+            <span className="flex-1 text-left">{nav.search.value}</span>
+            <Kbd className="border-sidebar-border text-sidebar-foreground/60 bg-transparent pointer-coarse:hidden">
+                ⌘K
+            </Kbd>
+        </button>
     );
 }
 
-function Fold() {
-    const { nav } = useIntlayer("dashboard");
-    const { mobile } = useSidebar();
-    return (
-        <NavSidebar.Trigger
-            collapseLabel={mobile ? nav.close.value : nav.collapse.value}
-            expandLabel={nav.collapse.value}
-        >
-            {mobile ? <HugeiconsIcon icon={Cancel01Icon} size={18} strokeWidth={1.6} /> : undefined}
-        </NavSidebar.Trigger>
-    );
-}
-
-function Brand({ collapsed }: { collapsed: boolean }) {
+function Brand({ collapsed, onNavigate }: { collapsed: boolean; onNavigate: () => void }) {
     const { nav } = useIntlayer("dashboard");
     return (
         <Link
             aria-label={nav.home.value}
             className={cn(
-                "rounded-app-sm focus-visible:ring-ring flex min-w-0 items-center gap-2.5 outline-none focus-visible:ring-2 focus-visible:ring-inset",
-                collapsed ? "size-8 flex-none justify-center" : "h-9 flex-1 px-1"
+                "focus-visible:ring-sidebar-ring rounded-app-sm flex min-w-0 items-center gap-2.5 outline-none focus-visible:ring-2 focus-visible:ring-inset",
+                collapsed ? "size-7 flex-none justify-center self-center" : "h-9 flex-1 px-1"
             )}
+            onClick={onNavigate}
             to="/"
         >
             <LogoMark className="text-app-tint size-7 shrink-0" />
-            {collapsed ? null : <span className="text-app-brand truncate font-semibold">Outlayr</span>}
+            {collapsed ? null : (
+                <span className="text-app-brand text-sidebar-foreground truncate font-semibold">Outlayr</span>
+            )}
         </Link>
+    );
+}
+
+function NavGroup({ children, label, separator = true }: { children: ReactNode; label: string; separator?: boolean }) {
+    const [open, setOpen] = useState(true);
+    const { isMobile, state } = useSidebar();
+    const iconOnly = state === "collapsed" && !isMobile;
+    return (
+        <Collapsible
+            className="group/collapsible"
+            onOpenChange={(next) => {
+                if (!iconOnly) {
+                    setOpen(next);
+                }
+            }}
+            open={iconOnly ? true : open}
+        >
+            <SidebarGroup className="px-4 py-1 group-data-[collapsible=icon]:p-2">
+                <SidebarGroupLabel
+                    className="group/label text-sidebar-foreground/60 ring-sidebar-ring hover:text-sidebar-foreground h-8 cursor-pointer px-2 transition-colors group-data-[collapsible=icon]:pointer-events-none"
+                    render={<CollapsibleTrigger tabIndex={iconOnly ? -1 : undefined} type="button" />}
+                >
+                    <span>{label}</span>
+                    <HugeiconsIcon
+                        className="ms-auto -rotate-90 transition-transform group-data-[panel-open]/label:rotate-0"
+                        icon={ArrowDown01Icon}
+                        size={14}
+                        strokeWidth={1.6}
+                    />
+                </SidebarGroupLabel>
+                <CollapsibleContent>
+                    <SidebarGroupContent>
+                        <SidebarMenu>{children}</SidebarMenu>
+                    </SidebarGroupContent>
+                </CollapsibleContent>
+            </SidebarGroup>
+            {separator ? (
+                <span aria-hidden className="hidden group-data-[collapsible=icon]:block">
+                    <SidebarSeparator className="mx-4 my-1.5" />
+                </span>
+            ) : null}
+        </Collapsible>
     );
 }
 
 export function Sidebar() {
     const { nav } = useIntlayer("dashboard");
-    const { collapsed: folded, mobile, mobileOpen, setMobileOpen } = useSidebar();
-    const collapsed = folded && !mobile;
+    const { overview } = useIntlayer("dashboard-shell");
+    const { state, isMobile, openMobile, setOpenMobile } = useSidebar();
+    const collapsed = state === "collapsed" && !isMobile;
     const router = useRouter();
-    useWhen(mobileOpen, () => router.subscribe("onBeforeNavigate", () => setMobileOpen(false)));
-    const toReview = useReviewCount();
-    const { review } = useIntlayer("dashboard-ledger");
+    useWhen(openMobile, () => router.subscribe("onBeforeNavigate", () => setOpenMobile(false)));
     const { feed } = useNotices();
     const due = feed ? feed.notices.filter((notice) => notice.kind === "recurring").length : 0;
-    const close = () => setMobileOpen(false);
+    const close = () => setOpenMobile(false);
     return (
         <NavSidebar
             aria-label={nav.label.value}
-            className="app-shell app-nav ph-no-capture max-lg:not-data-mobile:hidden"
-            expandedWidth="var(--spacing-app-sidebar)"
+            className="app-shell app-nav ph-no-capture"
+            collapsible="icon"
+            variant="floating"
         >
-            <NavSidebar.Header>
-                <Brand collapsed={collapsed} />
-                <Fold />
-            </NavSidebar.Header>
-            {mobile ? (
-                <div className="pb-2">
-                    <ProfileSwitcher className="w-full" />
-                </div>
-            ) : null}
-            <NavSidebar.Content className={mobile ? "gap-1 pt-1" : "pt-2.25"}>
-                <Search mobile={mobile} onOpen={close} />
-                <NavSidebar.Group
-                    className={mobile ? undefined : "mt-4"}
-                    label={mobile || collapsed ? undefined : nav.label.value}
-                >
-                    <Destination icon={DashboardSquare01Icon} label={nav.dashboard.value} to="/" />
-                    <div className="relative">
-                        <Destination icon={TransactionHistoryIcon} label={nav.transactions.value} to="/transactions" />
-                        {toReview && !collapsed ? (
-                            <Link
-                                aria-label={`${review.dot.value} · ${toReview}`}
-                                className="rounded-app-sm hover:bg-app-fill absolute end-2 top-1/2 flex min-h-7 min-w-7 -translate-y-1/2 items-center justify-center"
-                                onClick={close}
-                                search={{ span: "all", type: "review" }}
-                                to="/transactions"
-                            >
-                                <span className={`${BADGE} flex items-center justify-center px-1`} key={toReview}>
-                                    {toReview}
-                                </span>
-                            </Link>
-                        ) : null}
+            <SidebarHeader className="flex-row items-center gap-2 px-4 py-3 pb-1 group-data-[collapsible=icon]:px-3 group-data-[collapsible=icon]:py-2.5">
+                <Brand collapsed={collapsed} onNavigate={close} />
+                {collapsed ? null : (
+                    <SidebarTrigger
+                        className="text-sidebar-foreground/60 hover:bg-sidebar-accent hover:text-sidebar-foreground shrink-0"
+                        label={isMobile ? nav.close.value : nav.collapse.value}
+                    >
+                        {isMobile ? <HugeiconsIcon icon={Cancel01Icon} size={18} strokeWidth={1.6} /> : undefined}
+                    </SidebarTrigger>
+                )}
+            </SidebarHeader>
+            {isMobile ? (
+                <>
+                    <div className="px-4 pt-1 pb-2">
+                        <ProfileSwitcher className="text-sidebar-foreground w-full" />
                     </div>
+                    <Search onOpen={close} />
+                </>
+            ) : null}
+            <SidebarContent className={cn("pb-2", isMobile ? "pt-1" : "pt-2")}>
+                <SidebarAccounts />
+                <SidebarSeparator className="mx-3 my-1" />
+                <NavGroup label={overview.value}>
+                    <Destination icon={DashboardSquare01Icon} label={nav.dashboard.value} to="/" />
+                    <TransactionsDestination />
                     <Destination icon={BankIcon} label={nav.accounts.value} to="/accounts" />
                     <Destination icon={Analytics01Icon} label={nav.insights.value} to="/insights" />
-                </NavSidebar.Group>
-                <NavSidebar.Group
-                    className={mobile ? undefined : GROUP_RULE}
-                    label={mobile || collapsed ? undefined : nav.plan.value}
-                >
+                </NavGroup>
+                <NavGroup label={nav.plan.value}>
                     <Destination icon={PieChartIcon} label={nav.budgets.value} to="/budgets" />
                     <Destination icon={Flag02Icon} label={nav.goals.value} to="/goals" />
                     <Destination
@@ -195,20 +272,15 @@ export function Sidebar() {
                     />
                     <Destination icon={HandCoinsIcon} label={nav.debts.value} to="/debts" />
                     <Destination icon={CalendarCheckIn01Icon} label={nav.installments.value} to="/installments" />
-                </NavSidebar.Group>
-                <NavSidebar.Group
-                    className={mobile ? undefined : GROUP_RULE}
-                    label={mobile || collapsed ? undefined : nav.tools.value}
-                >
+                </NavGroup>
+                <NavGroup label={nav.tools.value} separator={false}>
                     <Destination icon={Upload04Icon} label={nav.import.value} to="/import" />
                     <Destination icon={MagicWand01Icon} label={nav.rules.value} to="/rules" />
-                </NavSidebar.Group>
-                {mobile || collapsed ? null : <SidebarAccounts />}
-            </NavSidebar.Content>
-            <NavSidebar.Footer>
+                </NavGroup>
+            </SidebarContent>
+            <SidebarFooter className="border-sidebar-border border-t p-2 group-data-[collapsible=icon]:border-t-0">
                 <UserMenu collapsed={collapsed} />
-            </NavSidebar.Footer>
-            <NavSidebar.Rail label={nav.collapse.value} />
+            </SidebarFooter>
         </NavSidebar>
     );
 }

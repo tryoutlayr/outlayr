@@ -72,6 +72,17 @@ const dashboard = {
                 ja: "口座",
                 ko: "계좌",
             }),
+            freePlan: t({
+                en: "Free plan",
+                de: "Free-Plan",
+                es: "Plan Gratis",
+                fr: "Forfait Gratuit",
+                pt: "Plano Grátis",
+                it: "Piano Free",
+                nl: "Gratis abonnement",
+                ja: "無料プラン",
+                ko: "무료 플랜",
+            }),
             plan: t({
                 en: "Pro plan",
                 de: "Pro-Plan",

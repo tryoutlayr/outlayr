@@ -7,6 +7,7 @@ import HandCoinsIcon from "@hugeicons/core-free-icons/HandCoinsIcon";
 import MagicWand01Icon from "@hugeicons/core-free-icons/MagicWand01Icon";
 import PieChartIcon from "@hugeicons/core-free-icons/PieChartIcon";
 import RepeatIcon from "@hugeicons/core-free-icons/RepeatIcon";
+import Search01Icon from "@hugeicons/core-free-icons/Search01Icon";
 import Settings02Icon from "@hugeicons/core-free-icons/Settings02Icon";
 import TransactionHistoryIcon from "@hugeicons/core-free-icons/TransactionHistoryIcon";
 import Upload04Icon from "@hugeicons/core-free-icons/Upload04Icon";
@@ -19,17 +20,19 @@ import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { ProfileSwitcher } from "@/components/dashboard/profile/switcher";
-import { Sidebar, useSidebar } from "@/components/ui/sidebar";
-import { Tooltip } from "@/components/ui/tooltip";
+import { Kbd } from "@/components/ui/kbd";
+import { SidebarInset, SidebarProvider, SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { accentCss } from "@/lib/accent";
 import { useProfileMirror } from "@/lib/account-state";
 import { LedgerSettingsContext, useLedgerSettings } from "@/lib/ledger-settings";
 import { adoptLegacySidebarCollapsed, rememberSidebarCollapsed } from "@/lib/sidebar-state";
 
 import { FlowRoot } from "../accounts/flows";
-import { dockedNow, useDocked } from "../insights/use-wide";
+import { useDocked } from "../insights/use-wide";
 import { NotificationsBell } from "./account-menu";
 import { MobileBar, useSectionTitle } from "./mobile-bar";
+import { setPaletteOpen } from "./palette-open";
 import { ShellReady } from "./shell-ready";
 import { Sidebar as DashboardSidebar } from "./sidebar";
 import { StatusBars } from "./status-bars";
@@ -38,7 +41,11 @@ const SCROLL_KEYS = new Set(["ArrowDown", "ArrowUp", "End", "Home", "PageDown", 
 
 function forwardScrollKeys(content: HTMLDivElement | null) {
     const forward = (event: KeyboardEvent) => {
-        if (!event.defaultPrevented && SCROLL_KEYS.has(event.key) && document.activeElement?.matches("body, nav a")) {
+        if (
+            !event.defaultPrevented &&
+            SCROLL_KEYS.has(event.key) &&
+            document.activeElement?.matches("body, [data-desktop-sidebar] a")
+        ) {
             content?.focus({ preventScroll: true });
         }
     };
@@ -60,20 +67,42 @@ const SECTION_ICONS = new Map<string, IconSvgElement>([
     ["transactions", TransactionHistoryIcon],
 ]);
 
-/** The desktop workspace bar: who the ledger belongs to, where they are, and what needs them. */
+/** The desktop workspace bar: the section, search, the profile in view and what needs them. */
 function WorkspaceBar() {
     const title = useSectionTitle();
     const section = useLocation({ select: (location) => location.pathname.split("/")[1] ?? "" });
     const Icon = SECTION_ICONS.get(section) ?? DashboardSquare01Icon;
+    const { nav } = useIntlayer("dashboard");
+    const { isMobile, state } = useSidebar();
     return (
-        <header className="app-rise-in text-app-label text-muted-foreground flex h-15.5 shrink-0 items-center gap-2.75 ps-3.5 pe-6.5">
-            <ProfileSwitcher />
-            <span aria-hidden="true" className="bg-app-edge mx-1.5 h-4 w-px shrink-0" />
-            <div className="text-app-ink flex min-w-0 items-center gap-2.5 font-[500]">
-                <HugeiconsIcon className="shrink-0" icon={Icon} size={16} strokeWidth={1.6} />
-                <span className="truncate">{title}</span>
+        <header
+            className="app-rise-in border-app-rule text-app-label text-muted-foreground relative grid h-16 shrink-0 grid-cols-[minmax(0,1fr)_minmax(0,21.5rem)_minmax(0,1fr)] items-center gap-3 border-b px-4 lg:px-6"
+            data-slot="workspace-bar"
+        >
+            <div className="flex min-w-0 items-center gap-2.5">
+                {state === "collapsed" && !isMobile ? (
+                    <SidebarTrigger
+                        className="text-muted-foreground hover:text-app-ink -ms-2"
+                        label={nav.collapse.value}
+                    />
+                ) : null}
+                <div className="text-app-ink flex min-w-0 items-center gap-2.5 font-medium">
+                    <HugeiconsIcon className="shrink-0" icon={Icon} size={18} strokeWidth={1.6} />
+                    <span className="truncate">{title}</span>
+                </div>
             </div>
-            <div className="ms-auto shrink-0">
+            <button
+                className="border-app-edge bg-background hover:border-app-strong hover:text-app-ink focus-visible:ring-ring rounded-app-sm text-app-label text-muted-foreground flex h-9 w-full min-w-0 items-center gap-2 border px-3 transition-colors outline-none focus-visible:ring-2"
+                onClick={() => setPaletteOpen(true)}
+                type="button"
+            >
+                <HugeiconsIcon className="shrink-0" icon={Search01Icon} size={16} strokeWidth={1.6} />
+                <span className="flex-1 truncate text-left">{nav.search.value}</span>
+                <Kbd className="text-muted-foreground border-0 bg-transparent px-0 pointer-coarse:hidden">⌘K</Kbd>
+            </button>
+            <div className="flex min-w-0 items-center justify-end gap-2">
+                <ProfileSwitcher className="min-w-0" />
+                <span aria-hidden="true" className="bg-app-edge mx-1 h-4 w-px shrink-0" />
                 <NotificationsBell />
             </div>
         </header>
@@ -92,10 +121,11 @@ export function DashboardShell({ bare = false, children }: { bare?: boolean; chi
         select: (match) => match.loaderData?.sidebarCollapsed,
         shouldThrow: false,
     });
+    const [collapsed, setCollapsed] = useState(savedCollapsed ?? false);
     useProfileMirror();
     if (bare) {
         return (
-            <Tooltip.Provider>
+            <TooltipProvider>
                 <LedgerSettingsContext value={settings}>
                     <style>{accentCss(settings.accent)}</style>
                     <div className="app-shell ph-no-capture min-h-dvh text-sm" data-static-charts={staticCharts}>
@@ -103,28 +133,27 @@ export function DashboardShell({ bare = false, children }: { bare?: boolean; chi
                         <FlowRoot>{children}</FlowRoot>
                     </div>
                 </LedgerSettingsContext>
-            </Tooltip.Provider>
+            </TooltipProvider>
         );
     }
     return (
-        <Tooltip.Provider>
+        <TooltipProvider>
             <LedgerSettingsContext value={settings}>
                 <style>{accentCss(settings.accent)}</style>
                 {/* Below 1280px the rail folds to icons so tables keep their columns.
                     Unfolding there lasts the visit and leaves the saved wide-screen choice alone. */}
-                <Sidebar.Provider
-                    className="app-shell ph-no-capture max-lg:bg-app-bg lg:bg-app-rail h-dvh min-h-0"
-                    collapsed={roomy ? undefined : !unfolded}
+                <SidebarProvider
+                    className="app-shell ph-no-capture bg-app-page h-dvh min-h-0"
                     data-static-charts={staticCharts}
-                    defaultCollapsed={savedCollapsed ?? false}
-                    mobileBreakpoint={64}
-                    onCollapsedChange={(collapsed) => {
+                    onOpenChange={(next) => {
                         if (roomy) {
-                            rememberSidebarCollapsed(collapsed);
+                            setCollapsed(!next);
+                            rememberSidebarCollapsed(!next);
                             return;
                         }
-                        setUnfolded(!collapsed);
+                        setUnfolded(next);
                     }}
+                    open={roomy ? !collapsed : unfolded}
                 >
                     <a
                         className="bg-foreground text-background focus:rounded-app-lg fixed top-3 left-3 z-50 -translate-y-24 px-3 py-2 text-sm font-semibold focus:translate-y-0"
@@ -132,15 +161,15 @@ export function DashboardShell({ bare = false, children }: { bare?: boolean; chi
                     >
                         {skip}
                     </a>
-                    <SidebarMemory saved={savedCollapsed ?? null} />
+                    <SidebarMemory saved={savedCollapsed ?? null} setCollapsed={setCollapsed} />
                     <FlowRoot>
                         <DashboardSidebar />
-                        <div className="flex min-h-0 min-w-0 flex-1 flex-col lg:me-3 lg:mb-3">
+                        <SidebarInset className="bg-app-page flex min-h-0 min-w-0 flex-1 flex-col">
                             <div className="hidden shrink-0 lg:block">
                                 <WorkspaceBar />
                             </div>
                             <div
-                                className="group/main bg-app-bg lg:rounded-app-2xl lg:border-app-rule min-h-0 flex-1 [scrollbar-gutter:stable] overflow-x-hidden overflow-y-auto overscroll-contain outline-none max-lg:rounded-none lg:border"
+                                className="group/main min-h-0 flex-1 [scrollbar-gutter:stable] overflow-x-hidden overflow-y-auto overscroll-contain outline-none"
                                 data-scroll-restoration-id="dashboard-content"
                                 id="main"
                                 ref={forwardScrollKeys}
@@ -150,24 +179,22 @@ export function DashboardShell({ bare = false, children }: { bare?: boolean; chi
                                 <StatusBars placement="shell" />
                                 <ShellReady value>{children}</ShellReady>
                             </div>
-                        </div>
+                        </SidebarInset>
                     </FlowRoot>
-                </Sidebar.Provider>
+                </SidebarProvider>
             </LedgerSettingsContext>
-        </Tooltip.Provider>
+        </TooltipProvider>
     );
 }
 
 /** Adopts the fold a visitor saved before the cookie existed, once. */
-function SidebarMemory({ saved }: { saved: boolean | null }) {
-    const { collapsed, setCollapsed } = useSidebar();
+function SidebarMemory({ saved, setCollapsed }: { saved: boolean | null; setCollapsed: (collapsed: boolean) => void }) {
     useOnMount(() => {
         if (saved !== null) {
             return;
         }
         const legacy = adoptLegacySidebarCollapsed();
-        // Below 1280px the shell owns the fold; the saved value is only the wide-screen choice.
-        if (legacy !== null && legacy !== collapsed && dockedNow()) {
+        if (legacy !== null) {
             setCollapsed(legacy);
         }
     });

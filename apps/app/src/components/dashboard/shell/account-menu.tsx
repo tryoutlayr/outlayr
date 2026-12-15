@@ -1,6 +1,4 @@
-import { Popover } from "@base-ui/react/popover";
 import ArrowLeft01Icon from "@hugeicons/core-free-icons/ArrowLeft01Icon";
-import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
 import CheckmarkBadge01Icon from "@hugeicons/core-free-icons/CheckmarkBadge01Icon";
 import Download04Icon from "@hugeicons/core-free-icons/Download04Icon";
 import Logout03Icon from "@hugeicons/core-free-icons/Logout03Icon";
@@ -8,13 +6,12 @@ import Moon02Icon from "@hugeicons/core-free-icons/Moon02Icon";
 import Notification03Icon from "@hugeicons/core-free-icons/Notification03Icon";
 import Plug01Icon from "@hugeicons/core-free-icons/Plug01Icon";
 import Settings02Icon from "@hugeicons/core-free-icons/Settings02Icon";
+import UnfoldMoreIcon from "@hugeicons/core-free-icons/UnfoldMoreIcon";
 import UserAdd01Icon from "@hugeicons/core-free-icons/UserAdd01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { chooseTheme, subscribeTheme } from "@outlayr/shared/theme";
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Avatar } from "panelui-web/avatar";
-import { Button } from "panelui-web/button";
-import { Menu } from "panelui-web/menu";
 import { Sheet } from "panelui-web/sheet";
 import { Fragment, useRef, useState, useSyncExternalStore } from "react";
 import type { ComponentProps, CSSProperties, ReactNode, RefObject } from "react";
@@ -23,13 +20,21 @@ import * as Skullet from "skullet";
 
 import { useWide } from "@/components/dashboard/insights/use-wide";
 import { SiteLink } from "@/components/site-link";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { IconButton } from "@/components/ui/icon-button";
-import { MenuContent } from "@/components/ui/menu-content";
-import { PopoverContent } from "@/components/ui/popover";
+import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
 import { SheetContent } from "@/components/ui/sheet-content";
 import { useSidebar } from "@/components/ui/sidebar";
 import { Switch } from "@/components/ui/switch";
-import { useProfile } from "@/lib/account-state";
+import { limitsQuery, useProfile } from "@/lib/account-state";
 import { authClient } from "@/lib/auth-client";
 import { followSession } from "@/lib/launch-analytics";
 import { switchProfileCookie } from "@/lib/profile-cookie";
@@ -50,15 +55,9 @@ export async function signOut() {
     window.location.assign("/login");
 }
 
-type AvatarStyle = CSSProperties & { "--avatar-color": string; "--avatar-size": string };
 type SwitchVars = CSSProperties & { "--switch-h": string; "--switch-w": string };
 
 const MENU_SWITCH: SwitchVars = { "--switch-h": "16px", "--switch-w": "28px" };
-
-const avatarStyle = (size: number): AvatarStyle => ({
-    "--avatar-color": "var(--color-app-tint)",
-    "--avatar-size": `${size}px`,
-});
 
 const LINKS = [
     { icon: Plug01Icon, key: "connections", to: "/settings/connections" },
@@ -70,12 +69,17 @@ const LINKS = [
 const SHEET_ROW =
     "hover:bg-app-hover flex h-11 w-full items-center gap-3 rounded-lg px-2 text-left text-sm [&_svg]:size-5";
 
-const AVATAR_INITIALS =
-    "flex-none [&_[data-slot=avatar-face]>span]:bg-[color-mix(in_oklab,var(--avatar-color)_24%,var(--color-app-group))] [&_[data-slot=avatar-face]>span]:text-[color-mix(in_oklab,var(--avatar-color),var(--foreground)_40%)] [&_[data-slot=avatar-face]>span]:text-xs [&_[data-slot=avatar-face]>span]:tracking-normal [&_[data-slot=avatar-face]]:after:hidden";
-
 const isDark = () => document.documentElement.dataset.theme === "dark";
 
 const useDark = () => useSyncExternalStore(subscribeTheme, isDark, () => false);
+
+function initialsOf(name: string) {
+    const words = name.trim().split(/\s+/u).filter(Boolean);
+    const first = [...(words[0] ?? "")][0] ?? "";
+    const lastWord = words.at(-1) ?? "";
+    const last = words.length > 1 ? ([...lastWord][0] ?? "") : "";
+    return (first + last).toLocaleUpperCase();
+}
 
 function useIdentity() {
     const profile = useProfile();
@@ -95,7 +99,11 @@ function CardAvatar({ name, size }: { name: string; size: number }) {
     const unread = useNotices().feed?.unread ?? 0;
     return (
         <span className="relative flex-none">
-            <Avatar className={AVATAR_INITIALS} name={name} style={avatarStyle(size)} />
+            <Avatar className={size >= 40 ? "size-10" : "size-8"} size={size >= 40 ? "lg" : "default"}>
+                <AvatarFallback className="bg-app-count text-app-on-count font-app-sans text-app-caption font-medium">
+                    {initialsOf(name)}
+                </AvatarFallback>
+            </Avatar>
             {unread > 0 ? <UnreadDot /> : null}
         </span>
     );
@@ -138,7 +146,7 @@ function DarkModeItem() {
     const { account } = useIntlayer("dashboard");
     const dark = useDark();
     return (
-        <Menu.Item
+        <DropdownMenuItem
             aria-checked={dark}
             closeOnClick={false}
             onClick={() => chooseTheme(dark ? "light" : "dark")}
@@ -154,7 +162,7 @@ function DarkModeItem() {
                 style={MENU_SWITCH}
                 tabIndex={-1}
             />
-        </Menu.Item>
+        </DropdownMenuItem>
     );
 }
 
@@ -171,18 +179,18 @@ function NoticesPanel({
 }) {
     const { notifications } = useIntlayer("dashboard-shell");
     return (
-        <Popover.Root onOpenChange={(next) => (next ? panel.open() : panel.close())} open={panel.opened !== null}>
+        <Popover onOpenChange={(next) => (next ? panel.open() : panel.close())} open={panel.opened !== null}>
             {children}
             <PopoverContent
                 align="end"
                 anchor={anchor}
-                className="w-98 max-w-[calc(100dvw-1rem)] overflow-hidden"
+                className="w-98 max-w-[calc(100dvw-1rem)] gap-0 overflow-hidden p-0"
                 finalFocus={anchor}
                 side={side}
                 sideOffset={8}
             >
                 <header className="h-app-header flex shrink-0 items-center gap-2 px-4">
-                    <Popover.Title className="text-app-title font-semibold">{notifications.title}</Popover.Title>
+                    <PopoverTitle className="text-app-title font-semibold">{notifications.title}</PopoverTitle>
                     <UnreadChip count={panel.opened?.unread ?? 0} />
                     <NoticesSettingsLink onNavigate={panel.close} />
                 </header>
@@ -190,7 +198,7 @@ function NoticesPanel({
                     <NoticeList onNavigate={panel.close} seenAt={panel.opened?.seenAt ?? null} />
                 </div>
             </PopoverContent>
-        </Popover.Root>
+        </Popover>
     );
 }
 
@@ -203,89 +211,116 @@ export function NotificationsBell() {
             : notifications.title.value;
     return (
         <NoticesPanel panel={panel} side="bottom">
-            <Popover.Trigger aria-label={label} render={<Button className="relative" size="icon" variant="ghost" />}>
+            <PopoverTrigger
+                aria-label={label}
+                render={
+                    <Button
+                        className="text-muted-foreground hover:text-app-ink relative"
+                        size="icon"
+                        variant="ghost"
+                        type="button"
+                    />
+                }
+            >
                 <HugeiconsIcon className="size-4.75" icon={Notification03Icon} strokeWidth={1.6} />
                 {panel.unread > 0 ? (
                     <span aria-hidden="true" className="bg-app-tint absolute end-1.5 top-1.5 size-1.5 rounded-full" />
                 ) : null}
-            </Popover.Trigger>
+            </PopoverTrigger>
         </NoticesPanel>
     );
 }
 
+/** Pending reads as no label rather than guessing a plan. */
+function usePlanName() {
+    const { account } = useIntlayer("dashboard");
+    const pro = useQuery(limitsQuery).data?.pro;
+    if (pro === undefined) {
+        return null;
+    }
+    return pro ? account.plan : account.freePlan;
+}
+
 export function UserMenu({ collapsed }: { collapsed: boolean }) {
+    const plan = usePlanName();
     const { name } = useIdentity();
     const { account } = useIntlayer("dashboard");
     const { notifications } = useIntlayer("dashboard-shell");
-    const { mobile } = useSidebar();
+    const { isMobile } = useSidebar();
     const card = useRef<HTMLButtonElement>(null);
     const panel = useNoticesOpen();
     const label =
         panel.unread > 0
             ? `${account.label.value}, ${notifications.unread({ count: panel.unread }).value}`
             : account.label.value;
+    const trigger = collapsed
+        ? "hover:bg-sidebar-accent data-popup-open:bg-sidebar-accent focus-visible:ring-sidebar-ring flex h-14 w-full shrink-0 items-center justify-center rounded-app-sm px-1 text-left outline-none transition-colors focus-visible:ring-2"
+        : "hover:bg-sidebar-accent data-popup-open:bg-sidebar-accent focus-visible:ring-sidebar-ring flex h-14 w-full shrink-0 items-center gap-2.5 rounded-app-sm px-1.5 text-left outline-none transition-colors focus-visible:ring-2";
     return (
         <>
-            <Menu>
-                <Menu.Trigger
-                    aria-label={label}
-                    ref={card}
-                    className={`border-app-rule hover:bg-app-hover data-[popup-open]:bg-app-hover mt-3 flex h-18 shrink-0 items-center gap-2.5 border-t text-left ${collapsed ? "justify-center px-1" : "px-2"}`}
-                >
+            <DropdownMenu>
+                <DropdownMenuTrigger aria-label={label} className={trigger} ref={card} type="button">
                     <CardAvatar name={name} size={32} />
                     {collapsed ? null : (
                         <>
                             <span className="min-w-0 flex-1">
-                                <b className="text-app-label flex min-h-[18px] items-center gap-1.5 font-[550]">
+                                <b className="text-sidebar-foreground text-app-label flex min-h-[18px] items-center gap-1.5 font-[550]">
                                     <VerifiedName name={name} />
                                 </b>
-                                <small className="text-muted-foreground text-app-caption block min-h-4 truncate leading-4">
-                                    {account.accountSettings}
+                                <small className="text-sidebar-foreground/60 text-app-caption block min-h-4 truncate leading-4">
+                                    {plan}
                                 </small>
                             </span>
                             <HugeiconsIcon
-                                className="text-muted-foreground ml-auto shrink-0"
-                                icon={ArrowRight01Icon}
-                                size={17}
+                                className="text-sidebar-foreground/50 ms-auto shrink-0"
+                                icon={UnfoldMoreIcon}
+                                size={15}
                                 strokeWidth={1.6}
                             />
                         </>
                     )}
-                </Menu.Trigger>
-                <MenuContent align="end" className="w-72" side={mobile ? "top" : "right"} sideOffset={mobile ? 6 : 25}>
-                    <Menu.Item onClick={panel.open}>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                    align="end"
+                    className="w-72"
+                    side={isMobile ? "top" : "right"}
+                    sideOffset={isMobile ? 6 : 25}
+                >
+                    <DropdownMenuItem onClick={panel.open}>
                         <HugeiconsIcon icon={Notification03Icon} strokeWidth={2} />
                         {notifications.title}
                         <span className="ml-auto">
                             <UnreadChip count={panel.unread} />
                         </span>
-                    </Menu.Item>
-                    <Menu.Separator />
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
                     <DarkModeItem />
                     {LINKS.map((link) => (
                         <Fragment key={link.key}>
-                            {link.key === "connections" || link.key === "invite" ? <Menu.Separator /> : null}
-                            <Menu.Item render={<Link to={link.to} />}>
+                            {link.key === "connections" || link.key === "invite" ? <DropdownMenuSeparator /> : null}
+                            <DropdownMenuItem render={<Link to={link.to} />}>
                                 <HugeiconsIcon icon={link.icon} strokeWidth={2} />
                                 {account[link.key]}
-                            </Menu.Item>
+                            </DropdownMenuItem>
                         </Fragment>
                     ))}
-                    <Menu.Item onClick={signOut}>
+                    <DropdownMenuItem onClick={signOut}>
                         <HugeiconsIcon icon={Logout03Icon} strokeWidth={2} />
                         {account.signOut}
-                    </Menu.Item>
+                    </DropdownMenuItem>
                     <div className="text-app-label text-app-muted px-2 pt-1.5 pb-1">
-                        {account.plan} · <SiteLink to="/terms">{account.terms}</SiteLink>
+                        {plan ? <>{plan} · </> : null}
+                        <SiteLink to="/terms">{account.terms}</SiteLink>
                     </div>
-                </MenuContent>
-            </Menu>
-            <NoticesPanel anchor={card} panel={panel} side={mobile ? "top" : "right"} />
+                </DropdownMenuContent>
+            </DropdownMenu>
+            <NoticesPanel anchor={card} panel={panel} side={isMobile ? "top" : "right"} />
         </>
     );
 }
 
 export function AccountSheet() {
+    const plan = usePlanName();
     const wide = useWide();
     const { email, name } = useIdentity();
     const { account } = useIntlayer("dashboard");
@@ -327,7 +362,7 @@ export function AccountSheet() {
                 {panel.opened === null ? (
                     <>
                         <Sheet.Header className="flex-row items-center gap-3">
-                            <Avatar className={AVATAR_INITIALS} name={name} style={avatarStyle(40)} />
+                            <CardAvatar name={name} size={40} />
                             <span className="min-w-0">
                                 <Sheet.Title className="text-app-title flex items-center gap-1.5">
                                     <VerifiedName name={name} />
@@ -372,7 +407,8 @@ export function AccountSheet() {
                         </Sheet.Body>
                         <Sheet.Footer className="text-muted-foreground text-app-label">
                             <span>
-                                {account.plan} · <SiteLink to="/terms">{account.terms}</SiteLink>
+                                {plan ? <>{plan} · </> : null}
+                                <SiteLink to="/terms">{account.terms}</SiteLink>
                             </span>
                         </Sheet.Footer>
                     </>

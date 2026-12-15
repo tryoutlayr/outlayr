@@ -101,6 +101,7 @@ function Kpis({ model }: { model: AccountsModel }) {
                     icon={Wallet05Icon}
                     label={kpi.netWorth}
                     ratio={assetsValue > 0 ? net / assetsValue : 0}
+                    text={money(net, ledger.currency)}
                     value={<RollingMoney currency={ledger.currency} value={net} />}
                 />
             </Link>
@@ -110,6 +111,7 @@ function Kpis({ model }: { model: AccountsModel }) {
                 icon={BankIcon}
                 label={kpi.cashSavings}
                 ratio={assetsValue > 0 ? cash / assetsValue : 0}
+                text={money(cash, ledger.currency)}
                 value={<RollingMoney currency={ledger.currency} value={cash} />}
             />
             <MetricTile
@@ -127,6 +129,7 @@ function Kpis({ model }: { model: AccountsModel }) {
                 icon={CreditCardIcon}
                 label={kpi.creditBalance}
                 ratio={credit && credit.limit > 0 ? used / credit.limit : 0}
+                text={money(owed, ledger.currency)}
                 value={<RollingMoney currency={ledger.currency} value={owed} />}
             />
         </MetricBand>

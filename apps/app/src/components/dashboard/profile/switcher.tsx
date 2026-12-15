@@ -7,12 +7,19 @@ import UserAdd01Icon from "@hugeicons/core-free-icons/UserAdd01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useQuery } from "@tanstack/react-query";
 import { useMatch, useNavigate } from "@tanstack/react-router";
-import { Menu } from "panelui-web/menu";
 import { useToast } from "panelui-web/toast";
 import { useState } from "react";
 import { useIntlayer } from "react-intlayer";
 
-import { MenuContent } from "@/components/ui/menu-content";
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuGroup,
+    DropdownMenuItem,
+    DropdownMenuLabel,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useFreePlan } from "@/lib/account-state";
 import { openPaywall } from "@/lib/paywall-trigger";
 import { activeProfileOf, profileLook, profilesOf, profilesQuery } from "@/lib/profile-registry";
@@ -67,51 +74,45 @@ export function ProfileSwitcher({ className }: { className?: string }) {
 
     return (
         <>
-            <Menu>
-                <Menu.Trigger
+            <DropdownMenu>
+                <DropdownMenuTrigger
                     aria-label={`${copy.a11ySwitch.value}: ${name}`}
                     className={cn(
-                        "app-brand group/brand hover:bg-app-hover data-[popup-open]:bg-app-hover focus-visible:ring-ring rounded-app-sm flex h-8 min-w-0 items-center gap-2 px-2 text-start outline-none focus-visible:ring-2 focus-visible:ring-inset",
+                        "hover:bg-app-hover data-popup-open:bg-app-hover focus-visible:ring-ring text-app-ink rounded-app-sm flex h-8 min-w-0 items-center gap-2 px-2 text-start transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset",
                         className
                     )}
+                    type="button"
                 >
-                    <HugeiconsIcon
-                        className="text-muted-foreground shrink-0"
-                        icon={Home01Icon}
-                        size={16}
-                        strokeWidth={1.6}
-                    />
+                    <HugeiconsIcon className="shrink-0 opacity-65" icon={Home01Icon} size={16} strokeWidth={1.6} />
                     <span className="text-app-label min-w-0 flex-1 truncate font-[550] tracking-[-0.01em]">{name}</span>
-                    <HugeiconsIcon
-                        className="app-brand-chevron text-muted-foreground shrink-0"
-                        icon={UnfoldMoreIcon}
-                        size={14}
-                        strokeWidth={1.6}
-                    />
-                </Menu.Trigger>
-                <MenuContent align="start" className="w-64" side="bottom" sideOffset={6}>
-                    <Menu.Group>
-                        <Menu.GroupLabel>{copy.title}</Menu.GroupLabel>
-                        <Menu.Item onClick={() => switchTo(null).catch(() => undefined)}>
+                    <HugeiconsIcon className="shrink-0 opacity-60" icon={UnfoldMoreIcon} size={14} strokeWidth={1.6} />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="w-64" side="bottom" sideOffset={6}>
+                    <DropdownMenuGroup>
+                        <DropdownMenuLabel>{copy.title}</DropdownMenuLabel>
+                        <DropdownMenuItem onClick={() => switchTo(null).catch(() => undefined)}>
                             <ProfileTile look={PERSONAL_LOOK} size="sm" />
                             <span className="min-w-0 flex-1">{copy.personal}</span>
                             {profileId === null ? <HugeiconsIcon icon={Tick02Icon} size={15} /> : null}
-                        </Menu.Item>
+                        </DropdownMenuItem>
                         {profiles.map((profile) => (
-                            <Menu.Item key={profile.id} onClick={() => switchTo(profile.id).catch(() => undefined)}>
+                            <DropdownMenuItem
+                                key={profile.id}
+                                onClick={() => switchTo(profile.id).catch(() => undefined)}
+                            >
                                 <ProfileTile look={profileLook(profile)} size="sm" />
                                 <span className="min-w-0 flex-1">{profile.name}</span>
                                 {profile.id === profileId ? <HugeiconsIcon icon={Tick02Icon} size={15} /> : null}
-                            </Menu.Item>
+                            </DropdownMenuItem>
                         ))}
-                    </Menu.Group>
+                    </DropdownMenuGroup>
                     {joinedProfiles.length > 0 ? (
                         <>
-                            <Menu.Separator />
-                            <Menu.Group>
-                                <Menu.GroupLabel>{shareCopy.sharedWithYou}</Menu.GroupLabel>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuGroup>
+                                <DropdownMenuLabel>{shareCopy.sharedWithYou}</DropdownMenuLabel>
                                 {joinedProfiles.map((profile) => (
-                                    <Menu.Item
+                                    <DropdownMenuItem
                                         key={profile.profileId}
                                         onClick={() => switchTo(profile.profileId).catch(() => undefined)}
                                     >
@@ -127,28 +128,28 @@ export function ProfileSwitcher({ className }: { className?: string }) {
                                         {profile.profileId === profileId ? (
                                             <HugeiconsIcon icon={Tick02Icon} size={15} />
                                         ) : null}
-                                    </Menu.Item>
+                                    </DropdownMenuItem>
                                 ))}
-                            </Menu.Group>
+                            </DropdownMenuGroup>
                         </>
                     ) : null}
-                    <Menu.Separator />
-                    <Menu.Item onClick={newProfile}>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onClick={newProfile}>
                         <HugeiconsIcon icon={PlusSignIcon} strokeWidth={2} />
                         {copy.newProfile}
-                    </Menu.Item>
+                    </DropdownMenuItem>
                     {sharing && active ? (
-                        <Menu.Item onClick={() => navigate({ to: "/settings/profile" }).catch(() => undefined)}>
+                        <DropdownMenuItem onClick={() => navigate({ to: "/settings/profile" }).catch(() => undefined)}>
                             <HugeiconsIcon icon={UserAdd01Icon} strokeWidth={2} />
                             {shareCopy.inviteTo({ name: active.name })}
-                        </Menu.Item>
+                        </DropdownMenuItem>
                     ) : null}
-                    <Menu.Item onClick={() => navigate({ to: "/settings/profile" }).catch(() => undefined)}>
+                    <DropdownMenuItem onClick={() => navigate({ to: "/settings/profile" }).catch(() => undefined)}>
                         <HugeiconsIcon icon={Settings02Icon} strokeWidth={2} />
                         {copy.profileSettings}
-                    </Menu.Item>
-                </MenuContent>
-            </Menu>
+                    </DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
             {creating ? (
                 <ProfileEditor
                     key="new"

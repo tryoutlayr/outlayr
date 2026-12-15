@@ -3,6 +3,7 @@
     --color-app-bg: #fffefb;
     --color-app-group: #fff;
     --color-app-rail: #f5f5f2;
+    --color-app-page: var(--color-app-rail);
     --color-app-muted: #67675f;
     --color-app-quiet: #77766f;
     --color-app-rule: #e6e5df;
@@ -57,6 +58,8 @@
     --color-app-bg: #1c1b18;
     --color-app-group: #242320;
     --color-app-rail: #151411;
+    /* The dark rail is the floating sidebar's color, so the page steps up to stay apart from it. */
+    --color-app-page: var(--color-app-bg);
     --color-app-ink: #fafaf9;
     --color-app-muted: #b6b4ad;
     --color-app-quiet: #a8a59d;

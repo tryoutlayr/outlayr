@@ -1,18 +1,10 @@
-import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
-import Search01Icon from "@hugeicons/core-free-icons/Search01Icon";
-import SidebarLeftIcon from "@hugeicons/core-free-icons/SidebarLeftIcon";
-import { HugeiconsIcon } from "@hugeicons/react";
 import { useLocation } from "@tanstack/react-router";
-import { Button } from "panelui-web/button";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
-import { useOpenFlow } from "@/components/dashboard/accounts/flows";
-import { IconButton } from "@/components/ui/icon-button";
-import { Sidebar } from "@/components/ui/sidebar";
+import { SidebarTrigger } from "@/components/ui/sidebar";
 
-import { AccountSheet } from "./account-menu";
-import { setPaletteOpen } from "./palette-open";
+import { AccountSheet, NotificationsBell } from "./account-menu";
 
 /** The section the route belongs to, for the bar that names the page. */
 export function useSectionTitle() {
@@ -46,36 +38,14 @@ export function useSectionTitle() {
 }
 
 export function MobileBar() {
-    const { add, nav } = useIntlayer("dashboard");
-    const openFlow = useOpenFlow();
-    const title = useSectionTitle();
+    const { nav } = useIntlayer("dashboard");
     return (
-        <header className="dash-mobile-bar bg-app-bg sticky top-0 z-20 flex items-center gap-0.5 lg:hidden">
-            <Sidebar.Trigger
-                collapseLabel={nav.close.value}
-                expandLabel={nav.open.value}
-                render={<Button size="icon-lg" variant="ghost" />}
-            >
-                <HugeiconsIcon icon={SidebarLeftIcon} strokeWidth={1.6} />
-            </Sidebar.Trigger>
-            {/* Names the section; the page under it owns the h1. */}
-            <p className="text-app-compact min-w-0 flex-1 truncate font-semibold">{title}</p>
-            {/* Below 360px the title needs this slot; Search stays first in the drawer and on ⌘K. */}
-            <IconButton
-                className="text-muted-foreground max-[360px]:hidden"
-                icon={Search01Icon}
-                label={nav.search.value}
-                onClick={() => setPaletteOpen(true)}
-                size="lg"
-            />
-            <AccountSheet />
-            <IconButton
-                icon={Add01Icon}
-                label={add.entry.value}
-                onClick={() => openFlow({ kind: "entry" })}
-                size="lg"
-                variant="default"
-            />
+        <header className="dash-mobile-bar bg-app-page sticky top-0 z-20 flex items-center gap-0.5 lg:hidden">
+            <SidebarTrigger className="text-muted-foreground hover:text-app-ink size-11" label={nav.open.value} />
+            <div className="ms-auto flex items-center gap-0.5">
+                <NotificationsBell />
+                <AccountSheet />
+            </div>
         </header>
     );
 }

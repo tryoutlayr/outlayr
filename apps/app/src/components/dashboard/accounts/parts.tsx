@@ -14,6 +14,7 @@ import { Kpi } from "panelui-web/kpi";
 import type { KpiColor } from "panelui-web/kpi";
 import { Menu } from "panelui-web/menu";
 import { Tabs } from "panelui-web/tabs";
+import { isValidElement } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
@@ -108,6 +109,7 @@ export function MetricTile({
     icon,
     label,
     ratio,
+    text,
     value,
 }: {
     caption?: ReactNode;
@@ -115,15 +117,26 @@ export function MetricTile({
     icon?: IconSvgElement;
     label: ReactNode;
     ratio?: number;
+    /** The figure as written, when `value` renders it some other way, so it can size to the tile. */
+    text?: string;
     value: ReactNode;
 }) {
+    const written = text ?? (isValidElement(value) ? "" : String(value ?? ""));
+    // Geist Mono runs about 0.62em a character: a long figure shrinks to the tile instead of clipping.
+    const fit =
+        written.length > 0
+            ? { fontSize: `min(var(--text-app-figure), ${100 / (written.length * 0.62)}cqi)` }
+            : undefined;
     return (
-        <div className="app-panel app-spark-in flex h-full min-w-0 flex-col justify-between gap-2 p-4">
+        <div className="app-panel app-spark-in @container flex h-full min-w-0 flex-col justify-between gap-2 p-4">
             <span className="text-app-label flex min-w-0 items-center gap-2 font-medium" style={{ color }}>
                 {icon ? <Glyph className="shrink-0" icon={icon} size={16} /> : null}
                 <span className="wrap-anywhere">{label}</span>
             </span>
-            <span className="text-app-figure min-w-0 overflow-x-auto font-mono font-semibold tracking-tight whitespace-nowrap tabular-nums">
+            <span
+                className="text-app-figure min-w-0 overflow-x-auto font-mono font-semibold tracking-tight whitespace-nowrap tabular-nums"
+                style={fit}
+            >
                 {value}
             </span>
             {ratio === undefined ? null : <MetricBar color={color} ratio={ratio} />}

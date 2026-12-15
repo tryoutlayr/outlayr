@@ -367,7 +367,7 @@ export function AccountsTable({
                     >
                         <AccountTile account={each.look} size="logo" />
                         <span className="min-w-0">
-                            <b className="text-app-label block font-medium max-sm:wrap-anywhere max-sm:whitespace-normal sm:truncate">
+                            <b className="text-app-label block truncate font-medium" title={each.name}>
                                 {each.name}
                             </b>
                             <small className="text-muted-foreground text-app-caption block truncate">

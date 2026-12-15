@@ -1,7 +1,7 @@
 import { zoneOffsets } from "@outlayr/money/ledger-zone";
 import { describe, expect, it } from "vite-plus/test";
 
-import { money, moneyGroups, missingWallTime, wallTimeExists } from "./ledger";
+import { compactMoney, money, moneyGroups, missingWallTime, wallTimeExists } from "./ledger";
 
 describe("showCents off", () => {
     it("rounds to whole units", () => {
@@ -35,6 +35,14 @@ describe("missingWallTime", () => {
         }
         expect(missingWallTime("2026-03-08", 150, offsetAt)).toBe(true);
         expect(missingWallTime("2026-03-08", 210, offsetAt)).toBe(false);
+    });
+});
+
+describe("compactMoney", () => {
+    it("marks the bolivar as Bs like the full figure does", () => {
+        expect(compactMoney(1_234_567_890.55, "VES")).toBe("Bs\u00A01.2B");
+        expect(compactMoney(1_234_567_890.55, "VES", "es-VE")).toMatch(/^Bs\u00A0/u);
+        expect(compactMoney(1_234_567.5, "USDT")).toBe("USDT\u00A01.2M");
     });
 });
 

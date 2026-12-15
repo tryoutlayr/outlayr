@@ -22,7 +22,7 @@ import { periodKeysOf } from "@/components/dashboard/shell/period-keys";
 import { IconButton } from "@/components/ui/icon-button";
 import { MenuContent } from "@/components/ui/menu-content";
 import { SheetContent } from "@/components/ui/sheet-content";
-import { Sidebar } from "@/components/ui/sidebar";
+import { SidebarTrigger } from "@/components/ui/sidebar";
 import { periodTotal } from "@/lib/dashboard-series-ledger";
 import { isCustomKey, lastMonthIn, periodOf, rangeKindOf, shiftPeriodKey } from "@/lib/dashboard-series-period";
 import type { RangeKind } from "@/lib/dashboard-series-period";
@@ -245,11 +245,7 @@ export function PeriodPickerTitle() {
     const month = range.key === period.key && ledger.firstDayOfMonth === 1;
     return (
         <div className="app-period-title flex min-w-0 items-center gap-1">
-            <Sidebar.Trigger
-                className="size-app-control-lg -ms-2 lg:hidden"
-                collapseLabel={nav.close.value}
-                expandLabel={nav.open.value}
-            />
+            <SidebarTrigger className="size-app-control-lg -ms-2 lg:hidden" label={nav.open.value} />
             <PeriodTrigger>
                 <span className="text-app-heading max-lg:text-app-compact truncate font-semibold">
                     {month ? (

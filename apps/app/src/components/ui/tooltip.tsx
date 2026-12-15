@@ -1,21 +1,52 @@
-import { Tooltip } from "panelui-web/tooltip";
-import type { ComponentProps } from "react";
+import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip";
 
 import { cn } from "@/lib/utils";
 
-export { Tooltip } from "panelui-web/tooltip";
+function TooltipProvider({ delay = 0, ...props }: TooltipPrimitive.Provider.Props) {
+    return <TooltipPrimitive.Provider data-slot="tooltip-provider" delay={delay} {...props} />;
+}
 
-export function TooltipContent({
+function Tooltip({ ...props }: TooltipPrimitive.Root.Props) {
+    return <TooltipPrimitive.Root data-slot="tooltip" {...props} />;
+}
+
+function TooltipTrigger({ ...props }: TooltipPrimitive.Trigger.Props) {
+    return <TooltipPrimitive.Trigger data-slot="tooltip-trigger" {...props} />;
+}
+
+function TooltipContent({
     className,
+    side = "top",
+    sideOffset = 4,
+    align = "center",
+    alignOffset = 0,
+    children,
     ...props
-}: Omit<ComponentProps<typeof Tooltip.Content>, "variant" | "arrow">) {
+}: TooltipPrimitive.Popup.Props &
+    Pick<TooltipPrimitive.Positioner.Props, "align" | "alignOffset" | "side" | "sideOffset">) {
     return (
-        <Tooltip.Content
-            arrow={false}
-            className={cn("app-shell app-tip whitespace-nowrap", className)}
-            sideOffset={6}
-            variant="solid"
-            {...props}
-        />
+        <TooltipPrimitive.Portal>
+            <TooltipPrimitive.Positioner
+                align={align}
+                alignOffset={alignOffset}
+                side={side}
+                sideOffset={sideOffset}
+                className="isolate z-50"
+            >
+                <TooltipPrimitive.Popup
+                    data-slot="tooltip-content"
+                    className={cn(
+                        "app-shell ph-no-capture bg-app-ink text-app-bg rounded-app-xs text-app-caption z-50 inline-flex w-fit max-w-xs origin-(--transform-origin) items-center gap-1.5 px-2 py-1.5",
+                        className
+                    )}
+                    {...props}
+                >
+                    {children}
+                    <TooltipPrimitive.Arrow className="bg-app-ink fill-app-ink z-50 size-2.5 translate-y-[calc(-50%-2px)] rotate-45 rounded-[2px] data-[side=bottom]:top-1 data-[side=inline-end]:top-1/2! data-[side=inline-end]:-left-1 data-[side=inline-end]:-translate-y-1/2 data-[side=inline-start]:top-1/2! data-[side=inline-start]:-right-1 data-[side=inline-start]:-translate-y-1/2 data-[side=left]:top-1/2! data-[side=left]:-right-1 data-[side=left]:-translate-y-1/2 data-[side=right]:top-1/2! data-[side=right]:-left-1 data-[side=right]:-translate-y-1/2 data-[side=top]:-bottom-2.5" />
+                </TooltipPrimitive.Popup>
+            </TooltipPrimitive.Positioner>
+        </TooltipPrimitive.Portal>
     );
 }
+
+export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider };

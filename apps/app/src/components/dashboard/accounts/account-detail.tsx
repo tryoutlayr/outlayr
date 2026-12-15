@@ -462,6 +462,7 @@ function LoanKpis({ row }: { row: AccountRow }) {
                 color={change >= 0 ? "var(--color-app-income)" : "var(--color-app-spend)"}
                 icon={change >= 0 ? ArrowDownLeft01Icon : ArrowUpRight01Icon}
                 label={columns.change}
+                text={money(change, row.currency, "always")}
                 value={
                     <span className={change >= 0 ? "text-app-income" : "text-app-spend"}>
                         {money(change, row.currency, "always")}

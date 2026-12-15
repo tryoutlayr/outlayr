@@ -58,6 +58,9 @@ export function moneyFormat(
 
 const SPACE = /^\s+$/u;
 
+// Intl spells out the bolivar's code, or "Bs.S" under es-VE; Venezuelans write Bs.
+const markOf = (currency: string, mark: string) => (currency === "VES" ? "Bs" : mark);
+
 /** A money figure split where a narrow column may wrap it: after each group separator and its symbol's space. */
 export function moneyGroups(
     amount: number,
@@ -69,8 +72,7 @@ export function moneyGroups(
     const parts = moneyFormatter(numberLocale, moneyFormat(amount, currency, sign, showCents)).formatToParts(amount);
     const groups = [""];
     for (const { type, value } of parts) {
-        // Intl spells out the bolivar's code, or "Bs.S" under es-VE; Venezuelans write Bs.
-        groups[groups.length - 1] += type === "currency" && currency === "VES" ? "Bs" : value;
+        groups[groups.length - 1] += type === "currency" ? markOf(currency, value) : value;
         if (type === "group" || (type === "literal" && SPACE.test(value))) {
             groups.push("");
         }
@@ -79,6 +81,14 @@ export function moneyGroups(
 }
 
 export const money = (...args: Parameters<typeof moneyGroups>) => moneyGroups(...args).join("");
+
+/** A figure too long for a narrow column, shortened the way `money` marks its currency: Bs 1.2B. */
+export function compactMoney(amount: number, currency: string, numberLocale = "en-US") {
+    return moneyFormatter(numberLocale, { currency, maximumFractionDigits: 1, notation: "compact", style: "currency" })
+        .formatToParts(amount)
+        .map(({ type, value }) => (type === "currency" ? markOf(currency, value) : value))
+        .join("");
+}
 
 /** The mark `money` opens a figure with: the locale's symbol, or the code where it has none. */
 export function currencyMark(currency: string, numberLocale = "en-US"): string {

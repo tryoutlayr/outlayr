@@ -39,7 +39,6 @@
 @source "../node_modules/panelui-web/dist/components/textarea/index.js";
 @source "../node_modules/panelui-web/dist/components/toast/index.js";
 @source "../node_modules/panelui-web/dist/components/toolbar/index.js";
-@source "../node_modules/panelui-web/dist/components/tooltip/index.js";
 
 @layer base {
     html {
@@ -110,6 +109,15 @@
     --color-app-on-count: color-mix(in oklab, var(--color-app-tint), var(--color-app-ink) 35%);
     --color-app-highlight: color-mix(in oklab, var(--color-app-ink) 6%, transparent);
     --color-app-highlight-spend: color-mix(in oklab, var(--color-app-spend) 9%, transparent);
+    /* The floating sidebar stays on the dark palette in both themes. */
+    --color-sidebar: #151411;
+    --color-sidebar-foreground: #fafaf9;
+    --color-sidebar-primary: var(--color-app-tint);
+    --color-sidebar-primary-foreground: var(--color-app-on-tint);
+    --color-sidebar-accent: #292823;
+    --color-sidebar-accent-foreground: #fafaf9;
+    --color-sidebar-border: #393832;
+    --color-sidebar-ring: var(--color-app-tint);
 }
 
 :root[data-theme="dark"] :is(.app-shell, [data-slot="toast-viewport"]) {
@@ -168,7 +176,7 @@ html:has(.app-shell) {
 
 .app-shell:is(:lang(ja), :lang(ko)),
 .app-shell:is(:lang(ja), :lang(ko))
-    :is(h1, h2, h3, .text-app-compact, .text-app-heading, .text-app-display, [data-slot="sidebar-item"]) {
+    :is(h1, h2, h3, .text-app-compact, .text-app-heading, .text-app-display, [data-slot="sidebar-menu-button"]) {
     letter-spacing: normal;
 }
 
@@ -192,6 +200,11 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
     pointer-events: none;
 }
 
+/* A period heading carries its own navigation trigger on compact screens. */
+[data-scroll-restoration-id="dashboard-content"]:has(.app-period-title) .dash-mobile-bar {
+    display: none;
+}
+
 .app-shell:has([aria-haspopup="menu"][data-popup-open]) [data-scroll-restoration-id="dashboard-content"] {
     overflow-y: hidden;
 }
@@ -202,11 +215,6 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
     [data-slot="toast-viewport"] * {
         border-color: var(--color-border);
     }
-}
-
-/* A period heading carries its own navigation trigger on compact screens. */
-[data-scroll-restoration-id="dashboard-content"]:has(.app-period-title) .dash-mobile-bar {
-    display: none;
 }
 
 /* The part tints 10% in light and 16% in dark; the frames use 16% in both. */
@@ -519,141 +527,6 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
     overflow-wrap: anywhere;
 }
 
-/* The palette still opens instantly; only its result rows rise once. */
-.app-palette {
-    width: min(40rem, calc(100vw - 1rem));
-    border: 1px solid var(--color-app-strong);
-    border-radius: var(--radius-app-lg);
-    background-color: var(--color-app-float);
-    box-shadow: var(--shadow-app-popover);
-}
-
-.app-palette [data-slot="command"] {
-    background-color: transparent;
-}
-
-.app-palette [data-slot="command-input"] {
-    height: 48px;
-    gap: 10px;
-    padding: 0 12px;
-    border-color: var(--color-app-rule);
-}
-
-.app-palette [data-slot="command-input"] > span[aria-hidden="true"] {
-    width: 18px;
-    height: 18px;
-    color: var(--color-app-muted);
-}
-
-.app-palette [data-slot="command-input"] input {
-    font-size: var(--text-app-title);
-    line-height: var(--text-app-title--line-height);
-    caret-color: var(--color-app-tint);
-}
-
-.app-palette [data-slot="command-input"] input::placeholder {
-    color: var(--color-app-muted);
-}
-
-.app-palette [data-slot="command-keys"] kbd {
-    height: 20px;
-    min-width: 20px;
-    border-color: var(--color-app-rule);
-    border-radius: var(--radius-app-xs);
-    background-color: transparent;
-    color: var(--color-app-muted);
-    font-family: var(--font-mono);
-    font-size: var(--text-app-micro);
-}
-
-.app-palette [data-slot="command-list"] {
-    padding: 4px;
-}
-
-.app-palette [data-slot="command-group"] + [data-slot="command-group"] {
-    margin-top: 4px;
-    border-top: 1px solid var(--color-app-rule);
-}
-
-.app-palette [data-slot="command-group"] > :first-child:not([data-slot="command-item"]) {
-    height: auto;
-    min-height: 28px;
-    padding: 8px 8px 0;
-    font-size: var(--text-app-caption);
-    line-height: var(--text-app-caption--line-height);
-    font-weight: 600;
-    letter-spacing: 0;
-    text-transform: none;
-    color: var(--color-app-muted);
-    white-space: normal;
-    overflow-wrap: anywhere;
-}
-
-.app-palette [data-slot="command-item"] {
-    height: auto;
-    min-height: 36px;
-    gap: 10px;
-    padding: 4px 8px;
-    border-radius: var(--radius-app-sm);
-    font-size: var(--text-app-body);
-    line-height: var(--text-app-body--line-height);
-}
-
-.app-palette [data-slot="command-item"][data-highlighted] {
-    background-color: color-mix(in srgb, var(--color-foreground) 6%, transparent);
-    color: var(--color-app-ink);
-}
-
-/* PanelUI truncates the title and subtitle, including the search match. */
-.app-palette [data-slot="command-item"] > .truncate {
-    white-space: normal;
-    overflow-wrap: anywhere;
-}
-
-.app-palette [data-slot="command-item"] > span:last-child:nth-child(3) {
-    max-width: 45%;
-    text-align: end;
-    overflow-wrap: anywhere;
-}
-
-/* 6% vanishes on the dark float surface. */
-:root[data-theme="dark"] .app-palette [data-slot="command-item"][data-highlighted] {
-    background-color: color-mix(in srgb, var(--color-foreground) 10%, transparent);
-}
-
-/* Entries carry a second line: category or note, account and date. */
-.app-palette [data-slot="command-item"]:has(> span:nth-child(4)) {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) fit-content(45%);
-    grid-template-rows: auto auto;
-    align-items: center;
-    column-gap: 10px;
-    padding-block: 6px;
-}
-
-.app-palette [data-slot="command-item"]:has(> span:nth-child(4)) > span:first-child {
-    grid-area: 1 / 1 / 3 / 2;
-}
-
-.app-palette [data-slot="command-item"]:has(> span:nth-child(4)) > span:nth-child(2) {
-    grid-area: 1 / 2 / 2 / 3;
-}
-
-.app-palette [data-slot="command-item"]:has(> span:nth-child(4)) > span:nth-child(3) {
-    display: block;
-    grid-area: 2 / 2 / 3 / 3;
-    font-size: var(--text-app-caption);
-    line-height: var(--text-app-caption--line-height);
-    color: var(--color-app-muted);
-}
-
-.app-palette [data-slot="command-item"]:has(> span:nth-child(4)) > span:nth-child(4) {
-    grid-area: 1 / 3 / 3 / 4;
-    min-width: 0;
-    text-align: end;
-    overflow-wrap: anywhere;
-}
-
 .app-notice-row.app-row-in {
     animation-delay: calc((sibling-index() - 1) * 24ms);
 }
@@ -661,30 +534,6 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
 /* Rows past the eighth arrive with the list, they do not stagger in one by one. */
 .app-notice-row.app-row-in:nth-of-type(n + 9) {
     animation: none;
-}
-
-@media (width < 40rem) {
-    .app-palette {
-        width: calc(100vw - 1rem);
-    }
-
-    .app-palette [data-slot="command-item"] {
-        min-height: 44px;
-    }
-
-    /* Only the keyboard hints go; See all stays reachable on touch. */
-    .app-palette [data-slot="command-footer"]:not(:has([data-slot="command-footer-action"])) {
-        display: none;
-    }
-
-    .app-palette [data-slot="command-footer"] > span:first-child {
-        display: none;
-    }
-
-    .app-palette [data-slot="command-footer-action"] {
-        min-height: 36px;
-        margin-inline-start: auto;
-    }
 }
 
 /* Consent is shared with the site and mounts outside the shell. */
@@ -1148,10 +997,6 @@ html:active-view-transition-type(dissolve)::view-transition-old(app-content) {
 
 html:active-view-transition-type(dissolve)::view-transition-new(app-content) {
     animation: app-dissolve-in var(--duration-app-dissolve) var(--ease-app-dissolve) both;
-}
-
-div:has(> * > .app-palette) > * {
-    transition: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -27,7 +27,7 @@ import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { PageBar } from "@/components/dashboard/shell/page-bar";
 import { useRowsEnter } from "@/components/dashboard/use-rows-enter";
 import { MenuContent } from "@/components/ui/menu-content";
-import { Sidebar } from "@/components/ui/sidebar";
+import { SidebarTrigger } from "@/components/ui/sidebar";
 import { useNumberLocale } from "@/lib/exchange-locale";
 import { viewTransition } from "@/lib/motion";
 import { wholePercentFormat } from "@/lib/percent-format";
@@ -1159,11 +1159,7 @@ function BudgetsBody({ search, setSearch }: { search: BudgetsSearch; setSearch: 
                     }
                     title={
                         <span className="app-period-title flex min-w-0 items-center gap-1">
-                            <Sidebar.Trigger
-                                className="size-app-control-lg -ms-2 lg:hidden"
-                                collapseLabel={nav.close.value}
-                                expandLabel={nav.open.value}
-                            />
+                            <SidebarTrigger className="size-app-control-lg -ms-2 lg:hidden" label={nav.open.value} />
                             {copy.title}
                         </span>
                     }
