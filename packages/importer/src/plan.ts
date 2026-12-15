@@ -794,9 +794,9 @@ export function buildImportPlan(
     const pairs = planPairTransfers(snapshot, analysis, choices, matched, ledger.offsetAt);
     const entries = planPlainEntries(snapshot, analysis, choices, planned, matched, pairs.consumed, ledger.offsetAt);
     const recorded = planRecordedTransfers(snapshot, analysis, choices, ledger.offsetAt);
-    entries.push(...recorded.entries);
     const transfers = [...pairs.transfers, ...recorded.transfers];
     applyUncategorized(entries, choices.uncategorized, planned, ledger);
+    entries.push(...recorded.entries);
     entries.sort((left, right) => left.date.getTime() - right.date.getTime());
     transfers.sort((left, right) => left.date.getTime() - right.date.getTime());
     return {
