@@ -7,3 +7,6 @@
 /.intlayer
 /src/env.ts
 /.astro
+/.cloudflare
+/.wrangler
+.dev.vars*

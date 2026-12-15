@@ -33,13 +33,6 @@ it.each(["/", "/es", "/pricing", "/es/blog/rss.xml", "/de/fragments/light/type",
     }
 );
 
-it("moves www and plain http to the secure apex, canonical path included", () => {
-    const www = ask("/en/pricing", { headers: { host: "www.tryoutlayr.com" } });
-    expect(www?.headers.get("location")).toBe("https://tryoutlayr.com/pricing");
-    const http = ask("/", { headers: { "cf-visitor": '{"scheme":"http"}', host: "tryoutlayr.com" } });
-    expect(http?.headers.get("location")).toBe("https://tryoutlayr.com/");
-});
-
 it("keeps the method of a moved POST", () => {
     expect(ask("/en/mcp", { method: "POST" })?.status).toBe(308);
 });

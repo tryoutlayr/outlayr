@@ -4,9 +4,11 @@ import geist600 from "@fontsource/geist/files/geist-latin-600-normal.woff?inline
 import serif400 from "@fontsource/instrument-serif/files/instrument-serif-latin-400-normal.woff?inline";
 import type { SiteLocale } from "@outlayr/shared/i18n";
 import { LANGUAGES } from "@outlayr/shared/i18n";
-import { Resvg } from "@resvg/resvg-js";
+import { Resvg, initWasm } from "@resvg/resvg-wasm";
+import resvg from "@resvg/resvg-wasm/index_bg.wasm";
 import type { CSSProperties } from "react";
-import satori from "satori";
+import layout from "satori/layout.wasm";
+import satori, { init } from "satori/standalone";
 
 import { copyFor } from "@/lib/copy";
 import { hasKey } from "@/lib/has-key";
@@ -52,7 +54,7 @@ const FLAGS = {
     VE: { ink: "#ffcc00", ratio: 3 / 2, src: flagVe },
 } as const satisfies Record<string, { ink: string; ratio: number; src: string }>;
 
-const bytes = (dataUrl: string) => Buffer.from(dataUrl.slice(dataUrl.indexOf(",") + 1), "base64");
+const bytes = (dataUrl: string) => Uint8Array.fromBase64(dataUrl.slice(dataUrl.indexOf(",") + 1)).buffer;
 
 const FONTS = [
     { data: bytes(geist400), name: "Geist", style: "normal", weight: 400 },
@@ -521,11 +523,22 @@ function Template({ card, kicker }: { card: OgCard; kicker: string }) {
     }
 }
 
+const ready = Promise.all([init(layout), initWasm(resvg)]);
+
 export async function renderOgPng(card: OgCard, kicker: string): Promise<Uint8Array<ArrayBuffer>> {
+    await ready;
     const svg = await satori(<Template card={card} kicker={kicker} />, {
         fonts: [...FONTS],
         height: OG_HEIGHT,
         width: OG_WIDTH,
     });
-    return new Uint8Array(new Resvg(svg, { fitTo: { mode: "width", value: OG_WIDTH } }).render().asPng());
+    const renderer = new Resvg(svg, { fitTo: { mode: "width", value: OG_WIDTH } });
+    let image;
+    try {
+        image = renderer.render();
+        return new Uint8Array(image.asPng());
+    } finally {
+        image?.free();
+        renderer.free();
+    }
 }

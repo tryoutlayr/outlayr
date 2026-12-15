@@ -65,6 +65,27 @@ it("keeps a page drawn for the visitor's country out of shared caches, unless th
     const cached = await server.fetch(new Request("https://tryoutlayr.com/", { headers: { accept: "text/html" } }));
 
     expect(page.headers.get("cache-control")).toBe("private, no-cache");
+    expect(page.headers.get("vary")).toContain("Accept");
     expect(await page.text()).toBe(PAGE);
     expect(cached.headers.get("cache-control")).toBe("public, max-age=3600");
+});
+
+it("does not reuse the static HTML entity headers for converted markdown", async () => {
+    handlerFetch.mockImplementation(
+        async () =>
+            new Response(PAGE, {
+                headers: {
+                    "content-encoding": "br",
+                    "content-length": "101",
+                    "content-type": "text/html",
+                    etag: '"html"',
+                },
+            })
+    );
+    const response = await server.fetch(
+        new Request("https://tryoutlayr.com/about", { headers: { accept: "text/markdown" } })
+    );
+    expect(response.headers.has("content-encoding")).toBe(false);
+    expect(response.headers.has("content-length")).toBe(false);
+    expect(response.headers.has("etag")).toBe(false);
 });

@@ -10,7 +10,6 @@ import { APP_URL } from "@outlayr/shared/urls";
 
 import { downloadResponse } from "./download";
 
-const WWW = /^www\./u;
 // A path starting with two slashes would redirect to another host.
 const REPEATED_SLASHES = /\/{2,}/gu;
 const TRAILING_SLASH = /(.)\/+$/u;
@@ -60,20 +59,16 @@ export function canonicalRedirect(request: Request): Response | null {
     if (APP_PAGE.test(url.pathname)) {
         return redirect(`${APP_URL}${url.pathname.replace(APP_PREFIX, "") || "/"}${url.search}`, 301);
     }
-    const host = request.headers.get("host") ?? url.host;
-    const insecure = request.headers.get("cf-visitor")?.includes('"scheme":"http"') ?? false;
-    const moves = insecure || WWW.test(host);
     const path = canonicalPath(url.pathname);
-    if (!moves && path === url.pathname) {
+    if (path === url.pathname) {
         return null;
     }
-    const origin = moves ? `https://${host.replace(WWW, "")}` : "";
     const isSafe = SAFE_METHODS.has(request.method);
     // /download only redirects, so moving /download/ there first would cost a second hop.
     const download = isSafe ? DOWNLOAD.exec(path) : null;
     if (download) {
-        return downloadResponse(request, download.groups?.locale, origin);
+        return downloadResponse(request, download.groups?.locale);
     }
     // A 301 turns a POST (/en/a2a, /en/mcp) into a GET; 308 keeps the method and body.
-    return redirect(`${origin}${path}${url.search}`, isSafe ? 301 : 308);
+    return redirect(`${path}${url.search}`, isSafe ? 301 : 308);
 }

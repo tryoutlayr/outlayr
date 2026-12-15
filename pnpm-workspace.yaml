@@ -12,6 +12,7 @@ allowBuilds:
     esbuild: true
     protobufjs: false
     unrs-resolver: false
+    workerd: true
 catalog:
     "@better-auth/expo": 1.7.25
     "@confect/cli": ^11.1.0

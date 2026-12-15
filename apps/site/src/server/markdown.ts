@@ -164,27 +164,30 @@ function isHtml(response: Response): boolean {
 
 /** Answers a page request in the format the client prefers: HTML, or markdown made from that HTML. */
 export async function negotiate(request: Request, render: (request: Request) => Promise<Response>): Promise<Response> {
-    const wanted = negotiateContent(request.headers.get("accept") ?? undefined);
-    if (wanted !== "markdown" || !BODILESS.has(request.method)) {
-        const response = await render(request);
-        if (!isHtml(response) || response.headers.has("cache-control")) {
-            return response;
-        }
-        const headers = new Headers(response.headers);
-        headers.set("cache-control", "private, no-cache");
-        return new Response(response.body, { headers, status: response.status, statusText: response.statusText });
+    const markdown =
+        BODILESS.has(request.method) && negotiateContent(request.headers.get("accept") ?? undefined) === "markdown";
+    let page = request;
+    if (markdown) {
+        const headers = new Headers(request.headers);
+        headers.set("accept", "text/html");
+        page = new Request(request, { headers });
     }
-    const htmlHeaders = new Headers(request.headers);
-    htmlHeaders.set("accept", "text/html");
-    const response = await render(
-        new Request(request.url, { headers: htmlHeaders, method: request.method, signal: request.signal })
-    );
+    const response = await render(page);
     if (!isHtml(response)) {
         return response;
     }
     const headers = new Headers(response.headers);
+    if (!headers.has("cache-control")) {
+        headers.set("cache-control", "private, no-cache");
+    }
+    headers.append("vary", "Accept");
+    if (!markdown) {
+        return new Response(response.body, { headers, status: response.status, statusText: response.statusText });
+    }
     headers.set("content-type", MARKDOWN);
     headers.delete("content-length");
-    headers.append("vary", "Accept");
-    return new Response(withAgentFrontMatter(toMarkdown(await response.text())), { headers, status: response.status });
+    headers.delete("content-encoding");
+    headers.delete("etag");
+    const body = request.method === "HEAD" ? null : withAgentFrontMatter(toMarkdown(await response.text()));
+    return new Response(body, { headers, status: response.status });
 }

@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 
+import cloudflare from "@astrojs/cloudflare";
 import { satteri } from "@astrojs/markdown-satteri";
 import mdx from "@astrojs/mdx";
-import node from "@astrojs/node";
 import preact from "@astrojs/preact";
 import { THEME_SCRIPT } from "@outlayr/shared/theme";
 import { SITE_URL } from "@outlayr/shared/urls";
@@ -17,44 +18,6 @@ import { PRELOAD_SCREEN } from "./src/lib/preload-screen";
 
 const ANALYTICS_ORIGIN = "https://relay.tryoutlayr.com";
 const AFFILIATE_ORIGIN = "https://go.klibon.com";
-const NATIVE_PACKAGES = ["@resvg/resvg-js", "sharp"];
-
-function siteServer(): AstroIntegration {
-    const adapter = node({ mode: "standalone", staticHeaders: true });
-    return {
-        ...adapter,
-        hooks: {
-            ...adapter.hooks,
-            "astro:config:done": (options) =>
-                adapter.hooks["astro:config:done"]?.({
-                    ...options,
-                    setAdapter: (settings) =>
-                        options.setAdapter({
-                            ...settings,
-                            serverEntrypoint: new URL("src/server/entry.ts", import.meta.url),
-                        }),
-                }),
-        },
-    };
-}
-
-// Packages that import React must pass through Vite, or Node loads the real React next to Preact.
-const REACT_PACKAGES = ["@hugeicons/react"];
-
-function bundledPackages(): Plugin {
-    return {
-        name: "outlayr:bundled-packages",
-        configEnvironment: (name, _config, { command }) => {
-            if (name === "client") {
-                return;
-            }
-            return command === "build" && name === "ssr"
-                ? { resolve: { external: NATIVE_PACKAGES, noExternal: true } }
-                : { resolve: { noExternal: REACT_PACKAGES } };
-        },
-    };
-}
-
 // The browser reads its copy from the page, so no dictionary ships in a script.
 function browserCopy(): Plugin {
     return {
@@ -100,7 +63,7 @@ function replicaViewer(): AstroIntegration {
 }
 
 export default defineConfig({
-    adapter: siteServer(),
+    adapter: cloudflare({ imageService: "compile", prerenderEnvironment: "node" }),
     build: { assets: "assets", format: "file", inlineStylesheets: "never" },
     integrations: [preact({ compat: true }), mdx(), buildOutput(), noCspInDev(), replicaViewer()],
     markdown: { processor: satteri({ features: { smartPunctuation: false } }), syntaxHighlight: false },
@@ -132,11 +95,18 @@ export default defineConfig({
     site: SITE_URL,
     trailingSlash: "never",
     vite: {
-        plugins: [
-            bundledPackages(),
-            browserCopy(),
-            tailwindcss(),
-            varlockVitePlugin({ ssrInjectMode: "resolved-env" }),
-        ],
+        // The Workers dev server follows ?raw back to the module, pulling the entire Expo app into SSR.
+        define: {
+            __CONSENT_SOURCE__: JSON.stringify(
+                readFileSync(new URL("../native/src/lib/posthog-consent.ts", import.meta.url), "utf-8")
+            ),
+        },
+        environments: { prerender: { resolve: { noExternal: ["@hugeicons/react"] } } },
+        // The app replicas import native source. The site optimizer cannot resolve Expo's tsconfig.
+        optimizeDeps: {
+            include: ["preact/devtools", "preact/jsx-dev-runtime", "preact", "preact/hooks", "preact/compat"],
+            rolldownOptions: { tsconfig: false },
+        },
+        plugins: [browserCopy(), tailwindcss(), varlockVitePlugin({ ssrEdgeRuntime: true })],
     },
 });

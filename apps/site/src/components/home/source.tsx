@@ -9,20 +9,14 @@ import { tokenize } from "./code-tokens";
 
 const CONSENT_PATH = "apps/native/src/lib/posthog-consent.ts";
 
-const [consent = ""] = Object.values(
-    import.meta.glob<string>("../../../../native/src/lib/posthog-consent.ts", {
-        eager: true,
-        import: "default",
-        query: "?raw",
-    })
-);
+declare const __CONSENT_SOURCE__: string;
 
 const LINT_DIRECTIVE = /^\s*\/\/ oxlint-disable/;
 const REPO_INDENT = /^(?: {4})+/;
 const REPO_INDENT_WIDTH = 4;
 const SHOWN_INDENT = "  ";
 
-const consentLines = consent.trimEnd().split("\n");
+const consentLines = __CONSENT_SOURCE__.trimEnd().split("\n");
 
 // The repo indents with 4 spaces; the card shows 2 so the hot line fits without scrolling.
 const lines = consentLines
