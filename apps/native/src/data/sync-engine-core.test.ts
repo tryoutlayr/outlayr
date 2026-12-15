@@ -219,9 +219,19 @@ function metaRow(key: string, seq: number, updatedAt: number, value: string | nu
     };
 }
 
+// Columns the backend accepts before the client that writes them ships, since push validators reject unknown fields.
+const BACKEND_AHEAD: Partial<Record<(typeof SYNCED_TABLES)[number], readonly string[]>> = {
+    transactions: ["occurrencePeriod"],
+};
+
 describe("the replicated column set", () => {
     it.each(SYNCED_TABLES)("pushes the columns the Convex %s table accepts", (table) => {
-        expect([...SYNCED_SPECS[table].fields].sort()).toStrictEqual(Object.keys(FIELDS_BY_TABLE[table]).sort());
+        const ahead = new Set(BACKEND_AHEAD[table]);
+        expect([...SYNCED_SPECS[table].fields].sort()).toStrictEqual(
+            Object.keys(FIELDS_BY_TABLE[table])
+                .filter((field) => !ahead.has(field))
+                .sort()
+        );
     });
 
     it("replicates the tables Convex syncs, in batches it accepts", () => {
