@@ -138,6 +138,11 @@ export function Time() {
 
 const noSubscribe = () => () => undefined;
 
+// The list runs west to east, so the current zone can open far below the fold.
+const revealCurrent = (list: HTMLDivElement | null) => {
+    list?.querySelector("[aria-current='true']")?.scrollIntoView({ block: "center" });
+};
+
 const browserTimeZone = () => {
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     return zoneOffsets(zone) === null ? null : zone;
@@ -261,7 +266,7 @@ function HomeZone({
                         variant="compact"
                     >
                         <Command.Input autoFocus className="max-sm:text-base" placeholder={time.searchZone.value} />
-                        <Command.List className="max-h-80 flex-none overflow-y-auto">
+                        <Command.List className="max-h-80 flex-none overflow-y-auto" ref={revealCurrent}>
                             <Command.Empty>{time.zoneNone}</Command.Empty>
                             {browserChoice ? (
                                 <>
