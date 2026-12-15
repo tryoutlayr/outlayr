@@ -1046,6 +1046,58 @@ describe("cross-zone occurrences", () => {
         const rows = await db.select().from(transactions);
         expect(rows.filter((row) => row.id !== "daily")).toHaveLength(2);
     });
+
+    // A key looser than rule plus period would merge these, and each is a charge the user owes.
+    it.each([
+        { scenario: "two rules with the same amount and day", peer: "other", anchor: 15, recreate: false },
+        { scenario: "a rule whose day moved mid-period", peer: "root", anchor: 25, recreate: false },
+        { scenario: "a deleted and recreated rule", peer: "recreated", anchor: 15, recreate: true },
+    ])("keeps both charges from $scenario once every device syncs", async ({ peer, anchor, recreate }) => {
+        const server = makeServer();
+        const left = makeDb();
+        const right = makeDb();
+        const sides = [
+            { db: left, root: "root", anchor: 15 },
+            { db: right, root: peer, anchor },
+        ];
+        for (const side of sides) {
+            await Effect.runPromise(setSyncEnabled(side.db, true));
+            await addTransaction(side.db, side.root, {
+                date: new Date(2025, 0, side.anchor, 12),
+                note: "rent",
+                onceRecurring: true,
+                recurringAnchorDay: side.anchor,
+                recurringType: RECURRING_TYPE.monthly,
+                updatedAt: new Date(2025, 1, 10),
+            });
+            await Effect.runPromise(backfillRecurring(side.db, side.root, new Date(2025, 1, side.anchor, 13)));
+        }
+        if (recreate) {
+            await addTransaction(right, "root", {
+                date: new Date(2025, 0, 15, 12),
+                deletedAt: new Date(2025, 1, 12),
+                recurringAnchorDay: 15,
+                recurringType: RECURRING_TYPE.monthly,
+                updatedAt: new Date(2025, 1, 12),
+            });
+        }
+        const charges = async (db: Database) =>
+            (await db.select().from(transactions))
+                .filter((row) => row.deletedAt === null && row.date.getMonth() === 1)
+                .map((row) => row.id)
+                .sort();
+        const minted = [...(await charges(left)), ...(await charges(right))].sort();
+        expect(minted).toHaveLength(2);
+        for (const db of [left, right]) {
+            await Effect.runPromise(drainOutbox(db, server.pushFn));
+        }
+        const fresh = makeDb();
+        await Effect.runPromise(setSyncEnabled(fresh, true));
+        for (const db of [left, right, fresh]) {
+            await Effect.runPromise(pullAndApply(db, server.pullFn));
+            await expect(charges(db)).resolves.toStrictEqual(minted);
+        }
+    });
 });
 
 describe("applyPulledRows", () => {
