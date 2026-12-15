@@ -3,6 +3,7 @@ import { occurrenceId, occurrenceRule, occurrenceSlot, readOccurrencePeriod } fr
 import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import {
     and,
+    notExists,
     asc,
     eq,
     exists,
@@ -32,6 +33,7 @@ import {
     occurrenceSlotSql,
     outbox,
     outsidePayments,
+    tags,
     transactions,
     transactionAttachments,
     transactionSplits,
@@ -843,7 +845,7 @@ function changedSchedule(fields: WireFields) {
 }
 
 const hasExtras = Effect.fn("SyncCore.hasExtras")(function* hasExtras(db: Database, id: string) {
-    for (const table of [transactionTags, transactionSplits, transactionAttachments]) {
+    for (const table of [transactionSplits, transactionAttachments]) {
         const [link] = yield* query("read", () =>
             db
                 .select({ id: table.id })
@@ -855,7 +857,26 @@ const hasExtras = Effect.fn("SyncCore.hasExtras")(function* hasExtras(db: Databa
             return true;
         }
     }
-    return false;
+    // A tag deleted on a peer leaves offline links live, and those are not the user keeping the charge.
+    const [tagged] = yield* query("read", () =>
+        db
+            .select({ id: transactionTags.id })
+            .from(transactionTags)
+            .where(
+                and(
+                    eq(transactionTags.transactionId, id),
+                    isNull(transactionTags.deletedAt),
+                    notExists(
+                        db
+                            .select({ id: tags.id })
+                            .from(tags)
+                            .where(and(eq(tags.id, transactionTags.tagId), isNotNull(tags.deletedAt)))
+                    )
+                )
+            )
+            .limit(1)
+    );
+    return tagged !== undefined;
 });
 
 function purchaseId(charge: WireRow) {

@@ -824,19 +824,35 @@ describe("cross-zone occurrences", () => {
         await Effect.runPromise(tagsRepo.setTagsFor(right, "z", ["tag"]));
         await Effect.runPromise(drainOutbox(right, server.pushFn));
         const rows = [...server.rows.values()];
-        const links = rows.filter((row) => row.table === "transactionTags");
-        await Effect.runPromise(
-            pullAndApply(
-                left,
-                pages(
-                    rows.filter((row) => row.table !== "transactionTags"),
-                    links
-                )
-            )
+        await Effect.runPromise(pullAndApply(left, pages(rows.filter((row) => row.table !== "transactionTags"))));
+        const late = await Effect.runPromise(
+            pullAndApply(left, pages(rows.filter((row) => row.table === "transactionTags")))
         );
         const [kept] = await left.select().from(transactions).where(eqId("z"));
         const [plan] = await left.select().from(installmentPlans);
         expect([kept?.deletedAt, plan?.deletedAt]).toStrictEqual([null, null]);
+        expect(late.tables).toContain("installmentPlans");
+    });
+
+    it("still drops the duplicate when its only tag was deleted on another device", async () => {
+        const { left, right, server } = await pair();
+        await right.insert(tags).values({ id: "tag", name: "work", updatedAt: AT(1000) });
+        await Effect.runPromise(tagsRepo.setTagsFor(right, "z", ["tag"]));
+        await Effect.runPromise(drainOutbox(right, server.pushFn));
+        const rows = [...server.rows.values()];
+        const link = (row: PulledRow) => row.table === "transactionTags";
+        await left.insert(tags).values({ id: "tag", name: "work", deletedAt: AT(2000), updatedAt: AT(2000) });
+        await Effect.runPromise(
+            pullAndApply(
+                left,
+                pages(
+                    rows.filter((row) => !link(row)),
+                    rows.filter(link)
+                )
+            )
+        );
+        const live = (await left.select().from(transactions)).filter((row) => row.deletedAt === null);
+        expect(live.map((row) => row.id)).toStrictEqual(["a"]);
     });
 
     it("keeps the purchase with its generated fee when a late tag lands on the fee", async () => {
