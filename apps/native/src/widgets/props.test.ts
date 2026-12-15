@@ -1,6 +1,7 @@
+import { namedZone } from "@outlayr/money/zoned-calendar";
 import BetterSqlite3 from "better-sqlite3";
 import * as Effect from "effect/Effect";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import type { SpendDb } from "@/data/budget-spent";
 import { budgets, categories, mainBudget, transactionSplits, transactions } from "@/db/schema";
@@ -126,6 +127,41 @@ function makeDb(): SpendDb {
 const NOW = new Date(Date.UTC(2026, 6, 28, 12));
 
 describe("the Ledger widget's entries", () => {
+    it("excludes yesterday's Caracas spending even after Madrid midnight", async ({ onTestFinished }) => {
+        vi.stubEnv("TZ", "Europe/Madrid");
+        onTestFinished(() => {
+            vi.unstubAllEnvs();
+        });
+        const zone = namedZone("America/Caracas");
+        expect.assert(zone);
+        const db = makeDb();
+        const now = new Date("2026-07-01T08:00+02:00");
+        for (const [at, amount] of [
+            ["2026-06-30T23:00+02:00", 10],
+            ["2026-07-01T02:00+02:00", 20],
+            ["2026-07-01T06:00+02:00", 5],
+        ] as const) {
+            const date = new Date(at);
+            await db.insert(transactions).values({
+                amount,
+                currency: "USD",
+                date,
+                day: date,
+                id: at,
+                income: false,
+                month: date,
+                updatedAt: now,
+            });
+        }
+
+        const props = await Effect.runPromise(buildProps(db, now, zone));
+
+        expect(props.Log.todaySpent).toBe("$5.00");
+        expect(props.Ledger.headers.today.spent.amount).toBe("$5.00");
+        expect(props.Insights.windows.month.spent).toBe("$5.00");
+        expect(props.week.days.at(-2)?.value).toBe(30);
+    });
+
     it("quotes an entry it cannot value in the currency it was kept in", async () => {
         const db = makeDb();
         await db.insert(categories).values({

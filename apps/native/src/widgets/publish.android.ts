@@ -3,6 +3,7 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { AndroidImportance, setNotificationChannelAsync } from "expo-notifications";
 
+import { ledgerZoneOf } from "@/data/ledger-zone";
 import { buildWalletPush } from "@/data/wallet-push";
 import { translateNow } from "@/i18n/runtime";
 import { registerChargeActions } from "@/lib/charge-actions";
@@ -25,7 +26,8 @@ const encodePush = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 
 export const publishWidgets: typeof iosPublishWidgets = Effect.fn("Widgets.publish")(function* publishWidgets(db) {
     yield* Effect.gen(function* publish() {
-        const props = yield* buildAndroidWidgetProps(db, yield* DateTime.nowAsDate);
+        const zone = yield* ledgerZoneOf(db);
+        const props = yield* buildAndroidWidgetProps(db, yield* DateTime.nowAsDate, zone);
         yield* Effect.sync(() => {
             WalletWidget.updateSnapshot(props.Wallet);
             TodayWidget.updateSnapshot(props.Today);

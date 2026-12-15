@@ -2,6 +2,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import { Platform } from "react-native";
 
+import { ledgerZoneOf } from "@/data/ledger-zone";
 import { appliedWriteIds } from "@/data/pending-writes-core";
 import { buildWalletPush } from "@/data/wallet-push";
 import type { Database } from "@/db/client";
@@ -11,6 +12,7 @@ import { translateNow } from "@/i18n/runtime";
 import { registerChargeActions } from "@/lib/charge-actions";
 import { warnAndContinue } from "@/lib/warn-and-continue";
 import { publishWatchSnapshot } from "@/lib/watch-link";
+import type { WatchSnapshot } from "@/lib/watch-link";
 import { publishIntentSnapshot, publishWalletPush } from "@/lib/widget-bridge";
 
 import BudgetWidget from "./budget";
@@ -30,7 +32,8 @@ export const publishWidgets = Effect.fn("Widgets.publish")(function* publishWidg
         const now = yield* DateTime.nowAsDate;
         const appliedSince = now.getTime() - APPLIED_WINDOW_MS;
         const applied = yield* appliedWriteIds(db, appliedSince);
-        const props = yield* buildWidgetProps(db, now);
+        const zone = yield* ledgerZoneOf(db);
+        const props = yield* buildWidgetProps(db, now, zone);
 
         // Past-dated entries are dropped; the earliest end wins, or a tile on another view stays stale a whole period.
         yield* Effect.sync(() => {
@@ -72,7 +75,7 @@ export const publishWidgets = Effect.fn("Widgets.publish")(function* publishWidg
                     spent: insights.spent,
                 },
             });
-            publishWatchSnapshot({
+            const watchSnapshot = {
                 applied: { ids: applied, since: appliedSince },
                 budget: {
                     elapsedFraction: budget.elapsedFraction,
@@ -89,7 +92,7 @@ export const publishWidgets = Effect.fn("Widgets.publish")(function* publishWidg
                 },
                 categories: props.categories,
                 currency: props.currency,
-                dateLabel: formatUpcomingDate(now).toUpperCase(),
+                dateLabel: formatUpcomingDate(now, undefined, zone).toUpperCase(),
                 entries: props.watchEntries,
                 money: {
                     cents: props.showCents,
@@ -109,11 +112,13 @@ export const publishWidgets = Effect.fn("Widgets.publish")(function* publishWidg
                     yesterday: translateNow("common.yesterday").toUpperCase(),
                 },
                 publishedAt: now.getTime(),
+                timeZone: zone.timeZone,
                 todayLabel: props.Log.todayLabel,
                 todaySpent: props.Log.todaySpent,
                 week: props.week,
                 zeroSpent: props.zeroSpent,
-            });
+            } satisfies WatchSnapshot & { timeZone: string | null };
+            publishWatchSnapshot(watchSnapshot);
         });
     }).pipe(warnAndContinue("[outlayr] widget publish failed"));
     yield* buildWalletPush(db).pipe(

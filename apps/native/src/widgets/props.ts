@@ -1,8 +1,9 @@
 import { categoryBudgetFigures, overallBudgetFigures } from "@outlayr/money/budget-figures";
 import type { BudgetFigures } from "@outlayr/money/budget-figures";
-import { startOfDay } from "@outlayr/money/calendar";
 import { utcDateString } from "@outlayr/money/dates";
 import { isExact } from "@outlayr/money/valuation";
+import { DEVICE_ZONE, zonedCalendar } from "@outlayr/money/zoned-calendar";
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import { and, asc, desc, isNull, lte } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -35,7 +36,10 @@ import { WIDGET_PALETTE } from "./palette";
 import { NO_BUDGET } from "./placeholders";
 
 /** The home screen's appearance is only known inside the layout, so it gets both sides. */
-type WidgetChrome = typeof WIDGET_PALETTE;
+interface WidgetSnapshot {
+    chrome: typeof WIDGET_PALETTE;
+    timeZone: string | null;
+}
 
 /** What a large widget holds at the Log's row rhythm; medium takes the first 3. */
 const LEDGER_LIMIT = 8;
@@ -72,8 +76,7 @@ export interface BudgetViewProps {
 }
 
 /** The body cannot query, so every selectable view ships; `auto` must match the unconfigured tile. */
-export interface BudgetWidgetProps {
-    chrome: WidgetChrome;
+export interface BudgetWidgetProps extends WidgetSnapshot {
     views: Record<BudgetSelection, BudgetViewProps>;
 }
 
@@ -111,8 +114,7 @@ export interface LedgerConfiguration {
     period: LedgerHeaderPeriod;
 }
 
-export interface LedgerWidgetProps {
-    chrome: WidgetChrome;
+export interface LedgerWidgetProps extends WidgetSnapshot {
     entries: LedgerEntryProps[];
     /** Precomputed: the widget has no database to answer a choice with. */
     headers: Record<LedgerHeaderPeriod, Record<LedgerHeaderMeasure, LedgerHeaderProps>>;
@@ -139,15 +141,13 @@ export interface InsightsViewProps {
     url: string;
 }
 
-export interface InsightsWidgetProps {
-    chrome: WidgetChrome;
+export interface InsightsWidgetProps extends WidgetSnapshot {
     /** What an unconfigured tile shows. */
     defaultPeriod: InsightsPeriod;
     windows: Record<InsightsPeriod, InsightsViewProps>;
 }
 
-export interface LogWidgetProps {
-    chrome: WidgetChrome;
+export interface LogWidgetProps extends WidgetSnapshot {
     todayCount: number;
     todayLabel: string;
     todaySpent: string;
@@ -207,12 +207,13 @@ export const PERIOD_EYEBROW = {
 } satisfies Readonly<Record<InsightsPeriod, TranslationKey>>;
 
 /** `end` is exclusive, so step back a millisecond. */
-function rangeLabel(start: Date, end: Date): string {
+function rangeLabel(start: Date, end: Date, zone: LedgerZone): string {
+    const { parts } = zonedCalendar(zone);
     const last = new Date(end.getTime() - 1);
-    if (start.getMonth() === last.getMonth()) {
-        return `${dayOfMonth(start)} – ${formatUpcomingDate(last)}`;
+    if (parts(start.getTime()).month === parts(last.getTime()).month) {
+        return `${dayOfMonth(start, undefined, zone)} – ${formatUpcomingDate(last, undefined, zone)}`;
     }
-    return `${formatUpcomingDate(start)} – ${formatUpcomingDate(last)}`;
+    return `${formatUpcomingDate(start, undefined, zone)} – ${formatUpcomingDate(last, undefined, zone)}`;
 }
 
 function clamp01(value: number): number {
@@ -246,7 +247,7 @@ interface CategoryRow {
     sortOrder: number;
 }
 
-const loadSettings = Effect.fn("Widgets.loadSettings")(function* loadSettings(db: SpendDb) {
+const loadSettings = Effect.fn("Widgets.loadSettings")(function* loadSettings(db: SpendDb, zone: LedgerZone) {
     const [currency, showCents, firstWeekday, firstDayOfMonth, period, use24HourClock] = yield* Effect.all(
         [
             Meta.get(db, "currency"),
@@ -259,7 +260,7 @@ const loadSettings = Effect.fn("Widgets.loadSettings")(function* loadSettings(db
         { concurrency: "unbounded" }
     );
     return {
-        calendar: { firstDayOfMonth, firstWeekday } satisfies InsightsCalendar,
+        calendar: { firstDayOfMonth, firstWeekday, zone } satisfies InsightsCalendar,
         currency,
         period: PERIODS.get(period) ?? ("week" as const),
         showCents,
@@ -288,9 +289,11 @@ const loadCategories = (db: SpendDb) =>
 /** Formatted here: the widget's `JSContext` cannot call `formatAmount`. */
 export const buildWidgetProps = Effect.fn("Widgets.buildProps")(function* buildWidgetProps(
     db: SpendDb,
-    now: Date = new Date()
+    now: Date = new Date(),
+    zone = DEVICE_ZONE
 ) {
-    const { calendar, currency, period, showCents } = yield* loadSettings(db);
+    const { calendar, currency, period, showCents } = yield* loadSettings(db, zone);
+    const today = zonedCalendar(zone).startOfDay(now);
     const money = (value: number) => formatAmount(value, currency, showCents);
     const whole = (value: number) => formatAmount(value, currency, false);
     const entryMoney = (value: number, code: string | null) => formatAmount(value, code ?? currency, showCents);
@@ -303,11 +306,11 @@ export const buildWidgetProps = Effect.fn("Widgets.buildProps")(function* buildW
     } = yield* loadContributionLedger(db, now, valuation);
     const categoryRows = yield* loadCategories(db);
     const categoriesById = new Map(categoryRows.map((row) => [row.id, row]));
-    const budgets = yield* budgetFigures(db, now, contributions, wholeContributions, valuation);
-    const watchEntries = yield* buildWatchEntries(db, now, categoriesById, entryMoney, wholeById, valuation);
+    const budgets = yield* budgetFigures(db, now, contributions, wholeContributions, valuation, zone);
+    const watchEntries = yield* buildWatchEntries(db, now, categoriesById, entryMoney, wholeById, valuation, zone);
 
     return {
-        Budget: buildBudget(budgets, now, categoriesById, money, whole),
+        Budget: buildBudget(budgets, now, categoriesById, money, whole, zone),
         categories: categoryRows
             .filter((row) => row.parentId === null)
             .map((row) => ({
@@ -320,6 +323,7 @@ export const buildWidgetProps = Effect.fn("Widgets.buildProps")(function* buildW
         currency,
         Insights: {
             chrome: WIDGET_PALETTE,
+            timeZone: zone.timeZone,
             defaultPeriod: period,
             windows: {
                 month: buildInsights(contributions, categoriesById, "month", now, calendar, money),
@@ -329,6 +333,7 @@ export const buildWidgetProps = Effect.fn("Widgets.buildProps")(function* buildW
         },
         Ledger: {
             chrome: WIDGET_PALETTE,
+            timeZone: zone.timeZone,
             entries: watchEntries.map(({ amount, color, day, emoji, id, income, note }) => ({
                 amount,
                 color,
@@ -343,15 +348,16 @@ export const buildWidgetProps = Effect.fn("Widgets.buildProps")(function* buildW
         },
         Log: {
             chrome: WIDGET_PALETTE,
-            todayCount: countExpenses(wholeContributions, startOfDay(now), now),
+            timeZone: zone.timeZone,
+            todayCount: countExpenses(wholeContributions, today, now),
             todayLabel: translateNow("common.today").toUpperCase(),
-            todaySpent: money(sumExpenses(wholeContributions, startOfDay(now), now)),
+            todaySpent: money(sumExpenses(wholeContributions, today, now)),
             url: DEEP_LINKS.newExpense,
         },
         intentBudgets: buildIntentBudgets(budgets, categoriesById, money, whole),
         showCents,
         watchEntries,
-        week: buildWeek(wholeContributions, now, whole),
+        week: buildWeek(wholeContributions, today, whole, zone),
         zeroSpent: money(0),
     } satisfies WidgetProps;
 });
@@ -366,9 +372,10 @@ const budgetFigures = Effect.fn("Widgets.budgetFigures")(function* budgetFigures
     now: Date,
     contributions: readonly Contribution[],
     wholeContributions: readonly Contribution[],
-    valuation: Valuation
+    valuation: Valuation,
+    zone: LedgerZone
 ) {
-    const at = { displayCurrency: valuation.displayCurrency, now, rates: valuation.rates };
+    const at = { displayCurrency: valuation.displayCurrency, now, rates: valuation.rates, zone };
     const expenses = contributions.filter((row) => !row.income);
     const wholeExpenses = wholeContributions.filter((row) => !row.income);
 
@@ -393,8 +400,13 @@ function worstBudget(categories: WidgetBudgets["categories"]) {
     return worst;
 }
 
-export const loadWidgetFigures = Effect.fn("Widgets.loadFigures")(function* loadWidgetFigures(db: SpendDb, now: Date) {
-    const settings = yield* loadSettings(db);
+export const loadWidgetFigures = Effect.fn("Widgets.loadFigures")(function* loadWidgetFigures(
+    db: SpendDb,
+    now: Date,
+    zone: LedgerZone
+) {
+    const settings = yield* loadSettings(db, zone);
+    const today = zonedCalendar(zone).startOfDay(now);
     const valuation = yield* loadValuation(db);
     const {
         entries: wholeContributions,
@@ -403,7 +415,7 @@ export const loadWidgetFigures = Effect.fn("Widgets.loadFigures")(function* load
     } = yield* loadContributionLedger(db, now, valuation);
     const categoryRows = yield* loadCategories(db);
     const categoriesById = new Map(categoryRows.map((row) => [row.id, row]));
-    const budgets = yield* budgetFigures(db, now, contributions, wholeContributions, valuation);
+    const budgets = yield* budgetFigures(db, now, contributions, wholeContributions, valuation, zone);
     const budget = budgets.main ?? worstBudget(budgets.categories);
     const entries = yield* loadLedgerRows(db, now, categoriesById, wholeById, valuation);
     return {
@@ -421,8 +433,8 @@ export const loadWidgetFigures = Effect.fn("Widgets.loadFigures")(function* load
         categoriesById,
         contributions,
         entries,
-        todayCount: countExpenses(wholeContributions, startOfDay(now), now),
-        todaySpent: sumExpenses(wholeContributions, startOfDay(now), now),
+        todayCount: countExpenses(wholeContributions, today, now),
+        todaySpent: sumExpenses(wholeContributions, today, now),
         valuation,
         wholeContributions,
     };
@@ -433,7 +445,8 @@ function buildBudget(
     now: Date,
     categoriesById: ReadonlyMap<string, CategoryRow>,
     money: Money,
-    whole: Money
+    whole: Money,
+    zone: LedgerZone
 ): BudgetWidgetProps {
     const empty: BudgetViewProps = {
         ...NO_BUDGET,
@@ -471,6 +484,7 @@ function buildBudget(
 
     return {
         chrome: WIDGET_PALETTE,
+        timeZone: zone.timeZone,
         views: { auto: overall.present ? overall : worst, overall, worst },
     };
 
@@ -493,7 +507,7 @@ function buildBudget(
             percent: `${Math.round(fraction * 100)}%`,
             periodLabel: translateNow(budgetPeriodPhrase(type)).toUpperCase(),
             present: true,
-            rangeLabel: rangeLabel(window.start, window.end),
+            rangeLabel: rangeLabel(window.start, window.end, zone),
             remaining: money(Math.abs(leftover)),
             remainingCaption: translateNow(over ? "budgets.suffix.over" : "budgets.suffix.left").toUpperCase(),
             spent: whole(spent),
@@ -592,13 +606,10 @@ function countExpenses(rows: readonly Contribution[], start: Date, now: Date): n
     return ids.size;
 }
 
-function buildWeek(contributions: readonly Contribution[], now: Date, whole: Money): WeekProps {
-    const today = startOfDay(now);
-    const starts = Array.from(
-        { length: WEEK_DAYS },
-        (_, index) => new Date(today.getFullYear(), today.getMonth(), today.getDate() - (WEEK_DAYS - 1 - index))
-    );
-    const end = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1).getTime();
+function buildWeek(contributions: readonly Contribution[], today: Date, whole: Money, zone: LedgerZone): WeekProps {
+    const { addDays, startOfDay } = zonedCalendar(zone);
+    const starts = Array.from({ length: WEEK_DAYS }, (_, index) => startOfDay(addDays(today, index - (WEEK_DAYS - 1))));
+    const end = startOfDay(addDays(today, 1)).getTime();
     const values = starts.map(() => 0);
     const [firstStart] = starts;
     for (const row of contributions) {
@@ -614,7 +625,10 @@ function buildWeek(contributions: readonly Contribution[], now: Date, whole: Mon
     const total = values.reduce((sum, value) => sum + value, 0);
     return {
         average: whole(total / WEEK_DAYS),
-        days: starts.map((start, index) => ({ label: weekdayInitial(start), value: values[index] ?? 0 })),
+        days: starts.map((start, index) => ({
+            label: weekdayInitial(start, undefined, zone),
+            value: values[index] ?? 0,
+        })),
     };
 }
 
@@ -678,7 +692,8 @@ const buildWatchEntries = Effect.fn("Widgets.buildWatchEntries")(function* build
     categoriesById: ReadonlyMap<string, CategoryRow>,
     entryMoney: EntryMoney,
     wholeById: ReadonlyMap<string, number>,
-    valuation: Valuation
+    valuation: Valuation,
+    zone: LedgerZone
 ) {
     const rows = yield* loadLedgerRows(db, now, categoriesById, wholeById, valuation);
     const writeIds = yield* writeIdsByTransaction(db);
@@ -686,8 +701,8 @@ const buildWatchEntries = Effect.fn("Widgets.buildWatchEntries")(function* build
         ...row,
         amount: entryMoney(amount, currency),
         at: date.getTime(),
-        date: formatDateHeader(date, now),
-        day: formatDayHeader(date, now),
+        date: formatDateHeader(date, now, undefined, zone),
+        day: formatDayHeader(date, now, undefined, zone),
         writeId: writeIds.get(row.id) ?? null,
     }));
 });
@@ -710,7 +725,7 @@ export function buildLedgerHeaders(
 
     const totalsOf = (period: InsightsPeriod) =>
         aggregateInsightsWindows(contributions, new Map(), period, "spent", now, 0, calendar);
-    const startToday = startOfDay(now);
+    const startToday = zonedCalendar(calendar.zone ?? DEVICE_ZONE).startOfDay(now);
     return {
         month: measures(translateNow("insights.period.month").toUpperCase(), totalsOf("month")),
         today: measures(translateNow("common.today").toUpperCase(), {

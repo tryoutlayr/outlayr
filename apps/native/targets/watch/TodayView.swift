@@ -7,6 +7,8 @@ struct TodayView: View {
     @Environment(\.isLuminanceReduced) private var dimmed
     @State private var day = Date()
 
+    private var calendar: Calendar { ledgerCalendar(snapshot.timeZone) }
+
     private struct DayGroup: Identifiable {
         let header: String?
         var entries: [WatchSnapshot.Entry]
@@ -46,15 +48,26 @@ struct TodayView: View {
             .animation(.snappy, value: unsynced.map(\.id))
         }
         .redacted(reason: dimmed ? .privacy : [])
-        .id(Calendar.current.startOfDay(for: day))
+        .id(calendar.startOfDay(for: day))
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in
             day = Date()
+        }
+        .task(id: snapshot.timeZone) {
+            guard snapshot.timeZone != nil else { return }
+            while let midnight = calendar.dateInterval(of: .day, for: Date())?.end {
+                do {
+                    try await Task.sleep(for: .seconds(midnight.timeIntervalSinceNow))
+                } catch {
+                    return
+                }
+                day = Date()
+            }
         }
     }
 
     private var pendingToday: Double {
         unsynced
-            .filter { !$0.income && Calendar.current.isDateInToday(Date(timeIntervalSince1970: $0.date / 1000)) }
+            .filter { !$0.income && calendar.isDateInToday(Date(timeIntervalSince1970: $0.date / 1000)) }
             .reduce(0) { $0 + $1.amount }
     }
 
@@ -114,8 +127,8 @@ struct TodayView: View {
     private func dayHeader(_ entry: WatchSnapshot.Entry) -> String? {
         guard let at = entry.at else { return entry.day }
         let date = Date(timeIntervalSince1970: at / 1000)
-        if Calendar.current.isDateInToday(date) { return nil }
-        if Calendar.current.isDateInYesterday(date) { return snapshot.labels.yesterday ?? entry.day }
+        if calendar.isDateInToday(date) { return nil }
+        if calendar.isDateInYesterday(date) { return snapshot.labels.yesterday ?? entry.day }
         return entry.date ?? entry.day
     }
 

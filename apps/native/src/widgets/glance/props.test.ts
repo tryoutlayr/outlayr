@@ -1,4 +1,5 @@
 import { BUDGET_TYPE } from "@outlayr/money/budget-window";
+import { DEVICE_ZONE } from "@outlayr/money/zoned-calendar";
 import * as Effect from "effect/Effect";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -34,7 +35,7 @@ const figures: AndroidWidgetFigures = {
         type: BUDGET_TYPE.month,
         window: { end: new Date(2026, 6, 1), start: new Date(2026, 5, 1) },
     },
-    calendar: { firstDayOfMonth: 1, firstWeekday: 1 },
+    calendar: { firstDayOfMonth: 1, firstWeekday: 1, zone: DEVICE_ZONE },
     categoriesById: new Map(),
     contributions: [],
     currency: "EUR",

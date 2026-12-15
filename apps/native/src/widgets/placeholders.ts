@@ -43,9 +43,14 @@ const quietWindow = (periodLabel: string, labels: readonly string[]): InsightsVi
 const numbered = (count: number) => Array.from({ length: count }, (_, index) => String(index + 1));
 
 export const PLACEHOLDERS = {
-    Budget: { chrome: WIDGET_PALETTE, views: { auto: NO_BUDGET, overall: NO_BUDGET, worst: NO_BUDGET } },
+    Budget: {
+        chrome: WIDGET_PALETTE,
+        timeZone: null,
+        views: { auto: NO_BUDGET, overall: NO_BUDGET, worst: NO_BUDGET },
+    },
     Insights: {
         chrome: WIDGET_PALETTE,
+        timeZone: null,
         defaultPeriod: "week",
         windows: {
             month: quietWindow("THIS MONTH", numbered(30)),
@@ -55,6 +60,7 @@ export const PLACEHOLDERS = {
     },
     Ledger: {
         chrome: WIDGET_PALETTE,
+        timeZone: null,
         entries: [],
         headers: {
             month: quietHeader("MONTH"),
@@ -64,7 +70,14 @@ export const PLACEHOLDERS = {
         },
         url: DEEP_LINKS.log,
     },
-    Log: { chrome: WIDGET_PALETTE, todayCount: 0, todayLabel: "TODAY", todaySpent: ZERO, url: DEEP_LINKS.newExpense },
+    Log: {
+        chrome: WIDGET_PALETTE,
+        timeZone: null,
+        todayCount: 0,
+        todayLabel: "TODAY",
+        todaySpent: ZERO,
+        url: DEEP_LINKS.newExpense,
+    },
 } satisfies Omit<
     WidgetProps,
     "categories" | "currency" | "intentBudgets" | "showCents" | "watchEntries" | "week" | "zeroSpent"

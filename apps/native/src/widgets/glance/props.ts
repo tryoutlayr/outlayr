@@ -1,5 +1,5 @@
 import { toAccountKind } from "@outlayr/money/account-kind";
-import { addDays, startOfDay } from "@outlayr/money/calendar";
+import { DEVICE_ZONE, zonedCalendar } from "@outlayr/money/zoned-calendar";
 import * as Effect from "effect/Effect";
 
 import { settledBalanceAt } from "@/data/accounts";
@@ -50,6 +50,8 @@ const capitalize = (text: string) => text.charAt(0).toLocaleUpperCase() + text.s
 
 export function androidWidgetProps(figures: AndroidWidgetFigures): AndroidWidgetProps {
     const { budget, now } = figures;
+    const { zone } = figures.calendar;
+    const { addDays, startOfDay } = zonedCalendar(zone);
     const today = startOfDay(now).getTime();
     const yesterday = startOfDay(addDays(now, -1)).getTime();
     const copy = (language: Language) => {
@@ -63,9 +65,9 @@ export function androidWidgetProps(figures: AndroidWidgetFigures): AndroidWidget
         const when = (date: Date) => {
             const day = startOfDay(date).getTime();
             if (day === today) {
-                return formatTime(date, figures.use24HourClock, language);
+                return formatTime(date, figures.use24HourClock, language, zone);
             }
-            return day === yesterday ? t("common.yesterday") : formatUpcomingDate(date, language);
+            return day === yesterday ? t("common.yesterday") : formatUpcomingDate(date, language, zone);
         };
 
         const ledgerHeaders = buildLedgerHeaders(figures.wholeContributions, now, figures.calendar, whole);
@@ -236,17 +238,17 @@ export function androidWidgetProps(figures: AndroidWidgetFigures): AndroidWidget
     const copyIn = (language: Language) => copies.get(language) ?? copy(language);
 
     return {
-        Entries: envelope((language) => copyIn(language).entries),
+        Entries: envelope((language) => copyIn(language).entries, zone.timeZone),
         Overview: envelope((language) => {
             const { actions, balance, budget: budgetCopy, spent, todayLabel } = copyIn(language);
             return { ...balance, actions, budget: budgetCopy, today: { label: todayLabel, spent } };
-        }),
+        }, zone.timeZone),
         QuickAdd: envelope((language) => copyIn(language).quickAdd),
         Today: envelope((language) => {
             const { actions, count, spent, spentLabel } = copyIn(language);
             return { actions, count, label: spentLabel, spent };
-        }),
-        Trends: envelope((language) => copyIn(language).trends),
+        }, zone.timeZone),
+        Trends: envelope((language) => copyIn(language).trends, zone.timeZone),
         Wallet: envelope((language) => {
             const { actions, balance } = copyIn(language);
             return { ...balance, actions };
@@ -256,9 +258,10 @@ export function androidWidgetProps(figures: AndroidWidgetFigures): AndroidWidget
 
 export const buildAndroidWidgetProps = Effect.fn("Widgets.buildAndroidProps")(function* buildAndroidWidgetProps(
     db: Database,
-    now: Date
+    now: Date,
+    zone = DEVICE_ZONE
 ) {
-    const { valuation, ...figures } = yield* loadWidgetFigures(db, now);
+    const { valuation, ...figures } = yield* loadWidgetFigures(db, now, zone);
     const balance = yield* ownBalance(db, valuation, now);
     return androidWidgetProps({ ...figures, balance, now });
 });

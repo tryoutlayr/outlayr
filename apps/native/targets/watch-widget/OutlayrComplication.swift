@@ -34,10 +34,11 @@ struct ComplicationSnapshot: Decodable {
     let budget: Budget?
     let week: Week?
     let publishedAt: Double?
+    let timeZone: String?
 
     func asOf(_ date: Date) -> ComplicationSnapshot {
         let published = publishedAt.map { Date(timeIntervalSince1970: $0 / 1000) } ?? Date()
-        let calendar = Calendar.current
+        let calendar = ledgerCalendar(timeZone)
         let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: published), to: calendar.startOfDay(for: date)).day ?? 0
         guard days > 0 else { return self }
         return ComplicationSnapshot(
@@ -46,7 +47,8 @@ struct ComplicationSnapshot: Decodable {
             zeroSpent: zeroSpent,
             budget: budget,
             week: week?.shifted(by: days),
-            publishedAt: publishedAt
+            publishedAt: publishedAt,
+            timeZone: timeZone
         )
     }
 
@@ -77,7 +79,8 @@ struct ComplicationSnapshot: Decodable {
             over: false
         ),
         week: nil,
-        publishedAt: nil
+        publishedAt: nil,
+        timeZone: nil
     )
 }
 
@@ -99,16 +102,12 @@ struct ComplicationProvider: TimelineProvider {
     func getTimeline(in context: Context, completion: @escaping (Timeline<ComplicationEntry>) -> Void) {
         let now = Date()
         let snapshot = ComplicationSnapshot.load()
-        let midnight = Calendar.current.startOfDay(for: now).addingTimeInterval(24 * 60 * 60)
-        completion(
-            Timeline(
-                entries: [
-                    ComplicationEntry(date: now, snapshot: snapshot?.asOf(now)),
-                    ComplicationEntry(date: midnight, snapshot: snapshot?.asOf(midnight)),
-                ],
-                policy: .after(midnight)
-            )
-        )
+        let calendar = ledgerCalendar(snapshot?.timeZone)
+        var entries = [ComplicationEntry(date: now, snapshot: snapshot?.asOf(now))]
+        if let midnight = calendar.dateInterval(of: .day, for: now)?.end {
+            entries.append(ComplicationEntry(date: midnight, snapshot: snapshot?.asOf(midnight)))
+        }
+        completion(Timeline(entries: entries, policy: .atEnd))
     }
 }
 

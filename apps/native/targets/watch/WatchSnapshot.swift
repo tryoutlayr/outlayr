@@ -117,10 +117,11 @@ struct WatchSnapshot: Codable {
     let labels: Labels
     let money: Money
     let publishedAt: Double
+    let timeZone: String?
     let week: Week?
 
     var isFromToday: Bool {
-        Calendar.current.isDateInToday(Date(timeIntervalSince1970: publishedAt / 1000))
+        ledgerCalendar(timeZone).isDateInToday(Date(timeIntervalSince1970: publishedAt / 1000))
     }
 }
 
