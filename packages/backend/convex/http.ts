@@ -3,8 +3,10 @@ import { bankingProviders } from "@outlayr/banking/registry";
 import { OfferId } from "@outlayr/money/pro-catalog";
 import { RevenueCat } from "convex-revenuecat";
 import { httpRouter } from "convex/server";
+import type { PublicHttpAction } from "convex/server";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Predicate from "effect/Predicate";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 
@@ -12,9 +14,11 @@ import { receiveBankEvent } from "../confect/banking";
 import { captureEnrich } from "../confect/captureLookup";
 import { CampaignTags, CheckoutTrigger } from "../confect/checkout";
 import { subscribe, unsubscribe } from "../confect/hookSubscriptions";
+import { authUserById } from "../confect/lib/authUser";
 import { authComponent, createAuth } from "../confect/lib/betterAuth";
 import { revenueCatWebhookAuth, siteUrl } from "../confect/lib/config";
 import { runEdge, runEdgeSync } from "../confect/lib/runEdge";
+import { sha256Hex } from "../confect/lib/sha256Hex";
 import { mcp } from "../confect/mcp";
 import { revenuecat } from "../confect/revenuecat";
 import { receiveInbound } from "../confect/webhooks";
@@ -25,12 +29,111 @@ const http = httpRouter();
 
 authComponent.registerRoutes(http, createAuth, { cors: true });
 
-new RevenueCat(components.revenuecat, {
-    ...revenuecat.options,
-    REVENUECAT_WEBHOOK_AUTH: Option.getOrUndefined(Option.map(runEdgeSync(revenueCatWebhookAuth), Redacted.value)),
-}).registerRoutes(http);
+type HttpHandler = Parameters<typeof httpAction>[0];
 
-mcp.registerRoutes(http);
+// Convex keeps the original callback on registered actions but omits it from the public type.
+function handlerOf(action: PublicHttpAction): HttpHandler {
+    if (!("_handler" in action) || !Predicate.isFunction(action._handler)) {
+        throw new Error("Missing Convex HTTP handler");
+    }
+    // SAFETY: httpActionGeneric assigns the callback unchanged.
+    return action._handler as HttpHandler;
+}
+
+const ingest = handlerOf(
+    new RevenueCat(components.revenuecat, {
+        ...revenuecat.options,
+        REVENUECAT_WEBHOOK_AUTH: Option.getOrUndefined(Option.map(runEdgeSync(revenueCatWebhookAuth), Redacted.value)),
+    }).httpHandler()
+);
+
+const WebhookCustomer = Schema.Struct({
+    app_user_id: Schema.optional(Schema.Unknown),
+    original_app_user_id: Schema.optional(Schema.Unknown),
+    aliases: Schema.optional(Schema.Unknown),
+    transferred_from: Schema.optional(Schema.Unknown),
+    transferred_to: Schema.optional(Schema.Unknown),
+});
+const hasPayload = Schema.is(Schema.Struct({ payload: WebhookCustomer }));
+
+// The component normalizes in its own namespace and returns null for both malformed and erased ids.
+const isCustomerId = Schema.is(Schema.String.check(Schema.isPattern(/^[a-z0-9]{32,37}$/)));
+
+function customerIds(payload: typeof WebhookCustomer.Type) {
+    const { app_user_id, original_app_user_id, aliases, transferred_from, transferred_to } = payload;
+    const ids = [app_user_id, original_app_user_id, aliases, transferred_from, transferred_to].flat();
+    return [...new Set(ids.filter(isCustomerId))];
+}
+
+http.route({
+    path: "/webhooks/revenuecat",
+    method: "POST",
+    handler: httpAction(async (ctx, request) => {
+        const skipped = new Error("Erased customer");
+        // The component only calls its mutation after authenticating, validating and redacting the event.
+        const runMutation: typeof ctx.runMutation = async (ref, ...args) => {
+            const input: unknown = args[0];
+            const ids = hasPayload(input) ? customerIds(input.payload) : [];
+            const users = await Promise.all(ids.map((id) => authUserById(ctx, id)));
+            if (ids.length > 0 && !users.some(Boolean)) {
+                throw skipped;
+            }
+            const result = await ctx.runMutation(ref, ...args);
+            await Promise.all(
+                ids.map(async (appUserId) => {
+                    if (!(await authUserById(ctx, appUserId))) {
+                        await revenuecat.deleteCustomer(ctx, { appUserId });
+                    }
+                })
+            );
+            return result;
+        };
+        try {
+            return await ingest({ ...ctx, runMutation }, request);
+        } catch (error) {
+            if (error === skipped) {
+                return Response.json({ ignored: true });
+            }
+            throw error;
+        }
+    }),
+});
+
+const tokenResponse = Schema.is(Schema.Struct({ access_token: Schema.String }));
+
+function guardToken(handler: HttpHandler) {
+    return httpAction(async (ctx, request) => {
+        const response = await handler(ctx, request);
+        if (!response.ok) {
+            return response;
+        }
+        const body: unknown = await response.clone().json();
+        const grant = tokenResponse(body)
+            ? await ctx.runQuery(components.mcp.tokens.verify, {
+                  hash: await runEdge(sha256Hex(body.access_token)),
+                  now: Date.now(),
+              })
+            : null;
+        if (grant) {
+            const { userId, grantId } = grant;
+            if (await ctx.runQuery(internal.accountDeletion.isLive, { userId })) {
+                return response;
+            }
+            await ctx.runMutation(components.mcp.grants.revoke, { grantId, userId });
+        }
+        return Response.json({ error: "invalid_grant" }, { status: 400, headers: response.headers });
+    });
+}
+
+const mcpRoutes = httpRouter();
+mcp.registerRoutes(mcpRoutes);
+for (const [path, method, handler] of mcpRoutes.getRoutes()) {
+    http.route({
+        path,
+        method,
+        handler: path === "/mcp/oauth/token" && method === "POST" ? guardToken(handlerOf(handler)) : handler,
+    });
+}
 
 // SAFETY: `Object.keys` widens to string[]; the registry is keyed by provider name.
 for (const name of Object.keys(bankingProviders) as BankingProviderName[]) {

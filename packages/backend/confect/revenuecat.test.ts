@@ -39,6 +39,31 @@ function initialPurchase(appUserId: string, overrides?: { environment?: string; 
 }
 
 describe("webhook route", () => {
+    it.each([false, true])("leaves no mirror or webhook payload for an erased user (live alias: %s)", async (mixed) => {
+        const t = convexTest(schema, modules);
+        rateLimiterTest.register(t);
+        revenuecatTest.register(t);
+        const { userId: appUserId } = await seedAuthUser(t);
+        const other = await seedAuthUser(t);
+        await t.run((ctx) =>
+            ctx.runMutation(components.betterAuth.adapter.deleteOne, {
+                input: { model: "user", where: [{ field: "_id", operator: "eq", value: appUserId }] },
+            })
+        );
+        const { event } = initialPurchase(appUserId);
+        const aliases = mixed ? [other.userId] : ["$RCAnonymousID:test"];
+        const response = await t.fetch(WEBHOOK_PATH, {
+            body: JSON.stringify({ event: { ...event, aliases } }),
+            headers: { Authorization: `Bearer ${process.env.REVENUECAT_WEBHOOK_AUTH}` },
+            method: "POST",
+        });
+        expect(response.status).toBe(200);
+        await expect(t.run((ctx) => runEdge(isPro(ctx, appUserId)))).resolves.toBeFalsy();
+        await expect(
+            t.run((ctx) => ctx.runQuery(components.revenuecat.webhookEvents.listByUser, { appUserId }))
+        ).resolves.toHaveLength(0);
+    });
+
     it("rejects a delivery without the shared secret and mirrors nothing", async () => {
         const t = convexTest(schema, modules);
         rateLimiterTest.register(t);

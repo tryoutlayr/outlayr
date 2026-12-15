@@ -13,6 +13,7 @@ import spec from "./billing.spec";
 import { sessionUser } from "./lib/authUser";
 import { revenueCatSecretKey, siteUrl } from "./lib/config";
 import { outboundHttp } from "./lib/http";
+import { afterUpstreamWrite } from "./lib/lateWrites";
 import { zoneOffset } from "./mcpLedger.impl";
 import type { ProTerm } from "./proTerm";
 import { decodeProSubscriber, proTermOf } from "./proTerm";
@@ -50,7 +51,7 @@ const withinLimit = Effect.fn("Billing.withinLimit")(function* withinLimit(userI
 
 const mirrorFromStore = Effect.fn("Billing.mirrorFromStore")(function* mirrorFromStore(userId: string) {
     const { runMutation } = yield* MutationRunner;
-    const subscriber = yield* storeSubscriber(userId);
+    const subscriber = yield* storeSubscriber(userId).pipe(afterUpstreamWrite(userId));
     if (subscriber === null) {
         return false;
     }
@@ -61,7 +62,7 @@ const mirrorFromStore = Effect.fn("Billing.mirrorFromStore")(function* mirrorFro
 });
 
 const readProSubscriber = Effect.fn("Billing.readProSubscriber")(function* readProSubscriber(userId: string) {
-    const subscriber = yield* storeSubscriber(userId);
+    const subscriber = yield* storeSubscriber(userId).pipe(afterUpstreamWrite(userId));
     return subscriber === null ? null : Option.getOrNull(decodeProSubscriber(subscriber));
 });
 
@@ -219,7 +220,7 @@ const openPortal = FunctionImpl.make(
                       customerId,
                       yield* siteUrl,
                       flow === "upgrade" ? { country: country ?? null } : null
-                  );
+                  ).pipe(afterUpstreamWrite(user.id));
         },
         Effect.provide(outboundHttp),
         Effect.catchTags({

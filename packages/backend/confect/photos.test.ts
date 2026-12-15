@@ -4,9 +4,9 @@ import { storageComponent } from "@outlayr/storage/test";
 import revenuecatTest from "convex-revenuecat/test";
 import { convexTest } from "convex-test";
 import type { TestConvex } from "convex-test";
-import type { FunctionArgs } from "convex/server";
+import type { DataModelFromSchemaDefinition, FunctionArgs, GenericMutationCtx } from "convex/server";
 import { ConvexError } from "convex/values";
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi, test } from "vite-plus/test";
 
 import { api, internal } from "../convex/_generated/api";
 import schema from "../convex/schema";
@@ -36,6 +36,32 @@ type PushRows = FunctionArgs<typeof api.sync.push>["rows"];
 const DEVICE = "device-aaaa";
 const PHOTO = "k7q2x9f1.jpg";
 const PROFILE_WORK = "0b8f3c3e-6a51-4c4e-9f3b-2a7d5e1c9a10";
+
+test("sweeps only unbound photos after their confirmation window", async () => {
+    vi.useFakeTimers();
+    const slot = Date.UTC(2026, 0, 1, 12);
+    vi.setSystemTime(slot - 90 * 60_000);
+    type StorageCtx = GenericMutationCtx<DataModelFromSchemaDefinition<typeof storageComponent.schema>>;
+    // convex-test exposes component storage at runtime but omits runInComponent from its types.
+    const t = harness() as TestClient & {
+        runInComponent: <T>(name: string, handler: (ctx: StorageCtx) => Promise<T>) => Promise<T>;
+    };
+    const upload = () => t.runInComponent("storage", (ctx) => ctx.storage.store(new Blob(["photo"])));
+    const abandoned = await upload();
+    const bound = await upload();
+    await t.runInComponent("storage", (ctx) => ctx.db.insert("objects", { key: PHOTO, storageId: bound }));
+    vi.setSystemTime(slot - 80 * 60_000);
+    const recent = await upload();
+    vi.setSystemTime(slot);
+    await t.mutation(internal.photos.sweepUploads, {});
+    const stored = (id: typeof bound) => t.runInComponent("storage", (ctx) => ctx.db.system.get("_storage", id));
+    await expect(stored(abandoned)).resolves.toBeNull();
+    await expect(stored(bound)).resolves.not.toBeNull();
+    await expect(stored(recent)).resolves.not.toBeNull();
+    vi.setSystemTime(slot + 15 * 60_000);
+    await t.mutation(internal.photos.sweepUploads, {});
+    await expect(stored(recent)).resolves.toBeNull();
+});
 
 function transactionRow(
     localId: string,

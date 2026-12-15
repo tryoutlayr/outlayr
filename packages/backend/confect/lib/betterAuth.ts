@@ -1,7 +1,7 @@
 import { expo } from "@better-auth/expo";
 import * as MutationRunner from "@confect/server/MutationRunner";
 import { createClient } from "@convex-dev/better-auth";
-import type { GenericCtx } from "@convex-dev/better-auth";
+import type { AuthFunctions, GenericCtx } from "@convex-dev/better-auth";
 import { convex, crossDomain } from "@convex-dev/better-auth/plugins";
 import { requireActionCtx, requireRunMutationCtx } from "@convex-dev/better-auth/utils";
 import type { BetterAuthPlugin } from "better-auth";
@@ -10,6 +10,7 @@ import { makeSignature, symmetricDecrypt } from "better-auth/crypto";
 import { betterAuth } from "better-auth/minimal";
 import { emailOTP } from "better-auth/plugins";
 import { anonymous } from "better-auth/plugins/anonymous";
+import { ConvexError } from "convex/values";
 import * as Clock from "effect/Clock";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
@@ -22,6 +23,7 @@ import { components, internal } from "../../convex/_generated/api";
 import type { DataModel } from "../../convex/_generated/dataModel";
 import authConfig from "../../convex/auth.config";
 import type { EmailLimit } from "./authLimits";
+import { authUserById } from "./authUser";
 import { callerAddress } from "./callerAddress";
 import { authSettings } from "./config";
 import { accountExistsEmail, codeEmail, EMAIL_CODE_TTL_SECONDS, EmailError, emailLanguage } from "./email";
@@ -186,7 +188,40 @@ const uniformCodeFailures = {
     },
 } satisfies BetterAuthPlugin;
 
-export const authComponent = createClient<DataModel>(components.betterAuth);
+const MISSING_SESSION_OWNER = "MISSING_SESSION_OWNER";
+const authFunctions: AuthFunctions = { onCreate: internal.accountDeletion.onCreate };
+export const authComponent = createClient<DataModel>(components.betterAuth, {
+    authFunctions,
+    triggers: {
+        session: {
+            async onCreate(ctx, session) {
+                // A fresh sign-in can recover a deletion secret until the final transaction removes the user.
+                if (!(await authUserById(ctx, session.userId))) {
+                    throw new ConvexError(MISSING_SESSION_OWNER);
+                }
+            },
+        },
+    },
+});
+export const { onCreate } = authComponent.triggersApi();
+
+// Only ConvexError data crosses the mutation boundary. Better Auth needs an APIError at the HTTP edge.
+function authAdapter(ctx: GenericCtx<DataModel>) {
+    if (!("runAction" in ctx)) {
+        return authComponent.adapter(ctx);
+    }
+    const runMutation: typeof ctx.runMutation = async (ref, ...args) => {
+        try {
+            return await ctx.runMutation(ref, ...args);
+        } catch (error) {
+            if (error instanceof ConvexError && error.data === MISSING_SESSION_OWNER) {
+                throw new APIError("UNAUTHORIZED", { message: "Account no longer exists" });
+            }
+            throw error;
+        }
+    };
+    return authComponent.adapter({ ...ctx, runMutation });
+}
 
 /** Apple's client secret is an ES256 JWT valid six months at most, so it is minted per request. */
 const generateAppleClientSecret = Effect.fn("BetterAuth.generateAppleClientSecret")(function* generateAppleClientSecret(
@@ -271,7 +306,7 @@ function createAuth(ctx: GenericCtx<DataModel>) {
             fallback: siteUrl,
             protocol: new URL(siteUrl).protocol === "http:" ? "http" : "https",
         },
-        database: authComponent.adapter(ctx),
+        database: authAdapter(ctx),
         databaseHooks: {
             user: {
                 create: {

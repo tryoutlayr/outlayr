@@ -17,6 +17,7 @@ import * as Schema from "effect/Schema";
 import { components, internal } from "../convex/_generated/api";
 import type { Campaign } from "./checkout";
 import { bankingEntitlement, proAccounts, revenueCatSecretKey } from "./lib/config";
+import { afterUpstreamWrite } from "./lib/lateWrites";
 
 const REVENUECAT_TIMEOUT = Duration.seconds(10);
 const SUBSCRIBERS_URL = "https://api.revenuecat.com/v1/subscribers";
@@ -174,7 +175,12 @@ export const grantPromotional = Effect.fn("RevenueCat.grantPromotional")(functio
         return yield* decodeSubscriberResponse(response);
     }).pipe(
         Effect.timeout(REVENUECAT_TIMEOUT),
-        Effect.catchTags({ HttpClientError: grantTransport, SchemaError: grantTransport, TimeoutError: grantTransport })
+        Effect.catchTags({
+            HttpClientError: grantTransport,
+            SchemaError: grantTransport,
+            TimeoutError: grantTransport,
+        }),
+        afterUpstreamWrite(appUserId)
     );
     return subscriber;
 });
@@ -197,7 +203,8 @@ const postAttributes = Effect.fn("RevenueCat.postAttributes")(function* postAttr
     ).pipe(
         Effect.flatMap((response) => (isOk(response.status) ? Effect.void : labelUnsent(response.status))),
         Effect.timeout(REVENUECAT_TIMEOUT),
-        Effect.catchTags({ HttpClientError: labelUnsent, TimeoutError: labelUnsent })
+        Effect.catchTags({ HttpClientError: labelUnsent, TimeoutError: labelUnsent }),
+        afterUpstreamWrite(appUserId)
     );
 });
 

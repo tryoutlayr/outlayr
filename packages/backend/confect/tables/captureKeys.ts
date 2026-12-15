@@ -13,5 +13,6 @@ export default Table.make(() =>
         userId: Schema.String,
     })
 )
+    .index("by_userId", ["userId"])
     .index("by_keyHash", ["keyHash"])
     .index("by_user_and_device", ["userId", "deviceId"]);

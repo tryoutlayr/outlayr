@@ -1,10 +1,14 @@
 import registeredFunctions from "../confect/_generated/registeredFunctions/accountDeletion";
 
 export const advance = registeredFunctions.advance;
+export const billingPassed = registeredFunctions.billingPassed;
 export const billingTarget = registeredFunctions.billingTarget;
 export const cleanupExpired = registeredFunctions.cleanupExpired;
 export const eraseBilling = registeredFunctions.eraseBilling;
+export const eraseLateWrites = registeredFunctions.eraseLateWrites;
 export const isDeleting = registeredFunctions.isDeleting;
+export const isLive = registeredFunctions.isLive;
+export const onCreate = registeredFunctions.onCreate;
 export const poll = registeredFunctions.poll;
 export const prepare = registeredFunctions.prepare;
 export const prepareForGuest = registeredFunctions.prepareForGuest;

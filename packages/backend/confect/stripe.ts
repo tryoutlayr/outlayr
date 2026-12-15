@@ -19,6 +19,7 @@ import * as Schema from "effect/Schema";
 
 import type { CheckoutOptions } from "./checkout";
 import { revenueCatStripePublicKey, stripeSecretKey, stripeUpgradePortalConfig } from "./lib/config";
+import { afterUpstreamWrite } from "./lib/lateWrites";
 
 const STRIPE_API = "https://api.stripe.com/v1";
 const STRIPE_VERSION = "2026-04-22.dahlia";
@@ -97,7 +98,7 @@ export const ensureCustomer = Effect.fn("Stripe.ensureCustomer")(function* ensur
         email: user.email,
         "metadata[app_user_id]": user.id,
         name: user.name,
-    });
+    }).pipe(afterUpstreamWrite(user.id));
     return id;
 });
 
@@ -161,7 +162,11 @@ export function checkoutForm(input: CheckoutInput) {
 export const createCheckoutSession = Effect.fn("Stripe.createCheckoutSession")(function* createCheckoutSession(
     input: CheckoutInput
 ) {
-    const { url } = yield* stripeCall(Schema.Struct({ url: Schema.String }), "/checkout/sessions", checkoutForm(input));
+    const { url } = yield* stripeCall(
+        Schema.Struct({ url: Schema.String }),
+        "/checkout/sessions",
+        checkoutForm(input)
+    ).pipe(afterUpstreamWrite(input.appUserId));
     return url;
 });
 
@@ -198,7 +203,8 @@ export const postReceipt = Effect.fn("Stripe.postReceipt")(function* postReceipt
         )
     ).pipe(
         Effect.timeout(TIMEOUT),
-        Effect.catchTags({ HttpClientError: transport(path), TimeoutError: transport(path) })
+        Effect.catchTags({ HttpClientError: transport(path), TimeoutError: transport(path) }),
+        afterUpstreamWrite(appUserId)
     );
     if (response.status < 200 || response.status >= 300) {
         return yield* new StripeError({ path, reason: "status", status: response.status });

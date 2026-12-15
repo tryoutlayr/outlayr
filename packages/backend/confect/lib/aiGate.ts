@@ -6,7 +6,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
-import type { ActionCtx, MutationCtx, QueryCtx } from "../../convex/_generated/server";
+import type { ActionCtx, MutationCtx } from "../../convex/_generated/server";
 import { isPro } from "../revenuecat";
 import { traceModel } from "./aiTracing";
 import { isGuest, liveIdentity } from "./auth";
@@ -39,7 +39,7 @@ export interface AiRequest<Admitted, E, R> {
 }
 
 export const openAiGateFor = Effect.fn("AiGate.openFor")(function* openAiGateFor<Admitted, E, R>(
-    ctx: Parameters<typeof isPro>[0],
+    ctx: ActionCtx | MutationCtx,
     caller: UserIdentity,
     request: AiRequest<Admitted, E, R>
 ) {
@@ -57,12 +57,12 @@ export const openAiGateFor = Effect.fn("AiGate.openFor")(function* openAiGateFor
         admitted,
         caller,
         distinctId,
-        model: traceModel(resolved.value, { distinctId, sessionId: request.sessionId }),
+        model: traceModel(ctx, resolved.value, { distinctId, sessionId: request.sessionId }),
     };
 });
 
 export const openAiGate = Effect.fn("AiGate.open")(function* openAiGate<Admitted, E, R>(
-    ctx: ActionCtx | MutationCtx | QueryCtx,
+    ctx: ActionCtx | MutationCtx,
     request: AiRequest<Admitted, E, R>
 ) {
     const caller = yield* liveIdentity(ctx);

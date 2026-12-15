@@ -6,6 +6,7 @@ import { ProfileId } from "./sync";
 const PhotoUrl = Schema.Struct({ key: Schema.String, url: Schema.String });
 
 export default GroupSpec.make()
+    .addFunction(FunctionSpec.internalMutation({ name: "sweepUploads", args: () => ({}), returns: () => Schema.Null }))
     .addFunction(
         FunctionSpec.publicMutation({
             name: "requestUpload",

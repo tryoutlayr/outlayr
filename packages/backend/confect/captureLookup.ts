@@ -24,18 +24,18 @@ const MAX_BODY_LENGTH = 32_000;
 const BEARER = /^Bearer\s+(\S+)$/;
 const CAPTURE_ROUTE = route({ feature: "category_suggest" });
 
-type CaptureCtx = Pick<ActionCtx, "runMutation" | "runQuery" | "runAction" | "meta">;
+type CaptureCtx = Pick<ActionCtx, "runMutation" | "runQuery" | "runAction" | "meta" | "scheduler">;
 
 export interface QuickAnswer {
     answer: typeof EnrichmentResult.Type | null;
     final: boolean;
 }
 
-const fastModel = Effect.fn("CaptureLookup.fastModel")(function* fastModel(row: EnrichmentJobsDoc) {
+const fastModel = Effect.fn("CaptureLookup.fastModel")(function* fastModel(ctx: CaptureCtx, row: EnrichmentJobsDoc) {
     const distinctId = row.shareAnalytics === true ? row.userId : undefined;
     const resolved = yield* resolveTextModel(CAPTURE_ROUTE);
     return resolved.pipe(
-        Option.map((model) => traceModel(model, { distinctId })),
+        Option.map((model) => traceModel(ctx, model, { distinctId })),
         Option.getOrNull
     );
 });
@@ -58,7 +58,7 @@ export const quickAnswer = Effect.fn("CaptureLookup.quickAnswer")(function* quic
         const hit: QuickAnswer = { answer: applyToTree(row.categoryTree, cached), final: true };
         return hit;
     }
-    const model = fast ?? (yield* fastModel(row));
+    const model = fast ?? (yield* fastModel(ctx, row));
     const suggested =
         model === null
             ? null

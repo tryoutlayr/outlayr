@@ -25,6 +25,7 @@ import { setPlanCheck, sharesAnalytics } from "./lib/analyticsSharing";
 import { optionalBillingId } from "./lib/auth";
 import { revenueCatSecretKey } from "./lib/config";
 import { outboundHttp } from "./lib/http";
+import { afterUpstreamWrite } from "./lib/lateWrites";
 import { capturePostHogEvent } from "./lib/posthog";
 import { liveUser, refuseWhileDeleting } from "./lib/syncGuards";
 import { planEventBody, planProperties } from "./proAnalytics";
@@ -166,7 +167,8 @@ const reportPlan = FunctionImpl.make(
                 HttpClientError: planUnsent,
                 HttpBodyError: planUnsent,
                 TimeoutError: planUnsent,
-            })
+            }),
+            afterUpstreamWrite(appUserId)
         );
     }, Effect.orDie)
 );
@@ -263,7 +265,10 @@ const syncFromStore = FunctionImpl.make(
             yield* schedulePlanReport;
             return yield* mirrored;
         }
-        const subscriber = yield* storeSubscriber(userId).pipe(Effect.provide(outboundHttp));
+        const subscriber = yield* storeSubscriber(userId).pipe(
+            Effect.provide(outboundHttp),
+            afterUpstreamWrite(userId)
+        );
         const pro =
             subscriber === null
                 ? yield* mirrored

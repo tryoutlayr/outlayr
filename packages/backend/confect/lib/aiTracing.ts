@@ -5,6 +5,8 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 
 import { outboundHttp } from "./http";
+import { eraseIfDeleted } from "./lateWrites";
+import type { LateWriteCtx } from "./lateWrites";
 import { capturePostHogEvent } from "./posthog";
 import { runEdge } from "./runEdge";
 
@@ -17,8 +19,14 @@ export const captureGeneration = Effect.fn("AiTracing.capture")(function* captur
     yield* capturePostHogEvent({ distinct_id: distinctId, event: "$ai_generation", properties }, CAPTURE_TIMEOUT);
 }, Effect.ignore());
 
-export function sendGeneration(distinctId: string, properties: GenerationProperties): Promise<void> {
-    return runEdge(captureGeneration(distinctId, properties).pipe(Effect.provide(outboundHttp)));
-}
-
-export const traceModel = (model: TextModel, scope?: TraceScope) => withTracing(model, sendGeneration, scope);
+export const traceModel = (ctx: LateWriteCtx, model: TextModel, scope: TraceScope) =>
+    withTracing(
+        model,
+        async (distinctId, properties) => {
+            await runEdge(captureGeneration(distinctId, properties).pipe(Effect.provide(outboundHttp)));
+            if (scope.distinctId !== undefined) {
+                await eraseIfDeleted(ctx, scope.distinctId);
+            }
+        },
+        scope
+    );

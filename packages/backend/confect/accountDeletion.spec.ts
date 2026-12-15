@@ -2,22 +2,39 @@ import { FunctionSpec, GroupSpec } from "@confect/core";
 import * as Schema from "effect/Schema";
 
 import accountDeletionJobs from "./_generated/tables/accountDeletionJobs";
+import type { onCreate } from "./lib/betterAuth";
+import { PublicDeletionPhase } from "./tables/accountDeletionJobs";
 
 const DeletionStatus = Schema.Struct({
     errorCode: accountDeletionJobs.Fields.fields.errorCode,
-    phase: accountDeletionJobs.Fields.fields.phase,
+    phase: PublicDeletionPhase,
 });
 
 const ResumeArgs = () => ({ resumeSecret: Schema.String });
 const UserArgs = () => ({ userId: Schema.String });
 
 export default GroupSpec.make()
+    .addFunction(FunctionSpec.convexInternalMutation<typeof onCreate>()("onCreate"))
+    .addFunction(FunctionSpec.internalQuery({ name: "isLive", args: UserArgs, returns: () => Schema.Boolean }))
+    .addFunction(FunctionSpec.internalQuery({ name: "billingPassed", args: UserArgs, returns: () => Schema.Boolean }))
+    .addFunction(
+        FunctionSpec.internalAction({
+            name: "eraseLateWrites",
+            args: () => ({ userId: Schema.String, attempt: Schema.Number }),
+            returns: () => Schema.Null,
+        })
+    )
     .addFunction(FunctionSpec.internalQuery({ name: "isDeleting", args: UserArgs, returns: () => Schema.Boolean }))
     .addFunction(
         FunctionSpec.publicMutation({
             name: "prepare",
             args: () => ({}),
-            returns: () => Schema.Struct({ receiptChallenge: Schema.String, resumeSecret: Schema.String }),
+            returns: () =>
+                Schema.Struct({
+                    phase: PublicDeletionPhase,
+                    receiptChallenge: Schema.String,
+                    resumeSecret: Schema.String,
+                }),
         })
     )
     .addFunction(

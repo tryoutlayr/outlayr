@@ -37,7 +37,7 @@ export interface ResolveDeps {
     grounded?: TextModel;
 }
 
-type JobCtx = Pick<ActionCtx, "runMutation" | "runQuery" | "runAction" | "meta">;
+type JobCtx = Pick<ActionCtx, "runMutation" | "runQuery" | "runAction" | "meta" | "scheduler">;
 
 export const share = Effect.fn("EnrichmentQueue.share")(function* share(
     ctx: JobCtx,
@@ -125,7 +125,7 @@ export const resolveJob = Effect.fn("EnrichmentQueue.resolveJob")(function* reso
         ((chosen: Route) =>
             Effect.map(
                 resolveTextModel(chosen),
-                Option.map((model) => traceModel(model, { distinctId }))
+                Option.map((model) => traceModel(ctx, model, { distinctId }))
             ));
     const suggest = Effect.fn("EnrichmentQueue.suggest")(function* suggest(chosen: Route) {
         const resolved = yield* resolve(chosen);

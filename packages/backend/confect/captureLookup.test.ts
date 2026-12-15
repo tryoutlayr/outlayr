@@ -76,6 +76,27 @@ async function capture(
 const jobs = (t: TestClient) => t.run((ctx) => ctx.db.query("enrichmentJobs").collect());
 
 describe("capture lookup", () => {
+    it("evicts the oldest device when an eleventh registers, keeping a recently rotated key", async () => {
+        const t = setup();
+        const client = authenticatedAs(t, await seedAuthUser(t));
+        for (const deviceId of ["a", "z", "b", "c", "d", "e", "f", "g", "h", "i", "a", "j"]) {
+            await client.mutation(api.captureLookup.register, { deviceId, key: KEY + deviceId });
+        }
+        const rows = await t.run((ctx) => ctx.db.query("captureKeys").collect());
+        expect(rows.map((row) => row.deviceId).sort()).toStrictEqual([
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "g",
+            "h",
+            "i",
+            "j",
+        ]);
+    });
+
     it("answers on the spot and leaves the answer under the capture id for the capturing phone only", async () => {
         const t = setup();
         const user = await deviceWithKey(t);

@@ -15,6 +15,7 @@ export default CronJobs.make()
     .add(CronJob.make("refresh cotizave ves rates", Duration.hours(2), refs.internal.cotizave.fetchRates))
     .add(CronJob.make("refresh binance ves rate", Duration.hours(2), refs.internal.binance.fetchRates))
     .add(CronJob.make("prune stale exchange rates", Duration.hours(24), refs.internal.exchangeRates.pruneStale, {}))
+    .add(CronJob.make("sweep unconfirmed photos", Cron.parseUnsafe("*/15 * * * *"), refs.internal.photos.sweepUploads))
     .add(CronJob.make("drop expired deletion jobs", Duration.hours(24), refs.internal.accountDeletion.cleanupExpired))
     .add(
         CronJob.make("disconnect lapsed bank links", Duration.hours(24), refs.internal.banking.sweep, { cursor: null })

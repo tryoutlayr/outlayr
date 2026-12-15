@@ -23,12 +23,13 @@ export const deleteCaptureKeys = Effect.fn("Account.deleteCaptureKeys")(function
         ctx.db
             .query("captureKeys")
             .withIndex("by_user_and_device", (q) => q.eq("userId", userId))
-            .collect()
+            .take(PURGE_BATCH)
     );
     yield* Effect.all(
         captureKeys.map((row) => Effect.promise(() => ctx.db.delete(row._id))),
         { concurrency: "unbounded", discard: true }
     );
+    return captureKeys.length < PURGE_BATCH;
 });
 
 /** Webhooks first, so nothing is sent while the rest goes; then photos, which live outside Convex. */
@@ -240,7 +241,9 @@ export const purgeUserBatch = Effect.fn("Account.purgeUserBatch")(function* purg
         { concurrency: "unbounded", discard: true }
     );
 
-    yield* deleteCaptureKeys(ctx, userId);
+    if (!(yield* deleteCaptureKeys(ctx, userId))) {
+        return { done: false };
+    }
 
     const reviewTargets = yield* Effect.promise(() =>
         ctx.db

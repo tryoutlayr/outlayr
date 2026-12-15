@@ -4,6 +4,8 @@ import type { ConvexReactClient } from "convex/react";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
+import { withLedgerLock } from "./ledger-lock";
+
 const STORE_KEY = "outlayr-account-deletion";
 
 export type DeletionProvider = "apple" | "google" | "password";
@@ -98,6 +100,7 @@ async function finishDeletion(resumeSecret: string, initial: Phase, steps: Finis
 export async function settleFinishedDeletion(
     poll: DeletionSteps["poll"],
     forgetCopy: () => Promise<void>,
+    hasSession: () => Promise<boolean>,
     steps?: FinishSteps
 ) {
     const stored = readDeletion();
@@ -114,10 +117,17 @@ export async function settleFinishedDeletion(
         }
         await finishDeletion(stored.resumeSecret, status.phase, steps);
     }
-    if (readDeletion()?.resumeSecret === stored.resumeSecret) {
+    await withLedgerLock(async () => {
+        if (readDeletion()?.resumeSecret !== stored.resumeSecret) {
+            return;
+        }
+        // Another account signed in meanwhile owns the stores now; a failed check throws and keeps the record.
+        const signedIn = await hasSession();
         rememberDeletion(null);
-        await forgetCopy();
-    }
+        if (!signedIn) {
+            await forgetCopy();
+        }
+    });
 }
 
 export function convexResumeSteps(

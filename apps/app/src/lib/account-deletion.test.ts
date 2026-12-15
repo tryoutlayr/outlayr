@@ -1,7 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { deletionProvider, runDeletion, settleFinishedDeletion, storedDeletion } from "./account-deletion";
 import type { DeletionSteps } from "./account-deletion";
+import { withLedgerLock } from "./ledger-lock";
 
 function fakeSteps(overrides: Partial<DeletionSteps> = {}) {
     const after = { authDeleting: "complete", billingErased: "authDeleting", providersRevoked: "purged" } as const;
@@ -27,6 +28,34 @@ function fakeSteps(overrides: Partial<DeletionSteps> = {}) {
 
 const memory = new Map<string, string>();
 
+const fakeLockManager = () => {
+    let tail = Promise.resolve();
+    return {
+        request: async (_name: string, _options: unknown, callback: () => unknown) => {
+            const previous = tail;
+            let release = () => {};
+            tail = new Promise<void>((resolve) => {
+                release = () => {
+                    resolve();
+                };
+            });
+            await previous;
+            try {
+                return await callback();
+            } finally {
+                release();
+            }
+        },
+    };
+};
+
+const signedOut = () => Promise.resolve(false);
+
+const turn = () =>
+    new Promise<void>((resolve) => {
+        setTimeout(resolve, 0);
+    });
+
 describe("account deletion", () => {
     beforeEach(() => {
         memory.clear();
@@ -35,6 +64,10 @@ describe("account deletion", () => {
             removeItem: (key: string) => memory.delete(key),
             setItem: (key: string, value: string) => memory.set(key, value),
         });
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
     });
 
     it("revokes first, erases billing only after the purge, and forgets the job when complete", async () => {
@@ -83,11 +116,11 @@ describe("account deletion", () => {
         );
         const forgetCopy = vi.fn(() => Promise.resolve());
 
-        await settleFinishedDeletion(() => Promise.resolve({ phase: "purged" }), forgetCopy);
+        await settleFinishedDeletion(() => Promise.resolve({ phase: "purged" }), forgetCopy, signedOut);
         expect(forgetCopy).not.toHaveBeenCalled();
         expect(storedDeletion("user-a")).not.toBeNull();
 
-        await settleFinishedDeletion(() => Promise.resolve({ phase: "complete" }), forgetCopy);
+        await settleFinishedDeletion(() => Promise.resolve({ phase: "complete" }), forgetCopy, signedOut);
         expect(forgetCopy).toHaveBeenCalledOnce();
         expect(storedDeletion("user-a")).toBeNull();
     });
@@ -104,11 +137,90 @@ describe("account deletion", () => {
                 erased = true;
                 return Promise.resolve();
             },
+            signedOut,
             steps
         );
 
         expect(erased).toBeTruthy();
         expect(storedDeletion("user-a")).toBeNull();
+    });
+
+    it("removes the job without wiping when another account signed in before the wipe", async () => {
+        memory.set(
+            "outlayr-account-deletion",
+            JSON.stringify({ provider: "password", receiptChallenge: "a", resumeSecret: "a", userId: "user-a" })
+        );
+        const forgetCopy = vi.fn(() => Promise.resolve());
+        let signedIn = false;
+
+        await settleFinishedDeletion(
+            () => {
+                signedIn = true;
+                return Promise.resolve({ phase: "complete" as const });
+            },
+            forgetCopy,
+            () => Promise.resolve(signedIn)
+        );
+
+        expect(forgetCopy).not.toHaveBeenCalled();
+        expect(storedDeletion("user-a")).toBeNull();
+    });
+
+    it("keeps the job and the local copy when the session check fails", async () => {
+        memory.set(
+            "outlayr-account-deletion",
+            JSON.stringify({ provider: "password", receiptChallenge: "a", resumeSecret: "a", userId: "user-a" })
+        );
+        const forgetCopy = vi.fn(() => Promise.resolve());
+
+        await expect(
+            settleFinishedDeletion(
+                () => Promise.resolve({ phase: "complete" as const }),
+                forgetCopy,
+                () => Promise.reject(new Error("offline"))
+            )
+        ).rejects.toThrow("offline");
+
+        expect(forgetCopy).not.toHaveBeenCalled();
+        expect(storedDeletion("user-a")).not.toBeNull();
+    });
+
+    it("holds the ledger lock through the wipe so a new sign-in waits for it", async () => {
+        memory.set(
+            "outlayr-account-deletion",
+            JSON.stringify({ provider: "password", receiptChallenge: "a", resumeSecret: "a", userId: "user-a" })
+        );
+        vi.stubGlobal("navigator", { locks: fakeLockManager() });
+        let finishWipe = () => {};
+        const wipeGate = new Promise<void>((resolve) => {
+            finishWipe = () => {
+                resolve();
+            };
+        });
+        let wipeStarted = false;
+        let wipeFinished = false;
+        const settling = settleFinishedDeletion(
+            () => Promise.resolve({ phase: "complete" as const }),
+            async () => {
+                wipeStarted = true;
+                await wipeGate;
+                wipeFinished = true;
+            },
+            signedOut
+        );
+        await vi.waitFor(() => expect(wipeStarted).toBe(true));
+        let signedIn = false;
+        const signingIn = withLedgerLock(async () => {
+            signedIn = true;
+        });
+
+        await turn();
+        expect(signedIn).toBe(false);
+
+        finishWipe();
+        await Promise.all([settling, signingIn]);
+        expect(wipeFinished).toBe(true);
+        expect(signedIn).toBe(true);
     });
 
     it("never resumes another account's job left in this browser", async () => {

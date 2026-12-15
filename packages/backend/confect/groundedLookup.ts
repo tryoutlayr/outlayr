@@ -286,15 +286,18 @@ export const runGroundedLookupCall = Effect.fn("GroundedLookup.runCall")(functio
     };
 });
 
-const groundingModel = Effect.fn("GroundedLookup.model")(function* groundingModel(distinctId: string | undefined) {
+const groundingModel = Effect.fn("GroundedLookup.model")(function* groundingModel(
+    ctx: GroundedLookupCtx,
+    distinctId: string | undefined
+) {
     const resolved = yield* resolveTextModel(route({ feature: "grounded_lookup" }));
     return resolved.pipe(
-        Option.map((model) => traceModel(model, { distinctId })),
+        Option.map((model) => traceModel(ctx, model, { distinctId })),
         Option.getOrUndefined
     );
 });
 
-export type GroundedLookupCtx = Pick<ActionCtx, "runQuery" | "runMutation" | "runAction" | "meta">;
+export type GroundedLookupCtx = Pick<ActionCtx, "runQuery" | "runMutation" | "runAction" | "meta" | "scheduler">;
 
 export const groundedCharge = Effect.fn("GroundedLookup.charge")(function* groundedCharge() {
     const config = yield* budgetConfig();
@@ -312,7 +315,7 @@ export const groundedAnswer: (
     args: GroundedRunArgs,
     grounding?: TextModel
 ) {
-    const model = grounding ?? (yield* groundingModel(args.distinctId));
+    const model = grounding ?? (yield* groundingModel(ctx, args.distinctId));
     if (model?.webSearch === undefined) {
         return null;
     }

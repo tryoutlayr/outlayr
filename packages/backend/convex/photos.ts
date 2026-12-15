@@ -8,4 +8,5 @@ export const readUrls = registeredFunctions.readUrls;
 export const recordPhotoSize = registeredFunctions.recordPhotoSize;
 export const releaseUnreferenced = registeredFunctions.releaseUnreferenced;
 export const requestUpload = registeredFunctions.requestUpload;
+export const sweepUploads = registeredFunctions.sweepUploads;
 export const weighUpload = registeredFunctions.weighUpload;

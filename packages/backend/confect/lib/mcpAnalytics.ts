@@ -6,6 +6,7 @@ import * as Redacted from "effect/Redacted";
 
 import { internal } from "../../convex/_generated/api";
 import { postHogCaptureConfig } from "./config";
+import { eraseIfDeleted } from "./lateWrites";
 import { runEdgeSync } from "./runEdge";
 
 const ANALYTICS_TIMEOUT_MS = 2000;
@@ -69,6 +70,9 @@ export function withAnalytics(
                         // Convex drops unawaited work once the HTTP action returns.
                         // A PostHog outage must not fail the tool.
                         await client.flush().catch(() => undefined);
+                        if (shared !== null) {
+                            await eraseIfDeleted(ctx, user.userId);
+                        }
                     }
                 },
             },

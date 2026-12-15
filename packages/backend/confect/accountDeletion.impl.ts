@@ -35,6 +35,7 @@ import {
     DeletionRefused,
     DeletionUnconfigured,
     forgetUsage,
+    publicPhase,
     publicStatus,
     randomSecret,
     UPSTREAM_ERASE_SECRETS,
@@ -44,9 +45,9 @@ import spec from "./accountDeletion.spec";
 import { forgetBankUser } from "./banking";
 import { deleteCaptureKeys, purgeUserBatch } from "./lib/account";
 import { Unauthenticated } from "./lib/auth";
-import { deletionStarted, isDeleting, sessionUserIgnoringDeletion } from "./lib/authUser";
+import { authUserById, deletionStarted, isDeleting, liveAuthUser, sessionUserIgnoringDeletion } from "./lib/authUser";
 import { tryOpenGrant } from "./lib/bankGrant";
-import { appleRevokeClients, decryptStoredToken } from "./lib/betterAuth";
+import { appleRevokeClients, decryptStoredToken, onCreate } from "./lib/betterAuth";
 import { appleConfig, convexSiteUrl } from "./lib/config";
 import { dieAsConvexError } from "./lib/convexError";
 import { outboundHttp } from "./lib/http";
@@ -150,6 +151,33 @@ const prepareJob = Effect.fn("AccountDeletion.prepareJob")(function* prepareJob(
     return { phase: "prepared" as const, receiptChallenge, resumeSecret };
 });
 
+const isLive = FunctionImpl.make(
+    spec,
+    "isLive",
+    Effect.fn("AccountDeletion.isLive")(function* isLive({ userId }) {
+        const ctx = yield* QueryCtx;
+        return (yield* Effect.promise(() => liveAuthUser(ctx, userId))) !== null;
+    }, Effect.orDie)
+);
+
+// Before `purged` the job's own `eraseBilling` still runs, and an abandoned job can bring the account back.
+const billingPassed = FunctionImpl.make(
+    spec,
+    "billingPassed",
+    Effect.fn("AccountDeletion.billingPassed")(function* billingPassed({ userId }) {
+        const ctx = yield* QueryCtx;
+        const reader = yield* DatabaseReader;
+        const jobs = yield* reader
+            .table(accountDeletionJobsTable)
+            .index("by_userId", (q) => q.eq("userId", userId))
+            .take(DELETION_JOBS_PER_USER);
+        if (jobs.some(({ phase }) => phase === "purged" || phase === "billingErased" || phase === "authDeleting")) {
+            return true;
+        }
+        return (yield* Effect.promise(() => authUserById(ctx, userId))) === null;
+    }, Effect.orDie)
+);
+
 const isDeletingQuery = FunctionImpl.make(
     spec,
     "isDeleting",
@@ -173,8 +201,13 @@ const prepare = FunctionImpl.make(
             const identity = yield* auth.getUserIdentity.pipe(
                 Effect.catchTags({ NoUserIdentityFoundError: () => Effect.succeed(null) })
             );
-            const { receiptChallenge, resumeSecret } = yield* prepareJob(user._id, identity?.tokenIdentifier, "self");
-            return { receiptChallenge, resumeSecret };
+            const job = yield* prepareJob(user._id, identity?.tokenIdentifier, "self");
+            // A recovering device learns from this whether the deletion it lost track of ever started.
+            return {
+                phase: publicPhase(job.phase),
+                receiptChallenge: job.receiptChallenge,
+                resumeSecret: job.resumeSecret,
+            };
         },
         Effect.catchTags({
             DeletionRefused: dieAsConvexError,
@@ -362,7 +395,8 @@ const recordCredentialOnly = FunctionImpl.make(
 /** Better Auth's user cascade is off (`lib/betterAuth.ts`), so these are ours; `deleteMany` takes one page per call. */
 const deleteAuthRows = Effect.fn("AccountDeletion.deleteAuthRows")(function* deleteAuthRows(
     model: "account" | "session",
-    userId: string
+    userId: string,
+    drain = false
 ) {
     const ctx = yield* MutationCtx;
     let cursor: string | null = null;
@@ -382,7 +416,11 @@ const deleteAuthRows = Effect.fn("AccountDeletion.deleteAuthRows")(function* del
         )) as { continueCursor: string; isDone: boolean };
         done = page.isDone;
         cursor = page.continueCursor;
+        if (!drain) {
+            break;
+        }
     }
+    return done;
 });
 
 const hasAccessToken = Schema.is(Schema.Struct({ accessToken: Schema.NonEmptyString }));
@@ -465,29 +503,37 @@ const revokeProviderToken = FunctionImpl.make(
 );
 
 const revokeAgentConnections = Effect.fn("AccountDeletion.revokeAgentConnections")(function* revokeAgentConnections(
-    userId: string
+    userId: string,
+    drain = false
 ) {
     const ctx = yield* MutationCtx;
     let grants = yield* Effect.promise(() => ctx.runQuery(components.mcp.grants.list, { userId }));
     // Each page must be gone before the next read.
     while (grants.length > 0) {
         yield* Effect.all(
-            grants.map((grant) =>
-                Effect.promise(() => ctx.runMutation(components.mcp.grants.revoke, { grantId: grant._id, userId }))
-            ),
+            grants
+                .slice(0, AUTH_DELETE_PAGE)
+                .map((grant) =>
+                    Effect.promise(() => ctx.runMutation(components.mcp.grants.revoke, { grantId: grant._id, userId }))
+                ),
             { concurrency: "unbounded", discard: true }
         );
+        if (!drain) {
+            return grants.length <= AUTH_DELETE_PAGE;
+        }
         grants = yield* Effect.promise(() => ctx.runQuery(components.mcp.grants.list, { userId }));
     }
+    return true;
 });
 
 const revokeAccess = Effect.fn("AccountDeletion.revokeAccess")(function* revokeAccess(userId: string | null) {
     if (userId === null) {
-        return;
+        return true;
     }
-    yield* deleteAuthRows("session", userId);
-    yield* revokeAgentConnections(userId);
-    yield* deleteCaptureKeys(yield* MutationCtx, userId);
+    const sessions = yield* deleteAuthRows("session", userId);
+    const grants = yield* revokeAgentConnections(userId);
+    const keys = yield* deleteCaptureKeys(yield* MutationCtx, userId);
+    return sessions && grants && keys;
 });
 
 const advance = FunctionImpl.make(
@@ -512,9 +558,15 @@ const advance = FunctionImpl.make(
             if (!userId) {
                 return yield* new DeletionRefused({ reason: "missingUserLinkage" });
             }
-            if (job.phase === "providersRevoked") {
+            if (job.phase === "providersRevoked" || job.phase === "purging") {
+                if (!(yield* revokeAccess(userId))) {
+                    return publicStatus(job);
+                }
                 const result = yield* purgeUserBatch(ctx, userId);
                 if (!result.done) {
+                    if (job.phase === "providersRevoked") {
+                        yield* writer.table(accountDeletionJobsTable).patch(job._id, { phase: "purging" });
+                    }
                     return publicStatus(job);
                 }
                 yield* writer.table(accountDeletionJobsTable).patch(job._id, { phase: "purged" });
@@ -535,11 +587,11 @@ const advance = FunctionImpl.make(
             }
             yield* Effect.promise(() => revenuecat.deleteCustomer(ctx, { appUserId: userId }));
             yield* forgetUsage(userId, job.tokenIdentifier);
-            yield* revokeAgentConnections(userId);
-            yield* deleteAuthRows("session", userId);
+            yield* revokeAgentConnections(userId, true);
+            yield* deleteAuthRows("session", userId, true);
             yield* revokeNotion(userId);
             yield* revokeLinkedProviders(userId);
-            yield* deleteAuthRows("account", userId);
+            yield* deleteAuthRows("account", userId, true);
             // SAFETY: the component types its references against its own generated api, which this app does not
             // import.
             yield* Effect.promise(async () => {
@@ -571,7 +623,7 @@ const billingTarget = FunctionImpl.make(
                 return yield* new DeletionRefused({ reason: "notFound" });
             }
             yield* requireUnexpiredDeletionJob(job);
-            if (job.phase === "providersRevoked" || job.phase === "prepared") {
+            if (job.phase === "providersRevoked" || job.phase === "purging" || job.phase === "prepared") {
                 return yield* new DeletionRefused({ reason: "purgeRequired" });
             }
             return job.phase === "purged" ? job.userId : null;
@@ -607,6 +659,38 @@ const recordBillingErased = FunctionImpl.make(
         refusedAsConvexError,
         Effect.orDie
     )
+);
+
+const eraseLateWrites = FunctionImpl.make(
+    spec,
+    "eraseLateWrites",
+    Effect.fn("AccountDeletion.eraseLateWrites")(function* eraseLateWrites({ userId, attempt }) {
+        const { runQuery } = yield* QueryRunner;
+        if (!(yield* runQuery(refs.internal.accountDeletion.billingPassed, { userId }))) {
+            return null;
+        }
+        const results = yield* Effect.all(
+            [eraseStripeCustomer(userId), eraseUpstreamCustomer(userId), erasePostHogPerson(userId)],
+            { concurrency: "unbounded", mode: "result" }
+        ).pipe(Effect.provide(outboundHttp));
+        const failures = results.filter((result) => result._tag === "Failure");
+        if (failures.length === 0) {
+            return null;
+        }
+        if (attempt >= 3) {
+            yield* Console.error("[accountDeletion] late writes could not be erased", failures);
+            return null;
+        }
+        yield* (yield* Scheduler).runAfter(
+            Duration.minutes(2 ** (attempt - 1)),
+            refs.internal.accountDeletion.eraseLateWrites,
+            {
+                attempt: attempt + 1,
+                userId,
+            }
+        );
+        return null;
+    }, Effect.orDie)
 );
 
 const eraseBilling = FunctionImpl.make(
@@ -720,6 +804,10 @@ const cleanupExpired = FunctionImpl.make(
 );
 
 export default GroupImpl.make(spec).pipe(
+    Layer.provide(FunctionImpl.make(spec, "onCreate", onCreate)),
+    Layer.provide(isLive),
+    Layer.provide(billingPassed),
+    Layer.provide(eraseLateWrites),
     Layer.provide(isDeletingQuery),
     Layer.provide(prepare),
     Layer.provide(prepareForGuest),

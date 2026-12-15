@@ -1,5 +1,6 @@
 import { SchemaToValidator } from "@confect/core";
 import { McpServer, tool } from "@convex-dev/mcp";
+import type { ToolCtx } from "@convex-dev/mcp";
 import type { Auth } from "convex/server";
 import { ConvexError } from "convex/values";
 import * as Schema from "effect/Schema";
@@ -77,7 +78,14 @@ function hasRunQuery(ctx: { auth: Auth }): ctx is ActionCtx | MutationCtx | Quer
     return "runQuery" in ctx;
 }
 
-export const mcp: McpServer = new McpServer(components.mcp, {
+class AccountMcpServer extends McpServer {
+    override async authenticate(ctx: ToolCtx, request: Request) {
+        const user = await super.authenticate(ctx, request);
+        return user && (await ctx.runQuery(internal.accountDeletion.isLive, { userId: user.userId })) ? user : null;
+    }
+}
+
+export const mcp: McpServer = new AccountMcpServer(components.mcp, {
     consentUrl: runEdgeSync(mcpConsentUrl),
     instructions:
         "Read the signed-in user's Outlayr ledger, and, with permission, log, change or delete entries or manage categories, budgets, goals, and merchant rules. Amounts are in each entry's own currency unless a tool says main currency. Everything reflects what the user's devices last synced. Tools that read or take dates start their result with today's date and the ledger's time zone; every date is a day in that zone. Reading is free. Every tool that changes the ledger needs Outlayr Pro, a paid plan, except remove_merchant_rule; when a tool says the account is on the free plan, tell the user they need Pro and where to upgrade instead of retrying.",

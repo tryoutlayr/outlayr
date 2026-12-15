@@ -76,6 +76,7 @@ import { scheduleBudgetAlertCheck } from "./lib/budgetAlerts";
 import { convexSiteUrl, revenueCatSecretKey } from "./lib/config";
 import { dieAsConvexError } from "./lib/convexError";
 import { outboundHttp } from "./lib/http";
+import { afterUpstreamWrite } from "./lib/lateWrites";
 import { scheduleCellRefresh } from "./lib/ledgerCells";
 import { stateOf } from "./lib/mailState";
 import { needsReview, needsReviewAlert } from "./lib/reviewPush";
@@ -3073,7 +3074,7 @@ const refreshMirror = Effect.fn("Banking.refreshMirror")(function* refreshMirror
     if (Option.isNone(yield* revenueCatSecretKey)) {
         return true;
     }
-    const subscriber = yield* storeSubscriber(userId);
+    const subscriber = yield* storeSubscriber(userId).pipe(afterUpstreamWrite(userId));
     if (subscriber === null) {
         yield* Console.error(`[banking] ${userId} was not re-mirrored`);
         return false;

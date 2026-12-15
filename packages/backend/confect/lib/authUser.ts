@@ -24,6 +24,11 @@ export async function isDeleting(ctx: QueryCtx, userId: string) {
     return jobs.some(deletionStarted);
 }
 
+// Completion unlinks the job, so a late callback also needs proof the user still exists.
+export async function liveAuthUser(ctx: QueryCtx, userId: string) {
+    return (await isDeleting(ctx, userId)) ? null : await authUserById(ctx, userId);
+}
+
 async function resolveSessionUser(ctx: Ctx, purpose: "access" | "prepareDeletion"): Promise<AuthUser | null> {
     const identity = await ctx.auth.getUserIdentity();
     const sessionId = identity?.["sessionId"];

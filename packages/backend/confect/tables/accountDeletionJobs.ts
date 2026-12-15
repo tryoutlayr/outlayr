@@ -1,13 +1,22 @@
 import { Table } from "@confect/core";
 import * as Schema from "effect/Schema";
 
+export const PublicDeletionPhase = Schema.Literals([
+    "prepared",
+    "providersRevoked",
+    "purged",
+    "billingErased",
+    "authDeleting",
+    "complete",
+]);
+
 export default Table.make(() =>
     Schema.Struct({
         errorCode: Schema.NullOr(Schema.String),
         expiresAt: Schema.Number,
         googleReceiptChallengeHash: Schema.NullOr(Schema.String),
         googleReceiptDigest: Schema.NullOr(Schema.String),
-        phase: Schema.Literals(["prepared", "providersRevoked", "purged", "billingErased", "authDeleting", "complete"]),
+        phase: Schema.Literals([...PublicDeletionPhase.literals, "purging"]),
         provider: Schema.Union([
             Schema.Literal("appleServerRevoked"),
             Schema.Literal("credentialOnly"),

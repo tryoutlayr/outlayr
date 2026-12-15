@@ -15,6 +15,7 @@ const definitions = ConvexFunctionDefinitions.buildForGroup<typeof import("../..
  * @internal
  */
 export default {
+["sweepUploads"]: RegisteredConvexFunction.register({ ...definitions["sweepUploads"], handler: forward(definitions["sweepUploads"].handler) }),
 ["requestUpload"]: RegisteredConvexFunction.register({ ...definitions["requestUpload"], handler: forward(definitions["requestUpload"].handler) }),
 ["callerId"]: RegisteredConvexFunction.register({ ...definitions["callerId"], handler: forward(definitions["callerId"].handler) }),
 ["confirmUpload"]: RegisteredConvexFunction.register({ ...definitions["confirmUpload"], handler: forward(definitions["confirmUpload"].handler) }),

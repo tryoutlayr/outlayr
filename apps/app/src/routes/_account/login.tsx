@@ -8,9 +8,11 @@ import * as Schema from "effect/Schema";
 import { SignInFlow } from "@/components/account/sign-in-flow";
 import { safeRedirect } from "@/lib/account";
 import { convexResumeSteps, settleFinishedDeletion } from "@/lib/account-deletion";
+import { hasSession } from "@/lib/auth-client";
 import { convexUrls } from "@/lib/convex";
 import { rememberSignIn } from "@/lib/launch-analytics";
 import type { SignInMethod } from "@/lib/launch-analytics";
+import { withLedgerLock } from "@/lib/ledger-lock";
 import { localizedText } from "@/lib/route-title";
 import { announceSessionChange } from "@/lib/session";
 import { forgetLedger } from "@/lib/unsent";
@@ -67,14 +69,21 @@ function Login() {
     const target = safeRedirect(Route.useSearch().redirect);
     useOnMount(() => {
         const { poll, ...steps } = convexResumeSteps(new ConvexHttpClient(convexUrls().convexUrl));
-        settleFinishedDeletion(poll, forgetLedger, steps).catch((error) => {
+        settleFinishedDeletion(poll, forgetLedger, hasSession, steps).catch((error) => {
             console.warn("Could not resume the deletion job", error);
         });
     });
     const finish = (method: SignInMethod) => {
         rememberSignIn(method);
-        announceSessionChange();
-        window.location.assign(target);
+        withLedgerLock(async () => {
+            announceSessionChange();
+        })
+            .catch((error) => {
+                console.warn("Could not wait for a deletion wipe", error);
+            })
+            .finally(() => {
+                window.location.assign(target);
+            });
     };
     return <SignInFlow onDone={finish} target={target} />;
 }

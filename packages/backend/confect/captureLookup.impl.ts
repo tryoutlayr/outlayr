@@ -29,6 +29,8 @@ const deviceKey = Effect.fn("CaptureLookup.deviceKey")(function* deviceKey(userI
         .pipe(Effect.catchTags({ GetByIndexFailure: () => Effect.succeed(null) }));
 });
 
+const MAX_DEVICES = 10;
+
 const register = FunctionImpl.make(
     spec,
     "register",
@@ -44,6 +46,16 @@ const register = FunctionImpl.make(
             const existing = yield* deviceKey(userId, args.deviceId);
             if (existing !== null) {
                 yield* writer.table(captureKeysTable).delete(existing._id);
+            }
+            const keys = yield* Effect.promise(() =>
+                ctx.db
+                    .query("captureKeys")
+                    .withIndex("by_userId", (q) => q.eq("userId", userId))
+                    .take(MAX_DEVICES)
+            );
+            const [oldest] = keys;
+            if (oldest && keys.length === MAX_DEVICES) {
+                yield* writer.table(captureKeysTable).delete(oldest._id);
             }
             const keyHash = yield* sha256Hex(args.key);
             yield* writer.table(captureKeysTable).insert({ deviceId: args.deviceId, keyHash, userId });

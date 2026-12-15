@@ -110,7 +110,7 @@ export class GoogleReceiptRejected extends Schema.TaggedError<GoogleReceiptRejec
 export const consumeGoogleLocalReceipt = Effect.fn("AccountDeletion.consumeGoogleLocalReceipt")(
     function* consumeGoogleLocalReceipt(job: DeletionJob, receiptChallenge: string) {
         const receiptDigest = yield* sha256Hex(receiptChallenge);
-        if (job.phase === "providersRevoked" && job.provider === "googleLocalReceipt") {
+        if ((job.phase === "providersRevoked" || job.phase === "purging") && job.provider === "googleLocalReceipt") {
             if (receiptDigest !== job.googleReceiptDigest) {
                 return yield* new GoogleReceiptRejected({ reason: "mismatch" });
             }
@@ -132,8 +132,12 @@ export const consumeGoogleLocalReceipt = Effect.fn("AccountDeletion.consumeGoogl
     }
 );
 
+// Shipped clients only know the six public phases.
+export const publicPhase = (phase: DeletionJob["phase"]) =>
+    phase === "purging" ? ("providersRevoked" as const) : phase;
+
 export function publicStatus(job: Pick<DeletionJob, "errorCode" | "phase">) {
-    return { errorCode: job.errorCode, phase: job.phase };
+    return { errorCode: job.errorCode, phase: publicPhase(job.phase) };
 }
 
 /** Capped so `sync.refuseWhileDeleting` reads jobs cheaply and no client can bury the job that refuses a push. */

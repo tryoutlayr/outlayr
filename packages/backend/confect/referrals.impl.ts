@@ -31,6 +31,7 @@ import { isGuest, optionalUserId, requireUserId } from "./lib/auth";
 import { authUserById } from "./lib/authUser";
 import { dieAsConvexError } from "./lib/convexError";
 import { outboundHttp } from "./lib/http";
+import { afterUpstreamWrite } from "./lib/lateWrites";
 import { liveUser } from "./lib/syncGuards";
 import {
     creditMonths,
@@ -336,7 +337,10 @@ const redeem = FunctionImpl.make(
         if (code === null) {
             return "invalid" as const;
         }
-        const subscriber = yield* storeSubscriber(userId).pipe(Effect.provide(outboundHttp));
+        const subscriber = yield* storeSubscriber(userId).pipe(
+            Effect.provide(outboundHttp),
+            afterUpstreamWrite(userId)
+        );
         if (subscriber === null) {
             return "unavailable" as const;
         }
@@ -363,7 +367,10 @@ const releaseBanked = FunctionImpl.make(
         if ((yield* runQuery(refs.internal.referrals.bankedMonths, { userId })) === 0) {
             return null;
         }
-        const subscriber = yield* storeSubscriber(userId).pipe(Effect.provide(outboundHttp));
+        const subscriber = yield* storeSubscriber(userId).pipe(
+            Effect.provide(outboundHttp),
+            afterUpstreamWrite(userId)
+        );
         if (subscriber === null) {
             const scheduler = yield* Scheduler;
             yield* scheduler.runAfter(STORE_RETRY, refs.internal.referrals.releaseBanked, { userId });

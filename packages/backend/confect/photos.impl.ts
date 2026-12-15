@@ -1,4 +1,5 @@
 import { ConvexError } from "convex/values";
+import * as Clock from "effect/Clock";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -479,7 +480,24 @@ const releaseUnreferenced = FunctionImpl.make(
     )
 );
 
+const sweepUploads = FunctionImpl.make(
+    spec,
+    "sweepUploads",
+    Effect.fn("Photos.sweepUploads")(function* sweepUploads() {
+        const ctx = yield* MutationCtx;
+        const now = yield* Clock.currentTimeMillis;
+        const slot = 15 * 60_000;
+        // Align to the scheduled quarter hour so execution jitter can't leave gaps.
+        const end = Math.floor(now / slot) * slot - 85 * 60_000;
+        yield* Effect.promise(() =>
+            ctx.runMutation(components.storage.objects.sweepUnbound, { from: end - slot, to: end })
+        );
+        return null;
+    }, Effect.orDie)
+);
+
 export default GroupImpl.make(spec).pipe(
+    Layer.provide(sweepUploads),
     Layer.provide(requestUpload),
     Layer.provide(callerId),
     Layer.provide(confirmUpload),

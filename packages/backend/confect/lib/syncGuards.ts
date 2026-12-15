@@ -6,7 +6,7 @@ import { DatabaseReader, DatabaseWriter, MutationCtx, Scheduler } from "../_gene
 import accountDeletionJobsTable from "../_generated/tables/accountDeletionJobs";
 import syncStateTable from "../_generated/tables/syncState";
 import { AccountDeleting } from "../sync";
-import { authUserById, deletionStarted } from "./authUser";
+import { deletionStarted, liveAuthUser } from "./authUser";
 
 export const refuseWhileDeleting = Effect.fn("Sync.refuseWhileDeleting")(function* refuseWhileDeleting(userId: string) {
     const reader = yield* DatabaseReader;
@@ -19,13 +19,9 @@ export const refuseWhileDeleting = Effect.fn("Sync.refuseWhileDeleting")(functio
     }
 });
 
-// Completion unlinks the job, so a late callback also needs proof the user still exists.
 export const liveUser = Effect.fn("Sync.liveUser")(function* liveUser(userId: string) {
     const ctx = yield* MutationCtx;
-    return yield* refuseWhileDeleting(userId).pipe(
-        Effect.andThen(() => Effect.promise(() => authUserById(ctx, userId))),
-        Effect.catchTags({ AccountDeleting: () => Effect.succeed(null) })
-    );
+    return yield* Effect.promise(() => liveAuthUser(ctx, userId));
 });
 
 export const seqCounter = Effect.fn("Sync.seqCounter")(function* seqCounter(userId: string) {
