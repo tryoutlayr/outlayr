@@ -1,39 +1,42 @@
 // Replays a feature from src/features.ts in headless Chrome as a new account with a seeded ledger, against the
 // local Convex in packages/backend/.env.local, and saves a screenshot. Refuses any deployment that is not local.
 import { spawn } from "node:child_process";
-import type { ChildProcess } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { request as httpRequest } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve as resolvePath } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { stripVTControlCharacters } from "node:util";
+import { parseEnv, stripVTControlCharacters } from "node:util";
 
 import { ConvexHttpClient } from "convex/browser";
 
 import { features } from "../src/features";
 import type { Step } from "../src/features";
 import { ALERT, freePort, launchChrome, openTab, settle, waitForHydration, waitForLine, watchPage } from "./chrome";
-import type { Tab } from "./chrome";
+import type { PageWatch, Tab } from "./chrome";
 import { fixtureRows, retrying, seedLedger } from "./fixture-ledger";
 
 const APP_DIR = resolvePath(import.meta.dirname, "..");
 const BACKEND_DIR = resolvePath(APP_DIR, "../../packages/backend");
-const ENV_FILE = join(BACKEND_DIR, ".env.local");
 const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
+// The Convex CLI prefers any of these over `.env.local`, so one of them could point it at a cloud deployment.
+const CLOUD_KEYS = ["CONVEX_DEPLOY_KEY", "CONVEX_SELF_HOSTED_URL", "CONVEX_SELF_HOSTED_ADMIN_KEY"];
 const SESSION_COOKIE = "better-auth.session_token";
 const CONVEX_START_MS = 300_000;
+const HTTP_MS = 30_000;
 const HYDRATE_MS = 60_000;
 const SEE_MS = 15_000;
 // The log stream lags behind the request that wrote the email when the machine is busy.
 const CODE_MS = 45_000;
 const SETTLE = { quietMs: 300, settleMs: 5000 };
-// Every step after the page has settled; a click's requests are the ones it fires before the page is quiet again.
 const AFTER_CLICK_MS = 500;
 // "A click never waits on the network" (AGENTS.md) is about data; a lazy chunk or an icon is not.
 const CODE_REQUESTS = new Set(["Font", "Image", "Media", "Script", "Stylesheet"]);
+// Convex reads and writes ride the client's socket; pings and auth on it are housekeeping.
+const CONVEX_DATA = new Set(["Action", "ModifyQuerySet", "Mutation"]);
 // Covers a cold Convex start and a first Vite compile; past it something hung.
 const WATCHDOG_MS = 600_000;
+const STOP_MS = 3000;
 
 const isFeatureId = (id: string): id is keyof typeof features => Object.hasOwn(features, id);
 const [id = ""] = process.argv.slice(2);
@@ -42,73 +45,94 @@ if (!isFeatureId(id)) {
     process.exit(1);
 }
 const feature = features[id];
+const out = join(tmpdir(), "outlayr-verify", `web-${id}`);
+mkdirSync(out, { recursive: true });
+const proof = join(out, `${id}.png`);
 
-const readEnv = () =>
-    existsSync(ENV_FILE)
-        ? new Map(
-              readFileSync(ENV_FILE, "utf-8")
-                  .split("\n")
-                  .map((line) =>
-                      line
-                          .replace(/#.*$/u, "")
-                          .trim()
-                          .match(/^([A-Z_]+)=["']?(.*?)["']?$/u)
-                  )
-                  .filter((match) => match !== null)
-                  .map(([, key = "", value = ""]) => [key, value])
-          )
-        : new Map<string, string>();
+const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+class TransientError extends Error {
+    override name = "TransientError";
+}
+const transient = (error: unknown) => error instanceof TransientError;
+
+const readEnv = (file: string) => (existsSync(file) ? parseEnv(readFileSync(file, "utf-8")) : {});
 
 // `convex dev` names a local deployment `local:…` or `anonymous:…`; anything else is a cloud one.
-const localDeployment = () => {
-    const env = readEnv();
-    const deployment = env.get("CONVEX_DEPLOYMENT");
+function localDeployment() {
+    const fallback = readEnv(join(BACKEND_DIR, ".env"));
+    const env = readEnv(join(BACKEND_DIR, ".env.local"));
+    const stray = new Set([
+        ...CLOUD_KEYS.filter((key) => key in env),
+        ...[...CLOUD_KEYS, "CONVEX_DEPLOYMENT"].filter((key) => key in fallback),
+    ]);
+    if (stray.size > 0) {
+        throw new Error(`packages/backend sets ${[...stray].join(", ")}; drive only runs against a local deployment.`);
+    }
+    const deployment = env.CONVEX_DEPLOYMENT;
     if (deployment === undefined) {
         return null;
     }
     // The CLI writes the URLs under the name the project's framework reads, which here is Vite's.
-    const convexUrl = env.get("CONVEX_URL") ?? env.get("VITE_CONVEX_URL") ?? "";
-    const siteUrl = env.get("CONVEX_SITE_URL") ?? env.get("VITE_CONVEX_SITE_URL") ?? "";
+    const convexUrl = env.CONVEX_URL ?? env.VITE_CONVEX_URL ?? "";
+    const siteUrl = env.CONVEX_SITE_URL ?? env.VITE_CONVEX_SITE_URL ?? "";
     const local = (url: string) => URL.canParse(url) && LOCAL_HOSTS.has(new URL(url).hostname);
     if (!/^(?:local|anonymous):/u.test(deployment) || !local(convexUrl) || !local(siteUrl)) {
-        throw new Error(`${ENV_FILE} names ${deployment} at ${convexUrl}; drive only runs against a local deployment.`);
+        throw new Error(`.env.local names ${deployment} at ${convexUrl}; drive only runs against a local deployment.`);
     }
     return { convexUrl, deployment, siteUrl };
-};
+}
 
 const answers = (url: string) =>
     fetch(`${url}/version`, { signal: AbortSignal.timeout(2000) })
         .then((response) => response.ok)
         .catch(() => false);
 
-const children: ChildProcess[] = [];
+// A shell's CONVEX_* variables outrank `.env.local` for the CLI and the web server alike, so no child inherits them.
+const childEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("CONVEX_")));
+const groups = new Set<number>();
 // `vp` runs the real command as its own child, so each child leads a process group and stops with all of it.
 const spawnChild = (command: string, args: string[], cwd: string, env: Record<string, string> = {}) => {
     const child = spawn(command, args, {
         cwd,
         detached: true,
-        env: { ...process.env, ...env },
+        env: { ...childEnv, ...env },
         stdio: ["ignore", "pipe", "pipe"],
     });
     child.on("error", (error) => console.error(error.message));
-    children.push(child);
+    if (child.pid !== undefined) {
+        groups.add(child.pid);
+    }
     return child;
 };
-const stopChild = (child: ChildProcess) => {
-    if (child.pid !== undefined && child.exitCode === null && child.signalCode === null) {
-        try {
-            process.kill(-child.pid, "SIGTERM");
-        } catch {
-            // The group already exited.
-        }
+const signalGroup = (pid: number, signal: NodeJS.Signals | 0) => {
+    try {
+        process.kill(-pid, signal);
+        return true;
+    } catch {
+        groups.delete(pid);
+        return false;
     }
 };
+async function stopGroups() {
+    for (const pid of groups) {
+        signalGroup(pid, "SIGTERM");
+    }
+    for (const deadline = Date.now() + STOP_MS; groups.size > 0 && Date.now() < deadline;) {
+        await sleep(100);
+        for (const pid of groups) {
+            signalGroup(pid, 0);
+        }
+    }
+    for (const pid of groups) {
+        signalGroup(pid, "SIGKILL");
+    }
+}
 
-const run = (args: string[]) =>
+const exited = (child: ReturnType<typeof spawnChild>, what: string) =>
     new Promise<boolean>((resolve, reject) => {
-        spawnChild("vp", ["exec", "convex", ...args], BACKEND_DIR).on("exit", (code) =>
-            code === 0 ? resolve(true) : reject(new Error(`convex ${args.join(" ")} exited with ${code}`))
-        );
+        child.on("error", reject);
+        child.on("exit", (code) => (code === 0 ? resolve(true) : reject(new Error(`${what} exited with ${code}`))));
     });
 
 // A fresh local deployment refuses its first push until JWKS is set, then `convex dev` retries on its own.
@@ -116,9 +140,7 @@ async function startConvex() {
     const fresh = localDeployment() === null;
     const log = join(out, "convex.log");
     writeFileSync(log, "");
-    console.log(
-        `Starting a local Convex, logging to ${log} (keep \`convex dev\` running in packages/backend to skip this)...`
-    );
+    console.log(`Starting a local Convex, logging to ${log} (keep \`convex dev\` running to skip this)...`);
     const convex = spawnChild(
         "vp",
         ["exec", "convex", "dev", "--typecheck", "disable"],
@@ -135,14 +157,17 @@ async function startConvex() {
             ready.resolve(true);
         } else if (!settingJwks && output.includes("Environment variable JWKS")) {
             settingJwks = true;
-            run(["env", "set", "JWKS", ""]).catch(ready.reject);
+            exited(spawnChild("vp", ["exec", "convex", "env", "set", "JWKS", ""], BACKEND_DIR), "convex env set").catch(
+                ready.reject
+            );
         }
     };
-    convex.stdout?.on("data", onData);
-    convex.stderr?.on("data", onData);
-    convex.on("exit", (code) => ready.reject(new Error(`convex dev exited with ${code}:\n${output}`)));
+    convex.stdout.on("data", onData);
+    convex.stderr.on("data", onData);
+    convex.on("error", ready.reject);
+    convex.on("exit", (code) => ready.reject(new Error(`convex dev exited with ${code}; see ${log}`)));
     const timer = setTimeout(
-        () => ready.reject(new Error(`convex dev was not ready after 5 minutes:\n${output}`)),
+        () => ready.reject(new Error(`convex dev was not ready after ${CONVEX_START_MS / 60_000} minutes; see ${log}`)),
         CONVEX_START_MS
     );
     await ready.promise.finally(() => clearTimeout(timer));
@@ -161,88 +186,115 @@ async function backend() {
 }
 
 // Node's fetch adds fetch metadata, which makes better-auth demand a browser Origin; a plain request is a server's.
-const authPost = (siteUrl: string, path: string, body: Record<string, string>) =>
+const authRequest = (url: string, { body, cookie }: { body?: Record<string, string>; cookie?: string }) =>
     new Promise<{ body: string; cookies: string[]; status: number }>((resolve, reject) => {
-        const payload = JSON.stringify(body);
-        const request = httpRequest(
-            `${siteUrl}/api/auth/${path}`,
-            {
-                headers: { "content-length": Buffer.byteLength(payload), "content-type": "application/json" },
-                method: "POST",
-            },
-            (response) => {
-                let text = "";
-                response.on("data", (chunk: Buffer) => {
-                    text += String(chunk);
-                });
-                response.on("end", () =>
-                    resolve({
-                        body: text,
-                        cookies: response.headers["set-cookie"] ?? [],
-                        status: response.statusCode ?? 0,
-                    })
-                );
-            }
-        );
+        const payload = body === undefined ? undefined : JSON.stringify(body);
+        const headers: Record<string, string | number> = cookie === undefined ? {} : { cookie };
+        if (payload !== undefined) {
+            headers["content-length"] = Buffer.byteLength(payload);
+            headers["content-type"] = "application/json";
+        }
+        const request = httpRequest(url, { headers, method: payload === undefined ? "GET" : "POST" }, (response) => {
+            let text = "";
+            response.on("data", (chunk: Buffer) => {
+                text += String(chunk);
+            });
+            response.on("error", reject);
+            response.on("close", () =>
+                response.complete
+                    ? resolve({
+                          body: text,
+                          cookies: response.headers["set-cookie"] ?? [],
+                          status: response.statusCode ?? 0,
+                      })
+                    : reject(new TransientError(`${url} closed before it answered`))
+            );
+        });
+        request.setTimeout(HTTP_MS, () => request.destroy(new TransientError(`${url} took over ${HTTP_MS / 1000}s`)));
         request.on("error", reject);
         request.end(payload);
     });
+
+// A busy local backend times out better-auth's own queries now and then; those answer 5xx.
+const checked = <Answer extends { body: string; status: number }>(
+    what: string,
+    response: Answer,
+    retryOn = (status: number) => status >= 500
+) => {
+    if (response.status !== 200) {
+        const error = `${what} failed with HTTP ${response.status}: ${response.body.slice(0, 300)}`;
+        throw retryOn(response.status) ? new TransientError(error) : new Error(error);
+    }
+    return response;
+};
 
 // With no email provider set, the backend logs every email instead of sending it (`sendEmail.ts`).
 async function emailedCode(email: string) {
     const logs = spawnChild("vp", ["exec", "convex", "logs", "--history", "200", "--jsonl"], BACKEND_DIR);
     const escaped = email.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
     const pattern = new RegExp(String.raw`\[mail\] to ${escaped}:.*?\b(\d{6})\b`, "u");
-    const timer = setTimeout(() => stopChild(logs), CODE_MS);
+    const timer = setTimeout(() => signalGroup(logs.pid ?? 0, "SIGTERM"), CODE_MS);
     try {
-        const [, code = ""] = await waitForLine(logs.stdout ?? process.stdin, pattern, "convex logs");
+        const [, code = ""] = await waitForLine(logs.stdout, pattern, "convex logs");
         return code;
     } catch {
         throw new Error(`No code for ${email} in the Convex logs. Leave EMAIL_PROVIDER unset on the local deployment.`);
     } finally {
         clearTimeout(timer);
-        stopChild(logs);
+        signalGroup(logs.pid ?? 0, "SIGTERM");
     }
 }
 
-// A new account per run, signed up the way a person does: email, password, then the emailed code. A retry takes a
-// new address, since a sign-up that failed partway can leave its user behind.
+// A new account per run, signed up the way a person does: email, password, then the emailed code.
 async function signUp(siteUrl: string) {
-    const email = `drive-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}@example.com`;
-    const signUpResponse = await authPost(siteUrl, "sign-up/email", {
-        email,
-        name: "Drive",
-        password: crypto.randomUUID(),
-    });
-    if (signUpResponse.status !== 200) {
-        throw new Error(`Sign-up failed with HTTP ${signUpResponse.status}: ${signUpResponse.body}`);
-    }
-    const verified = await authPost(siteUrl, "email-otp/verify-email", { email, otp: await emailedCode(email) });
-    const session = verified.cookies
-        .map((cookie) => cookie.split(";")[0] ?? "")
-        .find((cookie) => cookie.startsWith(`${SESSION_COOKIE}=`))
-        ?.slice(SESSION_COOKIE.length + 1);
-    if (verified.status !== 200 || !session) {
-        throw new Error(`Verifying ${email} failed with HTTP ${verified.status}: ${verified.body}`);
-    }
-    const tokenResponse = await fetch(`${siteUrl}/api/auth/convex/token`, {
-        headers: { cookie: `${SESSION_COOKIE}=${session}` },
-    });
-    const { token } = (await tokenResponse.json()) as { token?: string };
-    if (!token) {
-        throw new Error(`No Convex token for ${email} (HTTP ${tokenResponse.status}).`);
-    }
-    return { email, session, token };
+    const auth = `${siteUrl}/api/auth`;
+    // A sign-up that failed partway can leave its user behind, so a retry takes a new address.
+    const email = await retrying(async () => {
+        const address = `drive-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}@example.com`;
+        const body = { email: address, name: "Drive", password: crypto.randomUUID() };
+        checked("Sign-up", await authRequest(`${auth}/sign-up/email`, { body }));
+        return address;
+    }, transient);
+    const otp = await emailedCode(email);
+    const session = await retrying(async () => {
+        const verified = checked(
+            `Verifying ${email}`,
+            await authRequest(`${auth}/email-otp/verify-email`, { body: { email, otp } })
+        );
+        const cookie = verified.cookies
+            .map((line) => line.split(";")[0] ?? "")
+            .find((line) => line.startsWith(`${SESSION_COOKIE}=`));
+        if (cookie === undefined) {
+            throw new Error(`Verifying ${email} set no session cookie.`);
+        }
+        return cookie;
+    }, transient);
+    // The session was just created, so a 401 here is a session lookup that timed out.
+    const token = await retrying(async () => {
+        const response = checked(
+            `The Convex token for ${email}`,
+            await authRequest(`${auth}/convex/token`, { cookie: session }),
+            (status) => status === 401 || status >= 500
+        );
+        const { token: jwt } = JSON.parse(response.body) as { token?: string };
+        if (!jwt) {
+            throw new Error(`No Convex token for ${email}.`);
+        }
+        return jwt;
+    }, transient);
+    return { email, session: session.slice(SESSION_COOKIE.length + 1), token };
 }
 
 async function startWeb(convexUrl: string, siteUrl: string) {
     const port = await freePort();
+    // Process variables outrank apps/app/.env.local under varlock, so the page and its server render read this Convex.
     const web = spawnChild("vp", ["dev", "--port", String(port), "--strictPort"], APP_DIR, {
+        CONVEX_INTERNAL_URL: convexUrl,
         VITE_CONVEX_SITE_URL: siteUrl,
         VITE_CONVEX_URL: convexUrl,
     });
-    web.stderr?.on("data", (data: Buffer) => process.stderr.write(data));
-    await waitForLine(web.stdout ?? process.stdin, /Local:.*localhost:\d+/u, "The web dev server");
+    web.stderr.on("data", (data: Buffer) => process.stderr.write(data));
+    await waitForLine(web.stdout, /Local:.*localhost:\d+/u, "The web dev server");
     return `http://localhost:${port}`;
 }
 
@@ -267,8 +319,7 @@ const locate = (selector: string) => {
 };
 
 async function press(tab: Tab, selector: string) {
-    const deadline = Date.now() + SEE_MS;
-    for (;;) {
+    for (const deadline = Date.now() + SEE_MS; ; await sleep(100)) {
         const point = await tab.evaluate(locate(selector));
         if (point !== null && typeof point === "object" && "x" in point && "y" in point) {
             const { x, y } = point as { x: number; y: number };
@@ -280,41 +331,49 @@ async function press(tab: Tab, selector: string) {
         if (Date.now() > deadline) {
             throw new Error(`nothing on screen matches ${selector}`);
         }
-        await sleep(100);
     }
 }
 
 async function see(tab: Tab, text: string) {
-    for (const deadline = Date.now() + SEE_MS; Date.now() < deadline;) {
+    for (const deadline = Date.now() + SEE_MS; Date.now() < deadline; await sleep(100)) {
         if ((await tab.evaluate(`document.body.innerText.includes(${JSON.stringify(text)})`)) === true) {
             return;
         }
-        await sleep(100);
     }
     throw new Error(`"${text}" never appeared within ${SEE_MS / 1000}s`);
 }
 
 const describe = (step: Step) => ("press" in step ? `press ${step.press}` : `see "${step.see}"`);
+const listed = (lines: readonly string[]) => lines.map((line) => `\n    ${line}`).join("");
 
-const out = join(tmpdir(), "outlayr-verify", `web-${id}`);
-mkdirSync(out, { recursive: true });
-const proof = join(out, `${id}.png`);
+// Under `vp dev` a lazy module can take longer than the settle window to compile; only open data counts.
+async function settled(watch: PageWatch, problems: string[]) {
+    for (const { type, url } of await settle(watch, SETTLE)) {
+        if (!CODE_REQUESTS.has(type)) {
+            problems.push(`still loading after ${SETTLE.settleMs / 1000}s: ${url}`);
+        }
+    }
+}
+
 let chrome: Awaited<ReturnType<typeof launchChrome>> | undefined;
 const failures: string[] = [];
 const stopAll = async () => {
     await chrome?.stop();
-    for (const child of children) {
-        stopChild(child);
-    }
+    await stopGroups();
 };
 const watchdog = setTimeout(() => {
     console.error(`drive took longer than ${WATCHDOG_MS / 60_000} minutes.`);
     void stopAll().finally(() => process.exit(1));
 }, WATCHDOG_MS);
+for (const signal of ["SIGINT", "SIGTERM"] as const) {
+    process.once(signal, () => {
+        void stopAll().finally(() => process.exit(130));
+    });
+}
 
 try {
     const { convexUrl, siteUrl } = await backend();
-    const account = await retrying(() => signUp(siteUrl));
+    const account = await signUp(siteUrl);
     console.log(`Signed up ${account.email}; seeding its ledger...`);
     await seedLedger(new ConvexHttpClient(convexUrl, { auth: account.token }), fixtureRows({ budgets: true }));
     const origin = await startWeb(convexUrl, siteUrl);
@@ -327,21 +386,32 @@ try {
         width: 1440,
     });
     await tab.page("Network.setCookie", { httpOnly: true, name: SESSION_COOKIE, url: origin, value: account.session });
+    const convexSockets = new Set<string>();
+    tab.listen((event) => {
+        if (event.method === "Network.webSocketCreated" && new URL(event.params.url).host === new URL(convexUrl).host) {
+            convexSockets.add(event.params.requestId);
+        }
+    });
 
     const url = origin + feature.link;
     // The dev server compiles a route on its first request, so the first load warms it and the second is timed.
-    const load = async () => {
+    const load = async (problems: string[]) => {
         const watch = watchPage(tab, { origin, url });
         await tab.page("Page.navigate", { url });
         const hydratedAt = await waitForHydration(tab, watch, HYDRATE_MS, 50);
+        if (hydratedAt === null) {
+            problems.push(`never hydrated within ${HYDRATE_MS / 1000}s`);
+        }
         await settle(watch, SETTLE);
         return { hydratedAt, watch };
     };
-    (await load()).watch.stop();
-    const { hydratedAt, watch } = await load();
-    if (hydratedAt === null) {
-        failures.push(`never hydrated within ${HYDRATE_MS / 1000}s`);
-    }
+    const warmProblems: string[] = [];
+    const warm = await load(warmProblems);
+    await settled(warm.watch, warmProblems);
+    warm.watch.stop();
+    warmProblems.push(...warm.watch.problems);
+    const problems: string[] = [];
+    const { hydratedAt, watch } = await load(problems);
 
     const clicks: string[] = [];
     for (const step of feature.steps) {
@@ -353,48 +423,52 @@ try {
             const data: string[] = [];
             let code = 0;
             const stopCounting = tab.listen((event) => {
-                if (event.method !== "Network.requestWillBeSent") {
-                    return;
-                }
-                if (CODE_REQUESTS.has(event.params.type ?? "")) {
-                    code += 1;
-                } else {
-                    data.push(`${event.params.request.method} ${event.params.request.url}`);
+                if (event.method === "Network.requestWillBeSent") {
+                    if (CODE_REQUESTS.has(event.params.type ?? "")) {
+                        code += 1;
+                    } else {
+                        data.push(`${event.params.request.method} ${event.params.request.url}`);
+                    }
+                } else if (event.method === "Network.webSocketFrameSent" && convexSockets.has(event.params.requestId)) {
+                    const type = /"type":"(\w+)"/u.exec(event.params.response.payloadData)?.[1] ?? "";
+                    if (CONVEX_DATA.has(type)) {
+                        data.push(`Convex ${type}`);
+                    }
                 }
             });
             await press(tab, step.press);
             await sleep(AFTER_CLICK_MS);
             await settle(watch, SETTLE);
             stopCounting();
-            clicks.push(
-                `${describe(step)}: ${data.length} data requests, ${code} code or asset loads${data.map((line) => `\n    ${line}`).join("")}`
-            );
+            clicks.push(`${describe(step)}: ${data.length} data requests, ${code} code or asset loads${listed(data)}`);
         } catch (error) {
-            failures.push(`${describe(step)}: ${error instanceof Error ? error.message : String(error)}`);
+            failures.push(`${describe(step)}: ${message(error)}`);
             break;
         }
     }
-    await settle(watch, SETTLE);
+    await settled(watch, problems);
     watch.stop();
+    problems.unshift(...watch.problems);
     const alert = await tab.evaluate(ALERT);
     if (typeof alert === "string") {
-        failures.push(`shows an alert: ${alert}`);
+        problems.unshift(`shows an alert: ${alert}`);
     }
     const screenshot = await tab.page<{ data: string }>("Page.captureScreenshot", { format: "png" });
     writeFileSync(proof, Buffer.from(screenshot.data, "base64"));
+    const served = await tab.evaluate(`Math.round(performance.getEntriesByType("navigation")[0]?.responseEnd ?? 0)`);
+    tab.close();
 
     console.log(`\n${feature.proves}`);
-    const served = await tab.evaluate(`Math.round(performance.getEntriesByType("navigation")[0]?.responseEnd ?? 0)`);
     console.log(
         `hydrated: ${hydratedAt === null ? "never" : `${hydratedAt} ms`} after navigation, page served in ${String(served)} ms (vp dev, warm)`
     );
-    console.log(`page errors: ${watch.problems.length}${watch.problems.map((line) => `\n    ${line}`).join("")}`);
+    console.log(`page errors: ${problems.length}${listed(problems)}`);
+    console.log(`first load errors: ${warmProblems.length}${listed(warmProblems)}`);
     console.log(`clicks:${clicks.length === 0 ? " none" : clicks.map((line) => `\n  ${line}`).join("")}`);
     console.log(`proof: ${proof}`);
-    tab.close();
-    failures.push(...watch.problems);
+    failures.push(...problems, ...warmProblems.map((problem) => `first load: ${problem}`));
 } catch (error) {
-    failures.push(error instanceof Error ? error.message : String(error));
+    failures.push(message(error));
 } finally {
     clearTimeout(watchdog);
     await stopAll();

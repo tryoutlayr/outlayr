@@ -23,14 +23,9 @@ export const features = {
     },
     transactions: {
         link: "/transactions",
-        proves: "The ledger lists entries and sorting by largest amount brings the biggest ones to the top.",
-        says: ["transactions", "my ledger", "what I spent on"],
-        steps: [
-            { see: "Merchant 10" },
-            { press: 'label="Newest"' },
-            { press: 'text="Largest amount"' },
-            { see: "Category 0" },
-        ],
+        proves: "The ledger opens on this month's entries and the period arrow steps back to last month's.",
+        says: ["transactions", "my ledger", "what I spent last month"],
+        steps: [{ see: "Merchant 10" }, { press: 'label="Previous period"' }, { see: "Nov 30" }],
     },
     accounts: {
         link: "/accounts",

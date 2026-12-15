@@ -77,9 +77,12 @@ async function checkPages(browserUrl: string) {
 
     for (const { path, status } of PAGES) {
         const url = origin + path;
-        // A page served with an error status logs its own load as a failed resource.
-        const ownStatus = (text: string) => status !== 200 && text.endsWith(` ${url}`);
-        const watch = watchPage(tab, { expected: (text) => text.includes(convexHost) || ownStatus(text), origin, url });
+        const watch = watchPage(tab, {
+            errorStatus: status !== 200,
+            expected: (text) => text.includes(convexHost),
+            origin,
+            url,
+        });
         await tab.page("Page.navigate", { url });
         const hydrated = (await waitForHydration(tab, watch, TIMEOUT_MS)) !== null;
         // Lazy chunks and effects that run after hydration get a moment to start, then until the network stays
@@ -89,7 +92,7 @@ async function checkPages(browserUrl: string) {
         watch.stop();
         const problems = [
             ...watch.problems,
-            ...open.map((request) => `still loading after ${SETTLE_MS / 1000}s: ${request}`),
+            ...open.map(({ url: request }) => `still loading after ${SETTLE_MS / 1000}s: ${request}`),
         ];
 
         const alert = await tab.evaluate(ALERT);

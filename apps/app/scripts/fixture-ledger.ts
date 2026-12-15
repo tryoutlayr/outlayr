@@ -1,3 +1,5 @@
+import { setTimeout as sleep } from "node:timers/promises";
+
 // The synthetic ledger the benchmark and the feature driver seed: three USD accounts, twelve categories and
 // 3600 transactions over 1200 days, ending today. `budgets` adds as many monthly category limits as a free plan holds.
 import type { PushRow } from "@outlayr/backend/confect/sync";
@@ -6,23 +8,29 @@ import { FREE_BUDGETS } from "@outlayr/money/free-limits";
 import type { ConvexHttpClient } from "convex/browser";
 
 const DAY_MS = 86_400_000;
-// A 200-row push runs close to the 1s mutation limit on a busy machine.
+// Pushes of 200 rows hit the 1s mutation limit on a busy machine.
 const BATCH = 50;
 const TRIES = 5;
 
-/** Retries what a loaded local backend fails now and then: a function past its time limit, a 5xx, a late email. */
-export async function retrying<Result>(work: () => Promise<Result>): Promise<Result> {
+/** Tries `work` again while `retry` says its failure is passing, at most five times in all. */
+export async function retrying<Result>(work: () => Promise<Result>, retry: (error: unknown) => boolean) {
     for (let attempt = 1; ; attempt += 1) {
         try {
             return await work();
         } catch (error) {
-            const message = error instanceof Error ? error.message : String(error);
-            if (attempt >= TRIES || !/timed out|HTTP 5\d\d|Server Error|No code for/u.test(message)) {
+            if (attempt >= TRIES || !retry(error)) {
                 throw error;
             }
+            console.error(
+                `Retrying (${attempt}/${TRIES - 1}): ${error instanceof Error ? error.message : String(error)}`
+            );
+            await sleep(1000 * attempt);
         }
     }
 }
+
+// Convex stops a function at its time limit and rolls its writes back, which a loaded local backend hits now and then.
+const timedOut = (error: unknown) => error instanceof Error && error.message.includes("Function execution timed out");
 
 export function fixtureRows({ budgets = false }: { budgets?: boolean } = {}) {
     const today = Math.floor(Date.now() / DAY_MS) * DAY_MS;
@@ -124,18 +132,20 @@ export function fixtureRows({ budgets = false }: { budgets?: boolean } = {}) {
 
 /** Pushes the rows into the signed-in account's empty ledger. */
 export async function seedLedger(client: ConvexHttpClient, rows: readonly PushRow[]) {
-    const current = await retrying(() => client.query(api.sync.pullSinceV2, { cursor: 0, limit: 1 }));
+    const current = await retrying(() => client.query(api.sync.pullSinceV2, { cursor: 0, limit: 1 }), timedOut);
     if (!current || current.rows.length > 0) {
         throw new Error("Expected a signed-in empty ledger.");
     }
     for (let i = 0; i < rows.length; i += BATCH) {
         const batch = rows.slice(i, i + BATCH);
-        // A push past its time limit rolls back whole, so sending it again is safe.
-        const result = await retrying(() => client.mutation(api.sync.push, { deviceId: "fixture", rows: batch }));
+        const result = await retrying(
+            () => client.mutation(api.sync.push, { deviceId: "fixture", rows: batch }),
+            timedOut
+        );
         if (result.accepted !== batch.length) {
             throw new Error(JSON.stringify(result));
         }
     }
     // Without built summaries a light page load falls back to the whole pull (docs/internals/web-rendering.md).
-    await retrying(() => client.mutation(api.ledgerCells.build, {}));
+    await retrying(() => client.mutation(api.ledgerCells.build, {}), timedOut);
 }

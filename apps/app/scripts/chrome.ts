@@ -8,6 +8,7 @@ import { join } from "node:path";
 import type { Readable } from "node:stream";
 import { setTimeout as sleep } from "node:timers/promises";
 
+const START_MS = 30_000;
 // react-dom tags each node it adopts with `__reactFiber$…`.
 export const HYDRATED = `[...document.body.querySelectorAll("*")].some((node) => Object.keys(node).some((key) => key.startsWith("__reactFiber$")))`;
 // Route error boundaries render the crash page silently in production; it is the only alert a fresh page shows.
@@ -29,7 +30,8 @@ export type CdpEvent =
           params: { request: { method: string; url: string }; requestId: string; type?: string };
       }
     | { method: "Network.responseReceived"; params: { response: { status: number; url: string }; type: string } }
-    | { method: "Network.webSocketFrameSent"; params: { requestId: string } }
+    | { method: "Network.webSocketCreated"; params: { requestId: string; url: string } }
+    | { method: "Network.webSocketFrameSent"; params: { requestId: string; response: { payloadData: string } } }
     | { method: "Page.loadEventFired" }
     | {
           method: "Runtime.consoleAPICalled";
@@ -101,19 +103,27 @@ export async function launchChrome(args: readonly string[] = []) {
                 console.error(`Could not remove the Chrome profile: ${String(error)}`);
             }
         })());
-    const [, browserUrl = ""] = await waitForLine(chrome.stderr, /DevTools listening on (ws:\S+)/, "Chrome").catch(
-        async (error: unknown) => {
+    // Killing a Chrome that never says where it listens ends its stderr, so waitForLine gives up too.
+    const timer = setTimeout(() => chrome.kill(), START_MS);
+    const [, browserUrl = ""] = await waitForLine(chrome.stderr, /DevTools listening on (ws:\S+)/, "Chrome")
+        .catch(async (error: unknown) => {
             await stop();
             throw error;
-        }
-    );
+        })
+        .finally(() => clearTimeout(timer));
     return { browserUrl, stop };
 }
 
 /** Opens a tab and returns a typed handle on it: `page` sends a command to it, `listen` sees every event. */
 export async function openTab(browserUrl: string) {
     const socket = new WebSocket(browserUrl);
-    await once(socket, "open");
+    // A WebSocket is an EventTarget, so `once` would never hear its error.
+    await new Promise<boolean>((resolve, reject) => {
+        socket.addEventListener("open", () => resolve(true), { once: true });
+        socket.addEventListener("error", () => reject(new Error(`Could not reach Chrome at ${browserUrl}`)), {
+            once: true,
+        });
+    });
     let nextId = 0;
     const replies = new Map<number, PromiseWithResolvers<CdpReply>>();
     const listeners = new Set<(event: CdpEvent) => void>();
@@ -168,16 +178,18 @@ export async function openTab(browserUrl: string) {
 
 export type Tab = Awaited<ReturnType<typeof openTab>>;
 
-/**
- * Collects what a page does wrong while it is watched: uncaught exceptions, console errors, failed or 4xx/5xx
- * requests to `origin`. `expected` drops noise a caller knows about. `inFlight` holds same-origin requests still open.
- */
+/** Collects uncaught exceptions, console errors and failed requests while a page is watched. */
 export function watchPage(
     tab: Tab,
-    { expected = () => false, origin, url }: { expected?: (text: string) => boolean; origin: string; url: string }
+    {
+        errorStatus = false,
+        expected = () => false,
+        origin,
+        url,
+    }: { errorStatus?: boolean; expected?: (text: string) => boolean; origin: string; url: string }
 ) {
     const problems: string[] = [];
-    const requests = new Map<string, string>();
+    const requests = new Map<string, { type: string; url: string }>();
     const inFlight = new Set<string>();
     let documentStatus = 0;
     let loaded = false;
@@ -203,13 +215,15 @@ export function watchPage(
             }
             case "Log.entryAdded": {
                 const { level, text, url: source = "" } = event.params.entry;
-                if (level === "error" && !expected(`${text} ${source}`)) {
+                // A page served with an error status logs its own load as a failed resource.
+                const ownStatus = errorStatus && source === url;
+                if (level === "error" && !ownStatus && !expected(`${text} ${source}`)) {
                     problems.push(`${text} ${source}`);
                 }
                 break;
             }
             case "Network.requestWillBeSent": {
-                requests.set(event.params.requestId, event.params.request.url);
+                requests.set(event.params.requestId, { type: event.params.type ?? "", url: event.params.request.url });
                 if (event.params.request.url.startsWith(origin)) {
                     inFlight.add(event.params.requestId);
                 }
@@ -230,7 +244,7 @@ export function watchPage(
             }
             case "Network.loadingFailed": {
                 inFlight.delete(event.params.requestId);
-                const failedUrl = requests.get(event.params.requestId) ?? event.params.requestId;
+                const failedUrl = requests.get(event.params.requestId)?.url ?? event.params.requestId;
                 if (!event.params.canceled && !expected(failedUrl)) {
                     problems.push(`${event.params.errorText} ${failedUrl}`);
                 }
@@ -282,5 +296,5 @@ export async function settle(watch: PageWatch, { quietMs, settleMs }: { quietMs:
             break;
         }
     }
-    return [...watch.inFlight].map((requestId) => watch.requests.get(requestId) ?? requestId);
+    return [...watch.inFlight].map((requestId) => watch.requests.get(requestId) ?? { type: "", url: requestId });
 }
