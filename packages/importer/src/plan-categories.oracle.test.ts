@@ -382,6 +382,26 @@ function nameOptions(h: History) {
     return { fixed, fresh, reserved };
 }
 
+function availableName(h: History, s: Source, others: readonly { income: boolean; name: string; key?: string }[]) {
+    const occupied = new Set(others.filter((c) => c.income === s.income).map((c) => nameOf(c.name)));
+    const title = s.title.trim();
+    const parent = parentOfSource(h, s);
+    let label: string | undefined;
+    if (parent) {
+        label =
+            "key" in parent
+                ? others.find((c) => c.key === parent.key)?.name
+                : h.ledger.find((c) => c.id === parent.categoryId)?.name;
+    }
+    const base = label ? `${title} (${label})` : title;
+    const candidates = [title, base, ...Array.from({ length: occupied.size + 1 }, (_, i) => `${base} ${i + 2}`)];
+    const first = candidates.find((name) => !occupied.has(nameOf(name)));
+    if (first == null) {
+        throw new Error("no available category name");
+    }
+    return first;
+}
+
 const claims = sides.flatMap((income) => {
     const t = preset(income);
     const a = source("a", income, "  small  bITES ", t);
@@ -429,7 +449,10 @@ const claims = sides.flatMap((income) => {
 
 const uncategorized = (["leave", "review", "other"] as const).flatMap((choice) =>
     [[], [false], [true], [true, false, true]].flatMap((missing) =>
-        (["absent", "planned", "existing"] as const).map((location) => {
+        (["absent", "planned", "existing"] as const).flatMap((location) => {
+            if (choice !== "other" && missing.length === 0 && location === "absent") {
+                return [];
+            }
             const sources = [source("a", false, "Lunch", create), source("b", true, "Wages", create)];
             const ledger: LedgerCategory[] = [];
             for (const income of sides) {
@@ -449,6 +472,12 @@ const uncategorized = (["leave", "review", "other"] as const).flatMap((choice) =
         })
     )
 );
+uncategorized.push(
+    history("two expenses share a new fallback", [], {
+        missing: [false, false],
+        uncategorized: "other",
+    })
+);
 for (const income of sides) {
     const name = income ? "Other income" : "Other";
     const accented = income ? "OTHER íncome" : "óther";
@@ -457,6 +486,11 @@ for (const income of sides) {
         history(`planned beats ledger ${income}`, [source("s", income, accented, create)], {
             ledger: [row(income, name)],
             missing: [income, income],
+            uncategorized: "other",
+        }),
+        history(`disambiguated source ${income}`, [source("s", income, name.toUpperCase(), create)], {
+            ledger: [row(income, name)],
+            missing: [income],
             uncategorized: "other",
         }),
         history(`accented ledger ${income}`, [], {
@@ -480,8 +514,22 @@ function matchesFallback(income: boolean, name: string) {
     return name.normalize("NFD").replaceAll(/\p{M}/gu, "").toLowerCase() === (income ? "other income" : "other");
 }
 
+function fallbackNames(h: History) {
+    const { fixed, fresh } = nameOptions(h);
+    const labels = fixed.map(({ income, key, name }) => ({ income, key, name }));
+    for (const s of fresh) {
+        const name = availableName(h, s, [...h.ledger, ...labels]);
+        labels.push({ income: s.income, key: `mm:${s.uid}`, name });
+    }
+    return labels;
+}
+
 function entryAssignments(h: History, trace: readonly Observation[]) {
-    const planned = destinationRows(h, trace);
+    const labels = fallbackNames(h);
+    const planned = destinationRows(h, trace).map((category) => ({
+        ...category,
+        name: labels.find((c) => c.key === category.key)?.name,
+    }));
     const inputs = [
         ...h.sources.map((s) => ({ income: s.income, key: keyOf(s), note: s.uid })),
         ...h.missing.map((income, i) => ({ income, key: null, note: `missing${i}` })),
@@ -688,28 +736,8 @@ describe("import category plan", () => {
             }
             for (const s of expected.fresh) {
                 const category = fresh.find((c) => c.key === keyOf(s));
-                const occupied = new Set(
-                    [...expected.reserved, ...fresh]
-                        .filter((c) => c !== category && c.income === s.income)
-                        .map((c) => nameOf(c.name))
-                );
-                const title = s.title.trim();
-                const parent = parentOfSource(h, s);
-                let label: string | undefined;
-                if (parent) {
-                    label =
-                        "key" in parent
-                            ? plan.categories.find((c) => c.key === parent.key)?.name
-                            : h.ledger.find((c) => c.id === parent.categoryId)?.name;
-                }
-                const base = label ? `${title} (${label})` : title;
                 // All earlier choices must be occupied, whoever won each name.
-                const candidates = [
-                    title,
-                    base,
-                    ...Array.from({ length: occupied.size + 1 }, (_, i) => `${base} ${i + 2}`),
-                ];
-                const first = candidates.find((name) => !occupied.has(nameOf(name)));
+                const first = availableName(h, s, [...expected.reserved, ...fresh.filter((c) => c !== category)]);
                 const mismatch = differs(s.uid, "unique names", [category?.income, category?.name], [s.income, first]);
                 if (mismatch) {
                     return mismatch;
@@ -902,6 +930,7 @@ describe("import category plan", () => {
             if (skipped.length) {
                 states.push("skipped");
             }
+            const labels = fallbackNames(h);
             const missing = new Set([...h.missing, ...skipped.map((s) => s.income)]);
             if (missing.size === 0) {
                 states.push("none");
@@ -909,9 +938,7 @@ describe("import category plan", () => {
             for (const income of missing) {
                 states.push(income ? "income" : "expense");
                 if (h.uncategorized === "other") {
-                    const planned = h.sources.some(
-                        (s) => s.target.kind === "new" && s.income === income && matchesFallback(income, s.title)
-                    );
+                    const planned = labels.some((c) => c.income === income && matchesFallback(income, c.name));
                     const linked = h.ledger.some((c) => c.income === income && matchesFallback(income, c.name));
                     if (planned) {
                         states.push("planned");
