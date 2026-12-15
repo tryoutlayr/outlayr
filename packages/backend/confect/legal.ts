@@ -20,7 +20,7 @@ const DECEMBER_6_NOTICE_AT_MS = Date.UTC(2026, 11, 6);
 const FREE_ALLOWANCE_NOTICE_AT_MS = Date.UTC(2026, 11, 12);
 // Clients compare both fields to the install instant. Include the publication day even on older builds.
 const DECEMBER_14_NOTICE_AT_MS = Date.UTC(2026, 11, 14, 23, 59, 59, 999);
-const SERVER_ERRORS_NOTICE_AT_MS = Date.UTC(2026, 11, 15, 23, 59, 59, 999);
+const SERVER_ERRORS_NOTICE_AT_MS = Date.UTC(2026, 11, 16, 23, 59, 59, 999);
 
 export const POLICY_NOTICES: readonly PolicyNotice[] = [
     {

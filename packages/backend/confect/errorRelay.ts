@@ -23,17 +23,18 @@ const isKey = Schema.is(Schema.String);
 const isBatch = Schema.is(Schema.Array(Schema.Unknown));
 
 // Convex validator errors can append the entire rejected object after the first line, and wrong-table errors put
-// document IDs (account IDs included) on the first line itself.
+// document IDs (account IDs included) on the first line itself. Emails go before IDs, or an ID-length local part
+// would become `[id]@domain` and keep the domain.
 function scrub(message: string) {
     const [firstLine = ""] = message.split(/\r?\n/u, 1);
     return firstLine
         .replaceAll(/\b[a-z][\d+.a-z-]*:\/\/\S+/giu, "[url]")
+        .replaceAll(/[\p{L}\p{N}._%+'-]{1,64}@[\p{L}\p{N}.-]+\.[\p{L}]{2,}/gu, "[email]")
         .replaceAll(/\b[\da-z]{31,37}\b/gu, "[id]")
         .replaceAll(/\S+/gu, (word) => {
             const query = word.search(/[?#]/u);
             return query > 0 && /[./:]/u.test(word.slice(0, query)) ? word.slice(0, query) : word;
         })
-        .replaceAll(/[\p{L}\p{N}._%+'-]{1,64}@[\p{L}\p{N}.-]+\.[\p{L}]{2,}/gu, "[email]")
         .slice(0, 300);
 }
 
