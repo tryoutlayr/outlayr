@@ -22,10 +22,13 @@ const decodeEnvelope = Schema.decodeUnknownOption(
 const isKey = Schema.is(Schema.String);
 const isBatch = Schema.is(Schema.Array(Schema.Unknown));
 
-// Convex validator errors can append the entire rejected object after the first line.
+// Convex validator errors can append the entire rejected object after the first line, and wrong-table errors put
+// document IDs (account IDs included) on the first line itself.
 function scrub(message: string) {
     const [firstLine = ""] = message.split(/\r?\n/u, 1);
     return firstLine
+        .replaceAll(/\b[a-z][\d+.a-z-]*:\/\/\S+/giu, "[url]")
+        .replaceAll(/\b[\da-z]{31,37}\b/gu, "[id]")
         .replaceAll(/\S+/gu, (word) => {
             const query = word.search(/[?#]/u);
             return query > 0 && /[./:]/u.test(word.slice(0, query)) ? word.slice(0, query) : word;

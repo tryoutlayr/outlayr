@@ -671,6 +671,7 @@ const advanceById = FunctionImpl.make(
 // Longer than any action can run, so a live holder never loses its claim; a crashed one frees it after this.
 const RUN_LIMIT_MS = 40 * 60 * 1000;
 const BILLING_WAIT = Duration.seconds(2);
+const LATE_INGEST_ERASE = Duration.minutes(15);
 const BILLING_WAIT_ROUNDS = 30;
 
 const claimBilling = FunctionImpl.make(
@@ -789,6 +790,11 @@ const eraseUpstreamBilling = Effect.fn("AccountDeletion.eraseUpstreamBilling")(f
     yield* eraseStripeCustomer(appUserId).pipe(Effect.provide(outboundHttp));
     yield* eraseUpstreamCustomer(appUserId).pipe(Effect.provide(outboundHttp));
     yield* erasePostHogPerson(appUserId).pipe(Effect.provide(outboundHttp));
+    // PostHog ingests asynchronously, so an event sent just before this erase can land after it.
+    yield* (yield* Scheduler).runAfter(LATE_INGEST_ERASE, refs.internal.accountDeletion.eraseLateWrites, {
+        attempt: 1,
+        userId: appUserId,
+    });
     yield* forgetBankUser(appUserId, holders, accounts).pipe(Effect.provide(outboundHttp));
     yield* runMutation(refs.internal.banking.dropHolders, { userId: appUserId });
     // The disconnect above reads each row's grant, so the rows can only go once it has run.

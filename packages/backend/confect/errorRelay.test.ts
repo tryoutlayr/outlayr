@@ -101,7 +101,8 @@ test("only unanimous crash consent links an account and each other exception get
 
 test("only diagnostic fields survive a mixed batch, with both copies of each message scrubbed", async () => {
     const { post, sent } = setup();
-    const value = "Failed for foo+bar@example.com at https://example.com/a?token=secret https://example.com/b#secret";
+    const documentId = "k5".repeat(16);
+    const value = `Failed for foo+bar@example.com on ${documentId} at https://example.com/a?token=secret https://example.com/b#secret`;
     const event = exception("deployment", value);
     const frame = { filename: "app.ts", function: "save", lineno: 12, colno: null, in_app: true };
     const invalid = { ...event, properties: { $exception_list: [{ type: "Error", value: { secret: true } }] } };
@@ -128,8 +129,9 @@ test("only diagnostic fields survive a mixed batch, with both copies of each mes
     ];
     expect((await post("/i/v0/e/", { api_key: relayKey, batch })).status).toBe(200);
     const body = sent.join("");
-    expect(body).not.toMatch(/secret|foo|bar/);
-    const clean = "Failed for [email] at https://example.com/a https://example.com/b";
+    expect(body).not.toMatch(/secret|foo|bar|example\.com/);
+    expect(body).not.toContain(documentId);
+    const clean = "Failed for [email] on [id] at [url] [url]";
     expect(JSON.parse(body)).toMatchObject({
         batch: [
             {

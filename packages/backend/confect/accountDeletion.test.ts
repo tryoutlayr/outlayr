@@ -292,6 +292,22 @@ describe("an abandoned deletion past its TTL", () => {
         await expect(authRows(t, "user", owner.userId)).resolves.toHaveLength(0);
     });
 
+    it("erases PostHog again after ingestion lag, so an event sent just before deletion cannot recreate the person", async () => {
+        stubUpstream(200);
+        const { owner, resumeSecret, t } = await purgedJob();
+        const before = Date.now();
+        await t.action(api.accountDeletion.eraseBilling, { resumeSecret });
+        const delayed = await t.run(async (ctx) =>
+            (await ctx.db.system.query("_scheduled_functions").collect()).filter(
+                (scheduled) =>
+                    scheduled.name.includes("eraseLateWrites") &&
+                    scheduled.scheduledTime >= before + 10 * 60 * 1000 &&
+                    (scheduled.args[0] as { userId?: string }).userId === owner.userId
+            )
+        );
+        expect(delayed).not.toHaveLength(0);
+    });
+
     it("still refuses to START destroying without fresh reauthentication", async () => {
         const t = convexTest(schema, modules);
         revenuecatTest.register(t);
@@ -1404,7 +1420,7 @@ describe("finishing a deletion its phone abandoned", () => {
         stubUpstream(200);
         const { owner, resumeSecret, t } = await purgedJob();
         await t.action(api.accountDeletion.eraseBilling, { resumeSecret });
-        await expireBy(t, resumeSecret, 23 * HOUR);
+        await expireBy(t, resumeSecret, 22 * HOUR);
 
         await runFinisher(t);
 

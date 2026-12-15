@@ -30,6 +30,7 @@ Prereqs: the backend that has the relay is deployed, and the admin key from 1Pas
    `CONVEX_SITE_URL` is the HTTP actions origin (`https://edge.tryoutlayr.com` in production). Never give the error stream the PostHog token or PostHog's host: that skips the relay and names every caller.
 3. `GET $CONVEX_URL/api/v1/integrations` should list both as `active`. A wrong relay key fails the error stream's connection check.
 4. In PostHog, Logs settings: set retention for service `convex` to 90 days. Errors in Error Tracking follow the project's event retention, not this setting.
+5. Prove the relay end to end: make a function fail (call a public query with an argument it rejects), then find the `$exception` in Error Tracking with the same `convex_request_id` as its failed `function_execution` log. It shows up a few minutes after the log, with a random distinct_id when no account is linked. Resolve the issue afterwards.
 
 The Logs stream goes straight to PostHog: a relay would log its own runs back into the stream. A deployment with no email provider prints sign-in codes to its logs, so stream logs only from one that has a provider.
 
