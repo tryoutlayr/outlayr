@@ -1,0 +1,37 @@
+# Importer triage
+
+## Finding failing imports
+
+When an app backup cannot be read, the app and the web app send `import_failed` with the source app and the reader's error kind (`notExport`, `notBackup`, `damaged`, `realbyte`, `newer`). It carries nothing from the file. Like every usage event, it is only sent with **Share analytics** on. Rank the last week in PostHog SQL:
+
+```sql
+SELECT properties.source AS source, properties.reason AS reason, count() AS failures
+FROM events
+WHERE event = 'import_failed' AND timestamp > now() - INTERVAL 7 DAY
+GROUP BY source, reason
+ORDER BY failures DESC
+```
+
+Compare with `import_finished` for the same source to see the share of attempts that fail. A file that reads but imports wrong sends no event; those come from support.
+
+## Turning a file into a fixture
+
+With the failing export on disk, from the repo root:
+
+```sh
+vpx packages/importer/scripts/triage.ts <export> --name <slug>
+```
+
+It reads Rial CSV and Tu Caja XLSX; the source comes from the file, or `--source rial|tu-caja`. It writes `packages/importer/src/sources/fixtures/<source>-<slug>.<ext>` and a `.parse.txt` with one line per account, category, entry and transfer as the parser reads them today. Account names become `Cuenta N` (keeping a currency word the reader uses), note words become `notaN` unless a category or type uses them, and every amount is scaled by one random factor, so equal amounts stay equal and Bs = USD × rate still holds. Categories, types, days and rates are kept, since parsers key on them. Read the printed lines before committing.
+
+It refuses to write when a replaced word survives, and the shape check says whether the fixture parses like the original: same days, kinds, currencies, accounts and categories. A mismatch means the anonymized file may not reproduce the bug.
+
+Fix the parser, then:
+
+```sh
+vpx packages/importer/scripts/triage.ts packages/importer/src/sources/fixtures/<file>
+```
+
+prints the recorded reading against this checkout's as a diff. Paste it in the fix PR, then add `--accept` to record the new reading. `fixtures.test.ts` holds every fixture to its `.parse.txt`.
+
+Money Manager, Bluecoins and Money Pro files have no anonymizer yet. Add one to `scripts/anonymize.ts` with the first bug in that format: a database holds tables the parser never reads.

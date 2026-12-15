@@ -41,6 +41,8 @@ export const loadAppImportBackupCommand = createCommand({
         const ledger = yield* readLedgerState(input.db);
         const reading = yield* readBackupFile(source, ledger.currency);
         if (!reading.ok) {
+            // The kind only, never the file's contents: docs/operations/importer-triage.md queries this by source.
+            posthog?.capture("import_failed", { reason: reading.error.kind, source: IMPORT_SOURCE[source.app] });
             appImportSession.fail({ error: reading.error, fileName: source.name });
             return { error: reading.error, fileName: source.name, kind: "failed" } satisfies BackupLoad;
         }

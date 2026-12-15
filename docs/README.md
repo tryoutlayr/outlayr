@@ -54,4 +54,6 @@ Start with the [README](../README.md). Internal notes keep decisions, constraint
 - [AI providers for a self-hosted deployment](./operations/self-hosted-ai.md)
 - [Security program and risk register](./operations/security-program.md)
 - [Incident response](./operations/incident-response.md)
+- [Review themes](./operations/review-themes.md)
+- [Importer triage](./operations/importer-triage.md)
 - [App Store header and search art](../apps/screenshots/app-store-header/README.md)

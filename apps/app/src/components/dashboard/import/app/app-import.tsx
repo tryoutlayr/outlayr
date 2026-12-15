@@ -76,6 +76,8 @@ export function AppImport({ app }: { app: WebImportApp }) {
         const ledger = outlayrLedgerState(dashboard.ledger, presetLabel);
         const reading = await readBackupFile(file, app, ledger.currency);
         if (!reading.ok) {
+            // The kind only, never the file's contents: docs/operations/importer-triage.md queries this by source.
+            captureConsented("import_failed", { reason: reading.error.kind, source: IMPORT_SOURCE[app] });
             setPhase({ error: reading.error, kind: "wrong", name: file.name, size: file.size });
             return;
         }

@@ -1,0 +1,126 @@
+default USD, unread rows 0, removed 0, reminders 0
+account a1: USD
+  Cuenta 1 stored - opening -
+account a2: USD
+  Cuenta 2 USDT stored - opening -
+account a3: USD
+  Cuenta 3 stored - opening -
+account a4: USD
+  Cuenta 4 USD stored - opening -
+account a5: USD
+  Cuenta 5 USD stored - opening -
+account a6: USD
+  Cuenta 6 stored - opening -
+account a7: USD
+  Cuenta 7 stored - opening -
+category c1: expense Alimentación parent -
+category c2: expense Comer fuera parent c1
+category c3: expense Entretenimiento parent -
+category c4: expense Eventos y Salidas parent c3
+category c5: expense Pago de deuda parent -
+category c6: expense Mercado parent c1
+category c7: expense Salud parent -
+category c8: expense Consultas parent c7
+category c9: expense Café y Bebidas parent c1
+category c10: expense Snacks parent c1
+category c11: expense Recreación parent c3
+category c12: income Salario parent -
+category c13: expense Mascotas parent -
+category c14: expense Transporte parent -
+category c15: expense Transporte público parent c14
+category c16: expense Regalos y Donaciones parent -
+category c17: expense Regalos parent c16
+category c18: expense Viajes parent -
+category c19: expense Casa parent -
+category c20: income Otros ingresos parent -
+category c21: income Inversiones parent -
+category c22: expense Bienestar parent -
+category c23: expense Seguro Médico parent c7
+entry 2026-09-19 expense USD a1 c2
+  -7 USD account - default 7 "nota1"
+entry 2026-09-19 expense USD a1 c4
+  -35 USD account - default 35 "nota2 en la nota3"
+entry 2026-09-22 expense USD a1 c2
+  -7 USD account - default 7 "nota4 nota5"
+entry 2026-09-22 expense USD a2 c5
+  -210 USD account - default 210 "nota6 de nota7 nota8 nota9"
+entry 2026-09-22 expense USD a1 c1
+  -4.2 USD account - default 4.2 "nota1"
+entry 2026-09-22 expense USD a2 c6
+  -36.54 USD account - default 36.54 "Comer nota10 nota11"
+entry 2026-09-23 expense USD a2 c6
+  -21.76 USD account - default 21.76 "Pago mercado"
+entry 2026-09-24 expense USD a2 c8
+  -101.72 USD account - default 101.72 "nota12 nota13 nota14"
+entry 2026-09-25 expense USD a1 c2
+  -53.2 USD account - default 53.2 "nota1 nota15 nota16"
+entry 2026-09-25 expense USD a2 c8
+  -137.9 USD account - default 137.9 "nota17 nota13"
+entry 2026-09-25 expense USD a1 c8
+  -10.5 USD account - default 10.5 "nota16 nota17 nota13"
+entry 2026-09-25 expense USD a2 c9
+  -21.7 USD account - default 21.7 "nota18 nota15 nota19"
+entry 2026-09-26 expense USD a3 c2
+  -14 USD account - default 14 "nota20 de la nota21"
+entry 2026-09-27 expense USD a2 c2
+  -87.5 USD account - default 87.5 "nota22 nota15 nota23"
+entry 2026-09-28 expense USD a2 c8
+  -449.4 USD account - default 449.4 "Seguro  médico de nota14"
+entry 2026-09-29 expense USD a2 c2
+  -21.7 USD account - default 21.7 "nota24 nota9 nota25"
+entry 2026-09-29 expense USD a2 c10
+  -21.7 USD account - default 21.7 "nota26 nota27"
+entry 2026-09-29 expense USD a2 c11
+  -43.92 USD account - default 43.92 "nota28 nota15 nota29"
+entry 2026-09-30 income USD a4 c12
+  +1452.32 USD account - default 1452.32 "Pago nota30"
+entry 2026-10-02 expense USD a2 c11
+  -43.68 USD account - default 43.68 "nota28 en nota29"
+entry 2026-10-04 expense USD a1 c11
+  -15.4 USD account - default 15.4 "nota28"
+entry 2026-10-04 expense USD a2 c11
+  -14.47 USD account - default 14.47 "nota31 nota28"
+entry 2026-10-04 expense USD a3 c13
+  -14.65 USD account - default 14.65 "nota32 nota33 nota34"
+entry 2026-10-05 expense USD a2 c6
+  -28.92 USD account - default 28.92 "Mercado"
+entry 2026-10-05 expense USD a1 c6
+  -14 USD account - default 14 "Mercado"
+entry 2026-10-05 expense USD a2 c15
+  -35.6 USD account - default 35.6 "nota35 nota36"
+entry 2026-10-06 expense USD a2 c15
+  -211.95 USD account - default 211.95 "nota37 nota38 nota39"
+entry 2026-10-09 expense USD a2 c17
+  -70 USD account - default 70 "nota40 mi"
+entry 2026-10-15 expense USD a2 c1
+  -70.7 USD account - default 70.7 "nota41 en nota39"
+entry 2026-10-15 expense USD a4 c18
+  -1260 USD account - default 1260 "nota39, nota42"
+entry 2026-10-15 income USD a4 c12
+  +1452.32 USD account - default 1452.32 "Pago"
+entry 2026-10-25 expense USD a5 c19
+  -372.9 USD account - default 372.9 "nota39 nota43"
+entry 2026-10-25 expense USD a2 c19
+  -62.96 USD account - default 62.96 "nota39 nota43"
+entry 2026-10-25 income USD a6 c20
+  +168 USD account - default 168 "nota44 de moneda"
+entry 2026-10-25 expense USD a7 c11
+  -140 USD account - default 140 "nota44 de nota45"
+entry 2026-10-25 income USD a1 c21
+  +43.4 USD account - default 43.4 "nota46 cuenta 1"
+entry 2026-10-25 expense USD a4 c19
+  -1470 USD account - default 1470 "nota39 nota43"
+entry 2026-10-25 expense USD a6 c22
+  -105 USD account - default 105 "nota47"
+entry 2026-10-29 expense USD a2 c8
+  -25.2 USD account - default 25.2 "nota48 nota14"
+entry 2026-10-29 expense USD a2 c9
+  -65.8 USD account - default 65.8 "nota18 nota15 nota49"
+entry 2026-10-29 expense USD a2 c19
+  -140 USD account - default 140 "nota48 nota39"
+entry 2026-10-29 income USD a4 c12
+  +1452.32 USD account - default 1452.32 "Salario"
+entry 2026-11-12 expense USD a4 c8
+  -350 USD account - default 350 "nota50"
+entry 2026-11-12 expense USD a6 c23
+  -679 USD account - default 679 "nota51 nota52 nota53"
