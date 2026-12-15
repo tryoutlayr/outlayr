@@ -251,11 +251,11 @@ function destinations(h: History) {
     return groups;
 }
 
-function landing(h: History, trace: readonly Observation[]) {
+function destinationRows(h: History, trace: readonly Observation[]) {
     const styles = trace.find((item) => item.checkpoint === "styles")?.value as
         | Record<string, { color: string; icon: string }>
         | undefined;
-    const categories = [...destinations(h)].map(([key, [s]]) => {
+    return [...destinations(h)].map(([key, [s]]) => {
         const ledger = h.ledger.find((item) => key === `existing:${item.id}`);
         const isNew = s?.target.kind === "new" || s?.target.kind === "sub";
         return {
@@ -269,8 +269,11 @@ function landing(h: History, trace: readonly Observation[]) {
             preset: key.startsWith("preset:") ? key.split(":")[2] : undefined,
         };
     });
+}
+
+function landing(h: History, trace: readonly Observation[]) {
     return {
-        categories: sorted(categories),
+        categories: sorted(destinationRows(h, trace)),
         entries: sorted(h.sources.map((s) => ({ note: s.uid, categoryKey: keyOf(s) }))),
     };
 }
@@ -448,8 +451,19 @@ const uncategorized = (["leave", "review", "other"] as const).flatMap((choice) =
 );
 for (const income of sides) {
     const name = income ? "Other income" : "Other";
+    const accented = income ? "OTHER íncome" : "óther";
     uncategorized.push(
         history(`skipped ${income}`, [source("s", income, "Gone", skip)], { uncategorized: "other" }),
+        history(`planned beats ledger ${income}`, [source("s", income, accented, create)], {
+            ledger: [row(income, name)],
+            missing: [income, income],
+            uncategorized: "other",
+        }),
+        history(`accented ledger ${income}`, [], {
+            ledger: [row(income, accented, { color: "#339475", icon: "Car" })],
+            missing: [income, income],
+            uncategorized: "other",
+        }),
         history(`opposite planned fallback ${income}`, [source("s", !income, name, create)], {
             missing: [income],
             uncategorized: "other",
@@ -462,31 +476,44 @@ for (const income of sides) {
     );
 }
 
-function entryAssignments(h: History) {
-    const categories = h.sources
-        .filter((s) => s.target.kind === "new")
-        .map((s) => ({ income: s.income, key: keyOf(s), name: s.title.trim() }));
+function matchesFallback(income: boolean, name: string) {
+    return name.normalize("NFD").replaceAll(/\p{M}/gu, "").toLowerCase() === (income ? "other income" : "other");
+}
+
+function entryAssignments(h: History, trace: readonly Observation[]) {
+    const planned = destinationRows(h, trace);
     const inputs = [
         ...h.sources.map((s) => ({ income: s.income, key: keyOf(s), note: s.uid })),
         ...h.missing.map((income, i) => ({ income, key: null, note: `missing${i}` })),
     ];
-    const entries = inputs.map(({ income, key, note }) => {
-        if (key != null || h.uncategorized !== "other") {
-            return [note, key, key == null && h.uncategorized === "review"];
-        }
-        const name = income ? "Other income" : "Other";
-        const match = (item: { income: boolean; name: string }) =>
-            item.income === income && nameOf(item.name) === nameOf(name);
-        const planned = categories.find(match);
-        if (planned) {
-            return [note, planned.key, false];
-        }
+    const added = [];
+    const unassigned = inputs.filter((e) => e.key == null && h.uncategorized === "other");
+    for (const income of new Set(unassigned.map((e) => e.income))) {
+        const match = (item: { income: boolean; name: string | undefined }) =>
+            item.income === income && item.name != null && matchesFallback(income, item.name);
+        const destination = planned.find(match);
         const found = h.ledger.find(match);
-        const categoryKey = found ? `existing:${found.id}` : `other:${income ? "in" : "out"}`;
-        categories.push({ income, key: categoryKey, name: found?.name ?? name });
-        return [note, categoryKey, false];
-    });
-    return { categories: sorted(categories), entries: sorted(entries) };
+        const key = destination?.key ?? (found ? `existing:${found.id}` : `other:${income ? "in" : "out"}`);
+        if (!destination) {
+            const color = income ? "#1190A5" : "#B56858";
+            added.push({
+                color: found ? found.color : color,
+                existingId: found?.id ?? null,
+                icon: found ? found.icon : "MoreHorizontalCircle01",
+                income,
+                key,
+                name: found?.name ?? (income ? "Other income" : "Other"),
+                parent: null,
+            });
+        }
+        for (const input of unassigned) {
+            if (input.income === income) {
+                input.key = key;
+            }
+        }
+    }
+    const entries = inputs.map(({ note, key }) => [note, key, key == null && h.uncategorized === "review"]);
+    return { categories: sorted([...planned, ...added]), entries: sorted(entries) };
 }
 
 const limits = [existing, preset(false), create, skip].flatMap((target) =>
@@ -846,11 +873,11 @@ describe("import category plan", () => {
         id: "import-category-uncategorized",
         law: {
             statement:
-                "For every entry left without a category, leave keeps it reviewed and uncategorized, review marks exactly unassigned entries unreviewed, and other assigns the side's fallback.",
+                "For every entry left without a category, leave keeps it reviewed and uncategorized, and review marks exactly unassigned entries unreviewed. Neither adds rows. Only other assigns one fallback per side with unassigned entries, matching Other for expenses or Other income for income regardless of case or accents. Entries join a planned match first. Otherwise the plan links a ledger match with its id, name, color, icon, side and null parent, or creates a row with null existingId and parent, MoreHorizontalCircle01 and expense #B56858 or income #1190A5.",
             authority: `${
                 decision
-            }Reuse planned or existing Other for expenses and Other income for income, creating one only when needed.`,
-            limits: "Ordinary entries with missing, skipped or new categories. English fallback names.",
+            }Only other fills missing categories, preferring a planned match, then the existing category with its own details, then a new top-level fallback with the side's default style.`,
+            limits: "Ordinary entries with missing, skipped or new categories. English fallback names and ledger categories with a color and icon.",
         },
         owns: ["src/plan.ts#buildImportPlan"],
         histories: {
@@ -860,6 +887,7 @@ describe("import category plan", () => {
                 "review",
                 "other",
                 "planned",
+                "planned over existing",
                 "existing",
                 "create",
                 "expense",
@@ -881,15 +909,17 @@ describe("import category plan", () => {
             for (const income of missing) {
                 states.push(income ? "income" : "expense");
                 if (h.uncategorized === "other") {
-                    const name = income ? "Other Income" : "Other";
-                    if (h.ledger.some((c) => c.income === income && nameOf(c.name) === name)) {
-                        states.push("existing");
+                    const planned = h.sources.some(
+                        (s) => s.target.kind === "new" && s.income === income && matchesFallback(income, s.title)
+                    );
+                    const linked = h.ledger.some((c) => c.income === income && matchesFallback(income, c.name));
+                    if (planned) {
+                        states.push("planned");
+                        if (linked) {
+                            states.push("planned over existing");
+                        }
                     } else {
-                        states.push(
-                            h.sources.some((s) => s.income === income && nameOf(s.title) === name)
-                                ? "planned"
-                                : "create"
-                        );
+                        states.push(linked ? "existing" : "create");
                     }
                 }
             }
@@ -901,13 +931,32 @@ describe("import category plan", () => {
             if (!plan) {
                 return missingPlan(trace, "uncategorized");
             }
-            const categories = sorted(plan.categories.map(({ income, key, name }) => ({ income, key, name })));
+            const categories = sorted(
+                plan.categories.map(({ color, existingId, icon, income, key, name, parent }) => ({
+                    color,
+                    existingId,
+                    icon,
+                    income,
+                    key,
+                    name,
+                    parent,
+                }))
+            );
             const entries = sorted(
                 plan.entries.map(({ note, categoryKey, unreviewed }) => [note, categoryKey, unreviewed])
             );
             return differs("written", "uncategorized", { categories, entries }, expected) ?? pass;
         },
         calibrations: [
+            {
+                name: "a ledger fallback would be created again",
+                law: "uncategorized",
+                history: { enumerated: "accented ledger true" },
+                corrupt: corrupt((plan) => ({
+                    ...plan,
+                    categories: plan.categories.map((c) => ({ ...c, existingId: null })),
+                })),
+            },
             {
                 name: "review flags categorized entries too",
                 law: "uncategorized",
