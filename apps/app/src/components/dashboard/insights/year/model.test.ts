@@ -1,4 +1,3 @@
-import type { Doc, TableNames } from "@outlayr/backend/convex/_generated/dataModel";
 import { BUDGET_TYPE } from "@outlayr/money/budget-window";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { describe, expect, it } from "vite-plus/test";
@@ -6,56 +5,33 @@ import { describe, expect, it } from "vite-plus/test";
 import type { LedgerBooks } from "@/lib/ledger-books";
 
 import { prepareLedger } from "../../../../lib/dashboard-series-ledger";
+import { budgetRow, categoryRow, transactionRow } from "../../../../lib/test-ledger";
 import { monthKeysOf, yearOf } from "./model";
 
 const at = (iso: string) => Date.parse(iso);
 const NOW = at("2026-10-20T15:00:00Z");
 
 let sequence = 0;
-const docOf = <Table extends TableNames>(row: Omit<Doc<Table>, "_creationTime" | "_id">) =>
-    ({ _creationTime: 0, _id: `doc-${(sequence += 1)}`, ...row }) as unknown as Doc<Table>;
 const envelope = (localId: string) => {
     sequence += 1;
     return { deletedAt: null, deviceId: "device", localId, seq: sequence, updatedAt: 0, userId: "owner" };
 };
 
 const category = (localId: string, name: string) =>
-    docOf<"categories">({
+    categoryRow({
         ...envelope(localId),
-        color: null,
-        dateCreated: 0,
-        emoji: null,
-        icon: null,
-        income: false,
         name,
-        parentId: null,
-        sortOrder: 0,
     });
 
 const entry = (localId: string, iso: string, amount: number, categoryId: string) =>
-    docOf<"transactions">({
+    transactionRow({
         ...envelope(localId),
         accountId: "chase",
         amount,
         amountUsd: amount,
         categoryId,
-        currency: "USD",
-        customColor: null,
         date: at(iso),
         day: at(iso),
-        details: null,
-        emoji: null,
-        exchangeRate: null,
-        exchangeRateType: null,
-        icon: null,
-        imageColor: null,
-        imageKey: null,
-        income: false,
-        month: 0,
-        note: "",
-        onceRecurring: false,
-        recurringCoefficient: 1,
-        recurringEndDate: null,
         recurringType: RECURRING_TYPE.none,
     });
 
@@ -64,16 +40,11 @@ const books = (transactions: LedgerBooks["transactions"]): LedgerBooks => ({
     appMeta: [{ key: "timeZone", value: "UTC" }],
     budgetPlans: [],
     budgets: [
-        docOf<"budgets">({
+        budgetRow({
             ...envelope("budget-food"),
             amount: 400,
             amountUsd: 400,
             categoryId: "food",
-            currency: "USD",
-            dateCreated: 0,
-            green: false,
-            name: null,
-            rollover: false,
             startDate: at("2026-07-01T00:00:00Z"),
             type: BUDGET_TYPE.month,
         }),
@@ -137,7 +108,7 @@ describe("yearOf", () => {
         const base = books([...rows, entry("produce-10", "2026-10-09T12:00:00Z", 50, "produce")]);
         const [food] = base.budgets;
         const budget = (localId: string, categoryId: string, type: number) =>
-            docOf<"budgets">({ ...food, ...envelope(localId), categoryId, type } as Doc<"budgets">);
+            budgetRow({ ...food, ...envelope(localId), categoryId, type });
         const more = yearOf(
             prepareLedger(
                 {

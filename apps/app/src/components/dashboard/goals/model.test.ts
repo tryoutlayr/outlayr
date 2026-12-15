@@ -1,7 +1,9 @@
+import type { Doc } from "@outlayr/backend/convex/_generated/dataModel";
 import { ledgerGlance } from "@outlayr/money/ledger-view";
 import { describe, expect, it } from "vite-plus/test";
 
-import type { LedgerBooks } from "@/lib/ledger-books";
+import type { LedgerBooks, RateRow } from "@/lib/ledger-books";
+import { accountRow, docOf, ledgerBooks, rateRow, transactionRow, transferRow } from "@/lib/test-ledger";
 
 import { prepareLedger } from "../../../lib/dashboard-series-ledger";
 import { accountRows } from "../accounts/model";
@@ -39,7 +41,7 @@ const envelope = (localId: string) => ({
 });
 
 const goal = (localId: string, fields: Partial<Goal> = {}) =>
-    ({
+    docOf<"savingsGoals">({
         ...envelope(localId),
         accountId: "savings",
         currency: "USD",
@@ -53,44 +55,41 @@ const goal = (localId: string, fields: Partial<Goal> = {}) =>
         targetAmountUsd: 10_000,
         targetDate: Date.parse("2027-01-01T12:00:00Z"),
         ...fields,
-    }) as Goal;
+    });
 
-const deposit = (localId: string, date: string, amount: number, income = true) => ({
-    ...envelope(localId),
-    accountId: "savings",
-    amount,
-    amountUsd: amount,
-    categoryId: null,
-    currency: "USD",
-    date: Date.parse(date),
-    day: 0,
-    exchangeRate: null,
-    income,
-    note: localId,
-    onceRecurring: false,
-    recurringCoefficient: 1,
-    recurringEndDate: null,
-    recurringType: 0,
-});
+const deposit = (localId: string, date: string, amount: number, income = true) =>
+    transactionRow({
+        ...envelope(localId),
+        accountId: "savings",
+        amount,
+        amountUsd: amount,
+        date: Date.parse(date),
+        income,
+        note: localId,
+    });
 
-const transfer = (localId: string, date: string, amount: number, from: string, to: string) => ({
-    ...envelope(localId),
-    date: Date.parse(date),
-    dateCreated: Date.parse("2026-01-01T12:00:00Z"),
-    day: 0,
-    exchangeRate: null,
-    exchangeRateType: null,
-    fromAccountId: from,
-    fromAmount: amount,
-    fromAmountUsd: amount,
-    fromCurrency: "USD",
-    month: 0,
-    note: localId,
-    toAccountId: to,
-    toAmount: amount,
-    toAmountUsd: amount,
-    toCurrency: "USD",
-});
+const transfer = (localId: string, date: string, amount: number, from: string, to: string) =>
+    transferRow({
+        ...envelope(localId),
+        date: Date.parse(date),
+        dateCreated: Date.parse("2026-01-01T12:00:00Z"),
+        fromAccountId: from,
+        fromAmount: amount,
+        fromAmountUsd: amount,
+        note: localId,
+        toAccountId: to,
+        toAmount: amount,
+        toAmountUsd: amount,
+    });
+
+const savingsAccount = (localId: string, name: string, fields: Partial<Doc<"accounts">> = {}) =>
+    accountRow({
+        ...envelope(localId),
+        initialBalanceDate: Date.parse("2025-12-01T12:00:00Z"),
+        initialBalanceUsd: 0,
+        name,
+        ...fields,
+    });
 
 function views(
     savingsGoals: Goal[],
@@ -98,42 +97,26 @@ function views(
     account: { currency: string; initialBalance: number } = { currency: "USD", initialBalance: 1000 },
     now = NOW,
     extra: {
-        accounts?: readonly unknown[];
+        accounts?: readonly Doc<"accounts">[];
         currency?: string;
-        rates?: readonly unknown[];
-        transfers?: readonly unknown[];
+        rates?: readonly RateRow[];
+        transfers?: readonly Doc<"transfers">[];
     } = {}
 ) {
-    const books = {
+    const books = ledgerBooks({
         accounts: [
-            {
-                ...envelope("savings"),
-                ...account,
-                initialBalanceDate: Date.parse("2025-12-01T12:00:00Z"),
-                initialBalanceUsd: 1000,
-                name: "Savings",
-            },
+            savingsAccount("savings", "Savings", { ...account, initialBalanceUsd: 1000 }),
             ...(extra.accounts ?? []),
         ],
         appMeta: [
             { key: "timeZone", value: "UTC" },
             ...(extra.currency === undefined ? [] : [{ key: "currency", value: extra.currency }]),
         ],
-        budgetPlans: [],
-        budgets: [],
-        categories: [],
         exchangeRates: extra.rates ?? [],
-        installmentAllocations: [],
-        installmentPlans: [],
-        installments: [],
-        mainBudget: [],
-        outsideMoves: [],
-        outsidePayments: [],
         savingsGoals,
-        transactionSplits: [],
         transactions,
         transfers: extra.transfers ?? [],
-    } as unknown as LedgerBooks;
+    });
     const ledger = prepareLedger(books, now);
     return { ledger, views: goalViews(ledger, accountRows(ledger, ledgerGlance(books, now))) };
 }
@@ -220,16 +203,7 @@ describe("added by month", () => {
             { currency: "USD", initialBalance: 0 },
             NOW,
             {
-                accounts: [
-                    {
-                        ...envelope("second"),
-                        currency: "USD",
-                        initialBalance: 0,
-                        initialBalanceDate: Date.parse("2025-12-01T12:00:00Z"),
-                        initialBalanceUsd: 0,
-                        name: "Second",
-                    },
-                ],
+                accounts: [savingsAccount("second", "Second")],
                 transfers: [transfer("move", "2026-10-15T12:00:00Z", 200, "savings", "second")],
             }
         );
@@ -570,7 +544,7 @@ describe("goal dialog preview", () => {
             NOW,
             {
                 currency: "JPY",
-                rates: [{ quote: "JPY", date: "2026-01-01", rate: 150 }],
+                rates: [rateRow({ quote: "JPY", date: "2026-01-01", rate: 150 })],
             }
         );
         const [view] = jpy.views;
@@ -593,7 +567,7 @@ describe("goal dialog preview", () => {
             [],
             { currency: "USD", initialBalance: 50 },
             NOW,
-            { rates: [{ quote: "VES", date: "2026-11-08", rate: 400 }] }
+            { rates: [rateRow({ quote: "VES", date: "2026-11-08", rate: 400 })] }
         );
         const [view] = ves.views;
         expect(view?.target).toBe(100);
@@ -607,7 +581,7 @@ describe("goal dialog preview", () => {
             [],
             { currency: "JPY", initialBalance: 15_001 },
             NOW,
-            { rates: [{ quote: "JPY", date: "2026-01-01", rate: 150 }] }
+            { rates: [rateRow({ quote: "JPY", date: "2026-01-01", rate: 150 })] }
         );
         const [view] = held.views;
         expect(view?.saved).toBe(100.01);
@@ -635,7 +609,7 @@ describe("goal dialog preview", () => {
 });
 
 describe("edited goal", () => {
-    const books = { exchangeRates: [] } as unknown as Pick<LedgerBooks, "exchangeRates">;
+    const books: Pick<LedgerBooks, "exchangeRates"> = { exchangeRates: [] };
     const euros = goal("trip", { currency: "EUR", exchangeRate: 0.8, targetAmount: 800, targetAmountUsd: 1000 });
 
     it("values a new target through the goal's own rate, not today's", () => {

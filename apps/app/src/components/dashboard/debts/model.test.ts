@@ -1,8 +1,9 @@
+import type { Doc } from "@outlayr/backend/convex/_generated/dataModel";
 import { ledgerGlance } from "@outlayr/money/ledger-view";
 import { describe, expect, it } from "vite-plus/test";
 
 import { prepareLedger } from "../../../lib/dashboard-series-ledger";
-import type { LedgerBooks } from "../../../lib/ledger-books";
+import { accountRow, docOf, ledgerBooks, outsideMoveRow } from "../../../lib/test-ledger";
 import { accountRows } from "../accounts/model";
 import type { AccountRow } from "../accounts/model";
 import {
@@ -33,45 +34,41 @@ const envelope = (localId: string) => ({
     userId: "owner",
 });
 
-const move = (localId: string, verb: DebtVerb, amount: number, date: string) => ({
-    ...envelope(localId),
-    ...outsideMove(
+const move = (localId: string, verb: DebtVerb, amount: number, date: string) => {
+    const result = outsideMove(
         { exchangeRates: [] },
-        { amount, date: Date.parse(date), note: localId, person: { currency: "USD", id: "elena" }, usd: null, verb },
+        {
+            amount,
+            date: Date.parse(date),
+            note: localId,
+            person: { currency: "USD", id: "elena" },
+            usd: null,
+            verb,
+        },
         localId,
         0
-    ).fields,
-});
+    );
+    if (result.table !== "outsideMoves") {
+        throw new Error("expected an outside move");
+    }
+    return outsideMoveRow({ ...envelope(localId), ...result.fields });
+};
 
-function elena(moves: ReturnType<typeof move>[], goals: unknown[] = []) {
-    const books = {
+function elena(moves: ReturnType<typeof move>[], goals: readonly Doc<"savingsGoals">[] = []) {
+    const books = ledgerBooks({
         accounts: [
-            {
+            accountRow({
                 ...envelope("elena"),
-                currency: "USD",
-                initialBalance: 0,
                 initialBalanceDate: Date.parse("2026-06-01T12:00:00Z"),
                 initialBalanceUsd: 0,
                 kind: "person",
                 name: "Elena",
-            },
+            }),
         ],
         appMeta: [{ key: "timeZone", value: "UTC" }],
-        budgetPlans: [],
-        budgets: [],
-        categories: [],
-        exchangeRates: [],
-        installmentAllocations: [],
-        installmentPlans: [],
-        installments: [],
-        mainBudget: [],
         outsideMoves: moves,
-        outsidePayments: [],
         savingsGoals: goals,
-        transactionSplits: [],
-        transactions: [],
-        transfers: [],
-    } as unknown as LedgerBooks;
+    });
     const ledger = prepareLedger(books, NOW);
     return { ledger, model: debtsModel(ledger, accountRows(ledger, ledgerGlance(books, NOW))) };
 }
@@ -128,26 +125,7 @@ describe("due dates", () => {
         expect(dueBucket(null, today)).toBe("none");
     });
 
-    const ledger = prepareLedger(
-        {
-            accounts: [],
-            appMeta: [{ key: "timeZone", value: "UTC" }],
-            budgetPlans: [],
-            budgets: [],
-            categories: [],
-            exchangeRates: [],
-            installmentPlans: [],
-            installments: [],
-            mainBudget: [],
-            outsideMoves: [],
-            outsidePayments: [],
-            savingsGoals: [],
-            transactionSplits: [],
-            transactions: [],
-            transfers: [],
-        } as unknown as LedgerBooks,
-        NOW
-    );
+    const ledger = prepareLedger(ledgerBooks({ appMeta: [{ key: "timeZone", value: "UTC" }] }), NOW);
 
     const row = (
         name: string,
@@ -155,28 +133,59 @@ describe("due dates", () => {
         standing: "owesYou" | "youOwe",
         line: { behind?: number | null; perMonth: number; start: string; target: string } | null,
         currency = "USD"
-    ) =>
-        ({
-            account: { balance: amount, currency, id: name, kind: "person", name },
-            amount,
-            card: false,
-            facts: {},
-            lastDay: "",
-            line: line
-                ? {
-                      behind: line.behind ?? null,
-                      endedOn: null,
-                      fraction: 0.5,
-                      goal: { startAmount: -amount },
-                      pace: { monthsLeft: 5, perMonth: line.perMonth },
-                      reached: false,
-                      startDay: line.start,
-                      targetDay: line.target,
-                  }
-                : null,
-            standing,
+    ): DebtRow => ({
+        account: {
+            balance: amount,
+            checkedAt: null,
+            creditLimit: null,
+            currency,
+            exact: true,
+            id: name,
+            initialBalance: 0,
+            kind: "person",
+            look: { color: null, emoji: null, icon: null, imageKey: null, name, person: true },
+            name,
+            openedDay: "",
+            paymentDay: null,
+            statementDay: null,
             value: amount,
-        }) as unknown as DebtRow;
+        },
+        amount,
+        card: false,
+        facts: {
+            added: { count: 0, total: 0 },
+            movements: [],
+            repaid: { count: 0, total: 0 },
+            side: null,
+            since: null,
+        },
+        lastDay: "",
+        line: line
+            ? {
+                  behind: line.behind ?? null,
+                  endedOn: null,
+                  fraction: 0.5,
+                  goal: docOf<"savingsGoals">({
+                      ...envelope("goal"),
+                      accountId: name,
+                      currency,
+                      dateCreated: 0,
+                      name: "Debt plan",
+                      sortOrder: 0,
+                      startAmount: -amount,
+                      targetAmount: 0,
+                      targetAmountUsd: 0,
+                      targetDate: null,
+                  }),
+                  pace: { monthsLeft: 5, perMonth: line.perMonth },
+                  reached: false,
+                  startDay: line.start,
+                  targetDay: line.target,
+              }
+            : null,
+        standing,
+        value: amount,
+    });
 
     it("reads the next ask as the plan plus what is behind", () => {
         const [late] = dueRows(
@@ -308,48 +317,63 @@ describe("due dates", () => {
 describe("debt schedule", () => {
     const today = "2026-12-03";
     const ledger = prepareLedger(
-        {
-            accounts: [],
-            appMeta: [{ key: "timeZone", value: "UTC" }],
-            budgetPlans: [],
-            budgets: [],
-            categories: [],
-            exchangeRates: [],
-            installmentPlans: [],
-            installments: [],
-            mainBudget: [],
-            outsideMoves: [],
-            outsidePayments: [],
-            savingsGoals: [],
-            transactionSplits: [],
-            transactions: [],
-            transfers: [],
-        } as unknown as LedgerBooks,
+        ledgerBooks({ appMeta: [{ key: "timeZone", value: "UTC" }] }),
         Date.parse("2026-12-03T15:00:00Z")
     );
     const row = (
         amount: number,
         line: { behind: number; perMonth: number; start: string; startAmount?: number | null; target: string }
-    ) =>
-        ({
-            account: { balance: amount, currency: "USD", id: "elena", kind: "person", name: "Elena" },
-            amount,
-            card: false,
-            facts: {},
-            lastDay: "",
-            line: {
-                behind: line.behind,
-                endedOn: null,
-                fraction: 0.4,
-                goal: line.startAmount === null ? {} : { startAmount: -(line.startAmount ?? amount) },
-                pace: { monthsLeft: 3, perMonth: line.perMonth },
-                reached: false,
-                startDay: line.start,
-                targetDay: line.target,
-            },
-            standing: "youOwe",
+    ): DebtRow => ({
+        account: {
+            balance: amount,
+            checkedAt: null,
+            creditLimit: null,
+            currency: "USD",
+            exact: true,
+            id: "elena",
+            initialBalance: 0,
+            kind: "person",
+            look: { color: null, emoji: null, icon: null, imageKey: null, name: "Elena", person: true },
+            name: "Elena",
+            openedDay: "",
+            paymentDay: null,
+            statementDay: null,
             value: amount,
-        }) as unknown as DebtRow;
+        },
+        amount,
+        card: false,
+        facts: {
+            added: { count: 0, total: 0 },
+            movements: [],
+            repaid: { count: 0, total: 0 },
+            side: null,
+            since: null,
+        },
+        lastDay: "",
+        line: {
+            behind: line.behind,
+            endedOn: null,
+            fraction: 0.4,
+            goal: docOf<"savingsGoals">({
+                ...envelope("goal"),
+                accountId: "elena",
+                currency: "USD",
+                dateCreated: 0,
+                name: "Debt plan",
+                sortOrder: 0,
+                startAmount: line.startAmount === null ? 0 : -(line.startAmount ?? amount),
+                targetAmount: 0,
+                targetAmountUsd: 0,
+                targetDate: null,
+            }),
+            pace: { monthsLeft: 3, perMonth: line.perMonth },
+            reached: false,
+            startDay: line.start,
+            targetDay: line.target,
+        },
+        standing: "youOwe",
+        value: amount,
+    });
     const scheduleOf = (amount: number, line: Parameters<typeof row>[1], day = today) => {
         const [due] = dueRows(ledger, [row(amount, line)], day);
         if (!due) {
@@ -518,34 +542,24 @@ describe("debt schedule", () => {
 
 describe("plan pace", () => {
     const now = Date.parse("2026-11-15T15:00:00Z");
-    const books = {
-        accounts: [],
+    const books = ledgerBooks({
         appMeta: [{ key: "timeZone", value: "UTC" }],
-        budgetPlans: [],
-        budgets: [],
-        categories: [],
-        exchangeRates: [],
-        installmentPlans: [],
-        installments: [],
-        mainBudget: [],
-        outsideMoves: [],
-        outsidePayments: [],
         savingsGoals: [
-            {
+            docOf<"savingsGoals">({
                 ...envelope("plan"),
                 accountId: "elena",
                 currency: "USD",
                 dateCreated: Date.parse("2026-06-15T12:00:00Z"),
+                name: "Plan",
+                sortOrder: 0,
                 startAmount: -600,
                 startAmountUsd: -600,
                 targetAmount: 0,
+                targetAmountUsd: 0,
                 targetDate: Date.parse("2027-08-16T12:00:00Z"),
-            },
+            }),
         ],
-        transactionSplits: [],
-        transactions: [],
-        transfers: [],
-    } as unknown as LedgerBooks;
+    });
     const paceIn = (tz: string) => {
         const before = process.env.TZ;
         process.env.TZ = tz;
@@ -611,15 +625,18 @@ describe("payoff end day", () => {
 });
 
 describe("a plan with no starting amount", () => {
-    const plan = {
+    const plan = docOf<"savingsGoals">({
         ...envelope("plan"),
         accountId: "elena",
         currency: "USD",
         dateCreated: Date.parse("2026-09-01T12:00:00Z"),
+        name: "Plan",
+        sortOrder: 0,
         startAmountUsd: null,
         targetAmount: 0,
+        targetAmountUsd: 0,
         targetDate: Date.parse("2027-01-08T12:00:00Z"),
-    };
+    });
 
     it("reads no shortfall and asks the plan's pace as its first payment", () => {
         const { ledger, model } = elena([move("loan", "borrowed", 600, "2026-09-01T12:00:00Z")], [plan]);

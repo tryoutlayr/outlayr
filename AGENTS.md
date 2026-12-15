@@ -18,11 +18,6 @@ Publish Terms and Privacy changes with the feature, including new subprocessors.
 
 Say why: a constraint, a platform or library quirk, a race, or an invariant another file relies on.
 
-## Effect (v4)
-
-- Domain enums are `Schema.Literals([...])`; derive the type with `typeof X.Type`, never a parallel union.
-- Run an effect only at an edge (a Convex handler, an event handler, a service start), never inside another effect.
-
 ## Testing
 
 Write a test only if it would fail when the code breaks in a way that matters. Name the bug it catches first; if you can't, skip it. Slop: restating a constant or copy string, testing a library or what TypeScript enforces, pinning implementation details or mock call counts, smoke tests, tests for removed features, duplicates of a covered branch.

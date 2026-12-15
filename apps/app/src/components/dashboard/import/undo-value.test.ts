@@ -1,4 +1,3 @@
-import type { Doc, TableNames } from "@outlayr/backend/convex/_generated/dataModel";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -6,6 +5,7 @@ import { heldBalance } from "@/components/dashboard/accounts/model";
 import { prepareLedger } from "@/lib/dashboard-series-ledger";
 import type { LedgerBooks } from "@/lib/ledger-books";
 
+import { accountRow, transactionRow } from "../../../lib/test-ledger";
 import { balanceAfterRemoval, removedValue } from "./undo-value";
 
 const at = (iso: string) => Date.parse(iso);
@@ -16,23 +16,11 @@ const envelope = (localId: string) => {
     sequence += 1;
     return { deletedAt: null, deviceId: "device", localId, seq: sequence, updatedAt: 0, userId: "owner" };
 };
-const docOf = <Table extends TableNames>(row: Omit<Doc<Table>, "_creationTime" | "_id">) =>
-    ({ _creationTime: 0, _id: `doc-${(sequence += 1)}`, ...row }) as unknown as Doc<Table>;
 
-const account = docOf<"accounts">({
+const account = accountRow({
     ...envelope("visa"),
-    currency: "USD",
-    customColor: null,
-    dateCreated: 0,
-    emoji: null,
-    icon: null,
-    imageColor: null,
-    imageKey: null,
-    initialBalance: 0,
-    initialBalanceDate: 0,
     initialBalanceUsd: 0,
     name: "Visa Banesco",
-    sortOrder: 0,
 });
 
 interface EntryFields {
@@ -44,29 +32,13 @@ interface EntryFields {
 }
 
 const entry = (localId: string, iso: string, amount: number, fields: EntryFields = {}) =>
-    docOf<"transactions">({
+    transactionRow({
         ...envelope(localId),
         accountId: "visa",
         amount,
         amountUsd: amount,
-        categoryId: null,
-        currency: "USD",
-        customColor: null,
         date: at(iso),
         day: at(iso),
-        details: null,
-        emoji: null,
-        exchangeRate: null,
-        exchangeRateType: null,
-        icon: null,
-        imageColor: null,
-        imageKey: null,
-        income: false,
-        month: 0,
-        note: "",
-        onceRecurring: false,
-        recurringCoefficient: 1,
-        recurringEndDate: null,
         recurringType: RECURRING_TYPE.none,
         ...fields,
     });

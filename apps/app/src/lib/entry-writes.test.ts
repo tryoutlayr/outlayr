@@ -1,3 +1,4 @@
+import type { Doc } from "@outlayr/backend/convex/_generated/dataModel";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -16,8 +17,8 @@ import {
     wallInstant,
     wallText,
 } from "./entry-writes";
-import type { Doc, EntryDraft } from "./entry-writes";
-import type { LedgerBooks } from "./ledger-books";
+import type { Doc as EntryDoc, EntryDraft } from "./entry-writes";
+import { accountRow, categoryRow, ledgerBooks, rateRow, transactionRow } from "./test-ledger";
 
 const NOW = Date.parse("2026-11-08T15:00:00Z");
 // 22:30 on Nov 7 in Caracas (UTC-4), already Nov 8 in UTC.
@@ -26,79 +27,60 @@ const OCT = Date.parse("2026-10-01T15:00:00Z");
 
 const envelope = (localId: string) => ({ deletedAt: null, deviceId: "d", localId, seq: 1, updatedAt: 5, userId: "u" });
 
-const doc = (localId: string, extra: Record<string, unknown> = {}) => ({
-    ...envelope(localId),
-    accountId: "chase",
-    amount: 100,
-    amountUsd: 2,
-    categoryId: "food",
-    currency: "VES",
-    customColor: null,
-    date: OCT,
-    day: OCT,
-    details: null,
-    emoji: null,
-    exchangeRate: 50,
-    exchangeRateType: "official",
-    icon: null,
-    imageColor: null,
-    imageKey: "logo-key",
-    income: false,
-    month: OCT,
-    note: "Farmatodo",
-    onceRecurring: false,
-    recurringCoefficient: 1,
-    recurringEndDate: null,
-    recurringType: 0,
-    ...extra,
-});
+const doc = (localId: string, extra: Partial<Doc<"transactions">> = {}) =>
+    transactionRow({
+        ...envelope(localId),
+        accountId: "chase",
+        amount: 100,
+        amountUsd: 2,
+        categoryId: "food",
+        currency: "VES",
+        date: OCT,
+        day: OCT,
+        exchangeRate: 50,
+        exchangeRateType: "official",
+        imageKey: "logo-key",
+        month: OCT,
+        note: "Farmatodo",
+        ...extra,
+    });
 
-const USD_ACCOUNT = { ...envelope("chase"), currency: "USD", initialBalance: 0, initialBalanceDate: 0, name: "Chase" };
-const VES_ACCOUNT = {
-    ...envelope("bolivares"),
-    currency: "VES",
-    initialBalance: 0,
-    initialBalanceDate: 0,
-    name: "Banesco",
-};
+const account = (localId: string, name: string, currency: string) =>
+    accountRow({
+        ...envelope(localId),
+        currency,
+        initialBalanceUsd: 0,
+        name,
+    });
 
-const ledgerWith = (transactions: unknown[], accounts: unknown[] = [USD_ACCOUNT], zone = "America/Caracas") =>
+const USD_ACCOUNT = account("chase", "Chase", "USD");
+const VES_ACCOUNT = account("bolivares", "Banesco", "VES");
+
+const ledgerWith = (
+    transactions: readonly Doc<"transactions">[],
+    accounts: readonly Doc<"accounts">[] = [USD_ACCOUNT],
+    zone = "America/Caracas"
+) =>
     prepareLedger(
-        {
+        ledgerBooks({
             accounts,
             appMeta: [
                 { key: "timeZone", value: zone },
                 { key: "currency", value: "USD" },
             ],
-            budgetPlans: [],
-            budgets: [],
             categories: [
-                {
+                categoryRow({
                     ...envelope("food"),
                     color: "#000",
-                    emoji: null,
-                    icon: null,
-                    income: false,
                     name: "Food",
-                    parentId: null,
-                    sortOrder: 0,
-                },
+                }),
             ],
             exchangeRates: [
-                { date: "2026-09-01", quote: "VES", rate: 50, rateType: "official" },
-                { date: "2026-10-20", quote: "VES", rate: 100, rateType: "official" },
+                rateRow({ date: "2026-09-01", quote: "VES", rate: 50, rateType: "official" }),
+                rateRow({ date: "2026-10-20", quote: "VES", rate: 100, rateType: "official" }),
             ],
-            installmentAllocations: [],
-            installmentPlans: [],
-            installments: [],
-            mainBudget: [],
-            outsideMoves: [],
-            outsidePayments: [],
-            savingsGoals: [],
-            transactionSplits: [],
             transactions,
-            transfers: [],
-        } as unknown as LedgerBooks,
+        }),
         NOW
     );
 
@@ -414,8 +396,8 @@ describe("readFee", () => {
 });
 
 describe("a fee's field text", () => {
-    const feeDoc = (extra: Record<string, unknown>) =>
-        ({ amount: 0, currency: "USD", feeRate: null, ...extra }) as unknown as Doc;
+    const feeDoc = (extra: Partial<EntryDoc>): EntryDoc =>
+        doc("fee", { amount: 0, currency: "USD", feeRate: null, ...extra });
 
     it("seeds a saved amount in the number locale, ungrouped", () => {
         const saved = feeDoc({ amount: 123.45 });

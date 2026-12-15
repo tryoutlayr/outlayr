@@ -1,17 +1,15 @@
+import type { Doc } from "@outlayr/backend/convex/_generated/dataModel";
+import { BUDGET_TYPE } from "@outlayr/money/budget-window";
 import { describe, expect, it } from "vite-plus/test";
 
 import { undoRows } from "./import-writes";
 import type { LedgerBooks } from "./ledger-books";
+import { accountRow, budgetRow, categoryRow, ledgerBooks, transactionRow, transferRow } from "./test-ledger";
 
 const NOW = Date.parse("2026-11-08T15:00:00Z");
 const DAY = Date.parse("2026-10-15T15:00:00Z");
 
 const envelope = (localId: string) => ({
-    $key: localId,
-    $origin: "remote",
-    _creationTime: 1,
-    _id: `doc-${localId}`,
-    dateCreated: 1,
     deletedAt: null,
     deviceId: "phone",
     localId,
@@ -20,78 +18,86 @@ const envelope = (localId: string) => ({
     userId: "owner",
 });
 
-const entry = (localId: string, accountId: string, categoryId: string) => ({
-    ...envelope(localId),
-    accountId,
-    amount: 10,
-    amountUsd: 10,
-    categoryId,
-    currency: "USD",
-    customColor: null,
-    date: DAY,
-    day: DAY,
-    details: null,
-    emoji: null,
-    exchangeRate: 1,
-    exchangeRateType: null,
-    icon: null,
-    imageColor: null,
-    imageKey: null,
-    income: false,
-    month: DAY,
-    note: localId,
-    onceRecurring: false,
-    recurringCoefficient: 1,
-    recurringEndDate: null,
-    recurringType: 0,
-});
+const liveKeys = (localId: string) => ({ $key: localId, $origin: "remote" });
 
-const category = (localId: string) => ({
-    ...envelope(localId),
-    color: "#B56858",
-    emoji: null,
-    icon: null,
-    income: false,
-    name: localId,
-    parentId: null,
-    sortOrder: 0,
-});
+const entry = (localId: string, accountId: string, categoryId: string) =>
+    Object.assign(
+        transactionRow({
+            ...envelope(localId),
+            accountId,
+            amount: 10,
+            amountUsd: 10,
+            categoryId,
+            date: DAY,
+            day: DAY,
+            exchangeRate: 1,
+            month: DAY,
+            note: localId,
+        }),
+        liveKeys(localId)
+    );
 
-const account = (localId: string) => ({
-    ...envelope(localId),
-    currency: "USD",
-    customColor: null,
-    emoji: null,
-    icon: null,
-    imageColor: null,
-    imageKey: null,
-    initialBalance: 0,
-    initialBalanceDate: DAY,
-    initialBalanceUsd: 0,
-    kind: "asset",
-    name: localId,
-    sortOrder: 0,
-});
+const category = (localId: string) =>
+    Object.assign(
+        categoryRow({
+            ...envelope(localId),
+            color: "#B56858",
+            dateCreated: 1,
+            name: localId,
+        }),
+        liveKeys(localId)
+    );
 
-const books = (patch: Partial<Record<keyof LedgerBooks, unknown[]>>) =>
-    // SAFETY: fixture rows carry the live query keys the row types omit.
-    ({
-        accounts: [],
+const account = (localId: string) =>
+    Object.assign(
+        accountRow({
+            ...envelope(localId),
+            dateCreated: 1,
+            initialBalanceDate: DAY,
+            initialBalanceUsd: 0,
+            kind: "asset",
+            name: localId,
+        }),
+        liveKeys(localId)
+    );
+
+const budget = (localId: string, categoryId: string) =>
+    Object.assign(
+        budgetRow({
+            ...envelope(localId),
+            amount: 10,
+            amountUsd: 10,
+            categoryId,
+            dateCreated: 1,
+            startDate: DAY,
+            type: BUDGET_TYPE.month,
+        }),
+        liveKeys(localId)
+    );
+
+const transfer = (localId: string, fromAccountId: string, toAccountId: string): Doc<"transfers"> =>
+    Object.assign(
+        transferRow({
+            ...envelope(localId),
+            date: DAY,
+            dateCreated: 1,
+            day: DAY,
+            fromAccountId,
+            fromAmount: 10,
+            fromAmountUsd: 10,
+            month: DAY,
+            toAccountId,
+            toAmount: 10,
+            toAmountUsd: 10,
+        }),
+        liveKeys(localId)
+    );
+
+const books = (patch: Partial<LedgerBooks>) =>
+    ledgerBooks({
         appMeta: [{ key: "currency", value: "USD" }],
-        budgets: [],
-        categories: [],
-        exchangeRates: [],
-        installmentAllocations: [],
-        installmentPlans: [],
-        installments: [],
-        outsideMoves: [],
-        outsidePayments: [],
-        savingsGoals: [],
-        transactionSplits: [],
-        transactions: [],
-        transfers: [],
         ...patch,
-    }) as unknown as LedgerBooks;
+    });
 
 describe("undoRows", () => {
     it("keeps what the import made when an entry logged since still uses it", () => {
@@ -127,10 +133,10 @@ describe("undoRows", () => {
     it("keeps an account a later transfer moves money through and a category a later budget tracks", () => {
         const ledger = books({
             accounts: [account("card")],
-            budgets: [{ ...envelope("tea-budget"), categoryId: "tea" }],
+            budgets: [budget("tea-budget", "tea")],
             categories: [category("tea")],
             transactions: [entry("imported", "card", "tea")],
-            transfers: [{ ...envelope("later-move"), fromAccountId: "card", toAccountId: "cash" }],
+            transfers: [transfer("later-move", "card", "cash")],
         });
 
         const { rows } = undoRows(ledger, { accountIds: ["card"], categoryIds: ["tea"], entryIds: ["imported"] }, NOW);

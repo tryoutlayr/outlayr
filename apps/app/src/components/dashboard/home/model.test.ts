@@ -1,11 +1,18 @@
+import type { Doc } from "@outlayr/backend/convex/_generated/dataModel";
 import { BUDGET_TYPE } from "@outlayr/money/budget-window";
 import { describe, expect, it } from "vite-plus/test";
-
-import type { LedgerBooks } from "@/lib/ledger-books";
 
 import type { CategoryBudget } from "../../../lib/dashboard-series";
 import { prepareLedger } from "../../../lib/dashboard-series-ledger";
 import { periodOf } from "../../../lib/dashboard-series-period";
+import {
+    accountRow,
+    budgetRow,
+    categoryRow,
+    ledgerBooks,
+    transactionRow,
+    transactionSplitRow,
+} from "../../../lib/test-ledger";
 import { budgetRows, categorySpend, everyDay, rangeBudgets, setupState, spendSplit } from "./model";
 import { spendingPace } from "./pace";
 
@@ -22,53 +29,38 @@ const envelope = (localId: string, seq: number) => ({
     userId: "owner",
 });
 
-const category = (localId: string, income = false) => ({
-    ...envelope(localId, 1),
-    color: "#000000",
-    emoji: null,
-    icon: null,
-    income,
-    name: localId,
-    parentId: null,
-    sortOrder: 0,
-});
+const category = (localId: string, income = false) =>
+    categoryRow({
+        ...envelope(localId, 1),
+        color: "#000000",
+        income,
+        name: localId,
+    });
 
-const entry = (seq: number, day: string, categoryId: string, amount: number, income = false) => ({
-    ...envelope(`entry-${seq}`, seq),
-    accountId: "chase",
-    amount,
-    amountUsd: amount,
-    categoryId,
-    currency: "USD",
-    date: Date.parse(`${day}T12:00:00Z`),
-    day: Date.parse(`${day}T00:00:00Z`),
-    exchangeRate: null,
-    income,
-    note: "",
-    onceRecurring: false,
-    recurringCoefficient: 1,
-    recurringEndDate: null,
-    recurringType: 0,
-});
+const entry = (seq: number, day: string, categoryId: string, amount: number, income = false) =>
+    transactionRow({
+        ...envelope(`entry-${seq}`, seq),
+        accountId: "chase",
+        amount,
+        amountUsd: amount,
+        categoryId,
+        date: Date.parse(`${day}T12:00:00Z`),
+        day: Date.parse(`${day}T00:00:00Z`),
+        income,
+    });
+
+const account = (localId: string, name: string): Doc<"accounts"> =>
+    accountRow({
+        ...envelope(localId, 1),
+        initialBalanceUsd: 0,
+        name,
+    });
 
 const ledger = prepareLedger(
-    {
-        accounts: [
-            { ...envelope("chase", 1), currency: "USD", initialBalance: 0, initialBalanceDate: 0, name: "Chase" },
-        ],
+    ledgerBooks({
+        accounts: [account("chase", "Chase")],
         appMeta: [{ key: "timeZone", value: "UTC" }],
-        budgetPlans: [],
-        budgets: [],
         categories: [category("food"), category("rent"), category("travel"), category("salary", true)],
-        exchangeRates: [],
-        installmentAllocations: [],
-        installmentPlans: [],
-        installments: [],
-        savingsGoals: [],
-        transactionSplits: [],
-        mainBudget: [],
-        outsideMoves: [],
-        outsidePayments: [],
         transactions: [
             entry(5, "2026-09-05", "travel", 40),
             entry(1, "2026-10-01", "rent", 70),
@@ -76,8 +68,7 @@ const ledger = prepareLedger(
             entry(3, "2026-10-08", "salary", 500, true),
             entry(4, "2026-10-20", "food", 900),
         ],
-        transfers: [],
-    } as unknown as LedgerBooks,
+    }),
     NOW
 );
 
@@ -134,7 +125,7 @@ describe("everyDay", () => {
                 entry(3, "2026-10-01", "rent", 70),
                 entry(4, "2026-10-02", "food", 30),
             ],
-        } as unknown as LedgerBooks;
+        };
         const days = everyDay(prepareLedger(books, NOW), periodOf("2026-10/quarter", 1), SCOPE, []);
 
         expect(days.top).toMatchObject({ amount: 70, day: "2026-08-01" });
@@ -196,15 +187,14 @@ describe("budgetRows", () => {
 });
 
 describe("setupState", () => {
-    const account = {
-        ...envelope("chase", 1),
-        currency: "USD",
-        initialBalance: 0,
-        initialBalanceDate: 0,
-        name: "Chase",
-    };
-    const budget = { ...envelope("limit", 1), categoryId: "food" };
-    const setup = (accounts: unknown[], budgets: unknown[], entries: number) =>
+    const budget = budgetRow({
+        ...envelope("limit", 1),
+        amountUsd: 0,
+        categoryId: "food",
+        startDate: 0,
+        type: BUDGET_TYPE.month,
+    });
+    const setup = (accounts: readonly Doc<"accounts">[], budgets: readonly Doc<"budgets">[], entries: number) =>
         setupState(
             prepareLedger(
                 {
@@ -214,15 +204,15 @@ describe("setupState", () => {
                     transactions: Array.from({ length: entries }, (_, index) =>
                         entry(index + 1, "2026-10-02", "food", 10)
                     ),
-                } as unknown as LedgerBooks,
+                },
                 NOW
             )
         );
 
     it("ends once all three are done, or once the ledger is in real use without them", () => {
-        expect(setup([account], [budget], 1)).toBeNull();
+        expect(setup([account("chase", "Chase")], [budget], 1)).toBeNull();
         expect(setup([], [], 6)).toBeNull();
-        expect(setup([account], [], 6)).toBeNull();
+        expect(setup([account("chase", "Chase")], [], 6)).toBeNull();
     });
 });
 
@@ -230,26 +220,21 @@ describe("rangeBudgets", () => {
     const books = {
         ...ledger.books,
         budgets: [
-            {
+            budgetRow({
                 ...envelope("food-limit", 1),
                 amount: 100,
                 amountUsd: 100,
                 categoryId: "food",
-                currency: "USD",
-                dateCreated: 0,
-                green: false,
-                name: null,
-                rollover: false,
                 startDate: Date.parse("2026-08-01T00:00:00Z"),
                 type: BUDGET_TYPE.month,
-            },
+            }),
         ],
         transactions: [
             entry(1, "2026-08-10", "food", 50),
             entry(2, "2026-09-10", "food", 120),
             entry(3, "2026-10-02", "food", 30),
         ],
-    } as unknown as LedgerBooks;
+    };
     const food = (key: string) => rangeBudgets(prepareLedger(books, NOW), periodOf(key, 1)).get("food");
 
     it("sums each month's limit and spending, so one bad month does not flag the quarter", () => {
@@ -271,15 +256,27 @@ describe("spendingPace", () => {
         const books = {
             ...ledger.books,
             transactionSplits: [
-                { ...envelope("part-1", 1), transactionId: "entry-1", amount: 55, categoryId: "rent", sortOrder: 0 },
-                { ...envelope("part-2", 2), transactionId: "entry-1", amount: 15, categoryId: "food", sortOrder: 1 },
+                transactionSplitRow({
+                    ...envelope("part-1", 1),
+                    transactionId: "entry-1",
+                    amount: 55,
+                    categoryId: "rent",
+                    sortOrder: 0,
+                }),
+                transactionSplitRow({
+                    ...envelope("part-2", 2),
+                    transactionId: "entry-1",
+                    amount: 15,
+                    categoryId: "food",
+                    sortOrder: 1,
+                }),
             ],
             transactions: [
                 ...ledger.books.transactions,
                 entry(6, "2026-09-11", "food", 100),
                 { ...entry(7, "2026-10-02", "food", 250), accountId: "other" },
             ],
-        } as unknown as LedgerBooks;
+        };
         const points = spendingPace(prepareLedger(books, NOW), period, { accounts: ["chase"] }, ["food", "travel"]);
         expect(points[0]).toMatchObject({ spent: 15, previous: 0 });
         expect(points[4]).toMatchObject({ spent: 45, previous: 40 });
@@ -295,7 +292,7 @@ describe("spendingPace", () => {
         const books = {
             ...ledger.books,
             transactions: [entry(1, "2026-01-31", "food", 19), entry(2, "2026-02-01", "food", 5)],
-        } as unknown as LedgerBooks;
+        };
         const winter = prepareLedger(books, NOW);
         expect(spendingPace(winter, periodOf("2026-02", 1), SCOPE, []).at(-1)).toMatchObject({
             priorDay: "2026-01-31",

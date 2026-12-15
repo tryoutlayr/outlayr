@@ -4,84 +4,56 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { prepareLedger } from "@/lib/dashboard-series-ledger";
 import { periodOf } from "@/lib/dashboard-series-period";
-import type { LedgerBooks } from "@/lib/ledger-books";
+import { budgetRow, categoryRow, ledgerBooks, transactionRow, transactionSplitRow } from "@/lib/test-ledger";
 
 import { budgetDetail, budgetsOverview, limitPreview, linePace } from "./model";
 
 const NOW = Date.parse("2026-11-10T15:00:00Z");
 
 const category = (localId: string, parentId: string | null = null) =>
-    ({
+    categoryRow({
         color: "#336699",
-        dateCreated: 0,
-        deletedAt: null,
-        emoji: null,
-        icon: null,
-        income: false,
         localId,
         name: localId,
         parentId,
-        sortOrder: 0,
-    }) as unknown as Doc<"categories">;
+    });
 
 const entry = (localId: string, categoryId: string, day: string, amount: number, income = false) =>
-    ({
+    transactionRow({
         accountId: "a",
         amount,
         amountUsd: amount,
         categoryId,
-        currency: "USD",
         date: Date.parse(`${day}T12:00:00Z`),
         day: Date.parse(`${day}T00:00:00Z`),
-        deletedAt: null,
         income,
         localId,
-        note: "",
-        recurringType: 0,
-    }) as unknown as Doc<"transactions">;
+    });
 
 const part = (transactionId: string, categoryId: string, amount: number, sortOrder: number) =>
-    ({
+    transactionSplitRow({
         amount,
         categoryId,
-        deletedAt: null,
         localId: `part-${sortOrder}`,
         sortOrder,
         transactionId,
-    }) as unknown as Doc<"transactionSplits">;
+    });
 
-const foodLimit = {
+const foodLimit = budgetRow({
     amount: 300,
     amountUsd: 300,
     categoryId: "food",
-    currency: "USD",
-    dateCreated: 0,
-    deletedAt: null,
-    green: false,
     localId: "food-limit",
-    name: null,
-    rollover: false,
     startDate: Date.parse("2026-11-01T00:00:00Z"),
     type: BUDGET_TYPE.month,
-} as unknown as Doc<"budgets">;
+});
 
 const ledgerWith = (budgets: Doc<"budgets">[]) =>
     prepareLedger(
-        {
-            accounts: [],
+        ledgerBooks({
             appMeta: [{ key: "timeZone", value: "UTC" }],
-            budgetPlans: [],
             budgets,
             categories: [category("food"), category("groceries", "food"), category("fun"), category("salary")],
-            exchangeRates: [],
-            installmentAllocations: [],
-            installmentPlans: [],
-            installments: [],
-            mainBudget: [],
-            outsideMoves: [],
-            outsidePayments: [],
-            savingsGoals: [],
-            transactionSplits: [],
             transactions: [
                 entry("jun", "food", "2026-06-08", 900),
                 entry("sep", "food", "2026-09-12", 200),
@@ -91,8 +63,7 @@ const ledgerWith = (budgets: Doc<"budgets">[]) =>
                 entry("cinema", "fun", "2026-11-06", 50),
                 entry("pay", "salary", "2026-11-01", 3000, true),
             ],
-            transfers: [],
-        } satisfies LedgerBooks,
+        }),
         NOW
     );
 
@@ -221,24 +192,13 @@ describe("linePace", () => {
 
 describe("a budget on a split entry", () => {
     const split = prepareLedger(
-        {
-            accounts: [],
+        ledgerBooks({
             appMeta: [{ key: "timeZone", value: "UTC" }],
-            budgetPlans: [],
             budgets: [foodLimit],
             categories: [category("food"), category("groceries", "food"), category("market", "food")],
-            exchangeRates: [],
-            installmentAllocations: [],
-            installmentPlans: [],
-            installments: [],
-            mainBudget: [],
-            outsideMoves: [],
-            outsidePayments: [],
-            savingsGoals: [],
             transactionSplits: [part("run", "groceries", 70, 0), part("run", "market", 30, 1)],
             transactions: [entry("run", "food", "2026-11-04", 100)],
-            transfers: [],
-        } satisfies LedgerBooks,
+        }),
         NOW
     );
 

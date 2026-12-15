@@ -1,11 +1,12 @@
 import { namesWithinBudget } from "@outlayr/backend/confect/lib/ledgerPrompt";
 import type { VoiceDraft } from "@outlayr/backend/confect/lib/voiceDraft";
+import type { Doc } from "@outlayr/backend/convex/_generated/dataModel";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { describe, expect, it } from "vite-plus/test";
 
 import { prepareLedger } from "./dashboard-series-ledger";
 import { wallText } from "./entry-writes";
-import type { LedgerBooks } from "./ledger-books";
+import { accountRow, categoryRow, ledgerBooks } from "./test-ledger";
 import { answerAt, ledgerToday, promptLedger, resolveVoiceDraft } from "./voice-entry";
 
 // 22:30 on Nov 7 in Caracas (UTC-4), already Nov 8 in UTC.
@@ -13,48 +14,33 @@ const LATE = Date.parse("2026-11-08T02:30:00Z");
 
 const envelope = (localId: string) => ({ deletedAt: null, deviceId: "d", localId, seq: 1, updatedAt: 5, userId: "u" });
 
-const account = (localId: string, name: string, currency = "USD") => ({
-    ...envelope(localId),
-    currency,
-    initialBalance: 0,
-    initialBalanceDate: 0,
-    name,
-});
+const account = (localId: string, name: string, currency = "USD") =>
+    accountRow({
+        ...envelope(localId),
+        currency,
+        initialBalanceUsd: 0,
+        name,
+    });
 
-const category = (localId: string, name: string, income = false, parentId: string | null = null) => ({
-    ...envelope(localId),
-    color: "#000",
-    emoji: null,
-    icon: null,
-    income,
-    name,
-    parentId,
-    sortOrder: 0,
-});
+const category = (localId: string, name: string, income = false, parentId: string | null = null) =>
+    categoryRow({
+        ...envelope(localId),
+        color: "#000",
+        income,
+        name,
+        parentId,
+    });
 
-const ledgerWith = (accounts: unknown[], categories: unknown[] = []) =>
+const ledgerWith = (accounts: readonly Doc<"accounts">[], categories: readonly Doc<"categories">[] = []) =>
     prepareLedger(
-        {
+        ledgerBooks({
             accounts,
             appMeta: [
                 { key: "timeZone", value: "America/Caracas" },
                 { key: "currency", value: "USD" },
             ],
-            budgetPlans: [],
-            budgets: [],
             categories,
-            exchangeRates: [],
-            installmentAllocations: [],
-            installmentPlans: [],
-            installments: [],
-            mainBudget: [],
-            outsideMoves: [],
-            outsidePayments: [],
-            savingsGoals: [],
-            transactionSplits: [],
-            transactions: [],
-            transfers: [],
-        } as unknown as LedgerBooks,
+        }),
         LATE
     );
 

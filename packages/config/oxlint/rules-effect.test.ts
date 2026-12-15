@@ -83,3 +83,63 @@ export const local = () => {
         ]);
     });
 });
+
+describe("no-effect-run-in-effect", () => {
+    const run = (source: string) => lint("no-effect-run-in-effect", "apps/native/src/lib/reminders.ts", source);
+
+    it("reports a runner inside an Effect.fn body, even in a nested callback", () => {
+        const source = `import * as Effect from "effect/Effect";
+export const sync = Effect.fn("Reminders.sync")(function* sync(load) {
+    const rows = Effect.runSync(load);
+    yield* Effect.forEach(rows, (row) => Effect.sync(() => Effect.runFork(row)));
+});
+`;
+        expect(run(source).map(({ message }) => message.split(" ")[0])).toStrictEqual([
+            "Effect.runSync",
+            "Effect.runFork",
+        ]);
+    });
+
+    it("reports a runner inside Effect.gen", () => {
+        const source = `import * as Effect from "effect/Effect";
+export const load = Effect.gen(function* () {
+    return yield* Effect.promise(() => Effect.runPromise(Effect.succeed(1)));
+});
+`;
+        expect(run(source)).toHaveLength(1);
+    });
+
+    it("allows an edge runner and a runner built from the caller's context", () => {
+        const source = `import * as Effect from "effect/Effect";
+const read = Effect.gen(function* () {
+    const run = Effect.runPromiseExitWith(yield* Effect.context());
+    return run;
+});
+export const onPress = () => Effect.runFork(read);
+`;
+        expect(run(source)).toStrictEqual([]);
+    });
+});
+
+describe("no-parallel-literal-union", () => {
+    const parallel = (source: string) => lint("no-parallel-literal-union", "packages/money/src/scope.ts", source);
+
+    it("reports a union that repeats a Schema.Literals in the same file, in any order", () => {
+        const source = `import * as Schema from "effect/Schema";
+export const Scope = Schema.Literals(["all", "entries"]);
+export type EraseScope = "entries" | "all";
+`;
+        expect(messages(parallel(source))).toStrictEqual([
+            '`EraseScope` repeats the members of `Schema.Literals(["all", "entries"])`, so the two can drift apart. Derive it with `typeof X.Type` from that schema.',
+        ]);
+    });
+
+    it("allows a derived type and a union with other members", () => {
+        const source = `import * as Schema from "effect/Schema";
+export const Scope = Schema.Literals(["all", "entries"]);
+export type EraseScope = typeof Scope.Type;
+export type Wider = "all" | "entries" | "photos";
+`;
+        expect(parallel(source)).toStrictEqual([]);
+    });
+});

@@ -4,32 +4,25 @@ import { categoryPush } from "../../../../lib/category-writes";
 import { UNCATEGORIZED_ID } from "../../../../lib/dashboard-series-ledger";
 import type { LedgerRow } from "../../../../lib/dashboard-series-ledger";
 import { periodOf } from "../../../../lib/dashboard-series-period";
+import { categoryRow } from "../../../../lib/test-ledger";
 import { categoryDeleteCheck, categoryProblem, categoryShare, categoryTree } from "./model";
 import type { Category } from "./model";
 
 const category = (localId: string, extra: Partial<Category> = {}): Category =>
-    // SAFETY: a fixture with live query keys, which the row type omits.
-    ({
-        _creationTime: 1,
-        _id: `id-${localId}`,
-        $key: `id-${localId}`,
-        $origin: "remote",
-        color: "#B56858",
-        dateCreated: 1,
-        deletedAt: null,
-        deviceId: "phone",
-        emoji: null,
-        icon: `icon-${localId}`,
-        income: false,
-        localId,
-        name: localId,
-        parentId: null,
-        seq: 3,
-        sortOrder: 0,
-        updatedAt: 2,
-        userId: "owner",
-        ...extra,
-    }) as unknown as Category;
+    Object.assign(
+        categoryRow({
+            color: "#B56858",
+            dateCreated: 1,
+            deviceId: "phone",
+            icon: `icon-${localId}`,
+            localId,
+            name: localId,
+            seq: 3,
+            updatedAt: 2,
+        }),
+        { $key: `id-${localId}`, $origin: "remote" },
+        extra
+    );
 
 describe("checking a category", () => {
     const rows = [

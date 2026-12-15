@@ -6,7 +6,6 @@ import * as Schema from "effect/Schema";
 export class ReceiptImageError extends Schema.TaggedError<ReceiptImageError>()("ReceiptImageError", {
     cause: Schema.Defect(),
 }) {
-    // oxlint-disable-next-line class-methods-use-this -- one cause, no attribute: the message has nothing on the instance to read
     override get message(): string {
         return "Preparing the receipt image failed";
     }

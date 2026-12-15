@@ -29,12 +29,13 @@ export interface ExpenseShare {
     personId: string;
 }
 
-type ExpenseShareReason = "no-account" | "no-person" | "no-rate";
+const ExpenseShareReason = Schema.Literals(["no-account", "no-person", "no-rate"]);
+type ExpenseShareReason = typeof ExpenseShareReason.Type;
 
 export class ExpenseSharesError extends Schema.TaggedError<ExpenseSharesError>()("ExpenseSharesError", {
     cause: Schema.optional(Schema.Defect()),
     operation: Schema.Literals(["write"]),
-    reason: Schema.optional(Schema.Literals(["no-account", "no-person", "no-rate"])),
+    reason: Schema.optional(ExpenseShareReason),
 }) {
     override get message(): string {
         return this.reason === undefined ? `Expense shares ${this.operation} failed` : `Expense shares ${this.reason}`;

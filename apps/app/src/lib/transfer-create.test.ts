@@ -1,11 +1,13 @@
+import type { Doc } from "@outlayr/backend/convex/_generated/dataModel";
 import { describe, expect, it } from "vite-plus/test";
 
 import { cardStatement, flowsOf } from "../components/dashboard/accounts/model";
 import type { AccountRow } from "../components/dashboard/accounts/model";
 import { prepareLedger } from "./dashboard-series-ledger";
 import type { Ledger } from "./dashboard-series-ledger";
-import type { LedgerBooks } from "./ledger-books";
+import type { RateRow } from "./ledger-books";
 import type { CommitRow } from "./ledger-committer";
+import { accountRow, ledgerBooks, rateRow, transactionRow, transferRow } from "./test-ledger";
 import {
     createdTransfer,
     newTransferInput,
@@ -22,38 +24,56 @@ const OPENED = Date.parse("2026-01-01T04:00:00Z");
 const BEFORE_CLOSE = Date.parse("2026-10-20T16:00:00Z");
 const DAY_OCT_20 = Date.parse("2026-10-20T04:00:00Z");
 
-const envelope = (localId: string) => ({ deletedAt: null, localId, restoredAt: null, updatedAt: 1, userId: "u" });
-
-const account = (localId: string, currency: string, kind: string, initialBalance: number, extra = {}) => ({
-    ...envelope(localId),
-    currency,
-    initialBalance,
-    initialBalanceDate: OPENED,
-    kind,
-    name: localId,
-    sortOrder: 0,
-    ...extra,
+const envelope = (localId: string) => ({
+    deletedAt: null,
+    deviceId: "device",
+    localId,
+    restoredAt: null,
+    seq: 1,
+    updatedAt: 1,
+    userId: "u",
 });
+
+const account = (
+    localId: string,
+    currency: string,
+    kind: string,
+    initialBalance: number,
+    extra: Partial<Doc<"accounts">> = {}
+) =>
+    accountRow({
+        ...envelope(localId),
+        currency,
+        initialBalance,
+        initialBalanceDate: OPENED,
+        initialBalanceUsd: initialBalance,
+        kind,
+        name: localId,
+        ...extra,
+    });
 
 const AMEX = { creditLimit: 10_000, paymentDay: 20, statementDay: 25 };
 
-const bookedOn = (localId: string, amount: number, date: number, day: number, accountId = "amex") => ({
-    ...envelope(localId),
-    accountId,
-    amount,
-    amountUsd: amount,
-    categoryId: null,
-    currency: "USD",
-    date,
-    day,
-    income: false,
-    note: "",
-    recurringType: 0,
-});
+const bookedOn = (localId: string, amount: number, date: number, day: number, accountId = "amex") =>
+    transactionRow({
+        ...envelope(localId),
+        accountId,
+        amount,
+        amountUsd: amount,
+        date,
+        day,
+        month: day,
+    });
 
-const ledgerOf = (patch: { accounts?: unknown[]; rates?: unknown[]; transfers?: unknown[] } = {}) =>
+const ledgerOf = (
+    patch: {
+        accounts?: readonly Doc<"accounts">[];
+        rates?: readonly RateRow[];
+        transfers?: readonly Doc<"transfers">[];
+    } = {}
+) =>
     prepareLedger(
-        {
+        ledgerBooks({
             accounts: patch.accounts ?? [
                 account("bdv", "VES", "asset", 1_000_000),
                 account("chase", "USD", "asset", 5000),
@@ -64,29 +84,20 @@ const ledgerOf = (patch: { accounts?: unknown[]; rates?: unknown[]; transfers?: 
                 { key: "timeZone", value: "America/Caracas" },
                 { key: "currency", value: "USD" },
             ],
-            budgetPlans: [],
-            budgets: [],
-            categories: [],
-            exchangeRates: patch.rates ?? [{ date: "2026-10-01", quote: "VES", rate: 500, rateType: "official" }],
-            installmentAllocations: [],
-            installmentPlans: [],
-            installments: [],
-            mainBudget: [],
-            outsideMoves: [],
-            outsidePayments: [],
-            savingsGoals: [],
-            transactionSplits: [],
+            exchangeRates: patch.rates ?? [
+                rateRow({ date: "2026-10-01", quote: "VES", rate: 500, rateType: "official" }),
+            ],
             transactions: [bookedOn("chipotle", 300, BEFORE_CLOSE, DAY_OCT_20)],
             transfers: patch.transfers ?? [],
-        } as unknown as LedgerBooks,
+        }),
         NOW
     );
 
-const fieldsOf = (row: CommitRow | undefined) => {
+const fieldsOf = (row: CommitRow | undefined): Record<string, unknown> => {
     if (!row) {
         throw new Error("no row");
     }
-    return row.fields as unknown as Record<string, unknown>;
+    return Object.fromEntries(Object.entries(row.fields));
 };
 
 const statementOf = (ledger: Ledger) =>
@@ -110,15 +121,15 @@ const withRows = (ledger: Ledger, rows: CommitRow[]) =>
                 ...ledger.books.transactions,
                 ...rows
                     .filter((row) => row.table === "transactions")
-                    .map((row) => ({ ...envelope(row.localId), ...row.fields })),
+                    .map((row) => transactionRow({ ...envelope(row.localId), ...row.fields })),
             ],
             transfers: [
                 ...ledger.books.transfers,
                 ...rows
                     .filter((row) => row.table === "transfers")
-                    .map((row) => ({ ...envelope(row.localId), ...row.fields })),
+                    .map((row) => transferRow({ ...envelope(row.localId), ...row.fields })),
             ],
-        } as unknown as LedgerBooks,
+        },
         NOW
     );
 
@@ -206,8 +217,8 @@ describe("a payment in another currency", () => {
         const ledger = ledgerOf({
             accounts: [account("bdv", "VES", "asset", 1_000_000), account("amex", "USD", "liability", -1200, AMEX)],
             rates: [
-                { date: "2026-11-08", quote: "VES", rate: 500, rateType: "official" },
-                { date: "2026-11-09", quote: "VES", rate: 600, rateType: "official" },
+                rateRow({ date: "2026-11-08", quote: "VES", rate: 500, rateType: "official" }),
+                rateRow({ date: "2026-11-09", quote: "VES", rate: 600, rateType: "official" }),
             ],
         });
         const lateNight = Date.parse("2026-11-09T03:30:00Z");

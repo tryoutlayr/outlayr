@@ -3,60 +3,45 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { prepareLedger } from "./dashboard-series-ledger";
 import { draftOf, wallInstant } from "./entry-writes";
-import type { LedgerBooks } from "./ledger-books";
 import { scannedEntry } from "./receipt-scan";
+import { accountRow, categoryRow, ledgerBooks, rateRow } from "./test-ledger";
 
 // 22:30 on Nov 7 in Caracas (UTC-4), already Nov 8 in UTC.
 const LATE = Date.parse("2026-11-08T02:30:00Z");
 
 const envelope = (localId: string) => ({ deletedAt: null, deviceId: "d", localId, seq: 1, updatedAt: 5, userId: "u" });
 
-const category = (localId: string, name: string, income = false) => ({
-    ...envelope(localId),
-    color: "#000",
-    emoji: null,
-    icon: null,
-    income,
-    name,
-    parentId: null,
-    sortOrder: 0,
-});
+const category = (localId: string, name: string, income = false) =>
+    categoryRow({
+        ...envelope(localId),
+        color: "#000",
+        income,
+        name,
+    });
 
-const account = (localId: string, name: string, currency: string) => ({
-    ...envelope(localId),
-    currency,
-    initialBalance: 0,
-    initialBalanceDate: 0,
-    name,
-});
+const account = (localId: string, name: string, currency: string) =>
+    accountRow({
+        ...envelope(localId),
+        currency,
+        initialBalanceUsd: 0,
+        name,
+    });
 
 const ledger = prepareLedger(
-    {
+    ledgerBooks({
         accounts: [account("chase", "Chase", "USD"), account("bdv", "Banco de Venezuela", "VES")],
         appMeta: [
             { key: "timeZone", value: "America/Caracas" },
             { key: "currency", value: "USD" },
         ],
-        budgetPlans: [],
-        budgets: [],
         categories: [
             category("groceries", "Groceries"),
             category("refunds", "Groceries", true),
             category("gifts-a", "Gifts"),
             category("gifts-b", "gifts"),
         ],
-        exchangeRates: [{ date: "2026-11-01", quote: "JPY", rate: 150, rateType: "official" }],
-        installmentAllocations: [],
-        installmentPlans: [],
-        installments: [],
-        mainBudget: [],
-        outsideMoves: [],
-        outsidePayments: [],
-        savingsGoals: [],
-        transactionSplits: [],
-        transactions: [],
-        transfers: [],
-    } as unknown as LedgerBooks,
+        exchangeRates: [rateRow({ date: "2026-11-01", quote: "JPY", rate: 150, rateType: "official" })],
+    }),
     LATE
 );
 

@@ -18,7 +18,6 @@ import { createCommand, createRuntimeCommand } from "./atom-command";
 class PhotoPickError extends Schema.TaggedError<PhotoPickError>()("PhotoPickError", {
     cause: Schema.Defect(),
 }) {
-    // oxlint-disable-next-line class-methods-use-this -- one cause, no attribute: the message has nothing on the instance to read
     override get message(): string {
         return "The photo library could not be opened";
     }

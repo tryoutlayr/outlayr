@@ -1,4 +1,5 @@
-import type { Doc, TableNames } from "@outlayr/backend/convex/_generated/dataModel";
+import type { PushRow } from "@outlayr/backend/confect/sync";
+import type { Doc } from "@outlayr/backend/convex/_generated/dataModel";
 import { BUDGET_TYPE } from "@outlayr/money/budget-window";
 import { utcDateString } from "@outlayr/money/dates";
 import { homeHistoryOf, ledgerCellsOf, openingCells } from "@outlayr/money/ledger-cells";
@@ -6,7 +7,19 @@ import { ledgerGlance } from "@outlayr/money/ledger-view";
 import { DAY_MS } from "@outlayr/money/ledger-zone";
 import { describe, expect, it } from "vite-plus/test";
 
-import type { LedgerBooks } from "@/lib/ledger-books";
+import type { LedgerBooks, RateRow } from "@/lib/ledger-books";
+import {
+    accountRow,
+    budgetRow,
+    categoryRow,
+    installmentPlanRow,
+    installmentRow,
+    outsideMoveRow,
+    outsidePaymentRow,
+    rateRow,
+    transactionRow,
+    transferRow,
+} from "@/lib/test-ledger";
 
 import { categoryBudgets, kpis } from "../../../lib/dashboard-series";
 import { periodTotal, prepareLedger, rowsBetween, total } from "../../../lib/dashboard-series-ledger";
@@ -37,11 +50,84 @@ function seededRandom(seed: number) {
 }
 
 let sequence = 0;
-const doc = <Table extends TableNames>(localId: string, fields: Partial<Doc<Table>>) => {
+const envelope = (localId: string) => {
     sequence += 1;
-    // SAFETY: the read model only reads the fields each fixture sets.
-    return { deletedAt: null, localId, seq: sequence, updatedAt: 0, ...fields } as unknown as Doc<Table>;
+    return { deletedAt: null, deviceId: "device", localId, seq: sequence, updatedAt: 0, userId: "owner" };
 };
+const accountDoc = (localId: string, fields: Partial<Doc<"accounts">>) =>
+    accountRow({
+        ...envelope(localId),
+        initialBalanceUsd: 0,
+        name: localId,
+        ...fields,
+    });
+const budgetDoc = (localId: string, fields: Partial<Doc<"budgets">>) =>
+    budgetRow({
+        ...envelope(localId),
+        amountUsd: 0,
+        startDate: 0,
+        type: BUDGET_TYPE.month,
+        ...fields,
+    });
+const categoryDoc = (localId: string, fields: Partial<Doc<"categories">>) =>
+    categoryRow({
+        ...envelope(localId),
+        name: localId,
+        ...fields,
+    });
+const rateDoc = (localId: string, fields: Partial<RateRow>) =>
+    rateRow({
+        _id: localId,
+        date: "2026-01-01",
+        quote: "USD",
+        rate: 1,
+        ...fields,
+    });
+const installmentPlanDoc = (localId: string, fields: Partial<Doc<"installmentPlans">>) =>
+    installmentPlanRow({
+        ...envelope(localId),
+        accountId: "cash",
+        transactionId: localId,
+        ...fields,
+    });
+const installmentDoc = (localId: string, fields: Partial<Doc<"installments">>) =>
+    installmentRow({
+        ...envelope(localId),
+        planId: "plan",
+        ...fields,
+    });
+const outsideMoveDoc = (localId: string, fields: Partial<Doc<"outsideMoves">>) =>
+    outsideMoveRow({
+        ...envelope(localId),
+        accountId: "cash",
+        amountUsd: 0,
+        ...fields,
+    });
+const outsidePaymentDoc = (localId: string, fields: Partial<Doc<"outsidePayments">>) =>
+    outsidePaymentRow({
+        ...envelope(localId),
+        amountUsd: 0,
+        planId: "plan",
+        ...fields,
+    });
+const transactionDoc = (localId: string, fields: Partial<Doc<"transactions">>) =>
+    transactionRow({
+        ...envelope(localId),
+        accountId: "cash",
+        amountUsd: 0,
+        date: FIRST_DAY,
+        day: FIRST_DAY,
+        ...fields,
+    });
+const transferDoc = (localId: string, fields: Partial<Doc<"transfers">>) =>
+    transferRow({
+        ...envelope(localId),
+        fromAccountId: "cash",
+        fromAmountUsd: 0,
+        toAccountId: "cash",
+        toAmountUsd: 0,
+        ...fields,
+    });
 
 function books(budget: Partial<Doc<"budgets">> = {}): LedgerBooks {
     const random = seededRandom(11);
@@ -57,7 +143,7 @@ function books(budget: Partial<Doc<"budgets">> = {}): LedgerBooks {
         };
     };
     const account = (localId: string, currency: string, kind?: string) =>
-        doc<"accounts">(localId, { currency, initialBalance: 250, initialBalanceDate: FIRST_DAY, kind, name: localId });
+        accountDoc(localId, { currency, initialBalance: 250, initialBalanceDate: FIRST_DAY, kind, name: localId });
     return {
         accounts: [account("cash", "USD"), account("bank", "VES"), account("card", "EUR", "credit")],
         appMeta: [
@@ -66,7 +152,7 @@ function books(budget: Partial<Doc<"budgets">> = {}): LedgerBooks {
         ],
         budgetPlans: [],
         budgets: [
-            doc<"budgets">("budget-food", {
+            budgetDoc("budget-food", {
                 amount: 400,
                 amountUsd: 400,
                 categoryId: "food",
@@ -79,7 +165,7 @@ function books(budget: Partial<Doc<"budgets">> = {}): LedgerBooks {
             }),
         ],
         categories: ["food", "rent", "salary"].map((localId) =>
-            doc<"categories">(localId, {
+            categoryDoc(localId, {
                 color: "#000000",
                 income: localId === "salary",
                 name: localId,
@@ -89,25 +175,25 @@ function books(budget: Partial<Doc<"budgets">> = {}): LedgerBooks {
         exchangeRates: Array.from({ length: Math.ceil((NOW - FIRST_DAY) / DAY_MS) - 40 }, (_, index) => {
             const date = utcDateString(FIRST_DAY + (index + 40) * DAY_MS);
             return [
-                doc<"exchangeRates">(`ves-${date}`, { date, quote: "VES", rate: 40 + index * 0.37 }),
-                doc<"exchangeRates">(`eur-${date}`, { date, quote: "EUR", rate: 0.9 + index * 0.0001 }),
+                rateDoc(`ves-${date}`, { date, quote: "VES", rate: 40 + index * 0.37 }),
+                rateDoc(`eur-${date}`, { date, quote: "EUR", rate: 0.9 + index * 0.0001 }),
             ];
         }).flat(),
         installmentAllocations: [],
-        installmentPlans: [doc<"installmentPlans">("plan", { accountId: "card" })],
+        installmentPlans: [installmentPlanDoc("plan", { accountId: "card" })],
         installments: [],
         mainBudget: [],
         outsideMoves: Array.from({ length: 80 }, (_, index) =>
-            doc<"outsideMoves">(`move-${index}`, { ...stamp(), accountId: pick(ACCOUNT_IDS) })
+            outsideMoveDoc(`move-${index}`, { ...stamp(), accountId: pick(ACCOUNT_IDS) })
         ),
         outsidePayments: Array.from({ length: 80 }, (_, index) =>
-            doc<"outsidePayments">(`payment-${index}`, { ...stamp(), planId: "plan" })
+            outsidePaymentDoc(`payment-${index}`, { ...stamp(), planId: "plan" })
         ),
         savingsGoals: [],
         transactionSplits: [],
         transactions: Array.from({ length: 4000 }, (_, index) => {
             const categoryId = pick(CATEGORY_IDS);
-            return doc<"transactions">(`entry-${index}`, {
+            return transactionDoc(`entry-${index}`, {
                 ...stamp(),
                 accountId: pick([...ACCOUNT_IDS, null]),
                 categoryId,
@@ -123,7 +209,7 @@ function books(budget: Partial<Doc<"budgets">> = {}): LedgerBooks {
         }),
         transfers: Array.from({ length: 200 }, (_, index) => {
             const row = stamp();
-            return doc<"transfers">(`transfer-${index}`, {
+            return transferDoc(`transfer-${index}`, {
                 date: row.date,
                 day: row.day,
                 deletedAt: row.deletedAt,
@@ -306,9 +392,39 @@ describe("Home on the rows since thirteen months back", () => {
 
     it("stops trusting the opening once a save reaches the rows it stands for", () => {
         const { opening, recent } = opened(books());
-        const saved = (localId: string, date: number) =>
-            // SAFETY: the check reads the table, the id and the date only.
-            [{ fields: { date }, localId, table: "transactions" }] as unknown as Parameters<typeof reachesOpening>[1];
+        const saved = (localId: string, date: number): PushRow[] => [
+            {
+                deletedAt: null,
+                fields: {
+                    accountId: "cash",
+                    amount: 0,
+                    amountUsd: 0,
+                    categoryId: null,
+                    currency: "USD",
+                    customColor: null,
+                    date,
+                    day: date,
+                    details: null,
+                    emoji: null,
+                    exchangeRate: null,
+                    exchangeRateType: null,
+                    icon: null,
+                    imageColor: null,
+                    imageKey: null,
+                    income: false,
+                    month: 0,
+                    note: "",
+                    onceRecurring: false,
+                    recurringCoefficient: 1,
+                    recurringEndDate: null,
+                    recurringType: 0,
+                },
+                localId,
+                restoredAt: null,
+                table: "transactions",
+                updatedAt: 0,
+            },
+        ];
         const old = recent.transactions.find((row) => row.date < CUTOFF);
         const light = { books: recent, opening };
 
@@ -332,9 +448,9 @@ describe("Accounts on the rows since twelve months back", () => {
                 row.localId === "card" ? { ...row, creditLimit: 5000, paymentDay: 5, statementDay: 20 } : row
             ),
             installmentAllocations: [],
-            installmentPlans: [doc<"installmentPlans">("plan", { accountId: "card", transactionId: "purchase" })],
+            installmentPlans: [installmentPlanDoc("plan", { accountId: "card", transactionId: "purchase" })],
             installments: Array.from({ length: 6 }, (_, index) =>
-                doc<"installments">(`installment-${index}`, {
+                installmentDoc(`installment-${index}`, {
                     amount: 100,
                     dueDate: PURCHASE + (index + 1) * MONTH_MS,
                     planId: "plan",
@@ -347,7 +463,7 @@ describe("Accounts on the rows since twelve months back", () => {
                 .map((row) => ({ ...row, amount: 50 })),
             transactions: [
                 ...all.transactions,
-                doc<"transactions">("purchase", {
+                transactionDoc("purchase", {
                     accountId: "card",
                     amount: 600,
                     amountUsd: 650,

@@ -2,40 +2,21 @@ import { describe, expect, it } from "vite-plus/test";
 
 import type { Doc } from "./entry-writes";
 import { merchantEdited, websiteDomain } from "./merchant-writes";
+import { transactionRow } from "./test-ledger";
 
-// SAFETY: a test row leaves out the Convex system fields, which these writes never read.
 const entry = (localId: string, extra: Partial<Doc> = {}) =>
-    ({
+    transactionRow({
         accountId: "chase",
         amount: 100,
         amountUsd: 100,
         categoryId: "food",
-        currency: "USD",
-        customColor: null,
-        date: 0,
-        day: 0,
-        deletedAt: null,
-        details: null,
         deviceId: "d",
-        emoji: null,
-        exchangeRate: null,
-        exchangeRateType: null,
-        icon: null,
-        imageColor: null,
-        imageKey: null,
-        income: false,
         localId,
-        month: 0,
         note: "Costco",
-        onceRecurring: false,
-        recurringCoefficient: 1,
-        recurringEndDate: null,
-        recurringType: 0,
-        seq: 1,
         updatedAt: 5,
         userId: "u",
         ...extra,
-    }) as Doc;
+    });
 
 const touched = (rows: ReturnType<typeof merchantEdited>["rows"]) =>
     Object.fromEntries(rows.map((row) => [row.localId, row.fields]));

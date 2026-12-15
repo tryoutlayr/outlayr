@@ -141,7 +141,6 @@ async function withoutCloneTransfer<A>(run: () => Promise<A>): Promise<A> {
 export class PdfUnreadable extends Schema.TaggedError<PdfUnreadable>()("PdfUnreadable", {
     cause: Schema.Defect(),
 }) {
-    // oxlint-disable-next-line class-methods-use-this -- one cause, no attribute: the message has nothing on the instance to read
     override get message(): string {
         return "The PDF could not be read";
     }

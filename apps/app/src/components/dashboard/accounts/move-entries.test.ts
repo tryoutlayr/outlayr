@@ -1,10 +1,18 @@
+import type { Doc } from "@outlayr/backend/convex/_generated/dataModel";
 import type { LedgerOpening } from "@outlayr/money/ledger-view";
 import { describe, expect, it } from "vite-plus/test";
 
 import { prepareLedger } from "@/lib/dashboard-series-ledger";
 import type { Ledger } from "@/lib/dashboard-series-ledger";
-import type { LedgerBooks } from "@/lib/ledger-books";
 import type { RecordBooks } from "@/lib/ledger-db";
+import {
+    accountRow,
+    categoryRow,
+    installmentPlanRow,
+    ledgerBooks,
+    transactionRow,
+    transferRow,
+} from "@/lib/test-ledger";
 
 import { movePlan } from "./move-entries";
 
@@ -13,45 +21,35 @@ const OCT = Date.parse("2026-10-01T15:00:00Z");
 const DEC = Date.parse("2026-12-01T15:00:00Z");
 
 const envelope = (localId: string) => ({ deletedAt: null, deviceId: "d", localId, seq: 1, updatedAt: 5, userId: "u" });
-const account = (localId: string, currency: string, extra: Record<string, unknown> = {}) => ({
-    ...envelope(localId),
-    currency,
-    initialBalance: 0,
-    initialBalanceDate: 0,
-    name: localId,
-    sortOrder: 0,
-    ...extra,
-});
-const entry = (localId: string, extra: Record<string, unknown> = {}) => ({
-    ...envelope(localId),
-    accountId: "chase",
-    amount: 100,
-    amountUsd: 100,
-    categoryId: "food",
-    currency: "USD",
-    customColor: null,
-    date: OCT,
-    day: OCT,
-    details: null,
-    emoji: null,
-    exchangeRate: null,
-    exchangeRateType: null,
-    icon: null,
-    imageColor: null,
-    imageKey: null,
-    income: false,
-    month: OCT,
-    note: localId,
-    onceRecurring: false,
-    recurringCoefficient: 1,
-    recurringEndDate: null,
-    recurringType: 0,
-    ...extra,
-});
+const account = (localId: string, currency: string, extra: Partial<Doc<"accounts">> = {}) =>
+    accountRow({
+        ...envelope(localId),
+        currency,
+        initialBalanceUsd: 0,
+        name: localId,
+        ...extra,
+    });
+const entry = (localId: string, extra: Partial<Doc<"transactions">> = {}) =>
+    transactionRow({
+        ...envelope(localId),
+        accountId: "chase",
+        amount: 100,
+        amountUsd: 100,
+        categoryId: "food",
+        date: OCT,
+        day: OCT,
+        month: OCT,
+        note: localId,
+        ...extra,
+    });
 
-const ledgerWith = (transactions: unknown[], installmentPlans: unknown[] = [], transfers: unknown[] = []) =>
+const ledgerWith = (
+    transactions: readonly Doc<"transactions">[],
+    installmentPlans: readonly Doc<"installmentPlans">[] = [],
+    transfers: readonly Doc<"transfers">[] = []
+) =>
     prepareLedger(
-        {
+        ledgerBooks({
             accounts: [
                 account("chase", "USD"),
                 account("amex", "USD"),
@@ -66,20 +64,15 @@ const ledgerWith = (transactions: unknown[], installmentPlans: unknown[] = [], t
             budgetPlans: [],
             budgets: [],
             categories: [
-                { ...envelope("food"), color: null, income: false, name: "food", parentId: null, sortOrder: 0 },
+                categoryRow({
+                    ...envelope("food"),
+                    name: "food",
+                }),
             ],
-            exchangeRates: [],
             installmentPlans,
-            installments: [],
-            mainBudget: [],
-            outsideMoves: [],
-            outsidePayments: [],
-            savingsGoals: [],
-            transactionSplits: [],
             transactions,
             transfers,
-            // SAFETY: rows carry what these rules read, the validators are not under test.
-        } as unknown as LedgerBooks,
+        }),
         NOW
     );
 
@@ -106,7 +99,13 @@ describe("movePlan", () => {
                     entry("bought"),
                     entry("wire", { transferId: "t" }),
                 ],
-                [{ ...envelope("p"), accountId: "chase", transactionId: "bought" }]
+                [
+                    installmentPlanRow({
+                        ...envelope("p"),
+                        accountId: "chase",
+                        transactionId: "bought",
+                    }),
+                ]
             )
         );
         expect([result.count, result.locked, result.review]).toStrictEqual([1, 3, 0]);
@@ -138,7 +137,20 @@ describe("movePlan", () => {
     });
 
     it("holds back what a move would also change: a split's loan, a schedule, a USD value re-frozen", () => {
-        const loan = { ...envelope("loan"), fromAccountId: "chase", splitForId: "split", toAccountId: "ana" };
+        const loan = transferRow({
+            ...envelope("loan"),
+            date: OCT,
+            dateCreated: OCT,
+            day: OCT,
+            fromAccountId: "chase",
+            fromAmount: 100,
+            fromAmountUsd: 100,
+            month: OCT,
+            splitForId: "split",
+            toAccountId: "ana",
+            toAmount: 100,
+            toAmountUsd: 100,
+        });
         const result = ready(
             ledgerWith(
                 [

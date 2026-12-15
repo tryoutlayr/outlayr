@@ -226,7 +226,6 @@ export default defineConfig({
             {
                 files: NODE_SIDE_FILES,
                 rules: {
-                    "anti-slop/no-chained-type-assertions": "off",
                     "anti-slop/no-known-value-widening": "off",
                     "anti-slop/no-module-mocking": "off",
                     "anti-slop/no-runtime-typeof": "off",
@@ -508,7 +507,7 @@ export default defineConfig({
                 },
             },
             {
-                files: ["apps/native/src/lib/convex.ts", "apps/native/src/data/sync-engine-core.ts"],
+                files: ["apps/native/src/data/sync-engine-core.ts"],
                 rules: {
                     "anti-slop/no-chained-type-assertions": "off",
                 },
@@ -531,6 +530,8 @@ export default defineConfig({
             reportUnusedDisableDirectives: "error",
         },
         rules: {
+            // An override keeps the base class's shape, so a fixed `get message()` cannot become static.
+            "class-methods-use-this": ["error", { ignoreOverrideMethods: true }],
             complexity: ["error", { max: 35 }],
             eqeqeq: ["error", "always", { null: "ignore" }],
             "func-style": "off",
@@ -541,7 +542,9 @@ export default defineConfig({
             "node/global-require": "off",
             "no-restricted-imports": ["error", { paths: [EFFECT_ROOT_IMPORT] }],
             "one-var": ["error", "never"],
+            "outlayr/no-effect-run-in-effect": "error",
             "outlayr/no-inline-schema-compile": "error",
+            "outlayr/no-parallel-literal-union": "error",
             "outlayr/no-low-value-comments": "error",
             "outlayr/no-slop-comments": "error",
             "outlayr/prefer-catch-tags": "error",

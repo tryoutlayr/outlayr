@@ -11,6 +11,7 @@ import {
 } from "./account-writes";
 import { prepareLedger } from "./dashboard-series-ledger";
 import type { LedgerBooks } from "./ledger-books";
+import { accountRow, transactionRow, transferRow } from "./test-ledger";
 
 const AT = Date.UTC(2026, 10, 8);
 const EARLIER = AT - 1000;
@@ -18,58 +19,41 @@ const EARLIER = AT - 1000;
 const stamp = { deletedAt: null, updatedAt: EARLIER };
 
 const account = (localId: string, extra: Partial<LedgerBooks["accounts"][number]> = {}) =>
-    ({
+    accountRow({
         ...stamp,
-        currency: "USD",
-        customColor: null,
         dateCreated: EARLIER,
-        emoji: null,
-        icon: null,
-        imageColor: null,
-        imageKey: null,
         initialBalance: 100,
         initialBalanceDate: EARLIER,
         initialBalanceUsd: 100,
         kind: "asset",
         localId,
         name: localId,
-        sortOrder: 0,
         ...extra,
-    }) as LedgerBooks["accounts"][number];
+    });
 
 const entry = (localId: string, extra: Partial<LedgerBooks["transactions"][number]>) =>
-    ({
+    transactionRow({
         ...stamp,
-        accountId: null,
         amount: 10,
         amountUsd: 10,
-        categoryId: null,
-        currency: "USD",
         date: EARLIER,
-        day: 0,
-        exchangeRate: null,
-        exchangeRateType: null,
-        income: false,
         localId,
-        note: "",
         ...extra,
-    }) as LedgerBooks["transactions"][number];
+    });
 
 const transfer = (localId: string, from: string, to: string, extra: Partial<LedgerBooks["transfers"][number]> = {}) =>
-    ({
+    transferRow({
         ...stamp,
         date: EARLIER,
         fromAccountId: from,
         fromAmount: 10,
         fromAmountUsd: 10,
-        fromCurrency: "USD",
         localId,
         toAccountId: to,
         toAmount: 10,
         toAmountUsd: 10,
-        toCurrency: "USD",
         ...extra,
-    }) as LedgerBooks["transfers"][number];
+    });
 
 const books = (extra: Partial<LedgerBooks>): LedgerBooks => ({
     accounts: [],

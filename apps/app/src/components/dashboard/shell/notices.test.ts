@@ -2,8 +2,15 @@ import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { expect, it } from "vite-plus/test";
 
 import { prepareLedger } from "@/lib/dashboard-series-ledger";
-import type { LedgerBooks } from "@/lib/ledger-books";
 import { EMPTY_RECURRING, recurringModel } from "@/lib/recurring";
+import {
+    accountRow,
+    installmentPlanRow,
+    installmentRow,
+    ledgerBooks,
+    outsidePaymentRow,
+    transactionRow,
+} from "@/lib/test-ledger";
 
 import { isUnread, noticesOf } from "./notices";
 
@@ -13,78 +20,70 @@ const DUE = ["2026-10-01", "2026-11-01", "2026-11-10", "2026-12-01"] as const;
 
 const envelope = (localId: string) => ({ deletedAt: null, deviceId: "d", localId, seq: 1, updatedAt: 0, userId: "u" });
 
-const entry = (localId: string, note: string, day: string, recurringType: number) => ({
-    ...envelope(localId),
-    accountId: "card",
-    amount: 400,
-    amountUsd: 400,
-    categoryId: null,
-    currency: "USD",
-    date: Date.parse(`${day}T16:00:00Z`),
-    income: false,
-    note,
-    onceRecurring: recurringType !== RECURRING_TYPE.none,
-    recurringCoefficient: 1,
-    recurringEndDate: null,
-    recurringType,
-});
+const entry = (localId: string, note: string, day: string, recurringType: number) =>
+    transactionRow({
+        ...envelope(localId),
+        accountId: "card",
+        amount: 400,
+        amountUsd: 400,
+        date: Date.parse(`${day}T16:00:00Z`),
+        day: Date.parse(`${day}T00:00:00Z`),
+        note,
+        onceRecurring: recurringType !== RECURRING_TYPE.none,
+        recurringType,
+    });
 
 function ledgerWith({ deskRepeats = false, planned = true, rent = true } = {}) {
     return prepareLedger(
-        {
+        ledgerBooks({
             accounts: [
-                {
+                accountRow({
                     ...envelope("card"),
-                    currency: "USD",
-                    initialBalance: 0,
-                    initialBalanceDate: 0,
+                    initialBalanceUsd: 0,
                     kind: "liability",
                     name: "card",
-                },
+                }),
             ],
             appMeta: [
                 { key: "timeZone", value: "America/Caracas" },
                 { key: "currency", value: "USD" },
             ],
-            budgetPlans: [],
-            budgets: [],
-            categories: [],
-            exchangeRates: [],
-            installmentAllocations: [],
             installmentPlans: planned
-                ? [{ ...envelope("plan"), accountId: "card", dateCreated: 0, transactionId: "desk" }]
+                ? [
+                      installmentPlanRow({
+                          ...envelope("plan"),
+                          accountId: "card",
+                          transactionId: "desk",
+                      }),
+                  ]
                 : [],
             installments: planned
-                ? DUE.map((day, index) => ({
-                      ...envelope(`i${index + 1}`),
-                      amount: 100,
-                      dueDate: Date.parse(`${day}T16:00:00Z`),
-                      planId: "plan",
-                      sequence: index + 1,
-                  }))
+                ? DUE.map((day, index) =>
+                      installmentRow({
+                          ...envelope(`i${index + 1}`),
+                          amount: 100,
+                          dueDate: Date.parse(`${day}T16:00:00Z`),
+                          planId: "plan",
+                          sequence: index + 1,
+                      })
+                  )
                 : [],
-            mainBudget: [],
-            outsideMoves: [],
             outsidePayments: planned
                 ? [
-                      {
+                      outsidePaymentRow({
                           ...envelope("out"),
                           amount: 100,
                           amountUsd: 100,
                           date: Date.parse("2026-10-01T16:00:00Z"),
                           planId: "plan",
-                      },
+                      }),
                   ]
                 : [],
-            savingsGoals: [],
-            transactionSplits: [],
             transactions: [
                 entry("desk", "Desk", "2026-09-10", deskRepeats ? RECURRING_TYPE.monthly : RECURRING_TYPE.none),
                 ...(rent ? [entry("rent", "Rent", "2026-10-10", RECURRING_TYPE.monthly)] : []),
             ],
-            transfers: [],
-            // SAFETY: rows carry what the readers read, the validators are not under test.
-        } as unknown as LedgerBooks,
+        }),
         NOW
     );
 }

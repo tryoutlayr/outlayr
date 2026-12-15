@@ -24,7 +24,6 @@ interface AuthResult<T> {
 export class EmailAuthError extends Schema.TaggedError<EmailAuthError>()("EmailAuthError", {
     cause: Schema.Defect(),
 }) {
-    // oxlint-disable-next-line class-methods-use-this -- one cause, no attribute: the message has nothing on the instance to read
     override get message(): string {
         return "Email sign-in failed";
     }

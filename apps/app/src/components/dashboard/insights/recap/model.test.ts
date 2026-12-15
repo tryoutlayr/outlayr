@@ -1,61 +1,44 @@
 import type { Doc } from "@outlayr/backend/convex/_generated/dataModel";
+import { BUDGET_TYPE } from "@outlayr/money/budget-window";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { LedgerBooks } from "@/lib/ledger-books";
 
 import { prepareLedger } from "../../../../lib/dashboard-series-ledger";
 import { periodOf } from "../../../../lib/dashboard-series-period";
+import { budgetRow, categoryRow, transactionRow } from "../../../../lib/test-ledger";
 import { recapOf } from "./model";
 
 const NOW = Date.parse("2026-10-20T15:00:00Z");
 const scope = { accounts: [] } as const;
 
 const entry = (id: string, iso: string, amount: number, categoryId: string) =>
-    ({
-        _creationTime: 0,
-        _id: id,
+    transactionRow({
         accountId: "a",
         amount,
         amountUsd: amount,
         categoryId,
-        currency: "USD",
         date: Date.parse(iso),
         day: Date.parse(iso),
-        deletedAt: null,
-        income: false,
         localId: id,
-        note: "",
-        recurringType: 0,
-    }) as unknown as Doc<"transactions">;
+    });
 
 const category = (id: string) =>
-    ({
-        _creationTime: 0,
-        _id: id,
+    categoryRow({
         color: "#888",
-        deletedAt: null,
-        income: false,
         localId: id,
         name: id,
-        parentId: null,
-    }) as unknown as Doc<"categories">;
+    });
 
 const budget = (categoryId: string, amount: number) =>
-    ({
-        _creationTime: 0,
-        _id: `b-${categoryId}`,
+    budgetRow({
         amount,
         amountUsd: amount,
         categoryId,
-        currency: "USD",
-        deletedAt: null,
-        green: false,
         localId: `b-${categoryId}`,
-        name: null,
-        rollover: false,
         startDate: Date.parse("2026-01-01T00:00:00Z"),
-        type: 3,
-    }) as unknown as Doc<"budgets">;
+        type: BUDGET_TYPE.month,
+    });
 
 const books = (transactions: Doc<"transactions">[]): LedgerBooks => ({
     accounts: [],

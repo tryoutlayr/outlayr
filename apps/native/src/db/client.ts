@@ -36,7 +36,6 @@ export type Database = ReturnType<typeof openDatabase>;
 export class CloseDatabaseError extends Schema.TaggedError<CloseDatabaseError>()("CloseDatabaseError", {
     cause: Schema.Defect(),
 }) {
-    // oxlint-disable-next-line class-methods-use-this -- one cause, no attribute: the message has nothing on the instance to read
     override get message(): string {
         return "Closing the local database failed";
     }

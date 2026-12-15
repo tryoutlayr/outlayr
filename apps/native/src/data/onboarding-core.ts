@@ -11,7 +11,6 @@ import { Meta } from "./app-meta-core";
 export class OnboardingError extends Schema.TaggedError<OnboardingError>()("OnboardingError", {
     cause: Schema.Defect(),
 }) {
-    // oxlint-disable-next-line class-methods-use-this -- one cause, no attribute: the message has nothing on the instance to read
     override get message(): string {
         return "Settling the onboarding gate failed";
     }

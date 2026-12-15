@@ -5,6 +5,7 @@ import type { LedgerBooks } from "@/lib/ledger-books";
 
 import { prepareLedger } from "../../../../lib/dashboard-series-ledger";
 import { periodOf } from "../../../../lib/dashboard-series-period";
+import { categoryRow, transactionRow } from "../../../../lib/test-ledger";
 import { flowsOf, HEAT_ROWS, heatOf, OTHER_ID, splitByTag, tagHeatOf, UNTAGGED_ID } from "./model";
 
 const NOW = Date.parse("2026-10-20T15:00:00Z");
@@ -17,42 +18,23 @@ const entry = (
     income = false,
     note = ""
 ) =>
-    ({
-        _creationTime: 0,
-        _id: localId,
+    transactionRow({
         accountId: "a",
         amount,
         amountUsd: amount,
         categoryId,
-        currency: "USD",
         date: Date.parse(iso),
         day: Date.parse(iso),
-        deletedAt: null,
         income,
         localId,
         note,
-        recurringType: 0,
-    }) as unknown as Doc<"transactions">;
+    });
 
 const category = (localId: string, name: string) =>
-    ({
-        _creationTime: 0,
-        _id: localId,
-        color: null,
-        dateCreated: 0,
-        deletedAt: null,
-        deviceId: "device",
-        emoji: null,
-        icon: null,
-        income: false,
+    categoryRow({
         localId,
         name,
-        parentId: null,
-        seq: 1,
-        sortOrder: 0,
-        updatedAt: 0,
-        userId: "owner",
-    }) as unknown as Doc<"categories">;
+    });
 
 const books = (transactions: Doc<"transactions">[], categories: Doc<"categories">[] = []): LedgerBooks => ({
     accounts: [],

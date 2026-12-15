@@ -13,7 +13,6 @@ import { createCommand, createRuntimeCommand, tapFailure } from "./atom-command"
 class CategoryChildrenError extends Schema.TaggedError<CategoryChildrenError>()("CategoryChildrenError", {
     cause: Schema.Defect(),
 }) {
-    // oxlint-disable-next-line class-methods-use-this -- one cause, no attribute: the message has nothing on the instance to read
     override get message(): string {
         return "The subcategories could not be counted";
     }

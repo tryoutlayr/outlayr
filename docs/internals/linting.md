@@ -44,7 +44,7 @@ Overrides live in `vite.config.ts`; these are the ones whose reason is not visib
 - `MANUAL_MEMO_FILES` ratchets `outlayr/no-manual-memo`. Drop a file once its memoization is gone, never add one. oxlint keeps a JS plugin rule's options in an override, which this relies on.
 - `lib/app-icon.android.ts` and `navigation/stack-chrome.ts` keep a `use*` name without hooks because they are platform siblings of a hook that does call them.
 - `complexity` is 35 because oxlint counts cyclomatic complexity, not Biome's cognitive. The `TransactionForm` suppressions are known debt.
-- `anti-slop` goes last in `extends` because it turns off two core rules that fight it. The tests scope drops eight of its rules: a test declares its own doubles, so the cast and the `unknown` argument are the fixture.
+- `anti-slop` goes last in `extends` because it turns off two core rules that fight it. The tests scope drops seven of its rules: a test declares its own doubles, so the cast and the `unknown` argument are the fixture. `no-chained-type-assertions` stays on: build a row with a typed builder (`apps/app/src/lib/test-ledger.ts`), not `as unknown as`.
 - `no-runtime-typeof` bans every `typeof`: branch on the declared member, parse wire values with a module-scope `z.number()` and read `.success`, or return a discriminated result.
 - `no-shape-in-symbol-names` bans "shape" in any identifier. SwiftUI's `contentShape` is re-exported from `lib/swift-ui-geometry.ts` as `hitArea`, the one file-level disable in the tree.
 - vitest overrides are re-anchored by `scopeTo()` into the preset's own blocks, because a plugin rule is only resolvable in a block that enables the plugin.

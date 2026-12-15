@@ -14,18 +14,44 @@ const HOLD_MS = 60_000;
 const answered = { accepted: 1, nextSeq: 1, skipped: 0 };
 const PROFILE_WORK = "0b8f3c3e-6a51-4c4e-9f3b-2a7d5e1c9a10";
 
-// SAFETY: a fixture. The committer only reads the envelope, and the fake server takes any fields.
-const entry = (localId: string) =>
-    ({
-        deletedAt: null,
-        fields: { note: localId },
-        localId,
-        table: "transactions",
-        updatedAt: 1,
-    }) as unknown as PushRow;
+const entry = (localId: string): PushRow => ({
+    deletedAt: null,
+    fields: {
+        accountId: null,
+        amount: 0,
+        amountUsd: null,
+        categoryId: null,
+        currency: "USD",
+        customColor: null,
+        date: 0,
+        day: 0,
+        details: null,
+        emoji: null,
+        exchangeRate: null,
+        exchangeRateType: null,
+        icon: null,
+        imageColor: null,
+        imageKey: null,
+        income: false,
+        month: 0,
+        note: localId,
+        onceRecurring: false,
+        recurringCoefficient: 1,
+        recurringEndDate: null,
+        recurringType: 0,
+    },
+    localId,
+    table: "transactions",
+    updatedAt: 1,
+});
 
-const plan = (localId: string) =>
-    ({ deletedAt: 1, fields: {}, localId, table: "budgetPlans", updatedAt: 1 }) as unknown as PushRow;
+const plan = (localId: string): PushRow => ({
+    deletedAt: 1,
+    fields: { amount: null, categoryId: "food", currency: null, month: 0 },
+    localId,
+    table: "budgetPlans",
+    updatedAt: 1,
+});
 
 type Push = LedgerPusher["mutation"];
 

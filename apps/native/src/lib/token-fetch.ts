@@ -14,7 +14,6 @@ const RETRY_DELAYS = [Duration.seconds(1), Duration.seconds(2), Duration.seconds
 export class TokenFetchError extends Schema.TaggedError<TokenFetchError>()("TokenFetchError", {
     cause: Schema.Defect(),
 }) {
-    // oxlint-disable-next-line class-methods-use-this -- the fixed sentence is what a log of a failed token fetch reads
     override get message(): string {
         return "Convex token request failed";
     }

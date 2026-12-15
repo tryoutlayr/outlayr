@@ -43,7 +43,6 @@ export class SavingsGoalsError extends Schema.TaggedError<SavingsGoalsError>()("
 // `frozenInDisplay` reads a null `*Usd` as the FACE value, so a goal saved without one turns permanently wrong the day
 // the ledger's currency changes. Refusing is the only safe outcome.
 export class GoalValuationError extends Schema.TaggedError<GoalValuationError>()("GoalValuationError", {}) {
-    // oxlint-disable-next-line class-methods-use-this -- the fixed sentence is the copy the goal screens log
     override get message(): string {
         return "A goal's amounts could not be valued in USD.";
     }

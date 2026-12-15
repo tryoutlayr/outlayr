@@ -2,23 +2,31 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { prepareLedger } from "@/lib/dashboard-series-ledger";
 import { pendingDeletion } from "@/lib/installment-writes";
-import type { LedgerBooks } from "@/lib/ledger-books";
+import {
+    accountRow,
+    docOf,
+    installmentPlanRow,
+    installmentRow,
+    ledgerBooks,
+    outsidePaymentRow,
+    transactionRow,
+    transferRow,
+} from "@/lib/test-ledger";
 
 import { cadenceOf, freshTarget, installmentsSummary, monthTotals, owingAfter, planViews, visibleRows } from "./model";
-import type { InstallmentView } from "./model";
+import type { ComingRow, InstallmentView, PlanView } from "./model";
 
 const NOW = Date.parse("2026-11-10T15:00:00Z");
 const DUE = ["2026-10-01", "2026-11-01", "2026-12-01"] as const;
 
 const envelope = (localId: string) => ({ deletedAt: null, deviceId: "d", localId, seq: 1, updatedAt: 0, userId: "u" });
-const account = (localId: string, kind: "asset" | "liability") => ({
-    ...envelope(localId),
-    currency: "USD",
-    initialBalance: 0,
-    initialBalanceDate: 0,
-    kind,
-    name: localId,
-});
+const account = (localId: string, kind: "asset" | "liability") =>
+    accountRow({
+        ...envelope(localId),
+        initialBalanceUsd: 0,
+        kind,
+        name: localId,
+    });
 
 function ledgerWith({
     allocations = [],
@@ -36,88 +44,102 @@ function ledgerWith({
     transfers?: [number, string][];
 }) {
     return prepareLedger(
-        {
+        ledgerBooks({
             accounts: [account("card", "liability"), account("checking", "asset")],
             appMeta: [{ key: "timeZone", value: "UTC" }],
-            budgetPlans: [],
-            budgets: [],
-            categories: [],
-            exchangeRates: [],
-            installmentAllocations: allocations.map(([amount, transferId], index) => ({
-                ...envelope(`alloc${index}`),
-                amount,
-                dateCreated: Date.parse("2026-11-01T12:00:00Z"),
-                planId: "plan",
-                transferId,
-            })),
-            installmentPlans: [{ ...envelope("plan"), accountId: "card", dateCreated: 0, transactionId: "desk" }],
-            installments: DUE.map((day, index) => ({
-                ...envelope(`i${index + 1}`),
-                amount: 100,
-                deletedAt: deleted.includes(`i${index + 1}`) ? NOW : null,
-                dueDate: Date.parse(`${day}T00:00:00Z`),
-                planId: "plan",
-                sequence: index + 1,
-            })),
-            mainBudget: [],
-            outsideMoves: [],
-            outsidePayments: outside.map(([amount, day], index) => ({
-                ...envelope(`out${index}`),
-                amount,
-                amountUsd: amount,
-                date: Date.parse(`${day}T12:00:00Z`),
-                planId: "plan",
-            })),
-            savingsGoals: [],
-            transactionSplits: [],
+            installmentAllocations: allocations.map(([amount, transferId], index) =>
+                docOf<"installmentAllocations">({
+                    ...envelope(`alloc${index}`),
+                    amount,
+                    dateCreated: Date.parse("2026-11-01T12:00:00Z"),
+                    planId: "plan",
+                    transferId,
+                })
+            ),
+            installmentPlans: [
+                installmentPlanRow({
+                    ...envelope("plan"),
+                    accountId: "card",
+                    transactionId: "desk",
+                }),
+            ],
+            installments: DUE.map((day, index) =>
+                installmentRow({
+                    ...envelope(`i${index + 1}`),
+                    amount: 100,
+                    deletedAt: deleted.includes(`i${index + 1}`) ? NOW : null,
+                    dueDate: Date.parse(`${day}T00:00:00Z`),
+                    planId: "plan",
+                    sequence: index + 1,
+                })
+            ),
+            outsidePayments: outside.map(([amount, day], index) =>
+                outsidePaymentRow({
+                    ...envelope(`out${index}`),
+                    amount,
+                    amountUsd: amount,
+                    date: Date.parse(`${day}T12:00:00Z`),
+                    planId: "plan",
+                })
+            ),
             transactions: [
-                {
+                transactionRow({
                     ...envelope("desk"),
                     accountId: "card",
                     amount: 300,
                     amountUsd: 300,
-                    categoryId: null,
-                    currency: "USD",
                     date: Date.parse("2026-09-01T12:00:00Z"),
-                    income: false,
+                    day: Date.parse("2026-09-01T00:00:00Z"),
+                    month: Date.parse("2026-09-01T00:00:00Z"),
                     note: "Desk",
-                },
-                ...fees.map(([amount, installmentId], index) => ({
-                    ...envelope(`fee${index}`),
-                    accountId: "card",
-                    amount,
-                    amountUsd: amount,
-                    categoryId: null,
-                    currency: "USD",
-                    date: Date.parse("2026-11-05T12:00:00Z"),
-                    income: false,
-                    installmentId,
-                    note: "Late fee",
-                })),
+                }),
+                ...fees.map(([amount, installmentId], index) =>
+                    transactionRow({
+                        ...envelope(`fee${index}`),
+                        accountId: "card",
+                        amount,
+                        amountUsd: amount,
+                        date: Date.parse("2026-11-05T12:00:00Z"),
+                        day: Date.parse("2026-11-05T00:00:00Z"),
+                        installmentId,
+                        month: Date.parse("2026-11-05T00:00:00Z"),
+                        note: "Late fee",
+                    })
+                ),
             ],
             transfers: [
-                ...transfers.map(([amount, day], index) => ({
-                    ...envelope(`move${index}`),
-                    date: Date.parse(`${day}T12:00:00Z`),
-                    fromAccountId: "checking",
-                    fromAmount: amount,
-                    installmentPlanId: "plan",
-                    toAccountId: "card",
-                    toAmount: amount,
-                })),
-                ...funding.map(([amount, day, id]) => ({
-                    ...envelope(id),
-                    date: Date.parse(`${day}T12:00:00Z`),
-                    fromAccountId: "checking",
-                    fromAmount: amount,
-                    installmentPlanId: null,
-                    toAccountId: "card",
-                    toAmount: amount,
-                    toCurrency: "USD",
-                })),
+                ...transfers.map(([amount, day], index) =>
+                    transferRow({
+                        ...envelope(`move${index}`),
+                        date: Date.parse(`${day}T12:00:00Z`),
+                        day: Date.parse(`${day}T00:00:00Z`),
+                        fromAccountId: "checking",
+                        fromAmount: amount,
+                        fromAmountUsd: amount,
+                        installmentPlanId: "plan",
+                        month: Date.parse(`${day.slice(0, 8)}01T00:00:00Z`),
+                        toAccountId: "card",
+                        toAmount: amount,
+                        toAmountUsd: amount,
+                    })
+                ),
+                ...funding.map(([amount, day, id]) =>
+                    transferRow({
+                        ...envelope(id),
+                        date: Date.parse(`${day}T12:00:00Z`),
+                        day: Date.parse(`${day}T00:00:00Z`),
+                        fromAccountId: "checking",
+                        fromAmount: amount,
+                        fromAmountUsd: amount,
+                        installmentPlanId: null,
+                        month: Date.parse(`${day.slice(0, 8)}01T00:00:00Z`),
+                        toAccountId: "card",
+                        toAmount: amount,
+                        toAmountUsd: amount,
+                    })
+                ),
             ],
-            // SAFETY: rows carry what the plan reader reads, the validators are not under test.
-        } as unknown as LedgerBooks,
+        }),
         NOW
     );
 }
@@ -208,12 +230,66 @@ describe("cadenceOf", () => {
     });
 });
 
+const planView = (name: string): PlanView => ({
+    account: {
+        currency: "USD",
+        id: "plan",
+        look: { color: null, emoji: null, icon: null, imageKey: null, name, person: false },
+        name,
+    },
+    cadence: null,
+    categoryId: null,
+    count: 0,
+    currency: "USD",
+    each: null,
+    finished: false,
+    id: "plan",
+    left: 0,
+    look: null,
+    name,
+    next: null,
+    overdue: null,
+    paid: 0,
+    paidCount: 0,
+    paidOff: null,
+    payments: [],
+    price: 0,
+    purchaseDay: null,
+    rows: [],
+    scheduled: 0,
+    upfront: null,
+});
+
+const installmentView = (
+    id: string,
+    day: string,
+    amount: number,
+    sequence: number,
+    fee = 0,
+    at = `${day}T00:00:00Z`
+): InstallmentView => ({
+    amount,
+    covered: 0,
+    day,
+    dueAt: Date.parse(at),
+    fee,
+    feeIds: [],
+    id,
+    leftAfter: amount,
+    overdue: false,
+    owed: amount,
+    paidFrom: null,
+    paidOn: null,
+    remaining: amount,
+    sequence,
+    status: "unpaid",
+});
+
 describe("month strip", () => {
-    const coming = (day: string, remaining: number) =>
-        ({
-            plan: { currency: "USD", finished: false, name: day, rows: [] },
-            row: { day, remaining },
-        }) as unknown as Parameters<typeof monthTotals>[0][number];
+    const coming = (day: string, remaining: number): ComingRow => ({
+        plan: planView(day),
+        row: { ...installmentView(`i-${day}`, day, remaining, 1), remaining },
+    });
 
     it("walks the month edges from the ledger's today, carrying the overdue rows into every cell", () => {
         const totals = monthTotals(
@@ -261,17 +337,7 @@ describe("month strip", () => {
 
 describe("pay preview", () => {
     const installment = (id: string, day: string, amount: number, sequence: number, fee = 0, at = `${day}T00:00:00Z`) =>
-        ({
-            amount,
-            covered: 0,
-            day,
-            dueAt: Date.parse(at),
-            fee,
-            id,
-            remaining: amount,
-            sequence,
-            status: "unpaid",
-        }) as unknown as InstallmentView;
+        installmentView(id, day, amount, sequence, fee, at);
     const rows = [
         installment("one", "2026-12-01", 100, 1),
         installment("two", "2027-01-01", 100, 2),

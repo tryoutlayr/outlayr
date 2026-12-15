@@ -1,7 +1,9 @@
+import type { Doc } from "@outlayr/backend/convex/_generated/dataModel";
 import { describe, expect, it } from "vite-plus/test";
 
 import { prepareLedger } from "./dashboard-series-ledger";
-import type { LedgerBooks } from "./ledger-books";
+import type { RateRow } from "./ledger-books";
+import { accountRow, ledgerBooks, rateRow, transactionRow, transferRow } from "./test-ledger";
 import {
     editedTransfer,
     repriced,
@@ -29,83 +31,72 @@ const envelope = (localId: string) => ({
     updatedAt: OCT,
     userId: "u",
 });
-const account = (localId: string, currency: string) => ({
-    ...envelope(localId),
-    currency,
-    initialBalance: 0,
-    initialBalanceDate: 0,
-    name: localId,
-});
-const move = (extra: Record<string, unknown> = {}) => ({
-    ...envelope("t1"),
-    date: OCT,
-    day: OCT,
-    exchangeRate: 500,
-    exchangeRateType: "official",
-    fromAccountId: "chase",
-    fromAmount: 100,
-    fromAmountUsd: 100,
-    fromCurrency: "USD",
-    month: OCT,
-    note: "",
-    toAccountId: "banco",
-    toAmount: 50_000,
-    toAmountUsd: 100,
-    toCurrency: "VES",
-    ...extra,
-});
-const fee = (extra: Record<string, unknown> = {}) => ({
-    ...envelope("f1"),
-    accountId: "chase",
-    amount: 2,
-    amountUsd: 2,
-    categoryId: null,
-    currency: "USD",
-    date: OCT,
-    day: OCT,
-    income: false,
-    month: OCT,
-    note: "wire",
-    transferId: "t1",
-    ...extra,
-});
+const account = (localId: string, currency: string) =>
+    accountRow({
+        ...envelope(localId),
+        currency,
+        initialBalanceUsd: 0,
+        name: localId,
+    });
+const move = (extra: Partial<Doc<"transfers">> = {}) =>
+    transferRow({
+        ...envelope("t1"),
+        date: OCT,
+        dateCreated: OCT,
+        day: OCT,
+        exchangeRate: 500,
+        exchangeRateType: "official",
+        fromAccountId: "chase",
+        fromAmount: 100,
+        fromAmountUsd: 100,
+        month: OCT,
+        toAccountId: "banco",
+        toAmount: 50_000,
+        toAmountUsd: 100,
+        toCurrency: "VES",
+        ...extra,
+    });
+const fee = (extra: Partial<Doc<"transactions">> = {}) =>
+    transactionRow({
+        ...envelope("f1"),
+        accountId: "chase",
+        amount: 2,
+        amountUsd: 2,
+        date: OCT,
+        day: OCT,
+        month: OCT,
+        note: "wire",
+        transferId: "t1",
+        ...extra,
+    });
 
-const ledgerWith = (transfer: unknown, transactions: unknown[] = [], exchangeRates: unknown[] = []) =>
+const ledgerWith = (
+    transfer: Doc<"transfers">,
+    transactions: readonly Doc<"transactions">[] = [],
+    exchangeRates: readonly RateRow[] = []
+) =>
     prepareLedger(
-        {
+        ledgerBooks({
             accounts: [account("chase", "USD"), account("banco", "VES"), account("wise", "USD")],
             appMeta: [
                 { key: "timeZone", value: "America/Caracas" },
                 { key: "currency", value: "USD" },
             ],
-            budgetPlans: [],
-            budgets: [],
-            categories: [],
             exchangeRates,
-            installmentAllocations: [],
-            installmentPlans: [],
-            installments: [],
-            mainBudget: [],
-            outsideMoves: [],
-            outsidePayments: [],
-            savingsGoals: [],
-            transactionSplits: [],
             transactions,
             transfers: [transfer],
-            // SAFETY: rows carry what these rules read, the validators are not under test.
-        } as unknown as LedgerBooks,
+        }),
         NOW
     );
 
-const rate = (quote: string, value: number) => ({
-    _id: quote,
-    date: "2026-10-01",
-    quote,
-    rate: value,
-    rateType: "official",
-});
+const rate = (quote: string, value: number): RateRow =>
+    rateRow({ _id: quote, date: "2026-10-01", quote, rate: value, rateType: "official" });
 
-const baseFor = (transactions: unknown[], transfer: unknown, rates: unknown[]) => {
+const baseFor = (
+    transactions: readonly Doc<"transactions">[],
+    transfer: Doc<"transfers">,
+    rates: readonly RateRow[]
+) => {
     const ledger = ledgerWith(transfer, transactions, rates);
     const [doc] = ledger.books.transfers;
     if (!doc) {
@@ -114,7 +105,11 @@ const baseFor = (transactions: unknown[], transfer: unknown, rates: unknown[]) =
     return { base: transferBaseOf(ledger, doc), doc, ledger };
 };
 
-const editOf = (transactions: unknown[], change: (values: TransferValues) => TransferValues, transfer = move()) => {
+const editOf = (
+    transactions: readonly Doc<"transactions">[],
+    change: (values: TransferValues) => TransferValues,
+    transfer: Doc<"transfers"> = move()
+) => {
     const { base, doc, ledger } = baseFor(transactions, transfer, [rate("VES", 500)]);
     const input = transferInputOf(ledger, base, change(base.start));
     return {

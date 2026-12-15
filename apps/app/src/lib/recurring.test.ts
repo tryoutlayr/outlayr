@@ -1,9 +1,9 @@
+import type { Doc } from "@outlayr/backend/convex/_generated/dataModel";
 import { occurrenceId } from "@outlayr/money/occurrence";
 import { RECURRING_TYPE, stepWall } from "@outlayr/money/recurrence";
 import { describe, expect, it } from "vite-plus/test";
 
 import { prepareLedger } from "./dashboard-series-ledger";
-import type { LedgerBooks } from "./ledger-books";
 import type { CommitRow } from "./ledger-committer";
 import {
     candidateCharges,
@@ -17,77 +17,53 @@ import {
 } from "./recurring";
 import type { HistoryEntry, RecurringBook } from "./recurring";
 import { deletedSchedule, editedSchedule, loggedCharge, pausedSchedule, resumedSchedule } from "./recurring-writes";
+import { accountRow, categoryRow, ledgerBooks, transactionRow } from "./test-ledger";
 
 // 11:00 on Nov 8 in Caracas (UTC-4).
 const NOW = Date.parse("2026-11-08T15:00:00Z");
 
 const envelope = (localId: string) => ({ deletedAt: null, deviceId: "d", localId, seq: 1, updatedAt: 5, userId: "u" });
 
-const doc = (localId: string, date: string, extra: Record<string, unknown> = {}) => ({
-    ...envelope(localId),
-    accountId: "chase",
-    amount: 65,
-    amountUsd: 65,
-    categoryId: "subs",
-    currency: "USD",
-    customColor: null,
-    date: Date.parse(date),
-    day: Date.parse(date),
-    details: null,
-    emoji: null,
-    exchangeRate: null,
-    exchangeRateType: "official",
-    icon: null,
-    imageColor: null,
-    imageKey: null,
-    income: false,
-    month: Date.parse(date),
-    note: "T-Mobile",
-    onceRecurring: false,
-    recurringCoefficient: 1,
-    recurringEndDate: null,
-    recurringType: 0,
-    ...extra,
-});
+const doc = (localId: string, date: string, extra: Partial<Doc<"transactions">> = {}) =>
+    transactionRow({
+        ...envelope(localId),
+        accountId: "chase",
+        amount: 65,
+        amountUsd: 65,
+        categoryId: "subs",
+        date: Date.parse(date),
+        day: Date.parse(date),
+        exchangeRateType: "official",
+        month: Date.parse(date),
+        note: "T-Mobile",
+        ...extra,
+    });
 
 const monthly = { onceRecurring: true, recurringType: RECURRING_TYPE.monthly };
 
-const ledgerWith = (transactions: unknown[], now = NOW) =>
+const ledgerWith = (transactions: readonly Doc<"transactions">[], now = NOW) =>
     prepareLedger(
-        {
+        ledgerBooks({
             accounts: [
-                { ...envelope("chase"), currency: "USD", initialBalance: 0, initialBalanceDate: 0, name: "Chase" },
+                accountRow({
+                    ...envelope("chase"),
+                    initialBalanceUsd: 0,
+                    name: "Chase",
+                }),
             ],
             appMeta: [
                 { key: "timeZone", value: "America/Caracas" },
                 { key: "currency", value: "USD" },
             ],
-            budgetPlans: [],
-            budgets: [],
             categories: [
-                {
+                categoryRow({
                     ...envelope("subs"),
                     color: "#000",
-                    emoji: null,
-                    icon: null,
-                    income: false,
                     name: "Subscriptions",
-                    parentId: null,
-                    sortOrder: 0,
-                },
+                }),
             ],
-            exchangeRates: [],
-            installmentAllocations: [],
-            installmentPlans: [],
-            installments: [],
-            mainBudget: [],
-            outsideMoves: [],
-            outsidePayments: [],
-            savingsGoals: [],
-            transactionSplits: [],
             transactions,
-            transfers: [],
-        } as unknown as LedgerBooks,
+        }),
         now
     );
 
@@ -96,14 +72,18 @@ const modelOf = (ledger: ReturnType<typeof ledgerWith>, book: RecurringBook = EM
 
 /** The ledger after `rows` land, the way the local copy applies a commit. */
 function applied(ledger: ReturnType<typeof ledgerWith>, rows: readonly CommitRow[], now = NOW) {
-    const byId = new Map(ledger.books.transactions.map((row) => [row.localId, row as Record<string, unknown>]));
+    const byId = new Map(ledger.books.transactions.map((row) => [row.localId, row]));
     for (const row of rows) {
-        byId.set(row.localId, {
-            ...byId.get(row.localId),
-            ...envelope(row.localId),
-            ...row.fields,
-            deletedAt: row.deletedAt,
-        });
+        if (row.table !== "transactions") {
+            continue;
+        }
+        const existing = byId.get(row.localId);
+        byId.set(
+            row.localId,
+            existing
+                ? { ...existing, ...envelope(row.localId), ...row.fields, deletedAt: row.deletedAt }
+                : transactionRow({ ...envelope(row.localId), ...row.fields })
+        );
     }
     return ledgerWith(
         [...byId.values()].filter((row) => row.deletedAt === null),

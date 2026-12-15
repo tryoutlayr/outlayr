@@ -4,17 +4,26 @@ import { describe, expect, it } from "vite-plus/test";
 
 import type { LedgerBooks } from "./ledger-books";
 import { keepRateRow, quotedCurrencies, rateCursors } from "./public-rates";
+import { accountRow } from "./test-ledger";
 
 type RateBooks = Pick<LedgerBooks, "accounts" | "appMeta">;
 
-const booksWith = (currency: string, accounts: readonly string[], favourites?: string): RateBooks =>
-    ({
-        accounts: accounts.map((code, index) => ({ currency: code, deletedAt: null, localId: `a${index}` })),
-        appMeta: [
-            { key: "currency", value: currency },
-            ...(favourites === undefined ? [] : [{ key: "favouriteCurrencies", value: favourites }]),
-        ],
-    }) as unknown as RateBooks;
+const booksWith = (currency: string, accounts: readonly string[], favourites?: string): RateBooks => ({
+    accounts: accounts.map((code, index) =>
+        accountRow({
+            currency: code,
+            initialBalanceUsd: 0,
+            localId: `a${index}`,
+            name: code,
+            seq: index + 1,
+            sortOrder: index,
+        })
+    ),
+    appMeta: [
+        { key: "currency", value: currency },
+        ...(favourites === undefined ? [] : [{ key: "favouriteCurrencies", value: favourites }]),
+    ],
+});
 
 describe("quoted currencies", () => {
     it("names each non-USD account currency once", () => {

@@ -8,7 +8,8 @@ import { withLedgerLock } from "./ledger-lock";
 
 const STORE_KEY = "outlayr-account-deletion";
 
-export type DeletionProvider = "apple" | "google" | "password";
+const DeletionProvider = Schema.Literals(["apple", "google", "password"]);
+export type DeletionProvider = typeof DeletionProvider.Type;
 
 export interface Preparation {
     provider: DeletionProvider;
@@ -37,7 +38,7 @@ export function deletionProvider(providerIds: readonly string[]): DeletionProvid
 const decodePreparation = Schema.decodeUnknownOption(
     Schema.fromJsonString(
         Schema.Struct({
-            provider: Schema.Literals(["apple", "google", "password"]),
+            provider: DeletionProvider,
             receiptChallenge: Schema.String,
             resumeSecret: Schema.String,
             userId: Schema.String,

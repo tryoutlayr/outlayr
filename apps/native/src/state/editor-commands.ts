@@ -16,7 +16,6 @@ import { createCommand } from "./atom-command";
 class TagCreateError extends Schema.TaggedError<TagCreateError>()("TagCreateError", {
     cause: Schema.Defect(),
 }) {
-    // oxlint-disable-next-line class-methods-use-this -- one cause, no attribute: the message has nothing on the instance to read
     override get message(): string {
         return "The tag could not be created";
     }

@@ -2,34 +2,27 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { deletionOf, deletionRows } from "./category-writes";
 import type { LedgerBooks } from "./ledger-books";
+import { categoryRow } from "./test-ledger";
 
 type Category = LedgerBooks["categories"][number];
 
 const NOW = 1_800_000_000_000;
 
 const category = (localId: string, extra: Partial<Category> = {}): Category =>
-    // SAFETY: a fixture with live query keys, which the row type omits.
-    ({
-        _creationTime: 1,
-        _id: `id-${localId}`,
-        $key: `id-${localId}`,
-        $origin: "remote",
-        color: "#B56858",
-        dateCreated: 1,
-        deletedAt: null,
-        deviceId: "phone",
-        emoji: null,
-        icon: `icon-${localId}`,
-        income: false,
-        localId,
-        name: localId,
-        parentId: null,
-        seq: 3,
-        sortOrder: 0,
-        updatedAt: 2,
-        userId: "owner",
-        ...extra,
-    }) as unknown as Category;
+    Object.assign(
+        categoryRow({
+            color: "#B56858",
+            dateCreated: 1,
+            deviceId: "phone",
+            icon: `icon-${localId}`,
+            localId,
+            name: localId,
+            seq: 3,
+            updatedAt: 2,
+        }),
+        { $key: `id-${localId}`, $origin: "remote" },
+        extra
+    );
 
 describe("deleting a category", () => {
     const entry = (localId: string, categoryId: string, extra = {}) => ({

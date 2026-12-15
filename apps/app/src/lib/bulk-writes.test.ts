@@ -1,101 +1,92 @@
+import type { Doc } from "@outlayr/backend/convex/_generated/dataModel";
 import { describe, expect, it } from "vite-plus/test";
 
 import { bulkEdited, entryEdit, toAccount, toAmount, toCategory, toDay } from "./bulk-writes";
 import type { BulkChange } from "./bulk-writes";
 import { prepareLedger } from "./dashboard-series-ledger";
-import type { LedgerBooks } from "./ledger-books";
-import type { RecordBooks, SplitPart } from "./ledger-db";
+import type { RateRow } from "./ledger-books";
+import type { RecordBooks } from "./ledger-db";
+import {
+    accountRow,
+    categoryRow,
+    installmentPlanRow,
+    ledgerBooks,
+    rateRow,
+    transactionRow,
+    transactionSplitRow,
+} from "./test-ledger";
 
 const NOW = Date.parse("2026-11-08T15:00:00Z");
 const OCT = Date.parse("2026-10-01T15:00:00Z");
 
 const envelope = (localId: string) => ({ deletedAt: null, deviceId: "d", localId, seq: 1, updatedAt: 5, userId: "u" });
-const account = (localId: string, currency: string) => ({
-    ...envelope(localId),
-    currency,
-    initialBalance: 0,
-    initialBalanceDate: 0,
-    name: localId,
-});
-const entry = (localId: string, extra: Record<string, unknown> = {}) => ({
-    ...envelope(localId),
-    accountId: "chase",
-    amount: 100,
-    amountUsd: 100,
-    categoryId: "food",
-    currency: "USD",
-    customColor: null,
-    date: OCT,
-    day: OCT,
-    details: null,
-    emoji: null,
-    exchangeRate: null,
-    exchangeRateType: null,
-    icon: null,
-    imageColor: null,
-    imageKey: null,
-    income: false,
-    month: OCT,
-    note: localId,
-    onceRecurring: false,
-    recurringCoefficient: 1,
-    recurringEndDate: null,
-    recurringType: 0,
-    ...extra,
-});
-const category = (localId: string, income: boolean) => ({
-    ...envelope(localId),
-    color: null,
-    income,
-    name: localId,
-    parentId: null,
-    sortOrder: 0,
-});
+const account = (localId: string, currency: string) =>
+    accountRow({
+        ...envelope(localId),
+        currency,
+        initialBalanceUsd: 0,
+        name: localId,
+    });
+const entry = (localId: string, extra: Partial<Doc<"transactions">> = {}) =>
+    transactionRow({
+        ...envelope(localId),
+        accountId: "chase",
+        amount: 100,
+        amountUsd: 100,
+        categoryId: "food",
+        date: OCT,
+        day: OCT,
+        month: OCT,
+        note: localId,
+        ...extra,
+    });
+const category = (localId: string, income: boolean) =>
+    categoryRow({
+        ...envelope(localId),
+        income,
+        name: localId,
+    });
 
 const unsplit: RecordBooks = { attachments: [], splits: [] };
 const splitOf = (entryId: string, amounts: number[]): RecordBooks => ({
     attachments: [],
-    splits: amounts.map(
-        (amount, sortOrder) =>
-            // SAFETY: the rows carry every field the split check reads.
-            ({
-                ...envelope(`${entryId}-${sortOrder}`),
-                amount,
-                categoryId: "food",
-                sortOrder,
-                transactionId: entryId,
-            }) as unknown as SplitPart
+    splits: amounts.map((amount, sortOrder) =>
+        transactionSplitRow({
+            ...envelope(`${entryId}-${sortOrder}`),
+            amount,
+            categoryId: "food",
+            sortOrder,
+            transactionId: entryId,
+        })
     ),
 });
 
-const ledgerWith = (transactions: unknown[], installmentPlans: unknown[] = [], exchangeRates: unknown[] = []) =>
+const ledgerWith = (
+    transactions: readonly Doc<"transactions">[],
+    installmentPlans: readonly Doc<"installmentPlans">[] = [],
+    exchangeRates: readonly RateRow[] = []
+) =>
     prepareLedger(
-        {
+        ledgerBooks({
             accounts: [account("chase", "USD"), account("amex", "USD"), account("revolut", "EUR")],
             appMeta: [
                 { key: "timeZone", value: "America/Caracas" },
                 { key: "currency", value: "USD" },
             ],
-            budgetPlans: [],
-            budgets: [],
             categories: [category("food", false), category("rent", false), category("pay", true)],
             exchangeRates,
             installmentPlans,
-            installments: [],
-            mainBudget: [],
-            outsideMoves: [],
-            outsidePayments: [],
-            savingsGoals: [],
-            transactionSplits: [],
             transactions,
-            transfers: [],
-            // SAFETY: rows carry what these rules read, the validators are not under test.
-        } as unknown as LedgerBooks,
+        }),
         NOW
     );
 
-const run = (transactions: unknown[], ids: string[], change: BulkChange, plans: unknown[] = []) =>
-    bulkEdited(ledgerWith(transactions, plans), unsplit, ids, change, () => "fee note", NOW);
+const run = (
+    transactions: readonly Doc<"transactions">[],
+    ids: string[],
+    change: BulkChange,
+    plans: readonly Doc<"installmentPlans">[] = []
+) => bulkEdited(ledgerWith(transactions, plans), unsplit, ids, change, () => "fee note", NOW);
 
 const fieldsOf = (rows: ReturnType<typeof run>["rows"], id: string) =>
     new Map(Object.entries(rows.find((row) => row.localId === id)?.fields ?? {}));
@@ -140,7 +131,13 @@ describe("bulkEdited", () => {
             ],
             ["a-transfer", "charge", "bought", "card", "wire", "plain"],
             toAccount("amex"),
-            [{ ...envelope("p"), transactionId: "bought" }]
+            [
+                installmentPlanRow({
+                    ...envelope("p"),
+                    accountId: "chase",
+                    transactionId: "bought",
+                }),
+            ]
         );
         expect([count, skipped]).toStrictEqual([1, 5]);
         expect(rows.map((row) => row.localId)).not.toContain("wire");
@@ -159,7 +156,7 @@ describe("bulkEdited", () => {
 });
 
 describe("entryEdit", () => {
-    const edit = (transactions: unknown[], id: string, text: string) =>
+    const edit = (transactions: readonly Doc<"transactions">[], id: string, text: string) =>
         entryEdit(ledgerWith(transactions), unsplit, id, toAmount(text), () => "fee note", NOW);
 
     it("rewrites the amount in the entry's own currency and recharges a percentage fee", () => {
@@ -184,7 +181,13 @@ describe("entryEdit", () => {
     it("edits a plan's purchase alone, as the phone does, and still locks the plan's charges", () => {
         const ledger = ledgerWith(
             [entry("bought"), entry("charge", { installmentId: "i" })],
-            [{ ...envelope("p"), transactionId: "bought" }]
+            [
+                installmentPlanRow({
+                    ...envelope("p"),
+                    accountId: "chase",
+                    transactionId: "bought",
+                }),
+            ]
         );
         const bought = entryEdit(ledger, unsplit, "bought", toAmount("1,200.00"), () => "fee note", NOW);
         const rows = "rows" in bought ? bought.rows : [];
@@ -196,7 +199,10 @@ describe("entryEdit", () => {
     });
 
     it("refuses an amount its split no longer adds up to, and still recategorizes an entry whose split is off", () => {
-        const ledger = ledgerWith([entry("a")], [{ ...envelope("p"), transactionId: "a" }]);
+        const ledger = ledgerWith(
+            [entry("a")],
+            [installmentPlanRow({ ...envelope("p"), accountId: "chase", transactionId: "a" })]
+        );
         const note = () => "fee note";
         expect(entryEdit(ledger, splitOf("a", [60, 40]), "a", toAmount("120"), note, NOW)).toStrictEqual({
             refusal: "split",
@@ -211,7 +217,7 @@ describe("entryEdit", () => {
                 ledgerWith(
                     [entry("a", { amount: 10.4, amountUsd: 10.4 })],
                     [],
-                    [{ date: "2026-09-30", quote: "JPY", rate: 150, rateType: "official" }]
+                    [rateRow({ date: "2026-09-30", quote: "JPY", rate: 150, rateType: "official" })]
                 ),
                 splitOf("a", [5.6, 4.8]),
                 "a",

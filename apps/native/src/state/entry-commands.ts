@@ -102,7 +102,6 @@ export const checkLinkLogo = Effect.fn("Entry.checkLinkLogo")(function* checkLin
 });
 
 class NoLogoToCarryError extends Schema.TaggedError<NoLogoToCarryError>()("NoLogoToCarryError", {}) {
-    // oxlint-disable-next-line class-methods-use-this -- one fixed message, nothing on the instance to read
     override get message(): string {
         return "No logo to carry";
     }

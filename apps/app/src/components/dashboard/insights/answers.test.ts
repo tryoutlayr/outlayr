@@ -1,4 +1,3 @@
-import type { Doc, TableNames } from "@outlayr/backend/convex/_generated/dataModel";
 import { BUDGET_TYPE } from "@outlayr/money/budget-window";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { describe, expect, it } from "vite-plus/test";
@@ -9,6 +8,7 @@ import { categoryBudgets } from "../../../lib/dashboard-series";
 import type { CategoryBudget } from "../../../lib/dashboard-series";
 import { prepareLedger } from "../../../lib/dashboard-series-ledger";
 import { periodOf } from "../../../lib/dashboard-series-period";
+import { budgetRow, categoryRow, transactionRow } from "../../../lib/test-ledger";
 import { changesFromUsual, keptStreak, standouts, usualKeptShare, usualSpend } from "./answers";
 
 const at = (iso: string) => Date.parse(iso);
@@ -16,65 +16,38 @@ const NOW = at("2026-10-20T15:00:00Z");
 const ALL = { accounts: [] } as const;
 
 let sequence = 0;
-const docOf = <Table extends TableNames>(row: Omit<Doc<Table>, "_creationTime" | "_id">) =>
-    ({ _creationTime: 0, _id: `doc-${(sequence += 1)}`, ...row }) as unknown as Doc<Table>;
 const envelope = (localId: string) => {
     sequence += 1;
     return { deletedAt: null, deviceId: "device", localId, seq: sequence, updatedAt: 0, userId: "owner" };
 };
 
 const category = (localId: string, name: string, color: string | null, parentId: string | null = null) =>
-    docOf<"categories">({
+    categoryRow({
         ...envelope(localId),
         color,
-        dateCreated: 0,
-        emoji: null,
-        icon: null,
-        income: false,
         name,
         parentId,
-        sortOrder: 0,
     });
 
 const budget = (categoryId: string, limit: number) =>
-    docOf<"budgets">({
+    budgetRow({
         ...envelope(`budget-${categoryId}`),
         amount: limit,
         amountUsd: limit,
         categoryId,
-        currency: "USD",
-        dateCreated: 0,
-        green: false,
-        name: null,
-        rollover: false,
         startDate: at("2026-10-01T04:00:00Z"),
         type: BUDGET_TYPE.month,
     });
 
 const entry = (localId: string, iso: string, amount: number, categoryId: string) =>
-    docOf<"transactions">({
+    transactionRow({
         ...envelope(localId),
         accountId: "chase",
         amount,
         amountUsd: amount,
         categoryId,
-        currency: "USD",
-        customColor: null,
         date: at(iso),
         day: at(iso),
-        details: null,
-        emoji: null,
-        exchangeRate: null,
-        exchangeRateType: null,
-        icon: null,
-        imageColor: null,
-        imageKey: null,
-        income: false,
-        month: 0,
-        note: "",
-        onceRecurring: false,
-        recurringCoefficient: 1,
-        recurringEndDate: null,
         recurringType: RECURRING_TYPE.none,
     });
 

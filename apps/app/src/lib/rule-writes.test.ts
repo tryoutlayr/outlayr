@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import type { TagBooks } from "./ledger-db";
 import { linkRows, retagged, tagUseCounts } from "./rule-writes";
+import { docOf } from "./test-ledger";
 
 const retired = {
     deletedAt: 500,
@@ -35,26 +36,33 @@ describe("linkRows", () => {
     });
 });
 
-const tag = (localId: string, name: string, deletedAt: number | null = null) => ({
-    color: null,
-    deletedAt,
-    localId,
-    name,
-    sortOrder: 0,
-    updatedAt: 100,
-});
-const link = (localId: string, tagId: string) => ({
-    deletedAt: null,
-    localId,
-    restoredAt: null,
-    tagId,
-    transactionId: "entry-1",
-    updatedAt: 100,
-});
+const tag = (localId: string, name: string, deletedAt: number | null = null) =>
+    docOf<"tags">({
+        color: null,
+        deletedAt,
+        deviceId: "device",
+        localId,
+        name,
+        seq: 1,
+        sortOrder: 0,
+        updatedAt: 100,
+        userId: "owner",
+    });
+const link = (localId: string, tagId: string) =>
+    docOf<"transactionTags">({
+        deletedAt: null,
+        deviceId: "device",
+        localId,
+        restoredAt: null,
+        seq: 1,
+        tagId,
+        transactionId: "entry-1",
+        updatedAt: 100,
+        userId: "owner",
+    });
 
 describe("tagUseCounts", () => {
-    // SAFETY: rows carry what the counters read, the validators are not under test.
-    const books = {
+    const books: TagBooks = {
         links: [
             link("l-1", "bulk"),
             { ...link("l-2", "bulk"), localId: "l-2" },
@@ -64,7 +72,7 @@ describe("tagUseCounts", () => {
             { ...link("l-6", "home"), transactionId: "entry-gone" },
         ],
         tags: [tag("bulk", "bulk"), tag("home", "home"), tag("gone", "gone", 50)],
-    } as unknown as TagBooks;
+    };
 
     const transactions = [
         { deletedAt: null, localId: "entry-1" },
@@ -84,11 +92,10 @@ describe("tagUseCounts", () => {
 });
 
 describe("retagged", () => {
-    // SAFETY: rows carry what retagged reads, the validators are not under test.
-    const books = {
+    const books: TagBooks = {
         links: [link("l-bulk", "bulk"), link("l-home", "home"), link("l-gone", "gone")],
         tags: [tag("bulk", "bulk"), tag("home", "home"), tag("gone", "gone", 50)],
-    } as unknown as TagBooks;
+    };
 
     it("links known tags by name, creates new ones and retires the links it dropped", () => {
         const rows = retagged(books, "entry-1", ["Bulk", "road trip"], 900);

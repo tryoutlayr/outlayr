@@ -1,10 +1,10 @@
-import type { Doc } from "@outlayr/backend/convex/_generated/dataModel";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { describe, expect, it } from "vite-plus/test";
 
 import { prepareLedger } from "@/lib/dashboard-series-ledger";
 import type { LedgerBooks } from "@/lib/ledger-books";
 import type { Schedule, Seed } from "@/lib/recurring";
+import { categoryRow, transactionRow, transactionSplitRow } from "@/lib/test-ledger";
 
 import { yearPlanOf } from "./plan-model";
 
@@ -21,41 +21,32 @@ const envelope = (localId: string, seq: number) => ({
 });
 
 const category = (localId: string, seq: number) =>
-    ({
+    categoryRow({
         ...envelope(localId, seq),
         color: "#000000",
-        dateCreated: 0,
-        emoji: null,
-        icon: null,
-        income: false,
         name: localId,
-        parentId: null,
-        sortOrder: 0,
-    }) as unknown as Doc<"categories">;
+    });
 
 const entry = (localId: string, iso: string, amount: number, categoryId: string) =>
-    ({
+    transactionRow({
         ...envelope(localId, 1),
         accountId: "a",
         amount,
         amountUsd: amount,
         categoryId,
-        currency: "USD",
         date: at(iso),
         day: at(iso),
-        income: false,
-        note: "",
         recurringType: RECURRING_TYPE.none,
-    }) as unknown as Doc<"transactions">;
+    });
 
 const part = (transactionId: string, categoryId: string, amount: number, sortOrder: number) =>
-    ({
+    transactionSplitRow({
         ...envelope(`part-${transactionId}-${sortOrder}`, sortOrder),
         amount,
         categoryId,
         sortOrder,
         transactionId,
-    }) as unknown as Doc<"transactionSplits">;
+    });
 
 const books: LedgerBooks = {
     accounts: [],
@@ -97,7 +88,31 @@ const schedule: Schedule = {
     next: { at: at("2026-11-20T12:00:00Z"), day: "2026-11-20" },
     pause: null,
     perMonth: 100,
-    seed: { categoryId: "food", income: false, localId: "sub" } as unknown as Seed,
+    seed: {
+        accountId: "a",
+        amount: 100,
+        amountUsd: 100,
+        categoryId: "food",
+        currency: "USD",
+        customColor: null,
+        date: at("2026-11-20T12:00:00Z"),
+        day: at("2026-11-20T12:00:00Z"),
+        details: null,
+        emoji: null,
+        exchangeRate: null,
+        exchangeRateType: null,
+        icon: null,
+        imageColor: null,
+        imageKey: null,
+        income: false,
+        localId: "sub",
+        month: 0,
+        note: "",
+        onceRecurring: true,
+        recurringCoefficient: 1,
+        recurringEndDate: null,
+        recurringType: RECURRING_TYPE.monthly,
+    } satisfies Seed,
     startDay: "2026-11-20",
     state: "active",
     worth: 100,

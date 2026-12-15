@@ -20,7 +20,6 @@ const openAppInfo = Effect.ignore(Effect.tryPromise(() => openSettings()));
 class LanguagePageError extends Schema.TaggedError<LanguagePageError>()("LanguagePageError", {
     cause: Schema.optional(Schema.Defect()),
 }) {
-    // oxlint-disable-next-line class-methods-use-this -- one cause, no attribute: the message has nothing on the instance to read
     override get message(): string {
         return "The app language page could not be opened";
     }

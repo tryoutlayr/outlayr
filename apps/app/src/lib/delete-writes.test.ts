@@ -1,17 +1,22 @@
+import type { Doc } from "@outlayr/backend/convex/_generated/dataModel";
 import { occurrenceFeeId, occurrenceId } from "@outlayr/money/occurrence";
 import { describe, expect, it } from "vite-plus/test";
 
 import { deletionOf } from "./delete-writes";
 import type { LedgerBooks } from "./ledger-books";
+import {
+    installmentPlanRow,
+    installmentRow,
+    ledgerBooks,
+    outsidePaymentRow,
+    transactionRow,
+    transferRow,
+} from "./test-ledger";
 
 const NOW = Date.parse("2026-11-08T15:00:00Z");
 const LAST_CHARGE = Date.parse("2026-10-15T15:00:00Z");
 
 const envelope = (localId: string) => ({
-    $key: localId,
-    $origin: "remote",
-    _creationTime: 1,
-    _id: `doc-${localId}`,
     deletedAt: null,
     deviceId: "phone",
     localId,
@@ -20,47 +25,33 @@ const envelope = (localId: string) => ({
     userId: "owner",
 });
 
-const entry = (localId: string, extra: Record<string, unknown> = {}) => ({
-    ...envelope(localId),
-    accountId: "chase",
-    amount: 10,
-    amountUsd: 10,
-    categoryId: "food",
-    currency: "USD",
-    customColor: null,
-    date: LAST_CHARGE,
-    day: LAST_CHARGE,
-    details: null,
-    emoji: null,
-    exchangeRate: 1,
-    exchangeRateType: null,
-    icon: null,
-    imageColor: null,
-    imageKey: null,
-    income: false,
-    month: LAST_CHARGE,
-    note: localId,
-    onceRecurring: false,
-    recurringCoefficient: 1,
-    recurringEndDate: null,
-    recurringType: 0,
-    ...extra,
-});
+const liveKeys = (localId: string) => ({ $key: localId, $origin: "remote" });
+
+const entry = (localId: string, extra: Partial<Doc<"transactions">> = {}) =>
+    Object.assign(
+        transactionRow({
+            ...envelope(localId),
+            accountId: "chase",
+            amount: 10,
+            amountUsd: 10,
+            categoryId: "food",
+            date: LAST_CHARGE,
+            day: LAST_CHARGE,
+            exchangeRate: 1,
+            month: LAST_CHARGE,
+            note: localId,
+            ...extra,
+        }),
+        liveKeys(localId)
+    );
 
 const monthly = { onceRecurring: true, recurringAnchorDay: 15, recurringType: 3 };
 
-const booksWith = (patch: Partial<Record<keyof LedgerBooks, unknown[]>>) =>
-    ({
+const booksWith = (patch: Partial<LedgerBooks> = {}) =>
+    ledgerBooks({
         appMeta: [{ key: "currency", value: "USD" }],
-        exchangeRates: [],
-        installmentAllocations: [],
-        installmentPlans: [],
-        installments: [],
-        outsidePayments: [],
-        transactions: [],
-        transfers: [],
         ...patch,
-    }) as unknown as LedgerBooks;
+    });
 
 const idsOf = (rows: ReturnType<typeof deletionOf>["rows"]) => rows.map((row) => `${row.table}/${row.localId}`);
 
@@ -154,7 +145,24 @@ describe("deletionOf", () => {
     it("deletes a transfer with its fees, by the transfer or by a fee", () => {
         const books = booksWith({
             transactions: [entry("wire", { transferId: "move" })],
-            transfers: [{ ...envelope("move"), dateCreated: 1, fromAmount: 5, toAmount: 5 }],
+            transfers: [
+                Object.assign(
+                    transferRow({
+                        ...envelope("move"),
+                        date: LAST_CHARGE,
+                        dateCreated: 1,
+                        day: LAST_CHARGE,
+                        fromAccountId: "chase",
+                        fromAmount: 5,
+                        fromAmountUsd: 5,
+                        month: LAST_CHARGE,
+                        toAccountId: "savings",
+                        toAmount: 5,
+                        toAmountUsd: 5,
+                    }),
+                    liveKeys("move")
+                ),
+            ],
         });
         expect(idsOf(deletionOf(books, ["move"], NOW).rows)).toStrictEqual(["transactions/wire", "transfers/move"]);
         expect(idsOf(deletionOf(books, ["wire"], NOW).rows)).toStrictEqual(["transfers/move", "transactions/wire"]);
@@ -164,9 +172,32 @@ describe("deletionOf", () => {
         const { rows } = deletionOf(
             booksWith({
                 installmentAllocations: [],
-                installmentPlans: [{ ...envelope("plan"), transactionId: "macbook" }],
-                installments: [{ ...envelope("i1"), planId: "plan" }],
-                outsidePayments: [{ ...envelope("out"), planId: "plan" }],
+                installmentPlans: [
+                    installmentPlanRow({
+                        ...envelope("plan"),
+                        accountId: "chase",
+                        dateCreated: 1,
+                        transactionId: "macbook",
+                    }),
+                ],
+                installments: [
+                    installmentRow({
+                        ...envelope("i1"),
+                        amount: 10,
+                        dueDate: LAST_CHARGE,
+                        planId: "plan",
+                        sequence: 1,
+                    }),
+                ],
+                outsidePayments: [
+                    outsidePaymentRow({
+                        ...envelope("out"),
+                        amount: 10,
+                        amountUsd: 10,
+                        date: LAST_CHARGE,
+                        planId: "plan",
+                    }),
+                ],
                 transactions: [entry("macbook"), entry("late fee", { installmentId: "i1" })],
             }),
             ["macbook"],

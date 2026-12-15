@@ -1,4 +1,4 @@
-import type { Doc, TableNames } from "@outlayr/backend/convex/_generated/dataModel";
+import type { Doc } from "@outlayr/backend/convex/_generated/dataModel";
 import { BUDGET_TYPE } from "@outlayr/money/budget-window";
 import { accountBalances, ledgerGlance, ledgerOverview } from "@outlayr/money/ledger-view";
 import type { LedgerOpening } from "@outlayr/money/ledger-view";
@@ -23,6 +23,18 @@ import { netWorthPoints } from "./dashboard-series-net-worth";
 import { periodOf } from "./dashboard-series-period";
 import type { LedgerBooks } from "./ledger-books";
 import { pulled } from "./test-convex";
+import {
+    accountRow,
+    budgetRow,
+    categoryRow,
+    docOf,
+    installmentPlanRow,
+    outsideMoveRow,
+    outsidePaymentRow,
+    transactionRow,
+    transactionSplitRow,
+    transferRow,
+} from "./test-ledger";
 
 const at = (iso: string) => Date.parse(iso);
 const NOW = at("2026-10-20T15:00:00Z");
@@ -34,39 +46,21 @@ const envelope = (localId: string) => {
     sequence += 1;
     return { deletedAt: null, deviceId: "device", localId, seq: sequence, updatedAt: 0, userId: "owner" };
 };
-const docOf = <Table extends TableNames>(row: Omit<Doc<Table>, "_creationTime" | "_id">) =>
-    ({ _creationTime: 0, _id: `doc-${(sequence += 1)}`, ...row }) as unknown as Doc<Table>;
 
 const category = (
     localId: string,
     fields: { color: string | null; income?: boolean; name: string; parentId?: string }
 ) =>
-    docOf<"categories">({
+    categoryRow({
         ...envelope(localId),
-        dateCreated: 0,
-        emoji: null,
-        icon: null,
-        income: false,
-        parentId: null,
-        sortOrder: 0,
         ...fields,
     });
 
 const account = (localId: string, name: string, fields: Partial<Doc<"accounts">> = {}) =>
-    docOf<"accounts">({
+    accountRow({
         ...envelope(localId),
-        currency: "USD",
-        customColor: null,
-        dateCreated: 0,
-        emoji: null,
-        icon: null,
-        imageColor: null,
-        imageKey: null,
-        initialBalance: 0,
-        initialBalanceDate: 0,
         initialBalanceUsd: 0,
         name,
-        sortOrder: 0,
         ...fields,
     });
 
@@ -81,55 +75,32 @@ interface EntryFields {
 }
 
 const entry = (localId: string, iso: string, amount: number, fields: EntryFields = {}) =>
-    docOf<"transactions">({
+    transactionRow({
         ...envelope(localId),
         accountId: "chase",
         amount,
         amountUsd: amount,
-        categoryId: null,
-        currency: "USD",
-        customColor: null,
         date: at(iso),
         day: at(iso),
-        details: null,
-        emoji: null,
-        exchangeRate: null,
-        exchangeRateType: null,
-        icon: null,
-        imageColor: null,
-        imageKey: null,
-        income: false,
-        month: 0,
-        note: "",
-        onceRecurring: false,
-        recurringCoefficient: 1,
-        recurringEndDate: null,
         recurringType: RECURRING_TYPE.none,
         ...fields,
     });
 
 const transfer = (localId: string, iso: string, amount: number) =>
-    docOf<"transfers">({
+    transferRow({
         ...envelope(localId),
         date: at(iso),
-        dateCreated: 0,
         day: at(iso),
-        exchangeRate: null,
-        exchangeRateType: null,
         fromAccountId: "chase",
         fromAmount: amount,
         fromAmountUsd: amount,
-        fromCurrency: "USD",
-        month: 0,
-        note: "",
         toAccountId: "cash",
         toAmount: amount,
         toAmountUsd: amount,
-        toCurrency: "USD",
     });
 
 const part = (transactionId: string, categoryId: string, amount: number, sortOrder = 0) =>
-    docOf<"transactionSplits">({
+    transactionSplitRow({
         ...envelope(`part-${transactionId}-${sortOrder}`),
         amount,
         categoryId,
@@ -138,16 +109,11 @@ const part = (transactionId: string, categoryId: string, amount: number, sortOrd
     });
 
 const budget = (categoryId: string, limit: number) =>
-    docOf<"budgets">({
+    budgetRow({
         ...envelope(`budget-${categoryId}`),
         amount: limit,
         amountUsd: limit,
         categoryId,
-        currency: "USD",
-        dateCreated: 0,
-        green: false,
-        name: null,
-        rollover: false,
         startDate: at("2026-10-01T04:00:00Z"),
         type: BUDGET_TYPE.month,
     });
@@ -630,25 +596,23 @@ describe("net worth over time", () => {
             ],
             installmentAllocations: [],
             installmentPlans: [
-                docOf<"installmentPlans">({
+                installmentPlanRow({
                     ...envelope("plan"),
                     accountId: "card",
-                    dateCreated: 0,
                     transactionId: "t",
                 }),
             ],
             outsideMoves: [
-                docOf<"outsideMoves">({
+                outsideMoveRow({
                     ...envelope("move"),
                     accountId: "euro",
                     amount: 40.25,
                     amountUsd: 44,
                     date: at("2026-11-01T05:30:00Z"),
-                    note: "",
                 }),
             ],
             outsidePayments: [
-                docOf<"outsidePayments">({
+                outsidePaymentRow({
                     ...envelope("paid"),
                     amount: 33.33,
                     amountUsd: 33.33,
@@ -883,7 +847,7 @@ describe("a ledger rebuilt after one table changes", () => {
             source: "openexchangerates",
         });
     const outsidePayment = (amount: number) =>
-        docOf<"outsidePayments">({
+        outsidePaymentRow({
             ...envelope("paid"),
             amount,
             amountUsd: amount,
@@ -895,10 +859,9 @@ describe("a ledger rebuilt after one table changes", () => {
         appMeta: [...caracas, { key: "currency", value: "EUR" }],
         exchangeRates: [eurRate("2026-01-01", 0.9)],
         installmentPlans: [
-            docOf<"installmentPlans">({
+            installmentPlanRow({
                 ...envelope("plan"),
                 accountId: "chase",
-                dateCreated: 0,
                 transactionId: "rent",
             }),
         ],
@@ -921,8 +884,24 @@ describe("a ledger rebuilt after one table changes", () => {
         cutoff: at("2026-07-01T04:00:00Z"),
     };
     // Copies of every table share no cache entry with the edited books, so they compute from scratch.
-    const fromScratch = (shelf: LedgerBooks): LedgerBooks =>
-        Object.fromEntries(Object.entries(shelf).map(([table, rows]) => [table, [...rows]])) as unknown as LedgerBooks;
+    const fromScratch = (shelf: LedgerBooks): LedgerBooks => ({
+        accounts: [...shelf.accounts],
+        appMeta: [...shelf.appMeta],
+        budgetPlans: [...shelf.budgetPlans],
+        budgets: [...shelf.budgets],
+        categories: [...shelf.categories],
+        exchangeRates: [...shelf.exchangeRates],
+        installmentAllocations: [...shelf.installmentAllocations],
+        installmentPlans: [...shelf.installmentPlans],
+        installments: [...shelf.installments],
+        mainBudget: [...shelf.mainBudget],
+        outsideMoves: [...shelf.outsideMoves],
+        outsidePayments: [...shelf.outsidePayments],
+        savingsGoals: [...shelf.savingsGoals],
+        transactionSplits: [...shelf.transactionSplits],
+        transactions: [...shelf.transactions],
+        transfers: [...shelf.transfers],
+    });
     const figures = ({ books: _books, offsetAt: _offsetAt, rates: _rates, ...rest }: Ledger) => rest;
 
     it.each([
@@ -977,13 +956,12 @@ describe("a ledger rebuilt after one table changes", () => {
             (shelf: LedgerBooks) => ({
                 ...shelf,
                 outsideMoves: [
-                    docOf<"outsideMoves">({
+                    outsideMoveRow({
                         ...envelope("move"),
                         accountId: "cash",
                         amount: 12,
                         amountUsd: 12,
                         date: at("2026-10-07T16:00:00Z"),
-                        note: "",
                     }),
                 ],
             }),

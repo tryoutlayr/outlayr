@@ -30,11 +30,12 @@ const COMMIT_TIMEOUT_MS = 10_000;
 const OPEN_TIMEOUT_MS = 5000;
 
 export type MicFailure = "denied" | "insecure" | "noMicrophone" | "failed";
-export type ScribeFailure = "offline" | "provider" | "silent" | "unauthenticated";
+const ScribeFailure = Schema.Literals(["offline", "provider", "silent", "unauthenticated"]);
+export type ScribeFailure = typeof ScribeFailure.Type;
 
 export class ScribeError extends Schema.TaggedError<ScribeError>()("ScribeError", {
     message: Schema.String,
-    reason: Schema.Literals(["offline", "provider", "silent", "unauthenticated"]),
+    reason: ScribeFailure,
 }) {}
 
 const ServerErrorType = Schema.Literals([

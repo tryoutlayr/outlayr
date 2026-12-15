@@ -18,7 +18,6 @@ export class GoalAnchorUnvaluedError extends Schema.TaggedError<GoalAnchorUnvalu
     "GoalAnchorUnvaluedError",
     {}
 ) {
-    // oxlint-disable-next-line class-methods-use-this -- one fixed sentence, no attribute to read
     override get message(): string {
         return "The goal's account balance could not be valued exactly.";
     }

@@ -1,9 +1,9 @@
+import type { Doc } from "@outlayr/backend/convex/_generated/dataModel";
 import { describe, expect, it } from "vite-plus/test";
-
-import type { LedgerBooks } from "@/lib/ledger-books";
 
 import { prepareLedger } from "../../../lib/dashboard-series-ledger";
 import type { LedgerRow } from "../../../lib/dashboard-series-ledger";
+import { accountRow, categoryRow, ledgerBooks, transactionRow, transferRow } from "../../../lib/test-ledger";
 import type { FoldedRow } from "../home/rows";
 import { reviewIdsOf } from "../shell/review-count";
 import {
@@ -31,60 +31,39 @@ const envelope = (localId: string, seq: number) => ({
     userId: "owner",
 });
 
-const category = (localId: string, income = false) => ({
-    ...envelope(localId, 1),
-    color: "#000000",
-    emoji: null,
-    icon: null,
-    income,
-    name: localId,
-    parentId: null,
-    sortOrder: 0,
-});
+const category = (localId: string, income = false) =>
+    categoryRow({
+        ...envelope(localId, 1),
+        color: "#000000",
+        income,
+        name: localId,
+    });
 
-const account = (localId: string, currency: string) => ({
-    ...envelope(localId, 1),
-    currency,
-    initialBalance: 0,
-    initialBalanceDate: 0,
-    name: localId,
-});
+const account = (localId: string, currency: string) =>
+    accountRow({
+        ...envelope(localId, 1),
+        currency,
+        initialBalanceUsd: 0,
+        name: localId,
+    });
 
-const entry = (localId: string, iso: string, amount: number, extra: Record<string, unknown> = {}) => ({
-    ...envelope(localId, 1),
-    accountId: "chase",
-    amount,
-    amountUsd: amount,
-    categoryId: "food",
-    currency: "USD",
-    date: Date.parse(iso),
-    day: 0,
-    exchangeRate: null,
-    income: false,
-    note: localId,
-    onceRecurring: false,
-    recurringCoefficient: 1,
-    recurringEndDate: null,
-    recurringType: 0,
-    ...extra,
-});
+const entry = (localId: string, iso: string, amount: number, extra: Partial<Doc<"transactions">> = {}) =>
+    transactionRow({
+        ...envelope(localId, 1),
+        accountId: "chase",
+        amount,
+        amountUsd: amount,
+        categoryId: "food",
+        date: Date.parse(iso),
+        note: localId,
+        ...extra,
+    });
 
 const ledger = prepareLedger(
-    {
+    ledgerBooks({
         accounts: [account("chase", "USD"), account("savings", "USD")],
         appMeta: [{ key: "timeZone", value: "America/Caracas" }],
-        budgetPlans: [],
-        budgets: [],
         categories: [category("food"), category("salary", true)],
-        exchangeRates: [],
-        installmentAllocations: [],
-        installmentPlans: [],
-        installments: [],
-        savingsGoals: [],
-        transactionSplits: [],
-        mainBudget: [],
-        outsideMoves: [],
-        outsidePayments: [],
         transactions: [
             // 22:30 on Nov 7 in Caracas (UTC-4), already Nov 8 in UTC.
             entry("late dinner", "2026-11-08T02:30:00Z", 40),
@@ -96,20 +75,18 @@ const ledger = prepareLedger(
             entry("october", "2026-10-31T14:00:00Z", 8),
         ],
         transfers: [
-            {
+            transferRow({
                 ...envelope("move", 1),
                 date: Date.parse("2026-11-05T14:00:00Z"),
                 fromAccountId: "chase",
                 fromAmount: 500,
                 fromAmountUsd: 500,
-                fromCurrency: "USD",
-                note: "",
                 toAccountId: "savings",
                 toAmount: 500,
-                toCurrency: "USD",
-            },
+                toAmountUsd: 500,
+            }),
         ],
-    } as unknown as LedgerBooks,
+    }),
     NOW
 );
 
@@ -206,24 +183,12 @@ describe("dayRunsOf", () => {
 
     it("values a foreign-currency row in the ledger currency, as the footer does", () => {
         const foreign = prepareLedger(
-            {
+            ledgerBooks({
                 accounts: [account("chase", "USD")],
                 appMeta: [{ key: "timeZone", value: "America/Caracas" }],
-                budgetPlans: [],
-                budgets: [],
                 categories: [category("food")],
-                exchangeRates: [],
-                installmentAllocations: [],
-                installmentPlans: [],
-                installments: [],
-                savingsGoals: [],
-                transactionSplits: [],
-                mainBudget: [],
-                outsideMoves: [],
-                outsidePayments: [],
                 transactions: [entry("euro lunch", "2026-11-02T14:00:00Z", 50, { amountUsd: 54, currency: "EUR" })],
-                transfers: [],
-            } as unknown as LedgerBooks,
+            }),
             NOW
         );
         const listed = queryRows(foreign, query(), textOf);
@@ -282,25 +247,13 @@ describe("queryRows", () => {
 });
 
 describe("prepareLedger", () => {
-    const books = (transactions: readonly unknown[]) =>
-        ({
+    const books = (transactions: readonly Doc<"transactions">[]) =>
+        ledgerBooks({
             accounts: [account("chase", "USD")],
             appMeta: [{ key: "timeZone", value: "America/Caracas" }],
-            budgetPlans: [],
-            budgets: [],
             categories: [category("food")],
-            exchangeRates: [],
-            installmentAllocations: [],
-            installmentPlans: [],
-            installments: [],
-            savingsGoals: [],
-            transactionSplits: [],
-            mainBudget: [],
-            outsideMoves: [],
-            outsidePayments: [],
             transactions,
-            transfers: [],
-        }) as unknown as LedgerBooks;
+        });
 
     it("keeps future entries in upcoming, soonest first, and out of the rows the totals read", () => {
         const next = prepareLedger(

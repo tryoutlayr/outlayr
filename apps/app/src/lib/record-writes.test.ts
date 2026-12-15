@@ -1,11 +1,13 @@
+import type { Doc } from "@outlayr/backend/convex/_generated/dataModel";
 import { describe, expect, it } from "vite-plus/test";
 
 import { entryFiles } from "./entry-record";
 import type { Attachment, RecordBooks, SplitPart } from "./ledger-db";
 import { attachedFile, removedFile, splitRows } from "./record-writes";
+import { docOf, transactionSplitRow } from "./test-ledger";
 
 const AT = 1000;
-const envelope = (localId: string, extra: Record<string, unknown>) => ({
+const envelope = <Extra extends object>(localId: string, extra: Extra) => ({
     deletedAt: null,
     deviceId: "phone",
     localId,
@@ -15,24 +17,26 @@ const envelope = (localId: string, extra: Record<string, unknown>) => ({
     userId: "u",
     ...extra,
 });
-const part = (localId: string, extra: Record<string, unknown>) =>
-    // SAFETY: the rows carry every field these writes read; the Convex document ids are not under test.
-    envelope(localId, {
-        amount: 0,
-        categoryId: "food",
-        sortOrder: 0,
-        transactionId: "costco",
-        ...extra,
-    }) as unknown as SplitPart;
-const file = (localId: string, extra: Record<string, unknown>) =>
-    // SAFETY: as above.
-    envelope(localId, {
-        imageKey: `transaction-photos/u/${localId}.jpg`,
-        name: null,
-        sortOrder: 0,
-        transactionId: "costco",
-        ...extra,
-    }) as unknown as Attachment;
+const part = (localId: string, extra: Partial<Doc<"transactionSplits">>): SplitPart =>
+    transactionSplitRow({
+        ...envelope(localId, {
+            amount: 0,
+            categoryId: "food",
+            sortOrder: 0,
+            transactionId: "costco",
+            ...extra,
+        }),
+    });
+const file = (localId: string, extra: Partial<Doc<"transactionAttachments">>): Attachment =>
+    docOf<"transactionAttachments">(
+        envelope(localId, {
+            imageKey: `transaction-photos/u/${localId}.jpg`,
+            name: null,
+            sortOrder: 0,
+            transactionId: "costco",
+            ...extra,
+        })
+    );
 const books = (splits: SplitPart[], attachments: Attachment[] = []): RecordBooks => ({ attachments, splits });
 
 const ENTRY = { amount: 186.77, id: "costco" };

@@ -6,6 +6,7 @@ import type { Budget, BudgetDraft } from "./budget-writes";
 import { budgetPlanId, createdBudget, editedBudget, plannedMonths, windowAnchorDay } from "./budget-writes";
 import { prepareLedger, startOfDay } from "./dashboard-series-ledger";
 import type { LedgerBooks } from "./ledger-books";
+import { docOf } from "./test-ledger";
 
 const HOUR = 3_600_000;
 const NOW = Date.UTC(2026, 10, 10, 18);
@@ -119,14 +120,25 @@ describe("editedBudget", () => {
 
 describe("createdBudget", () => {
     it("replaces the live overall limit instead of adding a second one", () => {
-        const { categoryId: _, ...existing } = budget({ localId: "overall" });
-        const row = createdBudget(
-            ledgerOf({ mainBudget: [existing as unknown as LedgerBooks["mainBudget"][number]] }),
-            null,
-            draft({ amount: 2000 }),
-            "fresh-id",
-            NOW
-        );
+        const existing = budget({ localId: "overall" });
+        const overall = docOf<"mainBudget">({
+            amount: existing.amount,
+            amountUsd: existing.amountUsd,
+            currency: existing.currency,
+            dateCreated: existing.dateCreated,
+            deletedAt: existing.deletedAt,
+            deviceId: "device",
+            green: existing.green,
+            localId: existing.localId,
+            name: existing.name,
+            rollover: existing.rollover,
+            seq: 1,
+            startDate: existing.startDate,
+            type: existing.type,
+            updatedAt: existing.updatedAt,
+            userId: "owner",
+        });
+        const row = createdBudget(ledgerOf({ mainBudget: [overall] }), null, draft({ amount: 2000 }), "fresh-id", NOW);
         expect(row).toMatchObject({ fields: { amount: 2000 }, localId: "overall", table: "mainBudget" });
     });
 });

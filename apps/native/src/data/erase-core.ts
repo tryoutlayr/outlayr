@@ -25,13 +25,14 @@ import {
 } from "@/db/schema";
 import { transaction } from "@/db/transaction";
 
-export type EraseScope = "transactions" | "everything";
+const EraseScope = Schema.Literals(["transactions", "everything"]);
+export type EraseScope = typeof EraseScope.Type;
 
 export { ERASED_DATE, ERASED_TRANSACTION, ERASED_TRANSFER } from "@outlayr/money/erase";
 
 export class EraseLedgerError extends Schema.TaggedError<EraseLedgerError>()("EraseLedgerError", {
     cause: Schema.Defect(),
-    scope: Schema.Literals(["transactions", "everything"]),
+    scope: EraseScope,
 }) {
     override get message(): string {
         return `Erasing ${this.scope} failed`;

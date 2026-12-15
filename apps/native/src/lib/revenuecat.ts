@@ -101,7 +101,6 @@ export function onCustomerInfoUpdated(listener: CustomerInfoListener): () => voi
 export class PurchasesError extends Schema.TaggedError<PurchasesError>()("PurchasesError", {
     cause: Schema.Defect(),
 }) {
-    // oxlint-disable-next-line class-methods-use-this -- one cause, no attribute: the message has nothing on the instance to read
     override get message(): string {
         return "RevenueCat could not complete the request";
     }

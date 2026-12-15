@@ -7,7 +7,6 @@ import { openInAppBrowser } from "@/lib/app-handoff";
 export class OpenUrlError extends Schema.TaggedError<OpenUrlError>()("OpenUrlError", {
     cause: Schema.Defect(),
 }) {
-    // oxlint-disable-next-line class-methods-use-this -- one cause, no attribute: the message has nothing on the instance to read
     override get message(): string {
         return "No app could open the link";
     }

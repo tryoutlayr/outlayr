@@ -14,7 +14,6 @@ const BUDGET_PLAN_NAMESPACE = "5b1f0d8e-7c43-4f6a-9e2d-3a8c61b47f09";
 export class BudgetPlansError extends Schema.TaggedError<BudgetPlansError>()("BudgetPlansError", {
     cause: Schema.Defect(),
 }) {
-    // oxlint-disable-next-line class-methods-use-this -- one cause, no attribute: the message has nothing on the instance to read
     override get message(): string {
         return "Saving the plan failed";
     }

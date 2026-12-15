@@ -1,9 +1,10 @@
-import type { Doc, TableNames } from "@outlayr/backend/convex/_generated/dataModel";
+import type { Doc } from "@outlayr/backend/convex/_generated/dataModel";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { LedgerBooks } from "@/lib/ledger-books";
 
 import { prepareLedger } from "../../../../lib/dashboard-series-ledger";
+import { categoryRow, transactionRow, transactionSplitRow } from "../../../../lib/test-ledger";
 import { buildReport, columnsOf } from "./model";
 import type { Definition, TagBooks } from "./model";
 
@@ -11,24 +12,16 @@ const at = (iso: string) => Date.parse(iso);
 const NOW = at("2026-10-20T15:00:00Z");
 
 let sequence = 0;
-const docOf = <Table extends TableNames>(row: Omit<Doc<Table>, "_creationTime" | "_id">) =>
-    ({ _creationTime: 0, _id: `doc-${(sequence += 1)}`, ...row }) as unknown as Doc<Table>;
 const envelope = (localId: string) => {
     sequence += 1;
     return { deletedAt: null, deviceId: "device", localId, seq: sequence, updatedAt: 0, userId: "owner" };
 };
 
 const category = (localId: string, name: string, color: string) =>
-    docOf<"categories">({
+    categoryRow({
         ...envelope(localId),
         color,
-        dateCreated: 0,
-        emoji: null,
-        icon: null,
-        income: false,
         name,
-        parentId: null,
-        sortOrder: 0,
     });
 
 const entry = (
@@ -38,35 +31,19 @@ const entry = (
     categoryId: string,
     extra: Partial<Doc<"transactions">> = {}
 ) =>
-    docOf<"transactions">({
+    transactionRow({
         ...envelope(localId),
         accountId: "chase",
         amount,
         amountUsd: amount,
         categoryId,
-        currency: "USD",
-        customColor: null,
         date: at(iso),
         day: at(iso),
-        details: null,
-        emoji: null,
-        exchangeRate: null,
-        exchangeRateType: null,
-        icon: null,
-        imageColor: null,
-        imageKey: null,
-        income: false,
-        month: 0,
-        note: "",
-        onceRecurring: false,
-        recurringCoefficient: 1,
-        recurringEndDate: null,
-        recurringType: 0,
         ...extra,
     });
 
 const part = (transactionId: string, categoryId: string, amount: number, sortOrder: number) =>
-    docOf<"transactionSplits">({
+    transactionSplitRow({
         ...envelope(`part-${sortOrder}`),
         amount,
         categoryId,

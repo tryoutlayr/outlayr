@@ -1,3 +1,4 @@
+import type { Doc } from "@outlayr/backend/convex/_generated/dataModel";
 import { describe, expect, it } from "vite-plus/test";
 
 import { planViews } from "@/components/dashboard/installments/model";
@@ -5,23 +6,36 @@ import { prepareLedger } from "@/lib/dashboard-series-ledger";
 import { freePayments } from "@/lib/installment-allocations";
 import { allocatedPayment } from "@/lib/installment-writes";
 import type { LedgerBooks } from "@/lib/ledger-books";
+import {
+    accountRow,
+    docOf,
+    installmentPlanRow,
+    installmentRow,
+    ledgerBooks,
+    transactionRow,
+    transferRow,
+} from "@/lib/test-ledger";
 
 const NOW = Date.parse("2026-11-10T15:00:00Z");
 const DUE = ["2026-10-01", "2026-11-01", "2026-12-01"] as const;
 
 const envelope = (localId: string) => ({ deletedAt: null, deviceId: "d", localId, seq: 1, updatedAt: 0, userId: "u" });
 
-const transfer = (localId: string, day: string, amount: number, change: Record<string, unknown> = {}) => ({
-    ...envelope(localId),
-    date: Date.parse(`${day}T12:00:00Z`),
-    fromAccountId: "checking",
-    fromAmount: amount,
-    installmentPlanId: null,
-    toAccountId: "card",
-    toAmount: amount,
-    toCurrency: "USD",
-    ...change,
-});
+const transfer = (localId: string, day: string, amount: number, change: Partial<Doc<"transfers">> = {}) =>
+    transferRow({
+        ...envelope(localId),
+        date: Date.parse(`${day}T12:00:00Z`),
+        day: Date.parse(`${day}T00:00:00Z`),
+        fromAccountId: "checking",
+        fromAmount: amount,
+        fromAmountUsd: amount,
+        installmentPlanId: null,
+        month: Date.parse(`${day.slice(0, 8)}01T00:00:00Z`),
+        toAccountId: "card",
+        toAmount: amount,
+        toAmountUsd: amount,
+        ...change,
+    });
 
 function ledgerWith({
     allocations = [],
@@ -31,66 +45,61 @@ function ledgerWith({
     transfers?: ReturnType<typeof transfer>[];
 }) {
     return prepareLedger(
-        {
+        ledgerBooks({
             accounts: [
-                {
+                accountRow({
                     ...envelope("card"),
-                    currency: "USD",
-                    initialBalance: 0,
-                    initialBalanceDate: 0,
+                    initialBalanceUsd: 0,
                     kind: "liability",
                     name: "card",
-                },
-                {
+                }),
+                accountRow({
                     ...envelope("checking"),
-                    currency: "USD",
-                    initialBalance: 0,
-                    initialBalanceDate: 0,
+                    initialBalanceUsd: 0,
                     kind: "asset",
                     name: "checking",
-                },
+                }),
             ],
             appMeta: [{ key: "timeZone", value: "UTC" }],
-            budgetPlans: [],
-            budgets: [],
-            categories: [],
-            exchangeRates: [],
-            installmentAllocations: allocations.map(([amount, transferId], index) => ({
-                ...envelope(`alloc${index}`),
-                amount,
-                dateCreated: Date.parse("2026-10-05T12:00:00Z"),
-                planId: "plan",
-                transferId,
-            })),
-            installmentPlans: [{ ...envelope("plan"), accountId: "card", dateCreated: 0, transactionId: "desk" }],
-            installments: DUE.map((day, index) => ({
-                ...envelope(`i${index + 1}`),
-                amount: 100,
-                dueDate: Date.parse(`${day}T00:00:00Z`),
-                planId: "plan",
-                sequence: index + 1,
-            })),
-            mainBudget: [],
-            outsideMoves: [],
-            outsidePayments: [],
-            savingsGoals: [],
-            transactionSplits: [],
+            installmentAllocations: allocations.map(([amount, transferId], index) =>
+                docOf<"installmentAllocations">({
+                    ...envelope(`alloc${index}`),
+                    amount,
+                    dateCreated: Date.parse("2026-10-05T12:00:00Z"),
+                    planId: "plan",
+                    transferId,
+                })
+            ),
+            installmentPlans: [
+                installmentPlanRow({
+                    ...envelope("plan"),
+                    accountId: "card",
+                    transactionId: "desk",
+                }),
+            ],
+            installments: DUE.map((day, index) =>
+                installmentRow({
+                    ...envelope(`i${index + 1}`),
+                    amount: 100,
+                    dueDate: Date.parse(`${day}T00:00:00Z`),
+                    planId: "plan",
+                    sequence: index + 1,
+                })
+            ),
             transactions: [
-                {
+                transactionRow({
                     ...envelope("desk"),
                     accountId: "card",
                     amount: 300,
                     amountUsd: 300,
-                    categoryId: null,
-                    currency: "USD",
                     date: Date.parse("2026-09-01T12:00:00Z"),
-                    income: false,
+                    day: Date.parse("2026-09-01T00:00:00Z"),
+                    month: Date.parse("2026-09-01T00:00:00Z"),
                     note: "Desk",
-                },
+                }),
             ],
             transfers,
-            // SAFETY: rows carry what the plan reader reads, the validators are not under test.
-        } as unknown as LedgerBooks,
+        }),
         NOW
     );
 }
@@ -132,10 +141,9 @@ describe("allocatedPayment", () => {
         const row = allocatedPayment({ id: "plan" }, { amount: 100, transferId: "fund" }, "alloc1", NOW);
         const books: LedgerBooks = {
             ...ledger.books,
-            // SAFETY: the allocator reads the row's fields, and prepareLedger's fixture is already loose.
             installmentAllocations: [
                 ...ledger.books.installmentAllocations,
-                { ...envelope("alloc1"), ...row.fields } as unknown as LedgerBooks["installmentAllocations"][number],
+                docOf<"installmentAllocations">({ ...envelope("alloc1"), ...row.fields }),
             ],
         };
         const [view] = planViews({ ...ledger, books });

@@ -37,7 +37,6 @@ const DeviceResetMarker = Schema.Struct({
 export type DeviceResetMarker = typeof DeviceResetMarker.Type;
 
 export class DeviceResetMarkerError extends Schema.TaggedError<DeviceResetMarkerError>()("DeviceResetMarkerError", {}) {
-    // oxlint-disable-next-line class-methods-use-this -- the fixed sentence is the copy the recovery screen shows
     override get message(): string {
         return "Malformed device reset marker";
     }
