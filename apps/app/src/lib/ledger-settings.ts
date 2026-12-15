@@ -1,5 +1,6 @@
 import { settingsOf } from "@outlayr/money/ledger-view";
 import type { LedgerSettings } from "@outlayr/money/ledger-view";
+import { zoneOffsets } from "@outlayr/money/ledger-zone";
 import { createTransaction } from "@tanstack/react-db";
 import type { DbClient } from "@tanstack/react-db";
 import { createContext, useContext } from "react";
@@ -55,6 +56,19 @@ export function writeSettings(db: DbClient, changes: Readonly<Record<string, str
         }
     });
     return transaction.when("settled");
+}
+
+const browserZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+// Only a ledger no device has named a zone for takes the browser's: old phone builds own `timeZone`, and a home zone
+// someone already set must survive every other browser that opens the ledger.
+export function claimHomeZone(db: DbClient, zone = browserZone()) {
+    const meta = db.collection(ledgerCollections.appMeta);
+    const named = ["homeTimeZone", "timeZone"].some((key) => (meta.get(key)?.value ?? null) !== null);
+    if (named || zoneOffsets(zone) === null) {
+        return Promise.resolve();
+    }
+    return writeSettings(db, { homeTimeZone: zone });
 }
 
 export function useDisplayFormat() {

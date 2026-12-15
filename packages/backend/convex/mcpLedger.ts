@@ -3,6 +3,7 @@ import registeredFunctions from "../confect/_generated/registeredFunctions/mcpLe
 export const accountBalances = registeredFunctions.accountBalances;
 export const budgetStatus = registeredFunctions.budgetStatus;
 export const exportCsv = registeredFunctions.exportCsv;
+export const ledgerDay = registeredFunctions.ledgerDay;
 export const netWorthHistory = registeredFunctions.netWorthHistory;
 export const recentTransactions = registeredFunctions.recentTransactions;
 export const searchTransactions = registeredFunctions.searchTransactions;

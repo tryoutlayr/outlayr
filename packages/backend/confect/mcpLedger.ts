@@ -8,6 +8,12 @@ export const McpUser = Schema.Struct({
     userId: Schema.String,
 });
 
+export const LedgerDay = Schema.Struct({
+    timeZone: Schema.NullOr(Schema.String),
+    today: Schema.String,
+    utcOffset: Schema.String,
+});
+
 export const RecentTransactionsInput = { limit: Schema.optional(Schema.Number) };
 
 const RecentTransactionFields = {

@@ -30,10 +30,17 @@ const instantOf = (value: string | null | undefined) => {
     return Number.isFinite(parsed) ? parsed : null;
 };
 
-// Noon UTC keeps a calendar day on the same date whichever zone reads it back.
+// Noon UTC keeps the date stable in any zone; the raw day lets the backend file it at noon in the ledger's zone.
 const dayOf = (value: string | null | undefined) => {
     const match = value === null || value === undefined ? null : DAY.exec(value);
-    return match === null ? null : Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 12);
+    return match === null
+        ? null
+        : { at: Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 12), day: match[0] };
+};
+
+const whenOf = (datetime: string | null | undefined, date: string | null | undefined) => {
+    const at = instantOf(datetime);
+    return at === null ? dayOf(date) : { at, day: undefined };
 };
 
 const kindOf = (type: string): BankAccountKind => {
@@ -98,9 +105,8 @@ export const toBankTransaction = (raw: PlaidTransaction): BankTransaction | null
         return null;
     }
     const currency = code.toUpperCase();
-    const occurredAt =
-        instantOf(raw.authorized_datetime) ?? dayOf(raw.authorized_date) ?? instantOf(raw.datetime) ?? dayOf(raw.date);
-    if (occurredAt === null) {
+    const occurred = whenOf(raw.authorized_datetime, raw.authorized_date) ?? whenOf(raw.datetime, raw.date);
+    if (occurred === null) {
         return null;
     }
     const base = {
@@ -112,13 +118,15 @@ export const toBankTransaction = (raw: PlaidTransaction): BankTransaction | null
         // The posted row carries a new id, so its `pending_transaction_id` keeps pending and posted as one entry.
         id: raw.pending_transaction_id ?? raw.transaction_id,
         status: raw.pending ? ("pending" as const) : ("posted" as const),
-        transactedAt: occurredAt,
+        transactedAt: occurred.at,
+        ...(occurred.day !== undefined && { transactedDay: occurred.day }),
     };
     if (raw.pending) {
         return base;
     }
-    const postedAt = instantOf(raw.datetime) ?? dayOf(raw.date);
-    return postedAt === null ? base : { ...base, postedAt };
+    // Balance snapshots compare against `postedAt`, so it keeps the bank's instant rather than ledger noon.
+    const posted = whenOf(raw.datetime, raw.date);
+    return posted === null ? base : { ...base, postedAt: posted.at };
 };
 
 export const toBankTransactions = (page: PlaidSync, accountId: string, nowMs: number): readonly BankTransaction[] => {

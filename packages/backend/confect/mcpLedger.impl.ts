@@ -8,9 +8,10 @@ import {
 } from "@outlayr/money/ledger-view";
 import {
     DAY_MS,
-    fixedOffset,
     dayStart,
+    fallbackZone,
     isoDay,
+    ledgerZoneName,
     monthWindow,
     utcDayStart,
     utcOffsetOf,
@@ -59,13 +60,14 @@ export const setting = Effect.fn("McpLedger.setting")(function* setting(userId: 
     return row?.value ?? null;
 });
 
-export const storedZone = Effect.fn("McpLedger.storedZone")(function* storedZone(userId: string) {
-    const timeZone = yield* setting(userId, "timeZone");
-    return timeZone === null ? null : zoneOffsets(timeZone);
+export const zoneName = Effect.fn("McpLedger.zoneName")(function* zoneName(userId: string) {
+    const [homeTimeZone, timeZone] = yield* Effect.all([setting(userId, "homeTimeZone"), setting(userId, "timeZone")]);
+    return ledgerZoneName(homeTimeZone, timeZone);
 });
 
 export const zoneOffset = Effect.fn("McpLedger.zoneOffset")(function* zoneOffset(userId: string, now: number) {
-    const zone = yield* storedZone(userId);
+    const name = yield* zoneName(userId);
+    const zone = name === null ? null : zoneOffsets(name);
     if (zone !== null) {
         return zone;
     }
@@ -78,7 +80,7 @@ export const zoneOffset = Effect.fn("McpLedger.zoneOffset")(function* zoneOffset
             "desc"
         )
         .first();
-    return fixedOffset(Option.match(latest, { onNone: () => 0, onSome: (row) => utcOffsetOf(row.day) }));
+    return fallbackZone(Option.getOrUndefined(latest)?.day);
 });
 
 export const ratesIn = Effect.fn("McpLedger.ratesIn")(function* ratesIn(...codes: string[]) {
@@ -126,7 +128,7 @@ export const recentTransactionsOf = Effect.fn("McpLedger.recentTransactions")(fu
     { limit }: { readonly limit?: number | undefined } = {}
 ) {
     const reader = yield* DatabaseReader;
-    const timeZone = yield* setting(userId, "timeZone");
+    const timeZone = yield* zoneName(userId);
     const now = yield* Clock.currentTimeMillis;
     const transactions = yield* reader
         .table(transactionsTable)
@@ -213,7 +215,7 @@ export const searchTransactionsOf = Effect.fn("McpLedger.searchTransactions")(fu
     } = {}
 ) {
     const reader = yield* DatabaseReader;
-    const timeZone = yield* setting(userId, "timeZone");
+    const timeZone = yield* zoneName(userId);
     const zone = timeZone === null ? null : zoneOffsets(timeZone);
     const numItems = Number.isFinite(limit)
         ? Math.max(1, Math.min(MAX_SEARCH_LIMIT, Math.trunc(limit ?? DEFAULT_SEARCH_LIMIT)))
@@ -668,7 +670,7 @@ export const exportCsvOf = Effect.fn("McpLedger.exportCsv")(function* exportCsv(
         return yield* new InvalidExportRange({ message: "Use YYYY-MM-DD dates with from on or before to." });
     }
     const reader = yield* DatabaseReader;
-    const timeZone = yield* setting(userId, "timeZone");
+    const timeZone = yield* zoneName(userId);
     const zone = timeZone === null ? null : zoneOffsets(timeZone);
     const ledgerCurrency = (yield* setting(userId, "currency")) ?? "USD";
     const fromMs = Date.parse(low);
@@ -740,6 +742,24 @@ const accountBalances = FunctionImpl.make(spec, "accountBalances", ({ user }) =>
 
 const budgetStatus = FunctionImpl.make(spec, "budgetStatus", ({ user }) => budgetStatusOf(user.userId));
 
+const utcOffsetLabel = (offsetMs: number) => {
+    const minutes = Math.abs(Math.round(offsetMs / 60_000));
+    const hours = String(Math.floor(minutes / 60)).padStart(2, "0");
+    return `${offsetMs < 0 ? "-" : "+"}${hours}:${String(minutes % 60).padStart(2, "0")}`;
+};
+
+const ledgerDay = FunctionImpl.make(spec, "ledgerDay", ({ user }) =>
+    Effect.gen(function* today() {
+        const { now, offsetAt } = yield* ledgerClock(user.userId);
+        const offsetMs = offsetAt(now);
+        return {
+            timeZone: yield* zoneName(user.userId),
+            today: isoDay(now, offsetMs),
+            utcOffset: utcOffsetLabel(offsetMs),
+        };
+    }).pipe(Effect.orDie)
+);
+
 const upcomingCharges = FunctionImpl.make(spec, "upcomingCharges", ({ user }) => upcomingChargesOf(user.userId));
 
 const searchTransactions = FunctionImpl.make(spec, "searchTransactions", ({ user, ...args }) =>
@@ -759,6 +779,7 @@ const netWorthHistory = FunctionImpl.make(spec, "netWorthHistory", ({ user, ...a
 );
 
 export default GroupImpl.make(spec).pipe(
+    Layer.provide(ledgerDay),
     Layer.provide(recentTransactions),
     Layer.provide(spendingSummary),
     Layer.provide(accountBalances),

@@ -51,6 +51,15 @@ export function zoneOffsets(timeZone: string): OffsetAt | null {
     return zone;
 }
 
+// The chosen home zone wins over the one old phone builds keep mirroring; a name Intl rejects is skipped.
+export function ledgerZoneName(homeTimeZone: string | null, timeZone: string | null): string | null {
+    return [homeTimeZone, timeZone].find((name) => name !== null && zoneOffsets(name) !== null) ?? null;
+}
+
+// A ledger no one named a zone for keeps the offset its newest entry was filed with, UTC before the first.
+export const fallbackZone = (newestDay: number | undefined): OffsetAt =>
+    fixedOffset(newestDay === undefined ? 0 : utcOffsetOf(newestDay));
+
 function buildZoneOffsets(timeZone: string): OffsetAt | null {
     let format: Intl.DateTimeFormat;
     try {

@@ -87,7 +87,7 @@ The day an entry is filed on, stored as midnight in the ledger zone.
 _Avoid_: date, timestamp
 
 **Ledger zone**:
-The time zone a ledger's calendar days are counted in. On a phone it is the device's zone; the web app and the server use the zone the phone last reported.
+The time zone a ledger's calendar days are counted in. On a phone it is the device's zone. The web app and the server use the synced `homeTimeZone`, else the `timeZone` the phone last reported, else the newest entry's offset. The web app sets `homeTimeZone` to the browser's zone only on a ledger with neither.
 _Avoid_: user time zone, local time
 
 **Ledger calendar**:

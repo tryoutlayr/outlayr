@@ -18,7 +18,7 @@ import { accountLook, buildLog, entryLook, placed } from "./ledger-log";
 import type { AccountSource, CategorySource, EntrySource, TransferSource } from "./ledger-log";
 import {
     DAY_MS,
-    fixedOffset,
+    fallbackZone,
     dayStart,
     isoDay,
     monthWindow,
@@ -26,6 +26,7 @@ import {
     utcOffsetOf,
     wall,
     wallDay,
+    ledgerZoneName,
     zoneOffsets,
 } from "./ledger-zone";
 import type { OffsetAt } from "./ledger-zone";
@@ -162,6 +163,7 @@ export const LEDGER_SETTING_KEYS = [
     "currency",
     "firstDayOfMonth",
     "firstWeekday",
+    "homeTimeZone",
     "incomeTracking",
     "showCents",
     "timeZone",
@@ -176,6 +178,7 @@ export interface LedgerSettings {
     firstWeekday: number;
     incomeTracking: boolean;
     showCents: boolean;
+    /** The zone days count in, resolved by `ledgerZoneName`; null leaves the newest entry's offset. */
     timeZone: string | null;
     use24HourClock: boolean;
 }
@@ -194,7 +197,7 @@ export function settingsOf(rows: readonly Setting[]): LedgerSettings {
         firstWeekday: Number.parseInt(value("firstWeekday") ?? "", 10) || 1,
         incomeTracking: flag("incomeTracking", true),
         showCents: flag("showCents", true),
-        timeZone: value("timeZone"),
+        timeZone: ledgerZoneName(value("homeTimeZone"), value("timeZone")),
         use24HourClock: flag("use24HourClock", false),
     };
 }
@@ -214,7 +217,7 @@ const latestEntryZone = lastBy((transactions: readonly Transaction[], now: numbe
             latest = row;
         }
     }
-    return fixedOffset(latest === undefined ? 0 : utcOffsetOf(latest.day));
+    return fallbackZone(latest?.day);
 });
 
 export function zoneOf(timeZone: string | null, transactions: readonly Transaction[], now: number): OffsetAt {

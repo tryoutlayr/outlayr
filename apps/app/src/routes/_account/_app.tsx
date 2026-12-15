@@ -58,6 +58,8 @@ import {
     useMissingRates,
 } from "@/lib/ledger-db";
 import { serverLedger } from "@/lib/ledger-server";
+import { claimHomeZone } from "@/lib/ledger-settings";
+import { profileOf } from "@/lib/ledger-write";
 import { lightPathOf, viewCovered } from "@/lib/light-views";
 import { viewTransition } from "@/lib/motion";
 import { onboardingGate, readProgress, subscribeProgress } from "@/lib/onboarding";
@@ -363,6 +365,14 @@ function useLiveLedger(userId: string | undefined, onLanded: (outcome: "landed" 
             await ledgerSync(dbClient).landed();
             markLanded(dbClient);
             onLanded("landed");
+            // A shared profile's zone belongs to its owner.
+            if (profileOf(dbClient) === null) {
+                try {
+                    await claimHomeZone(dbClient);
+                } catch {
+                    // The ledger keeps its offset; the next load claims again.
+                }
+            }
         });
         return landing.catch(async (error) => {
             // Only a refusal reloads: a server that stays busy past the retries leaves the rendered rows on screen.

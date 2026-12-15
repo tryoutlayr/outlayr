@@ -59,6 +59,8 @@ export const BankTransaction = Schema.Struct({
     postedAt: Schema.optional(Schema.Number),
     status: BankTransactionStatus,
     transactedAt: Schema.Int,
+    // The bank's calendar date (YYYY-MM-DD) when it gave no time, so the ledger can file it at its own noon.
+    transactedDay: Schema.optional(Schema.String),
 });
 export type BankTransaction = typeof BankTransaction.Type;
 

@@ -238,6 +238,32 @@ describe("the MCP server", () => {
         ]);
     });
 
+    it("tells the model today's date in the ledger's home zone, not the zone a phone mirrored", async () => {
+        const t = setup();
+        const owner = await seedProUser(t);
+        await t.run(async (ctx) => {
+            for (const [key, value] of [
+                ["homeTimeZone", "Pacific/Tongatapu"],
+                ["timeZone", "America/Caracas"],
+            ] as const) {
+                await ctx.db.insert("appMeta", {
+                    deviceId: "phone",
+                    key,
+                    seq: 0,
+                    updatedAt: 0,
+                    userId: owner.userId,
+                    value,
+                });
+            }
+        });
+        const call = await connect(t, owner.userId);
+
+        const summary = await call("tools/call", { arguments: {}, name: "spending_summary" });
+
+        const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Pacific/Tongatapu" }).format(Date.now());
+        expect(summary.body.result?.content[1]?.text).toContain(`Today is ${today} in Pacific/Tongatapu (UTC+13:00)`);
+    });
+
     it("logs and reads one user's entries over /mcp without leaking them to another user", async () => {
         const t = setup();
         const owner = await seedProUser(t);

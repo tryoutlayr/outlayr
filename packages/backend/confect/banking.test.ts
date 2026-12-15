@@ -6,6 +6,7 @@ import { BankingError } from "@outlayr/banking/provider";
 import { bankingProviders } from "@outlayr/banking/registry";
 import { PRO_ENTITLEMENT_ID } from "@outlayr/money/contract";
 import { LEDGER_CELLS_VERSION } from "@outlayr/money/ledger-cells";
+import { fixedOffset, isoDay, zoneOffsets } from "@outlayr/money/ledger-zone";
 import { RevenueCat } from "convex-revenuecat";
 import revenuecatTest from "convex-revenuecat/test";
 import { convexTest } from "convex-test";
@@ -309,8 +310,10 @@ afterEach(() => {
 });
 
 describe("bank transaction to entry", () => {
+    const utc = fixedOffset(0);
+
     it("turns cents into the currency's major unit and counts a debit as an expense", () => {
-        expect(toBankEntry("stripe", bank())).toMatchObject({
+        expect(toBankEntry("stripe", bank(), utc)).toMatchObject({
             amount: 12.34,
             currency: "USD",
             income: false,
@@ -318,36 +321,54 @@ describe("bank transaction to entry", () => {
     });
 
     it("uses the currency's own decimals", () => {
-        expect(toBankEntry("stripe", bank({ amountMinor: -500, currency: "JPY" }))).toMatchObject({
+        expect(toBankEntry("stripe", bank({ amountMinor: -500, currency: "JPY" }), utc)).toMatchObject({
             amount: 500,
             currency: "JPY",
         });
-        expect(toBankEntry("stripe", bank({ amountMinor: -1234, currency: "KWD" }))).toMatchObject({
+        expect(toBankEntry("stripe", bank({ amountMinor: -1234, currency: "KWD" }), utc)).toMatchObject({
             amount: 1.234,
             currency: "KWD",
         });
     });
 
     it("files a positive amount as income", () => {
-        expect(toBankEntry("stripe", bank({ amountMinor: 2500 }))).toMatchObject({
+        expect(toBankEntry("stripe", bank({ amountMinor: 2500 }), utc)).toMatchObject({
             amount: 25,
             income: true,
         });
     });
 
     it("drops a transaction with nothing to file", () => {
-        expect(toBankEntry("stripe", bank({ amountMinor: 0, status: "posted" }))).toBeNull();
+        expect(toBankEntry("stripe", bank({ amountMinor: 0, status: "posted" }), utc)).toBeNull();
     });
 
     it("keeps a zero-amount void so the entry can be removed", () => {
-        expect(toBankEntry("stripe", bank({ amountMinor: 0, status: "void" }))).toMatchObject({
+        expect(toBankEntry("stripe", bank({ amountMinor: 0, status: "void" }), utc)).toMatchObject({
             amount: 0,
             status: "void",
         });
     });
 
     it("keys every entry by provider and transaction so a replay updates one row", () => {
-        expect(toBankEntry("stripe", bank())?.key).toBe("bank:stripe:tx_1");
+        expect(toBankEntry("stripe", bank(), utc)?.key).toBe("bank:stripe:tx_1");
+    });
+
+    it("files a date-only transaction at noon in the ledger's zone", () => {
+        const dateOnly = bank({
+            transactedAt: Date.UTC(2026, 11, 14, 12),
+            transactedDay: "2026-12-14",
+        });
+        for (const zone of ["Pacific/Tongatapu", "America/Caracas"]) {
+            const offsetAt = zoneOffsets(zone);
+            if (offsetAt === null) {
+                throw new Error(`expected a known zone: ${zone}`);
+            }
+            const entry = toBankEntry("plaid", dateOnly, offsetAt);
+            if (entry === null) {
+                throw new Error("expected an entry");
+            }
+            expect(isoDay(entry.date, offsetAt(entry.date))).toBe("2026-12-14");
+        }
     });
 });
 

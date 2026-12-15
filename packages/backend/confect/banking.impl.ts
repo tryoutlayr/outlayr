@@ -13,7 +13,7 @@ import type {
 import { isPerson, toAccountKind } from "@outlayr/money/account-kind";
 import { decimalsFor } from "@outlayr/money/currency";
 import { entryRow } from "@outlayr/money/entry-row";
-import { DAY_MS, fixedOffset, utcOffsetOf, zoneCalendar } from "@outlayr/money/ledger-zone";
+import { DAY_MS, zoneCalendar } from "@outlayr/money/ledger-zone";
 import type { OffsetAt } from "@outlayr/money/ledger-zone";
 import { containsTokens } from "@outlayr/money/match-card-account";
 import { merchantKey } from "@outlayr/money/merchant-key";
@@ -83,7 +83,7 @@ import { refuseWhileDeleting, seqCounter } from "./lib/syncGuards";
 import { emitEntriesFiled } from "./lib/webhookEvents";
 import type { FiledEntry } from "./lib/webhookEvents";
 import { fold, keyedLocalId, MEMORY_WINDOW } from "./mcpEntries";
-import { setting, storedZone } from "./mcpLedger.impl";
+import { setting, zoneOffset } from "./mcpLedger.impl";
 import { hasBanking, storeSubscriber } from "./revenuecat";
 
 type Entitled = Parameters<typeof hasBanking>[0];
@@ -1353,14 +1353,6 @@ const claimPull = FunctionImpl.make(
     }, Effect.orDie)
 );
 
-const newestRowOffset = Effect.fn("Banking.newestRowOffset")(function* newestRowOffset(userId: string) {
-    const latest = yield* (yield* DatabaseReader)
-        .table(transactionsTable)
-        .index("by_user_and_seq", (q) => q.eq("userId", userId), "desc")
-        .first();
-    return fixedOffset(Option.match(latest, { onNone: () => 0, onSome: (row) => utcOffsetOf(row.day) }));
-});
-
 interface Remembered {
     categoryId: string;
     date: number;
@@ -2504,7 +2496,7 @@ const confirmCardPayment = FunctionImpl.make(
             const converted = yield* convertCardPayment({
                 inflow: pair.inflow,
                 now,
-                offsetAt: (yield* storedZone(userId)) ?? (yield* newestRowOffset(userId)),
+                offsetAt: yield* zoneOffset(userId, now),
                 outflow: pair.outflow,
                 seq: counter.nextSeq,
                 userId,
@@ -2672,6 +2664,7 @@ const fileTransactions = FunctionImpl.make(
                 ? null
                 : (accountRows.find((account) => account.localId === filesInto && account.deletedAt === null) ?? null);
         const counter = yield* seqCounter(row.userId);
+        const now = yield* Clock.currentTimeMillis;
         const filing: Filing = {
             bankAccountId: id,
             categories,
@@ -2689,8 +2682,8 @@ const fileTransactions = FunctionImpl.make(
                         .order("desc")
                         .first()
                 ),
-            now: yield* Clock.currentTimeMillis,
-            offsetAt: (yield* storedZone(row.userId)) ?? (yield* newestRowOffset(row.userId)),
+            now,
+            offsetAt: yield* zoneOffset(row.userId, now),
             remembered,
             seq: counter.nextSeq,
             userId: row.userId,
@@ -2698,7 +2691,7 @@ const fileTransactions = FunctionImpl.make(
 
         const affected = new Set<Id<"bankAccounts">>([id]);
         for (const tx of txs) {
-            const entry = toBankEntry(row.provider, tx);
+            const entry = toBankEntry(row.provider, tx, filing.offsetAt);
             if (entry === null) {
                 continue;
             }

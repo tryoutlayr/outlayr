@@ -2,6 +2,8 @@ import { BankingProviderName, BankTransactionStatus } from "@outlayr/banking/pro
 import type { BankingClient, BankingError, BankingProvider, BankTransaction } from "@outlayr/banking/provider";
 import { bankingProviders } from "@outlayr/banking/registry";
 import { decimalsFor } from "@outlayr/money/currency";
+import { fromWall, wallNoon } from "@outlayr/money/ledger-zone";
+import type { OffsetAt } from "@outlayr/money/ledger-zone";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -30,7 +32,20 @@ export const BankEntry = Schema.Struct({
 });
 export type BankEntry = typeof BankEntry.Type;
 
-export const toBankEntry = (provider: BankingProviderName, tx: BankTransaction): BankEntry | null => {
+// A date-only value carries no zone, so it lands at noon in the ledger's zone rather than the provider's UTC noon.
+const ledgerDay = (day: string | undefined, fallback: number, offsetAt: OffsetAt) => {
+    if (day === undefined) {
+        return fallback;
+    }
+    const noon = wallNoon(day);
+    return Number.isNaN(noon) ? fallback : fromWall(noon, offsetAt);
+};
+
+export const toBankEntry = (
+    provider: BankingProviderName,
+    tx: BankTransaction,
+    offsetAt: OffsetAt
+): BankEntry | null => {
     // A void must reach the ledger even at zero so it can delete the entry.
     if (tx.amountMinor === 0 && tx.status !== "void") {
         return null;
@@ -38,7 +53,7 @@ export const toBankEntry = (provider: BankingProviderName, tx: BankTransaction):
     const base = {
         amount: Math.abs(tx.amountMinor) / 10 ** decimalsFor(tx.currency),
         currency: tx.currency,
-        date: tx.transactedAt,
+        date: ledgerDay(tx.transactedDay, tx.transactedAt, offsetAt),
         income: tx.amountMinor > 0,
         key: `bank:${provider}:${tx.id}`,
         note: tx.description,

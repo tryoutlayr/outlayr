@@ -55,6 +55,7 @@ export async function createProfile(
     input: {
         categoryLabel: (preset: string) => string;
         currency: string;
+        homeTimeZone: string | null;
         identity: ProfileIdentity;
         name: string;
     }
@@ -63,7 +64,15 @@ export async function createProfile(
     const id = crypto.randomUUID();
     const sortOrder = Math.max(-1, ...profiles.map((profile) => profile.sortOrder)) + 1;
     await pushProfileRows(id, [
-        ...settingsRows({ currency: input.currency, currencyChosen: "true" }, now),
+        ...settingsRows(
+            {
+                currency: input.currency,
+                currencyChosen: "true",
+                // A new profile counts days where its owner does; no browser claims a zone for a profile.
+                ...(input.homeTimeZone !== null && { homeTimeZone: input.homeTimeZone }),
+            },
+            now
+        ),
         ...seededCategories(input.categoryLabel, now).map((row) => categoryPush(row)),
     ]);
     await pushProfileRow({

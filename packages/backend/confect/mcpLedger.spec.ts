@@ -5,6 +5,7 @@ import {
     BudgetStatus,
     ExportCsv,
     ExportCsvInput,
+    LedgerDay,
     McpUser,
     NetWorthHistory,
     NetWorthHistoryInput,
@@ -20,6 +21,13 @@ import {
 } from "./mcpLedger";
 
 export default GroupSpec.make()
+    .addFunction(
+        FunctionSpec.internalQuery({
+            name: "ledgerDay",
+            args: () => ({ user: McpUser }),
+            returns: () => LedgerDay,
+        })
+    )
     .addFunction(
         FunctionSpec.internalQuery({
             name: "recentTransactions",

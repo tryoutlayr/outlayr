@@ -144,6 +144,7 @@ interface Seed {
     budgets?: Row<"budgets">[];
     categories?: Row<"categories">[];
     currency?: string;
+    homeTimeZone?: string;
     mainBudget?: Row<"mainBudget">[];
     tags?: Row<"tags">[];
     timeZone?: string;
@@ -171,7 +172,11 @@ async function seeded(seed: Seed) {
             rateType: "eur_reference",
             source: "cotizave",
         });
-        for (const [key, value] of Object.entries({ currency: seed.currency, timeZone: seed.timeZone })) {
+        for (const [key, value] of Object.entries({
+            currency: seed.currency,
+            homeTimeZone: seed.homeTimeZone,
+            timeZone: seed.timeZone,
+        })) {
             if (value) {
                 await ctx.db.insert("appMeta", { deviceId: "device", key, seq: 0, updatedAt: 0, userId: USER, value });
             }
@@ -665,6 +670,23 @@ describe("recent_transactions", () => {
         await expect(t.query(internal.mcpLedger.recentTransactions, { user })).resolves.toMatchObject([
             { date: "2026-10-09" },
         ]);
+    });
+
+    it("dates an entry by the home zone, not the zone an old phone keeps mirroring", async () => {
+        const t = await seeded({
+            homeTimeZone: "Pacific/Niue",
+            timeZone: "Pacific/Tongatapu",
+            transactions: [niueEntry()],
+        });
+
+        await expect(t.query(internal.mcpLedger.recentTransactions, { user })).resolves.toMatchObject([
+            { date: "2026-10-09" },
+        ]);
+        await expect(t.query(internal.mcpLedger.ledgerDay, { user })).resolves.toStrictEqual({
+            timeZone: "Pacific/Niue",
+            today: "2026-10-09",
+            utcOffset: "-11:00",
+        });
     });
 
     it("falls back to the fold when the stored zone is unknown", async () => {

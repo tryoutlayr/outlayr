@@ -1,4 +1,5 @@
 import { HugeiconsIcon } from "@hugeicons/react";
+import { useDbClient } from "@tanstack/react-db";
 import { Button } from "panelui-web/button";
 import { Dialog } from "panelui-web/dialog";
 import { Field } from "panelui-web/field";
@@ -13,7 +14,8 @@ import { Choice, Swatches } from "@/components/dashboard/settings/parts";
 import { CATEGORY_ICONS } from "@/components/ledger/category-icons";
 import { DialogContent } from "@/components/ui/dialog-content";
 import { FormError } from "@/components/ui/form-error";
-import { useLedgerSettings } from "@/lib/ledger-settings";
+import { useLedgerSettings, useMetaValue } from "@/lib/ledger-settings";
+import { profileOf } from "@/lib/ledger-write";
 import {
     DEFAULT_PROFILE_COLOR,
     DEFAULT_PROFILE_ICON,
@@ -97,6 +99,11 @@ export function ProfileEditor({
     const copy = useIntlayer("profiles");
     const { form: formCopy } = useIntlayer("dashboard-shell").loadError;
     const { currency } = useLedgerSettings();
+    const activeProfile = profileOf(useDbClient());
+    // A profile someone shared with you keeps its owner's zone, which is not yours to copy.
+    const ownLedger = activeProfile === null || profiles.some((profile) => profile.id === activeProfile);
+    const shownZone = useMetaValue("homeTimeZone");
+    const homeTimeZone = ownLedger ? shownZone : null;
     const categoryLabel = usePresetLabel();
     const formId = useId();
     const [name, setName] = useState(target?.name ?? "");
@@ -130,7 +137,13 @@ export function ProfileEditor({
         return settleJob(
             async () => {
                 if (target === null) {
-                    const id = await createProfile(profiles, { categoryLabel, currency, identity, name: trimmed });
+                    const id = await createProfile(profiles, {
+                        categoryLabel,
+                        currency,
+                        homeTimeZone,
+                        identity,
+                        name: trimmed,
+                    });
                     onClose();
                     onCreated?.(id);
                     return;

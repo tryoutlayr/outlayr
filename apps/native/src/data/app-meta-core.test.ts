@@ -94,6 +94,7 @@ const STORED_TODAY = {
     groundedLookup: BOOL,
     haptics: ["0"],
     heardFromDue: BOOL,
+    homeTimeZone: ["America/Caracas"],
     hideAmounts: BOOL,
     incomeTracking: BOOL,
     insightsMeasure: ["0"],

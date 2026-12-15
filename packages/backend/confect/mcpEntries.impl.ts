@@ -2,7 +2,7 @@ import { decimalsFor, isPickableCurrency } from "@outlayr/money/currency";
 import { deletionPlan } from "@outlayr/money/entry-deletion";
 import { entryRow } from "@outlayr/money/entry-row";
 import type { OffsetAt } from "@outlayr/money/ledger-zone";
-import { fixedOffset, isoDay, utcOffsetOf, zoneCalendar } from "@outlayr/money/ledger-zone";
+import { isoDay, zoneCalendar } from "@outlayr/money/ledger-zone";
 import type { RateLookup } from "@outlayr/money/rates";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { roundMoney } from "@outlayr/money/round";
@@ -11,7 +11,6 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
 
 import type { AccountsDoc, CategoriesDoc, TagsDoc, TransactionTagsDoc, TransactionsDoc } from "./_generated/docs";
 import { FunctionImpl, GroupImpl } from "./_generated/server";
@@ -61,7 +60,7 @@ import {
     UnknownName,
 } from "./mcpEntries";
 import spec from "./mcpEntries.spec";
-import { setting, storedZone } from "./mcpLedger.impl";
+import { setting, zoneOffset } from "./mcpLedger.impl";
 import { isPro } from "./revenuecat";
 
 const filedBefore = Effect.fn("McpEntries.filedBefore")(function* filedBefore(
@@ -90,15 +89,6 @@ const filedBefore = Effect.fn("McpEntries.filedBefore")(function* filedBefore(
         )
         .reduce<TransactionsDoc | null>((best, row) => (best === null || row.date > best.date ? row : best), null);
     return newest?.categoryId ?? null;
-});
-
-const newestRowOffset = Effect.fn("McpEntries.newestRowOffset")(function* newestRowOffset(userId: string) {
-    const reader = yield* DatabaseReader;
-    const latest = yield* reader
-        .table(transactionsTable)
-        .index("by_user_and_seq", (q) => q.eq("userId", userId), "desc")
-        .first();
-    return fixedOffset(Option.match(latest, { onNone: () => 0, onSome: (row) => utcOffsetOf(row.day) }));
 });
 
 const entryCategory = Effect.fn("McpEntries.category")(function* entryCategory(
@@ -403,8 +393,8 @@ const logEntry = FunctionImpl.make(
             );
             const categories = categoryRows.filter((row) => row.deletedAt === null && row.income === income);
             const accounts = accountRows.filter((row) => row.deletedAt === null);
-            const offsetAt = (yield* storedZone(userId)) ?? (yield* newestRowOffset(userId));
             const now = yield* Clock.currentTimeMillis;
+            const offsetAt = yield* zoneOffset(userId, now);
             const { idempotencyKey } = args;
             const localId = idempotencyKey ? yield* keyedLocalId(userId, idempotencyKey) : SecureRandom.uuidV4Unsafe();
             const logged = yield* reader
@@ -827,7 +817,7 @@ const updateEntry = FunctionImpl.make(
                 return yield* managementError(refusal);
             }
             const now = yield* Clock.currentTimeMillis;
-            const offsetAt = (yield* storedZone(userId)) ?? (yield* newestRowOffset(userId));
+            const offsetAt = yield* zoneOffset(userId, now);
             const edit = yield* resolveEntryEdit(row, args, userId, now, offsetAt);
             const tagRows = yield* reader
                 .table(tagsTable)

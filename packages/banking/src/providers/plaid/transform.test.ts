@@ -154,6 +154,19 @@ describe("toBankTransaction", () => {
         expect(mapped?.postedAt).toBe(Date.parse("2026-12-01T09:00:00Z"));
     });
 
+    it("keeps the bank's date beside a date-only transaction and leaves it out when Plaid sends a time", () => {
+        const dayOnly = toBankTransaction(transaction({ date: "2026-12-01" }));
+        expect(dayOnly?.transactedDay).toBe("2026-12-01");
+
+        const withTime = toBankTransaction(
+            transaction({
+                authorized_datetime: "2026-11-30T18:00:00Z",
+                datetime: "2026-12-01T09:00:00Z",
+            })
+        );
+        expect(withTime?.transactedDay).toBeUndefined();
+    });
+
     it("skips a row without an ISO currency", () => {
         expect(toBankTransaction(transaction({ iso_currency_code: null }))).toBeNull();
     });
