@@ -7,6 +7,9 @@ const NOISE = [
     // Email link scanners open the page in headless Chrome, and their injected script calls a missing host method.
     /^(Non-Error promise rejection captured with value: )?Object Not Found Matching Id:\d+, MethodName:\w+, ParamCount:\d+$/,
     /^Error invoking postMessage: Java object is gone$/,
+    // Browsers mask errors from cross-origin scripts as this, with no stack. Our bundles are same-origin, so there is
+    // nothing of ours to debug. In-app browsers raise it as they close.
+    /^Script error\.?$/,
 ];
 
 export function dropNoiseExceptions(event: CaptureResult | null): CaptureResult | null {
