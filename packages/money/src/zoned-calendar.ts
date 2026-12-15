@@ -19,9 +19,21 @@ export interface LedgerZone {
 
 export const DEVICE_ZONE: LedgerZone = { timeZone: null, offsetAt: deviceOffset };
 
+const named = new Map<string, LedgerZone>();
+
+// One object per zone, so hooks and atoms keyed on it keep their identity across renders.
 export function namedZone(timeZone: string): LedgerZone | null {
     const offsetAt = zoneOffsets(timeZone);
-    return offsetAt === null ? null : { timeZone, offsetAt };
+    if (offsetAt === null) {
+        return null;
+    }
+    const kept = named.get(timeZone);
+    if (kept?.offsetAt === offsetAt) {
+        return kept;
+    }
+    const zone = { timeZone, offsetAt };
+    named.set(timeZone, zone);
+    return zone;
 }
 
 export interface ZonedCalendar {

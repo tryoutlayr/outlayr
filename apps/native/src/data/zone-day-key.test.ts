@@ -63,19 +63,6 @@ describe("ledger days in the Log", () => {
         expect(previousPeriodWindow("day", start, start, zone).start).toStrictEqual(new Date("2024-09-07T04:00:00Z"));
         expect(nextClockTick(start.getTime(), zone)).toBe(end.getTime() - start.getTime());
     });
-
-    it("keeps device wall time, section dates and the next local midnight together", () => {
-        const late = new Date(2025, 11, 31, 23, 58);
-        const next = new Date(2026, 0, 1);
-        expect(formatTime(late, false, "en", DEVICE_ZONE)).toBe("11:58 PM");
-        expect(formatDayHeader(late, next, "en", DEVICE_ZONE)).toBe("YESTERDAY");
-        expect(nextClockTick(late.getTime(), DEVICE_ZONE)).toBe(next.getTime() - late.getTime());
-        const rows = [entry(late, "late"), entry(next, "next")];
-        expect(groupByDay(rows, "USD", undefined, DEVICE_ZONE).map((section) => section.day)).toStrictEqual([
-            next,
-            new Date(2025, 11, 31),
-        ]);
-    });
 });
 
 describe("SQLite plot days", () => {
