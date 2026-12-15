@@ -20,6 +20,7 @@ import { useLanguage, useTranslation } from "@/i18n/context";
 import { authClient } from "@/lib/auth-client";
 import { useAuthSession } from "@/lib/auth-session";
 import { useCloudSocketDown } from "@/lib/convex";
+import { RecoveryAccountMismatch } from "@/lib/device-reset-recovery";
 import { ProviderSignInError } from "@/lib/provider-sign-in";
 import type { SignInRequest } from "@/lib/provider-sign-in";
 import { SecureStorageError } from "@/lib/secure-storage";
@@ -222,7 +223,14 @@ function SignIn({
             recoverDeletionCommand,
             userId,
             {
-                onFailure: () => confirm({ error: t("recovery.checkFailed") }),
+                onFailure: (cause) =>
+                    confirm({
+                        error: t(
+                            Cause.squash(cause) instanceof RecoveryAccountMismatch
+                                ? "recovery.wrongAccount"
+                                : "recovery.checkFailed"
+                        ),
+                    }),
                 onSuccess: (phase) => {
                     if (phase === "prepared") {
                         registry.set(deletionRecoveryAtom, { step: "active" });

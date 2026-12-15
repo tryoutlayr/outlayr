@@ -42,6 +42,14 @@ const settingsAccount = {
             pt: "Não foi possível verificar sua conta. Entre de novo.",
             "pt-PT": "Não foi possível verificar a sua conta. Volte a iniciar sessão.",
         }),
+        "recovery.wrongAccount": t({
+            en: "That’s a different account. Sign in with the one you chose to delete.",
+            de: "Das ist ein anderes Konto. Melde dich mit dem Konto an, das du löschen wolltest.",
+            es: "Esa es otra cuenta. Inicia sesión con la que elegiste borrar.",
+            fr: "C’est un autre compte. Connectez-vous avec celui que vous avez choisi de supprimer.",
+            pt: "Essa é outra conta. Entre com a conta que você escolheu excluir.",
+            "pt-PT": "Essa é outra conta. Inicie sessão com a conta que escolheu eliminar.",
+        }),
         "recovery.cleanupFailed": t({
             en: "Couldn’t erase local data",
             de: "Lokale Daten konnten nicht gelöscht werden",

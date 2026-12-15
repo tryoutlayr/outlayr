@@ -30,6 +30,7 @@ const reported =
 
 const DeviceResetMarker = Schema.Struct({
     phase: Schema.Literals(["cloud", "device"]),
+    userId: Schema.optional(Schema.String),
     v: Schema.Literal(1),
 });
 

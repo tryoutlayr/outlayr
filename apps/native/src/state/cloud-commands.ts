@@ -27,7 +27,7 @@ import {
 import type { StoredDeletionPreparation } from "@/lib/deletion-resume";
 import { createDeviceResetGate, writeDeviceResetMarker } from "@/lib/device-data-reset";
 import type { DeviceResetMarkerError } from "@/lib/device-data-reset";
-import { resolveCloudMarker } from "@/lib/device-reset-recovery";
+import { requireMarkerOwner, resolveCloudMarker } from "@/lib/device-reset-recovery";
 import type { ProviderRevocationError } from "@/lib/provider-revocation";
 import { signInWithProvider } from "@/lib/provider-sign-in";
 import { holdPushRegistration, releaseIfSignedOut } from "@/lib/push-gate";
@@ -54,7 +54,11 @@ export const providerSignInCommand = createRuntimeCommand(appRuntime, {
 
 export const recoverDeletionCommand = createRuntimeCommand(appRuntime, {
     execute: (userId: string) =>
-        awaitCloudAccount(userId).pipe(Effect.andThen(recoverDeletionSecret(userId)), Effect.timeout("30 seconds")),
+        requireMarkerOwner(userId).pipe(
+            Effect.andThen(awaitCloudAccount(userId)),
+            Effect.andThen(recoverDeletionSecret(userId)),
+            Effect.timeout("30 seconds")
+        ),
     label: "cloud:recover-deletion",
 });
 
@@ -149,7 +153,7 @@ export const deleteAccountCommand = createRuntimeCommand(appRuntime, {
                     )
                 ),
             allowLocal: input.allowLocal,
-            beginDeviceReset: deleteAll ? () => writeDeviceResetMarker({ phase: "cloud", v: 1 }) : undefined,
+            beginDeviceReset: deleteAll ? () => writeDeviceResetMarker({ phase: "cloud", userId, v: 1 }) : undefined,
             clearDeletionSecret: () => storage.remove(deletionResumeSecretKey),
             eraseBilling: (resumeSecret) =>
                 cloudConfigured.pipe(

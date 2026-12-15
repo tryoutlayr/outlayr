@@ -109,7 +109,7 @@ import {
 } from "./device-data-reset";
 import { createNativeDeviceDataStores, DEVICE_STORES, DeviceStoreError, KEYCHAIN_STORES } from "./device-data-stores";
 import type { DeviceDataStores, DeviceStore } from "./device-data-stores";
-import { resolveCloudMarker } from "./device-reset-recovery";
+import { RecoveryAccountMismatch, requireMarkerOwner, resolveCloudMarker } from "./device-reset-recovery";
 import { isFreshInstall } from "./install-sentinel";
 import { layer } from "./secure-storage";
 
@@ -291,6 +291,19 @@ test.each(["erase", "keep"] as const)(
         expect(keys.has("outlayr.device-reset")).toBe(false);
     }
 );
+
+test.each([
+    ["user-b", true],
+    ["user-a", false],
+] as const)("recovery signed in as %s is refused: %s", async (signedIn, refused) => {
+    vi.mocked(getItemAsync).mockImplementation(async (key) =>
+        key === "outlayr.device-reset" ? JSON.stringify({ phase: "cloud", userId: "user-a", v: 1 }) : null
+    );
+    const result = await Effect.runPromise(
+        requireMarkerOwner(signedIn).pipe(Effect.provide(layer), Effect.flip, Effect.option)
+    );
+    expect(result._tag === "Some" && result.value instanceof RecoveryAccountMismatch).toBe(refused);
+});
 
 test("a failed secret removal leaves the cloud gate closed when keeping local data", async () => {
     const removed: string[] = [];
