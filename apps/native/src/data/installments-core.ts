@@ -1,11 +1,10 @@
 import { toAccountKind } from "@outlayr/money/account-kind";
-import { startOfDay } from "@outlayr/money/calendar";
 import { canonicalUsd } from "@outlayr/money/canonical-usd";
 import { decimalsFor } from "@outlayr/money/currency";
 import { installmentAllocations as effectiveAllocations } from "@outlayr/money/installment-allocations";
 import { planStanding } from "@outlayr/money/installments";
 import type { InstallmentStanding, PlanStanding, ScheduledInstallment } from "@outlayr/money/installments";
-import { zonedCalendar } from "@outlayr/money/zoned-calendar";
+import { DEVICE_ZONE, zonedCalendar } from "@outlayr/money/zoned-calendar";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -860,7 +859,8 @@ export function assemblePlans(
         plans: readonly PlanRow[];
         purchases: readonly PurchaseRow[];
     },
-    today: Date
+    today: Date,
+    zone = DEVICE_ZONE
 ): PlanWithStanding[] {
     const feeByRow = new Map(reads.fees.map((row) => [row.installmentId, row.fee]));
     const rowsByPlan = new Map<string, InstallmentRow[]>();
@@ -883,14 +883,22 @@ export function assemblePlans(
             outsidePayments: outside,
             plan,
             purchase: purchases.get(plan.transactionId) ?? null,
-            standing: planStanding(rowsByPlan.get(plan.id) ?? [], paid, today, plan.currency),
+            standing: planStanding(rowsByPlan.get(plan.id) ?? [], paid, today, plan.currency, zone),
         };
     });
 }
 
 // Overdue rows are included: a due-soon list that hid a missed payment would be the wrong kind of calm.
-export function upcomingInstallments(plans: readonly PlanWithStanding[], through: Date): UpcomingInstallment[] {
-    const throughMs = startOfDay(through).getTime();
+export function upcomingInstallments(
+    plans: readonly PlanWithStanding[],
+    through: Date,
+    zone = DEVICE_ZONE
+): UpcomingInstallment[] {
+    const calendar = zonedCalendar(zone);
+    const throughMs =
+        zone.timeZone === null
+            ? calendar.startOfDay(through).getTime()
+            : calendar.nextDayStart(through.getTime()).getTime() - 1;
     return plans
         .flatMap(({ plan, purchase, standing }) =>
             standing.rows

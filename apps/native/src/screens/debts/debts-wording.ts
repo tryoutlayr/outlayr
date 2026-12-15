@@ -1,4 +1,5 @@
 import { isPerson } from "@outlayr/money/account-kind";
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 
 import type { DebtsScreenOverview } from "@/data/debts";
 import { DUE_WINDOW_DAYS } from "@/data/debts-due";
@@ -13,6 +14,7 @@ import type { Language } from "@/i18n/languages";
 type DebtListRow = DebtsScreenOverview["youOwe"][number];
 
 interface Wording {
+    zone?: LedgerZone;
     currency: string;
     language: Language;
     showCents: boolean;
@@ -31,7 +33,7 @@ export interface DebtSubtitle {
 export function debtSubtitle(
     item: DebtListRow,
     debts: DebtsScreenOverview,
-    { currency, language, showCents, t }: Wording
+    { currency, language, showCents, t, zone }: Wording
 ): DebtSubtitle {
     const otherCurrency = item.account.currency === currency ? null : item.account.currency;
     const withCurrency = (text: string) => (otherCurrency === null ? text : `${text} · ${otherCurrency}`);
@@ -52,7 +54,7 @@ export function debtSubtitle(
     }
     const [only, ...others] = orders.open;
     const { overdue } = orders.next;
-    const date = formatSentenceDate(orders.next.row.dueDate, language);
+    const date = formatSentenceDate(orders.next.row.dueDate, language, zone);
     const next = {
         amount: formatAmount(orders.next.remaining, item.account.currency, showCents, language),
         date: overdue ? `${date} · ${t("installments.overdue")}` : date,
@@ -71,7 +73,7 @@ export function debtSubtitle(
 export function dueStripWording(
     due: NonNullable<DebtsScreenOverview["due"]>,
     debts: DebtsScreenOverview,
-    { language, t }: Pick<Wording, "language" | "t">
+    { language, t, zone }: Pick<Wording, "language" | "t" | "zone">
 ) {
     const { overdue } = due.next.standing;
     const name = debts.youOwe.find((item) => item.id === due.next.accountId)?.account.name;
@@ -79,7 +81,7 @@ export function dueStripWording(
         overdue,
         summary: t(overdue ? "debts.due.overdue" : "debts.due.summary", {
             count: due.count,
-            date: formatSentenceDate(due.next.standing.row.dueDate, language),
+            date: formatSentenceDate(due.next.standing.row.dueDate, language, zone),
             name: name ?? t("installments.order"),
         }),
         title: t("debts.due.title", { days: DUE_WINDOW_DAYS }),
@@ -107,19 +109,19 @@ export function payoffFacts(
     currency: string,
     hidden: boolean,
     nowMs: number,
-    { language, t }: Pick<Wording, "language" | "t">
+    { language, t, zone }: Pick<Wording, "language" | "t" | "zone">
 ): PayoffFacts {
     const money = (amount: number) => planMoney(amount, currency, hidden, language);
     const behind = line.behind === null ? null : t("debts.plan.behind", { amount: money(line.behind) });
     if (line.pace === null) {
         return { behind, plan: null };
     }
-    const date = formatSentenceDate(line.targetDate, language);
+    const date = formatSentenceDate(line.targetDate, language, zone);
     const amount = paymentMoney(line.pace.perMonth, currency, hidden, language);
     if (line.pace.monthsLeft > 0) {
         return { behind, plan: t("debts.plan.perMonth", { amount, date }) };
     }
-    const days = daysBetween(startOfLocalDay(nowMs), startOfLocalDay(line.targetDate.getTime()));
+    const days = daysBetween(startOfLocalDay(nowMs, zone), startOfLocalDay(line.targetDate.getTime(), zone));
     return {
         behind,
         plan: days > 0 ? t("debts.plan.byDays", { amount, count: days, date }) : t("debts.plan.by", { amount, date }),
@@ -132,7 +134,7 @@ export function payoffRowWording(
     currency: string,
     hidden: boolean,
     nowMs: number,
-    { language, t }: Pick<Wording, "language" | "t">
+    { language, t, zone }: Pick<Wording, "language" | "t" | "zone">
 ): { a11y: string; date: string; overdue: boolean } | { paidOff: string } | null {
     if (line === undefined) {
         return null;
@@ -144,10 +146,10 @@ export function payoffRowWording(
         const date = formatDayMonth(line.endedOn, language);
         return { paidOff: t(isPerson(item.account) ? "debts.plan.paidBack" : "debts.plan.paidOff", { date }) };
     }
-    const date = formatSentenceDate(line.targetDate, language);
+    const date = formatSentenceDate(line.targetDate, language, zone);
     const a11y =
         line.behind === null
             ? t("debts.plan.row", { date })
             : t("debts.plan.rowBehind", { amount: planMoney(line.behind, currency, hidden, language), date });
-    return { a11y, date, overdue: startOfLocalDay(line.targetDate.getTime()) < startOfLocalDay(nowMs) };
+    return { a11y, date, overdue: startOfLocalDay(line.targetDate.getTime(), zone) < startOfLocalDay(nowMs, zone) };
 }

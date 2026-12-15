@@ -1,6 +1,7 @@
 import { toAccountKind } from "@outlayr/money/account-kind";
-import { startOfDay } from "@outlayr/money/calendar";
 import type { CurrencyEntry } from "@outlayr/money/currency-totals";
+import { DEVICE_ZONE, zonedCalendar } from "@outlayr/money/zoned-calendar";
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 
 import { billedInStatement } from "@/domain/card-statement";
 import { orderName } from "@/domain/order-name";
@@ -74,7 +75,8 @@ export interface DuePaymentsInput {
 }
 
 /** Overdue cuotas and every payment due from today on, soonest first. */
-export function duePayments({ cards, now, payoffs, plans }: DuePaymentsInput): DuePayment[] {
+export function duePayments({ cards, now, payoffs, plans }: DuePaymentsInput, zone = DEVICE_ZONE): DuePayment[] {
+    const { startOfDay } = zonedCalendar(zone);
     const today = startOfDay(now);
     const dues: DuePayment[] = [];
 
@@ -159,15 +161,14 @@ export function duePayments({ cards, now, payoffs, plans }: DuePaymentsInput): D
 }
 
 /** Drops a cuota a listed card already bills, so one payment is not shown as two. */
-export function withoutBilledCuotas(dues: readonly DuePayment[]): DuePayment[] {
+export function withoutBilledCuotas(dues: readonly DuePayment[], zone = DEVICE_ZONE): DuePayment[] {
     const cards = dues.filter((due): due is CardDuePayment => due.kind === "card");
-    return dues.filter((due) => due.kind !== "cuota" || !billedByListedCard(due, cards));
+    return dues.filter((due) => due.kind !== "cuota" || !billedByListedCard(due, cards, zone));
 }
 
 /** What the Upcoming list shows: every card and debt, the cuotas it can see, less what a card already bills. */
-export function listedPayments(dues: readonly DuePayment[], now: Date): DuePayment[] {
-    const today = startOfDay(now);
-    const throughNextMonth = new Date(today.getFullYear(), today.getMonth() + 2, 1);
+export function listedPayments(dues: readonly DuePayment[], now: Date, zone = DEVICE_ZONE): DuePayment[] {
+    const throughNextMonth = zonedCalendar(zone).monthPeriodStart(now, 1, 2);
     const nextByPlan = new Map<string, CuotaDuePayment>();
     for (const due of dues) {
         if (due.kind !== "cuota") {
@@ -185,7 +186,7 @@ export function listedPayments(dues: readonly DuePayment[], now: Date): DuePayme
         const next = nextByPlan.get(due.planId);
         return due.dueOn.getTime() < throughNextMonth.getTime() || next?.id === due.id;
     });
-    return withoutBilledCuotas(visible);
+    return withoutBilledCuotas(visible, zone);
 }
 
 /**
@@ -212,7 +213,7 @@ export function dueBetween(dues: readonly DuePayment[], from: Date, to: Date): D
         .sort((a, b) => a.dueOn.getTime() - b.dueOn.getTime());
 }
 
-function billedByListedCard(cuota: CuotaDuePayment, cards: readonly CardDuePayment[]): boolean {
+function billedByListedCard(cuota: CuotaDuePayment, cards: readonly CardDuePayment[], zone: LedgerZone): boolean {
     return cards.some(
         (card) =>
             card.accountId === cuota.accountId &&
@@ -225,7 +226,8 @@ function billedByListedCard(cuota: CuotaDuePayment, cards: readonly CardDuePayme
                     currency: cuota.currency,
                     purchasedOn: cuota.purchase?.date ?? null,
                 },
-                cuota.dueOn
+                cuota.dueOn,
+                zone
             )
     );
 }

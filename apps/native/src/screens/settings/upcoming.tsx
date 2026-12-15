@@ -13,6 +13,7 @@ import { useDatabase } from "@/contexts/local-data-context";
 import { useOpenAccounts } from "@/data/accounts";
 import { goesWithPendingDelete } from "@/data/card-fees-core";
 import type { DuePayment } from "@/data/due-payments";
+import { useLedgerZone } from "@/data/ledger-zone";
 import { useUpcomingTransactions } from "@/data/log-filtered";
 import { usePaymentDues } from "@/data/payment-dues";
 import { usePurchaseIdentities } from "@/data/purchase-identities";
@@ -62,6 +63,7 @@ function TimelineStops() {
 
 export function Upcoming() {
     const db = useDatabase();
+    const zone = useLedgerZone(db);
     const setBoolSetting = useAtomAction(setBoolSettingCommand);
     const setPaymentAlerts = useAtomAction(setPaymentAlertsCommand);
     const router = useRouter();
@@ -86,7 +88,7 @@ export function Upcoming() {
     const accounts = useOpenAccounts(db).filter((account) => account.id !== pendingAccountId);
     const purchaseIdentities = usePurchaseIdentities(db);
     const { authorOf } = useEntryAuthors(upcoming);
-    const totals = monthDueTotals(upcoming, dues, new Date(nowMs), currency, rates);
+    const totals = monthDueTotals(upcoming, dues, new Date(nowMs), currency, rates, zone);
     const hasTotal = totals.some((bucket) => bucket.transactionCount > 0);
     const hasEntries = upcoming.length > 0 || dues.length > 0;
     const alertsOn = paymentAlertsOn({
@@ -147,12 +149,15 @@ export function Upcoming() {
                             )}
                         >
                             <MonoLabel>
-                                {t("settings.upcoming.toPay", { month: monthLongTitle(new Date(nowMs), language) })}
+                                {t("settings.upcoming.toPay", {
+                                    month: monthLongTitle(new Date(nowMs), language, zone),
+                                })}
                             </MonoLabel>
                             <DayTotal showCents={showCents} sizeClass="text-body" totals={totals} />
                         </View>
                     ) : null}
                     <UpcomingList
+                        zone={zone}
                         accounts={accounts}
                         authorOf={authorOf}
                         currency={currency}

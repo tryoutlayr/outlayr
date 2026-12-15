@@ -8,6 +8,7 @@ import { cardStatement } from "@/data/card-statement";
 import type { CardStatement } from "@/data/card-statement";
 import { unappliedStatement, useFreePayments } from "@/data/installment-allocations";
 import { useInstallmentPlans } from "@/data/installments";
+import { useLedgerZone } from "@/data/ledger-zone";
 import type { Database } from "@/db/client";
 import { formatSentenceDate } from "@/domain/dates";
 import type { PlottedCell } from "@/domain/goal-balance-series";
@@ -34,19 +35,20 @@ export function CardLines({ account, balance, cells, db, nowMs, rates }: CardLin
     const t = useTranslation();
     const { language } = useLanguage();
     const { showCents } = useDisplaySettings().state;
+    const zone = useLedgerZone(db);
+    const today = startOfLocalDay(nowMs, zone);
     const plans = useInstallmentPlans(db, nowMs, account.id);
     const payments = useFreePayments(db, account.id);
-    const statement = cardStatement(account, cells, rates, plans, nowMs);
-    const unapplied = statement === null ? null : unappliedStatement(account, statement, plans, payments);
+    const statement = cardStatement(account, cells, rates, plans, nowMs, zone);
+    const unapplied = statement === null ? null : unappliedStatement(account, statement, plans, payments, zone);
     const money = (amount: number) => formatAmount(amount, account.currency, showCents, language);
-    const date = (day: Date) => formatSentenceDate(day, language);
-    const overdue =
-        statement?.due != null && statement.due > 0 && statement.cycle.dueOn.getTime() < startOfLocalDay(nowMs);
+    const date = (day: Date) => formatSentenceDate(day, language, zone);
+    const overdue = statement?.due != null && statement.due > 0 && statement.cycle.dueOn.getTime() < today;
     return (
         <>
             {statement === null ? null : (
                 <Text className={`font-sans-medium text-subtitle ${overdue ? "text-danger" : "text-muted"}`}>
-                    {statementWording(t, statement, overdue, nowMs, money, date)}
+                    {statementWording(t, statement, overdue, today, money, date)}
                 </Text>
             )}
             {unapplied === null ? null : (
@@ -79,14 +81,14 @@ function statementWording(
     t: TranslateFn,
     { cycle, due }: CardStatement,
     overdue: boolean,
-    nowMs: number,
+    today: number,
     money: (amount: number) => string,
     date: (day: Date) => string
 ): string {
     if (overdue && due !== null) {
         return t("accounts.card.overdue", { amount: money(due), date: date(cycle.dueOn) });
     }
-    const upcoming = cycle.dueOn.getTime() >= startOfLocalDay(nowMs);
+    const upcoming = cycle.dueOn.getTime() >= today;
     if (due !== null && due > 0) {
         const closed = t("accounts.card.closed", { date: date(cycle.closedOn) });
         return `${t("accounts.card.due", { amount: money(due), date: date(cycle.dueOn) })} · ${closed}`;

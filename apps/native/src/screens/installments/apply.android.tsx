@@ -12,6 +12,7 @@ import { Text } from "@/components/text";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useAccounts } from "@/data/accounts";
 import type { Account } from "@/data/accounts-core";
+import { useLedgerZone } from "@/data/ledger-zone";
 import { formatSentenceDate } from "@/domain/dates";
 import { orderName } from "@/domain/order-name";
 import { useLeaveWhenGone } from "@/hooks/use-leave-when-gone";
@@ -36,6 +37,7 @@ export function ApplyPayment({ accountId }: { accountId: string }) {
 }
 
 function ApplyForm({ account }: { account: Account }) {
+    const zone = useLedgerZone(useDatabase());
     const t = useTranslation();
     const { language } = useLanguage();
     const insets = useSafeAreaInsets();
@@ -47,7 +49,7 @@ function ApplyForm({ account }: { account: Account }) {
     const [first] = payments;
     const summary =
         payments.length === 1 && first
-            ? t("installments.apply.payment", { date: formatSentenceDate(first.date, language) })
+            ? t("installments.apply.payment", { date: formatSentenceDate(first.date, language, zone) })
             : t("installments.apply.payments", { count: payments.length });
 
     return (
@@ -74,7 +76,7 @@ function ApplyForm({ account }: { account: Account }) {
                                     detail={`${t("installments.cuota", {
                                         count: cuota.installmentsTotal,
                                         index: cuota.sequence,
-                                    })} · ${formatSentenceDate(cuota.dueDate, language)}`}
+                                    })} · ${formatSentenceDate(cuota.dueDate, language, zone)}`}
                                     key={cuota.installmentId}
                                     label={orderName(t, cuota.purchase)}
                                     onPress={() => toggle(cuota.installmentId)}

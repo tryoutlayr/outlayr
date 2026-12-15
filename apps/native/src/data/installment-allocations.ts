@@ -1,6 +1,7 @@
 import { decimalsFor } from "@outlayr/money/currency";
 import { installmentAllocations } from "@outlayr/money/installment-allocations";
 import type { AllocationPlan, AllocationRow, AllocationTransfer } from "@outlayr/money/installment-allocations";
+import { DEVICE_ZONE, zonedCalendar } from "@outlayr/money/zoned-calendar";
 
 import type { Database } from "@/db/client";
 import { installmentAllocations as allocationTable, installmentPlans, transfers as transferTable } from "@/db/schema";
@@ -96,24 +97,26 @@ export function unappliedStatement(
     account: Pick<Account, "currency">,
     statement: CardStatement,
     plans: readonly PlanWithStanding[],
-    payments: readonly FreePayment[]
+    payments: readonly FreePayment[],
+    zone = DEVICE_ZONE
 ): UnappliedStatement | null {
     if (statement.due !== 0) {
         return null;
     }
-    const closeKey = localDayKey(statement.cycle.closedOn.getTime());
-    const dueOnMs = statement.cycle.dueOn.getTime();
+    const closeKey = localDayKey(statement.cycle.closedOn.getTime(), zone);
+    const dueOn = statement.cycle.dueOn.getTime();
+    const through = zone.timeZone === null ? dueOn : zonedCalendar(zone).nextDayStart(dueOn).getTime() - 1;
     const cuotas = plans
         .flatMap(({ plan, purchase, standing }): UnappliedCuota[] => {
             if (
                 plan.currency !== account.currency ||
                 purchase === null ||
-                localDayKey(purchase.date.getTime()) > closeKey
+                localDayKey(purchase.date.getTime(), zone) > closeKey
             ) {
                 return [];
             }
             return standing.rows
-                .filter((row) => row.status !== "paid" && row.row.dueDate.getTime() <= dueOnMs)
+                .filter((row) => row.status !== "paid" && row.row.dueDate.getTime() <= through)
                 .map((row) => ({
                     dueDate: row.row.dueDate,
                     installmentId: row.row.id,
@@ -129,7 +132,7 @@ export function unappliedStatement(
                 a.dueDate.getTime() - b.dueDate.getTime() || a.sequence - b.sequence || compareIds(a.planId, b.planId)
         );
     const after = payments
-        .filter((row) => localDayKey(row.date.getTime()) > closeKey)
+        .filter((row) => localDayKey(row.date.getTime(), zone) > closeKey)
         .sort((a, b) => a.date.getTime() - b.date.getTime() || compareIds(a.transferId, b.transferId));
     if (cuotas.length === 0 || after.length === 0) {
         return null;

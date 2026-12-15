@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react/Hooks";
-import { addDays, startOfDay } from "@outlayr/money/calendar";
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
+import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import * as Cause from "effect/Cause";
 import { useSegments } from "expo-router";
 import { BottomSheet } from "panelui-native/components/bottom-sheet";
@@ -24,6 +25,7 @@ import { useOpenAccounts } from "@/data/accounts";
 import { useGlobalCurrency, useMeta, useMetaHas } from "@/data/app-meta";
 import { goesWithPendingDelete } from "@/data/card-fees-core";
 import type { DuePayment } from "@/data/due-payments";
+import { useLedgerZone } from "@/data/ledger-zone";
 import { useUpcomingTransactions } from "@/data/log-filtered";
 import { useOnboardingSettled } from "@/data/onboarding";
 import { usePaymentDues } from "@/data/payment-dues";
@@ -40,7 +42,7 @@ import { mayAskPaymentAlerts } from "@/domain/payment-alerts";
 import type { PaymentAlertAsk } from "@/domain/payment-alerts";
 import { pendingNotices, policyNoticeDue } from "@/domain/policy-notice";
 import { resolveTransactionIdentity } from "@/domain/transaction-identity";
-import { WEEK_AHEAD_DAYS } from "@/domain/upcoming";
+import { upcomingBoundary, WEEK_AHEAD_DAYS } from "@/domain/upcoming";
 import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { freshEntries } from "@/lib/fresh-entries";
@@ -130,6 +132,7 @@ export function PaymentAlertsSheet() {
 
 function PaymentAlertsProbe({ base, db }: { base: AskBase; db: Database }) {
     const nowMs = useNow();
+    const zone = useLedgerZone(db);
     const due = usePaymentDues(db, nowMs);
     const scheduled = useUpcomingTransactions(db, nowMs, false, true);
     const { pendingId } = useDeferredDelete("row");
@@ -138,10 +141,10 @@ function PaymentAlertsProbe({ base, db }: { base: AskBase; db: Database }) {
     const accounts = useOpenAccounts(db).filter((account) => account.id !== pendingAccountId);
     const identities = usePurchaseIdentities(db);
     const now = new Date(nowMs);
-    const entries = mergeUpcoming(foldFees(upcoming), due, now, { expensesOnly: true });
+    const entries = mergeUpcoming(foldFees(upcoming), due, now, { expensesOnly: true, zone });
     const shown = entries.slice(0, 3);
-    const today = startOfDay(now);
-    const weekEnd = addDays(today, WEEK_AHEAD_DAYS);
+    const today = zonedCalendar(zone).startOfDay(now);
+    const weekEnd = upcomingBoundary(now, WEEK_AHEAD_DAYS, zone);
     const inWeek = entries.some(
         (entry) => entry.date.getTime() >= today.getTime() && entry.date.getTime() < weekEnd.getTime()
     );
@@ -188,6 +191,7 @@ function PaymentAlertsView({
     const sheetInsets = useSheetInsets();
     const { height: screenHeight } = useWindowDimensions();
     const currency = useGlobalCurrency(db);
+    const zone = useLedgerZone(db);
     const hideAmounts = useMeta(db, "hideAmounts");
     const answer = useAtomAction(
         answerPaymentAlertsCommand,
@@ -236,6 +240,7 @@ function PaymentAlertsView({
                             <View className="border-border border-t">
                                 {entries.map((entry) => (
                                     <PaymentAlertRow
+                                        zone={zone}
                                         account={
                                             entry.kind === "due"
                                                 ? (accountsById.get(entry.due.accountId) ?? null)
@@ -282,12 +287,14 @@ function PaymentAlertsView({
 }
 
 function PaymentAlertRow({
+    zone,
     account,
     currency,
     entry,
     identity,
     nowMs,
 }: {
+    zone: LedgerZone;
     account: ReturnType<typeof useOpenAccounts>[number] | null;
     currency: string;
     entry: ReturnType<typeof mergeUpcoming>[number];
@@ -302,7 +309,7 @@ function PaymentAlertRow({
     const transactionIdentity = entry.kind === "transaction" ? resolveTransactionIdentity(entry.transaction) : null;
     const amount = entry.kind === "due" ? entry.due.amount : entry.transaction.amount;
     const code = entry.kind === "due" ? entry.due.currency : (entry.transaction.currency ?? currency);
-    const date = formatDueDay(entry.date, now, language);
+    const date = formatDueDay(entry.date, now, language, zone);
     const stacked = useAccessibilityTextSize();
     const figure = <RowAmount amount={amount} code={code} income={false} isFuture showCents={showCents} />;
 

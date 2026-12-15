@@ -6,7 +6,9 @@ import { AccountTile } from "@/components/account-tile";
 import { Eyebrow, PARENT_TILE } from "@/components/category-list-chrome";
 import { Text } from "@/components/text";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
+import { useDatabase } from "@/contexts/local-data-context";
 import type { DebtsScreenOverview } from "@/data/debts";
+import { useLedgerZone } from "@/data/ledger-zone";
 import { useNow } from "@/data/use-now";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { useNewDebtItems } from "@/screens/debts/use-new-debt-items";
@@ -34,6 +36,7 @@ export function InstallmentSection({
     const { language } = useLanguage();
     const { showCents } = useDisplaySettings().state;
     const nowMs = useNow();
+    const zone = useLedgerZone(useDatabase());
     const entries = installmentRows(debts);
     // The installments destination has nothing else to stand on, so its add entry survives empty data.
     if (entries.length === 0 && !showWhenEmpty) {
@@ -46,7 +49,7 @@ export function InstallmentSection({
                 <Eyebrow colors={colors}>{t("accounts.installments.title")}</Eyebrow>
             </View>
             {entries.map((entry) => {
-                const line = installmentRow(entry, { language, nowMs, showCents, t });
+                const line = installmentRow(entry, { language, nowMs, showCents, t, zone });
                 return (
                     <Pressable
                         accessibilityLabel={`${line.title}, ${line.progress}, ${line.when}`}

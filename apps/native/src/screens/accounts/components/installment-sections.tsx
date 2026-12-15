@@ -1,4 +1,5 @@
 import { isInstallmentAppAccount } from "@outlayr/money/institution-map";
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
@@ -11,6 +12,7 @@ import type { Account } from "@/data/accounts-core";
 import { useInstallmentPlans } from "@/data/installments";
 import { upcomingInstallments } from "@/data/installments-core";
 import type { PlanWithStanding, UpcomingInstallment } from "@/data/installments-core";
+import { useLedgerZone } from "@/data/ledger-zone";
 import type { Database } from "@/db/client";
 import { formatSentenceDate } from "@/domain/dates";
 import { addLocalDays } from "@/domain/local-day";
@@ -26,10 +28,11 @@ const COMING_UP_DAYS = 31;
 export function InstallmentSections({ account, db, nowMs }: { account: Account; db: Database; nowMs: number }) {
     const router = useRouter();
     const t = useTranslation();
+    const zone = useLedgerZone(db);
     const plans = useInstallmentPlans(db, nowMs, account.id);
     const [showFinished, setShowFinished] = useState(false);
     const importScreenshot = useScreenshotImport(account.id);
-    const upcoming = upcomingInstallments(plans, new Date(addLocalDays(nowMs, COMING_UP_DAYS)));
+    const upcoming = upcomingInstallments(plans, new Date(addLocalDays(nowMs, COMING_UP_DAYS, zone)), zone);
     if (plans.length === 0 && !isInstallmentAppAccount(account)) {
         return null;
     }
@@ -43,7 +46,7 @@ export function InstallmentSections({ account, db, nowMs }: { account: Account; 
             </MonoLabel>
             <View className="border-border border-t">
                 {open.map((entry) => (
-                    <OrderRow entry={entry} key={entry.plan.id} />
+                    <OrderRow zone={zone} entry={entry} key={entry.plan.id} />
                 ))}
                 {finished.length > 0 ? (
                     <Pressable
@@ -57,7 +60,9 @@ export function InstallmentSections({ account, db, nowMs }: { account: Account; 
                         </Text>
                     </Pressable>
                 ) : null}
-                {showFinished ? finished.map((entry) => <OrderRow entry={entry} key={entry.plan.id} />) : null}
+                {showFinished
+                    ? finished.map((entry) => <OrderRow zone={zone} entry={entry} key={entry.plan.id} />)
+                    : null}
                 <Pressable
                     accessibilityRole="button"
                     className="border-border border-b py-3 active:opacity-60"
@@ -86,7 +91,13 @@ export function InstallmentSections({ account, db, nowMs }: { account: Account; 
                     </MonoLabel>
                     <View className="border-border border-t">
                         {upcoming.map((item) => (
-                            <ComingUpRow item={item} key={item.standing.row.id} nowMs={nowMs} plans={plans} />
+                            <ComingUpRow
+                                zone={zone}
+                                item={item}
+                                key={item.standing.row.id}
+                                nowMs={nowMs}
+                                plans={plans}
+                            />
                         ))}
                     </View>
                 </>
@@ -95,7 +106,7 @@ export function InstallmentSections({ account, db, nowMs }: { account: Account; 
     );
 }
 
-function OrderRow({ entry }: { entry: PlanWithStanding }) {
+function OrderRow({ entry, zone }: { entry: PlanWithStanding; zone: LedgerZone }) {
     const router = useRouter();
     const t = useTranslation();
     const { language } = useLanguage();
@@ -106,7 +117,7 @@ function OrderRow({ entry }: { entry: PlanWithStanding }) {
     if (next?.overdue) {
         detail = t("installments.overdue");
     } else if (next) {
-        detail = t("installments.next", { date: formatSentenceDate(next.row.dueDate, language) });
+        detail = t("installments.next", { date: formatSentenceDate(next.row.dueDate, language, zone) });
     }
     return (
         <Pressable
@@ -130,10 +141,12 @@ function OrderRow({ entry }: { entry: PlanWithStanding }) {
 }
 
 function ComingUpRow({
+    zone,
     item,
     nowMs,
     plans,
 }: {
+    zone: LedgerZone;
     item: UpcomingInstallment;
     nowMs: number;
     plans: readonly PlanWithStanding[];
@@ -149,8 +162,10 @@ function ComingUpRow({
             ? `${orderName(t, item.purchase)} · ${t("installments.upfront")}`
             : t("installments.forOrder", { count, index: row.sequence, order: orderName(t, item.purchase) });
     const when = overdue
-        ? `${formatSentenceDate(row.dueDate, language)} · ${t("installments.overdue")}`
-        : [formatSentenceDate(row.dueDate, language), dueIn(t, row.dueDate, nowMs)].filter(Boolean).join(" · ");
+        ? `${formatSentenceDate(row.dueDate, language, zone)} · ${t("installments.overdue")}`
+        : [formatSentenceDate(row.dueDate, language, zone), dueIn(t, row.dueDate, nowMs, zone)]
+              .filter(Boolean)
+              .join(" · ");
     return (
         <View className="border-border flex-row items-center gap-3 border-b py-3">
             <View className="flex-1 gap-0.5">

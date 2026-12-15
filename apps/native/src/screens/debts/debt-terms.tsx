@@ -5,7 +5,9 @@ import { View } from "react-native";
 import { AmountsHiddenContext } from "@/components/amount-text";
 import { Text } from "@/components/text";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
+import { useDatabase } from "@/contexts/local-data-context";
 import type { Account } from "@/data/accounts-core";
+import { useLedgerZone } from "@/data/ledger-zone";
 import { takesPayoffPlan } from "@/data/payoff-plans";
 import type { PayoffLine } from "@/data/payoff-plans";
 import { formatFeeRate } from "@/domain/card-fee";
@@ -27,11 +29,12 @@ export function DebtTerms({
 }) {
     const t = useTranslation();
     const { language } = useLanguage();
+    const zone = useLedgerZone(useDatabase());
     const { showCents } = useDisplaySettings().state;
     const hidden = use(AmountsHiddenContext);
     const rate = account.interestRate;
     const live = line === null || line.endedOn !== null ? null : line;
-    const date = live === null ? null : formatTermsDate(live.targetDate, numberLocale(language).tag);
+    const date = live === null ? null : formatTermsDate(live.targetDate, numberLocale(language).tag, zone);
     const parts = [
         rate === null || rate <= 0 ? null : t("debts.interest.perYear", { rate: formatFeeRate(rate, language) }),
         date === null ? null : t("debts.interest.payBackBy", { date }),

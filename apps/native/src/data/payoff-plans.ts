@@ -8,6 +8,7 @@ import { paymentToFinish } from "@outlayr/money/debt-interest";
 import { goalProgress, isPayoffPlan } from "@outlayr/money/savings-goal";
 import type { GoalProgress } from "@outlayr/money/savings-goal";
 import type { RateTable } from "@outlayr/money/valuation";
+import { DEVICE_ZONE } from "@outlayr/money/zoned-calendar";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
@@ -20,6 +21,7 @@ import { minorUnitsFor, roundToMinorUnits } from "@/domain/money";
 import { settledBalanceAt, settledCellsAt } from "./accounts";
 import { accountsRepo } from "./accounts-core";
 import type { Account } from "./accounts-core";
+import { ledgerZoneOf } from "./ledger-zone";
 import type { SavingsGoal } from "./savings-goals-core";
 import { GoalValuationError, savingsGoalsQuery, savingsGoalsRepo } from "./savings-goals-core";
 import { loadValuationIn } from "./valuation-source";
@@ -53,9 +55,10 @@ export function payoffEndedOn(
     plan: Pick<SavingsGoal, "dateCreated" | "startAmount">,
     account: AccountBalanceInput,
     cells: readonly PlottedCell[],
-    rates: RateTable
+    rates: RateTable,
+    zone = DEVICE_ZONE
 ): string | null {
-    const since = localDayKey(plan.dateCreated.getTime());
+    const since = localDayKey(plan.dateCreated.getTime(), zone);
     // The start's side is the debt's direction: owed climbs to zero, owed to you comes down to it.
     const direction = Math.sign(plan.startAmount);
     const byDay = new Map<string, { net: number; paid: number }>();
@@ -94,13 +97,14 @@ const readGoals = (db: Database) =>
     });
 
 const plansOn = Effect.fn("PayoffPlans.plansOn")(function* plansOn(db: Database, account: Account, now: Date) {
+    const zone = yield* ledgerZoneOf(db);
     const [goals, cells, { rates }] = yield* Effect.all(
         [readGoals(db), settledCellsAt(db, account.id, now), loadValuationIn(db, account.currency)],
         { concurrency: "unbounded" }
     );
     return goals
         .filter((goal) => goal.accountId === account.id && isPayoffPlan(goal))
-        .map((goal) => ({ endedOn: payoffEndedOn(goal, account, cells, rates), goal }));
+        .map((goal) => ({ endedOn: payoffEndedOn(goal, account, cells, rates, zone), goal }));
 });
 
 export const owedPayoffPlans = Effect.fn("PayoffPlans.owedPayoffPlans")(function* owedPayoffPlans(
@@ -233,11 +237,13 @@ export function payoffLines(
     { displayCurrency, rates }: Valuation,
     nowMs: number,
     endings: ReadonlyMap<string, string> = new Map(),
-    interestRates: ReadonlyMap<string, number> = new Map()
+    interestRates: ReadonlyMap<string, number> = new Map(),
+    zone = DEVICE_ZONE
 ): ReadonlyMap<string, PayoffLine> {
     const byId = new Map(rows.map((row) => [row.id, row]));
     const today = utcDateString(nowMs);
-    const now = new Date(nowMs);
+    const day = (date: Date) => (zone.timeZone === null ? date : new Date(localDayKey(date.getTime(), zone)));
+    const now = day(new Date(nowMs));
     const minorUnits = minorUnitsFor(displayCurrency);
     const lines = new Map<string, PayoffLine>();
     for (const goal of goals) {
@@ -251,7 +257,13 @@ export function payoffLines(
         const progress = goalProgress(
             row.balance,
             0,
-            { now, startAmount: start.value, startDate: goal.dateCreated, targetDate: goal.targetDate },
+            {
+                now,
+                startAmount: start.value,
+                startDate: day(goal.dateCreated),
+                targetDate: day(goal.targetDate),
+                utcDays: zone.timeZone !== null,
+            },
             minorUnits
         );
         const valued = row.exact && start.exact;

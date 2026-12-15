@@ -1,4 +1,5 @@
 import type { RateTable } from "@outlayr/money/valuation";
+import { namedZone } from "@outlayr/money/zoned-calendar";
 import { describe, expect, it } from "vite-plus/test";
 
 import { notYetBilled, statementBalance, statementCycle } from "./card-statement";
@@ -23,6 +24,21 @@ const day = (year: number, month: number, date: number) => new Date(year, month 
 const at = (year: number, month: number, date: number) => new Date(year, month - 1, date, 15).getTime();
 
 describe("a card's statement cycle", () => {
+    it("keeps a 31st close open through the last minute of February in Caracas", () => {
+        const home = namedZone("America/Caracas");
+        if (!home) {
+            throw new Error("missing Caracas zone");
+        }
+        const card = { paymentDay: 30, statementDay: 31 };
+        const march = Date.parse("2027-03-01T04:00:00Z");
+        expect(statementCycle(card, march - 1, home).closedOn).toStrictEqual(new Date("2027-01-31T04:00:00Z"));
+        expect(statementCycle(card, march, home)).toStrictEqual({
+            closedOn: new Date("2027-02-28T04:00:00Z"),
+            dueOn: new Date("2027-03-30T04:00:00Z"),
+            nextCloseOn: new Date("2027-03-31T04:00:00Z"),
+        });
+    });
+
     it("is due the month after it closes when the payment day comes first", () => {
         expect(statementCycle({ paymentDay: 10, statementDay: 25 }, at(2026, 11, 2))).toStrictEqual({
             closedOn: day(2026, 10, 25),

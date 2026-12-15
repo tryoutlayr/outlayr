@@ -554,7 +554,7 @@ export function Log() {
         sections,
         selectedId,
         threeColumn,
-        upcoming: () => valueUpcoming(upcomingRows, currency, rates, nowMs),
+        upcoming: () => valueUpcoming(upcomingRows, currency, rates, nowMs, zone),
         upcomingOnly: filter === "upcoming",
     });
 
@@ -694,6 +694,7 @@ export function Log() {
             ) : null}
             {listFilter === "all" ? (
                 <LogShelf
+                    zone={zone}
                     upcoming={upcomingRows}
                     accounts={accountRows}
                     overview={accountsOverview}
@@ -730,6 +731,7 @@ export function Log() {
         <>
             {filter === "upcoming" ? (
                 <UpcomingList
+                    zone={zone}
                     authorOf={authorOf}
                     transactions={upcomingRows}
                     currency={currency}

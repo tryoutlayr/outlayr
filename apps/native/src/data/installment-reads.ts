@@ -1,7 +1,7 @@
-import { startOfDay } from "@outlayr/money/calendar";
 import { isUsdValued } from "@outlayr/money/currency";
 import type { MarketRateType } from "@outlayr/money/rates";
 import { buildRateTable } from "@outlayr/money/valuation";
+import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { useMemo } from "react";
 
@@ -12,6 +12,7 @@ import { marketRateFor } from "@/domain/transfer-rate-options";
 
 import type { Account } from "./accounts-core";
 import { purchaseGoneIds } from "./deletion-plan";
+import { useLedgerZone } from "./ledger-zone";
 import { useLiveQuery } from "./live-query";
 import { useTransferRates } from "./transfer-rates";
 
@@ -103,6 +104,7 @@ export function useOutsidePaymentRows(
     account: Pick<Account, "currency" | "id" | "name"> | null,
     sender: string
 ): (TransferLogRow & { planId: string })[] {
+    const { startOfDay } = zonedCalendar(useLedgerZone(db));
     const rows = useLiveQuery(
         outsidePayments,
         () => (account === null ? { all: () => [] } : accountOutsidePaymentsQuery(db, account.id)),

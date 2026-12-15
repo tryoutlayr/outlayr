@@ -4,6 +4,7 @@ import { HugeiconsIcon } from "@hugeicons/react-native";
 import { draftSchedule, upfrontOf } from "@outlayr/money/installment-draft";
 import type { InstallmentDraft } from "@outlayr/money/installment-draft";
 import type { ScheduledInstallment } from "@outlayr/money/installments";
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import { useRef } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
 
@@ -11,8 +12,10 @@ import { CategoryPickerSheet } from "@/components/category-picker-sheet";
 import { ROUNDED, Text, TextInput } from "@/components/text";
 import { InstallmentsSheet } from "@/components/transaction-form/installments-sheet";
 import { MAX_NAME_LENGTH } from "@/components/transaction-form/stage/step-merchant";
+import { useDatabase } from "@/contexts/local-data-context";
 import type { Account } from "@/data/accounts-core";
 import type { Category } from "@/data/categories-core";
+import { useLedgerZone } from "@/data/ledger-zone";
 import type { Database } from "@/db/client";
 import { formatChargeDate } from "@/domain/dates";
 import { formatAmount } from "@/domain/money";
@@ -82,7 +85,8 @@ export function NewPurchasePlan({
     const sheetRef = useRef<BottomSheetModal>(null);
     const categoryRef = useRef<BottomSheetModal>(null);
     const { currency } = account;
-    const schedule = draftSchedule(draft, amount, purchaseDay, currency);
+    const zone = useLedgerZone(useDatabase());
+    const schedule = draftSchedule(draft, amount, purchaseDay, currency, zone);
     const upfront = upfrontOf(draft, amount, currency);
     const installments = schedule?.filter((row) => row.sequence > 0) ?? [];
     const [first] = installments;
@@ -132,6 +136,7 @@ export function NewPurchasePlan({
 
                 {schedule?.map((row) => (
                     <PlanRow
+                        zone={zone}
                         from={from}
                         key={row.sequence}
                         money={money}
@@ -215,6 +220,7 @@ export function NewPurchasePlan({
 }
 
 function PlanRow({
+    zone,
     from,
     money,
     onPress,
@@ -225,11 +231,12 @@ function PlanRow({
     money: (value: number) => string;
     onPress: () => void;
     purchaseDay: Date;
+    zone: LedgerZone;
     row: ScheduledInstallment;
 }) {
     const t = useTranslation();
     const { language } = useLanguage();
-    const date = formatChargeDate(row.dueDate, purchaseDay, language);
+    const date = formatChargeDate(row.dueDate, purchaseDay, language, zone);
     const paidToday = row.sequence === 0;
     const source =
         from === null ? t("installments.notFromAccount") : t("installments.new.fromAccount", { account: from.name });

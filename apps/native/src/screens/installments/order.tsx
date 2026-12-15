@@ -1,4 +1,5 @@
 import type { InstallmentStanding } from "@outlayr/money/installments";
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import { Stack } from "expo-router";
 import { Button } from "panelui-native/components/button";
 import { Pressable, ScrollView, View } from "react-native";
@@ -12,6 +13,7 @@ import { useDisplaySettings } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useAccounts } from "@/data/accounts";
 import type { InstallmentRow, PlanWithStanding } from "@/data/installments-core";
+import { useLedgerZone } from "@/data/ledger-zone";
 import { formatSentenceDate } from "@/domain/dates";
 import { orderPlanPhrase } from "@/domain/installment-plan-phrase";
 import { formatAmount } from "@/domain/money";
@@ -31,6 +33,7 @@ export function InstallmentOrder({ planId }: { planId: string }) {
 
 function OrderLoaded({ entry, leave, nowMs }: { entry: PlanWithStanding; leave: () => void; nowMs: number }) {
     const db = useDatabase();
+    const zone = useLedgerZone(db);
     const t = useTranslation();
     const paddingHorizontal = useReadableGutter(20);
     const { language } = useLanguage();
@@ -39,7 +42,7 @@ function OrderLoaded({ entry, leave, nowMs }: { entry: PlanWithStanding; leave: 
     const account = useAccounts(db).find((row) => row.id === plan.accountId);
     const money = (value: number) => formatAmount(value, plan.currency, showCents, language);
     const name = orderName(t, purchase);
-    const planLine = orderPlanPhrase(t, standing.rows);
+    const planLine = orderPlanPhrase(t, standing.rows, zone);
     const { cuotaSheetRef, deleteEverything, deletePending, edit, editing, pay, setEditing } = useOrderActions(
         entry,
         leave
@@ -77,7 +80,7 @@ function OrderLoaded({ entry, leave, nowMs }: { entry: PlanWithStanding; leave: 
                             {[
                                 account?.name,
                                 t("installments.bought", {
-                                    date: formatSentenceDate(purchase.date, language),
+                                    date: formatSentenceDate(purchase.date, language, zone),
                                     price: money(purchase.amount),
                                 }),
                             ]
@@ -113,6 +116,7 @@ function OrderLoaded({ entry, leave, nowMs }: { entry: PlanWithStanding; leave: 
                 <View className="border-border border-t">
                     {standing.rows.map((row) => (
                         <ScheduleRow
+                            zone={zone}
                             count={standing.installmentsTotal}
                             isNext={row === standing.next}
                             key={row.row.id}
@@ -140,6 +144,7 @@ function OrderLoaded({ entry, leave, nowMs }: { entry: PlanWithStanding; leave: 
 const STATUS_TONE = { overdue: "text-expense", paid: "text-income", partial: "text-muted" } as const;
 
 interface ScheduleRowProps {
+    zone: LedgerZone;
     count: number;
     isNext: boolean;
     money: (value: number) => string;
@@ -148,10 +153,10 @@ interface ScheduleRowProps {
     row: InstallmentStanding<InstallmentRow>;
 }
 
-function ScheduleRow({ count, isNext, money, nowMs, onPress, row }: ScheduleRowProps) {
+function ScheduleRow({ count, isNext, money, nowMs, onPress, row, zone }: ScheduleRowProps) {
     const t = useTranslation();
     const { language } = useLanguage();
-    const { breakdown, status, when } = scheduleRowWording(t, language, row, { isNext, money, nowMs });
+    const { breakdown, status, when } = scheduleRowWording(t, language, row, { isNext, money, nowMs }, zone);
     return (
         <Pressable
             accessibilityRole={onPress ? "button" : undefined}

@@ -2,9 +2,10 @@ import ArrowRight01Icon from "@hugeicons-pro/core-stroke-rounded/ArrowRight01Ico
 import PlusSignIcon from "@hugeicons-pro/core-stroke-rounded/PlusSignIcon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
 import type { AccountsOverview } from "@outlayr/money/account-overview";
-import { addDays, startOfDay } from "@outlayr/money/calendar";
 import { currencyTotals } from "@outlayr/money/currency-totals";
 import type { RateTable } from "@outlayr/money/valuation";
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
+import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import { use } from "react";
 import type { ReactNode } from "react";
 import { Pressable, ScrollView, View } from "react-native";
@@ -31,7 +32,7 @@ import { formatDueDay } from "@/domain/dates";
 import { foldFees } from "@/domain/day-sections";
 import { formatAmount, maskedAmount } from "@/domain/money";
 import { resolveTransactionIdentity } from "@/domain/transaction-identity";
-import { chargesInWeekAhead, WEEK_AHEAD_DAYS } from "@/domain/upcoming";
+import { chargesInWeekAhead, upcomingBoundary, WEEK_AHEAD_DAYS } from "@/domain/upcoming";
 import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { useScreenSize } from "@/navigation/screen-frame";
@@ -186,6 +187,7 @@ function ShelfCard({
 }
 
 interface UpcomingCardProps {
+    zone: LedgerZone;
     accounts: readonly Account[];
     currency: string;
     dues: readonly DuePayment[];
@@ -199,6 +201,7 @@ interface UpcomingCardProps {
 }
 
 function UpcomingCard({
+    zone,
     accounts,
     rows,
     dues,
@@ -217,11 +220,11 @@ function UpcomingCard({
     const tourTarget = useTourTarget("log.subscriptions", 20);
     const purchaseIdentities = usePurchaseIdentities(useDatabase());
     const now = new Date(nowMs);
-    const from = startOfDay(now);
-    const to = addDays(from, WEEK_AHEAD_DAYS);
+    const from = zonedCalendar(zone).startOfDay(now);
+    const to = upcomingBoundary(now, WEEK_AHEAD_DAYS, zone);
     const visibleRows = transactionsWithoutDues(rows, dues);
     const weekDues = dueBetween(dues, from, to);
-    const due = currencyTotals([...chargesInWeekAhead(visibleRows, now), ...weekDues], currency, rates);
+    const due = currencyTotals([...chargesInWeekAhead(visibleRows, now, zone), ...weekDues], currency, rates);
     let figure = formatAmount(0, currency, showCents, language);
     if (hidden) {
         figure = maskedAmount(currency);
@@ -231,13 +234,13 @@ function UpcomingCard({
             .join(" / ");
     }
     const unit = t("log.shelf.weekAhead");
-    const next = mergeUpcoming(foldFees(visibleRows), weekDues, now, { to }).slice(0, CHIPS_SHOWN);
+    const next = mergeUpcoming(foldFees(visibleRows), weekDues, now, { to, zone }).slice(0, CHIPS_SHOWN);
     const accountsById = new Map(accounts.map((account) => [account.id, account]));
     const title = t("log.upcoming.heading");
     const spoken = next.map((entry) =>
         entry.kind === "due"
-            ? `${entry.due.name}, ${formatDueDay(entry.due.dueOn, now, language)}`
-            : `${entry.transaction.note || entry.transaction.categoryName}, ${formatDueDay(entry.date, now, language)}`
+            ? `${entry.due.name}, ${formatDueDay(entry.due.dueOn, now, language, zone)}`
+            : `${entry.transaction.note || entry.transaction.categoryName}, ${formatDueDay(entry.date, now, language, zone)}`
     );
 
     return (
@@ -487,6 +490,7 @@ function DebtsCard({
 }
 
 interface LogShelfProps {
+    zone: LedgerZone;
     accounts: readonly Account[];
     currency: string;
     debts: DebtsSummary | null;
@@ -508,6 +512,7 @@ interface LogShelfProps {
 }
 
 export function LogShelf({
+    zone,
     upcoming,
     accounts,
     overview,
@@ -528,8 +533,8 @@ export function LogShelf({
     const largeText = useAccessibilityTextSize();
     const vertical = largeText || stacked;
     const { width: screen } = useScreenSize();
-    const today = startOfDay(new Date(nowMs));
-    const dueInWeek = dueBetween(dues, today, addDays(today, WEEK_AHEAD_DAYS));
+    const today = zonedCalendar(zone).startOfDay(new Date(nowMs));
+    const dueInWeek = dueBetween(dues, today, upcomingBoundary(today, WEEK_AHEAD_DAYS, zone));
     const hasUpcoming = upcoming.length > 0 || (showUpcoming && dueInWeek.length > 0);
     // Accounts and Debts always render, so only a third card needs the row to scroll.
     const cardCount = 2 + (subscriptions.length > 0 ? 1 : 0) + (hasUpcoming ? 1 : 0);
@@ -562,6 +567,7 @@ export function LogShelf({
             />
             {hasUpcoming ? (
                 <UpcomingCard
+                    zone={zone}
                     accounts={accounts}
                     currency={currency}
                     dues={dues}

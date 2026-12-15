@@ -2,9 +2,10 @@ import type { AccountBalance } from "@outlayr/money/account-balance";
 import { toAccountKind } from "@outlayr/money/account-kind";
 import { summarizeOverview } from "@outlayr/money/account-overview";
 import type { AccountsOverview, OverviewRow } from "@outlayr/money/account-overview";
-import { startOfDay } from "@outlayr/money/calendar";
 import { isPayoffPlan } from "@outlayr/money/savings-goal";
 import type { RateTable } from "@outlayr/money/valuation";
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
+import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import { and, desc, eq, isNull } from "drizzle-orm";
 
 import type { Database } from "@/db/client";
@@ -24,6 +25,7 @@ import type { AccountInstallments, DueWindow } from "./debts-due";
 import type { DuePayment } from "./due-payments";
 import { useInstallmentPlans } from "./installments";
 import type { PlanWithStanding } from "./installments-core";
+import { useLedgerZone } from "./ledger-zone";
 import { useLiveQuery } from "./live-query";
 import { paymentDues } from "./payment-dues";
 import { payoffEndedOn, payoffLines } from "./payoff-plans";
@@ -44,7 +46,8 @@ function debtsIn(
     overview: AccountsOverview | null,
     plans: readonly PlanWithStanding[],
     valuation: Valuation,
-    nowMs: number
+    nowMs: number,
+    zone: LedgerZone
 ): DebtsScreenOverview {
     const byId = new Map(accounts.map((account) => [account.id, account]));
     const rows = (overview?.rows ?? []).flatMap((row) => {
@@ -54,7 +57,7 @@ function debtsIn(
     const listed = plans.filter(({ plan }) => byId.has(plan.accountId));
     return {
         ...debtsOverview(rows, valuation.displayCurrency),
-        due: dueWindow(listed, nowMs, valuation.displayCurrency, valuation.rates),
+        due: dueWindow(listed, nowMs, valuation.displayCurrency, valuation.rates, zone),
         installments: installmentsByAccount(listed),
     };
 }
@@ -64,6 +67,7 @@ export function useDebtsOverview(
     db: Database,
     nowMs: number
 ): DebtsScreenOverview & { overview: AccountsOverview | null; payoff: ReadonlyMap<string, PayoffLine> } {
+    const zone = useLedgerZone(db);
     const all = useOpenAccounts(db);
     const { pendingId } = useDeferredDelete("account");
     const accounts = all.filter((account) => account.id !== pendingId);
@@ -75,15 +79,16 @@ export function useDebtsOverview(
     const valuation = { displayCurrency, rates };
     const live = goals.filter((goal) => goal.id !== pendingGoalId && isPayoffPlan(goal));
     return {
-        ...debtsIn(accounts, overview, plans, valuation, nowMs),
+        ...debtsIn(accounts, overview, plans, valuation, nowMs, zone),
         overview,
         payoff: payoffLines(
             live,
             overview?.rows ?? [],
             valuation,
             nowMs,
-            payoffEndings(live, accounts, cells, rates),
-            interestRatesOf(accounts)
+            payoffEndings(live, accounts, cells, rates, zone),
+            interestRatesOf(accounts),
+            zone
         ),
     };
 }
@@ -96,7 +101,8 @@ function payoffEndings(
     goals: readonly SavingsGoal[],
     accounts: readonly Account[],
     cells: readonly SettledCell[],
-    rates: RateTable
+    rates: RateTable,
+    zone: LedgerZone
 ): ReadonlyMap<string, string> {
     const byAccount = new Map<string, SettledCell[]>(goals.map((goal) => [goal.accountId, []]));
     for (const cell of cells) {
@@ -108,7 +114,7 @@ function payoffEndings(
     const endings = new Map<string, string>();
     for (const goal of goals) {
         const account = byId.get(goal.accountId);
-        const endedOn = account && payoffEndedOn(goal, account, byAccount.get(goal.accountId) ?? [], rates);
+        const endedOn = account && payoffEndedOn(goal, account, byAccount.get(goal.accountId) ?? [], rates, zone);
         if (endedOn) {
             endings.set(goal.id, endedOn);
         }
@@ -125,6 +131,7 @@ export function useAccountPayoff(
     rates: RateTable,
     nowMs: number
 ): PayoffLine | null {
+    const zone = useLedgerZone(db);
     const goals = useLiveQuery(savingsGoals, () => savingsGoalsQuery(db));
     const { pendingId } = useDeferredDelete("goal");
     const own = goals.filter((goal) => goal.accountId === account.id && goal.id !== pendingId && isPayoffPlan(goal));
@@ -142,13 +149,20 @@ export function useAccountPayoff(
         own,
         [account],
         cells.map((cell) => ({ ...cell, accountId: account.id })),
-        rates
+        rates,
+        zone
     );
     const valuation = { displayCurrency: account.currency, rates };
     return (
-        payoffLines(own, [row], valuation, nowMs, endings, new Map([[account.id, account.interestRate ?? 0]])).get(
-            account.id
-        ) ?? null
+        payoffLines(
+            own,
+            [row],
+            valuation,
+            nowMs,
+            endings,
+            new Map([[account.id, account.interestRate ?? 0]]),
+            zone
+        ).get(account.id) ?? null
     );
 }
 
@@ -165,6 +179,7 @@ export function useLogOverviewIn(
     nowMs: number,
     excludeId: string | null = null
 ): LogOverview {
+    const zone = useLedgerZone(db);
     const all = useOpenAccounts(db);
     const rows = excludeId == null ? all : all.filter((account) => account.id !== excludeId);
     const { displayCurrency } = valuation;
@@ -178,8 +193,8 @@ export function useLogOverviewIn(
     return {
         // Assets only, matching the Accounts screen's total: cards and loans are already counted under Debts.
         banks: summarizeOverview(displayOrder(assets, byHand, (row) => row.balance)),
-        debts: debtsIn(rows, overview, plans, { displayCurrency, rates }, nowMs),
-        dues: paymentDues({ accounts: rows, cells, goals: liveGoals, nowMs, plans, rates }),
+        debts: debtsIn(rows, overview, plans, { displayCurrency, rates }, nowMs, zone),
+        dues: paymentDues({ accounts: rows, cells, goals: liveGoals, nowMs, plans, rates }, zone),
     };
 }
 
@@ -203,6 +218,7 @@ export function useOutsideMoveRows(
     account: Pick<Account, "currency" | "id" | "name">,
     outside: string
 ): TransferLogRow[] {
+    const { startOfDay } = zonedCalendar(useLedgerZone(db));
     const rows = useLiveQuery(outsideMoves, () => accountOutsideMovesQuery(db, account.id), [account.id]);
     return rows.map((row): TransferLogRow => {
         const into = row.amount > 0;

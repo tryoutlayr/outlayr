@@ -2,6 +2,8 @@ import { accountBalance } from "@outlayr/money/account-balance";
 import { toAccountKind } from "@outlayr/money/account-kind";
 import { isPayoffPlan } from "@outlayr/money/savings-goal";
 import type { RateTable } from "@outlayr/money/valuation";
+import { DEVICE_ZONE } from "@outlayr/money/zoned-calendar";
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 
 import type { Database } from "@/db/client";
 import { savingsGoals } from "@/db/schema";
@@ -15,6 +17,7 @@ import type { CardDueInput, DuePayment, PayoffDueInput } from "./due-payments";
 import { duePayments, listedPayments } from "./due-payments";
 import { useInstallmentPlans } from "./installments";
 import type { PlanWithStanding } from "./installments-core";
+import { useLedgerZone } from "./ledger-zone";
 import { useLiveQuery } from "./live-query";
 import { payoffEndedOn } from "./payoff-plans";
 import { savingsGoalsQuery } from "./savings-goals-core";
@@ -51,7 +54,8 @@ function cardsIn(
     byAccount: ReadonlyMap<string, SettledCell[]>,
     plans: readonly PlanWithStanding[],
     rates: RateTable,
-    nowMs: number
+    nowMs: number,
+    zone: LedgerZone
 ): CardDueInput[] {
     return accounts.flatMap((account) => {
         if (
@@ -63,7 +67,7 @@ function cardsIn(
         }
         const own = byAccount.get(account.id) ?? [];
         const ownPlans = plans.filter(({ plan }) => plan.accountId === account.id);
-        return [{ account, statement: cardStatement(account, own, rates, ownPlans, nowMs) }];
+        return [{ account, statement: cardStatement(account, own, rates, ownPlans, nowMs, zone) }];
     });
 }
 
@@ -71,7 +75,8 @@ function payoffsIn(
     accounts: readonly Account[],
     byAccount: ReadonlyMap<string, SettledCell[]>,
     goals: readonly SavingsGoal[],
-    rates: RateTable
+    rates: RateTable,
+    zone: LedgerZone
 ): PayoffDueInput[] {
     return accounts.flatMap((account) => {
         const kind = toAccountKind(account.kind);
@@ -83,7 +88,7 @@ function payoffsIn(
             return [];
         }
         const cells = byAccount.get(account.id) ?? [];
-        const live = own.find((goal) => payoffEndedOn(goal, account, cells, rates) === null);
+        const live = own.find((goal) => payoffEndedOn(goal, account, cells, rates, zone) === null);
         if (live === undefined) {
             return [];
         }
@@ -96,23 +101,31 @@ function payoffsIn(
 }
 
 /** Every due a card, a cuota or a payoff plan puts ahead of today, as a list would show it. */
-export function paymentDues({ accounts, cells, goals, nowMs, plans, rates }: PaymentDuesInput): DuePayment[] {
+export function paymentDues(
+    { accounts, cells, goals, nowMs, plans, rates }: PaymentDuesInput,
+    zone = DEVICE_ZONE
+): DuePayment[] {
     const open = new Set(accounts.map((account) => account.id));
     const openPlans = plans.filter(({ plan }) => open.has(plan.accountId));
     const byAccount = cellsByAccount(cells);
     const now = new Date(nowMs);
     return listedPayments(
-        duePayments({
-            cards: cardsIn(accounts, byAccount, openPlans, rates, nowMs),
-            now,
-            payoffs: payoffsIn(accounts, byAccount, goals, rates),
-            plans: openPlans,
-        }),
-        now
+        duePayments(
+            {
+                cards: cardsIn(accounts, byAccount, openPlans, rates, nowMs, zone),
+                now,
+                payoffs: payoffsIn(accounts, byAccount, goals, rates, zone),
+                plans: openPlans,
+            },
+            zone
+        ),
+        now,
+        zone
     );
 }
 
 export function usePaymentDues(db: Database, nowMs: number): DuePayment[] {
+    const zone = useLedgerZone(db);
     const all = useOpenAccounts(db);
     const { pendingId } = useDeferredDelete("account");
     const accounts = pendingId === null ? all : all.filter((account) => account.id !== pendingId);
@@ -122,5 +135,5 @@ export function usePaymentDues(db: Database, nowMs: number): DuePayment[] {
     const goals = useLiveQuery(savingsGoals, () => savingsGoalsQuery(db));
     const { pendingId: pendingGoalId } = useDeferredDelete("goal");
     const liveGoals = goals.filter((goal) => goal.id !== pendingGoalId && isPayoffPlan(goal));
-    return paymentDues({ accounts, cells, goals: liveGoals, nowMs, plans, rates });
+    return paymentDues({ accounts, cells, goals: liveGoals, nowMs, plans, rates }, zone);
 }

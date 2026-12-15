@@ -1,5 +1,5 @@
-import { addDays, startOfDay } from "@outlayr/money/calendar";
 import { RECURRING_TYPE, landingDate } from "@outlayr/money/recurrence";
+import { DEVICE_ZONE } from "@outlayr/money/zoned-calendar";
 import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import { and, asc, desc, eq, gt, gte, inArray, isNull, lt, lte, or } from "drizzle-orm";
 
@@ -7,8 +7,10 @@ import type { Database } from "@/db/client";
 import { transactionSplits, transactions, transfers } from "@/db/schema";
 import type { LogFilter } from "@/domain/log-filter";
 import { cursorEnd, cursorStart } from "@/domain/log-period-cursor";
+import { upcomingBoundary } from "@/domain/upcoming";
 
 import { useCategoryMeta } from "./categories";
+import { useLedgerZone } from "./ledger-zone";
 import { NO_READ, useLiveQuery } from "./live-query";
 import { useParts } from "./splits";
 import { categoryScopedRows, partInScope } from "./splits-core";
@@ -108,18 +110,29 @@ export interface UpcomingTransactions {
     schedules: TransactionWithCategory[];
 }
 
-export function upcomingSchedules(rows: readonly TransactionWithCategory[], at: Date): TransactionWithCategory[] {
-    return rows
+export function upcomingSchedules(
+    rows: readonly TransactionWithCategory[],
+    at: Date,
+    limited: boolean,
+    zone = DEVICE_ZONE
+): UpcomingTransactions {
+    const landings = rows
+        .map((row) => ({ row, date: landingDate(row, at, zone).getTime() }))
         .filter(
-            (row) =>
+            ({ row, date }) =>
                 row.recurringType === RECURRING_TYPE.none ||
                 row.recurringEndDate == null ||
-                landingDate(row, at).getTime() < addDays(startOfDay(row.recurringEndDate), 1).getTime()
+                date < upcomingBoundary(row.recurringEndDate, 1, zone).getTime()
         )
-        .sort((a, b) => landingDate(a, at).getTime() - landingDate(b, at).getTime());
+        .sort((a, b) => a.date - b.date);
+    const schedules = landings.map(({ row }) => row);
+    if (!limited) {
+        return { rows: schedules, schedules };
+    }
+    const horizon = upcomingBoundary(at, 14, zone).getTime();
+    return { rows: landings.filter(({ date }) => date < horizon).map(({ row }) => row), schedules };
 }
 
-// Furthest next landing first, matching Swift's `FutureListView`.
 // `enabled` false skips the schedule scan for a viewer that renders none of it; switching it on re-reads at once.
 export function useUpcomingTransactions(
     db: Database,
@@ -154,14 +167,6 @@ export function useUpcomingTransactions(
 
     const decorated = useDecoratedRows(db, rows);
 
-    const at = new Date(nowMs);
-    const schedules = upcomingSchedules(decorated, at);
-    if (!limited) {
-        return { rows: schedules, schedules };
-    }
-    const horizon = addDays(startOfDay(at), 14);
-    return {
-        rows: schedules.filter((row) => landingDate(row, at).getTime() < horizon.getTime()),
-        schedules,
-    };
+    const zone = useLedgerZone(db);
+    return upcomingSchedules(decorated, now, limited, zone);
 }

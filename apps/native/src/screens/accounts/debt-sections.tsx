@@ -24,7 +24,9 @@ import { Eyebrow, PARENT_TILE } from "@/components/category-list-chrome";
 import { LABEL, PARENT_NAME } from "@/components/category-list-swift";
 import { groupedRows } from "@/components/native/styles";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
+import { useDatabase } from "@/contexts/local-data-context";
 import type { DebtsScreenOverview, useDebtsOverview } from "@/data/debts";
+import { useLedgerZone } from "@/data/ledger-zone";
 import type { PayoffLine } from "@/data/payoff-plans";
 import { useNow } from "@/data/use-now";
 import { formatSignedAmount } from "@/domain/account-display";
@@ -68,13 +70,14 @@ export function DebtSections({ currency, debts }: SectionsProps) {
     const { showCents } = useDisplaySettings().state;
     const hidden = use(AmountsHiddenContext);
     const nowMs = useNow();
+    const zone = useLedgerZone(useDatabase());
     const [settledOpen, setSettledOpen] = useState(false);
     const rowGround = groupedRows(colors);
     const format = (amount: number) => formatSignedAmount(amount, currency, showCents, language);
 
     const open = (id: string) => router.push({ params: { accountId: id }, pathname: "/accounts/[accountId]" });
 
-    const wording = { currency, language, showCents, t };
+    const wording = { currency, language, showCents, t, zone };
     const tones = { due: colors.tint, income: colors.income, muted: colors.muted, overdue: colors.expense };
     const goingOut = goingOutRows(debts);
     const row = (item: DebtListRow, sign?: "+" | "−") => {

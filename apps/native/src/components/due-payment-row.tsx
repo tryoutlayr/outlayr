@@ -1,3 +1,4 @@
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import { View } from "react-native";
 
 import { useDisplaySettings } from "@/contexts/display-settings-context";
@@ -19,6 +20,7 @@ import { TILE_RADIUS, TILE_SIZE } from "./transfer-tile";
 import { cn } from "./tw";
 
 interface DuePaymentRowProps {
+    zone: LedgerZone;
     account: Account | null;
     due: DuePayment;
     identity: PurchaseIdentity | null;
@@ -79,13 +81,13 @@ export function DueTile({
     );
 }
 
-export function DuePaymentRow({ account, due, identity, nowMs, onPress }: DuePaymentRowProps) {
+export function DuePaymentRow({ account, due, identity, nowMs, onPress, zone }: DuePaymentRowProps) {
     const t = useTranslation();
     const { language } = useLanguage();
     const { showCents } = useDisplaySettings().state;
     const now = new Date(nowMs);
     const stacked = useAccessibilityTextSize();
-    const subtitle = `${formatDueDay(due.dueOn, now, language)} · ${labelOf(due, t)}`;
+    const subtitle = `${formatDueDay(due.dueOn, now, language, zone)} · ${labelOf(due, t)}`;
     const amount = <RowAmount amount={due.amount} code={due.currency} income={false} isFuture showCents={showCents} />;
 
     return (

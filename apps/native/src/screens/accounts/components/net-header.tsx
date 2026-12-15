@@ -19,6 +19,7 @@ import { Text } from "@/components/text";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
 import { useNetWorth } from "@/data/accounts";
 import type { DebtsScreenOverview } from "@/data/debts";
+import { useLedgerZone } from "@/data/ledger-zone";
 import { useNow } from "@/data/use-now";
 import type { Database } from "@/db/client";
 import { formatSignedAmount } from "@/domain/account-display";
@@ -201,6 +202,7 @@ export function NetHeader({ currency, db, debts, tapToExpand = false }: NetHeade
     const { showCents } = useDisplaySettings().state;
     const hidden = use(AmountsHiddenContext);
     const haptics = useHaptics();
+    const zone = useLedgerZone(db);
     const nowMs = useNow();
     const { series } = useNetWorth(db, nowMs);
 
@@ -345,7 +347,7 @@ export function NetHeader({ currency, db, debts, tapToExpand = false }: NetHeade
         ? `${approx(amountText, !exact)}, ${approx(t("accounts.net.sinceThen", { amount: changeText }), changeApprox)}`
         : [approx(amountText, !exact), summary.yours, summary.comingBack, summary.goingOut].join(", ");
     const { due } = debts;
-    const dueWording = due === null ? null : dueStripWording(due, debts, { language, t });
+    const dueWording = due === null ? null : dueStripWording(due, debts, { language, t, zone });
 
     return (
         <View style={{ paddingBottom: 4, paddingHorizontal: 16, paddingTop: 8 }}>

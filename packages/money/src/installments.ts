@@ -1,4 +1,3 @@
-import { startOfLocalDay } from "./calendar";
 import { decimalsFor } from "./currency";
 import { DEVICE_ZONE, zonedCalendar } from "./zoned-calendar";
 import type { LedgerZone, ZonedCalendar } from "./zoned-calendar";
@@ -185,9 +184,10 @@ export function planStanding<Row extends InstallmentLike>(
     rows: readonly Row[],
     paid: number,
     today: Date,
-    currency: string
+    currency: string,
+    zone: LedgerZone = DEVICE_ZONE
 ): PlanStanding<Row> {
-    const todayMs = startOfLocalDay(today.getTime());
+    const todayMs = zonedCalendar(zone).startOfLocalDay(today.getTime());
     const ordered = [...rows].sort((a, b) => a.dueDate.getTime() - b.dueDate.getTime() || a.sequence - b.sequence);
     const paidMinor = toMinor(paid, currency);
     let left = paidMinor;

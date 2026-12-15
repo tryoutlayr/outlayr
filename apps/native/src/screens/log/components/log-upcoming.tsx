@@ -1,5 +1,7 @@
 import { landingDate } from "@outlayr/money/recurrence";
 import type { RateTable } from "@outlayr/money/valuation";
+import { DEVICE_ZONE, zonedCalendar } from "@outlayr/money/zoned-calendar";
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import { View } from "react-native";
 
 import type { ActionMenuItem } from "@/components/action-menu";
@@ -22,6 +24,7 @@ import { useLanguage, useTranslation } from "@/i18n/context";
 import { useLogSelectedId } from "./log-selection";
 
 interface UpcomingRowsProps {
+    zone: LedgerZone;
     accounts?: readonly Account[];
     /** First name of whoever logged someone else's entry. */
     authorOf: (createdBy: string | null | undefined, unsent: boolean) => string | null;
@@ -41,12 +44,13 @@ export function valueUpcoming(
     transactions: readonly TransactionWithCategory[],
     currency: string,
     rates: RateTable,
-    nowMs: number
+    nowMs: number,
+    zone = DEVICE_ZONE
 ) {
     const now = new Date(nowMs);
     // Valued at the coming charge: a renewal's saved date can predate every held rate.
     const valued = valueRows(
-        transactions.map((transaction) => ({ ...transaction, date: landingDate(transaction, now) })),
+        transactions.map((transaction) => ({ ...transaction, date: landingDate(transaction, now, zone) })),
         currency,
         rates
     );
@@ -60,14 +64,14 @@ interface UpcomingRowProps extends Omit<UpcomingRowsProps, "transactions"> {
     transaction: TransactionWithCategory;
 }
 
-function UpcomingRow({ transaction, currency, rates, nowMs, onPress, menuItems, authorOf }: UpcomingRowProps) {
+function UpcomingRow({ transaction, currency, rates, nowMs, onPress, menuItems, authorOf, zone }: UpcomingRowProps) {
     const t = useTranslation();
     const { language } = useLanguage();
     const selectedId = useLogSelectedId();
     const selected = selectedId === transaction.id;
     const now = new Date(nowMs);
     const { recurringCoefficient: every, recurringType } = transaction;
-    const day = formatDueDay(landingDate(transaction, now), now, language);
+    const day = formatDueDay(landingDate(transaction, now, zone), now, language, zone);
     const cadence =
         every > 1
             ? t("transaction.schedule.every", { interval: intervalPhrase(t, recurringType, every) })
@@ -76,6 +80,7 @@ function UpcomingRow({ transaction, currency, rates, nowMs, onPress, menuItems, 
     return (
         <View className={selected ? "bg-surface-secondary -mx-2 rounded-xl px-2" : undefined}>
             <TransactionRow
+                zone={zone}
                 author={authorOf(transaction.createdBy, transaction.unsent)}
                 currency={currency}
                 future
@@ -92,15 +97,19 @@ function UpcomingRow({ transaction, currency, rates, nowMs, onPress, menuItems, 
 
 export function UpcomingList(props: UpcomingRowsProps) {
     const { language } = useLanguage();
+    const { zone } = props;
+    const { parts } = zonedCalendar(zone);
     const now = new Date(props.nowMs);
     const accountsById = new Map((props.accounts ?? []).map((account) => [account.id, account]));
     const months = groupByMonth(
         mergeUpcoming(
-            valueUpcoming(props.transactions, props.currency, props.rates, props.nowMs),
+            valueUpcoming(props.transactions, props.currency, props.rates, props.nowMs, zone),
             props.dues ?? [],
-            now
+            now,
+            { zone }
         ),
-        (entry) => entry.date
+        (entry) => entry.date,
+        zone
     );
 
     return (
@@ -109,15 +118,16 @@ export function UpcomingList(props: UpcomingRowsProps) {
                 <View key={month.getTime()}>
                     <View className={cn("gap-1.25", index === 0 ? "pt-2.5" : "pt-7")}>
                         <MonoLabel accessibilityRole="header">
-                            {month.getFullYear() === now.getFullYear()
-                                ? monthLongTitle(month, language)
-                                : `${monthLongTitle(month, language)} ${month.getFullYear()}`}
+                            {parts(month.getTime()).year === parts(props.nowMs).year
+                                ? monthLongTitle(month, language, zone)
+                                : `${monthLongTitle(month, language, zone)} ${parts(month.getTime()).year}`}
                         </MonoLabel>
                         <View className="bg-border" style={{ borderRadius: 0.65, height: 1.3 }} />
                     </View>
                     {rows.map((entry) =>
                         entry.kind === "due" ? (
                             <DuePaymentRow
+                                zone={zone}
                                 account={accountsById.get(entry.due.accountId) ?? null}
                                 due={entry.due}
                                 identity={

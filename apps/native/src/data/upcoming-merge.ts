@@ -1,8 +1,9 @@
-import { addMonths, firstOfMonth, startOfDay } from "@outlayr/money/calendar";
 import { currencyTotals } from "@outlayr/money/currency-totals";
 import type { CurrencyBucket } from "@outlayr/money/currency-totals";
 import { landingDate } from "@outlayr/money/recurrence";
 import type { RateTable } from "@outlayr/money/valuation";
+import { DEVICE_ZONE, zonedCalendar } from "@outlayr/money/zoned-calendar";
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 
 import { chargesBetween } from "@/domain/upcoming";
 
@@ -16,6 +17,7 @@ export type UpcomingEntry =
 
 export interface MergeUpcomingOptions {
     expensesOnly?: boolean;
+    zone?: LedgerZone;
     /** Inclusive. */
     from?: Date;
     /** Exclusive. */
@@ -46,7 +48,7 @@ export function mergeUpcoming(
     transactions: readonly TransactionWithCategory[],
     dues: readonly DuePayment[],
     now: Date,
-    { expensesOnly = false, from, to }: MergeUpcomingOptions = {}
+    { expensesOnly = false, from, to, zone = DEVICE_ZONE }: MergeUpcomingOptions = {}
 ): UpcomingEntry[] {
     const start = from?.getTime() ?? Number.NEGATIVE_INFINITY;
     const end = to?.getTime() ?? Number.POSITIVE_INFINITY;
@@ -56,7 +58,7 @@ export function mergeUpcoming(
         if (!payable(transaction, expensesOnly)) {
             continue;
         }
-        const date = landingDate(transaction, now);
+        const date = landingDate(transaction, now, zone);
         if (date.getTime() < start || date.getTime() >= end) {
             continue;
         }
@@ -77,15 +79,21 @@ export function monthDueTotals(
     dues: readonly DuePayment[],
     now: Date,
     currency: string,
-    rates: RateTable
+    rates: RateTable,
+    zone = DEVICE_ZONE
 ): CurrencyBucket[] {
-    const today = startOfDay(now);
-    const end = addMonths(firstOfMonth(today), 1);
+    const calendar = zonedCalendar(zone);
+    const today = calendar.startOfDay(now);
+    const end =
+        zone.timeZone === null
+            ? calendar.addMonths(calendar.firstOfMonth(today), 1)
+            : calendar.monthPeriodStart(today, 1, 1);
     const charges = chargesBetween(
         transactionsWithoutDues(transactions, dues).filter((transaction) => transaction.transferId === null),
         now,
         today,
-        end
+        end,
+        zone
     );
     return currencyTotals([...charges, ...dueBetween(dues, today, end)], currency, rates);
 }

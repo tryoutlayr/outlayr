@@ -1,4 +1,5 @@
 import type { InstallmentStanding, PlanStanding } from "@outlayr/money/installments";
+import { DEVICE_ZONE } from "@outlayr/money/zoned-calendar";
 
 import type { InstallmentRow } from "@/data/installments-core";
 import { formatSentenceDate } from "@/domain/dates";
@@ -11,8 +12,9 @@ export function installmentTitle(t: TranslateFn, row: InstallmentRow, count: num
 }
 
 /** Null once the day has passed. */
-export function dueIn(t: TranslateFn, dueDate: Date, nowMs: number): string | null {
-    const days = daysBetween(startOfLocalDay(nowMs), dueDate.getTime());
+export function dueIn(t: TranslateFn, dueDate: Date, nowMs: number, zone = DEVICE_ZONE): string | null {
+    const due = zone.timeZone === null ? dueDate.getTime() : startOfLocalDay(dueDate.getTime(), zone);
+    const days = daysBetween(startOfLocalDay(nowMs, zone), due);
     if (days < 0) {
         return null;
     }
@@ -23,10 +25,11 @@ export function scheduleRowWording(
     t: TranslateFn,
     language: Language,
     row: InstallmentStanding<InstallmentRow>,
-    { isNext, money, nowMs }: { isNext: boolean; money: (value: number) => string; nowMs: number }
+    { isNext, money, nowMs }: { isNext: boolean; money: (value: number) => string; nowMs: number },
+    zone = DEVICE_ZONE
 ) {
-    const due = isNext ? dueIn(t, row.row.dueDate, nowMs) : null;
-    const when = [formatSentenceDate(row.row.dueDate, language), due].filter(Boolean).join(" · ");
+    const due = isNext ? dueIn(t, row.row.dueDate, nowMs, zone) : null;
+    const when = [formatSentenceDate(row.row.dueDate, language, zone), due].filter(Boolean).join(" · ");
     let status: { text: string; tone: "overdue" | "paid" | "partial" } | null = null;
     if (row.status === "paid") {
         status = { text: t("installments.paid"), tone: "paid" };

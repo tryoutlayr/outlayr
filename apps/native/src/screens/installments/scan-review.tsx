@@ -2,6 +2,7 @@ import type { BottomSheetModal } from "@expo/ui/community/bottom-sheet";
 import ArrowRight01Icon from "@hugeicons-pro/core-stroke-rounded/ArrowRight01Icon";
 import Tick02Icon from "@hugeicons-pro/core-stroke-rounded/Tick02Icon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import * as Cause from "effect/Cause";
 import { useRef, useState } from "react";
 import { Pressable, View } from "react-native";
@@ -78,7 +79,7 @@ export function ScanReview({
         if (result.kind === "foreign") {
             return { account, index, kind: "foreign", name, plan: result.currency };
         }
-        const standing = result.kind === "ready" ? scannedStanding(result.order, account.currency, today) : null;
+        const standing = result.kind === "ready" ? scannedStanding(result.order, account.currency, today, zone) : null;
         if (result.kind === "unclear" || standing === null) {
             return { index, kind: "unclear", name };
         }
@@ -181,6 +182,7 @@ export function ScanReview({
                 <Section count={t("installments.scan.review.plans", { count: ready.length })} trailing={total} />
                 {ready.map((row) => (
                     <ReadyRow
+                        zone={zone}
                         included={!excluded.has(row.index)}
                         key={row.index}
                         money={money}
@@ -263,12 +265,14 @@ function Check({ on }: { on: boolean }) {
 }
 
 function ReadyRow({
+    zone,
     included,
     money,
     onAccount,
     onToggle,
     row,
 }: {
+    zone: LedgerZone;
     included: boolean;
     money: (amount: number, currency: string) => string;
     onAccount: () => void;
@@ -280,7 +284,7 @@ function ReadyRow({
     const { next, count } = row.standing;
     const daysLate = next?.daysLate ?? 0;
     const position = next === null ? null : t("installments.scan.review.position", { count, index: next.sequence });
-    let due = next === null ? null : formatSentenceDate(next.dueDate, language);
+    let due = next === null ? null : formatSentenceDate(next.dueDate, language, zone);
     if (due !== null && daysLate > 0) {
         due = `${due}, ${t("installments.scan.review.late", { count: daysLate })}`;
     }

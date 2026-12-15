@@ -351,7 +351,7 @@ export function EntryDetail({
         : title;
     const now = new Date(nowMs);
     const date = future
-        ? formatDueDay(landingDate(row, now), now, language)
+        ? formatDueDay(landingDate(row, now, zone), now, language, zone)
         : `${formatChargeDate(row.date, now, language, zone)} · ${formatTime(row.date, use24Hour, language, zone)}`;
 
     return (

@@ -11,6 +11,7 @@ import { cardStatement } from "@/data/card-statement";
 import { planAllocations, unappliedStatement, useFreePayments } from "@/data/installment-allocations";
 import type { UnappliedCuota } from "@/data/installment-allocations";
 import { useInstallmentPlans } from "@/data/installments";
+import { useLedgerZone } from "@/data/ledger-zone";
 import { useNow } from "@/data/use-now";
 import { formatAmount } from "@/domain/money";
 import { useLeaveWhenGone } from "@/hooks/use-leave-when-gone";
@@ -57,6 +58,7 @@ function pickDefaults(cuotas: readonly UnappliedCuota[], freeMinor: number, curr
 
 export function useApplyPayment(account: Account): ApplyPaymentForm | null {
     const db = useDatabase();
+    const zone = useLedgerZone(db);
     const router = useRouter();
     const t = useTranslation();
     const haptics = useHaptics();
@@ -66,8 +68,8 @@ export function useApplyPayment(account: Account): ApplyPaymentForm | null {
     const details = useAccountBalanceDetails(db, account, nowMs);
     const plans = useInstallmentPlans(db, nowMs, account.id);
     const freePayments = useFreePayments(db, account.id);
-    const statement = cardStatement(account, details.cells, details.rates, plans, nowMs);
-    const entry = statement === null ? null : unappliedStatement(account, statement, plans, freePayments);
+    const statement = cardStatement(account, details.cells, details.rates, plans, nowMs, zone);
+    const entry = statement === null ? null : unappliedStatement(account, statement, plans, freePayments, zone);
 
     const left = useRef(false);
     const leave = () => {

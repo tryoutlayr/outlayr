@@ -1,5 +1,6 @@
 import type { InstallmentStanding } from "@outlayr/money/installments";
 import { isInstallmentAppAccount } from "@outlayr/money/institution-map";
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 
 import type { Account } from "@/data/accounts-core";
 import type { DebtsScreenOverview } from "@/data/debts";
@@ -53,6 +54,7 @@ export function installmentRows(debts: Pick<DebtsScreenOverview, "installments" 
 }
 
 export interface InstallmentWording {
+    zone?: LedgerZone;
     language: Language;
     nowMs: number;
     showCents: boolean;
@@ -61,10 +63,10 @@ export interface InstallmentWording {
 
 export function installmentRow(
     { account, next, plan }: OpenInstallment,
-    { language, nowMs, showCents, t }: InstallmentWording
+    { language, nowMs, showCents, t, zone }: InstallmentWording
 ) {
-    const date = formatSentenceDate(next.row.dueDate, language);
-    const due = dueIn(t, next.row.dueDate, nowMs);
+    const date = formatSentenceDate(next.row.dueDate, language, zone);
+    const due = dueIn(t, next.row.dueDate, nowMs, zone);
     return {
         amount: formatAmount(next.remaining, account.currency, showCents, language),
         overdue: next.overdue,

@@ -1,4 +1,5 @@
 import type { RateTable } from "@outlayr/money/valuation";
+import { DEVICE_ZONE } from "@outlayr/money/zoned-calendar";
 
 import { notYetBilled, statementBalance, statementCycle } from "@/domain/card-statement";
 import type { StatementCycle } from "@/domain/card-statement";
@@ -18,14 +19,15 @@ export function cardStatement(
     cells: readonly PlottedCell[],
     rates: RateTable,
     plans: readonly PlanWithStanding[],
-    nowMs: number
+    nowMs: number,
+    zone = DEVICE_ZONE
 ): CardStatement | null {
     const { paymentDay, statementDay } = account;
     if (paymentDay === null || statementDay === null) {
         return null;
     }
-    const cycle = statementCycle({ paymentDay, statementDay }, nowMs);
-    if (localDayKey(account.initialBalanceDate.getTime()) > localDayKey(cycle.closedOn.getTime())) {
+    const cycle = statementCycle({ paymentDay, statementDay }, nowMs, zone);
+    if (localDayKey(account.initialBalanceDate.getTime(), zone) > localDayKey(cycle.closedOn.getTime(), zone)) {
         return { cycle, due: null };
     }
     const later = notYetBilled(
@@ -37,7 +39,8 @@ export function cardStatement(
                 purchasedOn: purchase?.date ?? null,
                 rows: standing.rows.map((row) => ({ dueDate: row.row.dueDate, remaining: row.remaining })),
             })),
-        { accountId: account.id, currency: account.currency, cycle }
+        { accountId: account.id, currency: account.currency, cycle },
+        zone
     );
-    return { cycle, due: statementBalance(account, cells, rates, cycle.closedOn, later) };
+    return { cycle, due: statementBalance(account, cells, rates, cycle.closedOn, later, zone) };
 }

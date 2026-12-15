@@ -1,4 +1,4 @@
-import { addDays, startOfDay } from "./calendar";
+import { addDays } from "./calendar";
 import { DAY_MS } from "./ledger-zone";
 import { DEVICE_ZONE, resolveWall, zonedCalendar } from "./zoned-calendar";
 import type { LedgerZone } from "./zoned-calendar";
@@ -183,14 +183,21 @@ export function nextLanding(
 
 export function landingDate(
     row: { date: Date; recurringAnchorDay: number | null; recurringCoefficient: number | null; recurringType: number },
-    now: Date
+    now: Date,
+    zone: LedgerZone = DEVICE_ZONE
 ): Date {
     if (row.date.getTime() > now.getTime()) {
         return row.date;
     }
     // Not the stored `day`: that is midnight in the writing device's zone and can read as the day before here.
     return (
-        nextDate(startOfDay(row.date), row.recurringType, row.recurringCoefficient ?? 1, anchorDayOf(row)) ?? row.date
+        nextDateInZone(
+            zone,
+            zonedCalendar(zone).startOfDay(row.date),
+            row.recurringType,
+            row.recurringCoefficient ?? 1,
+            anchorDayOf(row, zone)
+        ) ?? row.date
     );
 }
 

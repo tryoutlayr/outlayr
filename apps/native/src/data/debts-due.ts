@@ -2,6 +2,7 @@ import { restate } from "@outlayr/money/account-overview";
 import { utcDateString } from "@outlayr/money/dates";
 import type { InstallmentStanding } from "@outlayr/money/installments";
 import type { RateTable } from "@outlayr/money/valuation";
+import { DEVICE_ZONE } from "@outlayr/money/zoned-calendar";
 
 import { addLocalDays } from "@/domain/local-day";
 import { roundToMinorUnits } from "@/domain/money";
@@ -25,9 +26,10 @@ export function dueWindow(
     plans: readonly PlanWithStanding[],
     nowMs: number,
     displayCurrency: string,
-    rates: RateTable
+    rates: RateTable,
+    zone = DEVICE_ZONE
 ): DueWindow | null {
-    const due = upcomingInstallments(plans, new Date(addLocalDays(nowMs, DUE_WINDOW_DAYS)));
+    const due = upcomingInstallments(plans, new Date(addLocalDays(nowMs, DUE_WINDOW_DAYS, zone)), zone);
     const [next] = due;
     if (next === undefined) {
         return null;

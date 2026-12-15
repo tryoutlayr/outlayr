@@ -1,7 +1,9 @@
 import { buildRateTable } from "@outlayr/money/valuation";
+import { namedZone } from "@outlayr/money/zoned-calendar";
 import { describe, expect, it } from "vite-plus/test";
 
 import { dueWindow, installmentsByAccount } from "./debts-due";
+import { duePayments } from "./due-payments";
 import { assemblePlans } from "./installments-core";
 
 // Late evening, when the UTC day is already tomorrow.
@@ -41,6 +43,33 @@ function plansOf(rows: ReturnType<typeof cuota>[], paid: Record<string, number>,
 }
 
 describe("dueWindow", () => {
+    it("keeps an installment due today until Caracas midnight even after Madrid rolls over", () => {
+        const home = namedZone("America/Caracas");
+        const madrid = namedZone("Europe/Madrid");
+        if (!home || !madrid) {
+            throw new Error("missing Madrid or Caracas zone");
+        }
+        const now = new Date("2026-03-01T00:30:00+01:00");
+        const dueDate = new Date("2026-02-28T04:00:00Z");
+        const reads = {
+            allocationTransfers: [],
+            allocations: [],
+            fees: [],
+            installments: [cuota("shoes", 1, dueDate)],
+            outside: [],
+            payments: [],
+            plans: [plan("shoes")],
+            purchases: [],
+        };
+        const plans = assemblePlans(reads, now, home);
+        expect(assemblePlans(reads, now, madrid)[0]?.standing.next?.overdue).toBe(true);
+        expect(dueWindow(plans, now.getTime(), "USD", NO_RATES, home)?.next.standing.overdue).toBe(false);
+        expect(duePayments({ cards: [], now, payoffs: [], plans }, home)[0]).toMatchObject({
+            dueOn: dueDate,
+            overdue: false,
+        });
+    });
+
     it("counts what is left of overdue cuotas and those due today through 14 days ahead", () => {
         const plans = plansOf(
             [

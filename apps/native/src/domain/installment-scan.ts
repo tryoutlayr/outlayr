@@ -256,12 +256,17 @@ export interface PlanStanding {
     next: { amount: number; daysLate: number; dueDate: Date; sequence: number } | null;
 }
 
-export function scannedStanding(order: ScannedOrder, currency: string, today: Date): PlanStanding | null {
-    const schedule = draftSchedule(order.draft, order.price, order.purchaseDay, currency);
+export function scannedStanding(
+    order: ScannedOrder,
+    currency: string,
+    today: Date,
+    zone = DEVICE_ZONE
+): PlanStanding | null {
+    const schedule = draftSchedule(order.draft, order.price, order.purchaseDay, currency, zone);
     if (schedule === null) {
         return null;
     }
-    const paid = paidBeforeCount(order.draft, schedule, today);
+    const paid = paidBeforeCount(order.draft, schedule, today, zone);
     const open = schedule.filter((row) => row.sequence > paid);
     const [next] = open;
     return {
@@ -275,7 +280,10 @@ export function scannedStanding(order: ScannedOrder, currency: string, today: Da
                 ? null
                 : {
                       amount: next.amount,
-                      daysLate: Math.max(0, daysBetween(next.dueDate.getTime(), startOfLocalDay(today.getTime()))),
+                      daysLate: Math.max(
+                          0,
+                          daysBetween(next.dueDate.getTime(), startOfLocalDay(today.getTime(), zone))
+                      ),
                       dueDate: next.dueDate,
                       sequence: next.sequence,
                   },

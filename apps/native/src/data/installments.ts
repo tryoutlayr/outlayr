@@ -20,12 +20,14 @@ import {
     planPurchasesQuery,
 } from "./installments-core";
 import type { PlanWithStanding } from "./installments-core";
+import { useLedgerZone } from "./ledger-zone";
 import { useLiveQuery } from "./live-query";
 import { usePendingDeletes } from "./use-deferred-delete";
 
 // `nowMs` is the screen's `useNow()` reading: overdue is measured against the day, and a result keyed on the data
 // alone would keep yesterday's verdict past midnight.
 export function useInstallmentPlans(db: Database, nowMs: number, accountId?: string): PlanWithStanding[] {
+    const zone = useLedgerZone(db);
     const pending = usePendingDeletes();
     const plans = useLiveQuery(installmentPlans, () => livePlansQuery(db, accountId, pending), [accountId, pending]);
     const rows = useLiveQuery(installments, () => liveInstallmentsQuery(db));
@@ -46,6 +48,7 @@ export function useInstallmentPlans(db: Database, nowMs: number, accountId?: str
             plans,
             purchases,
         },
-        new Date(nowMs)
+        new Date(nowMs),
+        zone
     );
 }

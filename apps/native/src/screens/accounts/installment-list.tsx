@@ -20,7 +20,9 @@ import { Eyebrow, PARENT_TILE } from "@/components/category-list-chrome";
 import { LABEL, PARENT_NAME } from "@/components/category-list-swift";
 import { groupedRows } from "@/components/native/styles";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
+import { useDatabase } from "@/contexts/local-data-context";
 import type { DebtsScreenOverview } from "@/data/debts";
+import { useLedgerZone } from "@/data/ledger-zone";
 import { useNow } from "@/data/use-now";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { hitArea, outline } from "@/lib/swift-ui-geometry";
@@ -50,6 +52,7 @@ export function InstallmentSection({
     const { language } = useLanguage();
     const { showCents } = useDisplaySettings().state;
     const nowMs = useNow();
+    const zone = useLedgerZone(useDatabase());
     const entries = installmentRows(debts);
     // The installments destination has nothing else to stand on, so its add entry survives empty data.
     if (entries.length === 0 && !showWhenEmpty) {
@@ -62,7 +65,7 @@ export function InstallmentSection({
             modifiers={[groupedRows(colors)]}
         >
             {entries.map((entry) => {
-                const line = installmentRow(entry, { language, nowMs, showCents, t });
+                const line = installmentRow(entry, { language, nowMs, showCents, t, zone });
                 return (
                     <HStack
                         key={entry.id}

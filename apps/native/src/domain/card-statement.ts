@@ -1,8 +1,10 @@
 import { valueCell } from "@outlayr/money/currency-totals";
 import type { RateTable } from "@outlayr/money/valuation";
+import { DEVICE_ZONE, zonedCalendar } from "@outlayr/money/zoned-calendar";
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 
 import type { PlottedCell } from "./goal-balance-series";
-import { localDayKey, startOfLocalDay } from "./local-day";
+import { localDayKey } from "./local-day";
 import { roundToMinorUnits } from "./money";
 
 export interface StatementDays {
@@ -23,37 +25,43 @@ export interface BilledLater {
     rows: readonly { dueDate: Date; remaining: number }[];
 }
 
-function onDay(year: number, month: number, day: number): Date {
-    const last = new Date(year, month + 1, 0).getDate();
-    return new Date(year, month, Math.min(day, last));
+function onDay(year: number, month: number, day: number, zone: LedgerZone): Date {
+    const { at, parts } = zonedCalendar(zone);
+    const last = parts(at(year, month + 1, 0).getTime()).date;
+    return at(year, month, Math.min(day, last));
 }
 
-function closeOn(statementDay: number, nowMs: number): Date {
-    const today = new Date(nowMs);
-    const thisMonth = onDay(today.getFullYear(), today.getMonth(), statementDay);
-    return thisMonth.getTime() < startOfLocalDay(nowMs)
+function closeOn(statementDay: number, nowMs: number, zone: LedgerZone): Date {
+    const calendar = zonedCalendar(zone);
+    const { year, month } = calendar.parts(nowMs);
+    const thisMonth = onDay(year, month, statementDay, zone);
+    return thisMonth.getTime() < calendar.startOfLocalDay(nowMs)
         ? thisMonth
-        : onDay(today.getFullYear(), today.getMonth() - 1, statementDay);
+        : onDay(year, month - 1, statementDay, zone);
 }
 
-export function statementCloseAfter(closedOn: Date, statementDay: number): Date {
-    return onDay(closedOn.getFullYear(), closedOn.getMonth() + 1, statementDay);
+export function statementCloseAfter(closedOn: Date, statementDay: number, zone = DEVICE_ZONE): Date {
+    const { year, month } = zonedCalendar(zone).parts(closedOn.getTime());
+    return onDay(year, month + 1, statementDay, zone);
 }
 
 /** The close only depends on `statementDay`, so a card without a payment day can still know it. */
-export function nextStatementCloseOn(statementDay: number, nowMs: number): Date {
-    return statementCloseAfter(closeOn(statementDay, nowMs), statementDay);
+export function nextStatementCloseOn(statementDay: number, nowMs: number, zone = DEVICE_ZONE): Date {
+    return statementCloseAfter(closeOn(statementDay, nowMs, zone), statementDay, zone);
 }
 
-export function statementCycle({ paymentDay, statementDay }: StatementDays, nowMs: number): StatementCycle {
-    const closedOn = closeOn(statementDay, nowMs);
-    const year = closedOn.getFullYear();
-    const month = closedOn.getMonth();
-    const sameMonth = onDay(year, month, paymentDay);
+export function statementCycle(
+    { paymentDay, statementDay }: StatementDays,
+    nowMs: number,
+    zone = DEVICE_ZONE
+): StatementCycle {
+    const closedOn = closeOn(statementDay, nowMs, zone);
+    const { year, month } = zonedCalendar(zone).parts(closedOn.getTime());
+    const sameMonth = onDay(year, month, paymentDay, zone);
     return {
         closedOn,
-        dueOn: sameMonth.getTime() > closedOn.getTime() ? sameMonth : onDay(year, month + 1, paymentDay),
-        nextCloseOn: statementCloseAfter(closedOn, statementDay),
+        dueOn: sameMonth.getTime() > closedOn.getTime() ? sameMonth : onDay(year, month + 1, paymentDay, zone),
+        nextCloseOn: statementCloseAfter(closedOn, statementDay, zone),
     };
 }
 
@@ -66,7 +74,8 @@ export function billedInStatement(
     card: { accountId: string; currency: string },
     cycle: { closedOn: Date; dueOn: Date },
     purchase: { accountId: string; currency: string; purchasedOn: Date | null },
-    dueDate: Date
+    dueDate: Date,
+    zone = DEVICE_ZONE
 ): boolean {
     if (purchase.accountId !== card.accountId || purchase.currency !== card.currency) {
         return false;
@@ -74,25 +83,26 @@ export function billedInStatement(
     if (purchase.purchasedOn === null) {
         return false;
     }
-    const closeKey = localDayKey(cycle.closedOn.getTime());
+    const closeKey = localDayKey(cycle.closedOn.getTime(), zone);
     return (
-        localDayKey(purchase.purchasedOn.getTime()) <= closeKey &&
-        localDayKey(dueDate.getTime()) <= localDayKey(cycle.dueOn.getTime())
+        localDayKey(purchase.purchasedOn.getTime(), zone) <= closeKey &&
+        localDayKey(dueDate.getTime(), zone) <= localDayKey(cycle.dueOn.getTime(), zone)
     );
 }
 
 export function notYetBilled(
     plans: readonly BilledLater[],
-    card: { accountId: string; currency: string; cycle: StatementCycle }
+    card: { accountId: string; currency: string; cycle: StatementCycle },
+    zone = DEVICE_ZONE
 ): number {
-    const closeKey = localDayKey(card.cycle.closedOn.getTime());
+    const closeKey = localDayKey(card.cycle.closedOn.getTime(), zone);
     let total = 0;
     for (const plan of plans) {
-        if (plan.purchasedOn === null || localDayKey(plan.purchasedOn.getTime()) > closeKey) {
+        if (plan.purchasedOn === null || localDayKey(plan.purchasedOn.getTime(), zone) > closeKey) {
             continue;
         }
         for (const row of plan.rows) {
-            if (!billedInStatement(card, card.cycle, plan, row.dueDate)) {
+            if (!billedInStatement(card, card.cycle, plan, row.dueDate, zone)) {
                 total += row.remaining;
             }
         }
@@ -105,9 +115,10 @@ export function statementBalance(
     cells: readonly PlottedCell[],
     rates: RateTable,
     closedOn: Date,
-    billedLater: number
+    billedLater: number,
+    zone = DEVICE_ZONE
 ): number {
-    const closeKey = localDayKey(closedOn.getTime());
+    const closeKey = localDayKey(closedOn.getTime(), zone);
     let atClose = account.initialBalance;
     let inSince = 0;
     for (const cell of cells) {

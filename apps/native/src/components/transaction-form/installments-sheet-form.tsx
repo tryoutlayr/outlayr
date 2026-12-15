@@ -13,7 +13,9 @@ import type { ScheduledInstallment } from "@outlayr/money/installments";
 import { useRef, useState } from "react";
 import type { Ref } from "react";
 
+import { useDatabase } from "@/contexts/local-data-context";
 import type { Account } from "@/data/accounts-core";
+import { useLedgerZone } from "@/data/ledger-zone";
 import { useNow } from "@/data/use-now";
 import { formatSentenceDate } from "@/domain/dates";
 import { planPhrase } from "@/domain/installment-plan-phrase";
@@ -59,6 +61,7 @@ export function useInstallmentsSheetForm({
     const t = useTranslation();
     const { language } = useLanguage();
     const nowMs = useNow();
+    const zone = useLedgerZone(useDatabase());
     const minorUnits = minorUnitsFor(currency);
     const padRef = useRef<BottomSheetModal>(null);
     const [pad, setPad] = useState<{ target: PadTarget; text: string } | null>(null);
@@ -70,7 +73,7 @@ export function useInstallmentsSheetForm({
     const firstDue = installments[0]?.dueDate ?? draft.firstDue;
     const each = draft.each ?? installments[0]?.amount ?? 0;
     const from = accounts.find((account) => account.id === draft.upfrontAccountId) ?? null;
-    const paidBefore = schedule ? paidBeforeCount(draft, schedule, new Date(nowMs)) : 0;
+    const paidBefore = schedule ? paidBeforeCount(draft, schedule, new Date(nowMs), zone) : 0;
     const total = schedule?.reduce((sum, row) => sum + row.amount, 0) ?? 0;
     const over = schedule && price !== null ? overPrice(schedule, price, currency) : 0;
     const summary = planPhrase(t, { count: draft.count, interval: EVERY_OPTIONS[draft.every], upfront: upfront > 0 });
@@ -126,12 +129,12 @@ export function useInstallmentsSheetForm({
 
     const rowDetail = (row: ScheduledInstallment): string | null => {
         if (row.sequence === 0) {
-            return `${formatSentenceDate(row.dueDate, language)} · ${from ? from.name : t("installments.notFromAccount")}`;
+            return `${formatSentenceDate(row.dueDate, language, zone)} · ${from ? from.name : t("installments.notFromAccount")}`;
         }
         if (row.sequence <= paidBefore) {
             return t("installments.paidBefore");
         }
-        return row.sequence === paidBefore + 1 ? dueIn(t, row.dueDate, nowMs) : null;
+        return row.sequence === paidBefore + 1 ? dueIn(t, row.dueDate, nowMs, zone) : null;
     };
 
     const feeLine = (row: ScheduledInstallment): string | null => {

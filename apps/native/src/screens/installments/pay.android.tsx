@@ -12,6 +12,8 @@ import { OutlinedSelectField } from "@/components/material/outlined-field";
 import { MonoLabel } from "@/components/mono-label";
 import { SheetHeader, SheetHeaderIconButton } from "@/components/sheet-header";
 import { Text } from "@/components/text";
+import { useDatabase } from "@/contexts/local-data-context";
+import { useLedgerZone } from "@/data/ledger-zone";
 import { useNow } from "@/data/use-now";
 import { formatSentenceDate } from "@/domain/dates";
 import { useLanguage, useTranslation } from "@/i18n/context";
@@ -36,6 +38,7 @@ export function PayInstallment({ all, fromPush, planId }: { all: boolean; fromPu
 
 function PayForm(props: PayFormProps) {
     const nowMs = useNow();
+    const zone = useLedgerZone(useDatabase());
     const { accounts, account, alreadyPaid, sources } = props;
     const t = useTranslation();
     const { language } = useLanguage();
@@ -68,13 +71,13 @@ function PayForm(props: PayFormProps) {
     } = usePayForm(props);
     let fromLabel = `${t("installments.from.none")} · ${t("installments.notFromAccount")}`;
     if (applyFrom !== null) {
-        fromLabel = t("installments.apply.payment", { date: formatSentenceDate(applyFrom.date, language) });
+        fromLabel = t("installments.apply.payment", { date: formatSentenceDate(applyFrom.date, language, zone) });
     } else if (from) {
         fromLabel = from.name;
     }
     const payTitle = account ? t("installments.pay.to", { account: account.name }) : undefined;
     const paidLabel = (payment: { date: Date }) =>
-        t("installments.apply.payment", { date: formatSentenceDate(payment.date, language) });
+        t("installments.apply.payment", { date: formatSentenceDate(payment.date, language, zone) });
 
     return (
         <View className="bg-m3-surface-container-low flex-1">
