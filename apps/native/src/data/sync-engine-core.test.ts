@@ -839,6 +839,34 @@ describe("cross-zone occurrences", () => {
         expect([kept?.deletedAt, plan?.deletedAt]).toStrictEqual([null, null]);
     });
 
+    it("keeps the purchase with its generated fee when a late tag lands on the fee", async () => {
+        const { left, right, server, charge } = await pair();
+        if (!charge.occurrencePeriod) {
+            throw new Error("missing period");
+        }
+        await addTransaction(right, "fee", {
+            feeForId: "z",
+            date: charge.date,
+            updatedAt: charge.updatedAt,
+            occurrencePeriod: feePeriod(charge.occurrencePeriod),
+        });
+        await right.insert(tags).values({ id: "tag", name: "work", updatedAt: AT(1000) });
+        await Effect.runPromise(tagsRepo.setTagsFor(right, "fee", ["tag"]));
+        await Effect.runPromise(drainOutbox(right, server.pushFn));
+        const rows = [...server.rows.values()];
+        await Effect.runPromise(
+            pullAndApply(
+                left,
+                pages(
+                    rows.filter((row) => row.table !== "transactionTags"),
+                    rows.filter((row) => row.table === "transactionTags")
+                )
+            )
+        );
+        const live = (await left.select().from(transactions)).filter((row) => row.deletedAt === null);
+        expect(live.map((row) => row.id).sort()).toStrictEqual(["a", "fee", "z"]);
+    });
+
     it("settles an offline schedule edit when the synthetic tombstone arrives a page before the winner", async () => {
         const { left, right, server } = await pair();
         await Effect.runPromise(drainOutbox(left, server.pushFn));

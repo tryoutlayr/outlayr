@@ -100,6 +100,16 @@ export const PULL_PAGE_LIMIT = 1000;
 /** Chunked against SQLite's bound-variable limit; `outboxPending`'s lookups share it with `rowsById`. */
 export const ID_CHUNK = 300;
 
+// Tables an entry's delete or restore cascades into, so their subscribers refresh.
+const ENTRY_CASCADE = [
+    "transactions",
+    "transfers",
+    "installmentPlans",
+    "installments",
+    "outsidePayments",
+    "installmentAllocations",
+] as const satisfies readonly SyncedTable[];
+
 /** No `Date`: `toWireFields` encodes `dates` to epoch ms, and a stray `Date` would come back as text. */
 type WireValue = boolean | number | string | null;
 
@@ -977,14 +987,11 @@ const resolveOccurrence = Effect.fn("SyncCore.resolveOccurrence")(function* reso
     return row;
 });
 
-// A fee or a link may arrive before its purchase, on a later page, or after a peer corrected the purchase.
-const reconcileDuplicates = Effect.fn("SyncCore.reconcileDuplicates")(function* reconcileDuplicates(
+// Adds every purchase a pulled row could decide, resolving plans and fees to the purchase that owns them.
+const pulledPurchases = Effect.fn("SyncCore.pulledPurchases")(function* pulledPurchases(
     db: Database,
     rows: readonly PulledRow[],
-    purchases: Set<string>,
-    corrected: Set<string>,
-    touched: Set<SyncedTable>,
-    now: Date
+    purchases: Set<string>
 ) {
     const plans = new Set<string>();
     for (const row of rows) {
@@ -1015,6 +1022,33 @@ const reconcileDuplicates = Effect.fn("SyncCore.reconcileDuplicates")(function* 
             purchases.add(order.id);
         }
     }
+    // A late tag can land on a generated fee, so judge the fee's purchase, which owns the pair.
+    for (const ids of chunkRows([...purchases], ID_CHUNK)) {
+        const fees = yield* query("read", () =>
+            db
+                .select({ id: transactions.id, purchase: transactions.feeForId })
+                .from(transactions)
+                .where(and(inArray(transactions.id, ids), isNotNull(transactions.feeForId)))
+        );
+        for (const fee of fees) {
+            purchases.delete(fee.id);
+            if (fee.purchase !== null) {
+                purchases.add(fee.purchase);
+            }
+        }
+    }
+});
+
+// A fee or a link may arrive before its purchase, on a later page, or after a peer corrected the purchase.
+const reconcileDuplicates = Effect.fn("SyncCore.reconcileDuplicates")(function* reconcileDuplicates(
+    db: Database,
+    rows: readonly PulledRow[],
+    purchases: Set<string>,
+    corrected: Set<string>,
+    touched: Set<SyncedTable>,
+    now: Date
+) {
+    yield* pulledPurchases(db, rows, purchases);
     for (const ids of chunkRows([...purchases], ID_CHUNK)) {
         const synthetic = and(
             isNotNull(transactions.deletedAt),
@@ -1048,14 +1082,14 @@ const reconcileDuplicates = Effect.fn("SyncCore.reconcileDuplicates")(function* 
                 let editedFee = false;
                 for (const fee of fees) {
                     // A fee without a period was added by hand or released its slot when edited, so it is the user's.
-                    if (
+                    const edited =
                         fee.deletedAt === null &&
                         (fee.restoredAt !== null ||
                             corrected.has(fee.id) ||
                             fee.occurrencePeriod === null ||
-                            changedSinceGeneration(fee.occurrencePeriod, fee.updatedAt.getTime(), fee.date.getTime()) ||
-                            (yield* hasExtras(db, fee.id)))
-                    ) {
+                            changedSinceGeneration(fee.occurrencePeriod, fee.updatedAt.getTime(), fee.date.getTime()));
+                    const standing = fee.deletedAt === null || fee.occurrencePeriod === `duplicate/${fee.id}`;
+                    if (edited || (standing && (yield* hasExtras(db, fee.id)))) {
                         editedFee = true;
                         break;
                     }
@@ -1069,14 +1103,7 @@ const reconcileDuplicates = Effect.fn("SyncCore.reconcileDuplicates")(function* 
                             .where(and(eq(transactions.feeForId, id), isNull(transactions.deletedAt)))
                     );
                     yield* tombstone(db, "row", id, deletedAt).pipe(Effect.mapError(failedAt("write")));
-                    for (const name of [
-                        "transactions",
-                        "transfers",
-                        "installmentPlans",
-                        "installments",
-                        "outsidePayments",
-                        "installmentAllocations",
-                    ] as const) {
+                    for (const name of ENTRY_CASCADE) {
                         touched.add(name);
                     }
                     continue;
@@ -1090,6 +1117,9 @@ const reconcileDuplicates = Effect.fn("SyncCore.reconcileDuplicates")(function* 
                         yield* restoreEntry(db, taken.id, { deletedAt: taken.deletedAt, now, restoredAt: stamp }).pipe(
                             Effect.mapError(failedAt("write"))
                         );
+                        for (const name of ENTRY_CASCADE) {
+                            touched.add(name);
+                        }
                     }
                     yield* query("write", () =>
                         db
