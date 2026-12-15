@@ -12,7 +12,6 @@ import { translateNow } from "@/i18n/runtime";
 import { registerChargeActions } from "@/lib/charge-actions";
 import { warnAndContinue } from "@/lib/warn-and-continue";
 import { publishWatchSnapshot } from "@/lib/watch-link";
-import type { WatchSnapshot } from "@/lib/watch-link";
 import { publishIntentSnapshot, publishWalletPush } from "@/lib/widget-bridge";
 
 import BudgetWidget from "./budget";
@@ -75,7 +74,7 @@ export const publishWidgets = Effect.fn("Widgets.publish")(function* publishWidg
                     spent: insights.spent,
                 },
             });
-            const watchSnapshot = {
+            publishWatchSnapshot({
                 applied: { ids: applied, since: appliedSince },
                 budget: {
                     elapsedFraction: budget.elapsedFraction,
@@ -117,8 +116,7 @@ export const publishWidgets = Effect.fn("Widgets.publish")(function* publishWidg
                 todaySpent: props.Log.todaySpent,
                 week: props.week,
                 zeroSpent: props.zeroSpent,
-            } satisfies WatchSnapshot & { timeZone: string | null };
-            publishWatchSnapshot(watchSnapshot);
+            });
         });
     }).pipe(warnAndContinue("[outlayr] widget publish failed"));
     yield* buildWalletPush(db).pipe(

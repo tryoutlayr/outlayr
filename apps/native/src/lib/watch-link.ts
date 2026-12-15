@@ -40,6 +40,7 @@ export interface WatchSnapshot {
     };
     money: { cents: boolean; decimal: string; group: string; minorUnits: number; symbol: string };
     publishedAt: number;
+    timeZone: string | null;
     todayLabel: string;
     todaySpent: string;
     week: WeekProps;
