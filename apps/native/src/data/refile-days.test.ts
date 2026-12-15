@@ -1,3 +1,4 @@
+import { DAY_MS, filedOn } from "@outlayr/money/ledger-zone";
 import { namedZone, zonedCalendar } from "@outlayr/money/zoned-calendar";
 import { eq, sql } from "drizzle-orm";
 import * as Effect from "effect/Effect";
@@ -7,7 +8,7 @@ import { outbox, transactions, transfers } from "@/db/schema";
 import { migratedSqlite, testDatabase, transactionalDatabase, withAsyncTransactions } from "@/db/test-database";
 
 import { Meta } from "./app-meta-core";
-import { refileDays } from "./refile-days";
+import { filingPieces, refileDays } from "./refile-days";
 
 function zone(name: string) {
     const result = namedZone(name);
@@ -19,6 +20,38 @@ const madrid = zone("Europe/Madrid");
 const caracas = zone("America/Caracas");
 
 describe("re-filing local ledger days", () => {
+    it.each([
+        "America/Santiago",
+        "Asia/Beirut",
+        "Pacific/Apia",
+        "Australia/Lord_Howe",
+        "Asia/Kathmandu",
+        "Europe/Madrid",
+        "America/Caracas",
+    ])("files every instant in %s the way a row-by-row pass would", (name) => {
+        const { offsetAt } = zone(name);
+        const instants: number[] = [];
+        for (let at = Date.UTC(2010, 0, 1); at < Date.UTC(2027, 0, 1); at += 3 * 60 * 60 * 1000 + 7 * 60 * 1000) {
+            instants.push(at);
+            if (offsetAt(at) !== offsetAt(at + 3 * 60 * 60 * 1000)) {
+                for (let edge = at; edge < at + 3 * 60 * 60 * 1000; edge += 60 * 1000) {
+                    instants.push(edge - 1, edge);
+                }
+            }
+        }
+        const utcDays = [...new Set(instants.map((at) => Math.floor(at / DAY_MS) * DAY_MS))];
+        const pieces = filingPieces(utcDays, offsetAt);
+        let index = 0;
+        for (const at of instants.toSorted((a, b) => a - b)) {
+            while ((pieces[index]?.[1] ?? Infinity) <= at) {
+                index += 1;
+            }
+            const piece = pieces[index];
+            expect.assert(piece && piece[0] <= at, `${name} has no piece for ${new Date(at).toISOString()}`);
+            expect({ at, day: piece[2], month: piece[3] }).toStrictEqual({ at, ...filedOn(at, offsetAt) });
+        }
+    });
+
     it("moves entries and transfers across month and DST boundaries without changing their sync versions", async () => {
         const db = transactionalDatabase({ foreignKeys: false });
         const from = zonedCalendar(madrid);
