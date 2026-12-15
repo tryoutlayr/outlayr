@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
-import { kpis } from "@/lib/dashboard-series";
+import { kpis, priorNetWorth } from "@/lib/dashboard-series";
 import { round } from "@/lib/dashboard-series-ledger";
 import { netWorthPoints } from "@/lib/dashboard-series-net-worth";
 import { isCustomKey, rangeKeyOf, rangeKindOf } from "@/lib/dashboard-series-period";
@@ -102,7 +102,8 @@ export function VersusStrip() {
     const picked =
         filters.categories.length > 0 ? categorySpend(ledger, filters.range, scope, filters.categories) : null;
     const spentNow = picked ?? figures.spent;
-    const netChange = round(ledger, figures.netWorth.value - figures.netWorth.prior);
+    const netBefore = priorNetWorth(ledger, filters.range, scope);
+    const netChange = round(ledger, figures.netWorth.value - netBefore);
     const shown = (value: number) => money(value, ledger.currency);
     const versus = copy.kpi.versus({ range: names.previous.long });
     return (
@@ -149,7 +150,7 @@ export function VersusStrip() {
                 <VersusMetric
                     change={<MoneyChange amount={netChange} currency={ledger.currency} />}
                     label={copy.kpi.netWorth}
-                    value={shown(figures.netWorth.prior)}
+                    value={shown(netBefore)}
                 />
             </div>
             <div className="hidden @4xl:ms-auto @4xl:block">

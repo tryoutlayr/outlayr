@@ -61,7 +61,7 @@ function ChartContainer({
                 data-slot="chart"
                 data-chart={chartId}
                 className={cn(
-                    "flex justify-center [&_.recharts-layer]:outline-hidden [&_.recharts-surface]:outline-hidden",
+                    "rounded-app-sm has-[.recharts-surface:focus-visible]:outline-app-tint flex justify-center has-[.recharts-surface:focus-visible]:outline-2 has-[.recharts-surface:focus-visible]:outline-offset-2 [&_.recharts-layer]:outline-hidden [&_.recharts-surface]:outline-hidden",
                     className
                 )}
                 {...props}

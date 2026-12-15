@@ -1039,23 +1039,13 @@ html:active-view-transition-type(dissolve)::view-transition-new(app-content) {
     animation-delay: min(144ms, calc(var(--i, 0) * 24ms));
 }
 
-.app-home-fade-in {
-    animation: app-dissolve-in var(--duration-app-dissolve) var(--ease-app-dissolve) 220ms both;
-}
-
 .app-home-meter [data-slot="progress-indicator"] {
     transform-origin: 0 50%;
     animation: app-grow-in var(--duration-app-dissolve) var(--ease-app-dissolve) calc(var(--i, 0) * 40ms) both;
 }
 
 body:has(.app-shell[data-static-charts])
-    :is(
-        .app-home-figure-in,
-        .app-home-chart-in,
-        .app-home-row-in,
-        .app-home-fade-in,
-        .app-home-meter [data-slot="progress-indicator"]
-    ) {
+    :is(.app-home-figure-in, .app-home-chart-in, .app-home-row-in, .app-home-meter [data-slot="progress-indicator"]) {
     animation: none;
 }
 
@@ -1063,7 +1053,6 @@ body:has(.app-shell[data-static-charts])
     .app-home-figure-in,
     .app-home-chart-in,
     .app-home-row-in,
-    .app-home-fade-in,
     .app-home-meter [data-slot="progress-indicator"] {
         animation: none;
     }

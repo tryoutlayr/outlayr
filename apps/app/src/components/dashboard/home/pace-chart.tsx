@@ -37,6 +37,11 @@ const MAX_TICKS = 5;
 const HEADROOM = 1.18;
 const END_LABEL_GAP = 8;
 const END_LABEL_INSET = 2;
+const END_LABEL_ASCENT = 12;
+const END_LABEL_LINE = 14;
+const END_LABEL_HEIGHT = END_LABEL_ASCENT + END_LABEL_LINE + 3;
+const END_LABEL_ABOVE = END_LABEL_HEIGHT + 1;
+const END_LABEL_STACK_GAP = 8;
 const CALLOUT_STEM = 20;
 const MONO_CHAR_WIDTH = 7.5;
 const MIN_LABEL_CHARS = 4;
@@ -155,20 +160,18 @@ function CalloutAnnotation({
 function EndLabel({
     amount,
     name,
-    side,
     tone,
+    top,
     x,
-    y,
 }: {
     amount: string;
     name: string;
-    side: "above" | "below";
     tone: "current" | "previous";
+    top: number;
     x: number;
-    y: number;
 }) {
-    const nameY = side === "above" ? y - 18 : y + 12;
-    const amountY = side === "above" ? y - 4 : y + 26;
+    const nameY = top + END_LABEL_ASCENT;
+    const amountY = nameY + END_LABEL_LINE;
     const fill = tone === "current" ? "var(--color-app-trace)" : "var(--color-app-muted)";
     return (
         <g>
@@ -208,27 +211,56 @@ function PaceAnnotations({
     const labelChars = Math.max(MIN_LABEL_CHARS, Math.min(MAX_LABEL_CHARS, Math.floor(available / MONO_CHAR_WIDTH)));
     const previousY = previous ? yOf(previous.value) : undefined;
     const currentY = current ? yOf(current.value) : undefined;
+    const currentHigher = previous !== null && current !== null && current.value > previous.value;
+    const aboveY = currentHigher ? currentY : previousY;
+    const belowY = currentHigher ? previousY : currentY;
+    const plotTop = plotArea.y;
+    const plotBottom = plotArea.y + plotArea.height;
+    const clampTop = (top: number) => Math.min(Math.max(top, plotTop), plotBottom - END_LABEL_HEIGHT);
+    let aboveTop = aboveY === undefined ? undefined : aboveY - END_LABEL_ABOVE;
+    let belowTop = belowY;
+    if (aboveTop !== undefined && belowTop !== undefined) {
+        const gap = belowTop - (aboveTop + END_LABEL_HEIGHT);
+        if (gap < END_LABEL_STACK_GAP) {
+            const push = (END_LABEL_STACK_GAP - gap) / 2;
+            aboveTop -= push;
+            belowTop += push;
+        }
+        aboveTop = clampTop(aboveTop);
+        belowTop = clampTop(belowTop);
+        const needed = aboveTop + END_LABEL_HEIGHT + END_LABEL_STACK_GAP;
+        if (belowTop < needed) {
+            belowTop = Math.min(plotBottom - END_LABEL_HEIGHT, needed);
+            if (belowTop < needed) {
+                aboveTop = Math.max(plotTop, belowTop - END_LABEL_HEIGHT - END_LABEL_STACK_GAP);
+            }
+        }
+    } else if (aboveTop !== undefined) {
+        aboveTop = clampTop(aboveTop);
+    } else if (belowTop !== undefined) {
+        belowTop = clampTop(belowTop);
+    }
+    const previousTop = currentHigher ? belowTop : aboveTop;
+    const currentTop = currentHigher ? aboveTop : belowTop;
 
     return (
         <g className="pointer-events-none">
-            {endX !== undefined && previous && previousY !== undefined ? (
+            {endX !== undefined && previous && previousTop !== undefined ? (
                 <EndLabel
                     amount={previous.amount}
                     name={truncate(previous.name, labelChars)}
-                    side="above"
                     tone="previous"
+                    top={previousTop}
                     x={endX + END_LABEL_GAP}
-                    y={previousY}
                 />
             ) : null}
-            {endX !== undefined && current && currentY !== undefined ? (
+            {endX !== undefined && current && currentTop !== undefined ? (
                 <EndLabel
                     amount={current.amount}
                     name={truncate(current.name, labelChars)}
-                    side="below"
                     tone="current"
+                    top={currentTop}
                     x={endX + END_LABEL_GAP}
-                    y={currentY}
                 />
             ) : null}
             {callouts.map((callout) => {

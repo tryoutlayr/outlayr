@@ -24,14 +24,13 @@ import {
     customKeyOf,
     isCustomKey,
     lastMonthIn,
-    periodKeyOf,
     periodOf,
     presetKeyOf,
     rangeKeyOf,
     rangeKindOf,
     shiftPeriodKey,
 } from "@/lib/dashboard-series-period";
-import type { Period, RangeKind } from "@/lib/dashboard-series-period";
+import type { Period, RangeChoice, RangeKind } from "@/lib/dashboard-series-period";
 import { daysBetween } from "@/lib/ledger";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { cn } from "@/lib/utils";
@@ -91,9 +90,14 @@ function daySpanOf(from: string, to: string, date: DateFormat) {
     return `${date.day(from)} - ${date.day(to)}`;
 }
 
-function monthSpanOf(fromKey: string, toKey: string, date: DateFormat) {
-    const shown = (key: string) => `${date.monthShort(key).replace(".", "")} ${key.slice(0, YEAR_LENGTH)}`;
-    return fromKey === toKey ? shown(fromKey) : `${shown(fromKey)} - ${shown(toKey)}`;
+function presetOf(choice: RangeChoice | null, periodKey: string, currentKey: string) {
+    if (choice === null || choice === "quarter") {
+        return "";
+    }
+    if (choice === "year") {
+        return periodKey === currentKey ? "year" : "";
+    }
+    return isCustomKey(choice) ? "custom" : choice;
 }
 
 export function periodEndingAt(key: string, tab: RangeTab, firstDayOfMonth: number) {
@@ -434,7 +438,6 @@ export function PeriodPicker({
     const last30Range = periodOf(presetKeyOf("30d", ledger, earliest), ledger.firstDayOfMonth);
     const yearKey = calendarYear ? filters.currentKey.slice(0, YEAR_LENGTH) : rangeKeyOf(filters.currentKey, "year");
     const yearRange = periodOf(yearKey, ledger.firstDayOfMonth);
-    const allFrom = periodKeyOf(earliest, ledger.firstDayOfMonth);
     const presets: readonly { label: string; patch: FilterPatch; span: string; value: string }[] = [
         {
             label: copy.range.today.value,
@@ -463,34 +466,39 @@ export function PeriodPicker({
         {
             label: copy.range.allTime.value,
             patch: { period: null, range: "all" },
-            span: monthSpanOf(allFrom, filters.currentKey, date),
+            span: ledger.opening === null ? daySpanOf(earliest, ledger.today, date) : date.day(ledger.today),
             value: "all",
         },
     ];
+    const activePreset = presetOf(filters.choice, filters.period.key, filters.currentKey);
     const scope = { accounts: filters.accounts };
     const spentOf = (period: Period) => {
+        const { opening } = ledger;
+        const from = startOfDay(ledger, period.from);
+        // History totals cover accounts from `since`; a category split needs the rows, which start at the cutoff.
         if (filters.categories.length === 0) {
-            return periodTotal(ledger, scope, period, false);
+            return opening && from < (opening.history?.since ?? opening.cutoff)
+                ? null
+                : periodTotal(ledger, scope, period, false);
         }
-        if (ledger.opening && startOfDay(ledger, period.from) < ledger.opening.cutoff) {
-            return null;
-        }
-        return categorySpend(ledger, period, scope, filters.categories).value;
+        return opening && from < opening.cutoff ? null : categorySpend(ledger, period, scope, filters.categories).value;
     };
     const keys = periodKeysOf(ledger, filters.currentKey);
     const more = keys.length > shown;
     const visible = keys.slice(0, shown);
     const spanRange = filters.choice === "all" ? { from: earliest, to: ledger.today } : filters.range;
+    const customOn = activePreset === "custom";
     const customRow = (
         <Item
-            className={ROW}
+            aria-pressed={customOn}
+            className={`${ROW} ${customOn ? "text-app-tint" : ""}`}
             onClick={() => setEditing(true)}
             render={<button aria-label={copy.range.custom.value} type="button" />}
         >
             <span className="min-w-0 truncate">{copy.range.custom}</span>
             <HugeiconsIcon
-                className="text-app-ink ms-auto shrink-0"
-                icon={ChevronRightIcon}
+                className={cn("ms-auto shrink-0", customOn ? "text-app-tint" : "text-app-ink")}
+                icon={customOn ? Tick02Icon : ChevronRightIcon}
                 size={16}
                 strokeWidth={2}
             />
@@ -522,17 +530,29 @@ export function PeriodPicker({
                         </div>
                         <Separator className="bg-app-rule my-2" />
                         <ItemGroup className="gap-0">
-                            {presets.map((preset) => (
-                                <Item
-                                    className={ROW}
-                                    key={preset.value}
-                                    onClick={() => apply(preset.patch)}
-                                    render={<button aria-label={`${preset.label}, ${preset.span}`} type="button" />}
-                                >
-                                    <span className="min-w-0 truncate">{preset.label}</span>
-                                    <span className={`${MONEY} ms-auto`}>{preset.span}</span>
-                                </Item>
-                            ))}
+                            {presets.map((preset) => {
+                                const on = activePreset === preset.value;
+                                return (
+                                    <Item
+                                        aria-pressed={on}
+                                        className={`${ROW} ${on ? "text-app-tint" : ""}`}
+                                        key={preset.value}
+                                        onClick={() => apply(preset.patch)}
+                                        render={<button aria-label={`${preset.label}, ${preset.span}`} type="button" />}
+                                    >
+                                        <span className="min-w-0 truncate">{preset.label}</span>
+                                        <span className={cn(MONEY, "ms-auto", on && "text-app-tint")}>
+                                            {preset.span}
+                                        </span>
+                                        <HugeiconsIcon
+                                            className={`shrink-0 ${on ? "text-app-tint" : "invisible"}`}
+                                            icon={Tick02Icon}
+                                            size={16}
+                                            strokeWidth={2}
+                                        />
+                                    </Item>
+                                );
+                            })}
                             {customRow}
                         </ItemGroup>
                         <Separator className="bg-app-rule my-2" />

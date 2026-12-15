@@ -200,6 +200,11 @@ export function kpis(ledger: Ledger, period: Period, scope: Scope): Kpis {
     };
 }
 
+export function priorNetWorth(ledger: Ledger, period: Period, scope: Scope) {
+    const prior = priorSlice(period, ledger.today, ledger.firstDayOfMonth);
+    return netWorthPoints(ledger, scope, [endOfDay(ledger, prior.to)])[0]?.net ?? 0;
+}
+
 export interface CategoryBudget {
     effectiveLimit: number;
     from: string;

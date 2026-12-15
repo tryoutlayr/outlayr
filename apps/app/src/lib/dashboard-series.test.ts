@@ -15,7 +15,7 @@ import {
 import { everyDay } from "../components/dashboard/home/model";
 import { heatOf } from "../components/dashboard/insights/breakdown/model";
 import { accountFigures, advanceAccounts } from "./account-view";
-import { categoryBudget, categoryBudgets, categoryDetail, kpis, spendSeries } from "./dashboard-series";
+import { categoryBudget, categoryBudgets, categoryDetail, kpis, priorNetWorth, spendSeries } from "./dashboard-series";
 import { cashFlow, categorySpend, monthlyTotals, netWorthHistory } from "./dashboard-series-insights";
 import { endOfDay, prepareLedger } from "./dashboard-series-ledger";
 import type { Ledger } from "./dashboard-series-ledger";
@@ -299,6 +299,28 @@ describe("an account opened partway through the history", () => {
 
     it("starts a month's change from the accounts that existed before it", () => {
         expect(kpis(opened, periodOf("2026-09", 1), ALL).netWorth).toMatchObject({ prior: 500, value: 10_500 });
+    });
+
+    it("compares net worth at the end of the prior slice, not the period boundary", () => {
+        const year = periodOf("2025-12/year", 1);
+        const ledger = prepareLedger(
+            books({
+                accounts: [
+                    account("chase", "Chase", {
+                        initialBalance: 1000,
+                        initialBalanceDate: at("2024-01-01T12:00:00Z"),
+                    }),
+                ],
+                transactions: [
+                    entry("late-last-year", "2024-12-15T02:00:00Z", 40),
+                    entry("after-slice", "2024-12-16T12:00:00Z", 100),
+                ],
+            }),
+            at("2025-12-15T15:00:00Z")
+        );
+
+        expect(priorNetWorth(ledger, year, ALL)).toBe(960);
+        expect(kpis(ledger, year, ALL).netWorth.prior).toBe(860);
     });
 });
 
