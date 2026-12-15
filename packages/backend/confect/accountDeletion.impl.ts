@@ -948,18 +948,17 @@ const finishAbandoned = FunctionImpl.make(
         const reader = yield* DatabaseReader;
         const scheduler = yield* Scheduler;
         const now = yield* Clock.currentTimeMillis;
+        // Least recently tried first (never tried sorts first), so jobs that keep failing take turns with the rest
+        // however many there are; an index on the TTL would show the same oldest ones every hour.
         const batches = yield* Effect.all(
             ABANDONED_PHASES.map((phase) =>
                 reader
                     .table(accountDeletionJobsTable)
-                    .index("by_phase_and_expiresAt", (q) =>
-                        q.eq("phase", phase).lt("expiresAt", now - ABANDONED_GRACE_MS)
-                    )
+                    .index("by_phase_and_lastFinishAt", (q) => q.eq("phase", phase))
                     .take(CLEANUP_BATCH)
             ),
             { concurrency: "unbounded" }
         );
-        // Least recently tried first, so jobs that keep failing take turns with newer ones instead of starving them.
         const due = batches
             .flat()
             .filter((job) => finishable(job, now))
@@ -982,7 +981,7 @@ const finishJob = FunctionImpl.make(
             return null;
         }
         let { alerted } = run;
-        let reached: string = run.phase;
+        let reached: DeletionJob["phase"] = run.phase;
         const report = Effect.fn("AccountDeletion.reportStuck")(function* reportStuck(cause: unknown) {
             yield* Console.error("[accountDeletion] abandoned deletion did not finish", reached, cause);
             if (alerted) {
@@ -1010,7 +1009,10 @@ const finishJob = FunctionImpl.make(
                     return "yielded" as const;
                 }
                 ({ phase } = status);
-                reached = phase;
+                // Public statuses fold `purging` into `providersRevoked`; keep the finer phase while it still holds.
+                if (phase !== publicPhase(reached)) {
+                    reached = phase;
+                }
             }
             return phase;
         });
