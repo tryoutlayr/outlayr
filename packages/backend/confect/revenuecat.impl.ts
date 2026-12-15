@@ -162,13 +162,13 @@ const reportPlan = FunctionImpl.make(
                     onSome: ({ status }) => planCaptured(status),
                 })
             ),
+            afterUpstreamWrite(appUserId),
             Effect.catchTags({
                 ConfigError: planUnsent,
                 HttpClientError: planUnsent,
                 HttpBodyError: planUnsent,
                 TimeoutError: planUnsent,
-            }),
-            afterUpstreamWrite(appUserId)
+            })
         );
     }, Effect.orDie)
 );
@@ -265,10 +265,7 @@ const syncFromStore = FunctionImpl.make(
             yield* schedulePlanReport;
             return yield* mirrored;
         }
-        const subscriber = yield* storeSubscriber(userId).pipe(
-            Effect.provide(outboundHttp),
-            afterUpstreamWrite(userId)
-        );
+        const subscriber = yield* storeSubscriber(userId).pipe(Effect.provide(outboundHttp));
         const pro =
             subscriber === null
                 ? yield* mirrored

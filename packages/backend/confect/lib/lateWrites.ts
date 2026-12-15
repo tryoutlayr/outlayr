@@ -1,5 +1,6 @@
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
+import * as Option from "effect/Option";
 
 import { internal } from "../../convex/_generated/api";
 import type { ActionCtx as ConvexActionCtx } from "../../convex/_generated/server";
@@ -26,8 +27,14 @@ export const afterUpstreamWrite =
     <A, E, R>(self: Effect.Effect<A, E, R>) =>
         self.pipe(
             Effect.onExit((exit) =>
-                ActionCtx.pipe(
-                    Effect.flatMap((ctx) => Effect.promise(() => eraseIfDeleted(ctx, userId, Exit.isFailure(exit))))
+                // Every Convex action provides the context; a plain unit run of an HTTP helper has nothing to check.
+                Effect.serviceOption(ActionCtx).pipe(
+                    Effect.flatMap(
+                        Option.match({
+                            onNone: () => Effect.void,
+                            onSome: (ctx) => Effect.promise(() => eraseIfDeleted(ctx, userId, Exit.isFailure(exit))),
+                        })
+                    )
                 )
             )
         );

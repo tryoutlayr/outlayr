@@ -51,7 +51,7 @@ const withinLimit = Effect.fn("Billing.withinLimit")(function* withinLimit(userI
 
 const mirrorFromStore = Effect.fn("Billing.mirrorFromStore")(function* mirrorFromStore(userId: string) {
     const { runMutation } = yield* MutationRunner;
-    const subscriber = yield* storeSubscriber(userId).pipe(afterUpstreamWrite(userId));
+    const subscriber = yield* storeSubscriber(userId);
     if (subscriber === null) {
         return false;
     }
@@ -62,7 +62,7 @@ const mirrorFromStore = Effect.fn("Billing.mirrorFromStore")(function* mirrorFro
 });
 
 const readProSubscriber = Effect.fn("Billing.readProSubscriber")(function* readProSubscriber(userId: string) {
-    const subscriber = yield* storeSubscriber(userId).pipe(afterUpstreamWrite(userId));
+    const subscriber = yield* storeSubscriber(userId);
     return subscriber === null ? null : Option.getOrNull(decodeProSubscriber(subscriber));
 });
 

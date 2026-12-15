@@ -175,12 +175,12 @@ export const grantPromotional = Effect.fn("RevenueCat.grantPromotional")(functio
         return yield* decodeSubscriberResponse(response);
     }).pipe(
         Effect.timeout(REVENUECAT_TIMEOUT),
+        afterUpstreamWrite(appUserId),
         Effect.catchTags({
             HttpClientError: grantTransport,
             SchemaError: grantTransport,
             TimeoutError: grantTransport,
-        }),
-        afterUpstreamWrite(appUserId)
+        })
     );
     return subscriber;
 });
@@ -203,8 +203,9 @@ const postAttributes = Effect.fn("RevenueCat.postAttributes")(function* postAttr
     ).pipe(
         Effect.flatMap((response) => (isOk(response.status) ? Effect.void : labelUnsent(response.status))),
         Effect.timeout(REVENUECAT_TIMEOUT),
-        Effect.catchTags({ HttpClientError: labelUnsent, TimeoutError: labelUnsent }),
-        afterUpstreamWrite(appUserId)
+        // Before the fallback, so a timed-out write still queues the delayed recheck.
+        afterUpstreamWrite(appUserId),
+        Effect.catchTags({ HttpClientError: labelUnsent, TimeoutError: labelUnsent })
     );
 });
 
@@ -267,6 +268,8 @@ export const storeSubscriber = Effect.fn("RevenueCat.storeSubscriber")(function*
                 : Effect.succeed(null)
         ),
         Effect.timeout(REVENUECAT_TIMEOUT),
+        // RevenueCat's GET creates a missing customer, so it counts as a write.
+        afterUpstreamWrite(appUserId),
         Effect.catchTags({
             HttpClientError: subscriberUnread,
             SchemaError: () => Effect.succeed(null),
