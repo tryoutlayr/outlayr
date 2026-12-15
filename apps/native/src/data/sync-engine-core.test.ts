@@ -1492,6 +1492,25 @@ describe("applyPulledRows", () => {
         await expect(Effect.runPromise(outboxPendingCount(db))).resolves.toBe(1);
     });
 
+    // Shrunk from sync-convergence.property.test.ts: the push that follows loses on deviceId and clears the queue, so
+    // a cursor past the peer's row would leave this device on its own edit for good.
+    it("reads a tie it kept for an unsent edit again after the push, across later pages", async () => {
+        await Effect.runPromise(setSyncEnabled(db, true));
+        await addTransaction(db, "t1", { note: "mine", updatedAt: AT(5000) });
+        const served = () => pages([txRow("t1", 1, 5000, { fields: { note: "theirs" } })], [txRow("t2", 2, 5000)]);
+
+        await Effect.runPromise(pullAndApply(db, served()));
+        await expect(Effect.runPromise(getSyncCursor(db))).resolves.toBe(0);
+
+        await db.delete(outbox);
+        await Effect.runPromise(pullAndApply(db, served()));
+
+        await expect(
+            db.select({ note: transactions.note }).from(transactions).where(eqId("t1"))
+        ).resolves.toStrictEqual([{ note: "theirs" }]);
+        await expect(Effect.runPromise(getSyncCursor(db))).resolves.toBe(2);
+    });
+
     it("deletes the queue entries its own writes create", async () => {
         await Effect.runPromise(setSyncEnabled(db, true));
 

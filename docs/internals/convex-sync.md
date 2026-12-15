@@ -91,7 +91,7 @@ Because one counter spans every replicated table, the pull can merge-sort the st
 
    ```sql
    INSERT INTO `outbox` (`tableName`, `localId`, `enqueuedAt`)
-   SELECT 'tags', `id`, CAST(strftime('%s', 'now') AS INTEGER) * 1000
+   SELECT 'tags', `id`, CAST(ROUND((julianday('now') - 2440587.5) * 86400000) AS INTEGER)
    FROM `tags`
    WHERE (SELECT `value` FROM `appMeta` WHERE `key` = 'syncEnabled') = '1'
      AND NOT EXISTS (SELECT 1 FROM `outbox` WHERE `tableName` = 'tags' AND `localId` = `tags`.`id`);
@@ -106,7 +106,7 @@ Because one counter spans every replicated table, the pull can merge-sort the st
    `recurrence-backfill.ts`, `canonicalize-backfill.ts`, and the App Intents drain in `system-sync.ts`. A repo-level outbox would have to
    touch every one of them and would silently miss the next one.
 
-2. **Drain.** Idempotent: a row re-pushed with an unchanged `updatedAt` is a no-op at the server. The batch size is chosen against Convex's per-transaction limits, and the binding one is the 4 096 index ranges a mutation may read: it does one `by_user_and_localId` lookup per row.
+2. **Drain.** Idempotent: a row re-pushed with an unchanged `updatedAt` is a no-op at the server; a row that loses is skipped (R2 in §4 says how its device still converges). The batch size is chosen against Convex's per-transaction limits, and the binding one is the 4 096 index ranges a mutation may read: it does one `by_user_and_localId` lookup per row.
 
 3. **Durability.** Do **not** rely on `ConvexReactClient`'s in-flight mutation queue: it is in-memory and does not survive an app restart. The outbox table is the durable queue. This is the whole reason it exists.
 
@@ -190,14 +190,35 @@ is a whole ledger of its own: its own SQLite file (`outlayr-<profileId>.db`) and
 
 Three rules, in order.
 
+```mermaid
+stateDiagram-v2
+    direction LR
+    [*] --> Live: insert (restoredAt null, era 0)
+    Live --> Live: edit (R2, updatedAt)
+    Live --> Tombstone: delete, or R3 release (era = deletedAt)
+    Tombstone --> Restored: restore (restoredAt = restoreStamp, past the tombstone's era)
+    Restored --> Restored: edit (R2, era stays restoredAt)
+    Restored --> Tombstone: delete (keeps restoredAt, era = max(deletedAt, restoredAt))
+```
+
+Two versions of one row merge on the same order everywhere: the later era wins (R1); at
+the same era a tombstone beats a live row; then the greater `updatedAt` (R2); then a
+tie-break, the one step each side states for itself (R2 below). `compareVersions` in
+`packages/backend/confect/lib/syncOrder.ts` is everything before the tie-break, and both
+`incomingWins` (backend) and `incomingWinsLocally` (native) are built on it.
+`apps/native/src/data/sync-convergence.property.test.ts` runs three devices, the web
+client and the server through random edits, deletes, restores, pushes and pulls on skewed
+clocks, and checks that every replica ends on the server's row, that no unsent edit is
+dropped for a row the server would not keep, and that a restore ends past the tombstone
+it lifted.
+
 ### R1 — A tombstone wins unless the row was restored after it
 
 Every replicated row carries `restoredAt` in its envelope: when it was last lifted from a
 tombstone, or null. A version's **era** is `restoredAt` for a live row and
 `max(deletedAt, restoredAt)` for a tombstone (null reads as 0). Compare eras first and
 the later one wins outright; at the same era a tombstone beats a live row; only then
-does R2 run. The rule is `incomingWins` (backend) and `incomingWinsLocally` (native), and both test
-files run the same cases.
+does R2 run.
 
 - Device A deletes at t=10; device B, offline, edits at t=12. B's row has era 0 against
   the tombstone's 10, so the row stays deleted. `updatedAt` never enters into it.
@@ -277,8 +298,32 @@ period rollover is one). Tombstone instead, as `budgets-core.ts` and `erase-core
 
 ### R2 — Row-level last-writer-wins, not field-level
 
-Greater `updatedAt` wins the **whole row**. Equal `updatedAt` breaks on lexicographic
-`deviceId`, so both devices independently compute the same winner.
+Greater `updatedAt` wins the **whole row**. At equal `updatedAt` the server takes a row
+whose `amountUsd` is filled over one still waiting for a rate, then the greater
+`deviceId`. The valuation step exists because `canonicalize-backfill.ts` values
+transactions and budgets in place without moving `updatedAt`, so the device that valued
+a row would otherwise lose the tie to a copy it had already read. A pending custom rate
+is not "waiting"; `transactionPolicyTieDecision` settles it against an official backfill.
+
+The server judges; a device defers to it. A device has no writer id for its local copy,
+so it takes the server's row unless its own edit is still unsent. Two cases need more,
+because the device clears its outbox once a push lands and would never read the winner
+again:
+
+- **It kept a tie for an unsent edit.** The cursor stops just before that row
+  (`pulledRowFate`), so the pull after the push reads it again and takes whichever
+  version won.
+- **Its push lost outright,** to a row it had already read: an edit on a clock running
+  behind, or a setting. The server gives the stored winner a fresh `seq` (`pushVerdict`).
+  A tie is never handed back this way: in-place repairs tie, and handing them back would
+  trade the repair back and forth on every pass.
+
+Which way the server breaks a tie does not matter for convergence; flipping the
+device's rule does.
+
+`appMeta` has no row clock. A setting is pushed with its outbox entry's `enqueuedAt`,
+stamped in milliseconds by the trigger, and the device keeps its value while that entry
+is queued.
 
 *Defence.* Fields on a transaction are not independently meaningful.
 `amount`, `currency`, `date`, `amountUsd`, `exchangeRate` and `exchangeRateType` are a

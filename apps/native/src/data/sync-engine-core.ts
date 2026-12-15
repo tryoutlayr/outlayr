@@ -1,3 +1,5 @@
+import { compareVersions, era } from "@outlayr/backend/confect/lib/syncOrder";
+import type { Version } from "@outlayr/backend/confect/lib/syncOrder";
 import type { LedgerCalendar } from "@outlayr/money/calendar";
 import { occurrenceId, occurrenceRule, occurrenceSlot, readOccurrencePeriod } from "@outlayr/money/occurrence";
 import { zonedCalendar } from "@outlayr/money/zoned-calendar";
@@ -379,33 +381,15 @@ export const drainOutbox = Effect.fn("SyncCore.drainOutbox")(function* drainOutb
     }
 });
 
-interface LocalVersion {
-    deletedAt: number | null;
-    restoredAt?: number | null;
-    updatedAt: number | null;
-}
-
-/** Mirrors `era` in `packages/backend/confect/lib/syncTables.ts`. */
-function era(version: { deletedAt: number | null; restoredAt?: number | null }): number {
-    const restoredAt = version.restoredAt ?? 0;
-    return version.deletedAt === null ? restoredAt : Math.max(version.deletedAt, restoredAt);
-}
-
 /** Just past the tombstone's era when this clock lags the deleter's, so a restore beats the delete it undoes. */
 export function restoreStamp(row: { deletedAt: Date | null; restoredAt: Date | null }, now: Date): Date {
     const lifted = era({ deletedAt: toEpoch(row.deletedAt), restoredAt: toEpoch(row.restoredAt) });
     return new Date(Math.max(now.getTime(), lifted + 1));
 }
 
-/**
- * R1 then R2 from `docs/internals/convex-sync.md` §4. An exact `updatedAt` tie breaks on whether this device
- * still owes the row a push: overwriting an unsent edit would push the peer's value back under the local id.
- */
-export function incomingWinsLocally(
-    incoming: { updatedAt: number; deletedAt: number | null; restoredAt?: number | null },
-    local: LocalVersion | null,
-    localIsPending: boolean
-): boolean {
+type LocalVersion = Version | (Omit<Version, "updatedAt"> & { updatedAt: null });
+
+export function incomingWinsLocally(incoming: Version, local: LocalVersion | null, localIsPending: boolean): boolean {
     if (local === null) {
         return true;
     }
@@ -413,18 +397,25 @@ export function incomingWinsLocally(
     if (local.updatedAt === null) {
         return !localIsPending;
     }
-    if (era(incoming) !== era(local)) {
-        return era(incoming) > era(local);
+    // SQLite has no writer deviceId, so an unsent tie is kept and `pulledRowFate` re-reads it after the push.
+    const order = compareVersions(incoming, local);
+    return order === 0 ? !localIsPending : order > 0;
+}
+
+/**
+ * A row kept only because this device's own write is unsent may still win at the server, and the device clears its
+ * outbox once the push lands, so the cursor stops short of it and the pull after that push reads it again.
+ */
+export function pulledRowFate(
+    incoming: Version,
+    local: LocalVersion | null,
+    localIsPending: boolean
+): "apply" | "keep" | "reread" {
+    if (incomingWinsLocally(incoming, local, localIsPending)) {
+        return "apply";
     }
-    const incomingDeleted = incoming.deletedAt !== null;
-    const localDeleted = local.deletedAt !== null;
-    if (incomingDeleted !== localDeleted) {
-        return incomingDeleted;
-    }
-    if (incoming.updatedAt !== local.updatedAt) {
-        return incoming.updatedAt > local.updatedAt;
-    }
-    return !localIsPending;
+    const outranksServerSide = local?.updatedAt != null && compareVersions(incoming, local) < 0;
+    return localIsPending && !outranksServerSide ? "reread" : "keep";
 }
 
 /** Breaks R3 ties on the id (no local `deviceId`); both devices hold the same pair and pick the same survivor. */
@@ -440,6 +431,8 @@ function keepsTheSlot(
 
 export interface ApplyResult {
     applied: number;
+    /** Where the cursor stopped short of the page, so a later page of the same walk must not move it past. */
+    heldAt?: number;
     tables: SyncedTable[];
 }
 
@@ -532,6 +525,7 @@ export const writePulledRows = Effect.fn("SyncCore.writePulledRows")(function* w
     );
 
     const winners: PulledRow[] = [];
+    let { cursor } = page;
     for (const row of usable) {
         const local = existing.get(row.table)?.get(row.localId);
         const localVersion =
@@ -542,9 +536,11 @@ export const writePulledRows = Effect.fn("SyncCore.writePulledRows")(function* w
                       restoredAt: toEpoch(local.restoredAt),
                       updatedAt: SYNCED_SPECS[row.table].clock === "row" ? (toEpoch(local.updatedAt) ?? 0) : null,
                   };
-        const isPending = pending.has(`${row.table}\0${row.localId}`);
-        if (incomingWinsLocally(row, localVersion, isPending)) {
+        const fate = pulledRowFate(row, localVersion, pending.has(`${row.table}\0${row.localId}`));
+        if (fate === "apply") {
             winners.push(row);
+        } else if (fate === "reread") {
+            cursor = Math.min(cursor, row.seq - 1);
         }
     }
 
@@ -628,9 +624,9 @@ export const writePulledRows = Effect.fn("SyncCore.writePulledRows")(function* w
     }
 
     if (!keepCursor) {
-        yield* setSyncCursor(db, page.cursor);
+        yield* setSyncCursor(db, cursor);
     }
-    return { applied, tables: [...touched] };
+    return { applied, tables: [...touched], ...(cursor < page.cursor && { heldAt: cursor }) };
 });
 
 /**
@@ -1451,6 +1447,7 @@ const walkLog = Effect.fn("SyncCore.walkLog")(function* walkLog(
     const tables = scope?.tables;
     let cursor = from;
     let caughtUp = false;
+    let heldAt: number | undefined;
     let applied = 0;
     const touched = new Set<SyncedTable>();
     const fetchPage = (after: number) =>
@@ -1474,7 +1471,11 @@ const walkLog = Effect.fn("SyncCore.walkLog")(function* walkLog(
             }
         }
         const rows = page.rows.filter((row) => !scope?.markersOnly.has(row.table) || row.restoredAt != null);
-        const result = yield* applyPulledRows(db, { ...page, rows }, now, { keepCursor: tables !== undefined });
+        const stored = Math.min(page.cursor, heldAt ?? page.cursor);
+        const result = yield* applyPulledRows(db, { ...page, cursor: stored, rows }, now, {
+            keepCursor: tables !== undefined,
+        });
+        heldAt = result.heldAt ?? heldAt;
         applied += result.applied;
         for (const table of result.tables) {
             touched.add(table);

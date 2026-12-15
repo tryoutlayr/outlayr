@@ -39,9 +39,10 @@ import { completeTransactions, snapshotPage, windowTransactions } from "./lib/le
 import { ownsPhotoKey, photoNameFromKey } from "./lib/photoKeys";
 import { dieNotProfileMember, endSharing, isReferenced, resolveLedger } from "./lib/profileLedger";
 import { refuseWhileDeleting, seqCounter } from "./lib/syncGuards";
+import { compareVersions } from "./lib/syncOrder";
 import { SYNCED_TABLE_HANDLES } from "./lib/syncTableHandles";
 import type { SyncedHandle } from "./lib/syncTableHandles";
-import { incomingWins, SYNCED_TABLES } from "./lib/syncTables";
+import { incomingWins, SYNCED_TABLES, valuationOf } from "./lib/syncTables";
 import type { SyncedTable } from "./lib/syncTables";
 import { readUnion, writeUnion } from "./lib/tableUnion";
 import { emitEntriesFiled } from "./lib/webhookEvents";
@@ -348,8 +349,38 @@ const guardFreeLimits = Effect.fn("Sync.guardFreeLimits")(function* guardFreeLim
     }
 });
 
+// A loser that read the winner before writing (a clock behind it) never reads it again, so a winner that outranks
+// it outright takes a fresh seq. A tie is left alone: in-place repairs tie, and a device re-reads its own kept tie
+// (writePulledRows), so handing a tie back would only trade the repair back and forth.
+function pushVerdict(
+    row: PushRow,
+    existing: SyncedDoc | null,
+    candidate: Parameters<typeof incomingWins>[0]
+): "accept" | "skip" | { winner: SyncedDoc } {
+    if (existing === null) {
+        return "accept";
+    }
+    const policyTieDecision = transactionPolicyTieDecision(row, existing);
+    if (policyTieDecision !== null) {
+        return policyTieDecision === "incoming" ? "accept" : { winner: existing };
+    }
+    const stored = versioned(existing);
+    if (incomingWins(candidate, stored)) {
+        return "accept";
+    }
+    return compareVersions(stored, candidate) > 0 ? { winner: existing } : "skip";
+}
+
+const reEmitWinner = Effect.fn("Sync.reEmitWinner")(function* reEmitWinner(
+    table: SyncedTable,
+    winner: SyncedDoc,
+    seq: number
+) {
+    yield* (yield* writeUnion<SyncedHandle>(SYNCED_TABLE_HANDLES[table])).patch(winner._id, { seq });
+    return "date" in winner && moneyTables.has(table) ? [winner.date] : [];
+});
+
 const pushFor = Effect.fn("Sync.pushFor")(function* pushFor(ctx: ConvexMutationCtx, accountId: string, args: PushArgs) {
-    const writer = yield* DatabaseWriter;
     const ledger = yield* resolveLedger(accountId, args.profileId);
     // Profiles stay Pro, and a joined one rides on its owner's entitlement; the personal ledger syncs on every plan.
     if (args.profileId !== undefined) {
@@ -376,7 +407,7 @@ const pushFor = Effect.fn("Sync.pushFor")(function* pushFor(ctx: ConvexMutationC
     let budgetTouched = false;
     const filed = new Map<string, FiledEntry>();
     const movedCells: number[] = [];
-    const reEmittedPolicyWinners = new Set<string>();
+    const reEmittedWinners = new Set<string>();
     const reEmittedConverted = new Map<string, number>();
 
     // Rows are applied in order: `seq` is handed out one per accepted row, and two rows for the same localId
@@ -412,24 +443,16 @@ const pushFor = Effect.fn("Sync.pushFor")(function* pushFor(ctx: ConvexMutationC
             deviceId: args.deviceId,
             restoredAt: "restoredAt" in row ? row.restoredAt : undefined,
             updatedAt: row.updatedAt,
+            valuation: "amountUsd" in row.fields ? valuationOf(row.fields) : undefined,
         };
-        const policyTieDecision = transactionPolicyTieDecision(row, existing);
-        if (policyTieDecision === "existing") {
+        const verdict = pushVerdict(row, existing, candidate);
+        if (verdict !== "accept") {
             const key = `${row.table}:${row.localId}`;
-            if (!reEmittedPolicyWinners.has(key)) {
-                // SAFETY: the tie decision is null for every table but "transactions", where `existing`
-                // came from.
-                const winner = existing as Docs["transactions"];
-                yield* writer.table(transactionsTable).patch(winner._id, { seq: nextSeq });
-                movedCells.push(winner.date);
+            if (verdict !== "skip" && !reEmittedWinners.has(key)) {
+                movedCells.push(...(yield* reEmitWinner(row.table, verdict.winner, nextSeq)));
                 nextSeq += 1;
-                reEmittedPolicyWinners.add(key);
+                reEmittedWinners.add(key);
             }
-            skipped += 1;
-            continue;
-        }
-        if (policyTieDecision === null && !incomingWins(candidate, existing ? versioned(existing) : null)) {
-            // The pull hands the winner back, so the losing device converges without pushing again.
             skipped += 1;
             continue;
         }

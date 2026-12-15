@@ -153,6 +153,19 @@ describe("outbox triggers", () => {
         expect(itemAt(rows, 0).seq > first).toBeTruthy();
     });
 
+    // A setting's push is stamped with this. Whole seconds let two edits in one second tie on the server.
+    it("stamps a setting's queue entry to the millisecond", () => {
+        enableSync(sqlite);
+
+        const before = Date.now();
+        setMeta(sqlite, "showCents", "false");
+        const after = Date.now();
+
+        const stamp = sqlite.prepare("SELECT enqueuedAt FROM outbox WHERE localId = 'showCents'").pluck().get();
+        expect(stamp).toBeGreaterThanOrEqual(before);
+        expect(stamp).toBeLessThanOrEqual(after);
+    });
+
     it("enqueues only the appMeta keys the allow-list names", () => {
         enableSync(sqlite);
 
@@ -223,7 +236,7 @@ describe("outbox triggers", () => {
         expect(stale.map((row) => row.name)).toStrictEqual([]);
     });
 
-    it("preserves the shipped triggers except for updates to the two calendar caches", () => {
+    it("preserves the shipped triggers except for updates to the two calendar caches and the stamp's precision", () => {
         const shipped = new BetterSqlite3(":memory:");
         applyMigrations(shipped);
         const declared = declaredTriggers(shipped);
@@ -240,10 +253,11 @@ describe("outbox triggers", () => {
             }).map((trigger) => [trigger.name, trigger.sql])
         );
 
+        const unstamped = (sql: string | undefined) => sql?.replace(/(`new`\.`\w+`, ).+\);/, "$1STAMP);");
         expect(Object.keys(declared).length).toBeGreaterThan(0);
-        expect(Object.fromEntries(Object.keys(declared).map((name) => [name, built.get(name)]))).toStrictEqual(
-            declared
-        );
+        expect(
+            Object.fromEntries(Object.keys(declared).map((name) => [name, unstamped(built.get(name))]))
+        ).toStrictEqual(Object.fromEntries(Object.entries(declared).map(([name, sql]) => [name, unstamped(sql)])));
     });
 
     it("puts back the triggers a table rebuild dropped", () => {

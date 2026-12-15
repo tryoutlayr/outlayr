@@ -1,5 +1,8 @@
 import * as Schema from "effect/Schema";
 
+import { compareVersions } from "./syncOrder";
+import type { Version } from "./syncOrder";
+
 // Mirrors `WireValue` in apps/native/src/data/sync-engine-core.ts: instants arrive as epoch ms, never a `Date`.
 export type WireValue = boolean | number | string | null;
 
@@ -326,38 +329,41 @@ export const IMAGE_KEY_TABLES = SYNCED_TABLES.filter(
     (table): table is ImageKeyTable => "imageKey" in FIELDS_BY_TABLE[table]
 );
 
-interface Versioned {
-    deletedAt: number | null;
+export type Valuation = "awaiting" | "valued";
+
+interface Valuable {
+    amountUsd: number | null;
+    exchangeRate?: number | null;
+    exchangeRateType?: string | null;
+}
+
+// A pending custom rate waits on the person, not on a rate lookup, so transactionPolicyTieDecision (sync.ts) owns it.
+export function valuationOf(fields: Valuable): Valuation | undefined {
+    if (fields.amountUsd !== null) {
+        return "valued";
+    }
+    const pendingCustom = fields.exchangeRateType === "custom" && (fields.exchangeRate ?? null) === null;
+    return pendingCustom ? undefined : "awaiting";
+}
+
+interface Versioned extends Version {
     deviceId: string;
-    restoredAt?: number | null;
-    updatedAt: number;
+    valuation?: Valuation;
 }
 
-// A delete or restore opens a new era, and a later era wins outright. A tombstone carrying `restoredAt` was
-// deleted after that restore whatever its own clock says, so its era is never earlier.
-function era(version: Versioned): number {
-    const restoredAt = version.restoredAt ?? 0;
-    return version.deletedAt === null ? restoredAt : Math.max(version.deletedAt, restoredAt);
-}
-
-// R1 then R2 from docs/internals/convex-sync.md §4. Ties must break exactly as in apps/native's sync-engine-core
-// or the two never converge, and an identical row does not win, so a re-push is a no-op.
+// The server is the only judge of a tie: a device takes its row, or keeps an unsent one and reads the row again after
+// the push (writePulledRows). A rate backfill fills `amountUsd` without moving `updatedAt`, so a valued copy beats an
+// unvalued one before the device does. An identical row does not win, so a re-push is a no-op.
 export function incomingWins(incoming: Versioned, existing: Versioned | null): boolean {
     if (existing === null) {
         return true;
     }
-    const incomingEra = era(incoming);
-    const existingEra = era(existing);
-    if (incomingEra !== existingEra) {
-        return incomingEra > existingEra;
+    const order = compareVersions(incoming, existing);
+    if (order !== 0) {
+        return order > 0;
     }
-    const incomingDeleted = incoming.deletedAt !== null;
-    const existingDeleted = existing.deletedAt !== null;
-    if (incomingDeleted !== existingDeleted) {
-        return incomingDeleted;
-    }
-    if (incoming.updatedAt !== existing.updatedAt) {
-        return incoming.updatedAt > existing.updatedAt;
+    if (incoming.valuation && existing.valuation && incoming.valuation !== existing.valuation) {
+        return incoming.valuation === "valued";
     }
     return incoming.deviceId > existing.deviceId;
 }

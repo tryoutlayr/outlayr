@@ -17,6 +17,10 @@ interface OutboxTrigger {
 
 const SYNC_ENABLED = "(SELECT `value` FROM `appMeta` WHERE `key` = 'syncEnabled') = '1'";
 
+// In milliseconds: an appMeta push is stamped with it, and two edits in one second would tie on the server,
+// which drops the later one as a re-push.
+const ENQUEUED_AT = "CAST(ROUND((julianday('now') - 2440587.5) * 86400000) AS INTEGER)";
+
 const ENQUEUE = [
     "CREATE TRIGGER `outbox_after_{event}_{table}`",
     "AFTER {EVENT} ON `{table}`",
@@ -24,7 +28,7 @@ const ENQUEUE = [
     "BEGIN",
     "\tDELETE FROM `outbox` WHERE `tableName` = '{table}' AND `localId` = `new`.`{id}`;",
     "\tINSERT INTO `outbox` (`tableName`, `localId`, `enqueuedAt`)",
-    "\tVALUES ('{table}', `new`.`{id}`, CAST(strftime('%s', 'now') AS INTEGER) * 1000);",
+    `\tVALUES ('{table}', \`new\`.\`{id}\`, ${ENQUEUED_AT});`,
     "END",
 ].join("\n");
 

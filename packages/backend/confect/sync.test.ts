@@ -721,9 +721,58 @@ describe("push conflict resolution", () => {
         const stale = await pushAs(t, owner, DEVICE_B, [transactionRow("t1", 100, { fields: { note: "older" } })]);
 
         expect(stale.skipped).toBe(1);
-        await expect(pullAs(t, owner, consumed.cursor)).resolves.toMatchObject({ rows: [] });
+        await expect(pullAs(t, owner, consumed.cursor)).resolves.toMatchObject({
+            rows: [{ fields: { note: "newer" }, localId: "t1" }],
+        });
         const stored = await t.run((ctx) => ctx.db.query("transactions").collect());
         expect(stored[0].note).toBe("newer");
+    });
+
+    // A rate backfill values a row without moving updatedAt. Left to deviceId, the server would keep the unvalued copy
+    // the device that valued it had already read past.
+    it.each([
+        { first: DEVICE_B, order: "unvalued first", second: DEVICE_A, valuedFirst: false },
+        { first: DEVICE_A, order: "valued first", second: DEVICE_B, valuedFirst: true },
+    ])("keeps the valued copy of a tied row, $order", async ({ first, second, valuedFirst }) => {
+        const t = harness();
+        const owner = await seedProUser(t);
+        const unvalued = transactionRow("t1", 100, {
+            fields: { amount: 12.5, amountUsd: null, currency: "EUR", exchangeRate: null },
+        });
+        const valued = transactionRow("t1", 100, {
+            fields: { amount: 12.5, amountUsd: 13.5, currency: "EUR", exchangeRate: 1.08 },
+        });
+
+        await pushAs(t, owner, first, [valuedFirst ? valued : unvalued]);
+        const readPast = await pullAs(t, owner, 0);
+        await pushAs(t, owner, second, [valuedFirst ? unvalued : valued]);
+
+        const [stored] = await t.run((ctx) => ctx.db.query("transactions").collect());
+        expect(stored).toMatchObject({ amountUsd: 13.5, exchangeRate: 1.08 });
+        // A tie is never handed back, or the next backfill would trade it again.
+        await expect(pullAs(t, owner, readPast.cursor)).resolves.toMatchObject({
+            rows: valuedFirst ? [] : [{ fields: { amountUsd: 13.5 }, localId: "t1" }],
+        });
+    });
+
+    it("hands an appMeta winner back to the device whose push lost", async () => {
+        const t = harness();
+        const owner = await seedProUser(t);
+        const meta = (value: string, updatedAt: number) => ({
+            deletedAt: null,
+            fields: { value },
+            localId: "currency",
+            table: "appMeta" as const,
+            updatedAt,
+        });
+
+        await pushAs(t, owner, DEVICE_A, [meta("EUR", 1995)]);
+        const readPast = await pullAs(t, owner, 0);
+        await pushAs(t, owner, DEVICE_B, [meta("USD", 1000)]);
+
+        await expect(pullAs(t, owner, readPast.cursor)).resolves.toMatchObject({
+            rows: [{ fields: { value: "EUR" }, localId: "currency" }],
+        });
     });
 
     it("R2 — an exact tie breaks on the greater deviceId, both ways round", async () => {

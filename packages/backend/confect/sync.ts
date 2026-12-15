@@ -26,6 +26,7 @@ import {
     transactionSplitFields,
     transactionTagFields,
     transferFields,
+    valuationOf,
 } from "./lib/syncTables";
 import type { SyncedTable, WireFields, WireValue } from "./lib/syncTables";
 
@@ -148,6 +149,7 @@ export function versioned(doc: SyncedDoc) {
         deviceId: doc.deviceId,
         restoredAt: "restoredAt" in doc ? doc.restoredAt : null,
         updatedAt: doc.updatedAt,
+        valuation: "amountUsd" in doc ? valuationOf(doc) : undefined,
     };
 }
 
