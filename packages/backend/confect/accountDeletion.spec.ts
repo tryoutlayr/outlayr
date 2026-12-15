@@ -140,6 +140,13 @@ export default GroupSpec.make()
         })
     )
     .addFunction(
+        FunctionSpec.internalQuery({
+            name: "phaseOf",
+            args: JobArgs,
+            returns: () => Schema.NullOr(accountDeletionJobs.Fields.fields.phase),
+        })
+    )
+    .addFunction(
         FunctionSpec.internalMutation({
             name: "beginFinish",
             args: JobArgs,

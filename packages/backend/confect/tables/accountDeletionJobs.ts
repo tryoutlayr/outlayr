@@ -36,5 +36,6 @@ export default Table.make(() =>
 )
     .index("by_secretHash", ["secretHash"])
     .index("by_phase_and_expiresAt", ["phase", "expiresAt"])
-    .index("by_phase_and_lastFinishAt", ["phase", "lastFinishAt"])
+    .index("by_phase_provider_and_expiresAt", ["phase", "provider", "expiresAt"])
+    .index("by_phase_provider_and_lastFinishAt", ["phase", "provider", "lastFinishAt"])
     .index("by_userId", ["userId"]);

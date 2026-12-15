@@ -915,20 +915,29 @@ const cleanupExpired = FunctionImpl.make(
         const reader = yield* DatabaseReader;
         const writer = yield* DatabaseWriter;
         const now = yield* Clock.currentTimeMillis;
-        const expired = (phase: "prepared" | "complete" | "providersRevoked") =>
+        const expired = (phase: "prepared" | "complete") =>
             reader
                 .table(accountDeletionJobsTable)
                 .index("by_phase_and_expiresAt", (q) => q.eq("phase", phase).lt("expiresAt", now))
                 .take(CLEANUP_BATCH);
-        const [prepared, complete, revoked] = yield* Effect.all(
-            [expired("prepared"), expired("complete"), expired("providersRevoked")],
+        // By provider, so Apple jobs the finisher keeps retrying cannot fill the page these need.
+        const revokedNothing = (provider: "googleLocalReceipt" | "credentialOnly") =>
+            reader
+                .table(accountDeletionJobsTable)
+                .index("by_phase_provider_and_expiresAt", (q) =>
+                    q.eq("phase", "providersRevoked").eq("provider", provider).lt("expiresAt", now)
+                )
+                .take(CLEANUP_BATCH);
+        const batches = yield* Effect.all(
+            [
+                expired("prepared"),
+                expired("complete"),
+                revokedNothing("googleLocalReceipt"),
+                revokedNothing("credentialOnly"),
+            ],
             { concurrency: "unbounded" }
         );
-        const jobs = [
-            ...prepared,
-            ...complete,
-            ...revoked.filter((job) => job.provider === "googleLocalReceipt" || job.provider === "credentialOnly"),
-        ];
+        const jobs = batches.flat();
         yield* Effect.all(
             jobs.map((job) => writer.table(accountDeletionJobsTable).delete(job._id)),
             { concurrency: "unbounded", discard: true }
@@ -937,7 +946,14 @@ const cleanupExpired = FunctionImpl.make(
     }, Effect.orDie)
 );
 
-const ABANDONED_PHASES = ["providersRevoked", "purging", "purged", "billingErased", "authDeleting"] as const;
+const PROVIDERS = ["appleServerRevoked", "googleLocalReceipt", "credentialOnly"] as const;
+const FINISHABLE = [
+    ["providersRevoked", "appleServerRevoked"],
+    ...(["purging", "purged", "billingErased", "authDeleting"] as const).flatMap((phase) =>
+        PROVIDERS.map((provider) => [phase, provider] as const)
+    ),
+] as const;
+const FINISH_SCAN = 50;
 const MAX_FINISH_STEPS = 1000;
 
 /** Past `prepared` the owner has confirmed and every step left runs on the server, so a lost phone can't strand it. */
@@ -948,14 +964,14 @@ const finishAbandoned = FunctionImpl.make(
         const reader = yield* DatabaseReader;
         const scheduler = yield* Scheduler;
         const now = yield* Clock.currentTimeMillis;
-        // Least recently tried first (never tried sorts first), so jobs that keep failing take turns with the rest
-        // however many there are; an index on the TTL would show the same oldest ones every hour.
+        // Least recently tried first (never tried sorts first), per phase and provider, so jobs that keep failing take
+        // turns with the rest and jobs the finisher must skip never fill a page; only live deletions are left unset.
         const batches = yield* Effect.all(
-            ABANDONED_PHASES.map((phase) =>
+            FINISHABLE.map(([phase, provider]) =>
                 reader
                     .table(accountDeletionJobsTable)
-                    .index("by_phase_and_lastFinishAt", (q) => q.eq("phase", phase))
-                    .take(CLEANUP_BATCH)
+                    .index("by_phase_provider_and_lastFinishAt", (q) => q.eq("phase", phase).eq("provider", provider))
+                    .take(FINISH_SCAN)
             ),
             { concurrency: "unbounded" }
         );
@@ -976,19 +992,20 @@ const finishJob = FunctionImpl.make(
     "finishJob",
     Effect.fn("AccountDeletion.finishJob")(function* finishJob({ jobId }) {
         const { runMutation } = yield* MutationRunner;
+        const { runQuery } = yield* QueryRunner;
         const run = yield* runMutation(refs.internal.accountDeletion.beginFinish, { jobId });
         if (run === null) {
             return null;
         }
         let { alerted } = run;
-        let reached: DeletionJob["phase"] = run.phase;
         const report = Effect.fn("AccountDeletion.reportStuck")(function* reportStuck(cause: unknown) {
-            yield* Console.error("[accountDeletion] abandoned deletion did not finish", reached, cause);
+            const phase = (yield* runQuery(refs.internal.accountDeletion.phaseOf, { jobId })) ?? run.phase;
+            yield* Console.error("[accountDeletion] abandoned deletion did not finish", phase, cause);
             if (alerted) {
                 return;
             }
             // Recorded only once delivered, so a failed send is tried again on the next run.
-            alerted = yield* captureBackendAlert("account_deletion_stuck", { phase: reached, provider: run.provider });
+            alerted = yield* captureBackendAlert("account_deletion_stuck", { phase, provider: run.provider });
             if (alerted) {
                 yield* runMutation(refs.internal.accountDeletion.settleFinish, { alerted: true, done: false, jobId });
             }
@@ -1009,10 +1026,6 @@ const finishJob = FunctionImpl.make(
                     return "yielded" as const;
                 }
                 ({ phase } = status);
-                // Public statuses fold `purging` into `providersRevoked`; keep the finer phase while it still holds.
-                if (phase !== publicPhase(reached)) {
-                    reached = phase;
-                }
             }
             return phase;
         });
@@ -1028,6 +1041,15 @@ const finishJob = FunctionImpl.make(
             yield* runMutation(refs.internal.accountDeletion.settleFinish, { alerted: false, done: true, jobId });
         }
         return null;
+    }, Effect.orDie)
+);
+
+// Public statuses fold `purging` into `providersRevoked`, so the alert reads the job itself.
+const phaseOf = FunctionImpl.make(
+    spec,
+    "phaseOf",
+    Effect.fn("AccountDeletion.phaseOf")(function* phaseOf({ jobId }) {
+        return (yield* jobById(jobId))?.phase ?? null;
     }, Effect.orDie)
 );
 
@@ -1092,6 +1114,6 @@ export default GroupImpl.make(spec).pipe(
     Layer.provide(resumeUserId),
     Layer.provide(revokeProviderToken),
     Layer.provide(cleanupExpired),
-    Layer.provide([finishAbandoned, finishJob, beginFinish, settleFinish]),
+    Layer.provide([finishAbandoned, finishJob, phaseOf, beginFinish, settleFinish]),
     GroupImpl.finalize
 );

@@ -13,6 +13,7 @@ export const finishJob = registeredFunctions.finishJob;
 export const isDeleting = registeredFunctions.isDeleting;
 export const isLive = registeredFunctions.isLive;
 export const onCreate = registeredFunctions.onCreate;
+export const phaseOf = registeredFunctions.phaseOf;
 export const poll = registeredFunctions.poll;
 export const prepare = registeredFunctions.prepare;
 export const prepareForGuest = registeredFunctions.prepareForGuest;

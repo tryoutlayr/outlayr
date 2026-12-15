@@ -38,6 +38,7 @@ export default {
 ["cleanupExpired"]: RegisteredConvexFunction.register({ ...definitions["cleanupExpired"], handler: forward(definitions["cleanupExpired"].handler) }),
 ["finishAbandoned"]: RegisteredConvexFunction.register({ ...definitions["finishAbandoned"], handler: forward(definitions["finishAbandoned"].handler) }),
 ["finishJob"]: RegisteredConvexFunction.register({ ...definitions["finishJob"], handler: forward(definitions["finishJob"].handler) }),
+["phaseOf"]: RegisteredConvexFunction.register({ ...definitions["phaseOf"], handler: forward(definitions["phaseOf"].handler) }),
 ["beginFinish"]: RegisteredConvexFunction.register({ ...definitions["beginFinish"], handler: forward(definitions["beginFinish"].handler) }),
 ["settleFinish"]: RegisteredConvexFunction.register({ ...definitions["settleFinish"], handler: forward(definitions["settleFinish"].handler) }),
 } as RegisteredFunctions.FromGroupSpec<typeof import("../../accountDeletion.spec")["default"]>;
