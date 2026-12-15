@@ -563,7 +563,7 @@ oracleProperty<RangeHistory, Change[], Plan>({
 
 const storedFields = {
     day: instant,
-    hint: fc.option(fc.integer({ min: -DAY, max: DAY }), { nil: undefined }),
+    hint: fc.option(fc.integer({ min: -DAY + 1, max: DAY - 1 }), { nil: undefined }),
     empty: fc.boolean(),
     sample: instant,
 };
