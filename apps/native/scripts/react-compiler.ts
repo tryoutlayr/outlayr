@@ -30,8 +30,16 @@ const NOT_SHIPPED = /\.(?:test\.tsx?|d\.ts)$/;
 const BAILOUT_KINDS = new Set(["CompileError", "CompileSkip", "PipelineError"]);
 const COMPONENT_OR_HOOK = /^(?:use[A-Z0-9]|[A-Z])/;
 const HOOK_CALL = /^use(?:[A-Z0-9]|$)/;
-// babel-preset-expo's opt-outs: widget functions render SwiftUI, not React.
-const OPT_OUT = new Set(["widget", "use no memo", "use no forget"]);
+// Widget functions render SwiftUI, not React, so babel-preset-expo leaves them to the widget compiler.
+const WIDGET = "widget";
+// The compiler still logs success for code under these, so the scan can't see what they hide.
+const NO_MEMO = new Set(["use no memo", "use no forget"]);
+const FUNCTION_TYPES = new Set([
+    "ArrowFunctionExpression",
+    "FunctionDeclaration",
+    "FunctionExpression",
+    "ObjectMethod",
+]);
 
 // Each call builds a list's sections or a screen's totals from every row it shows. The compiler drops such a
 // cache without a diagnostic when a value stays live across a later hook call, and every render then rebuilds
@@ -41,7 +49,7 @@ const CACHED_CALLS: Record<string, Record<string, number>> = {
     "src/data/use-insights.ts": { windowsOf: 2 },
     "src/screens/accounts/detail.tsx": { groupByDay: 1 },
     "src/screens/budgets/components/budget-detail-view.tsx": { groupByDay: 1 },
-    "src/screens/log/index.tsx": { groupByDay: 2 },
+    "src/screens/log/index.tsx": { groupByDay: 1, joinDaySections: 1 },
     "src/screens/search/index.tsx": { groupByDay: 1 },
 };
 
@@ -54,6 +62,7 @@ const options = {
     babelrc: false,
     caller: {
         bundler: "metro",
+        engine: "hermes",
         isDev: false,
         isNodeModule: false,
         isServer: false,
@@ -153,12 +162,12 @@ const declaredFunctions = (program: AstNode) => {
     return found;
 };
 
-const optsOut = (fn: AstNode) =>
-    isAstNode(fn.body) &&
-    Array.isArray(fn.body.directives) &&
-    fn.body.directives.some(
-        (directive: AstNode) => isAstNode(directive.value) && OPT_OUT.has(String(directive.value.value))
-    );
+const directivesOf = (node: unknown): string[] =>
+    isAstNode(node) && Array.isArray(node.directives)
+        ? node.directives.flatMap((directive: AstNode) =>
+              isAstNode(directive.value) ? [String(directive.value.value)] : []
+          )
+        : [];
 
 // The compiler silently skips a function it doesn't take for a component or hook: a component returning a bare
 // array, or a hook whose only hook call is `use()`. One that renders or calls a hook must have compiled.
@@ -167,9 +176,19 @@ function uncompiled(file: string, compiledLines: ReadonlySet<number>) {
         plugins: ["typescript", "jsx"],
         sourceType: "module",
     }).program as AstNode;
-    return declaredFunctions(program)
+    const optOuts: string[] = [];
+    walk(program, (node) => {
+        if (directivesOf(node).some((directive) => NO_MEMO.has(directive))) {
+            optOuts.push(`${file}:${node.loc?.start.line ?? "?"} opts out of the compiler`);
+        }
+    });
+    const skipped = declaredFunctions(program)
         .filter(({ name, node }) => {
-            if (!COMPONENT_OR_HOOK.test(name) || optsOut(node) || compiledLines.has(node.loc?.start.line ?? -1)) {
+            if (
+                !COMPONENT_OR_HOOK.test(name) ||
+                directivesOf(node.body).includes(WIDGET) ||
+                compiledLines.has(node.loc?.start.line ?? -1)
+            ) {
                 return false;
             }
             let reactive = false;
@@ -182,9 +201,12 @@ function uncompiled(file: string, compiledLines: ReadonlySet<number>) {
             return reactive;
         })
         .map(({ name, node }) => `${file}:${node.loc?.start.line ?? "?"} ${name}`);
+    return [...optOuts, ...skipped];
 }
 
-// For each call to `callee`, whether it sits on the cache-miss branch of an `if ($[n] !== dep)` block.
+// For each call to `callee` on a component's or hook's render path, whether it sits on the cache-miss branch of
+// an `if ($[n] !== dep)` block. Calls inside nested functions are left out: a cached callback can still run on
+// every render.
 function cachedCalls(file: string, callee: string) {
     events = [];
     const ast = babel.transformFileSync(join(NATIVE_ROOT, file), { ...options, ast: true })?.ast;
@@ -193,7 +215,10 @@ function cachedCalls(file: string, callee: string) {
         if (node.type !== "CallExpression" || !isAstNode(node.callee) || node.callee.type !== "Identifier") {
             return;
         }
-        if (node.callee.name !== callee) {
+        if (
+            node.callee.name !== callee ||
+            ancestors.filter((ancestor) => FUNCTION_TYPES.has(ancestor.type)).length !== 1
+        ) {
             return;
         }
         cached.push(
@@ -217,18 +242,38 @@ interface MetroTransformer {
     }) => { ast: { program: { body: unknown[] } } } | Promise<{ ast: { program: { body: unknown[] } } }>;
 }
 
-// Expo CLI turns `experiments.reactCompiler` into Metro's `reactCompiler` transform option, and the babel
-// options above assume it is on. Run the real chain so a dropped flag or a changed handoff fails here.
+interface AppConfig {
+    experiments?: { reactCompiler?: boolean };
+}
+
+interface ReleaseOptions {
+    customTransformOptions: Record<string, string>;
+    unstable_transformProfile: string;
+}
+
+// The babel options above assume the compiler is on. Build a release bundle's transform options with Expo CLI's
+// own code from the app config and run Metro's transformer, so a dropped flag or a changed handoff fails here.
 async function metroCompiles() {
-    const { getConfig } = createRequire(nativeRequire.resolve("expo/package.json"))("@expo/config") as {
-        getConfig: (
+    const expoRequire = createRequire(nativeRequire.resolve("expo/package.json"));
+    const { getConfig } = expoRequire("@expo/config") as {
+        getConfig: (root: string, configOptions: { skipSDKVersionRequirement: boolean }) => { exp: AppConfig };
+    };
+    const { getMetroDirectBundleOptionsForExpoConfig } = createRequire(expoRequire.resolve("@expo/cli/package.json"))(
+        "@expo/cli/build/src/start/server/middleware/metroOptions"
+    ) as {
+        getMetroDirectBundleOptionsForExpoConfig: (
             root: string,
-            configOptions: { skipSDKVersionRequirement: boolean }
-        ) => {
-            exp: { experiments?: { reactCompiler?: boolean } };
-        };
+            exp: AppConfig,
+            bundle: { engine: "hermes"; mainModuleName: string; mode: "production"; platform: "ios" }
+        ) => ReleaseOptions;
     };
     const { exp } = getConfig(NATIVE_ROOT, { skipSDKVersionRequirement: true });
+    const release = getMetroDirectBundleOptionsForExpoConfig(NATIVE_ROOT, exp, {
+        engine: "hermes",
+        mainModuleName: "index",
+        mode: "production",
+        platform: "ios",
+    });
     const metroConfig = (await nativeRequire("./metro.config.cjs")) as {
         transformer: { babelTransformerPath: string };
     };
@@ -237,7 +282,7 @@ async function metroCompiles() {
     const { ast } = await metro.transform({
         filename,
         options: {
-            customTransformOptions: { reactCompiler: exp.experiments?.reactCompiler ? "true" : undefined },
+            customTransformOptions: release.customTransformOptions,
             dev: false,
             enableBabelRCLookup: false,
             experimentalImportSupport: false,
@@ -245,6 +290,7 @@ async function metroCompiles() {
             platform: "ios",
             projectRoot: NATIVE_ROOT,
             type: "module",
+            unstable_transformProfile: release.unstable_transformProfile,
         },
         plugins: [],
         src: readFileSync(filename, "utf-8"),

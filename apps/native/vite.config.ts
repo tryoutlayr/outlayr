@@ -1,4 +1,5 @@
-import { existsSync } from "node:fs";
+import { hash } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -93,11 +94,16 @@ const APP_SOURCE = `${here("src")}/`;
 const isShippedSource = (id: string) =>
     id.startsWith(APP_SOURCE) && /\.tsx?$/.test(id) && !/(?:\.test\.tsx?|\/test-[^/]*\.ts)$/.test(id);
 
+const BABEL_CONFIG = here("babel.config.js");
+// Vitest keys its module cache on plugin names and config files, not on what a plugin reads, so a Babel config
+// change has to show in the name.
+const BABEL_CONFIG_HASH = hash("sha1", readFileSync(BABEL_CONFIG, "utf-8"), "hex").slice(0, 8);
+
 // Tests run the app's code through the same React Compiler pass as a release bundle, so a hook test catches
 // what only the compiled hook does: a dropped dependency, a stale cached value, a closure kept too long.
 const releaseCompile = (os: Os): Plugin => ({
     enforce: "pre",
-    name: `outlayr:release-compile-${os}`,
+    name: `outlayr:release-compile-${os}-${BABEL_CONFIG_HASH}`,
     async transform(code, id) {
         if (!isShippedSource(id)) {
             return null;
@@ -106,6 +112,7 @@ const releaseCompile = (os: Os): Plugin => ({
             babelrc: false,
             caller: {
                 bundler: "metro",
+                engine: "hermes",
                 isDev: false,
                 isNodeModule: false,
                 isServer: false,
@@ -114,7 +121,7 @@ const releaseCompile = (os: Os): Plugin => ({
                 supportsReactCompiler: true,
                 supportsStaticESM: true,
             },
-            configFile: here("babel.config.js"),
+            configFile: BABEL_CONFIG,
             cwd: here("."),
             envName: "production",
             filename: id,
