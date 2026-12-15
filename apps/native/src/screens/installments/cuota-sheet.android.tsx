@@ -82,11 +82,12 @@ function CuotaBody({ accountId, count, currency, earliest, onClose, row, sheetSu
     const m3 = useMaterialColors();
     const { language } = useLanguage();
     const { showCents } = useDisplaySettings().state;
-    const { amount, commitAmount, dueDate, minorUnits, moveTo, padRef, padText, remove, setPadText } = useCuotaEditor({
-        currency,
-        onClose,
-        row,
-    });
+    const { amount, commitAmount, dueDate, minorUnits, moveTo, padRef, padText, remove, setPadText, zone } =
+        useCuotaEditor({
+            currency,
+            onClose,
+            row,
+        });
     const [hadFee] = useState(row.fee > 0);
     const {
         commit: commitFee,
@@ -106,6 +107,7 @@ function CuotaBody({ accountId, count, currency, earliest, onClose, row, sheetSu
             </Text>
             <View className="gap-4">
                 <OutlinedDateField
+                    zone={zone}
                     ground={sheetSurface}
                     label={t("installments.cuota.due")}
                     onChange={moveTo}

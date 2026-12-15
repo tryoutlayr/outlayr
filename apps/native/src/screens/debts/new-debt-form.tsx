@@ -15,6 +15,7 @@ import { getLastUsedAccount } from "@/data/accounts-core";
 import type { Account } from "@/data/accounts-core";
 import { useGlobalCurrency } from "@/data/app-meta";
 import type { Category } from "@/data/categories-core";
+import { useLedgerZone } from "@/data/ledger-zone";
 import type { PersonDebt } from "@/data/payoff-plans";
 import { useTransferRates } from "@/data/transfer-rates";
 import { useNow } from "@/data/use-now";
@@ -198,6 +199,7 @@ export interface NewDebtProps {
 
 export function useNewDebtForm({ onDirtyChange, onDone, personId, pushed, verb: initialVerb }: NewDebtProps) {
     const db = useDatabase();
+    const zone = useLedgerZone(db);
     const openPaywall = useOpenPaywall();
     const t = useTranslation();
     const { language } = useLanguage();
@@ -447,8 +449,9 @@ export function useNewDebtForm({ onDirtyChange, onDone, personId, pushed, verb: 
         note,
         nowMs,
         onSave,
-        openPayBackBy: () => payoffGate(person?.id ?? null, () => setPayBackBy(addLocalMonths(nowMs, 1))),
+        openPayBackBy: () => payoffGate(person?.id ?? null, () => setPayBackBy(addLocalMonths(nowMs, 1, zone))),
         payBackBy,
+        zone,
         person,
         personLabel: t(incoming ? "debts.field.personFrom" : "debts.field.personTo"),
         rateCaption: rateCaption(t, language, fundingCurrency, personCurrency, draft.rate),

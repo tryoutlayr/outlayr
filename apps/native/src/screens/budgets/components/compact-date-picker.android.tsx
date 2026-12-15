@@ -15,11 +15,11 @@ import type { CompactDatePickerProps } from "./compact-date-picker";
 export type { CompactDatePickerProps } from "./compact-date-picker";
 
 /** Mount it on the tap that asked for a date: the dialog opens with it, and the field stays to reopen it. */
-export function CompactDatePicker({ label, onChange, onDismiss, range, value }: CompactDatePickerProps) {
+export function CompactDatePicker({ label, onChange, onDismiss, range, value, zone }: CompactDatePickerProps) {
     const m3 = useMaterialColors();
     const { language } = useLanguage();
     const [open, setOpen] = useState(true);
-    const shown = formatTargetDate(value, language);
+    const shown = formatTargetDate(value, language, zone);
 
     return (
         <>
@@ -35,6 +35,7 @@ export function CompactDatePicker({ label, onChange, onDismiss, range, value }: 
             </Pressable>
             {open ? (
                 <DateDialog
+                    zone={zone}
                     onChange={(picked) => {
                         setOpen(false);
                         onChange(picked);

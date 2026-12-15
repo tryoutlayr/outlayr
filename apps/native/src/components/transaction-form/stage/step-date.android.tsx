@@ -1,10 +1,11 @@
-import { DateTimePicker, TimePickerDialog } from "@expo/ui/jetpack-compose";
+import { DateTimePicker } from "@expo/ui/jetpack-compose";
 import Clock01Icon from "@hugeicons-pro/core-stroke-rounded/Clock01Icon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 
 import { MaterialHost } from "@/components/material-host";
+import { TimeDialog } from "@/components/material/outlined-date-field";
 import { Text } from "@/components/text";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
 import { formatTime } from "@/domain/dates";
@@ -20,13 +21,13 @@ const PRESSED_ALPHA = 0.1;
 // M3's date picker without title or headline: a month row and a weekday row over six weeks, 48dp each.
 const CALENDAR_HEIGHT = 392;
 
-export const StepDate: typeof StepDateBase = ({ date, onChange, withTime = false }) => {
+export const StepDate: typeof StepDateBase = ({ date, onChange, withTime = false, zone }) => {
     const m3 = useMaterialColors();
     const t = useTranslation();
     const { language } = useLanguage();
     const { use24Hour } = useDisplaySettings().state;
     // Frozen: the calendar owns its selection once mounted, and a new initial date would rebuild it mid-gesture.
-    const [initialDay] = useState(() => utcPickerDay(date));
+    const [initialDay] = useState(() => utcPickerDay(date, zone));
     const [timeOpen, setTimeOpen] = useState(false);
 
     return (
@@ -41,7 +42,7 @@ export const StepDate: typeof StepDateBase = ({ date, onChange, withTime = false
                         if (picked === null) {
                             return;
                         }
-                        const next = onUtcPickerDay(picked, date);
+                        const next = onUtcPickerDay(picked, date, zone);
                         if (next.getTime() !== date.getTime()) {
                             onChange(next);
                         }
@@ -63,25 +64,21 @@ export const StepDate: typeof StepDateBase = ({ date, onChange, withTime = false
                     <HugeiconsIcon color={m3.onSurfaceVariant} icon={Clock01Icon} size={24} />
                     <Text className="text-body text-m3-on-surface flex-1">{t("transaction.field.time")}</Text>
                     <Text className="text-body text-m3-primary font-sans-medium">
-                        {formatTime(date, use24Hour, language)}
+                        {formatTime(date, use24Hour, language, zone)}
                     </Text>
                 </Pressable>
             ) : null}
 
             {timeOpen ? (
-                <MaterialHost matchContents>
-                    <TimePickerDialog
-                        confirmButtonLabel={t("common.done")}
-                        dismissButtonLabel={t("common.cancel")}
-                        initialDate={date.toISOString()}
-                        is24Hour={use24Hour}
-                        onDateSelected={(next) => {
-                            setTimeOpen(false);
-                            onChange(next);
-                        }}
-                        onDismissRequest={() => setTimeOpen(false)}
-                    />
-                </MaterialHost>
+                <TimeDialog
+                    zone={zone}
+                    value={date}
+                    onChange={(next) => {
+                        setTimeOpen(false);
+                        onChange(next);
+                    }}
+                    onDismiss={() => setTimeOpen(false)}
+                />
             ) : null}
         </View>
     );

@@ -12,6 +12,7 @@ import { HugeiconsIcon } from "@hugeicons/react-native";
 import type { IconSvgElement } from "@hugeicons/react-native";
 import { EVERY_ORDER, MAX_INSTALLMENT_COUNT, rescheduled } from "@outlayr/money/installment-draft";
 import type { ScheduledInstallment } from "@outlayr/money/installments";
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import { Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -52,8 +53,22 @@ export function InstallmentsSheet(props: InstallmentsSheetProps) {
     const insets = useSafeAreaInsets();
     const sheetSurface = useSheetSurface();
     const form = useInstallmentsSheetForm(props);
-    const { each, emptyNote, firstDue, from, money, open, openPad, over, paidBefore, setOpen, step, total, upfront } =
-        form;
+    const {
+        each,
+        emptyNote,
+        firstDue,
+        from,
+        money,
+        open,
+        openPad,
+        over,
+        paidBefore,
+        setOpen,
+        step,
+        total,
+        upfront,
+        zone,
+    } = form;
     const noneLabel = `${t("installments.from.none")} · ${t("installments.notFromAccount")}`;
 
     return (
@@ -170,6 +185,7 @@ export function InstallmentsSheet(props: InstallmentsSheetProps) {
 
                         {firstDue ? (
                             <OutlinedDateField
+                                zone={zone}
                                 ground={sheetSurface}
                                 label={t("installments.firstDue")}
                                 onChange={(next) => onChange(rescheduled(draft, { firstDue: next }))}
@@ -193,6 +209,7 @@ export function InstallmentsSheet(props: InstallmentsSheetProps) {
                         <View className="pt-4">
                             {schedule.map((row) => (
                                 <ScheduleRow
+                                    zone={zone}
                                     detail={form.rowDetail(row)}
                                     editing={open === row.sequence}
                                     fee={form.feeLine(row)}
@@ -269,6 +286,7 @@ function StepButton({
 }
 
 interface ScheduleRowProps {
+    zone: LedgerZone;
     detail: string | null;
     editing: boolean;
     fee: string | null;
@@ -285,6 +303,7 @@ interface ScheduleRowProps {
 
 // The checkbox is drawn by Compose but pressed through RN, so a tap on it never reaches the row.
 function ScheduleRow({
+    zone,
     detail,
     editing,
     fee,
@@ -303,7 +322,7 @@ function ScheduleRow({
     const m3 = useMaterialColors();
     const sheetSurface = useSheetSurface();
     const isUpfront = row.sequence === 0;
-    const date = formatSentenceDate(row.dueDate, language);
+    const date = formatSentenceDate(row.dueDate, language, zone);
     const amount = money(row.amount);
     return (
         <View className="border-m3-outline-variant border-b">
@@ -349,6 +368,7 @@ function ScheduleRow({
                 <View className="flex-row gap-3 pb-4 pl-14">
                     <View className="flex-1">
                         <OutlinedDateField
+                            zone={zone}
                             ground={sheetSurface}
                             label={t("installments.cuota.due")}
                             onChange={onDate}

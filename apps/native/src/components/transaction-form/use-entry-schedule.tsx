@@ -1,4 +1,5 @@
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import { useState } from "react";
 import { Alert } from "react-native";
 
@@ -21,6 +22,7 @@ import { StepDate } from "./stage/step-date";
 import { StepRepeat } from "./stage/step-repeat";
 
 interface EntryScheduleOptions {
+    zone: LedgerZone;
     coefficient: number;
     date: Date;
     db: Database;
@@ -35,6 +37,7 @@ interface EntryScheduleOptions {
 }
 
 export function useEntrySchedule({
+    zone,
     coefficient,
     date,
     db,
@@ -122,6 +125,7 @@ export function useEntrySchedule({
         endDate: (): StageStepContent => ({
             body: (
                 <StepDate
+                    zone={zone}
                     date={endDate}
                     onChange={(next) => {
                         form.setFieldValue("endDate", next);
@@ -141,6 +145,7 @@ export function useEntrySchedule({
         repeat: (): StageStepContent => ({
             body: (
                 <StepRepeat
+                    zone={zone}
                     cadence={isSubscription ? recurringType : RECURRING_TYPE.none}
                     custom={coefficient !== 1}
                     customLabel={

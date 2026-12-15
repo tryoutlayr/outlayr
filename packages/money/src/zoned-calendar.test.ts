@@ -1,6 +1,50 @@
-import { describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { namedZone, zonedCalendar } from "./zoned-calendar";
+import { DEVICE_ZONE, fromPickerDate, namedZone, toPickerDate, zonedCalendar } from "./zoned-calendar";
+
+describe("native picker wall times", () => {
+    afterEach(() => {
+        vi.unstubAllEnvs();
+    });
+
+    it("keeps the device's second 02:30 untouched in both directions", () => {
+        vi.stubEnv("TZ", "Europe/Madrid");
+        const second = new Date("2026-10-25T01:30Z");
+        expect(toPickerDate(second, DEVICE_ZONE)).toBe(second);
+        expect(fromPickerDate(second, DEVICE_ZONE)).toBe(second);
+    });
+
+    it.each([
+        ["2026-03-29T00:30:45.123Z", "2026-03-29T05:30:45.123Z"],
+        ["2026-10-25T00:30:45.123Z", "2026-10-25T06:30:45.123Z"],
+    ])("round-trips Madrid and Caracas on a clock change at %s", (madridIso, caracasIso) => {
+        const madrid = new Date(madridIso);
+        const caracas = new Date(caracasIso);
+        for (const [device, home, entry, shown] of [
+            ["Europe/Madrid", "America/Caracas", caracas, madrid],
+            ["America/Caracas", "Europe/Madrid", madrid, caracas],
+        ] as const) {
+            vi.stubEnv("TZ", device);
+            const zone = namedZone(home);
+            expect.assert(zone);
+            const picked = toPickerDate(entry, zone);
+            expect(picked).toStrictEqual(shown);
+            expect(fromPickerDate(picked, zone)).toStrictEqual(entry);
+        }
+    });
+
+    it("advances a missing 02:30 to 03:30 on whichever clock skips it", () => {
+        const missing = new Date("2026-03-29T06:30Z");
+        const advanced = new Date("2026-03-29T01:30Z");
+        const caracas = namedZone("America/Caracas");
+        const madrid = namedZone("Europe/Madrid");
+        expect.assert(caracas && madrid);
+        vi.stubEnv("TZ", "Europe/Madrid");
+        expect(toPickerDate(missing, caracas)).toStrictEqual(advanced);
+        vi.stubEnv("TZ", "America/Caracas");
+        expect(fromPickerDate(missing, madrid)).toStrictEqual(advanced);
+    });
+});
 
 function calendarFor(zone: string) {
     const named = namedZone(zone);

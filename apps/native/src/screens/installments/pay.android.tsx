@@ -182,6 +182,7 @@ function PayForm(props: PayFormProps) {
                         />
                         {applyFrom === null ? (
                             <OutlinedDateField
+                                zone={zone}
                                 ground={m3.surfaceContainerLow}
                                 label={t("installments.pay.date")}
                                 onChange={setDate}

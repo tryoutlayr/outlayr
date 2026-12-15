@@ -1,4 +1,6 @@
 import { DatePickerDialog, TimePickerDialog } from "@expo/ui/jetpack-compose";
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
+import { fromPickerDate, toPickerDate } from "@outlayr/money/zoned-calendar";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { Keyboard, View } from "react-native";
@@ -7,7 +9,7 @@ import { MaterialHost } from "@/components/material-host";
 import { Text } from "@/components/text";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
 import { formatTargetDate, formatTime } from "@/domain/dates";
-import { onUtcPickerDay, utcPickerDay } from "@/domain/local-day";
+import { onUtcPickerDay, pickerRange, utcPickerDay } from "@/domain/local-day";
 import { useLanguage, useTranslation } from "@/i18n/context";
 
 import { OutlinedSelectField } from "./outlined-field";
@@ -15,6 +17,7 @@ import { OutlinedSelectField } from "./outlined-field";
 // Draws Compose, so import it only from `.android.tsx` files.
 
 interface DateDialogProps {
+    zone: LedgerZone;
     /** At `value`'s time of day. */
     onChange: (next: Date) => void;
     onDismiss: () => void;
@@ -24,20 +27,20 @@ interface DateDialogProps {
 }
 
 // Up for as long as it is mounted, so mount it only while open. `MaterialHost` gives it the app's scheme.
-export function DateDialog({ onChange, onDismiss, range, value }: DateDialogProps) {
+export function DateDialog({ onChange, onDismiss, range, value, zone }: DateDialogProps) {
     return (
         <MaterialHost>
             <DatePickerDialog
-                initialDate={utcPickerDay(value)}
-                onDateSelected={(picked) => onChange(onUtcPickerDay(picked, value))}
+                initialDate={utcPickerDay(value, zone)}
+                onDateSelected={(picked) => onChange(onUtcPickerDay(picked, value, zone))}
                 onDismissRequest={onDismiss}
-                selectableDates={range}
+                selectableDates={pickerRange(range, zone)}
             />
         </MaterialHost>
     );
 }
 
-function TimeDialog({ onChange, onDismiss, value }: Omit<DateDialogProps, "range">) {
+export function TimeDialog({ onChange, onDismiss, value, zone }: Omit<DateDialogProps, "range">) {
     const t = useTranslation();
     const { use24Hour } = useDisplaySettings().state;
     return (
@@ -45,9 +48,9 @@ function TimeDialog({ onChange, onDismiss, value }: Omit<DateDialogProps, "range
             <TimePickerDialog
                 confirmButtonLabel={t("common.done")}
                 dismissButtonLabel={t("common.cancel")}
-                initialDate={value.toISOString()}
+                initialDate={toPickerDate(value, zone).toISOString()}
                 is24Hour={use24Hour}
-                onDateSelected={onChange}
+                onDateSelected={zone.timeZone === null ? onChange : (picked) => onChange(fromPickerDate(picked, zone))}
                 onDismissRequest={onDismiss}
             />
         </MaterialHost>
@@ -77,13 +80,14 @@ export function OutlinedDateField({
     ground,
     trailing,
     withTime = false,
+    zone,
 }: OutlinedDateFieldProps) {
     const t = useTranslation();
     const { language } = useLanguage();
     const { use24Hour } = useDisplaySettings().state;
     const [open, setOpen] = useState<"date" | "time" | null>(null);
-    const shown = formatTargetDate(value, language);
-    const shownTime = formatTime(value, use24Hour, language);
+    const shown = formatTargetDate(value, language, zone);
+    const shownTime = formatTime(value, use24Hour, language, zone);
     const settle = (next: Date) => (withTime ? withinRange(next, range) : next);
     const close = () => {
         setOpen(null);
@@ -135,6 +139,7 @@ export function OutlinedDateField({
             )}
             {open === "date" ? (
                 <DateDialog
+                    zone={zone}
                     onChange={(next) => {
                         setOpen(null);
                         onChange(settle(next));
@@ -146,6 +151,7 @@ export function OutlinedDateField({
             ) : null}
             {open === "time" ? (
                 <TimeDialog
+                    zone={zone}
                     onChange={(next) => {
                         setOpen(null);
                         onChange(settle(next));

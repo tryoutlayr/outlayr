@@ -224,7 +224,7 @@ export function TransactionForm(props: TransactionFormProps) {
     // Frozen at mount: `useForm` re-applies changed `defaultValues` while untouched, and `date`/`endDate` are
     // `new Date()` here, so an inline object would re-seed both to now every render.
     const [initialValues] = useState(
-        () => restore?.values ?? initialFormValues({ copyOf, db, globalCurrency, initial, nameSeed, seed })
+        () => restore?.values ?? initialFormValues({ zone, copyOf, db, globalCurrency, initial, nameSeed, seed })
     );
 
     const formErrorsOf = (value: TransactionFormValues) =>
@@ -563,6 +563,7 @@ export function TransactionForm(props: TransactionFormProps) {
         stage: navigation,
     });
     const schedule = useEntrySchedule({
+        zone,
         coefficient,
         date,
         db,
@@ -856,6 +857,7 @@ export function TransactionForm(props: TransactionFormProps) {
     };
 
     const whenLabel = transactionWhenLabel(t, {
+        zone,
         date,
         interval: schedule.interval,
         language,
@@ -982,7 +984,7 @@ export function TransactionForm(props: TransactionFormProps) {
             }
             case "date": {
                 return {
-                    body: <StepDate date={date} onChange={rate.handleDateChange} withTime />,
+                    body: <StepDate zone={zone} date={date} onChange={rate.handleDateChange} withTime />,
                     title: t("transaction.field.date"),
                 };
             }
@@ -1223,11 +1225,7 @@ export function TransactionForm(props: TransactionFormProps) {
                 merchantTile={merchantTile}
                 size={size}
                 when={whenLabel}
-                whenDefault={whenIsToday({
-                    date,
-                    interval: schedule.interval,
-                    now: new Date(nowMs),
-                })}
+                whenDefault={whenIsToday({ zone, date, interval: schedule.interval, now: new Date(nowMs) })}
             />
         );
     };

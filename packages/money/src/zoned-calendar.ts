@@ -110,6 +110,17 @@ export function resolveWall(ms: number, offsetAt: OffsetAt): Date {
     return new Date(candidate + offsetAt(candidate) === ms ? candidate : before);
 }
 
+// Native pickers read the device clock. Resolve on the receiving clock, where the offset may change that day.
+export function toPickerDate(date: Date, zone: LedgerZone): Date {
+    const ms = date.getTime();
+    return zone.timeZone === null ? date : resolveWall(ms + zone.offsetAt(ms), deviceOffset);
+}
+
+export function fromPickerDate(picked: Date, zone: LedgerZone): Date {
+    const ms = picked.getTime();
+    return zone.timeZone === null ? picked : resolveWall(ms + deviceOffset(ms), zone.offsetAt);
+}
+
 function namedCalendar(offsetAt: OffsetAt): ZonedCalendar {
     const toWall = (ms: number) => wall(ms, offsetAt(ms));
 

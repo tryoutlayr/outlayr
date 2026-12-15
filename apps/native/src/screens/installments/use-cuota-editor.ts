@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 
 import { useDatabase } from "@/contexts/local-data-context";
 import type { InstallmentRow } from "@/data/installments-core";
+import { useLedgerZone } from "@/data/ledger-zone";
 import { minorUnitsFor } from "@/domain/money";
 import { numberToNumpad, numpadToNumber } from "@/domain/numpad";
 import { useTranslation } from "@/i18n/context";
@@ -25,6 +26,7 @@ export function useCuotaEditor({
     row: InstallmentRow;
 }) {
     const db = useDatabase();
+    const zone = useLedgerZone(db);
     const t = useTranslation();
     const haptics = useHaptics();
     const updateInstallment = useAtomAction(
@@ -80,5 +82,5 @@ export function useCuotaEditor({
 
     const remove = () => deleteInstallment({ db, id: row.id });
 
-    return { amount, commitAmount, dueDate, minorUnits, moveTo, padRef, padText, remove, setPadText };
+    return { amount, commitAmount, dueDate, minorUnits, moveTo, padRef, padText, remove, setPadText, zone };
 }

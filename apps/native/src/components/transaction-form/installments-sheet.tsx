@@ -5,6 +5,7 @@ import Tick02Icon from "@hugeicons-pro/core-stroke-rounded/Tick02Icon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
 import { EVERY_ORDER, MAX_INSTALLMENT_COUNT, rescheduled } from "@outlayr/money/installment-draft";
 import type { ScheduledInstallment } from "@outlayr/money/installments";
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import { Pressable, useWindowDimensions, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -34,8 +35,22 @@ export function InstallmentsSheet(props: InstallmentsSheetProps) {
     const { height: windowHeight } = useWindowDimensions();
     const insets = useSafeAreaInsets();
     const form = useInstallmentsSheetForm(props);
-    const { each, emptyNote, firstDue, from, money, open, openPad, over, paidBefore, setOpen, step, total, upfront } =
-        form;
+    const {
+        each,
+        emptyNote,
+        firstDue,
+        from,
+        money,
+        open,
+        openPad,
+        over,
+        paidBefore,
+        setOpen,
+        step,
+        total,
+        upfront,
+        zone,
+    } = form;
 
     return (
         <BottomSheetModal
@@ -147,11 +162,12 @@ export function InstallmentsSheet(props: InstallmentsSheetProps) {
                         <EditorRow
                             label={t("installments.firstDue")}
                             onPress={() => setOpen((shown) => (shown === "firstDue" ? null : "firstDue"))}
-                            value={firstDue ? formatTargetDate(firstDue, language) : ""}
+                            value={firstDue ? formatTargetDate(firstDue, language, zone) : ""}
                         />
                         {open === "firstDue" && firstDue ? (
                             <Animated.View className="border-border border-b py-2" entering={revealEntering()}>
                                 <CompactDatePicker
+                                    zone={zone}
                                     label={t("installments.firstDue")}
                                     onChange={(next) => {
                                         setOpen(null);
@@ -171,6 +187,7 @@ export function InstallmentsSheet(props: InstallmentsSheetProps) {
                         <View className="pt-5">
                             {schedule.map((row) => (
                                 <ScheduleRow
+                                    zone={zone}
                                     detail={form.rowDetail(row)}
                                     editing={open === row.sequence}
                                     fee={form.feeLine(row)}
@@ -232,6 +249,7 @@ function ShareOption({ label, onPress, selected }: { label: string; onPress: () 
 }
 
 interface ScheduleRowProps {
+    zone: LedgerZone;
     detail: string | null;
     editing: boolean;
     fee: string | null;
@@ -247,6 +265,7 @@ interface ScheduleRowProps {
 }
 
 function ScheduleRow({
+    zone,
     detail,
     editing,
     fee,
@@ -263,7 +282,7 @@ function ScheduleRow({
     const t = useTranslation();
     const { language } = useLanguage();
     const isUpfront = row.sequence === 0;
-    const date = formatSentenceDate(row.dueDate, language);
+    const date = formatSentenceDate(row.dueDate, language, zone);
     return (
         <View>
             <View className="border-border flex-row items-center gap-3 border-b">
@@ -292,6 +311,7 @@ function ScheduleRow({
                 >
                     <View className="flex-1">
                         <CompactDatePicker
+                            zone={zone}
                             label={t("installments.cuota.due")}
                             onChange={onDate}
                             onDismiss={onStopEditing}

@@ -197,7 +197,7 @@ function PayForm(props: PayFormProps) {
                                         <EditorRow
                                             label={t("installments.pay.date")}
                                             onPress={() => setPickingDate((open) => !open)}
-                                            value={`${formatTargetDate(date, language)} ${formatTime(date, use24Hour, language)}`}
+                                            value={`${formatTargetDate(date, language, zone)} ${formatTime(date, use24Hour, language, zone)}`}
                                         />
                                         {pickingDate ? (
                                             <Animated.View
@@ -205,6 +205,7 @@ function PayForm(props: PayFormProps) {
                                                 entering={revealEntering()}
                                             >
                                                 <CompactDatePicker
+                                                    zone={zone}
                                                     label={t("installments.pay.date")}
                                                     onChange={setDate}
                                                     onDismiss={() => setPickingDate(false)}

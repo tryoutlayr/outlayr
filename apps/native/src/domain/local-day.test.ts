@@ -1,7 +1,8 @@
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 
-import { describe, expect, it } from "vite-plus/test";
+import { namedZone } from "@outlayr/money/zoned-calendar";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { addLocalMonths, onUtcPickerDay, payDays, startOfLocalDay, tomorrowLocal, utcPickerDay } from "./local-day";
 
@@ -37,6 +38,25 @@ describe("the reader's calendar", () => {
 });
 
 describe("the Material date picker's UTC days", () => {
+    afterEach(() => {
+        vi.unstubAllEnvs();
+    });
+
+    it("opens and moves the home day across midnight in either travel direction", () => {
+        const entry = new Date("2026-03-29T02:30:45.123Z");
+        const picked = new Date("2026-03-27T00:00Z");
+        for (const [device, home, day, moved] of [
+            ["Europe/Madrid", "America/Caracas", "2026-03-28", "2026-03-28T02:30:45.123Z"],
+            ["America/Caracas", "Europe/Madrid", "2026-03-29", "2026-03-27T03:30:45.123Z"],
+        ] as const) {
+            vi.stubEnv("TZ", device);
+            const zone = namedZone(home);
+            expect.assert(zone);
+            expect(utcPickerDay(entry, zone)).toBe(`${day}T00:00:00.000Z`);
+            expect(onUtcPickerDay(picked, entry, zone)).toStrictEqual(new Date(moved));
+        }
+    });
+
     it("opens on the entry's own local day, late in the evening too", () => {
         expect(utcPickerDay(new Date(2026, 9, 14, 23, 30))).toBe("2026-10-14T00:00:00.000Z");
     });

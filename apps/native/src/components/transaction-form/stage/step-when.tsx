@@ -2,6 +2,7 @@ import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 
 import { formatChargeDate, formatSentenceDate, formatWeekdayDay } from "@/domain/dates";
+import { whenDay } from "@/domain/transaction-form-labels";
 import { useLanguage, useTranslation } from "@/i18n/context";
 
 import { StageOptionRow } from "./stage-options";
@@ -47,25 +48,23 @@ export function StepWhen({ date, daysOffered = DAYS_OFFERED, now, onPick, onSele
     const t = useTranslation();
     const { language } = useLanguage();
 
-    const { addDays, startOfDay } = zonedCalendar(zone);
-    const today = startOfDay(now);
-    const chosen = startOfDay(date).getTime();
+    const chosen = zonedCalendar(zone).startOfDay(date).getTime();
 
     const days = Array.from({ length: daysOffered }, (_, back) => {
-        const day = addDays(today, -back);
+        const day = whenDay(now, back, zone);
         const named = NAMED_DAYS[back];
         return {
-            accessibilityLabel: named ? undefined : formatChargeDate(day, now, language),
+            accessibilityLabel: named ? undefined : formatChargeDate(day, now, language, zone),
             day,
             id: `day-${back}` as const,
-            label: named ? t(named) : formatWeekdayDay(day, language),
+            label: named ? t(named) : formatWeekdayDay(day, language, zone),
         };
     });
     const chosenDay = days.find(({ day }) => day.getTime() === chosen);
 
     const options: StageOptionItem<WhenOptionId>[] = [...days];
     if (!chosenDay) {
-        options.push({ id: "chosen", label: formatSentenceDate(date, language) });
+        options.push({ id: "chosen", label: formatSentenceDate(date, language, zone) });
     }
     options.push({ id: "pick", label: pickLabel ?? t("transaction.field.date") });
 

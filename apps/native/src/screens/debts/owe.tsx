@@ -1,3 +1,4 @@
+import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -33,14 +34,15 @@ export function Owe(props: OweProps) {
     const db = useDatabase();
     const { state: settings } = useAppSettings();
     const form = useOweForm(props);
-    const { active, amount, amountSheet, category, categorySheet, currency, currencySheet, days, payBy, person } = form;
+    const { active, amount, amountSheet, category, categorySheet, currency, currencySheet, days, payBy, person, zone } =
+        form;
 
-    const friday = { day: days.friday.getDate() };
+    const friday = { day: zonedCalendar(zone).parts(days.friday.getTime()).date };
     const whenNone = t("debts.owe.when.none");
     const whenDate =
         form.targetDate === null
             ? whenNone
-            : t("debts.owe.when.date", { date: formatTargetDate(form.targetDate, language) });
+            : t("debts.owe.when.date", { date: formatTargetDate(form.targetDate, language, zone) });
     const when = {
         date: whenDate,
         friday: t("debts.owe.when.friday", friday),
@@ -56,7 +58,7 @@ export function Owe(props: OweProps) {
             id: "date",
             label:
                 payBy === "date" && form.targetDate !== null
-                    ? formatTargetDate(form.targetDate, language)
+                    ? formatTargetDate(form.targetDate, language, zone)
                     : t("debts.interest.pickDate"),
         },
         { id: "none", label: t("debts.owe.chip.none") },
@@ -174,6 +176,7 @@ export function Owe(props: OweProps) {
                             <StageOptionRow onSelect={form.pickPayBy} options={chips} selectedId={payBy} />
                             {payBy === "date" && form.targetDate !== null ? (
                                 <CompactDatePicker
+                                    zone={zone}
                                     key={form.pickerKey}
                                     label={t("debts.plan.payBackBy")}
                                     onChange={form.setPicked}
@@ -184,7 +187,8 @@ export function Owe(props: OweProps) {
                             ) : null}
                             {settings.get("installmentReminders") &&
                             form.targetDate !== null &&
-                            localDayKey(form.targetDate.getTime()) !== localDayKey(days.tomorrow.getTime()) ? (
+                            localDayKey(form.targetDate.getTime(), zone) !==
+                                localDayKey(days.tomorrow.getTime(), zone) ? (
                                 <Text className="text-footnote text-muted">{t("debts.owe.remind")}</Text>
                             ) : null}
                         </>

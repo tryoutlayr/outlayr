@@ -7,6 +7,7 @@ import { useDatabase } from "@/contexts/local-data-context";
 import { usePeople } from "@/data/accounts";
 import { useGlobalCurrency } from "@/data/app-meta";
 import type { Category } from "@/data/categories-core";
+import { useLedgerZone } from "@/data/ledger-zone";
 import { useNow } from "@/data/use-now";
 import { addLocalMonths, payDays } from "@/domain/local-day";
 import { roundToMinorUnits } from "@/domain/money";
@@ -46,6 +47,7 @@ function isDirty(edits: { amountText: string; category: Category | null; name: s
 
 export function useOweForm({ onDirtyChange, onDone }: OweProps) {
     const db = useDatabase();
+    const zone = useLedgerZone(db);
     const openPaywall = useOpenPaywall();
     const t = useTranslation();
     const haptics = useHaptics();
@@ -54,7 +56,7 @@ export function useOweForm({ onDirtyChange, onDone }: OweProps) {
     const peopleCapped = usePeopleCapped();
     const payoffGate = usePayoffPlanGate();
     const nowMs = useNow();
-    const days = payDays(nowMs);
+    const days = payDays(nowMs, zone);
 
     const [name, setNameState] = useState("");
     const { person, suggestions } = resolvePerson(people, undefined, name);
@@ -174,7 +176,7 @@ export function useOweForm({ onDirtyChange, onDone }: OweProps) {
             if (next === "date") {
                 if (picked === null) {
                     setBeforePick(payBy);
-                    setPickedState(addLocalMonths(nowMs, 1));
+                    setPickedState(addLocalMonths(nowMs, 1, zone));
                 }
                 setPickerKey((key) => key + 1);
             }
@@ -213,6 +215,7 @@ export function useOweForm({ onDirtyChange, onDone }: OweProps) {
         setWhat,
         suggestions,
         targetDate,
+        zone,
         what,
     };
 }

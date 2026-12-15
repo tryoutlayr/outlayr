@@ -1,6 +1,5 @@
 import {
     Button,
-    DatePicker,
     Divider,
     HStack,
     Image,
@@ -40,6 +39,9 @@ import type { RefObject } from "react";
 import { useState } from "react";
 
 import { BODY, ROW, rowLabel } from "@/components/transaction-form/style";
+import { ZonedDatePicker } from "@/components/zoned-date-picker";
+import { useDatabase } from "@/contexts/local-data-context";
+import { useLedgerZone } from "@/data/ledger-zone";
 import { addLocalMonths, tomorrowLocal } from "@/domain/local-day";
 import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useTranslation } from "@/i18n/context";
@@ -312,7 +314,8 @@ interface YieldRowsProps {
 function YieldRows({ fields, hairline, mutedColor, tintColor }: YieldRowsProps) {
     const t = useTranslation();
     const dateLocale = useDatePickerLocale();
-    const [defaultMaturity] = useState(() => addLocalMonths(Date.now(), 12));
+    const zone = useLedgerZone(useDatabase());
+    const [defaultMaturity] = useState(() => addLocalMonths(Date.now(), 12, zone));
     const interestValue = fields.interestValue ?? fields.notSetLabel;
     return (
         <>
@@ -358,7 +361,8 @@ function YieldRows({ fields, hairline, mutedColor, tintColor }: YieldRowsProps) 
                     </SwiftText>
                 ) : (
                     <>
-                        <DatePicker
+                        <ZonedDatePicker
+                            zone={zone}
                             displayedComponents={["date"]}
                             modifiers={[
                                 datePickerStyle("compact"),
@@ -367,7 +371,7 @@ function YieldRows({ fields, hairline, mutedColor, tintColor }: YieldRowsProps) 
                                 accessibilityLabel(fields.maturityLabel),
                             ]}
                             onDateChange={fields.onMaturityChange}
-                            range={{ start: tomorrowLocal() }}
+                            range={{ start: tomorrowLocal(undefined, zone) }}
                             selection={fields.maturityDate}
                         />
                         <Image

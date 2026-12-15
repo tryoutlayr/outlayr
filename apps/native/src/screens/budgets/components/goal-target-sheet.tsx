@@ -1,6 +1,7 @@
 import { BottomSheetModal, BottomSheetView } from "@expo/ui/community/bottom-sheet";
 import { goalProgress } from "@outlayr/money/savings-goal";
 import type { GoalProgress } from "@outlayr/money/savings-goal";
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import { use, useState } from "react";
 import type { Ref } from "react";
 import { Pressable, View } from "react-native";
@@ -15,10 +16,12 @@ import { SheetGestureRoot } from "@/components/sheet-gesture-root";
 import { Text } from "@/components/text";
 import { cn } from "@/components/tw";
 import { useSheetBottomPadding } from "@/components/use-sheet-insets";
+import { useDatabase } from "@/contexts/local-data-context";
+import { useLedgerZone } from "@/data/ledger-zone";
 import { payoffPace } from "@/data/payoff-plans";
 import { useNow } from "@/data/use-now";
 import { formatSentenceDate, formatTargetMonth } from "@/domain/dates";
-import { addLocalMonths, daysBetween, startOfLocalDay, tomorrowLocal } from "@/domain/local-day";
+import { addLocalMonths, daysBetween, localDayKey, startOfLocalDay, tomorrowLocal } from "@/domain/local-day";
 import { formatAmount, maskedAmount, minorUnitsFor } from "@/domain/money";
 import { numberToNumpad, numpadToNumber } from "@/domain/numpad";
 import { useSheetSurface } from "@/hooks/use-sheet-surface";
@@ -111,6 +114,7 @@ function GoalTargetBody({
     const t = useTranslation();
     const { language } = useLanguage();
     const haptics = useHaptics();
+    const zone = useLedgerZone(useDatabase());
     const nowMs = useNow();
     const hidden = use(AmountsHiddenContext);
     const minorUnits = minorUnitsFor(target.currency);
@@ -126,7 +130,7 @@ function GoalTargetBody({
         if (target.existing) {
             return target.existing.targetDate;
         }
-        return addLocalMonths(Date.now(), payoff ? PAYOFF_HORIZON_MONTHS : DEFAULT_HORIZON_MONTHS);
+        return addLocalMonths(Date.now(), payoff ? PAYOFF_HORIZON_MONTHS : DEFAULT_HORIZON_MONTHS, zone);
     });
 
     const amount = numpadToNumber(entry);
@@ -135,7 +139,7 @@ function GoalTargetBody({
     const hasMinorUnits = minorUnits > 0 && Math.round(amount * scale) % scale !== 0;
     const typed = (value: number) => formatAmount(value, target.currency, hasMinorUnits, language);
 
-    const tomorrow = tomorrowLocal(nowMs);
+    const tomorrow = tomorrowLocal(nowMs, zone);
     // A past existing date stays selectable, so re-setting the amount does not move an untouched deadline.
     const range = {
         start: target.existing && target.existing.targetDate < tomorrow ? target.existing.targetDate : tomorrow,
@@ -153,17 +157,21 @@ function GoalTargetBody({
             startAmount: target.balance ?? 0,
             targetAmount: amount,
             targetChanged: edited,
-            targetDate: dateEdited ? notBefore(date, tomorrowLocal(nowMs)) : date,
+            targetDate: dateEdited ? notBefore(date, tomorrowLocal(nowMs, zone)) : date,
         });
     };
 
+    const day = (value: Date) => (zone.timeZone === null ? value : new Date(localDayKey(value.getTime(), zone)));
+    const startDate = day(new Date(nowMs));
     const progress = goalProgress(
         target.balance ?? 0,
         amount,
         {
             startAmount: target.balance ?? 0,
-            startDate: new Date(nowMs),
-            targetDate: date,
+            startDate,
+            targetDate: day(date),
+            now: zone.timeZone === null ? undefined : startDate,
+            utcDays: zone.timeZone !== null,
         },
         minorUnits
     );
@@ -173,7 +181,7 @@ function GoalTargetBody({
 
     const demand = (() => {
         if (payoff) {
-            return payoffDemand(pace, date, nowMs, money, t);
+            return payoffDemand(pace, date, nowMs, money, t, zone);
         }
         if (target.balance === null || pace == null || amount <= 0) {
             return t("goals.empty.body");
@@ -221,7 +229,9 @@ function GoalTargetBody({
                                         mode === "date" ? "text-tint border-tint border-b-[1.5px]" : "text-tint"
                                     )}
                                 >
-                                    {payoff ? formatSentenceDate(date, language) : formatTargetMonth(date, language)}
+                                    {payoff
+                                        ? formatSentenceDate(date, language, zone)
+                                        : formatTargetMonth(date, language, zone)}
                                 </Text>
                             </Pressable>
                         ),
@@ -272,12 +282,13 @@ function GoalTargetBody({
             ) : (
                 <Animated.View className="px-5 pt-2" entering={revealEntering()} key="date">
                     <CompactDatePicker
+                        zone={zone}
                         height={44}
                         label={t("goals.editor.by")}
                         // Clamped, not merely bounded: a past deadline lowers the range's floor so it can render.
                         onChange={(next) => {
                             setDateEdited(true);
-                            setDate(notBefore(next, tomorrowLocal(nowMs)));
+                            setDate(notBefore(next, tomorrowLocal(nowMs, zone)));
                         }}
                         range={range}
                         value={date}
@@ -317,7 +328,8 @@ function payoffDemand(
     date: Date,
     nowMs: number,
     money: (value: number) => string,
-    t: TranslateFn
+    t: TranslateFn,
+    zone: LedgerZone
 ): string | null {
     if (pace === null) {
         return null;
@@ -327,6 +339,6 @@ function payoffDemand(
     if (pace.monthsLeft > 0) {
         return t("debts.plan.demandMonth", { amount });
     }
-    const count = daysBetween(startOfLocalDay(nowMs), startOfLocalDay(date.getTime()));
+    const count = daysBetween(startOfLocalDay(nowMs, zone), startOfLocalDay(date.getTime(), zone));
     return t("debts.plan.demandDays", { amount, count });
 }

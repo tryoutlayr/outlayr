@@ -83,11 +83,12 @@ function CuotaBody({
     const { language } = useLanguage();
     const { showCents } = useDisplaySettings().state;
     const [pickingDate, setPickingDate] = useState(false);
-    const { amount, commitAmount, dueDate, minorUnits, moveTo, padRef, padText, remove, setPadText } = useCuotaEditor({
-        currency,
-        onClose,
-        row,
-    });
+    const { amount, commitAmount, dueDate, minorUnits, moveTo, padRef, padText, remove, setPadText, zone } =
+        useCuotaEditor({
+            currency,
+            onClose,
+            row,
+        });
     const [hadFee] = useState(row.fee > 0);
     const {
         commit: commitFee,
@@ -107,11 +108,12 @@ function CuotaBody({
                 <EditorRow
                     label={t("installments.cuota.due")}
                     onPress={() => setPickingDate((open) => !open)}
-                    value={formatTargetDate(dueDate, language)}
+                    value={formatTargetDate(dueDate, language, zone)}
                 />
                 {pickingDate ? (
                     <Animated.View className="border-border border-b py-2" entering={revealEntering()}>
                         <CompactDatePicker
+                            zone={zone}
                             label={t("installments.cuota.due")}
                             onChange={(next) => {
                                 setPickingDate(false);

@@ -1,11 +1,14 @@
-import { DatePicker, Host, HStack, Spacer } from "@expo/ui/swift-ui";
+import { Host, HStack, Spacer } from "@expo/ui/swift-ui";
 import { datePickerStyle, environment, frame, labelsHidden } from "@expo/ui/swift-ui/modifiers";
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 
+import { ZonedDatePicker } from "@/components/zoned-date-picker";
 import { useRegionCode } from "@/hooks/use-region-code";
 import { useLanguage } from "@/i18n/context";
 import { languageSubtag } from "@/i18n/languages";
 
 export interface CompactDatePickerProps {
+    zone: LedgerZone;
     height?: number;
     /** For TalkBack; iOS's compact field reads its own value. */
     label: string;
@@ -17,12 +20,20 @@ export interface CompactDatePickerProps {
     withTime?: boolean;
 }
 
-export function CompactDatePicker({ height = 40, onChange, range, value, withTime = false }: CompactDatePickerProps) {
+export function CompactDatePicker({
+    height = 40,
+    onChange,
+    range,
+    value,
+    withTime = false,
+    zone,
+}: CompactDatePickerProps) {
     const locale = useDatePickerLocale();
     return (
         <Host style={{ height }}>
             <HStack modifiers={[frame({ maxHeight: Number.POSITIVE_INFINITY })]}>
-                <DatePicker
+                <ZonedDatePicker
+                    zone={zone}
                     displayedComponents={withTime ? ["date", "hourAndMinute"] : ["date"]}
                     modifiers={[datePickerStyle("compact"), labelsHidden(), locale]}
                     onDateChange={onChange}

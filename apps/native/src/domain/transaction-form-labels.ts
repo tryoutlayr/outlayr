@@ -1,6 +1,7 @@
-import { addDays, startOfDay } from "@outlayr/money/calendar";
 import type { UsdPeggedCode } from "@outlayr/money/currency";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
+import { DEVICE_ZONE, zonedCalendar } from "@outlayr/money/zoned-calendar";
 
 import { formatSentenceDate } from "@/domain/dates";
 import { formatAmount, formatFixed, minorUnitsFor } from "@/domain/money";
@@ -124,28 +125,40 @@ export function leadLabel(t: TranslateFn, lead: number | null): string {
     return t(LEAD_LABEL_KEY[leadLabelKey(lead)], { count: lead ?? undefined });
 }
 
+// After a skipped midnight, shifting today's 01:00 would miss yesterday's midnight.
+export function whenDay(now: Date, back: number, zone: LedgerZone): Date {
+    const calendar = zonedCalendar(zone);
+    return zone.timeZone === null
+        ? calendar.addDays(calendar.startOfDay(now), -back)
+        : new Date(calendar.addLocalDays(now.getTime(), -back));
+}
+
 interface WhenOptions {
+    zone?: LedgerZone;
     date: Date;
     interval: string | null;
     language?: Language;
     now: Date;
 }
 
-export function whenIsToday({ date, interval, now }: Omit<WhenOptions, "language">): boolean {
+export function whenIsToday({ date, interval, now, zone = DEVICE_ZONE }: Omit<WhenOptions, "language">): boolean {
+    const { startOfDay } = zonedCalendar(zone);
     return interval === null && startOfDay(date).getTime() === startOfDay(now).getTime();
 }
 
-export function transactionWhenLabel(t: TranslateFn, { date, interval, language, now }: WhenOptions): string {
+export function transactionWhenLabel(
+    t: TranslateFn,
+    { date, interval, language, now, zone = DEVICE_ZONE }: WhenOptions
+): string {
     if (interval !== null) {
-        return t("transaction.sentence.when.repeating", { date: formatSentenceDate(date, language), interval });
+        return t("transaction.sentence.when.repeating", { date: formatSentenceDate(date, language, zone), interval });
     }
-    if (whenIsToday({ date, interval, now })) {
+    if (whenIsToday({ date, interval, now, zone })) {
         return t("transaction.sentence.when.today");
     }
-    const midnight = startOfDay(now).getTime();
-    const target = startOfDay(date).getTime();
-    if (target === addDays(new Date(midnight), -1).getTime()) {
+    const target = zonedCalendar(zone).startOfDay(date).getTime();
+    if (target === whenDay(now, 1, zone).getTime()) {
         return t("transaction.sentence.when.yesterday");
     }
-    return t("transaction.sentence.when.on", { date: formatSentenceDate(date, language) });
+    return t("transaction.sentence.when.on", { date: formatSentenceDate(date, language, zone) });
 }

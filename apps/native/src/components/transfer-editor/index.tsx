@@ -718,6 +718,7 @@ export default function TransferEditor({
             }
             return (
                 <StepDate
+                    zone={zone}
                     date={draft.date}
                     onChange={(next) => {
                         touch();
@@ -838,6 +839,7 @@ export default function TransferEditor({
                             ),
                             to: draft.to?.name ?? null,
                             when: transactionWhenLabel(t, {
+                                zone,
                                 date: draft.date,
                                 interval: null,
                                 language,

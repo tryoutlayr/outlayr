@@ -6,6 +6,8 @@ import { MonoLabel } from "@/components/mono-label";
 import { revealEntering } from "@/components/sentence/sentence-motion";
 import { Text } from "@/components/text";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
+import { useDatabase } from "@/contexts/local-data-context";
+import { useLedgerZone } from "@/data/ledger-zone";
 import { useNow } from "@/data/use-now";
 import { formatTargetDate } from "@/domain/dates";
 import { tomorrowLocal } from "@/domain/local-day";
@@ -58,8 +60,9 @@ export function GoalEditor({
     const money = (value: number) => formatAmount(value, currency, showCents, language);
 
     // Keyed on the shared clock: a screen left open across midnight would otherwise let a same-day deadline through.
+    const zone = useLedgerZone(useDatabase());
     const nowMs = useNow();
-    const tomorrow = tomorrowLocal(nowMs);
+    const tomorrow = tomorrowLocal(nowMs, zone);
     const range = { start: tomorrow < targetDate ? tomorrow : targetDate };
 
     const commitName = (next: string) => {
@@ -101,16 +104,17 @@ export function GoalEditor({
                 <EditorRow
                     label={t("goals.editor.by")}
                     onPress={() => setPickingDate((open) => !open)}
-                    value={formatTargetDate(targetDate, language)}
+                    value={formatTargetDate(targetDate, language, zone)}
                 />
                 {pickingDate ? (
                     <Animated.View className="border-border border-b py-2" entering={revealEntering()}>
                         <CompactDatePicker
+                            zone={zone}
                             label={t("goals.editor.by")}
                             // Clamped, not merely bounded: an overdue goal lowers the range's floor so it can render.
                             onChange={(next) => {
                                 setPickingDate(false);
-                                const floor = tomorrowLocal(nowMs);
+                                const floor = tomorrowLocal(nowMs, zone);
                                 onChange({ targetDate: next < floor ? floor : next });
                             }}
                             onDismiss={() => setPickingDate(false)}

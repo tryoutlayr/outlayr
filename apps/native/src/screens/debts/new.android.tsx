@@ -229,6 +229,7 @@ export function NewDebt(props: NewDebtProps) {
                     )}
                     {form.before ? null : (
                         <OutlinedDateField
+                            zone={form.zone}
                             ground={m3.surface}
                             label={t("debts.field.date")}
                             onChange={form.setDate}
@@ -261,8 +262,8 @@ function PayBackByField({ form }: { form: ReturnType<typeof useNewDebtForm> }) {
     const m3 = useMaterialColors();
     const label = t("debts.plan.payBackBy");
     const shortcuts = [
-        { date: payDays(form.nowMs).monthEnd, label: t("debts.interest.endOfMonth") },
-        { date: addLocalMonths(form.nowMs, 3), label: t("debts.interest.threeMonths") },
+        { date: payDays(form.nowMs, form.zone).monthEnd, label: t("debts.interest.endOfMonth") },
+        { date: addLocalMonths(form.nowMs, 3, form.zone), label: t("debts.interest.threeMonths") },
     ];
     const chips = (
         <View className="flex-row justify-end gap-4">
@@ -301,10 +302,11 @@ function PayBackByField({ form }: { form: ReturnType<typeof useNewDebtForm> }) {
     return (
         <View>
             <OutlinedDateField
+                zone={form.zone}
                 ground={m3.surface}
                 label={label}
                 onChange={form.setPayBackBy}
-                range={{ start: tomorrowLocal(form.nowMs) }}
+                range={{ start: tomorrowLocal(form.nowMs, form.zone) }}
                 trailing={
                     <Pressable
                         accessibilityLabel={t("debts.plan.remove")}

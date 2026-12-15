@@ -10,6 +10,8 @@ import { OutlinedDropdownField } from "@/components/material/outlined-dropdown-f
 import { OutlinedSelectField, OutlinedTextField } from "@/components/material/outlined-field";
 import { SwitchRow } from "@/components/material/switch-row";
 import { Text } from "@/components/text";
+import { useDatabase } from "@/contexts/local-data-context";
+import { useLedgerZone } from "@/data/ledger-zone";
 import { formatTargetDate } from "@/domain/dates";
 import { addLocalMonths, tomorrowLocal } from "@/domain/local-day";
 import { useLanguage, useTranslation } from "@/i18n/context";
@@ -162,10 +164,11 @@ function YieldFieldsGroup({ fields }: { fields: YieldFields }) {
     const t = useTranslation();
     const { language } = useLanguage();
     const [open, setOpen] = useState(false);
-    const [defaultMaturity] = useState(() => addLocalMonths(Date.now(), 12));
+    const zone = useLedgerZone(useDatabase());
+    const [defaultMaturity] = useState(() => addLocalMonths(Date.now(), 12, zone));
     const notSet = fields.maturityDate === null;
     const maturity = fields.maturityDate ?? defaultMaturity;
-    const maturityText = notSet ? fields.notSetLabel : formatTargetDate(maturity, language);
+    const maturityText = notSet ? fields.notSetLabel : formatTargetDate(maturity, language, zone);
     return (
         <>
             <OutlinedSelectField
@@ -215,12 +218,13 @@ function YieldFieldsGroup({ fields }: { fields: YieldFields }) {
             />
             {open ? (
                 <DateDialog
+                    zone={zone}
                     onChange={(next) => {
                         setOpen(false);
                         fields.onMaturityChange(next);
                     }}
                     onDismiss={() => setOpen(false)}
-                    range={{ start: tomorrowLocal() }}
+                    range={{ start: tomorrowLocal(undefined, zone) }}
                     value={maturity}
                 />
             ) : null}

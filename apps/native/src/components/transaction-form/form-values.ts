@@ -1,5 +1,7 @@
 import { normalizeLead } from "@outlayr/money/entry-row";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
+import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import type { DeepKeys, DeepValue, UpdateMetaOptions, Updater } from "@tanstack/react-form";
 
 import type { IdentitySelection } from "@/components/identity-picker-shared";
@@ -54,6 +56,7 @@ function seedAccount(db: Database, initial: Transaction | undefined, seed: Trans
 }
 
 interface FormSeed {
+    zone: LedgerZone;
     copyOf?: LogAgainDraft;
     db: Database;
     globalCurrency: string;
@@ -63,7 +66,7 @@ interface FormSeed {
 }
 
 // oxlint-disable-next-line complexity -- the seed has to reconcile initial, copyOf and seed across category, currency and rate in one pass, because `useForm` only reads it once
-export function initialFormValues({ copyOf, db, globalCurrency, initial, nameSeed, seed }: FormSeed) {
+export function initialFormValues({ zone, copyOf, db, globalCurrency, initial, nameSeed, seed }: FormSeed) {
     const sourceId = initial?.categoryId ?? copyOf?.categoryId ?? seed?.categoryId;
     const seedCategory = sourceId ? getCategoryById(db, sourceId) : null;
     const currencySeed = initial?.currency ?? copyOf?.currency ?? seed?.currency ?? null;
@@ -92,7 +95,7 @@ export function initialFormValues({ copyOf, db, globalCurrency, initial, nameSee
         category: seedCategory,
         coefficient: initial?.recurringCoefficient ?? seed?.recurrence?.coefficient ?? 1,
         date: initial ? new Date(initial.date) : (seed?.date ?? new Date()),
-        endDate: initial?.recurringEndDate ? new Date(initial.recurringEndDate) : oneYearFrom(new Date()),
+        endDate: initial?.recurringEndDate ? new Date(initial.recurringEndDate) : oneYearFrom(new Date(), zone),
         exchangeRateType: initialEntryRateType(effectiveCurrency, initial?.exchangeRateType),
         fee: feeSeed,
         feeCategoryId: savedFee?.categoryId ?? null,
@@ -145,7 +148,10 @@ export function identitySeedOf(initial: Transaction | undefined, copyOf: LogAgai
     };
 }
 
-function oneYearFrom(date: Date): Date {
+function oneYearFrom(date: Date, zone: LedgerZone): Date {
+    if (zone.timeZone !== null) {
+        return zonedCalendar(zone).addMonths(date, 12);
+    }
     const d = new Date(date);
     d.setFullYear(d.getFullYear() + 1);
     return d;

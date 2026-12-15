@@ -1,5 +1,7 @@
 import { utcDateString } from "@outlayr/money/dates";
-import { DEVICE_ZONE, zonedCalendar } from "@outlayr/money/zoned-calendar";
+import { wall } from "@outlayr/money/ledger-zone";
+import { DEVICE_ZONE, resolveWall, toPickerDate, zonedCalendar } from "@outlayr/money/zoned-calendar";
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 
 export function addLocalDays(ms: number, days: number, zone = DEVICE_ZONE): number {
     return zonedCalendar(zone).addLocalDays(ms, days);
@@ -46,12 +48,33 @@ export function payDays(nowMs: number, zone = DEVICE_ZONE): PayDays {
     return { friday, monthEnd, tomorrow };
 }
 
+// Both SwiftUI and Material read the range in device time, even though Material selects UTC days.
+export function pickerRange(range: { start?: Date; end?: Date }, zone: LedgerZone) {
+    if (zone.timeZone === null) {
+        return range;
+    }
+    return {
+        start: range.start && toPickerDate(range.start, zone),
+        end: range.end && toPickerDate(range.end, zone),
+    };
+}
+
 // Material 3's picker shows the UTC day of its instant, so an evening entry west of Greenwich would open a day late.
-export function utcPickerDay(date: Date): string {
+export function utcPickerDay(date: Date, zone = DEVICE_ZONE): string {
+    if (zone.timeZone !== null) {
+        return `${localDayKey(date.getTime(), zone)}T00:00:00.000Z`;
+    }
     return new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())).toISOString();
 }
 
-export function onUtcPickerDay(picked: Date, date: Date): Date {
+export function onUtcPickerDay(picked: Date, date: Date, zone = DEVICE_ZONE): Date {
+    if (zone.timeZone !== null) {
+        const local = wall(date.getTime(), zone.offsetAt(date.getTime()));
+        const before = local.getTime();
+        const next = local.setUTCFullYear(picked.getUTCFullYear(), picked.getUTCMonth(), picked.getUTCDate());
+        // Material emits the initial selection on mount. Keep a repeated hour's second occurrence intact.
+        return next === before ? date : resolveWall(next, zone.offsetAt);
+    }
     const next = new Date(date);
     next.setFullYear(picked.getUTCFullYear(), picked.getUTCMonth(), picked.getUTCDate());
     return next;

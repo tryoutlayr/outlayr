@@ -1,5 +1,6 @@
 import { REMINDER_LEAD_OFF } from "@outlayr/money/entry-row";
 import { SELECTABLE_RECURRING_TYPES } from "@outlayr/money/recurrence";
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import { Pressable, View } from "react-native";
 
 import { Text } from "@/components/text";
@@ -45,6 +46,7 @@ function ScheduleValue({ onPress, value }: ScheduleValueProps) {
 }
 
 interface StepRepeatProps {
+    zone: LedgerZone;
     cadence: number;
     custom?: boolean;
     customLabel?: string;
@@ -61,6 +63,7 @@ interface StepRepeatProps {
 }
 
 export function StepRepeat({
+    zone,
     cadence,
     custom = false,
     customLabel,
@@ -112,13 +115,13 @@ export function StepRepeat({
             {/* The comma and full stop are punctuation, not copy: both shipped languages place them the same way. */}
             <View className="flex-row flex-wrap items-baseline" testID="stage-repeat-line">
                 <Text className={`${LINE} text-grammar`}>{`${labels.starting} `}</Text>
-                <ScheduleValue onPress={onStartDatePress} value={formatSentenceDate(startDate, language)} />
+                <ScheduleValue onPress={onStartDatePress} value={formatSentenceDate(startDate, language, zone)} />
                 <Text className={`${LINE} text-grammar`}>
                     {`, ${endDate === null ? labels.endingOpen : labels.ending} `}
                 </Text>
                 <ScheduleValue
                     onPress={onEndDatePress}
-                    value={endDate === null ? labels.openEnd : formatSentenceDate(endDate, language)}
+                    value={endDate === null ? labels.openEnd : formatSentenceDate(endDate, language, zone)}
                 />
                 <Text className={`${LINE} text-grammar`}>.</Text>
             </View>

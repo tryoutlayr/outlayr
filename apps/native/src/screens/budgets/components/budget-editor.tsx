@@ -1,5 +1,5 @@
 import { BUDGET_TYPE, periodEnd, startOfPeriod } from "@outlayr/money/budget-window";
-import { startOfDay } from "@outlayr/money/calendar";
+import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import { useState } from "react";
 import { Pressable, TextInput, View } from "react-native";
 import Animated from "react-native-reanimated";
@@ -158,11 +158,12 @@ export function BudgetEditor({
                 {pickingDate ? (
                     <Animated.View className="border-border border-b py-2" entering={revealEntering()}>
                         <CompactDatePicker
+                            zone={zone}
                             label={t("budgets.editor.from")}
                             onChange={(next) => {
                                 setPickingDate(false);
                                 // Pickers keep the old anchor's time, which is 01:00 if it sat on a skipped midnight.
-                                onChange({ startDate: startOfDay(next) });
+                                onChange({ startDate: zonedCalendar(zone).startOfDay(next) });
                             }}
                             onDismiss={() => setPickingDate(false)}
                             range={anchorRange}

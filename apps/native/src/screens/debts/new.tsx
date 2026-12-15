@@ -1,6 +1,5 @@
 import { Host } from "@expo/ui";
 import {
-    DatePicker,
     Divider,
     HStack,
     Image,
@@ -46,6 +45,7 @@ import { HeroNumber } from "@/components/amount-text";
 import { InlineFailure } from "@/components/form/inline-failure";
 import { toolbarIcon } from "@/components/toolbar-icons";
 import { BODY, ROW, rowLabel } from "@/components/transaction-form/style";
+import { ZonedDatePicker } from "@/components/zoned-date-picker";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
 import type { Account } from "@/data/accounts-core";
 import { addLocalMonths, payDays, tomorrowLocal } from "@/domain/local-day";
@@ -208,7 +208,8 @@ export function NewDebt(props: NewDebtProps) {
                                 <HStack modifiers={ROW}>
                                     <SwiftText modifiers={[BODY, rowLabel]}>{t("debts.field.date")}</SwiftText>
                                     <Spacer />
-                                    <DatePicker
+                                    <ZonedDatePicker
+                                        zone={form.zone}
                                         displayedComponents={["date", "hourAndMinute"]}
                                         modifiers={[datePickerStyle("compact"), labelsHidden(), dateLocale]}
                                         onDateChange={form.setDate}
@@ -261,8 +262,8 @@ function PayBackByField({ form }: { form: ReturnType<typeof useNewDebtForm> }) {
     const placeholder = t("debts.interest.pickDate");
     const empty = form.payBackBy === null;
     const shortcuts = [
-        { date: payDays(form.nowMs).monthEnd, label: t("debts.interest.endOfMonth") },
-        { date: addLocalMonths(form.nowMs, 3), label: t("debts.interest.threeMonths") },
+        { date: payDays(form.nowMs, form.zone).monthEnd, label: t("debts.interest.endOfMonth") },
+        { date: addLocalMonths(form.nowMs, 3, form.zone), label: t("debts.interest.threeMonths") },
     ];
     return (
         <VStack alignment="leading" spacing={0}>
@@ -281,7 +282,8 @@ function PayBackByField({ form }: { form: ReturnType<typeof useNewDebtForm> }) {
                 <SwiftText modifiers={[BODY, rowLabel, accessibilityHidden(empty)]}>{label}</SwiftText>
                 <Spacer />
                 <ZStack alignment="trailing">
-                    <DatePicker
+                    <ZonedDatePicker
+                        zone={form.zone}
                         displayedComponents={["date"]}
                         modifiers={[
                             datePickerStyle("compact"),
@@ -291,8 +293,8 @@ function PayBackByField({ form }: { form: ReturnType<typeof useNewDebtForm> }) {
                             accessibilityHidden(empty),
                         ]}
                         onDateChange={form.setPayBackBy}
-                        range={{ start: tomorrowLocal(form.nowMs) }}
-                        selection={form.payBackBy ?? tomorrowLocal(form.nowMs)}
+                        range={{ start: tomorrowLocal(form.nowMs, form.zone) }}
+                        selection={form.payBackBy ?? tomorrowLocal(form.nowMs, form.zone)}
                     />
                     <SwiftText
                         modifiers={[
