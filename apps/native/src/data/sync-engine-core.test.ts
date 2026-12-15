@@ -1,4 +1,5 @@
 import { occurrenceId } from "@outlayr/money/occurrence";
+import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import { ConvexError } from "convex/values";
 import { eq, sql } from "drizzle-orm";
@@ -35,6 +36,7 @@ import { accountsRepo } from "./accounts-core";
 import { Meta } from "./app-meta-core";
 import { eraseLedger } from "./erase-core";
 import * as Ledger from "./ledger-zone";
+import { backfillRecurring } from "./recurrence-backfill";
 import { watchLedgerDays } from "./refile-days";
 import {
     applyPulledRows,
@@ -548,6 +550,195 @@ function enableNamedZones() {
     onTestFinished(() => reader.mockRestore());
     return resolve;
 }
+
+describe("cross-zone occurrences", () => {
+    it.each([
+        { cadence: "monthly", type: RECURRING_TYPE.monthly, year: 2025, month: 1 },
+        { cadence: "yearly", type: RECURRING_TYPE.yearly, year: 2026, month: 0 },
+    ])("converges Madrid, Tokyo and the server on the same $cadence charge", async ({ type, year, month }) => {
+        const server = makeServer();
+        const madrid = makeDb();
+        const tokyo = makeDb();
+        const reader = vi.spyOn(Ledger, "ledgerZoneOf");
+        onTestFinished(() => reader.mockRestore());
+        const ids: string[] = [];
+        for (const [db, name] of [
+            [madrid, "Europe/Madrid"],
+            [tokyo, "Asia/Tokyo"],
+        ] as const) {
+            await Effect.runPromise(Meta.set(db, "homeTimeZone", "America/Caracas"));
+            await Effect.runPromise(setSyncEnabled(db, true));
+            const zone = Ledger.resolveLedgerZone(null, name, true);
+            reader.mockReturnValue(Effect.succeed(zone));
+            const { at } = zonedCalendar(zone);
+            await addTransaction(db, "carrier", {
+                date: new Date("2025-01-14T20:30:00Z"),
+                onceRecurring: true,
+                recurringAnchorDay: 15,
+                recurringType: type,
+            });
+            await Effect.runPromise(backfillRecurring(db, "carrier", at(year, month, 15, 23)));
+            const charge = (await db.select().from(transactions)).find((row) => row.id !== "carrier");
+            if (!charge) {
+                throw new Error("expected a scheduled charge");
+            }
+            ids.push(charge.id);
+            await Effect.runPromise(drainOutbox(db, server.pushFn));
+        }
+        const [winner, loser] = ids.sort();
+        expect(winner).not.toBe(loser);
+        reader.mockRestore();
+        enableNamedZones();
+        const fresh = makeDb();
+        await Effect.runPromise(setSyncEnabled(fresh, true));
+        for (const db of [madrid, tokyo, fresh]) {
+            await Effect.runPromise(pullAndApply(db, server.pullFn));
+            const rows = await db.select().from(transactions);
+            expect(
+                rows.filter((row) => row.id !== "carrier" && row.deletedAt === null).map((row) => row.id)
+            ).toStrictEqual([winner]);
+            expect(rows.find((row) => row.id === loser)?.deletedAt).toBeInstanceOf(Date);
+            await expect(db.select({ id: outbox.localId }).from(outbox)).resolves.toStrictEqual([{ id: loser }]);
+        }
+        await Effect.runPromise(drainOutbox(fresh, server.pushFn));
+        const charges = [...server.rows.values()].filter(
+            (row) => row.table === "transactions" && row.localId !== "carrier"
+        );
+        expect(charges.filter((row) => row.deletedAt === null).map((row) => row.localId)).toStrictEqual([winner]);
+        expect(charges.find((row) => row.localId === loser)?.deletedAt).toStrictEqual(expect.any(Number));
+        const late = makeDb();
+        await Effect.runPromise(setSyncEnabled(late, true));
+        await Effect.runPromise(pullAndApply(late, server.pullFn));
+        const live = (await late.select().from(transactions)).filter(
+            (row) => row.id !== "carrier" && row.deletedAt === null
+        );
+        expect(live.map((row) => row.id)).toStrictEqual([winner]);
+    });
+
+    it("keeps an offline edit when a peer already tombstoned the unedited duplicate", async () => {
+        const db = makeDb();
+        const peer = makeDb();
+        const server = makeServer();
+        const period = "1000:1000:15|monthly/0/1/root";
+        for (const device of [db, peer]) {
+            await Effect.runPromise(setSyncEnabled(device, true));
+            await addTransaction(device, "z", { note: "original", occurrencePeriod: period });
+        }
+        await db
+            .update(transactions)
+            .set({ note: "mine", updatedAt: AT(2000) })
+            .where(eqId("z"));
+        await Effect.runPromise(drainOutbox(peer, server.pushFn));
+        const charge = server.rows.get("transactions z");
+        if (!charge) {
+            throw new Error("expected the original transaction");
+        }
+        await Effect.runPromise(applyPulledRows(peer, { cursor: 1, rows: [{ ...charge, localId: "a" }] }));
+        await Effect.runPromise(drainOutbox(peer, server.pushFn));
+        expect(server.rows.get("transactions z")?.deletedAt).toStrictEqual(expect.any(Number));
+        await Effect.runPromise(pullAndApply(db, server.pullFn));
+        await Effect.runPromise(drainOutbox(db, server.pushFn));
+        expect(server.rows.get("transactions z")).toMatchObject({ deletedAt: null, fields: { note: "mine" } });
+    });
+
+    it("keeps a pending local edit when a legacy carrier and then its keyed copy arrive", async () => {
+        const db = makeDb();
+        await Effect.runPromise(setSyncEnabled(db, true));
+        const zone = Ledger.resolveLedgerZone("America/Caracas", null, true);
+        const reader = vi.spyOn(Ledger, "ledgerZoneOf").mockReturnValue(Effect.succeed(zone));
+        onTestFinished(() => reader.mockRestore());
+        const { at } = zonedCalendar(zone);
+        await addTransaction(db, "source", {
+            date: at(2025, 0, 1, 1, 30),
+            onceRecurring: true,
+            recurringType: RECURRING_TYPE.monthly,
+            recurringAnchorDay: 1,
+        });
+        await Effect.runPromise(backfillRecurring(db, "source", at(2025, 1, 1, 12)));
+        const id = occurrenceId("source", at(2025, 1, 1, 1, 30));
+        await db.update(transactions).set({ note: "pending" }).where(eqId(id));
+        const [local] = await db.select().from(transactions).where(eqId(id));
+        if (local == null) {
+            throw new Error("expected monthly charge");
+        }
+        const date = new Date("2025-01-31T15:30:00Z");
+        const peer = txRow(occurrenceId("source", date), 1, at(2025, 1, 2).getTime(), {
+            fields: {
+                date: date.getTime(),
+                onceRecurring: true,
+                recurringAnchorDay: 1,
+                recurringType: RECURRING_TYPE.monthly,
+                note: "peer edit",
+            },
+        });
+        await Effect.runPromise(applyPulledRows(db, { cursor: 1, rows: [peer] }));
+        await expect(db.select().from(transactions)).resolves.toHaveLength(3);
+        await Effect.runPromise(
+            applyPulledRows(db, {
+                cursor: 2,
+                rows: [
+                    {
+                        ...peer,
+                        seq: 2,
+                        fields: {
+                            ...peer.fields,
+                            date: at(2025, 1, 4).getTime(),
+                            occurrencePeriod: local.occurrencePeriod,
+                        },
+                    },
+                ],
+            })
+        );
+        const rows = await db.select().from(transactions);
+        expect(rows.filter((row) => row.deletedAt === null)).toHaveLength(3);
+        expect(rows.find((row) => row.id === id)?.note).toBe("pending");
+        expect(rows.find((row) => row.id === peer.localId)?.note).toBe("peer edit");
+        expect((await db.select().from(outbox)).some((entry) => entry.localId === id)).toBe(true);
+    });
+
+    it("keeps April and July when a peer moves the same carrier by three months without changing its anchor", async () => {
+        const server = makeServer();
+        const original = makeDb();
+        const moved = makeDb();
+        for (const db of [original, moved]) {
+            await Effect.runPromise(setSyncEnabled(db, true));
+            await addTransaction(db, "root", {
+                date: new Date(2025, 0, 15, 12),
+                onceRecurring: true,
+                recurringAnchorDay: 15,
+                recurringType: RECURRING_TYPE.monthly,
+            });
+            await Effect.runPromise(backfillRecurring(db, "root", new Date(2025, 2, 15, 18)));
+            const carrier = occurrenceId("root", new Date(2025, 2, 15, 12));
+            if (db === moved) {
+                await db
+                    .update(transactions)
+                    .set({ date: new Date(2025, 5, 15, 12) })
+                    .where(eqId(carrier));
+            }
+            await Effect.runPromise(backfillRecurring(db, carrier, new Date(2025, db === moved ? 6 : 3, 15, 18)));
+            await Effect.runPromise(drainOutbox(db, server.pushFn));
+        }
+        for (const db of [original, moved]) {
+            await Effect.runPromise(pullAndApply(db, server.pullFn));
+            const rows = await db.select().from(transactions);
+            const live = rows.filter((row) => row.deletedAt === null && row.recurringType === RECURRING_TYPE.monthly);
+            expect(live.map((row) => row.date.getMonth()).sort()).toStrictEqual([3, 6]);
+        }
+    });
+
+    it("keeps consecutive daily charges distinct", async () => {
+        const db = makeDb();
+        await addTransaction(db, "daily", {
+            date: new Date(2025, 0, 15, 1, 30),
+            onceRecurring: true,
+            recurringType: RECURRING_TYPE.daily,
+        });
+        await Effect.runPromise(backfillRecurring(db, "daily", new Date(2025, 0, 17, 12)));
+        const rows = await db.select().from(transactions);
+        expect(rows.filter((row) => row.id !== "daily")).toHaveLength(2);
+    });
+});
 
 describe("applyPulledRows", () => {
     let db: Database;
@@ -1213,6 +1404,7 @@ describe("the echo of this device's own push", () => {
 
         const result = await Effect.runPromise(applyPulledRows(db, echo));
 
+        expect(result.applied).toBe(0);
         expect(result.tables).toStrictEqual([]);
         await expect(totalChanges()).resolves.toBe((before ?? 0) + 1);
         await expect(Effect.runPromise(outboxPendingCount(db))).resolves.toBe(0);

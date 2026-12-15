@@ -84,6 +84,7 @@ function makeDb(): SpendDb {
 			recurringType integer NOT NULL DEFAULT 0,
 			recurringCoefficient integer NOT NULL DEFAULT 1,
 			recurringEndDate integer,
+			occurrencePeriod text,
 			recurringAnchorDay integer,
 			reminderLeadDays integer,
 			categoryId text,

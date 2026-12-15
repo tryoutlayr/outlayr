@@ -416,6 +416,40 @@ describe("applyPendingWrites", () => {
         expect((await Effect.runPromise(Meta.get(db, "lastWalletEntry")))?.txId).toBe(occurrence?.id);
     });
 
+    it("files a repeated capture when the scheduled occurrence was deleted", async () => {
+        const date = new Date("2026-02-04T09:00:00Z");
+        await db.insert(transactions).values({
+            amount: 9.99,
+            categoryId: "cat-expense",
+            currency: DEFAULT_CURRENCY,
+            date,
+            day: date,
+            id: "sub",
+            income: false,
+            month: date,
+            note: "Netflix",
+            onceRecurring: true,
+            recurringType: 3,
+            updatedAt: date,
+        });
+        const capture = walletWrite("march", {
+            amount: 9.99,
+            note: "Netflix",
+            dedupeKey: "wallet:expense:netflix:999",
+        });
+        await Effect.runPromise(applyPendingWrites(db, [capture], NOW));
+        const id = occurrenceId("sub", NOW);
+        await db.update(transactions).set({ deletedAt: NOW }).where(eq(transactions.id, id));
+        // The original schedule can still be active when a tombstoned landing is replayed.
+        await db.update(transactions).set({ recurringType: 3 }).where(eq(transactions.id, "sub"));
+        const replay = await Effect.runPromise(applyPendingWrites(db, [{ ...capture, id: "retry" }], NOW));
+        expect(replay.applied).toBe(1);
+        const rows = await db.select().from(transactions).where(ne(transactions.id, "sub"));
+        expect(rows).toHaveLength(2);
+        expect(rows.find((row) => row.deletedAt === null)).toMatchObject({ amount: 9.99, note: "Netflix" });
+        expect(rows.find((row) => row.id === id)?.deletedAt).toStrictEqual(NOW);
+    });
+
     it("dates a subscription's charge at its push, so it shows at once and the chain keeps the time", async () => {
         const written = new Date(2026, 2, 5, 12, 0);
         const charged = new Date(2026, 2, 4, 18, 42);

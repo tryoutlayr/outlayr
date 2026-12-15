@@ -52,6 +52,7 @@ Nothing but `by_user_and_seq` (the pull cursor) and `by_user_and_localId` (the p
 | `transactionTags`, one live link per `(transactionId, tagId)` (`transactionTags_pair_idx`, partial on `deletedAt IS NULL`) | same | Two devices tagging the same entry offline each mint their own link id. Reconciled client-side at the write, see §4. The index is partial because a tombstoned link once held the slot and the second link wedged every later pull. |
 | `imageUri` | never, device-local | A `file://` path whose container uuid changes on every app update. Replicating it lost photos: the receiver could not resolve the path, its launch reconciliation nulled the column, and the resulting push tie-broke on `deviceId` back onto the *originating* device. |
 | `imageKey` | yes, verbatim | The photo's object key. Not a url: a signed url expires, so every read re-mints from the key. The bytes travel out of band, never in a `push` batch. |
+| `transactions.occurrencePeriod` | optional, nullable | Weekly (including biweekly), monthly and yearly charges carry a schedule fingerprint, start instant, step and root id. SQLite indexes that suffix uniquely, including deletions. The prefix records the generated instant, write stamp and anchor so a moved carrier starts a new sequence. Older clients can omit the field. |
 | `unreviewed` | optional, absent reads as `false` | The "to review" flag behind the web sidebar badge. Builds older than the field never send it, and push patches, so their edits keep the server's value. Reviewing bumps `updatedAt`, or the cleared flag would lose last-writer-wins to the stored `true`. |
 
 | `appMeta` key/value | partly | No `updatedAt`/`deletedAt` locally. Only the meta keys whose sync scope is `synced` in the registry (`app-meta-registry.ts`) sync: the currency and how the ledger reads, which belong to the person. `colorScheme` stays local because an OLED phone at night and a tablet in daylight want different answers; `numberEntryType` because a phone typed one-handed and a tablet typed with both do (syncing it let a second device reverse a choice). `biometricLock` and `notification*` describe a permission this handset holds; `sync*` and `ledgerAdoption` are this device's replication identity; `firstLaunch`, `onboardingComplete` and `recurrenceRepaired` record this install's first run. `timeZone` is the one synced key a device writes on its own: the MCP tools need it to date entries. Each device writes it only when its own zone changes, tracked in the device-local `timeZoneMirrored`, so a zone pulled from another device is never written back and two devices in different zones don't trade it on every foreground. |
@@ -301,12 +302,20 @@ built from. The row is also the unit the user edits: one form, one Save, one `up
 - `mainBudget`: same, on the whole table, as a reconcile pass after the batch — it is a
   singleton by convention only, so two live rows can coexist long enough to compare.
 
-The tie-break is `keepsTheSlot` (`src/data/sync-engine-core.ts`): later `updatedAt` wins,
+The tie-break for these three is `keepsTheSlot` (`src/data/sync-engine-core.ts`): later `updatedAt` wins,
 then the greater id. Both devices hold the same pair and so pick the same survivor, which is
 the only property the rule needs. They are the client's job because they are *local*
 constraints (`src/db/schema.ts`, `src/data/budgets-core.ts`) and because tombstoning
 through the normal path keeps the tombstone in the same replication stream as everything
 else.
+
+For recurring charges different zones can mint different UTC ids for one step. The
+smallest id keeps the period (fees follow the purchase id). A user deletion keeps
+its slot. The loser releases it and queues a tombstone marked `duplicate/<id>`.
+An edited or restored loser stays live without the period, including an offline edit
+that meets that synthetic tombstone later. An ordinary deletion still follows R1.
+A period-less peer can only match a scheduled monthly or yearly charge when the
+anchor window, rule, price and both ids prove a common parent.
 
 ---
 

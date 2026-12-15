@@ -1,5 +1,5 @@
 import type { LedgerCalendar } from "@outlayr/money/calendar";
-import { occurrenceId } from "@outlayr/money/occurrence";
+import { occurrenceId, occurrenceSlot, readOccurrencePeriod } from "@outlayr/money/occurrence";
 import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import {
     and,
@@ -28,6 +28,7 @@ import {
     installmentPlans,
     installments,
     mainBudget,
+    occurrenceSlotSql,
     outbox,
     outsidePayments,
     transactions,
@@ -43,6 +44,7 @@ import type { CloudError } from "@/lib/cloud-error";
 
 import { Meta } from "./app-meta-core";
 import { ledgerZoneOf } from "./ledger-zone";
+import { legacyOccurrenceOwner } from "./occurrence-guard";
 import { needsUpload } from "./photo-sync-core";
 import { getOrCreateDeviceId, getSyncCursor, isSyncEnabled, setSyncCursor } from "./sync-outbox-core";
 import { SYNCED_SPECS, SYNCED_TABLES } from "./sync-tables";
@@ -163,6 +165,7 @@ function toWireFields(spec: SyncedTableSpec, row: Row): WireFields {
 }
 
 const isWireEpoch = Schema.is(Schema.Finite);
+const isWireBoolean = Schema.is(Schema.Boolean);
 const isWireString = Schema.is(Schema.String);
 
 function toLocalDate(value: WireValue): Date | null {
@@ -532,18 +535,27 @@ export const writePulledRows = Effect.fn("SyncCore.writePulledRows")(function* w
     const carriedLeads = reminderLeads(winners, existing.get("transactions"));
     let calendar: LedgerCalendar | null | undefined;
     const replicatedVerbatim: PulledRow[] = [];
+    const corrected = new Set<string>();
+    let applied = 0;
+    // Apply a carrier's own edit or release before a new id can compete with its stale local version.
+    const isNewCharge = (row: PulledRow) =>
+        row.table === "transactions" && !existing.get("transactions")?.has(row.localId);
+    winners.sort((a, b) => Number(isNewCharge(a)) - Number(isNewCharge(b)));
     // R3 resolution inside writeRow reads the budgets an earlier winner left live, so the winners must be
     // written one at a time.
     for (const row of winners) {
+        const local = existing.get(row.table)?.get(row.localId);
         const dated = row.table === "transactions" || row.table === "transfers";
         if (dated && calendar === undefined) {
             const zone = yield* ledgerZoneOf(db).pipe(Effect.mapError(failedAt("read")));
             calendar = zone.timeZone === null ? null : zonedCalendar(zone).calendar;
         }
+        const resolved =
+            row.table === "transactions" ? yield* resolveOccurrence(db, row, local, now, corrected, carriedLeads) : row;
         const outcome = yield* writeRow(
             db,
-            row,
-            existing.get(row.table)?.get(row.localId),
+            resolved,
+            local,
             now,
             dated ? calendar : null,
             carriedLeads.get(row.localId)
@@ -555,15 +567,18 @@ export const writePulledRows = Effect.fn("SyncCore.writePulledRows")(function* w
         if (outcome === "verbatim") {
             replicatedVerbatim.push(row);
         }
+        applied += 1;
         touched.add(row.table);
     }
 
     // Cleared in the same transaction, so a pulled row is never queued to echo back to the server.
     const cleared = groupByTable(
-        replicatedVerbatim.map((row) => ({
-            localId: row.localId,
-            tableName: row.table,
-        }))
+        replicatedVerbatim
+            .filter((row) => row.table !== "transactions" || !corrected.has(row.localId))
+            .map((row) => ({
+                localId: row.localId,
+                tableName: row.table,
+            }))
     );
     for (const [table, entries] of cleared) {
         for (const chunk of chunkRows(
@@ -584,7 +599,7 @@ export const writePulledRows = Effect.fn("SyncCore.writePulledRows")(function* w
     if (!keepCursor) {
         yield* setSyncCursor(db, page.cursor);
     }
-    return { applied: winners.length, tables: [...touched] };
+    return { applied, tables: [...touched] };
 });
 
 /**
@@ -680,6 +695,170 @@ function changesNothing(local: Row | undefined, values: Row): boolean {
     );
 }
 
+const occurrenceRival = Effect.fn("SyncCore.occurrenceRival")(function* occurrenceRival(
+    db: Database,
+    row: PulledRow,
+    isInsert: boolean
+) {
+    const {
+        date,
+        recurringType,
+        recurringAnchorDay,
+        recurringCoefficient,
+        occurrencePeriod,
+        amount,
+        currency,
+        income,
+        recurringEndDate,
+    } = row.fields;
+    if (isWireString(occurrencePeriod)) {
+        const [owner] = yield* query("read", () =>
+            db
+                .select()
+                .from(transactions)
+                .where(
+                    and(
+                        isNotNull(transactions.occurrencePeriod),
+                        eq(occurrenceSlotSql(transactions.occurrencePeriod), occurrenceSlot(occurrencePeriod))
+                    )
+                )
+        );
+        if (owner !== undefined) {
+            return owner.id === row.localId ? null : owner;
+        }
+    }
+    if (
+        isInsert &&
+        row.deletedAt === null &&
+        row.fields.onceRecurring === true &&
+        isWireEpoch(amount) &&
+        (isWireString(currency) || currency === null) &&
+        isWireBoolean(income) &&
+        isWireEpoch(date) &&
+        isWireEpoch(recurringType) &&
+        isWireEpoch(recurringAnchorDay) &&
+        isWireEpoch(recurringCoefficient)
+    ) {
+        const id = yield* query("read", () =>
+            legacyOccurrenceOwner(db, {
+                amount,
+                currency,
+                income,
+                recurringEndDate: toLocalDate(recurringEndDate ?? null),
+                date: DateTime.toDate(DateTime.makeUnsafe(date)),
+                id: row.localId,
+                occurrencePeriod: isWireString(occurrencePeriod) ? occurrencePeriod : null,
+                recurringAnchorDay,
+                recurringCoefficient,
+                recurringType,
+            })
+        );
+        if (id !== null) {
+            const [owner] = yield* query("read", () => db.select().from(transactions).where(eq(transactions.id, id)));
+            return owner ?? null;
+        }
+    }
+    return null;
+});
+
+function occurrenceEdited(row: WireRow, other: WireRow) {
+    const period = row.fields.occurrencePeriod;
+    const generated = isWireString(period) ? readOccurrencePeriod(period) : null;
+    if (
+        row.restoredAt != null ||
+        (generated && (row.updatedAt !== generated.created || row.fields.date !== generated.date))
+    ) {
+        return true;
+    }
+    // An edit can share the creation stamp, and legacy rows have no stamp to compare.
+    return SYNCED_SPECS.transactions.pushed.some(
+        (name) =>
+            !["date", "day", "month", "occurrencePeriod", "feeForId", "amountUsd", "exchangeRate"].includes(name) &&
+            (row.fields[name] ?? null) !== (other.fields[name] ?? null)
+    );
+}
+
+const resolveOccurrence = Effect.fn("SyncCore.resolveOccurrence")(function* resolveOccurrence(
+    db: Database,
+    row: PulledRow,
+    local: Row | undefined,
+    now: Date,
+    corrected: Set<string>,
+    carriedLeads: Map<string, number>
+) {
+    // Only undo a stale duplicate correction. A user deleting a restored duplicate still wins under R1.
+    if (
+        row.deletedAt !== null &&
+        row.restoredAt == null &&
+        row.fields.occurrencePeriod === `duplicate/${row.localId}` &&
+        local !== undefined &&
+        local.deletedAt == null
+    ) {
+        const fields = toWireFields(SYNCED_SPECS.transactions, local);
+        const updatedAt = toEpoch(local.updatedAt) ?? 0;
+        if (fields.date !== row.fields.date || occurrenceEdited({ ...row, fields, updatedAt }, row)) {
+            const restoredAt = Math.max(now.getTime(), era(row) + 1, updatedAt + 1);
+            corrected.add(row.localId);
+            return {
+                ...row,
+                fields: { ...row.fields, ...fields, occurrencePeriod: null },
+                deletedAt: null,
+                restoredAt,
+                updatedAt: restoredAt,
+            };
+        }
+    }
+    if (local && local.occurrencePeriod === row.fields.occurrencePeriod) {
+        return row;
+    }
+    const owner = yield* occurrenceRival(db, row, local === undefined);
+    if (!owner) {
+        return row;
+    }
+    const rival = {
+        localId: owner.id,
+        table: row.table,
+        fields: toWireFields(SYNCED_SPECS.transactions, owner),
+        updatedAt: owner.updatedAt.getTime(),
+        deletedAt: toEpoch(owner.deletedAt),
+        restoredAt: toEpoch(owner.restoredAt),
+    };
+    // A user deletion keeps the slot. Fees follow the purchase id, or a surviving fee could point to a deleted charge.
+    const rank = isWireString(row.fields.feeForId) ? row.fields.feeForId : row.localId;
+    const incomingWins =
+        (row.deletedAt === null) === (rival.deletedAt === null)
+            ? rank < (owner.feeForId ?? owner.id)
+            : row.deletedAt !== null;
+    const loser = incomingWins ? rival : row;
+    const winner = incomingWins ? row : rival;
+    const keep = loser.deletedAt === null && occurrenceEdited(loser, winner);
+    if (keep && (loser.fields.occurrencePeriod == null || winner.fields.occurrencePeriod == null)) {
+        return row;
+    }
+    const updatedAt = Math.max(now.getTime(), loser.updatedAt + 1);
+    const deletedAt = keep ? null : (loser.deletedAt ?? updatedAt);
+    const occurrencePeriod = !keep && loser.deletedAt === null ? `duplicate/${loser.localId}` : null;
+    corrected.add(loser.localId);
+    if (!incomingWins) {
+        return { ...row, fields: { ...row.fields, occurrencePeriod }, deletedAt, updatedAt };
+    }
+    if (!keep && owner.reminderLeadDays !== null && row.deletedAt === null && row.fields.recurringType !== 0) {
+        carriedLeads.set(row.localId, owner.reminderLeadDays);
+    }
+    yield* query("write", () =>
+        db
+            .update(transactions)
+            .set({
+                occurrencePeriod,
+                deletedAt: toLocalDate(deletedAt),
+                updatedAt: DateTime.toDate(DateTime.makeUnsafe(updatedAt)),
+                reminderLeadDays: deletedAt === null ? owner.reminderLeadDays : null,
+            })
+            .where(eq(transactions.id, owner.id))
+    );
+    return row;
+});
+
 const writeRow = Effect.fn("SyncCore.writeRow")(function* writeRow(
     db: Database,
     row: PulledRow,
@@ -700,6 +879,13 @@ const writeRow = Effect.fn("SyncCore.writeRow")(function* writeRow(
         ...toLocalFields(spec, row.fields),
         [spec.id.name]: row.localId,
     } satisfies Row;
+    if (
+        row.table === "transactions" &&
+        row.fields.occurrencePeriod === undefined &&
+        isWireString(local?.occurrencePeriod)
+    ) {
+        values.occurrencePeriod = local.occurrencePeriod;
+    }
     if (calendar && values.date instanceof Date && Number.isFinite(values.date.getTime())) {
         const { day, month } = calendar(values.date);
         values.day = day;

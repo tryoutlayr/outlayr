@@ -2,6 +2,9 @@ import { sql } from "drizzle-orm";
 import { index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 
+// A peer can generate the same step at a different instant. Only the suffix identifies the charge.
+export const occurrenceSlotSql = (period: AnySQLiteColumn) => sql<string>`substr(${period}, instr(${period}, '|') + 1)`;
+
 export const categories = sqliteTable(
     "categories",
     {
@@ -160,6 +163,8 @@ export const transactions = sqliteTable(
         installmentId: text("installmentId"),
         month: integer("month", { mode: "timestamp_ms" }).notNull(),
         note: text("note").notNull().default(""),
+        /** Replicated schedule ordinal. A tombstone still owns its period after the carrier moves on. */
+        occurrencePeriod: text("occurrencePeriod"),
         onceRecurring: integer("onceRecurring", { mode: "boolean" }).notNull().default(false),
         paidVia: text("paidVia"),
         receipt: text("receipt"),
@@ -190,6 +195,9 @@ export const transactions = sqliteTable(
     (table) => [
         // Partial, here and on `deletedAt`: without ANALYZE, SQLite takes `IS NULL` as selective, so a full index on a
         // mostly-null column would beat the `date` indexes on every live-row query.
+        uniqueIndex("transactions_occurrencePeriod_idx")
+            .on(occurrenceSlotSql(table.occurrencePeriod))
+            .where(sql`${table.occurrencePeriod} IS NOT NULL`),
         index("transactions_transferId_idx")
             .on(table.transferId)
             .where(sql`${table.transferId} IS NOT NULL`),

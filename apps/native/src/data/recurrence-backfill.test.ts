@@ -1,4 +1,5 @@
 import { startOfDay } from "@outlayr/money/calendar";
+import { occurrenceId } from "@outlayr/money/occurrence";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { asc, eq, isNull } from "drizzle-orm";
 import * as Effect from "effect/Effect";
@@ -897,6 +898,105 @@ describe("repairOrphanedRecurrence", () => {
 
 // Two devices minting their own child ids for one recurring parent shipped duplicate charges.
 describe("occurrence identity across devices", () => {
+    it.each([
+        { scenario: "independent rules", recreate: false },
+        { scenario: "a deleted and recreated rule", recreate: true },
+    ])("keeps both same-day charges for the same amount from $scenario", async ({ recreate }) => {
+        const db = makeDb();
+        const date = at(2025, 1, 15);
+        const now = at(2025, 2, 15);
+        await seedSource(db, { date, id: "original", recurringAnchorDay: 15 });
+        await Effect.runPromise(backfillRecurring(db, "original", now));
+        if (recreate) {
+            await db.update(transactions).set({ deletedAt: now }).where(eq(transactions.id, "original"));
+            await db
+                .update(transactions)
+                .set({ recurringType: RECURRING_TYPE.none })
+                .where(eq(transactions.id, occurrenceId("original", now)));
+        }
+        await seedSource(db, { date, id: "second", recurringAnchorDay: 15 });
+        await Effect.runPromise(backfillRecurring(db, "second", now));
+        const charges = (await everyRow(db)).filter(
+            (row) => row.deletedAt === null && row.date.getTime() === now.getTime()
+        );
+        expect(charges.map((row) => row.id).sort()).toStrictEqual(
+            [occurrenceId("original", now), occurrenceId("second", now)].sort()
+        );
+    });
+
+    it("keeps both first landings when a same-anchor start date moves before either sweep", async () => {
+        const db = makeDb();
+        const peer = makeDb();
+        await seedSource(peer, { date: at(2025, 3, 15), recurringAnchorDay: 15 });
+        await Effect.runPromise(backfillRecurring(peer, "src", at(2025, 4, 15)));
+        await seedSource(db, { date: at(2025, 6, 15), recurringAnchorDay: 15 });
+        await db.insert(transactions).values(await generatedRows(peer, "src"));
+        await Effect.runPromise(backfillRecurring(db, "src", at(2025, 7, 15)));
+        expect((await generatedRows(db, "src")).map((row) => row.date)).toStrictEqual([
+            at(2025, 4, 15),
+            at(2025, 7, 15),
+        ]);
+    });
+
+    it.each([false, true])("preserves a peer's different UTC id on local insert (deleted = %s)", async (deleted) => {
+        const db = makeDb();
+        await seedSource(db, { date: at(2025, 1, 31), recurringAnchorDay: 31 });
+        const peer = makeDb();
+        await seedSource(peer, { date: at(2025, 1, 31), recurringAnchorDay: 31 });
+        const now = at(2025, 2, 28);
+        await Effect.runPromise(backfillRecurring(peer, "src", now));
+        const [charge] = await generatedRows(peer, "src");
+        if (charge === undefined) {
+            throw new Error("expected February charge");
+        }
+        const edited = {
+            ...charge,
+            date: at(2025, 3, 3),
+            deletedAt: deleted ? now : null,
+            id: occurrenceId("src", new Date(charge.date.getTime() - 86_400_000)),
+            note: "edited",
+        };
+        await db.insert(transactions).values(edited);
+        await Effect.runPromise(backfillRecurring(db, "src", now));
+        expect((await everyRow(db)).filter((row) => row.id !== "src")).toStrictEqual([edited]);
+    });
+
+    it("recognizes a legacy charge on the first across a UTC month boundary, but not a different rule", async () => {
+        const db = makeDb();
+        const start = new Date("2025-01-01T12:00:00Z");
+        const date = new Date("2025-01-31T15:30:00Z");
+        for (const id of ["same", "other"]) {
+            await seedSource(db, { date: start, id, recurringAnchorDay: 1 });
+            await seedSource(db, {
+                date,
+                id: occurrenceId(id, date),
+                recurringAnchorDay: 1,
+                recurringCoefficient: id === "same" ? 1 : 2,
+            });
+            await Effect.runPromise(backfillRecurring(db, id, new Date("2025-02-02T12:00:00Z")));
+        }
+        await expect(everyRow(db)).resolves.toHaveLength(5);
+    });
+
+    it("counts biweekly steps across handovers and a single catch-up as the same two charges", async () => {
+        const batch = makeDb();
+        const split = makeDb();
+        for (const db of [batch, split]) {
+            await seedSource(db, {
+                date: at(2025, 1, 1),
+                recurringCoefficient: 2,
+                recurringType: RECURRING_TYPE.weekly,
+            });
+        }
+        await Effect.runPromise(backfillAllRecurring(split, at(2025, 1, 15)));
+        await Effect.runPromise(backfillAllRecurring(split, at(2025, 1, 29)));
+        const charges = await generatedRows(split, "src");
+        expect(charges).toHaveLength(2);
+        await batch.insert(transactions).values(charges);
+        await Effect.runPromise(backfillAllRecurring(batch, at(2025, 1, 29)));
+        await expect(generatedRows(batch, "src")).resolves.toStrictEqual(charges);
+    });
+
     it("derives the same ids on two devices sweeping the same schedule", async () => {
         const first = makeDb();
         const second = makeDb();

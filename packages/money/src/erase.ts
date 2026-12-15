@@ -30,6 +30,7 @@ export const ERASED_TRANSACTION = {
     installmentId: null,
     month: ERASED_DATE,
     note: "",
+    occurrencePeriod: null,
     onceRecurring: false,
     paidVia: null,
     receipt: null,

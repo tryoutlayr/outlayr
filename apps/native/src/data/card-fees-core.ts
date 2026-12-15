@@ -1,5 +1,6 @@
 import { cardFeeValues as cardFeeRow, savedFeeInput } from "@outlayr/money/card-fee";
 import type { CardFeeInput } from "@outlayr/money/card-fee";
+import { feePeriod } from "@outlayr/money/occurrence";
 import { and, desc, eq, gte, isNotNull, isNull, max, ne, sum } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -193,7 +194,13 @@ export const occurrenceFees = Effect.fn("CardFees.occurrenceFees")(function* occ
     return yield* Effect.all(
         occurrences.map((occurrence) =>
             cardFeeValues(db, occurrence.id, occurrence, input).pipe(
-                Effect.map((values) => ({ ...values, id: feeId(occurrence.id), updatedAt: now }))
+                Effect.map((values) => ({
+                    ...values,
+                    id: feeId(occurrence.id),
+                    occurrencePeriod:
+                        occurrence.occurrencePeriod == null ? null : feePeriod(occurrence.occurrencePeriod),
+                    updatedAt: now,
+                }))
             )
         ),
         { concurrency: "unbounded" }

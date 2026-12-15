@@ -148,6 +148,18 @@ export function nextLanding(
     anchorDay?: number | null,
     zone: LedgerZone = DEVICE_ZONE
 ): Date | null {
+    return nextLandingStep(from, type, coefficient, endDate, now, anchorDay, zone)?.date ?? null;
+}
+
+export function nextLandingStep(
+    from: Date,
+    type: number,
+    coefficient: number,
+    endDate: Date | null,
+    now: Date,
+    anchorDay?: number | null,
+    zone: LedgerZone = DEVICE_ZONE
+): { date: Date; step: number } | null {
     const { startOfDay: dayStart, parts } = zonedCalendar(zone);
     const today = dayStart(now);
     const endLimit = endDate == null ? null : dayStart(endDate);
@@ -163,9 +175,10 @@ export function nextLanding(
     // Strictly after: `scheduleSuccessor` passes a carrier dated today or earlier, and a same-day `from` would
     // succeed itself and stall the chain forever.
     if (dayStart(from).getTime() > today.getTime()) {
-        return pastEndLimit(from) ? null : from;
+        return pastEndLimit(from) ? null : { date: from, step: 0 };
     }
 
+    let step = 1;
     let holding = from;
     let advanced = advance(holding);
     while (advanced != null && dayStart(advanced).getTime() > dayStart(holding).getTime()) {
@@ -173,8 +186,9 @@ export function nextLanding(
             return null;
         }
         if (dayStart(advanced).getTime() > today.getTime()) {
-            return advanced;
+            return { date: advanced, step };
         }
+        step += 1;
         holding = advanced;
         advanced = advance(holding);
     }

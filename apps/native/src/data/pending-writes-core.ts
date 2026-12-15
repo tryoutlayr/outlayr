@@ -1,14 +1,14 @@
-import { occurrenceId } from "@outlayr/money/occurrence";
+import { occurrenceId, occurrenceSlot } from "@outlayr/money/occurrence";
 import { anchorDayOf, RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { zonedCalendar } from "@outlayr/money/zoned-calendar";
-import { and, between, desc, eq, gt, inArray, isNull, like, or, sql } from "drizzle-orm";
+import { and, between, desc, eq, gt, inArray, isNotNull, isNull, like, or, sql } from "drizzle-orm";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import type { Database } from "@/db/client";
-import { categories, transactions } from "@/db/schema";
+import { categories, occurrenceSlotSql, transactions } from "@/db/schema";
 import { transaction } from "@/db/transaction";
 import { autologExpenseCount, countsAsAutolog } from "@/domain/autolog-cap";
 import type { AutologAccess, NotificationDebt, PendingWriteLedgerEntry as LedgerEntry } from "@/domain/meta-values";
@@ -287,25 +287,43 @@ const writeLanding = Effect.fn("PendingWrites.writeLanding")(function* writeLand
     { currency, landing, parentId }: Landing,
     now: Date
 ) {
-    yield* backfillRecurring(
+    const result = yield* backfillRecurring(
         db,
         parentId,
         DateTime.toDate(DateTime.makeUnsafe(Math.max(now.getTime(), landing.getTime())))
     );
     const id = occurrenceId(parentId, landing);
+    const period = result?.pending.find((row) => row.id === id)?.occurrencePeriod;
+    const owner = result?.pending.at(-1)?.id === id ? result.legacy : null;
     const [written] = yield* attempt("read", () =>
         db
             .select({
+                id: transactions.id,
                 amount: transactions.amount,
                 date: transactions.date,
                 note: transactions.note,
                 recurringAnchorDay: transactions.recurringAnchorDay,
             })
             .from(transactions)
-            .where(and(eq(transactions.id, id), isNull(transactions.deletedAt)))
+            .where(
+                and(
+                    isNull(transactions.deletedAt),
+                    or(
+                        eq(transactions.id, id),
+                        owner ? eq(transactions.id, owner) : undefined,
+                        period
+                            ? and(
+                                  isNotNull(transactions.occurrencePeriod),
+                                  eq(occurrenceSlotSql(transactions.occurrencePeriod), occurrenceSlot(period))
+                              )
+                            : undefined
+                    )
+                )
+            )
+            .orderBy(desc(eq(transactions.id, id)))
             .limit(1)
     );
-    return written ? { ...written, currency, id } : null;
+    return written ? { ...written, currency } : null;
 });
 
 const decide = Effect.fn("PendingWrites.decide")(function* decide(

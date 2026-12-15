@@ -1,0 +1,2 @@
+ALTER TABLE `transactions` ADD `occurrencePeriod` text;--> statement-breakpoint
+CREATE UNIQUE INDEX `transactions_occurrencePeriod_idx` ON `transactions` (substr("occurrencePeriod", instr("occurrencePeriod", '|') + 1)) WHERE "transactions"."occurrencePeriod" IS NOT NULL;

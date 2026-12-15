@@ -66,6 +66,7 @@ function makeDb(options?: { withRealTransactions?: boolean }): Database {
 			icon text, emoji text, customColor text, imageColor text, imageUri text, imageKey text,
 			onceRecurring integer NOT NULL DEFAULT 0, recurringType integer NOT NULL DEFAULT 0,
 			recurringCoefficient integer NOT NULL DEFAULT 1, recurringEndDate integer,
+			occurrencePeriod text,
 			recurringAnchorDay integer, reminderLeadDays integer,
 			categoryId text, accountId text, amountUsd real, exchangeRate real, exchangeRateType text,
 			transferId text,

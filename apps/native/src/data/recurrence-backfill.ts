@@ -19,6 +19,7 @@ import {
     refreshLogoCandidate,
     rememberLogoCandidates,
 } from "./logo-backfill-state";
+import { legacyOccurrenceOwner } from "./occurrence-guard";
 import { localRateLookup } from "./rates";
 
 type TransactionRow = typeof transactions.$inferSelect;
@@ -68,10 +69,18 @@ export const insertOccurrences = Effect.fn("RecurrenceBackfill.insertOccurrences
     if (rows.length === 0) {
         return;
     }
+    // Only the last charge can still carry a rule a legacy peer can prove.
+    const successor = rows.at(-1);
+    const legacy =
+        successor === undefined ? null : yield* query("insert", () => legacyOccurrenceOwner(db, successor, carrierId));
+    const fresh = legacy === null ? rows : rows.slice(0, -1);
+    if (fresh.length === 0) {
+        return legacy;
+    }
     // Read before anything moves the carrier; a logo the backfill painted on it meanwhile is ours, and rows take it.
     const inherit = yield* isLiveLogoCandidate(db, carrierId);
     const live = yield* liveLogo(db, carrierId);
-    const written = rows.map((row) =>
+    const written = fresh.map((row) =>
         live !== null && isLogoCandidate(row) ? { ...row, imageColor: live.imageColor, imageUri: live.imageUri } : row
     );
     const inserted = yield* query("insert", () =>
@@ -89,13 +98,14 @@ export const insertOccurrences = Effect.fn("RecurrenceBackfill.insertOccurrences
         yield* query("insert", () => db.insert(transactions).values(fees).onConflictDoNothing());
     }
     if (!inherit) {
-        return;
+        return legacy;
     }
     const ids = rows.filter((row) => created.has(row.id) && isLogoCandidate(row)).map((row) => row.id);
     if (ids.length > 0) {
         // Occurrences are written with `updatedAt: now`, the stamp the backfill matches against.
         yield* rememberLogoCandidates(db, ids, now.getTime(), LOGO_CANDIDATE_KEEP_MS);
     }
+    return legacy;
 });
 
 export const backfillRecurring = Effect.fn("RecurrenceBackfill.backfillRecurring")(function* backfillRecurring(
@@ -117,11 +127,10 @@ export const backfillRecurring = Effect.fn("RecurrenceBackfill.backfillRecurring
     const endLimit = source.recurringEndDate == null ? null : startOfDay(source.recurringEndDate);
     const withinEndLimit = (d: Date): boolean => endLimit == null || startOfDay(d).getTime() <= endLimit.getTime();
 
-    const occurrenceAt = (holding: Date, carriesSchedule: boolean) =>
-        occurrenceRow(source, holding, carriesSchedule, now, zone);
-
     const next = nextDateInZone(zone, source.date, type, coefficient, anchorDay) ?? source.date;
-    const pending: ReturnType<typeof occurrenceAt>[] = [];
+    const pending: ReturnType<typeof occurrenceRow>[] = [];
+    const occurrenceAt = (holding: Date, carriesSchedule: boolean) =>
+        occurrenceRow(source, holding, carriesSchedule, now, zone, pending.length + 1);
 
     // Inherits the schedule only when its next charge is strictly ahead of today and itself, or the next sweep gets
     // the same charge forever.
@@ -162,10 +171,10 @@ export const backfillRecurring = Effect.fn("RecurrenceBackfill.backfillRecurring
     );
 
     // Atomic: dying between insert and retire leaves the source recurring, so the next launch rewrites every charge.
-    yield* transaction(
+    const legacy = yield* transaction(
         db,
         Effect.gen(function* write() {
-            yield* insertOccurrences(db, source.id, canonicalized, now);
+            const owner = yield* insertOccurrences(db, source.id, canonicalized, now);
             yield* refreshLogoCandidate(db, source.id, now.getTime());
             yield* query("backfill", () =>
                 db
@@ -177,9 +186,11 @@ export const backfillRecurring = Effect.fn("RecurrenceBackfill.backfillRecurring
                     })
                     .where(eq(transactions.id, source.id))
             );
+            return owner;
         }),
         failedAt("backfill")
     );
+    return { legacy, pending };
 });
 
 // Ids are resolved up front: each backfill hands the schedule to a new future-dated row a re-read would pick up.
