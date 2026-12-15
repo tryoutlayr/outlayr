@@ -51,7 +51,7 @@ function useSignals(now: number): Signals {
         [now, start.getTime()]
     );
     const installments = useInstallmentPlans(db, now);
-    const due = upcomingInstallments(installments, new Date(addLocalDays(now, DUE_WINDOW_DAYS, zone)));
+    const due = upcomingInstallments(installments, new Date(addLocalDays(now, DUE_WINDOW_DAYS, zone)), zone);
     const overdue = due.filter(({ standing }) => standing.row.dueDate.getTime() < startOfLocalDay(now, zone)).length;
     const goals = useSavingsGoals(db, now);
     const active = goals.filter(({ exact, progress }) => exact && !progress.reached);

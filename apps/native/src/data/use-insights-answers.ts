@@ -88,7 +88,7 @@ function useSubscriptions(
         items.push({
             id: row.id,
             name: row.note.trim() || row.categoryName || "",
-            next: landingDate(row, now),
+            next: landingDate(row, now, zone),
             perMonth: Math.abs(bucket?.amount ?? 0),
         });
     }
