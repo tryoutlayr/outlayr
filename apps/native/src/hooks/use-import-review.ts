@@ -1,9 +1,11 @@
 import { deduceDateFormat, detectDecimalSeparator, prefersDayFirst } from "@outlayr/money/csv-read";
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import { DrizzleQueryError, and, eq, gte, isNull, lte } from "drizzle-orm";
 import * as Cause from "effect/Cause";
 
 import { useDatabase } from "@/contexts/local-data-context";
 import { useGlobalCurrency } from "@/data/app-meta";
+import { useLedgerZone } from "@/data/ledger-zone";
 import { useLiveQuery } from "@/data/live-query";
 import { applyCategoryOverrides, buildImportPlan, CsvTransferError } from "@/data/transfer-core";
 import type { CategoryOverride, ImportEntry, ImportPlan, PlannedCategory, SkipReason } from "@/data/transfer-core";
@@ -82,7 +84,8 @@ function buildPlan(
     resolution: ImportFlowState["resolution"],
     categoryIncome: ReadonlyMap<string, boolean>,
     createMissingCategories: boolean,
-    dayFirst: boolean
+    dayFirst: boolean,
+    zone: LedgerZone
 ): ImportPlan {
     if (parsed == null || resolved == null) {
         return EMPTY_PLAN;
@@ -102,7 +105,8 @@ function buildPlan(
         decimal,
         resolution?.links ?? new Map(),
         categoryIncome,
-        createMissingCategories
+        createMissingCategories,
+        zone
     );
 }
 
@@ -206,6 +210,7 @@ function countNewCategories(
 export function useImportReview(): ImportReviewResult {
     const haptics = useHaptics();
     const db = useDatabase();
+    const zone = useLedgerZone(db);
     const { language } = useLanguage();
     const regionCode = useRegionCode();
     const dayFirst = prefersDayFirst(regionCode, language);
@@ -231,10 +236,10 @@ export function useImportReview(): ImportReviewResult {
 
     const proLocked = useProLocked();
     const createsCategories = useProConfirmed();
-    const built = buildPlan(parsed, resolved, resolution, categoryIncome, createsCategories, dayFirst);
+    const built = buildPlan(parsed, resolved, resolution, categoryIncome, createsCategories, dayFirst, zone);
     const plan = applyCategoryOverrides(built, flow.categoryOverrides);
     const proCategoryCount = proLocked
-        ? buildPlan(parsed, resolved, resolution, categoryIncome, true, dayFirst).newCategories.length
+        ? buildPlan(parsed, resolved, resolution, categoryIncome, true, dayFirst, zone).newCategories.length
         : 0;
     for (const category of built.newCategories) {
         const style = presetForName(category.name);
@@ -265,7 +270,7 @@ export function useImportReview(): ImportReviewResult {
         [plan.earliest, plan.latest]
     );
 
-    const duplicates = flagDuplicates(plan.entries, fingerprintsOf(existingRows));
+    const duplicates = flagDuplicates(plan.entries, fingerprintsOf(existingRows, zone), zone);
 
     const settled = flow.commit.phase === "writing" || flow.commit.phase === "success";
     // A Set compares by identity, so the mirror watches membership instead of the Set objects.

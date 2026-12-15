@@ -27,6 +27,7 @@ import { cn } from "@/components/tw";
 import { useDisplaySettings, useSetting } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
 import { usePeople } from "@/data/accounts";
+import { useLedgerZone } from "@/data/ledger-zone";
 import type { SavedTransfer } from "@/data/transfers-core";
 import { useNow } from "@/data/use-now";
 import { formatSignedAmount } from "@/domain/account-display";
@@ -226,6 +227,7 @@ export default function TransferEditor({
 }: TransferEditorProps) {
     const nowMs = useNow();
     const db = useDatabase();
+    const zone = useLedgerZone(db);
     const registry = use(RegistryContext);
     const router = useRouter();
     const createAccount = useCreateAccount();
@@ -701,6 +703,7 @@ export default function TransferEditor({
             if (step === "when") {
                 return (
                     <StepWhen
+                        zone={zone}
                         date={draft.date}
                         now={new Date()}
                         onPick={() => enter("date")}

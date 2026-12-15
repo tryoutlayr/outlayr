@@ -1,5 +1,6 @@
 import { draftSchedule } from "@outlayr/money/installment-draft";
-import { describe, expect, it } from "vite-plus/test";
+import { namedZone } from "@outlayr/money/zoned-calendar";
+import { describe, expect, it, test } from "vite-plus/test";
 
 import type { InstallmentPlanDraft, InstallmentPlanRow } from "@/lib/cloud-ai";
 
@@ -172,4 +173,24 @@ describe("one plan of a scanned list", () => {
         expect(standing).toMatchObject({ count: 6, left: 116.65, next: { daysLate: 1, sequence: 2 } });
         expect(scannedStanding(result.order, "USD", new Date(2026, 10, 15, 9))?.next?.daysLate).toBe(0);
     });
+});
+
+test("regenerates scanned installments at Santiago midnight through the spring gap", () => {
+    const zone = namedZone("America/Santiago");
+    if (!zone) {
+        throw new Error("missing Santiago zone");
+    }
+    const order = scannedOrder(
+        cashea([row(0, "2024-08-25", 20, true), row(1, "2024-09-08", 20, false), row(2, "2024-09-22", 20, false)]),
+        "USD",
+        zone
+    );
+    if (!order) {
+        throw new Error("missing order");
+    }
+    expect(
+        draftSchedule(order.draft, order.price, order.purchaseDay, "USD", zone)?.map((item) =>
+            item.dueDate.toISOString()
+        )
+    ).toStrictEqual(["2024-08-25T04:00:00.000Z", "2024-09-08T04:00:00.000Z", "2024-09-22T03:00:00.000Z"]);
 });

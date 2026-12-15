@@ -10,7 +10,6 @@ import type {
 import { accountBalance } from "@outlayr/money/account-balance";
 import { toAccountKind } from "@outlayr/money/account-kind";
 import { BUDGET_TYPE } from "@outlayr/money/budget-window";
-import { deviceOffset } from "@outlayr/money/ledger-zone";
 import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
@@ -37,6 +36,8 @@ import type { Database } from "@/db/client";
 import { accounts, budgetPlans, budgets, categories, transactions, transfers } from "@/db/schema";
 import { transaction } from "@/db/transaction";
 import { chunkRows } from "@/lib/chunk";
+
+import { ledgerZoneOf } from "./ledger-zone";
 
 const ImportOperation = Schema.Literals(["apply", "last", "read", "undo", "verify"]);
 
@@ -146,7 +147,7 @@ export const readLedgerState = Effect.fn("AppImport.readLedgerState")(function* 
             date: row.date.getTime(),
             income: row.income,
         })),
-        offsetAt: deviceOffset,
+        offsetAt: (yield* ledgerZoneOf(db).pipe(Effect.mapError(fail("read")))).offsetAt,
         presetLabel: (preset) => presetLabel(preset),
     } satisfies OutlayrLedgerState;
 });

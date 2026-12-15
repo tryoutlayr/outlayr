@@ -1,6 +1,6 @@
-import { startOfDay } from "@outlayr/money/calendar";
 import { canonicalOccurrence, occurrenceFeeId, occurrenceRow, successorRow } from "@outlayr/money/occurrence";
-import { RECURRING_TYPE, anchorDayOf, nextDate } from "@outlayr/money/recurrence";
+import { RECURRING_TYPE, anchorDayOf, nextDateInZone } from "@outlayr/money/recurrence";
+import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import { and, eq, gt, isNotNull, isNull } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -11,6 +11,7 @@ import { transaction } from "@/db/transaction";
 
 import { Meta } from "./app-meta-core";
 import { occurrenceFees } from "./card-fees-core";
+import { ledgerZoneOf } from "./ledger-zone";
 import {
     isLiveLogoCandidate,
     isLogoCandidate,
@@ -109,15 +110,17 @@ export const backfillRecurring = Effect.fn("RecurrenceBackfill.backfillRecurring
 
     const type = source.recurringType;
     const coefficient = source.recurringCoefficient;
-    const anchorDay = anchorDayOf(source);
+    const zone = yield* ledgerZoneOf(db);
+    const { startOfDay } = zonedCalendar(zone);
+    const anchorDay = anchorDayOf(source, zone);
     const today = startOfDay(now);
     const endLimit = source.recurringEndDate == null ? null : startOfDay(source.recurringEndDate);
     const withinEndLimit = (d: Date): boolean => endLimit == null || startOfDay(d).getTime() <= endLimit.getTime();
 
     const occurrenceAt = (holding: Date, carriesSchedule: boolean) =>
-        occurrenceRow(source, holding, carriesSchedule, now);
+        occurrenceRow(source, holding, carriesSchedule, now, zone);
 
-    const next = nextDate(source.date, type, coefficient, anchorDay) ?? source.date;
+    const next = nextDateInZone(zone, source.date, type, coefficient, anchorDay) ?? source.date;
     const pending: ReturnType<typeof occurrenceAt>[] = [];
 
     // Inherits the schedule only when its next charge is strictly ahead of today and itself, or the next sweep gets
@@ -131,7 +134,7 @@ export const backfillRecurring = Effect.fn("RecurrenceBackfill.backfillRecurring
     if (startOfDay(next).getTime() < today.getTime()) {
         let holding = next;
         while (startOfDay(holding).getTime() <= today.getTime() && withinEndLimit(holding)) {
-            const advanced = nextDate(holding, type, coefficient, anchorDay);
+            const advanced = nextDateInZone(zone, holding, type, coefficient, anchorDay);
             pending.push(occurrenceAt(holding, carriesFrom(holding, advanced)));
             if (advanced == null) {
                 break;
@@ -143,7 +146,7 @@ export const backfillRecurring = Effect.fn("RecurrenceBackfill.backfillRecurring
         }
     } else if (startOfDay(next).getTime() === today.getTime()) {
         if (withinEndLimit(next)) {
-            const advanced = nextDate(next, type, coefficient, anchorDay);
+            const advanced = nextDateInZone(zone, next, type, coefficient, anchorDay);
             pending.push(occurrenceAt(next, carriesFrom(next, advanced)));
         }
     } else {
@@ -203,7 +206,7 @@ export const scheduleSuccessor = Effect.fn("RecurrenceBackfill.scheduleSuccessor
     carrier: TransactionRow,
     now: Date
 ) {
-    const row = successorRow(carrier, now);
+    const row = successorRow(carrier, now, yield* ledgerZoneOf(db));
     if (row === null) {
         return null;
     }
@@ -275,6 +278,7 @@ export const startSchedule = Effect.fn("RecurrenceBackfill.startSchedule")(funct
     if (row == null || row.deletedAt != null || row.onceRecurring || row.recurringType > RECURRING_TYPE.none) {
         return false;
     }
+    const { startOfDay } = zonedCalendar(yield* ledgerZoneOf(db));
     // A charge synced to a later date has no successor yet, so handing it over would retire it unscheduled.
     if (startOfDay(row.date).getTime() > startOfDay(now).getTime()) {
         return false;

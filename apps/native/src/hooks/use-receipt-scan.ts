@@ -1,3 +1,5 @@
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
+import { DEVICE_ZONE } from "@outlayr/money/zoned-calendar";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -78,6 +80,7 @@ interface UseImageScanArgs<Context, Draft> {
     onReview?: (draft: Draft) => void;
     owner: PickOwner;
     pool?: CapturePool;
+    zone?: LedgerZone;
     selectionLimit?: number;
     send: ScanSend<Draft>;
 }
@@ -86,6 +89,7 @@ interface UseReceiptScanArgs<Context> {
     askFirst?: boolean;
     context: Context;
     pool?: CapturePool;
+    zone?: LedgerZone;
     request: Omit<ScanRequest, "image" | "today">;
     transport?: ReceiptScanFn;
 }
@@ -134,7 +138,7 @@ interface ScanPorts<Context, Draft> {
     adopt: (result: ImagePickerResult, take: number) => void;
     beginScan: () => AbortController;
     isCurrent: (take: number) => boolean;
-    latest: () => { context: Context; onReview?: (draft: Draft) => void; send: ScanSend<Draft> };
+    latest: () => { context: Context; onReview?: (draft: Draft) => void; send: ScanSend<Draft>; zone: LedgerZone };
     owner: PickOwner;
     pool: CapturePool | undefined;
     scanCommand: ReturnType<typeof timedCaptureCommand<ScanOutcome<Draft>, CloudError>>;
@@ -174,11 +178,11 @@ const readPhoto = Effect.fn("ReceiptScan.read")(function* readPhoto<Context, Dra
         ports.setPhase({ kind: "failed", more, photo, reason: "unreadable" });
         return;
     }
-    const { context: sentContext, send: sent } = ports.latest();
+    const { context: sentContext, send: sent, zone } = ports.latest();
     const controller = ports.beginScan();
     const today = yield* DateTime.nowAsDate;
     const result = yield* fromCommand(ports.scanCommand, {
-        call: sent(bytes, localIsoDate(today), moreBytes),
+        call: sent(bytes, localIsoDate(today, zone), moreBytes),
         signal: controller.signal,
     }).pipe(Effect.exit);
     if (!ports.isCurrent(take)) {
@@ -258,12 +262,20 @@ const pickPhotoFromLibrary = Effect.fn("ReceiptScan.pickFromLibrary")(function* 
     ports.adopt(result.value, take);
 });
 
-export function useReceiptScan<Context>({ askFirst, context, pool, request, transport }: UseReceiptScanArgs<Context>) {
+export function useReceiptScan<Context>({
+    askFirst,
+    context,
+    pool,
+    request,
+    transport,
+    zone,
+}: UseReceiptScanArgs<Context>) {
     const [api] = useState(() => transport ?? receiptScanTransport());
     return useImageScan<Context, ReceiptDraft>({
         askFirst,
         context,
         owner: "receipt-scan",
+        zone,
         pool,
         send: (image, today) => api({ ...request, image, today }),
     });
@@ -277,6 +289,7 @@ export function useImageScan<Context, Draft>({
     owner,
     pool,
     selectionLimit = 1,
+    zone = DEVICE_ZONE,
     send,
 }: UseImageScanArgs<Context, Draft>): UseImageScanResult<Context, Draft> {
     const [[firstPhoto, ...firstMore]] = useState(initialPhotos);
@@ -298,7 +311,7 @@ export function useImageScan<Context, Draft>({
     const start = (flow: Effect.Effect<void, never>) => {
         void runFlow(flow);
     };
-    const latest = useLatest({ context, onReview, send });
+    const latest = useLatest({ context, onReview, send, zone });
     const supersedeTake = () => {
         takeRef.current += 1;
         scanAbortRef.current?.abort();

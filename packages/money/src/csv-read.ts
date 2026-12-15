@@ -1,3 +1,6 @@
+import { DEVICE_ZONE, resolveWall, zonedCalendar } from "./zoned-calendar";
+import type { LedgerZone } from "./zoned-calendar";
+
 export type DecimalSeparator = "." | ",";
 
 const PARENTHESISED = /^\(.*\)$/;
@@ -141,7 +144,7 @@ const COMBINING_MARKS = /\p{M}/gu;
 const TOKENS = ["yyyy", "MM", "dd", "HH", "mm", "ss"] as const;
 type Token = (typeof TOKENS)[number];
 
-const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2})?(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/;
+const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?<offset>Z|[+-]\d{2}:?\d{2})?$/;
 
 interface FormatPattern {
     order: Token[];
@@ -188,12 +191,25 @@ function patternFor(format: string): FormatPattern | null {
     return PATTERN_CACHE.get(format) ?? null;
 }
 
-function localDate(year: number, month: number, day: number, hours = 0, minutes = 0, seconds = 0): Date | null {
+function localDate(
+    zone: LedgerZone,
+    year: number,
+    month: number,
+    day: number,
+    hours = 0,
+    minutes = 0,
+    seconds = 0
+): Date | null {
     if (hours > 23 || minutes > 59 || seconds > 59) {
         return null;
     }
-    const date = new Date(year, month - 1, day, hours, minutes, seconds, 0);
-    if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) {
+    const calendar = zonedCalendar(zone);
+    const date =
+        zone.timeZone === null
+            ? new Date(year, month - 1, day, hours, minutes, seconds, 0)
+            : resolveWall(Date.UTC(year, month - 1, day, hours, minutes, seconds), zone.offsetAt);
+    const parts = calendar.parts(date.getTime());
+    if (parts.year !== year || parts.month !== month - 1 || parts.date !== day) {
         return null;
     }
     return date;
@@ -203,7 +219,7 @@ function monthNumber(name: string): number | null {
     return MONTH_BY_NAME.get(name.normalize("NFD").replaceAll(COMBINING_MARKS, "").toLowerCase()) ?? null;
 }
 
-function parseLongDate(value: string, format: string): Date | null {
+function parseLongDate(value: string, format: string, zone: LedgerZone): Date | null {
     const groups = (format === "d MMMM yyyy" ? DAY_FIRST_LONG : MONTH_FIRST_LONG).exec(value)?.groups;
     const month = groups == null ? null : monthNumber(groups.month ?? "");
     if (groups == null || month == null) {
@@ -216,26 +232,32 @@ function parseLongDate(value: string, format: string): Date | null {
         }
         hours = (hours % 12) + (groups.meridiem.toLowerCase() === "p" ? 12 : 0);
     }
-    return localDate(Number(groups.year), month, Number(groups.day), hours, Number(groups.minutes ?? 0));
+    return localDate(zone, Number(groups.year), month, Number(groups.day), hours, Number(groups.minutes ?? 0));
 }
 
 // Date-only values land on local midnight, matching `startOfDay`; 31 February answers null rather than rolling over.
-export function parseCsvDate(value: string, format: string): Date | null {
+export function parseCsvDate(value: string, format: string, zone: LedgerZone = DEVICE_ZONE): Date | null {
     const trimmed = value.trim();
     if (trimmed === "") {
         return null;
     }
 
     if (format === "ISO") {
-        if (!ISO_INSTANT.test(trimmed)) {
+        const iso = ISO_INSTANT.exec(trimmed);
+        if (!iso) {
             return null;
         }
-        const parsed = new Date(trimmed.replace(" ", "T"));
+        const valueIso = trimmed.replace(" ", "T");
+        if (zone.timeZone !== null && !iso.groups?.offset) {
+            const wall = Date.parse(`${valueIso}Z`);
+            return Number.isNaN(wall) ? null : resolveWall(wall, zone.offsetAt);
+        }
+        const parsed = new Date(valueIso);
         return Number.isNaN(parsed.getTime()) ? null : parsed;
     }
 
     if (format === "MMMM d, yyyy" || format === "d MMMM yyyy") {
-        return parseLongDate(trimmed, format);
+        return parseLongDate(trimmed, format, zone);
     }
 
     const pattern = patternFor(format);
@@ -259,7 +281,7 @@ export function parseCsvDate(value: string, format: string): Date | null {
         parts[token] = Number.parseInt(match[index + 1] ?? "", 10);
     }
 
-    return localDate(parts.yyyy, parts.MM, parts.dd, parts.HH, parts.mm, parts.ss);
+    return localDate(zone, parts.yyyy, parts.MM, parts.dd, parts.HH, parts.mm, parts.ss);
 }
 
 // The US and the places that follow its calendar write month first; Canada writes both, so its language decides.

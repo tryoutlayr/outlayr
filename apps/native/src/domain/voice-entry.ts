@@ -1,6 +1,8 @@
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import type { RecurringType } from "@outlayr/money/recurrence";
 import { roundMoney } from "@outlayr/money/round";
+import { zonedCalendar, DEVICE_ZONE } from "@outlayr/money/zoned-calendar";
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 
 import type { ThreadTurn, VoiceDraft, VoiceQuote, VoiceRecurrence } from "@/lib/cloud-ai";
 
@@ -69,6 +71,7 @@ interface ResolveArgs {
     currency: string;
     draft: VoiceDraft;
     now: Date;
+    zone?: LedgerZone;
 }
 
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -91,7 +94,7 @@ const nameKey = (value: string) =>
         .replaceAll(REPEATED_LETTER, "$1");
 
 // Today keeps the clock so the entry sorts among today's rows; other days land at noon, clear of DST edges.
-export function spokenDateToLocal(date: string, now: Date): Date {
+export function spokenDateToLocal(date: string, now: Date, zone: LedgerZone = DEVICE_ZONE): Date {
     const match = ISO_DATE.exec(date);
     if (match === null) {
         return now;
@@ -99,11 +102,13 @@ export function spokenDateToLocal(date: string, now: Date): Date {
     const year = Number(match[1]);
     const month = Number(match[2]) - 1;
     const day = Number(match[3]);
-    const isToday = year === now.getFullYear() && month === now.getMonth() && day === now.getDate();
+    const calendar = zonedCalendar(zone);
+    const today = calendar.parts(now.getTime());
+    const isToday = year === today.year && month === today.month && day === today.date;
     if (isToday) {
         return now;
     }
-    const local = new Date(year, month, day, 12, 0, 0, 0);
+    const local = calendar.at(year, month, day, 12);
     return Number.isNaN(local.getTime()) ? now : local;
 }
 
@@ -185,6 +190,7 @@ export function resolveVoiceDraft({
     currency,
     draft,
     now,
+    zone = DEVICE_ZONE,
 }: ResolveArgs): ResolvedVoiceDraft {
     const findAccount = (name: string | null) =>
         uniqueMatch(accounts, name, (candidate) => candidate.name, { loose: true });
@@ -197,7 +203,7 @@ export function resolveVoiceDraft({
         return {
             amount: roundMoney(draft.amount, minorUnitsFor(moved)),
             currency: moved,
-            date: spokenDateToLocal(draft.date, now),
+            date: spokenDateToLocal(draft.date, now, zone),
             details: draft.details,
             fromAccount,
             fromUnresolved: draft.fromAccountName === null ? accountsOmitted : fromAccount === null,
@@ -236,7 +242,7 @@ export function resolveVoiceDraft({
         categoryId: category?.id ?? null,
         categoryUnresolved: categoriesOmitted,
         currency: spent,
-        date: spokenDateToLocal(draft.date, now),
+        date: spokenDateToLocal(draft.date, now, zone),
         details: draft.details,
         domain: draft.domain,
         income: draft.income,
@@ -353,11 +359,8 @@ export function judgeSilence(watch: SilenceWatch, level: number, at: number): Si
     return { verdict: at - next.lastSpeechAt >= TRAILING_SILENCE_MS ? "finished" : "keep", watch: next };
 }
 
-/** `YYYY-MM-DD` on the device's own calendar, never UTC's. */
-export function localIsoDate(now: Date): string {
-    const month = String(now.getMonth() + 1).padStart(2, "0");
-    const day = String(now.getDate()).padStart(2, "0");
-    return `${now.getFullYear()}-${month}-${day}`;
+export function localIsoDate(now: Date, zone: LedgerZone = DEVICE_ZONE): string {
+    return zonedCalendar(zone).dayKey(now.getTime());
 }
 
 export type VoiceTurn =

@@ -1,10 +1,11 @@
 import { toAccountKind } from "@outlayr/money/account-kind";
-import { firstOfMonth, startOfDay } from "@outlayr/money/calendar";
+import { startOfDay } from "@outlayr/money/calendar";
 import { canonicalUsd } from "@outlayr/money/canonical-usd";
 import { decimalsFor } from "@outlayr/money/currency";
 import { installmentAllocations as effectiveAllocations } from "@outlayr/money/installment-allocations";
 import { planStanding } from "@outlayr/money/installments";
 import type { InstallmentStanding, PlanStanding, ScheduledInstallment } from "@outlayr/money/installments";
+import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -31,6 +32,7 @@ import { feeCategoryFor } from "./card-fees-core";
 import { kept, NO_PENDING_DELETES, tombstone } from "./deletion-plan";
 import type { PendingDeletes } from "./deletion-plan";
 import { frozenUsdAmount } from "./frozen-usd";
+import { ledgerZoneOf } from "./ledger-zone";
 import { localRateLookup } from "./rates";
 import { transactionsRepo } from "./transactions-core";
 import type { TransactionInput } from "./transactions-core";
@@ -296,12 +298,13 @@ const updateInstallment = Effect.fn("Installments.updateInstallment")(function* 
     if (patch.amount !== undefined && !(patch.amount > 0)) {
         return yield* new InstallmentsError({ operation: "update-installment", reason: "installment-not-positive" });
     }
+    const calendar = zonedCalendar(yield* ledgerZoneOf(db));
     yield* query("update-installment", () =>
         db
             .update(installments)
             .set({
                 ...(patch.amount !== undefined && { amount: patch.amount }),
-                ...(patch.dueDate !== undefined && { dueDate: startOfDay(patch.dueDate) }),
+                ...(patch.dueDate !== undefined && { dueDate: calendar.startOfDay(patch.dueDate) }),
                 updatedAt: now,
             })
             .where(and(eq(installments.id, id), isNull(installments.deletedAt)))
@@ -318,6 +321,7 @@ export const installmentsRepo = {
         const [current, ...extra] = yield* read("add-fee", () => liveFees(db, input.installmentId));
         const now = yield* DateTime.nowAsDate;
         const date = input.date ?? current?.date ?? now;
+        const calendar = zonedCalendar(yield* ledgerZoneOf(db));
         const values = {
             ...(yield* canonicalUsd(localRateLookup(db), {
                 amount: input.amount,
@@ -329,9 +333,9 @@ export const installmentsRepo = {
             amount: input.amount,
             currency: account.currency,
             date,
-            day: startOfDay(date),
+            day: calendar.startOfDay(date),
             installmentId: input.installmentId,
-            month: firstOfMonth(date),
+            month: calendar.firstOfMonth(date),
             updatedAt: now,
         };
         const id = current?.id ?? newId();
@@ -388,6 +392,7 @@ export const installmentsRepo = {
         if (schedule.length === 0 || schedule.some((row) => !(row.amount > 0))) {
             return yield* new InstallmentsError({ operation: "create-order", reason: "empty-schedule" });
         }
+        const calendar = zonedCalendar(yield* ledgerZoneOf(db));
         const planId = newId();
         const now = yield* DateTime.nowAsDate;
         const upfrontRow = schedule.find((row) => row.sequence === 0);
@@ -407,7 +412,7 @@ export const installmentsRepo = {
                 ...(upfrontRow && input.upfront === null ? [{ amount: upfrontRow.amount, date: purchase.date }] : []),
                 ...cuotas.slice(0, paidOutside).map((row) => ({
                     amount: row.amount,
-                    date: new Date(Math.min(startOfDay(row.dueDate).getTime(), now.getTime())),
+                    date: new Date(Math.min(calendar.startOfDay(row.dueDate).getTime(), now.getTime())),
                 })),
             ],
             now
@@ -439,7 +444,7 @@ export const installmentsRepo = {
                     db.insert(installments).values(
                         schedule.map((row) => ({
                             amount: row.amount,
-                            dueDate: startOfDay(row.dueDate),
+                            dueDate: calendar.startOfDay(row.dueDate),
                             id: newId(),
                             planId,
                             sequence: row.sequence,

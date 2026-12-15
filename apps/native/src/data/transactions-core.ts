@@ -1,4 +1,4 @@
-import { addDays, deviceCalendar, startOfDay } from "@outlayr/money/calendar";
+import { addDays, startOfDay } from "@outlayr/money/calendar";
 import { keptFeeValue } from "@outlayr/money/card-fee";
 import type { CardFeeInput } from "@outlayr/money/card-fee";
 import { decimalsFor } from "@outlayr/money/currency";
@@ -7,6 +7,8 @@ import type { EntryInput } from "@outlayr/money/entry-row";
 import { merchantKey } from "@outlayr/money/merchant-key";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { roundMoney } from "@outlayr/money/round";
+import { zonedCalendar } from "@outlayr/money/zoned-calendar";
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import {
     and,
     asc,
@@ -44,6 +46,7 @@ import { cardFeeFor, cardFeeValues, suggestedCardFee } from "./card-fees-core";
 import { getCategoryById } from "./categories-core";
 import { restoreEntry, tombstone } from "./deletion-plan";
 import { ERASED_DATE } from "./erase-core";
+import { ledgerZoneOf } from "./ledger-zone";
 import {
     forgetLogoDismissal,
     isLogoCandidate,
@@ -317,7 +320,12 @@ const writeFee = Effect.fn("Transactions.writeFee")(function* writeFee(
     );
 });
 
-const toRow = Effect.fn("Transactions.toRow")(function* toRow(db: Database, id: string, input: TransactionInput) {
+export const toRow = Effect.fn("Transactions.toRow")(function* toRow(
+    db: Database,
+    id: string,
+    input: TransactionInput,
+    zone: LedgerZone
+) {
     const { categoryId } = input;
     const category =
         input.note.trim() === "" && categoryId != null
@@ -325,7 +333,7 @@ const toRow = Effect.fn("Transactions.toRow")(function* toRow(db: Database, id: 
             : null;
     const currency = input.currency ?? (yield* displayCurrency(db));
     return yield* entryRow(localRateLookup(db), id, input, {
-        calendar: deviceCalendar,
+        calendar: zonedCalendar(zone).calendar,
         categoryName: category?.name ?? null,
         currency,
         now: yield* DateTime.nowAsDate,
@@ -379,7 +387,7 @@ export const transactionsRepo = {
         options: CreateOptions<E> = {}
     ) {
         const id = options.id ?? newId();
-        const row = yield* toRow(db, id, input);
+        const row = yield* toRow(db, id, input, yield* ledgerZoneOf(db));
         const fee =
             input.fee == null ? null : yield* cardFeeValues(db, id, feePurchase(row, input.paidTotal), input.fee);
         const { inSameTransaction } = options;
@@ -629,7 +637,7 @@ export const transactionsRepo = {
         { inSameTransaction }: Pick<CreateOptions<E>, "inSameTransaction"> = {}
     ) {
         const previous = yield* read("update", () => getTransactionById(db, id));
-        const row = yield* toRow(db, id, input);
+        const row = yield* toRow(db, id, input, yield* ledgerZoneOf(db));
         const { id: _omit, uncleared: _uncleared, ...rest } = row;
         const loanTotal = previous === null ? 0 : yield* read("update", () => liveLoanTotal(db, id));
         // Undefined shares leave the loans alone, so the total still carries them.

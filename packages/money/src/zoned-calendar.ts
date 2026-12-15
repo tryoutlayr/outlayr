@@ -82,22 +82,24 @@ const device: ZonedCalendar = {
     at: (year, month, date, hours = 0, minutes = 0) => new Date(year, month, date, hours, minutes),
 };
 
+export function resolveWall(ms: number, offsetAt: OffsetAt): Date {
+    if (ms % DAY_MS === 0) {
+        return new Date(dayStart(ms, offsetAt));
+    }
+    // Date prefers the earlier occurrence in an overlap and advances through a gap.
+    // Both use the pre-transition offset when fromWall has two answers or none.
+    const candidate = fromWall(ms, offsetAt);
+    const before = ms - offsetAt(ms - DAY_MS);
+    if (candidate === before || before + offsetAt(before) === ms) {
+        return new Date(before);
+    }
+    return new Date(candidate + offsetAt(candidate) === ms ? candidate : before);
+}
+
 function namedCalendar(offsetAt: OffsetAt): ZonedCalendar {
     const toWall = (ms: number) => wall(ms, offsetAt(ms));
 
-    function resolve(ms: number): Date {
-        if (ms % DAY_MS === 0) {
-            return new Date(dayStart(ms, offsetAt));
-        }
-        // Date prefers the earlier occurrence in an overlap and advances through a gap.
-        // Both use the pre-transition offset when fromWall has two answers or none.
-        const candidate = fromWall(ms, offsetAt);
-        const before = ms - offsetAt(ms - DAY_MS);
-        if (candidate === before || before + offsetAt(before) === ms) {
-            return new Date(before);
-        }
-        return new Date(candidate + offsetAt(candidate) === ms ? candidate : before);
-    }
+    const resolve = (ms: number) => resolveWall(ms, offsetAt);
 
     const at = (year: number, month: number, date: number, hours = 0, minutes = 0) =>
         resolve(Date.UTC(year, month, date, hours, minutes));

@@ -5,6 +5,8 @@ import type { InstallmentInterval, ScheduledInstallment } from "./installments";
 import { computeAmountUSD } from "./rates";
 import type { EntryRateType } from "./rates";
 import { convertFromUsd } from "./round";
+import { DEVICE_ZONE, zonedCalendar } from "./zoned-calendar";
+import type { LedgerZone } from "./zoned-calendar";
 
 export const EVERY_OPTIONS = {
     days14: { every: 14, kind: "days" },
@@ -99,7 +101,8 @@ export function draftSchedule(
     draft: InstallmentDraft,
     price: number,
     purchaseDay: Date,
-    currency: string
+    currency: string,
+    zone: LedgerZone = DEVICE_ZONE
 ): ScheduledInstallment[] | null {
     const upfront = upfrontOf(draft, price, currency);
     const total = roundTo(price - upfront, currency);
@@ -108,15 +111,18 @@ export function draftSchedule(
     if (draft.each === null ? !(Math.round(total * scale) >= draft.count) : !(Math.round(draft.each * scale) >= 1)) {
         return null;
     }
-    return generateSchedule({
-        amount: draft.each === null ? { total } : { each: draft.each },
-        count: draft.count,
-        currency,
-        firstDue: draft.firstDue ?? undefined,
-        interval: EVERY_OPTIONS[draft.every],
-        purchaseDay,
-        upfront,
-    }).map((row) => ({ ...row, ...draft.edits[row.sequence] }));
+    return generateSchedule(
+        {
+            amount: draft.each === null ? { total } : { each: draft.each },
+            count: draft.count,
+            currency,
+            firstDue: draft.firstDue ?? undefined,
+            interval: EVERY_OPTIONS[draft.every],
+            purchaseDay,
+            upfront,
+        },
+        zone
+    ).map((row) => ({ ...row, ...draft.edits[row.sequence] }));
 }
 
 export function rescheduled(draft: InstallmentDraft, change: Partial<InstallmentDraft>): InstallmentDraft {
@@ -126,13 +132,14 @@ export function rescheduled(draft: InstallmentDraft, change: Partial<Installment
 export function paidBeforeCount(
     draft: InstallmentDraft,
     schedule: readonly ScheduledInstallment[],
-    today: Date
+    today: Date,
+    zone: LedgerZone = DEVICE_ZONE
 ): number {
     const cuotas = schedule.filter((row) => row.sequence > 0);
     if (draft.paidBefore !== null) {
         return Math.min(draft.paidBefore, cuotas.length);
     }
-    const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+    const startOfToday = zonedCalendar(zone).startOfLocalDay(today.getTime());
     const firstNotDue = cuotas.findIndex((row) => row.dueDate.getTime() >= startOfToday);
     return firstNotDue === -1 ? cuotas.length : firstNotDue;
 }

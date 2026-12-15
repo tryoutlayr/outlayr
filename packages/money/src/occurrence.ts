@@ -1,11 +1,12 @@
 import * as Effect from "effect/Effect";
 
-import { firstOfMonth, startOfDay } from "./calendar";
 import { canonicalUsd } from "./canonical-usd";
 import { utcDateString } from "./dates";
 import type { EntryRateType, RateLookup } from "./rates";
 import { RECURRING_TYPE, anchorDayOf, nextLanding } from "./recurrence";
 import { uuidV5 } from "./uuid5";
+import { DEVICE_ZONE, zonedCalendar } from "./zoned-calendar";
+import type { LedgerZone } from "./zoned-calendar";
 
 // Never change: a different namespace gives upgraded devices different ids for occurrences the others already hold.
 const OCCURRENCE_NAMESPACE = "0f2b9f1e-6d3a-4c58-9a71-2c8f5d6e4b31";
@@ -53,7 +54,14 @@ interface OccurrenceSource {
     reminderLeadDays: number | null;
 }
 
-export function occurrenceRow(source: OccurrenceSource, holding: Date, carriesSchedule: boolean, now: Date) {
+export function occurrenceRow(
+    source: OccurrenceSource,
+    holding: Date,
+    carriesSchedule: boolean,
+    now: Date,
+    zone: LedgerZone = DEVICE_ZONE
+) {
+    const { day, month } = zonedCalendar(zone).calendar(holding);
     return {
         accountId: source.accountId,
         amount: source.amount,
@@ -61,7 +69,7 @@ export function occurrenceRow(source: OccurrenceSource, holding: Date, carriesSc
         currency: source.currency,
         customColor: source.customColor,
         date: holding,
-        day: startOfDay(holding),
+        day,
         deletedAt: null,
         details: source.details,
         emoji: source.emoji,
@@ -72,10 +80,10 @@ export function occurrenceRow(source: OccurrenceSource, holding: Date, carriesSc
         imageKey: source.imageKey,
         imageUri: source.imageUri,
         income: source.income,
-        month: firstOfMonth(holding),
+        month,
         note: source.note,
         onceRecurring: true,
-        recurringAnchorDay: carriesSchedule ? anchorDayOf(source) : null,
+        recurringAnchorDay: carriesSchedule ? anchorDayOf(source, zone) : null,
         recurringCoefficient: carriesSchedule ? source.recurringCoefficient : 1,
         recurringEndDate: carriesSchedule ? source.recurringEndDate : null,
         recurringType: carriesSchedule ? source.recurringType : RECURRING_TYPE.none,
@@ -102,7 +110,8 @@ export const canonicalOccurrence = Effect.fn("Occurrence.canonicalOccurrence")(f
 
 // Anchored at the next occurrence after today, so a stale carrier resumes forward instead of back-charging. A
 // future-dated carrier is the pending charge itself, so removing it means stop: no successor.
-export function successorRow(carrier: OccurrenceSource, now: Date) {
+export function successorRow(carrier: OccurrenceSource, now: Date, zone: LedgerZone = DEVICE_ZONE) {
+    const { startOfDay } = zonedCalendar(zone);
     if (!carrier.onceRecurring || carrier.recurringType === RECURRING_TYPE.none) {
         return null;
     }
@@ -115,7 +124,8 @@ export function successorRow(carrier: OccurrenceSource, now: Date) {
         carrier.recurringCoefficient,
         carrier.recurringEndDate,
         now,
-        anchorDayOf(carrier)
+        anchorDayOf(carrier, zone),
+        zone
     );
-    return landing == null ? null : occurrenceRow(carrier, landing, true, now);
+    return landing == null ? null : occurrenceRow(carrier, landing, true, now, zone);
 }

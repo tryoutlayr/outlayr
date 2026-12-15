@@ -1,4 +1,5 @@
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
+import { namedZone, zonedCalendar } from "@outlayr/money/zoned-calendar";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { Language } from "@/i18n/languages";
@@ -342,6 +343,20 @@ describe("dates", () => {
         expect(day(parse("paguei na terça-feira ok", "pt"))).toBe(10);
         expect(day(parse("j'ai payé vendredi dernier", "fr"))).toBe(6);
         expect(day(parse("ich habe am Freitag bezahlt ok", "de"))).toBe(6);
+    });
+
+    it("counts weekdays back from the ledger's today, not the device's", () => {
+        const caracas = namedZone("America/Caracas");
+        expect.assert(caracas);
+        // Monday 00:30 UTC: still Sunday evening in Caracas, so "sunday" means a week back.
+        const now = new Date(Date.UTC(2026, 10, 16, 0, 30));
+        const draft = parseLiveDraft(
+            "paid on sunday ok",
+            { accounts: ACCOUNTS, categories: CATEGORIES, currency: "USD", language: "en", now, zone: caracas },
+            undefined
+        );
+        expect.assert(draft.date);
+        expect(zonedCalendar(caracas).dayKey(draft.date.value.getTime())).toBe("2026-11-08");
     });
 
     it("skips an upcoming weekday and waits on a weekday at the tail", () => {

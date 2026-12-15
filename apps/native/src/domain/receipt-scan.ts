@@ -2,6 +2,8 @@ import { isPickableCurrency, isUsdValued } from "@outlayr/money/currency";
 import { utcDateString } from "@outlayr/money/dates";
 import { roundMoney } from "@outlayr/money/round";
 import type { RateTable } from "@outlayr/money/valuation";
+import { DEVICE_ZONE } from "@outlayr/money/zoned-calendar";
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 
 import type { ReceiptDraft, ReceiptItem } from "@/lib/cloud-ai";
 
@@ -41,6 +43,7 @@ interface ResolveArgs {
     currency: string;
     draft: ReceiptDraft;
     now: Date;
+    zone?: LedgerZone;
 }
 
 function roundLine(value: number | null, currency: string): number | null {
@@ -85,6 +88,7 @@ export function resolveReceipt({
     currency,
     draft,
     now,
+    zone = DEVICE_ZONE,
 }: ResolveArgs): ResolvedReceipt {
     const paid = draft.currency ?? currency;
     const sameKind = categories.filter((candidate) => candidate.income === draft.income);
@@ -109,7 +113,7 @@ export function resolveReceipt({
         currency: paid,
         currencySource: draft.currencySource,
         currencyUnresolved: draft.currencyUnresolved,
-        date: spokenDateToLocal(draft.date, now),
+        date: spokenDateToLocal(draft.date, now, zone),
         domain: draft.domain,
         income: draft.income,
         items: draft.items.map((item) => ({ ...item, price: roundMoney(item.price, minorUnitsFor(paid)) })),

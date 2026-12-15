@@ -582,6 +582,7 @@ function useVoiceSentence({
             currency,
             language,
             now: new Date(),
+            zone: context.zone,
         })
     );
     const saying = SAYING.has(phase.kind);
@@ -722,6 +723,7 @@ function VoiceThreadScreen() {
         language: languageSubtag(language),
         pool,
         request,
+        zone: context.zone,
     });
     const hint = useVoiceHint();
     const refusal = phase.kind === "failed" && isLimitRefusal(phase.reason) ? phase.reason : null;

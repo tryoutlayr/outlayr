@@ -3,7 +3,7 @@ import { eq, isNull, ne, sql } from "drizzle-orm";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
-import { afterEach, beforeEach, describe, expect, it, test, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, test, vi, onTestFinished } from "vite-plus/test";
 
 import type { Database } from "@/db/client";
 import { accounts, categories, transactions } from "@/db/schema";
@@ -331,39 +331,55 @@ describe("applyPendingWrites", () => {
         expect(rows).toStrictEqual([{ accountId: "acc-n26" }]);
     });
 
-    it("settles a subscription's occurrence instead of adding a twin, once", async () => {
-        const push = (id: string) =>
-            walletWrite(id, {
-                amount: 0,
-                amountText: null,
-                dedupeKey: `notification:expense:${id}`,
-                note: "",
-                text: "Card payment\nPaid $9.99 to Netflix",
+    it.each(["Europe/Madrid", "America/Santiago"])(
+        "settles a subscription once on the %s device day",
+        async (device) => {
+            vi.stubEnv("TZ", device);
+            onTestFinished(() => {
+                vi.unstubAllEnvs();
             });
-        await db.insert(transactions).values({
-            amount: 9.99,
-            categoryId: "cat-expense",
-            currency: DEFAULT_CURRENCY,
-            date: new Date(NOW.getTime() + 2 * 24 * 60 * 60 * 1000),
-            day: NOW,
-            id: "sub-netflix",
-            income: false,
-            month: NOW,
-            note: "Netflix",
-            onceRecurring: true,
-            recurringType: 1,
-            updatedAt: NOW,
-        });
+            await Effect.runPromise(Meta.set(db, "homeTimeZone", "America/Caracas"));
+            const push = (id: string) =>
+                walletWrite(id, {
+                    amount: 0,
+                    amountText: null,
+                    dedupeKey: `notification:expense:${id}`,
+                    note: "",
+                    text: "Card payment\nPaid $9.99 to Netflix",
+                });
+            await db.insert(transactions).values({
+                amount: 9.99,
+                categoryId: "cat-expense",
+                currency: DEFAULT_CURRENCY,
+                date: new Date(NOW.getTime() + 2 * 24 * 60 * 60 * 1000),
+                day: NOW,
+                id: "sub-netflix",
+                income: false,
+                month: NOW,
+                note: "Netflix",
+                onceRecurring: true,
+                recurringType: 1,
+                updatedAt: NOW,
+            });
 
-        await Effect.runPromise(applyPendingWrites(db, [push("october")], NOW));
+            await Effect.runPromise(applyPendingWrites(db, [push("october")], NOW));
 
-        await expect(liveRows(db)).resolves.toStrictEqual([{ id: "sub-netflix", note: "Netflix" }]);
-        expect((await Effect.runPromise(Meta.get(db, "lastWalletEntry")))?.txId).toBe("sub-netflix");
+            await expect(db.select().from(transactions)).resolves.toMatchObject([
+                {
+                    id: "sub-netflix",
+                    note: "Netflix",
+                    date: NOW,
+                    day: new Date(2026, 2, 4),
+                    month: new Date(2026, 2, 1),
+                },
+            ]);
+            expect((await Effect.runPromise(Meta.get(db, "lastWalletEntry")))?.txId).toBe("sub-netflix");
 
-        await Effect.runPromise(applyPendingWrites(db, [push("again")], NOW));
+            await Effect.runPromise(applyPendingWrites(db, [push("again")], NOW));
 
-        await expect(liveRows(db)).resolves.toHaveLength(2);
-    });
+            await expect(liveRows(db)).resolves.toHaveLength(2);
+        }
+    );
 
     it("writes the chain's next charge itself when the push lands before the sweep", async () => {
         await db.insert(transactions).values({

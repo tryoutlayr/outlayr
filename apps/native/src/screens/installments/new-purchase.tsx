@@ -16,6 +16,7 @@ import { getCategoryById } from "@/data/categories-core";
 import type { Category } from "@/data/categories-core";
 import { lastPlanRows, paymentRate } from "@/data/installment-reads";
 import type { PaymentSource } from "@/data/installments-core";
+import { useLedgerZone } from "@/data/ledger-zone";
 import { paymentSource, paymentSources } from "@/domain/installment-payment";
 import { DEFAULT_CURRENCY, minorUnitsFor } from "@/domain/money";
 import { numberToNumpad, numpadToNumber } from "@/domain/numpad";
@@ -59,6 +60,7 @@ export function NewInstallmentPurchase({
     onHandOff,
 }: NewInstallmentPurchaseProps) {
     const db = useDatabase();
+    const zone = useLedgerZone(db);
     const t = useTranslation();
     const runFlow = useAtomCommand(voidAppFlowCommand);
     const bankAccounts = useBankAccounts(db);
@@ -149,7 +151,7 @@ export function NewInstallmentPurchase({
         if (account === null || draft === null || category === null || saving || placing.current || !(total > 0)) {
             return;
         }
-        const schedule = draftSchedule(draft, total, purchaseDay, account.currency);
+        const schedule = draftSchedule(draft, total, purchaseDay, account.currency, zone);
         if (schedule === null) {
             setProblem(t("installments.nothingLeft"));
             return;
@@ -178,7 +180,7 @@ export function NewInstallmentPurchase({
         const flow = placeOrder(
             db,
             {
-                installmentsPaidOutside: paidBeforeCount(draft, schedule, new Date()),
+                installmentsPaidOutside: paidBeforeCount(draft, schedule, new Date(), zone),
                 purchase: {
                     accountId: account.id,
                     amount: total,

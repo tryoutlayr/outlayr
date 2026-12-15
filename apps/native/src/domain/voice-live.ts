@@ -1,6 +1,8 @@
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import type { RecurringType } from "@outlayr/money/recurrence";
 import { SYMBOL_CURRENCY, WORD_CURRENCY } from "@outlayr/money/voice-currency";
+import { DEVICE_ZONE, zonedCalendar } from "@outlayr/money/zoned-calendar";
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 
 import type { Language } from "@/i18n/languages";
 
@@ -35,6 +37,7 @@ export interface LiveContext {
     currency: string;
     language: Language;
     now: Date;
+    zone?: LedgerZone;
 }
 
 export interface LiveParseOptions {
@@ -1366,7 +1369,9 @@ function incomeOf(lexicon: Lexicon, folded: string, final: boolean): Found<boole
     return final || end < folded.length ? found(false, expense.index, end) : null;
 }
 
-function dateOf(lexicon: Lexicon, folded: string, now: Date, final: boolean): Found<Date> | null {
+function dateOf(lexicon: Lexicon, folded: string, now: Date, final: boolean, zone: LedgerZone): Found<Date> | null {
+    const calendar = zonedCalendar(zone);
+    const today = calendar.parts(now.getTime());
     const hits: { ago: number; end: number; start: number }[] = [];
     for (const { ago, re } of lexicon.days) {
         const match = re.exec(folded);
@@ -1386,15 +1391,15 @@ function dateOf(lexicon: Lexicon, folded: string, now: Date, final: boolean): Fo
             lexicon.future.before.test(folded.slice(0, match.index)) ||
             lexicon.future.after.test(folded.slice(end));
         if (!mayBeFuture) {
-            hits.push({ ago: (now.getDay() - weekday + 7) % 7 || 7, end, start: match.index });
+            hits.push({ ago: (today.weekday - weekday + 7) % 7 || 7, end, start: match.index });
         }
     }
     const [first] = [...hits].sort((a, b) => a.start - b.start || b.end - a.end);
     if (first === undefined) {
         return null;
     }
-    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() - first.ago);
-    return found(spokenDateToLocal(localIsoDate(day), now), first.start, first.end);
+    const day = calendar.at(today.year, today.month, today.date - first.ago);
+    return found(spokenDateToLocal(localIsoDate(day, zone), now, zone), first.start, first.end);
 }
 
 const CJK_UNITS: ReadonlyMap<string, RecurringType> = new Map([
@@ -1571,7 +1576,7 @@ export function createLiveParser(context: LiveContext): (text: string, options?:
         const candidate = pickAmount(folded, chosen);
         const currency = candidate?.currency ?? null;
         const amount = amountIn(candidate, currency?.value ?? context.currency);
-        const date = dateOf(lexicon, folded, context.now, final);
+        const date = dateOf(lexicon, folded, context.now, final, context.zone ?? DEVICE_ZONE);
         const base: LiveDraft = { ...EMPTY_DRAFT, amount, currency, date };
 
         const strong = lexicon.transferStrong.exec(folded);

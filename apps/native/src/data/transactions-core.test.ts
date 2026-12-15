@@ -1,13 +1,14 @@
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { and, eq, isNull } from "drizzle-orm";
 import * as Effect from "effect/Effect";
-import { beforeEach, describe, expect, it } from "vite-plus/test";
+import { beforeEach, describe, expect, it, vi, afterEach } from "vite-plus/test";
 
 import type { Database } from "@/db/client";
 import { accounts, exchangeRates, outbox, transactions, transfers } from "@/db/schema";
 import { migratedDatabase, migratedSqlite, testDatabase, transactionalDatabase } from "@/db/test-database";
 
 import { Meta } from "./app-meta-core";
+import { resolveLedgerZone } from "./ledger-zone";
 import { dismissedLogoIds } from "./logo-backfill-state";
 import { setSyncEnabled } from "./sync-outbox-core";
 import {
@@ -17,6 +18,7 @@ import {
     ledgerSizeQuery,
     logWindowDaysQuery,
     transactionsRepo,
+    toRow,
 } from "./transactions-core";
 import type { TransactionInput } from "./transactions-core";
 import { transfersRepo } from "./transfers-core";
@@ -786,4 +788,31 @@ describe("transactionsRepo.setUncleared", () => {
         const [row] = await db.select({ uncleared: transactions.uncleared }).from(transactions);
         expect(row?.uncleared).toBe(true);
     });
+});
+
+describe("ledger filing", () => {
+    afterEach(() => vi.unstubAllEnvs());
+
+    it("files Madrid's first half hour on the previous Caracas day", async () => {
+        vi.stubEnv("TZ", "Europe/Madrid");
+        const date = new Date(2026, 11, 15, 0, 30);
+        const zone = resolveLedgerZone("America/Caracas", "Europe/Madrid", true);
+        const row = await Effect.runPromise(toRow(makeDb(), "entry", { ...DRAFT, currency: "USD", date }, zone));
+        expect(row).toMatchObject({
+            date: new Date("2026-12-14T23:30:00Z"),
+            day: new Date("2026-12-14T04:00:00Z"),
+            month: new Date("2026-12-01T04:00:00Z"),
+        });
+    });
+
+    it.each(["Europe/Madrid", "America/Santiago"])(
+        "keeps device filing in %s while the switch is off",
+        async (device) => {
+            vi.stubEnv("TZ", device);
+            const date = new Date(2024, 8, 8, 1, 30);
+            const zone = resolveLedgerZone("America/Caracas", device);
+            const row = await Effect.runPromise(toRow(makeDb(), "entry", { ...DRAFT, currency: "USD", date }, zone));
+            expect(row).toMatchObject({ date, day: new Date(2024, 8, 8), month: new Date(2024, 8, 1) });
+        }
+    );
 });

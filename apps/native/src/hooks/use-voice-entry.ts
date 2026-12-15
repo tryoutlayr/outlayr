@@ -1,4 +1,6 @@
 import type { StreamSession } from "@outlayr/backend/confect/voiceEntry.spec";
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
+import { DEVICE_ZONE } from "@outlayr/money/zoned-calendar";
 import { useQueries } from "convex/react";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
@@ -72,6 +74,7 @@ interface UseVoiceEntryArgs<Context> {
     /** The subtag Scribe takes as `language_code`, like `es`. */
     language: string;
     pool?: CapturePool;
+    zone?: LedgerZone;
     request: Omit<SpeakRequest, "audio" | "threadId" | "today">;
     transport?: VoiceThreadTransport;
 }
@@ -169,6 +172,7 @@ interface VoicePorts<Context> {
     latest: RefObject<{
         context: Context;
         request: UseVoiceEntryArgs<Context>["request"];
+        zone: LedgerZone;
     }>;
     pool: CapturePool | undefined;
     resentRef: RefObject<Take | null>;
@@ -299,10 +303,10 @@ const sendTake: <Context>(ports: VoicePorts<Context>, take: number, said: Take, 
         id: string
     ) {
         const { api, latest, resentRef, setPhase, speakAbortRef, takeRef } = ports;
-        const { context: sentContext, request: sentRequest } = latest.current;
+        const { context: sentContext, request: sentRequest, zone } = latest.current;
         const controller = new AbortController();
         speakAbortRef.current = controller;
-        const request = { ...sentRequest, threadId: id, today: localIsoDate(yield* DateTime.nowAsDate) };
+        const request = { ...sentRequest, threadId: id, today: localIsoDate(yield* DateTime.nowAsDate, zone) };
         const result = yield* fromCommand(speakCommand, {
             call:
                 said.kind === "transcript"
@@ -498,6 +502,7 @@ export function useVoiceEntry<Context>({
     language,
     pool,
     request,
+    zone = DEVICE_ZONE,
     transport,
 }: UseVoiceEntryArgs<Context>): UseVoiceEntryResult<Context> {
     const [phase, setPhase] = useState<VoicePhase<Context>>({ kind: "starting" });
@@ -530,7 +535,7 @@ export function useVoiceEntry<Context>({
     ).turns;
     const thread = Array.isArray(threadTurns) ? threadTurns : NO_TURNS;
 
-    const latest = useLatest({ context, request });
+    const latest = useLatest({ context, request, zone });
 
     const ports: VoicePorts<Context> = {
         api,

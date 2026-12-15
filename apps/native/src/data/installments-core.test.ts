@@ -3,7 +3,7 @@ import { generateSchedule } from "@outlayr/money/installments";
 import { buildRateTable } from "@outlayr/money/valuation";
 import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import * as Effect from "effect/Effect";
-import { beforeEach, describe, expect, it } from "vite-plus/test";
+import { beforeEach, describe, expect, it, vi, onTestFinished } from "vite-plus/test";
 
 import type { Database } from "@/db/client";
 import {
@@ -19,6 +19,7 @@ import { transactionalDatabase } from "@/db/test-database";
 
 import { settledBalanceAt } from "./accounts";
 import { accountsRepo, getAccountById } from "./accounts-core";
+import { Meta } from "./app-meta-core";
 import { installmentsRepo, readPlans, upcomingInstallments } from "./installments-core";
 import type { PaymentSource } from "./installments-core";
 import { transactionsRepo } from "./transactions-core";
@@ -503,6 +504,23 @@ describe("late fees", () => {
         await expect(balanceOf(cashea, tonight)).resolves.toBe(0);
         await expect(balanceOf(bank, tonight)).resolves.toBe(-104);
     });
+
+    it.each(["Europe/Madrid", "America/Santiago"])(
+        "files a fee on the device day in %s while the switch is off",
+        async (device) => {
+            vi.stubEnv("TZ", device);
+            onTestFinished(() => {
+                vi.unstubAllEnvs();
+            });
+            await Effect.runPromise(Meta.set(db, "homeTimeZone", "America/Caracas"));
+            const date = new Date(2024, 8, 8, 1, 30);
+            const installmentId = await cuota(await order(), 1);
+            await Effect.runPromise(installmentsRepo.addFee(db, { amount: 4, date, installmentId }));
+            await expect(liveFees()).resolves.toMatchObject([
+                { date, day: new Date(2024, 8, 8), month: new Date(2024, 8, 1) },
+            ]);
+        }
+    );
 
     it("replaces the cuota's fee instead of adding a second one", async () => {
         const planId = await order();

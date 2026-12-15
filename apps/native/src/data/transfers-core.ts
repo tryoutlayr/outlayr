@@ -1,4 +1,4 @@
-import { deviceCalendar } from "@outlayr/money/calendar";
+import type { LedgerCalendar } from "@outlayr/money/calendar";
 import { ENTRY_RATE_TYPES } from "@outlayr/money/rates";
 import type { EntryRateType } from "@outlayr/money/rates";
 import { roundMoney } from "@outlayr/money/round";
@@ -16,6 +16,7 @@ import {
     transferRejection,
 } from "@outlayr/money/transfer-row";
 import type { TransferFeeInput, TransferInput } from "@outlayr/money/transfer-row";
+import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import { and, count, desc, eq, isNull, notInArray, or } from "drizzle-orm";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -28,6 +29,7 @@ import { newId } from "@/domain/ids";
 import { minorUnitsFor } from "@/domain/money";
 
 import { tombstone } from "./deletion-plan";
+import { ledgerZoneOf } from "./ledger-zone";
 import { localRateLookup } from "./rates";
 
 export type Transfer = typeof transfers.$inferSelect;
@@ -99,11 +101,12 @@ const insertFee = Effect.fn("Transfers.insertFee")(function* insertFee(
     fee: TransferFeeInput,
     amountUsd: number | null,
     now: Date,
-    transferId: string
+    transferId: string,
+    calendar: LedgerCalendar
 ) {
     yield* query(operation, () =>
         db.insert(transactions).values({
-            ...feeColumns(input, side, fee, amountUsd, { calendar: deviceCalendar, now }),
+            ...feeColumns(input, side, fee, amountUsd, { calendar, now }),
             categoryId: null,
             id: newId(),
             income: false,
@@ -195,17 +198,18 @@ export const stageTransfer = Effect.fn("Transfers.stageTransfer")(function* stag
     const now = yield* DateTime.nowAsDate;
     const id = newId();
     const { feesUsd, fromAmountUsd, toAmountUsd } = yield* freezeLegs(db, "create", input);
+    const { calendar } = zonedCalendar(yield* ledgerZoneOf(db));
     const write = Effect.gen(function* write() {
         yield* query("create", () =>
             db.insert(transfers).values({
-                ...legColumns(input, fromAmountUsd, toAmountUsd, { calendar: deviceCalendar, now }),
+                ...legColumns(input, fromAmountUsd, toAmountUsd, { calendar, now }),
                 dateCreated: now,
                 deletedAt: null,
                 id,
             })
         );
         for (const { fee, side } of chargedFees(input)) {
-            yield* insertFee("create", db, input, side, fee, feesUsd.get(side) ?? null, now, id);
+            yield* insertFee("create", db, input, side, fee, feesUsd.get(side) ?? null, now, id, calendar);
         }
     });
     return { id, write };
@@ -248,6 +252,7 @@ export const transfersRepo = {
     }),
     update: Effect.fn("Transfers.update")(function* update(db: Database, id: string, input: TransferInput) {
         yield* assertMovable("update", input);
+        const { calendar } = zonedCalendar(yield* ledgerZoneOf(db));
         if (!(yield* read("update", () => liveTransfer(db, id)))) {
             return yield* new TransfersError({ operation: "update", reason: "missing" });
         }
@@ -292,7 +297,7 @@ export const transfersRepo = {
                         .update(transfers)
                         .set(
                             legColumns(input, fromUsd ?? freshFromUsd, toUsd ?? freshToUsd, {
-                                calendar: deviceCalendar,
+                                calendar,
                                 now,
                             })
                         )
@@ -325,10 +330,10 @@ export const transfersRepo = {
                         ? query("update", () =>
                               db
                                   .update(transactions)
-                                  .set(feeColumns(input, side, fee, feeUsd, { calendar: deviceCalendar, now }))
+                                  .set(feeColumns(input, side, fee, feeUsd, { calendar, now }))
                                   .where(eq(transactions.id, row.id))
                           )
-                        : insertFee("update", db, input, side, fee, feeUsd, now, id);
+                        : insertFee("update", db, input, side, fee, feeUsd, now, id, calendar);
                 }
             }),
             (cause) => new TransfersError({ cause, operation: "update" })

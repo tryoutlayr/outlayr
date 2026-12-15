@@ -7,6 +7,7 @@ import * as Effect from "effect/Effect";
 import type { Account } from "@/data/accounts-core";
 import { installmentsRepo, liveInstallmentsQuery } from "@/data/installments-core";
 import type { InstallmentOrderInput } from "@/data/installments-core";
+import { ledgerZoneOf } from "@/data/ledger-zone";
 import type { Database } from "@/db/client";
 import type { InstallmentSeed, ScannedOrder } from "@/domain/installment-scan";
 import { appRuntime } from "@/lib/runtime";
@@ -89,15 +90,16 @@ const importScannedOrders = Effect.fn("InstallmentOrder.importScannedOrders")(fu
     onFeesFailed: () => void;
     onSaved: (position: number) => void;
 }) {
+    const zone = yield* ledgerZoneOf(db);
     for (const [position, { account, name, order }] of imports.entries()) {
-        const schedule = draftSchedule(order.draft, order.price, order.purchaseDay, account.currency);
+        const schedule = draftSchedule(order.draft, order.price, order.purchaseDay, account.currency, zone);
         if (schedule === null) {
             continue;
         }
         const transactionId = yield* placeOrder(
             db,
             {
-                installmentsPaidOutside: paidBeforeCount(order.draft, schedule, yield* DateTime.nowAsDate),
+                installmentsPaidOutside: paidBeforeCount(order.draft, schedule, yield* DateTime.nowAsDate, zone),
                 purchase: {
                     accountId: account.id,
                     amount: order.price,

@@ -11,6 +11,7 @@ import { useRef, useState } from "react";
 import type { Account } from "@/data/accounts-core";
 import { paymentRate, planIdForPurchase } from "@/data/installment-reads";
 import type { PaymentSource } from "@/data/installments-core";
+import { useLedgerZone } from "@/data/ledger-zone";
 import type { Transaction, TransactionInput } from "@/data/transactions-core";
 import type { Database } from "@/db/client";
 import { paymentSource, paymentSources } from "@/domain/installment-payment";
@@ -79,6 +80,7 @@ export function useInstallmentOrder({
     const [draft, setDraft] = useState<InstallmentDraft | null>(null);
     // The sheet mounts with the draft, a render after the tap that makes it.
     const [presented, setPresented] = useState(0);
+    const zone = useLedgerZone(db);
     const [planId] = useState(() => (initial ? planIdForPurchase(db, initial.id) : null));
     const sources = paymentSources(banks, account?.id);
     const from = sources.find((bank) => bank.id === draft?.upfrontAccountId) ?? null;
@@ -167,7 +169,7 @@ export function useInstallmentOrder({
         const first =
             draft === null || plan === null
                 ? null
-                : draftSchedule(draft, plan, date, planCurrency)?.find((row) => row.sequence > 0);
+                : draftSchedule(draft, plan, date, planCurrency, zone)?.find((row) => row.sequence > 0);
         return [
             {
                 active: draft !== null,
@@ -207,7 +209,7 @@ export function useInstallmentOrder({
         let reason: string | null = null;
         if (plan === null) {
             reason = t("installments.noRate");
-        } else if (draftSchedule(draft, plan, date, planCurrency) === null) {
+        } else if (draftSchedule(draft, plan, date, planCurrency, zone) === null) {
             reason = t("installments.nothingLeft");
         } else if (upfrontOf(draft, plan, planCurrency) > 0 && upfrontSource(plan) === undefined) {
             reason = t("installments.noRate");
@@ -226,12 +228,12 @@ export function useInstallmentOrder({
     ) => {
         const plan = planPriceOf(price, input.exchangeRate ?? entryRate.rate);
         const schedule =
-            offered && draft !== null && plan !== null ? draftSchedule(draft, plan, date, planCurrency) : null;
+            offered && draft !== null && plan !== null ? draftSchedule(draft, plan, date, planCurrency, zone) : null;
         if (account === null || draft === null || plan === null || schedule === null) {
             return null;
         }
         const hasUpfront = schedule.some((row) => row.sequence === 0);
-        const paidOutside = paidBeforeCount(draft, schedule, new Date());
+        const paidOutside = paidBeforeCount(draft, schedule, new Date(), zone);
         return placeOrder(
             db,
             {
@@ -277,7 +279,7 @@ export function useInstallmentOrder({
                 price={plan}
                 purchaseDay={date}
                 ref={sheetRef}
-                schedule={plan === null ? null : draftSchedule(draft, plan, date, planCurrency)}
+                schedule={plan === null ? null : draftSchedule(draft, plan, date, planCurrency, zone)}
             />
         );
     };

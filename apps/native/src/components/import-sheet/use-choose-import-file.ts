@@ -1,9 +1,11 @@
+import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import * as Cause from "effect/Cause";
 import { useRef, useState } from "react";
 
 import { useAppSettings } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useCategoryMeta } from "@/data/categories";
+import { useLedgerZone } from "@/data/ledger-zone";
 import { remoteEnrichmentOn } from "@/data/settings-core";
 import { buildCategoryTree } from "@/hooks/use-csv-import";
 import { useProEntitled } from "@/hooks/use-pro-locked";
@@ -16,16 +18,12 @@ import type { ChosenImportFile } from "@/state/editor-commands";
 import { chooseStatementCommand } from "@/state/statement-commands";
 import { useAtomAction } from "@/state/use-atom-action";
 
-function localDay(now: Date): string {
-    const month = `${now.getMonth() + 1}`.padStart(2, "0");
-    const day = `${now.getDate()}`.padStart(2, "0");
-    return `${now.getFullYear()}-${month}-${day}`;
-}
-
 export function useChooseImportFile() {
     const [status, setStatus] = useState<"idle" | "loading">("idle");
     const picking = useRef(false);
-    const meta = useCategoryMeta(useDatabase());
+    const db = useDatabase();
+    const meta = useCategoryMeta(db);
+    const zone = useLedgerZone(db);
     const settings = useAppSettings().state;
     const regionCode = useRegionCode();
     const entitled = useProEntitled();
@@ -85,7 +83,7 @@ export function useChooseImportFile() {
             categoryTree: buildCategoryTree(meta),
             groundedLookup: settings.get("groundedLookup"),
             regionCode,
-            today: localDay(new Date()),
+            today: zonedCalendar(zone).dayKey(Date.now()),
         });
     };
 

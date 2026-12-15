@@ -1,6 +1,8 @@
 import { matchCardAccount } from "@outlayr/money/match-card-account";
 import { isMatchableKey, merchantKey } from "@outlayr/money/merchant-key";
-import { anchorDayOf, nextDate, RECURRING_TYPE } from "@outlayr/money/recurrence";
+import { anchorDayOf, nextDateInZone, RECURRING_TYPE } from "@outlayr/money/recurrence";
+import { DEVICE_ZONE } from "@outlayr/money/zoned-calendar";
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 
 import { printedCurrency } from "@/domain/autolog-backlog";
 import { holdsAutolog } from "@/domain/autolog-cap";
@@ -322,7 +324,13 @@ export function settleWindow(at: number) {
     return { hi: at + SUBSCRIPTION_SETTLE_WINDOW_MS, lo: at - SUBSCRIPTION_SETTLE_WINDOW_MS };
 }
 
-function openOccurrence(write: PendingWrite, facts: PendingWriteFacts, account: MatchedAccount | null, code: string) {
+function openOccurrence(
+    write: PendingWrite,
+    facts: PendingWriteFacts,
+    account: MatchedAccount | null,
+    code: string,
+    zone: LedgerZone
+) {
     const taken = new Set(facts.ledger.map((entry) => entry.txId));
     const { hi, lo } = settleWindow(write.date);
     const rows = facts.subscriptions.filter((row) => row.currency === code);
@@ -332,9 +340,11 @@ function openOccurrence(write: PendingWrite, facts: PendingWriteFacts, account: 
         if (row.recurringType === RECURRING_TYPE.none) {
             return [];
         }
-        let landing = nextDate(row.date, row.recurringType, row.recurringCoefficient, anchorDayOf(row));
+        const advance = (date: Date) =>
+            nextDateInZone(zone, date, row.recurringType, row.recurringCoefficient, anchorDayOf(row, zone));
+        let landing = advance(row.date);
         for (let missed = 0; landing && landing.getTime() < lo && missed < MAX_MISSED_LANDINGS; missed += 1) {
-            landing = nextDate(landing, row.recurringType, row.recurringCoefficient, anchorDayOf(row));
+            landing = advance(landing);
         }
         const ended = row.recurringEndDate != null && landing != null && landing > row.recurringEndDate;
         return landing && inWindow(landing) && !ended ? [{ ...row, date: landing, landing }] : [];
@@ -361,7 +371,11 @@ function openOccurrence(write: PendingWrite, facts: PendingWriteFacts, account: 
     return samePrice[0] ?? repriced[0] ?? null;
 }
 
-export function decidePendingWrite(write: PendingWrite, facts: PendingWriteFacts): PendingWriteDecision {
+export function decidePendingWrite(
+    write: PendingWrite,
+    facts: PendingWriteFacts,
+    zone: LedgerZone = DEVICE_ZONE
+): PendingWriteDecision {
     const duplicate = filedBefore(write, facts);
     if (duplicate) {
         return { kind: "duplicate", relink: duplicate.id !== write.id, txId: duplicate.txId };
@@ -403,7 +417,7 @@ export function decidePendingWrite(write: PendingWrite, facts: PendingWriteFacts
               lookup,
               note,
           };
-    const occurrence = automated ? openOccurrence(write, facts, account, code) : null;
+    const occurrence = automated ? openOccurrence(write, facts, account, code, zone) : null;
     if (!occurrence) {
         return fresh;
     }

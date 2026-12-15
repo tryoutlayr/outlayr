@@ -1,5 +1,7 @@
 import { addDays, startOfDay } from "./calendar";
 import { DAY_MS } from "./ledger-zone";
+import { DEVICE_ZONE, resolveWall, zonedCalendar } from "./zoned-calendar";
+import type { LedgerZone } from "./zoned-calendar";
 
 // Mirrors the Swift `RecurringCadence` raw values, so a persisted `recurringType` reads the same in both apps.
 export const RECURRING_TYPE = {
@@ -31,8 +33,11 @@ export function addMonths(date: Date, n: number, anchorDay: number): Date {
 
 // A carrier clamped from 31 Jan to 28 Feb keeps advancing from 31, so every projection of a chain asks this
 // rather than reading the day off the row it is standing on.
-export function anchorDayOf(source: { date: Date; recurringAnchorDay: number | null }): number {
-    return source.recurringAnchorDay ?? source.date.getDate();
+export function anchorDayOf(
+    source: { date: Date; recurringAnchorDay: number | null },
+    zone: LedgerZone = DEVICE_ZONE
+): number {
+    return source.recurringAnchorDay ?? zonedCalendar(zone).parts(source.date.getTime()).date;
 }
 
 function normalizeAnchor(anchorDay: number | null | undefined, from: Date) {
@@ -140,13 +145,15 @@ export function nextLanding(
     coefficient: number,
     endDate: Date | null,
     now: Date,
-    anchorDay?: number | null
+    anchorDay?: number | null,
+    zone: LedgerZone = DEVICE_ZONE
 ): Date | null {
-    const today = startOfDay(now);
-    const endLimit = endDate == null ? null : startOfDay(endDate);
-    const anchor = normalizeAnchor(anchorDay, from);
-    const advance = (at: Date): Date | null => nextDate(at, type, coefficient, anchor);
-    const pastEndLimit = (at: Date): boolean => endLimit != null && startOfDay(at).getTime() > endLimit.getTime();
+    const { startOfDay: dayStart, parts } = zonedCalendar(zone);
+    const today = dayStart(now);
+    const endLimit = endDate == null ? null : dayStart(endDate);
+    const anchor = anchorDay ?? parts(from.getTime()).date;
+    const advance = (at: Date): Date | null => nextDateInZone(zone, at, type, coefficient, anchor);
+    const pastEndLimit = (at: Date): boolean => endLimit != null && dayStart(at).getTime() > endLimit.getTime();
 
     // Checked first, so a future-dated one-off is never mistaken for a pending subscription charge.
     if (advance(from) == null) {
@@ -155,17 +162,17 @@ export function nextLanding(
 
     // Strictly after: `scheduleSuccessor` passes a carrier dated today or earlier, and a same-day `from` would
     // succeed itself and stall the chain forever.
-    if (startOfDay(from).getTime() > today.getTime()) {
+    if (dayStart(from).getTime() > today.getTime()) {
         return pastEndLimit(from) ? null : from;
     }
 
     let holding = from;
     let advanced = advance(holding);
-    while (advanced != null && startOfDay(advanced).getTime() > startOfDay(holding).getTime()) {
+    while (advanced != null && dayStart(advanced).getTime() > dayStart(holding).getTime()) {
         if (pastEndLimit(advanced)) {
             return null;
         }
-        if (startOfDay(advanced).getTime() > today.getTime()) {
+        if (dayStart(advanced).getTime() > today.getTime()) {
             return advanced;
         }
         holding = advanced;
@@ -213,4 +220,31 @@ export function stepWall(wallMs: number, type: number, every: number, anchor: nu
         at.getUTCSeconds(),
         at.getUTCMilliseconds()
     );
+}
+
+// A skipped hour moves one charge forward. The next step still starts from the requested wall time.
+const skippedWall = new WeakMap<Date, number>();
+
+export function nextDateInZone(
+    zone: LedgerZone,
+    from: Date,
+    type: number,
+    coefficient: number,
+    anchorDay?: number | null
+): Date | null {
+    if (zone.timeZone === null) {
+        return nextDate(from, type, coefficient, anchorDay);
+    }
+    const ms = from.getTime();
+    const wallMs = skippedWall.get(from) ?? ms + zone.offsetAt(ms);
+    const advanced = stepWall(wallMs, type, coefficient, anchorDay ?? new Date(wallMs).getUTCDate());
+    if (advanced === null) {
+        return null;
+    }
+    const next = resolveWall(advanced, zone.offsetAt);
+    const instant = next.getTime();
+    if (instant + zone.offsetAt(instant) !== advanced) {
+        skippedWall.set(next, advanced);
+    }
+    return next;
 }

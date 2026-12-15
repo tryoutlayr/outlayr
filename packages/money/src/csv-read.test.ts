@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, test } from "vite-plus/test";
 
 import { detectDecimalSeparator, parseCsvDate } from "./csv-read";
 import { serializeCsvAmount } from "./transaction-csv";
+import { namedZone } from "./zoned-calendar";
 
 describe("serializeCsvAmount", () => {
     it("keeps precision the currency's minor units would round away", () => {
@@ -36,4 +37,15 @@ describe("parseCsvDate with a month name", () => {
             new Date(2026, 9, 9, 21, 30)
         );
     });
+});
+
+test("files date-only CSV cells at ledger midnight and defaults to device midnight", () => {
+    const zone = namedZone("America/Caracas");
+    if (!zone) {
+        throw new Error("missing Caracas zone");
+    }
+    expect(parseCsvDate("2026-12-15", "yyyy-MM-dd", zone)).toStrictEqual(new Date("2026-12-15T04:00:00Z"));
+    expect(parseCsvDate("2026-12-15", "yyyy-MM-dd")).toStrictEqual(new Date(2026, 11, 15));
+    expect(parseCsvDate("2026-12-15T01:30:00", "ISO", zone)).toStrictEqual(new Date("2026-12-15T05:30:00Z"));
+    expect(parseCsvDate("2026-12-15T01:30:00Z", "ISO", zone)).toStrictEqual(new Date("2026-12-15T01:30:00Z"));
 });

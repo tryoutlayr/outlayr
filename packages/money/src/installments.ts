@@ -1,5 +1,7 @@
-import { addLocalDays, addLocalMonths, startOfLocalDay } from "./calendar";
+import { startOfLocalDay } from "./calendar";
 import { decimalsFor } from "./currency";
+import { DEVICE_ZONE, zonedCalendar } from "./zoned-calendar";
+import type { LedgerZone, ZonedCalendar } from "./zoned-calendar";
 
 export type MonthDay = number | "last";
 
@@ -54,20 +56,20 @@ function assertTemplate(template: ScheduleTemplate): void {
     }
 }
 
-function clampedDay(year: number, month: number, day: MonthDay): Date {
-    const lastDay = new Date(year, month + 1, 0).getDate();
-    return new Date(year, month, day === "last" ? lastDay : Math.min(day, lastDay));
+function clampedDay(calendar: ZonedCalendar, year: number, month: number, day: MonthDay): Date {
+    const lastDay = calendar.parts(calendar.at(year, month + 1, 0).getTime()).date;
+    return calendar.at(year, month, day === "last" ? lastDay : Math.min(day, lastDay));
 }
 
 // A repeated slot is harmless: nextSemimonthly only takes the first one strictly after the previous day.
-function semimonthlySlots(year: number, month: number, days: readonly MonthDay[]): Date[] {
-    return days.map((day) => clampedDay(year, month, day)).sort((a, b) => a.getTime() - b.getTime());
+function semimonthlySlots(calendar: ZonedCalendar, year: number, month: number, days: readonly MonthDay[]): Date[] {
+    return days.map((day) => clampedDay(calendar, year, month, day)).sort((a, b) => a.getTime() - b.getTime());
 }
 
-function nextSemimonthly(afterMs: number, days: readonly MonthDay[]): Date {
-    const after = new Date(afterMs);
+function nextSemimonthly(calendar: ZonedCalendar, afterMs: number, days: readonly MonthDay[]): Date {
+    const after = calendar.parts(afterMs);
     for (let offset = 0; ; offset += 1) {
-        const slot = semimonthlySlots(after.getFullYear(), after.getMonth() + offset, days).find(
+        const slot = semimonthlySlots(calendar, after.year, after.month + offset, days).find(
             (candidate) => candidate.getTime() > afterMs
         );
         if (slot) {
@@ -78,11 +80,13 @@ function nextSemimonthly(afterMs: number, days: readonly MonthDay[]): Date {
 
 // Monthly dates are measured from their anchor, not the previous date, so a month clamped to the 28th drags no others.
 function dueDates(
+    calendar: ZonedCalendar,
     purchaseMs: number,
     firstDue: Date | undefined,
     count: number,
     interval: InstallmentInterval
 ): Date[] {
+    const { addLocalDays, addLocalMonths } = calendar;
     const indexes = Array.from({ length: count }, (_, index) => index);
     switch (interval.kind) {
         case "days": {
@@ -95,10 +99,10 @@ function dueDates(
                 : indexes.map((index) => addLocalMonths(firstDue.getTime(), index * interval.every));
         }
         case "semimonthly": {
-            let due = firstDue ?? nextSemimonthly(purchaseMs, interval.days);
+            let due = firstDue ?? nextSemimonthly(calendar, purchaseMs, interval.days);
             const dates = [due];
             while (dates.length < count) {
-                due = nextSemimonthly(due.getTime(), interval.days);
+                due = nextSemimonthly(calendar, due.getTime(), interval.days);
                 dates.push(due);
             }
             return dates;
@@ -127,19 +131,20 @@ export function splitTotal(total: number, count: number, currency: string): numb
     );
 }
 
-export function generateSchedule(template: ScheduleTemplate): ScheduledInstallment[] {
+export function generateSchedule(template: ScheduleTemplate, zone: LedgerZone = DEVICE_ZONE): ScheduledInstallment[] {
     assertTemplate(template);
     const { amount, count, currency, interval } = template;
-    const purchaseMs = startOfLocalDay(template.purchaseDay.getTime());
+    const calendar = zonedCalendar(zone);
+    const purchaseMs = calendar.startOfLocalDay(template.purchaseDay.getTime());
     const firstDue =
-        template.firstDue === undefined ? undefined : new Date(startOfLocalDay(template.firstDue.getTime()));
+        template.firstDue === undefined ? undefined : new Date(calendar.startOfLocalDay(template.firstDue.getTime()));
     const amounts =
         "each" in amount
             ? Array.from({ length: count }, () => fromMinor(toMinor(amount.each, currency), currency))
             : splitTotal(amount.total, count, currency);
 
     const upfront = fromMinor(toMinor(template.upfront ?? 0, currency), currency);
-    const rows = dueDates(purchaseMs, firstDue, count, interval).map((dueDate, index) => ({
+    const rows = dueDates(calendar, purchaseMs, firstDue, count, interval).map((dueDate, index) => ({
         amount: amounts[index] ?? 0,
         dueDate,
         sequence: index + 1,

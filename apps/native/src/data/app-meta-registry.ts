@@ -149,7 +149,7 @@ const BOOKKEEPING = defineMeta({
     // One ask per account, or the sheet returns for whoever signs in next after a swipe.
     freeSyncSheetSeen: { default: false, schema: BoolText, scope: "device" },
     heardFromDue: { default: false, schema: BoolText, scope: "device" },
-    // Pulled and kept, unread for now: the zone days count in, which old builds' `timeZone` mirror must not overwrite.
+    // The zone days count in, which old builds' `timeZone` mirror must not overwrite.
     homeTimeZone: { default: null, schema: Schema.String, scope: "synced" },
     lastRatesPullAt: { default: null, schema: NumberText, scope: "device" },
     lastTransactionAccount: { default: null, schema: Schema.String, scope: "device" },

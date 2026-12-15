@@ -523,6 +523,7 @@ export function ScanFlowScreen({ limitFallback, onNeedsForm, onSaved }: ScanFlow
         context,
         pool,
         request,
+        zone: context.zone,
     });
     const limit = useLimitNotice(
         "receiptScan",

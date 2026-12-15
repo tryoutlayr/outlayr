@@ -29,6 +29,7 @@ import { useCategoriesByNamespace } from "@/data/categories";
 import { presetLabel } from "@/data/categories-core";
 import type { Category } from "@/data/categories-core";
 import { useFavouriteCurrencies } from "@/data/favourite-currencies";
+import { useLedgerZone } from "@/data/ledger-zone";
 import { useRecentMerchants } from "@/data/merchant-history";
 import { useTagIdsFor, useTags } from "@/data/tags";
 import type { Transaction } from "@/data/transactions-core";
@@ -213,6 +214,7 @@ export function TransactionForm(props: TransactionFormProps) {
     const phoneSize = windowHeight < SHORT_WINDOW && !largeText ? "compact" : "default";
     const currencyListHeight = Math.round(screenHeight * CURRENCY_LIST_FRACTION);
     const globalCurrency = useGlobalCurrency(db);
+    const zone = useLedgerZone(db);
 
     const [nameSeed] = useState(() => initial?.note ?? copyOf?.note ?? seed?.note ?? "");
     const [notesSeed] = useState(() => restore?.notes ?? initial?.details ?? copyOf?.details ?? seed?.details ?? "");
@@ -813,6 +815,7 @@ export function TransactionForm(props: TransactionFormProps) {
                     step: stageStep,
                 }) ? (
                     <StepWhen
+                        zone={zone}
                         date={date}
                         daysOffered={2}
                         now={new Date(nowMs)}
@@ -1016,6 +1019,7 @@ export function TransactionForm(props: TransactionFormProps) {
                 return {
                     body: (
                         <StepWhen
+                            zone={zone}
                             date={date}
                             now={new Date(nowMs)}
                             onPick={() => enterStep("date")}

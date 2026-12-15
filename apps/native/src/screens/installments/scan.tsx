@@ -1,6 +1,7 @@
 import type { BottomSheetModal } from "@expo/ui/community/bottom-sheet";
 import Image01Icon from "@hugeicons-pro/core-stroke-rounded/Image01Icon";
 import { toAccountKind } from "@outlayr/money/account-kind";
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import { useRouter } from "expo-router";
 import { Button } from "panelui-native/components/button";
 import { useRef, useState } from "react";
@@ -15,6 +16,7 @@ import { useDatabase } from "@/contexts/local-data-context";
 import { useBankAccounts } from "@/data/accounts";
 import { getAccountById } from "@/data/accounts-core";
 import type { Account } from "@/data/accounts-core";
+import { useLedgerZone } from "@/data/ledger-zone";
 import { useAiConsent } from "@/data/settings";
 import { matchedAccount, PLAN_SCREENSHOT_LIMIT, planImport } from "@/domain/installment-scan";
 import { paywallHref } from "@/domain/paywall-trigger";
@@ -56,10 +58,10 @@ const FAILURES = {
     unclear: "installments.scan.unclear",
 } as const satisfies Record<ScanFailure, TranslatableKey>;
 
-function soleImport(scan: InstallmentScan | null, account: Account, accounts: readonly Account[]) {
+function soleImport(scan: InstallmentScan | null, account: Account, accounts: readonly Account[], zone: LedgerZone) {
     const [plan, ...others] = scan?.plans ?? [];
     const alone = plan !== undefined && others.length === 0 && scan?.skipped.length === 0;
-    return alone && matchedAccount(plan, accounts, account).id === account.id ? planImport(plan, account) : null;
+    return alone && matchedAccount(plan, accounts, account).id === account.id ? planImport(plan, account, zone) : null;
 }
 
 function useLiabilities() {
@@ -77,11 +79,12 @@ function ScanFlow({ account, photos }: { account: Account; photos: readonly Scan
     const stageBox = useStageBox();
     const [api] = useState(installmentScanTransport);
     const pool = useCapturePool();
+    const zone = useLedgerZone(pool.db);
     const { chooseFromLibrary, phase, reset, retry } = useImageScan<null, InstallmentScan>({
         context: null,
         initialPhotos: photos,
         onReview: (scan) => {
-            const sole = soleImport(scan, account, liabilities);
+            const sole = soleImport(scan, account, liabilities, zone);
             if (sole?.kind === "ready") {
                 const { order } = sole;
                 router.replace(
@@ -97,6 +100,7 @@ function ScanFlow({ account, photos }: { account: Account; photos: readonly Scan
             }
         },
         owner: "installment-scan",
+        zone,
         pool,
         selectionLimit: PLAN_SCREENSHOT_LIMIT,
         send: (image, today, moreImages) =>
@@ -123,7 +127,7 @@ function ScanFlow({ account, photos }: { account: Account; photos: readonly Scan
     const limitToast = <LimitToast feature="receiptScan" {...limit} />;
 
     const scan = phase.kind === "review" ? phase.draft : null;
-    const sole = soleImport(scan, account, liabilities);
+    const sole = soleImport(scan, account, liabilities, zone);
 
     const close = () => router.back();
     const choose: BarAction = { icon: Image01Icon, label: t("installments.scan.choose"), onPress: chooseFromLibrary };

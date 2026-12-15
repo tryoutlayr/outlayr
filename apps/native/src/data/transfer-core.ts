@@ -4,6 +4,8 @@ import { isUsdValued } from "@outlayr/money/currency";
 import { ENTRY_RATE_TYPES } from "@outlayr/money/rates";
 import type { EntryRateType } from "@outlayr/money/rates";
 import { transactionsToCsv } from "@outlayr/money/transaction-csv";
+import { DEVICE_ZONE } from "@outlayr/money/zoned-calendar";
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import { desc, eq, isNull } from "drizzle-orm";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
@@ -212,14 +214,15 @@ function readImportRow(
     dateFormat: string,
     decimal: DecimalSeparator,
     links: ReadonlyMap<string, string>,
-    categoryIncome: ReadonlyMap<string, boolean>
+    categoryIncome: ReadonlyMap<string, boolean>,
+    zone: LedgerZone
 ): ReadRow {
     const categoryId = links.get(categoryKey(row[mapping.category] ?? ""));
     if (categoryId == null) {
         return skip("category");
     }
 
-    const date = parseCsvDate(row[mapping.date] ?? "", dateFormat);
+    const date = parseCsvDate(row[mapping.date] ?? "", dateFormat, zone);
     if (date == null) {
         return skip("date");
     }
@@ -307,7 +310,8 @@ export function buildImportPlan(
     decimal: DecimalSeparator,
     links: ReadonlyMap<string, string>,
     categoryIncome: ReadonlyMap<string, boolean>,
-    createMissingCategories: boolean
+    createMissingCategories: boolean,
+    zone: LedgerZone = DEVICE_ZONE
 ): ImportPlan {
     const entries: ImportEntry[] = [];
     const skipped: SkippedRow[] = [];
@@ -320,7 +324,7 @@ export function buildImportPlan(
     }
 
     for (const [index, row] of rows.entries()) {
-        const read = readImportRow(row, mapping, dateFormat, decimal, allLinks, allIncome);
+        const read = readImportRow(row, mapping, dateFormat, decimal, allLinks, allIncome, zone);
         if (read.entry === null) {
             skipped.push({ reason: read.skipped, row: index + 1 });
             continue;

@@ -12,6 +12,7 @@ import { cn } from "@/components/tw";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
 import type { Account } from "@/data/accounts-core";
+import { useLedgerZone } from "@/data/ledger-zone";
 import { useNow } from "@/data/use-now";
 import { formatSentenceDate } from "@/domain/dates";
 import { matchedAccount, planImport, scannedStanding } from "@/domain/installment-scan";
@@ -55,6 +56,7 @@ export function ScanReview({
 }) {
     const t = useTranslation();
     const db = useDatabase();
+    const zone = useLedgerZone(db);
     const haptics = useHaptics();
     const { language } = useLanguage();
     const { showCents } = useDisplaySettings().state;
@@ -72,7 +74,7 @@ export function ScanReview({
     const reviewed = plans.map((plan, index): Reviewed => {
         const account = chosen[index] ?? matchedAccount(plan, accounts, fallback);
         const name = planName(plan, unnamed);
-        const result = planImport(plan, account);
+        const result = planImport(plan, account, zone);
         if (result.kind === "foreign") {
             return { account, index, kind: "foreign", name, plan: result.currency };
         }

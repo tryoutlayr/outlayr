@@ -9,13 +9,15 @@ import {
 import type { EveryOption, InstallmentDraft } from "@outlayr/money/installment-draft";
 import { generateSchedule } from "@outlayr/money/installments";
 import { roundMoney } from "@outlayr/money/round";
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
+import { zonedCalendar, DEVICE_ZONE } from "@outlayr/money/zoned-calendar";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as SchemaTransformation from "effect/SchemaTransformation";
 
 import type { InstallmentPlanDraft } from "@/lib/cloud-ai";
 
-import { addLocalDays, addLocalMonths, daysBetween, startOfLocalDay } from "./local-day";
+import { daysBetween, startOfLocalDay } from "./local-day";
 import { AMOUNT_CEILING } from "./numpad";
 
 export const PLAN_SCREENSHOT_LIMIT = 5;
@@ -102,38 +104,48 @@ interface ScannedRow {
     sequence: number;
 }
 
-function localDay(key: string): Date {
-    return new Date(Number(key.slice(0, 4)), Number(key.slice(5, 7)) - 1, Number(key.slice(8, 10)));
+function localDay(key: string, zone: LedgerZone): Date {
+    return zonedCalendar(zone).at(Number(key.slice(0, 4)), Number(key.slice(5, 7)) - 1, Number(key.slice(8, 10)));
 }
 
 function missedDates(
     cuotas: readonly ScannedRow[],
     every: EveryOption,
     purchaseDay: Date,
-    firstDue: Date | undefined
+    firstDue: Date | undefined,
+    zone: LedgerZone
 ): number {
-    return generateSchedule({
-        amount: { each: 1 },
-        count: cuotas.length,
-        currency: "USD",
-        firstDue,
-        interval: EVERY_OPTIONS[every],
-        purchaseDay,
-    }).filter((row, index) => row.dueDate.getTime() !== cuotas[index]?.dueDate.getTime()).length;
+    return generateSchedule(
+        {
+            amount: { each: 1 },
+            count: cuotas.length,
+            currency: "USD",
+            firstDue,
+            interval: EVERY_OPTIONS[every],
+            purchaseDay,
+        },
+        zone
+    ).filter((row, index) => row.dueDate.getTime() !== cuotas[index]?.dueDate.getTime()).length;
 }
 
-function inferEvery(cuotas: readonly ScannedRow[], firstDue: Date, upfrontDay: Date | undefined): EveryOption {
+function inferEvery(
+    cuotas: readonly ScannedRow[],
+    firstDue: Date,
+    upfrontDay: Date | undefined,
+    zone: LedgerZone
+): EveryOption {
     const ranked = EVERY_ORDER.map((every) => ({
-        anchored: upfrontDay === undefined ? 0 : missedDates(cuotas, every, upfrontDay, undefined),
+        anchored: upfrontDay === undefined ? 0 : missedDates(cuotas, every, upfrontDay, undefined, zone),
         every,
-        missed: missedDates(cuotas, every, firstDue, firstDue),
+        missed: missedDates(cuotas, every, firstDue, firstDue, zone),
     }));
     return ranked.reduce((best, next) =>
         next.missed < best.missed || (next.missed === best.missed && next.anchored < best.anchored) ? next : best
     ).every;
 }
 
-function intervalBefore(day: Date, every: EveryOption): Date {
+function intervalBefore(day: Date, every: EveryOption, zone: LedgerZone): Date {
+    const { addLocalMonths, addLocalDays } = zonedCalendar(zone);
     const interval = EVERY_OPTIONS[every];
     if (interval.kind === "months") {
         return addLocalMonths(day.getTime(), -interval.every);
@@ -142,11 +154,15 @@ function intervalBefore(day: Date, every: EveryOption): Date {
     return new Date(addLocalDays(day.getTime(), -days));
 }
 
-export function scannedOrder(plan: InstallmentPlanDraft, currency: string): ScannedOrder | null {
+export function scannedOrder(
+    plan: InstallmentPlanDraft,
+    currency: string,
+    zone: LedgerZone = DEVICE_ZONE
+): ScannedOrder | null {
     const decimals = decimalsFor(currency);
     const rows: ScannedRow[] = plan.rows.map((row) => ({
         amount: roundMoney(row.amount, decimals),
-        dueDate: localDay(row.dueDate),
+        dueDate: localDay(row.dueDate, zone),
         fee: roundMoney(row.fee, decimals),
         paid: row.paid,
         sequence: row.sequence,
@@ -157,8 +173,8 @@ export function scannedOrder(plan: InstallmentPlanDraft, currency: string): Scan
     if (first === undefined) {
         return null;
     }
-    const every = inferEvery(cuotas, first.dueDate, upfront?.dueDate);
-    const purchaseDay = upfront?.dueDate ?? intervalBefore(first.dueDate, every);
+    const every = inferEvery(cuotas, first.dueDate, upfront?.dueDate, zone);
+    const purchaseDay = upfront?.dueDate ?? intervalBefore(first.dueDate, every, zone);
     const price = roundMoney(
         rows.reduce((sum, row) => sum + row.amount, 0),
         decimals
@@ -174,7 +190,7 @@ export function scannedOrder(plan: InstallmentPlanDraft, currency: string): Scan
         upfront: { amount: upfront?.amount ?? 0 },
         upfrontAccountId: null,
     };
-    const schedule = draftSchedule(generic, price, purchaseDay, currency);
+    const schedule = draftSchedule(generic, price, purchaseDay, currency, zone);
     if (schedule === null) {
         return null;
     }
@@ -222,11 +238,15 @@ export type PlanImport =
     | { currency: string; kind: "foreign" }
     | { kind: "unclear" };
 
-export function planImport(plan: InstallmentPlanDraft, account: PlanAccount): PlanImport {
+export function planImport(
+    plan: InstallmentPlanDraft,
+    account: PlanAccount,
+    zone: LedgerZone = DEVICE_ZONE
+): PlanImport {
     if (plan.currency !== null && plan.currency !== account.currency) {
         return { currency: plan.currency, kind: "foreign" };
     }
-    const order = scannedOrder(plan, account.currency);
+    const order = scannedOrder(plan, account.currency, zone);
     return order === null ? { kind: "unclear" } : { kind: "ready", order };
 }
 

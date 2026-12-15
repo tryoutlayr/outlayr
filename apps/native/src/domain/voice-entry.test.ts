@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vite-plus/test";
+import { namedZone } from "@outlayr/money/zoned-calendar";
+import { describe, expect, it, vi, test } from "vite-plus/test";
 
 import {
     stillCurrent,
@@ -380,4 +381,28 @@ describe("stillCurrent", () => {
         expect(transferStillCurrent({ fromAccount: { id: "acc-1" }, toAccount: null }, live)).toBeTruthy();
         expect(transferStillCurrent({ fromAccount: { id: "acc-1" }, toAccount: { id: "acc-gone" } }, live)).toBeFalsy();
     });
+});
+
+test("sends the Caracas day and resolves yesterday at Caracas noon after Madrid midnight", ({ onTestFinished }) => {
+    vi.stubEnv("TZ", "Europe/Madrid");
+    onTestFinished(() => {
+        vi.unstubAllEnvs();
+    });
+    const zone = namedZone("America/Caracas");
+    if (!zone) {
+        throw new Error("missing Caracas zone");
+    }
+    const now = new Date(2026, 11, 15, 0, 30);
+    const today = localIsoDate(now, zone);
+    expect(today).toBe("2026-12-14");
+    expect(spokenDateToLocal(today, now, zone)).toBe(now);
+    const yesterday = resolveVoiceDraft({
+        accounts: ACCOUNTS,
+        categories: CATEGORIES,
+        currency: "USD",
+        draft: { ...DRAFT, date: "2026-12-13" },
+        now,
+        zone,
+    });
+    expect(yesterday.date).toStrictEqual(new Date("2026-12-13T16:00:00Z"));
 });

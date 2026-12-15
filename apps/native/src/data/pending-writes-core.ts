@@ -1,6 +1,6 @@
-import { firstOfMonth, startOfDay } from "@outlayr/money/calendar";
 import { occurrenceId } from "@outlayr/money/occurrence";
 import { anchorDayOf, RECURRING_TYPE } from "@outlayr/money/recurrence";
+import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import { and, between, desc, eq, gt, inArray, isNull, like, or, sql } from "drizzle-orm";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -31,6 +31,7 @@ import { queueEnrichment } from "./enrichment-queue-core";
 import { captureEntrySaved, usualCardFee } from "./entry-filed-core";
 import { inboundEntryId } from "./inbound-entry-id";
 import { readPlans } from "./installments-core";
+import { ledgerZoneOf } from "./ledger-zone";
 import {
     alreadyApplied,
     AMOUNT_EPSILON,
@@ -313,7 +314,7 @@ const decide = Effect.fn("PendingWrites.decide")(function* decide(
     batch: Batch,
     now: Date
 ) {
-    const decision = decidePendingWrite(write, yield* gatherFacts(db, write, batch));
+    const decision = decidePendingWrite(write, yield* gatherFacts(db, write, batch), yield* ledgerZoneOf(db));
     if (decision.kind !== "land") {
         return decision;
     }
@@ -332,6 +333,8 @@ const settleOccurrence = Effect.fn("PendingWrites.settleOccurrence")(function* s
 ) {
     if (settled.date.getTime() !== write.date) {
         const date = DateTime.toDate(DateTime.makeUnsafe(write.date));
+        const zone = yield* ledgerZoneOf(db);
+        const { startOfDay, firstOfMonth } = zonedCalendar(zone);
         yield* attempt("write", () =>
             db
                 .update(transactions)
@@ -340,7 +343,7 @@ const settleOccurrence = Effect.fn("PendingWrites.settleOccurrence")(function* s
                     date,
                     day: startOfDay(date),
                     month: firstOfMonth(date),
-                    recurringAnchorDay: anchorDayOf(settled),
+                    recurringAnchorDay: anchorDayOf(settled, zone),
                     updatedAt: now,
                 })
                 .where(eq(transactions.id, settled.id))

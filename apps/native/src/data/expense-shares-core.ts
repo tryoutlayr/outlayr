@@ -1,11 +1,11 @@
 import { isPerson } from "@outlayr/money/account-kind";
-import { deviceCalendar } from "@outlayr/money/calendar";
 import { decimalsFor, isUsdValued } from "@outlayr/money/currency";
 import { utcDateString } from "@outlayr/money/dates";
 import { roundMoney } from "@outlayr/money/round";
 import { legColumns } from "@outlayr/money/transfer-row";
 import type { TransferInput } from "@outlayr/money/transfer-row";
 import { uuidV5 } from "@outlayr/money/uuid5";
+import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -18,6 +18,7 @@ import { usdAtEntryRate } from "@/domain/fee-purchase";
 import { getAccountById } from "./accounts-core";
 import type { Account } from "./accounts-core";
 import { Meta } from "./app-meta-core";
+import { ledgerZoneOf } from "./ledger-zone";
 import { localRateLookup } from "./rates";
 import { restoreStamp } from "./sync-engine-core";
 import { getTransactionById } from "./transactions-core";
@@ -170,6 +171,7 @@ export const writeShares = Effect.fn("ExpenseShares.write")(function* writeShare
     const now = yield* DateTime.nowAsDate;
     const wanted = new Map(shares.map((share) => [share.personId, share.amount]));
 
+    const { calendar } = zonedCalendar(yield* ledgerZoneOf(db));
     for (const [personId, amount] of wanted) {
         const person = yield* read(() => getAccountById(db, personId));
         if (person === null || !isPerson(person)) {
@@ -208,7 +210,7 @@ export const writeShares = Effect.fn("ExpenseShares.write")(function* writeShare
             toAmount: leg.toAmount,
             toCurrency: person.currency,
         };
-        const next = legColumns(input, fromAmountUsd, leg.toAmountUsd, { calendar: deviceCalendar, now });
+        const next = legColumns(input, fromAmountUsd, leg.toAmountUsd, { calendar, now });
         if (kept === undefined) {
             const id = loanId(entryId, personId);
             const [retired] = yield* read(() =>
