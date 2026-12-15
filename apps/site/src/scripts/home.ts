@@ -4,6 +4,22 @@ import { startHero } from "./home/hero";
 import { startPlans } from "./home/plans";
 import { startWays } from "./home/ways";
 
+// A viewport and a half of slack, so a section's phones render before a fast scroll reaches them.
+const ahead = new IntersectionObserver(
+    (entries) => {
+        for (const { isIntersecting, target } of entries) {
+            if (isIntersecting) {
+                target.toggleAttribute("data-near", true);
+                ahead.unobserve(target);
+            }
+        }
+    },
+    { rootMargin: "150% 0px" }
+);
+for (const section of document.querySelectorAll(".ld-page > section:not(.ld-hero)")) {
+    ahead.observe(section);
+}
+
 const STARTERS = [
     [".ld-hero", startHero],
     [".ld-ways-b", startWays],

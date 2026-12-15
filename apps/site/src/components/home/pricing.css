@@ -471,6 +471,8 @@ button.ld-receipt-line:hover {
 
 .ld-receipt-note a {
     color: var(--color-tint);
+    text-decoration: underline;
+    text-underline-offset: 2px;
 }
 
 @keyframes ld-receipt-roll {

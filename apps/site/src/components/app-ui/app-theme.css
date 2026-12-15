@@ -317,8 +317,8 @@
         --symbol-log-selected: url("../../../../native/assets/tab-symbols/log-selected.svg");
         --symbol-reorder: url("../../../../native/assets/toolbar-symbols/reorder.svg");
         --symbol-search: url("../../../../native/assets/toolbar-symbols/search.svg");
-        --symbol-settings: url("../../../../native/assets/tab-symbols/settings.svg");
-        --symbol-settings-selected: url("../../../../native/assets/tab-symbols/settings-selected.svg");
+        --symbol-settings: url("../../assets/tab-symbols/settings.svg");
+        --symbol-settings-selected: url("../../assets/tab-symbols/settings-selected.svg");
     }
 
     [data-app-replica][data-app-theme="dark"] {

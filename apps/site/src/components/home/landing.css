@@ -196,3 +196,12 @@
 .ld-page [data-app-replica] {
     content-visibility: auto;
 }
+
+/* Chrome still lays out `auto` content while the page loads, so below the hero it stays hidden until home.ts
+   marks the section near. Each of these boxes takes its size from an aspect ratio, never from its content. */
+.js
+    .ld-page
+    > section:not(.ld-hero, [data-near])
+    :is([data-app-replica], .ld-phone-fit, [data-app-fit], .ld-device__screen) {
+    content-visibility: hidden;
+}
