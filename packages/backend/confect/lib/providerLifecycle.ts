@@ -169,7 +169,7 @@ interface AppleServerConfig extends AppleClient {
 }
 
 interface AppleResumeValidator {
-    resumeUserId: (resumeSecret: string) => Effect.Effect<string, AppleLifecycleError>;
+    resumeUserId: (resumeSecret: string) => Effect.Effect<string | null, AppleLifecycleError>;
 }
 
 // `setTokenUtil` answers null without encryption configured and a refresh grant returns no refresh token, so both
@@ -379,6 +379,10 @@ export function appleCredentialLifecycle(config: AppleServerConfig | null, resum
                 (ctx) =>
                     runEdge(
                         Effect.gen(function* revokeEndpoint() {
+                            const userId = yield* resumeValidator.resumeUserId(ctx.body.resumeSecret);
+                            if (userId === null) {
+                                return ctx.json({ revoked: true });
+                            }
                             if (config === null) {
                                 return yield* new AppleLifecycleError({ reason: "revokeUnconfigured" });
                             }
@@ -387,9 +391,7 @@ export function appleCredentialLifecycle(config: AppleServerConfig | null, resum
                                 // SAFETY: as in `grantAppleCredential` above.
                                 ctx.context as AppleLifecycleContext
                             );
-                            const account = yield* dependencies.findAppleAccount(
-                                yield* resumeValidator.resumeUserId(ctx.body.resumeSecret)
-                            );
+                            const account = yield* dependencies.findAppleAccount(userId);
                             if (account === null) {
                                 return ctx.json({ revoked: true });
                             }

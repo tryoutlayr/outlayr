@@ -69,7 +69,13 @@ export default GroupSpec.make()
             returns: () => Schema.NullOr(DeletionStatus),
         })
     )
-    .addFunction(FunctionSpec.internalQuery({ name: "resumeUserId", args: ResumeArgs, returns: () => Schema.String }))
+    .addFunction(
+        FunctionSpec.internalQuery({
+            name: "resumeUserId",
+            args: ResumeArgs,
+            returns: () => Schema.NullOr(Schema.String),
+        })
+    )
     .addFunction(
         FunctionSpec.internalAction({
             name: "revokeProviderToken",

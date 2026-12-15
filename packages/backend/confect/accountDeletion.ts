@@ -19,6 +19,14 @@ export const AUTH_DELETE_PAGE = 100;
 
 export const usage = new RateLimiter(components.rateLimiter);
 
+const USAGE_BY_USER = [
+    "billing",
+    "enrichmentQueue",
+    "featureRequestsPerUser",
+    "profileInviteClaim",
+    "referralRedeem",
+] as const;
+
 export const USAGE_BY_TOKEN = [
     "capturesFree",
     // Legacy Pro windows from before Pro became unlimited still need clearing.
@@ -27,6 +35,7 @@ export const USAGE_BY_TOKEN = [
     "enrichmentBackground",
     "enrichmentPerUser",
     "groundedPerUser",
+    "merchantWebsitePerUser",
     "notificationReadPerUser",
     "pdfImportPerUser",
     "pdfUploadPerUser",
@@ -43,7 +52,6 @@ const DeletionRefusal = Schema.Literals([
     "notGuest",
     "inProgress",
     "expired",
-    "cannotRevokeProviders",
     "missingUserLinkage",
     "revocationRequired",
     "purgeRequired",
@@ -54,7 +62,6 @@ const DeletionRefusal = Schema.Literals([
 
 const REFUSAL_MESSAGES = {
     cannotRevokeApple: "Deletion job cannot revoke Apple credentials now",
-    cannotRevokeProviders: "Deletion job cannot revoke providers now",
     expired: "Deletion job expired; reauthentication is required",
     inProgress: "A deletion job is already in progress for this guest",
     missingUserLinkage: "Deletion job is missing its private user linkage",
@@ -139,11 +146,13 @@ export const forgetUsage = Effect.fn("AccountDeletion.forgetUsage")(function* fo
     tokenIdentifier: string | undefined
 ) {
     const ctx = yield* MutationCtx;
-    yield* Effect.promise(() => usage.reset(ctx, "enrichmentQueue", { key: userId }));
+    // Component mutations inside a mutation run one at a time.
+    for (const name of USAGE_BY_USER) {
+        yield* Effect.promise(() => usage.reset(ctx, name, { key: userId }));
+    }
     if (tokenIdentifier === undefined) {
         return;
     }
-    // Component mutations inside a mutation run one at a time.
     for (const name of USAGE_BY_TOKEN) {
         yield* Effect.promise(() => usage.reset(ctx, name, { key: tokenIdentifier }));
     }

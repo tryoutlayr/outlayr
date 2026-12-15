@@ -14,12 +14,13 @@ import { api, components, internal } from "../convex/_generated/api";
 import schema from "../convex/schema";
 import { consumeGoogleLocalReceipt, DELETION_JOBS_PER_USER } from "./accountDeletion";
 import type { DeletionJob } from "./accountDeletion";
+import { rateLimiter as enrichmentLimiter } from "./enrichment";
 import { FREE_CAPTURE_CONFIG } from "./lib/captures";
 import { fixedBurst } from "./lib/limits";
 import { photoKeyFor } from "./lib/photoKeys";
 import { runEdge } from "./lib/runEdge";
 import { sha256Hex } from "./lib/sha256Hex";
-import { isPro } from "./revenuecat";
+import { isPro, syncLimiter } from "./revenuecat";
 import { authenticatedAs, grantPro, linkNotionAccount, seedAuthUser } from "./test.helpers";
 
 const modules = import.meta.glob("../convex/**/*.ts");
@@ -520,6 +521,84 @@ async function preparedAccount() {
     return { client, preparation, resume, signInAgain, start, t, userId: owner.userId };
 }
 
+describe("recovering a lost deletion secret", () => {
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it.each(["password", "apple", "google"] as const)(
+        "finishes the same %s job after a new sign-in mid-purge",
+        async (provider) => {
+            const { client, preparation, resume, signInAgain, t, userId } = await preparedAccount();
+            await t.run((ctx) =>
+                ctx.db.insert("convertedPayments", { localId: "row", transferId: "transfer", userId })
+            );
+            const revoke = (credentials: typeof preparation) => {
+                const args = { resumeSecret: credentials.resumeSecret };
+                if (provider === "apple") {
+                    return t.mutation(api.accountDeletion.recordAppleRevocation, args);
+                }
+                if (provider === "google") {
+                    return t.mutation(api.accountDeletion.submitGoogleLocalReceipt, credentials);
+                }
+                return t.mutation(api.accountDeletion.recordCredentialOnly, args);
+            };
+            await revoke(preparation);
+            await expect(t.mutation(api.accountDeletion.advance, resume)).resolves.toMatchObject({
+                phase: "providersRevoked",
+            });
+            const readJob = () => t.run((ctx) => ctx.db.query("accountDeletionJobs").unique());
+            const original = await readJob();
+            await expect(client.mutation(api.accountDeletion.prepare, {})).rejects.toThrow("Unauthenticated");
+            const signedIn = await signInAgain();
+            await expect(signedIn.query(internal.revenuecat.sessionUserId, {})).resolves.toBeNull();
+            const fresh = await signedIn.mutation(api.accountDeletion.prepare, {});
+            const recovered = { resumeSecret: fresh.resumeSecret };
+            expect(fresh.resumeSecret).not.toBe(resume.resumeSecret);
+            await expect(readJob()).resolves.toMatchObject({
+                _id: original?._id,
+                googleReceiptChallengeHash: original?.googleReceiptChallengeHash,
+                googleReceiptDigest: original?.googleReceiptDigest,
+                provider: original?.provider,
+            });
+            await expect(authRows(t, "session", userId)).resolves.toHaveLength(0);
+            await expect(signedIn.query(internal.revenuecat.sessionUserId, {})).resolves.toBeNull();
+            await expect(t.query(api.accountDeletion.poll, resume)).resolves.toBeNull();
+            if (provider === "apple") {
+                await expect(t.query(internal.accountDeletion.resumeUserId, resume)).rejects.toThrow("cannot revoke");
+                const response = await t.fetch("/api/auth/apple/revoke", {
+                    body: JSON.stringify(recovered),
+                    headers: { "content-type": "application/json", origin: "http://localhost:3000" },
+                    method: "POST",
+                });
+                await expect(response.json()).resolves.toStrictEqual({ revoked: true });
+            }
+            await expect(revoke(fresh)).resolves.toMatchObject({ phase: "providersRevoked" });
+            stubUpstream(200);
+            await expect(t.mutation(api.accountDeletion.advance, recovered)).resolves.toMatchObject({
+                phase: "purged",
+            });
+            await t.action(api.accountDeletion.eraseBilling, recovered);
+            await t.mutation(api.accountDeletion.advance, recovered);
+            await expect(t.mutation(api.accountDeletion.advance, recovered)).resolves.toMatchObject({
+                phase: "complete",
+            });
+            await expect(authRows(t, "user", userId)).resolves.toHaveLength(0);
+        }
+    );
+
+    it("replays every provider step after a purge even when the sign-in provider changed", async () => {
+        const { resumeSecret, t } = await purgedJob();
+        const resume = { resumeSecret };
+        const status = { phase: "purged" };
+        await expect(t.mutation(api.accountDeletion.recordCredentialOnly, resume)).resolves.toMatchObject(status);
+        await expect(t.mutation(api.accountDeletion.recordAppleRevocation, resume)).resolves.toMatchObject(status);
+        await expect(
+            t.mutation(api.accountDeletion.submitGoogleLocalReceipt, { ...resume, receiptChallenge: "fresh" })
+        ).resolves.toMatchObject(status);
+    });
+});
+
 describe("writes during account deletion", () => {
     afterEach(() => {
         vi.unstubAllEnvs();
@@ -779,6 +858,33 @@ describe("auth deletion", () => {
         expect(new Headers(init?.headers).get("authorization")).toBe(`Basic ${btoa("notion-client:notion-secret")}`);
         expect(JSON.parse(String(init?.body))).toStrictEqual({ token: "notion-live-token" });
         await expect(authRows(t, "account", owner.userId)).resolves.toHaveLength(0);
+    });
+
+    it("clears billing by user ID and merchant website usage by token when deletion completes", async () => {
+        stubUpstream(200);
+        const { owner, resumeSecret, t } = await purgedJob();
+        const billing = { key: owner.userId };
+        const website = {
+            key: await authenticatedAs(t, owner).run(
+                async (ctx) => (await ctx.auth.getUserIdentity())?.tokenIdentifier
+            ),
+        };
+        const usage = () =>
+            t.run(async (ctx) => [
+                (await syncLimiter.getValue(ctx, "billing", billing)).ts,
+                (await enrichmentLimiter.getValue(ctx, "merchantWebsitePerUser", website)).ts,
+            ]);
+        await t.run(async (ctx) => {
+            await syncLimiter.limit(ctx, "billing", billing);
+            await enrichmentLimiter.limit(ctx, "merchantWebsitePerUser", website);
+        });
+        expect((await usage()).every((ts) => ts > 0)).toBeTruthy();
+        await t.action(api.accountDeletion.eraseBilling, { resumeSecret });
+        await t.mutation(api.accountDeletion.advance, { resumeSecret });
+        await expect(t.mutation(api.accountDeletion.advance, { resumeSecret })).resolves.toMatchObject({
+            phase: "complete",
+        });
+        await expect(usage()).resolves.toStrictEqual([0, 0]);
     });
 
     it("purges merchant rules, analytics choices, suggestions, usage counters, voice threads and mail state", async () => {

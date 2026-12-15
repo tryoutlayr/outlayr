@@ -24,20 +24,21 @@ export async function isDeleting(ctx: QueryCtx, userId: string) {
     return jobs.some(deletionStarted);
 }
 
-/** An unexpired token may outlive its session, and a new session can appear mid-deletion. */
-export async function sessionUser(ctx: Ctx): Promise<AuthUser | null> {
+async function resolveSessionUser(ctx: Ctx, purpose: "access" | "prepareDeletion"): Promise<AuthUser | null> {
     const identity = await ctx.auth.getUserIdentity();
     const sessionId = identity?.["sessionId"];
     if (!identity || !Predicate.isString(sessionId)) {
         return null;
     }
-    // In actions, completion can unlink the job between reads. Check the session last so its deletion still wins.
-    const deleting =
-        "db" in ctx
-            ? await isDeleting(ctx, identity.subject)
-            : await ctx.runQuery(internal.accountDeletion.isDeleting, { userId: identity.subject });
-    if (deleting) {
-        return null;
+    if (purpose === "access") {
+        // In actions, completion can unlink the job between reads. Check the session last so its deletion still wins.
+        const deleting =
+            "db" in ctx
+                ? await isDeleting(ctx, identity.subject)
+                : await ctx.runQuery(internal.accountDeletion.isDeleting, { userId: identity.subject });
+        if (deleting) {
+            return null;
+        }
     }
     return await ctx.runQuery(components.betterAuth.session.activeUser, {
         at: Date.now(),
@@ -45,3 +46,9 @@ export async function sessionUser(ctx: Ctx): Promise<AuthUser | null> {
         userId: identity.subject,
     });
 }
+
+/** An unexpired token may outlive its session, and a new session can appear mid-deletion. */
+export const sessionUser = (ctx: Ctx) => resolveSessionUser(ctx, "access");
+
+// Only prepare can trade a fresh sign-in for a lost deletion secret.
+export const sessionUserIgnoringDeletion = (ctx: MutationCtx) => resolveSessionUser(ctx, "prepareDeletion");
