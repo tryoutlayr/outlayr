@@ -5,6 +5,8 @@ import { cn } from "@/lib/utils";
 
 import { POPUP_MOTION } from "./popup-motion";
 
+export type PopoverAnchor = PopoverPrimitive.Positioner.Props["anchor"];
+
 function Popover({ ...props }: PopoverPrimitive.Root.Props) {
     return <PopoverPrimitive.Root data-slot="popover" {...props} />;
 }

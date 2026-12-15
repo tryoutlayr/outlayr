@@ -3,22 +3,16 @@ import ArrowLeft01Icon from "@hugeicons/core-free-icons/ArrowLeft01Icon";
 import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
 import Calendar03Icon from "@hugeicons/core-free-icons/Calendar03Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { useOnMount } from "@outlayr/shared/lifecycle";
 import { Button } from "panelui-web/button";
 import { Chip } from "panelui-web/chip";
-import { Menu } from "panelui-web/menu";
-import { Sheet } from "panelui-web/sheet";
-import { Suspense, useState } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { useWide } from "@/components/dashboard/insights/use-wide";
-import { DashboardContext, useDashboard } from "@/components/dashboard/shell/dashboard";
+import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import type { Dashboard } from "@/components/dashboard/shell/dashboard";
 import type { FilterPatch } from "@/components/dashboard/shell/filters";
-import { LazyPeriodPicker, warmPeriodPicker } from "@/components/dashboard/shell/lazy-period-picker";
+import { PeriodPopup } from "@/components/dashboard/shell/period-popup";
 import { CHIP } from "@/components/dashboard/shell/top-bar";
-import { MenuContent } from "@/components/ui/menu-content";
-import { SheetContent } from "@/components/ui/sheet-content";
 import { customKeyOf, isCustomKey, periodOf, presetKeyOf, shiftPeriodKey } from "@/lib/dashboard-series-period";
 import type { RangeChoice } from "@/lib/dashboard-series-period";
 
@@ -44,7 +38,10 @@ function choiceOf(query: PageQuery, range: { from: string; to: string } | null, 
 function patchOf({ period, range }: FilterPatch, dashboard: Dashboard): SearchPatch {
     const { ledger } = dashboard;
     const cleared = { from: null, period: null, span: null, to: null } satisfies SearchPatch;
-    if (range === undefined || range === null) {
+    if (range === undefined) {
+        return { period: period ?? null };
+    }
+    if (range === null) {
         return { ...cleared, period: period ?? null };
     }
     if (range === "all" || range === "quarter" || range === "year") {
@@ -102,13 +99,7 @@ export function PeriodChip({ search, setSearch }: PeriodChipProps) {
     const { filters, ledger } = dashboard;
     const { choice, label, range } = usePeriodChoice(search);
     const { next, previous } = useIntlayer("dashboard-insights-bar");
-    const { filters: copy } = useIntlayer("dashboard");
     const wide = useWide();
-    const [open, setOpen] = useState(false);
-    // Menus open instantly, and a tap has no hover to warm the chunk on, so it starts once the chip shows.
-    useOnMount(() => {
-        warmPeriodPicker();
-    });
     const days = range ?? { from: ledger.today, to: ledger.today };
     const scoped: Dashboard = {
         ...dashboard,
@@ -127,40 +118,12 @@ export function PeriodChip({ search, setSearch }: PeriodChipProps) {
             <HugeiconsIcon className="-me-1" icon={ArrowDown01Icon} strokeWidth={2} />
         </>
     );
-    // Below 1024px the popover runs past the viewport edge; the sheet keeps the whole picker reachable.
-    if (!wide) {
-        return (
-            <Sheet onOpenChange={setOpen} open={open}>
-                <Sheet.Trigger onFocus={warmPeriodPicker} onPointerEnter={warmPeriodPicker} render={trigger}>
-                    {face}
-                </Sheet.Trigger>
-                <Suspense fallback={null}>
-                    <SheetContent bar={{ title: copy.period }}>
-                        <Sheet.Body className="px-2 pb-2">
-                            <DashboardContext value={scoped}>
-                                <LazyPeriodPicker onDone={() => setOpen(false)} variant="sheet" />
-                            </DashboardContext>
-                        </Sheet.Body>
-                    </SheetContent>
-                </Suspense>
-            </Sheet>
-        );
-    }
     const picker = (
-        <Menu onOpenChange={setOpen} open={open}>
-            <Menu.Trigger onFocus={warmPeriodPicker} onPointerEnter={warmPeriodPicker} render={trigger}>
-                {face}
-            </Menu.Trigger>
-            <Suspense fallback={null}>
-                <MenuContent align="start" sideOffset={8}>
-                    <DashboardContext value={scoped}>
-                        <LazyPeriodPicker onDone={() => setOpen(false)} />
-                    </DashboardContext>
-                </MenuContent>
-            </Suspense>
-        </Menu>
+        <PeriodPopup align="start" render={trigger} scoped={scoped}>
+            {face}
+        </PeriodPopup>
     );
-    if (!range || (choice !== null && choice !== "quarter" && choice !== "year")) {
+    if (!wide || !range || (choice !== null && choice !== "quarter" && choice !== "year")) {
         return picker;
     }
     const step = { month: 1, quarter: 3, year: 12 }[choice ?? "month"];

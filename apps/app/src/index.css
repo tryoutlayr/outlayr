@@ -1,6 +1,7 @@
 @import "tailwindcss" source(".");
 @import "@fontsource-variable/geist";
 @import "@fontsource-variable/geist-mono";
+@import "@fontsource-variable/fraunces";
 @import "@outlayr/shared/tokens.css";
 @import "./web-tokens.css";
 @source "../../../packages/shared/src";
@@ -1014,6 +1015,57 @@ html:active-view-transition-type(dissolve)::view-transition-new(app-content) {
     ::view-transition-old(*),
     ::view-transition-new(*) {
         animation: none !important;
+    }
+}
+
+/* Home's one-shot reveals: the hero figure rises, the chart line wipes in left to right, rows and bars stagger once. */
+@keyframes app-home-figure-in {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+}
+
+.app-home-figure-in {
+    animation: app-home-figure-in 520ms var(--ease-app-dissolve) both;
+}
+
+.app-home-chart-in {
+    animation: app-wipe-in 700ms var(--ease-app-dissolve) both;
+}
+
+.app-home-row-in {
+    animation: app-rise-in var(--duration-app-dissolve) var(--ease-app-dissolve) both;
+    animation-delay: min(144ms, calc(var(--i, 0) * 24ms));
+}
+
+.app-home-fade-in {
+    animation: app-dissolve-in var(--duration-app-dissolve) var(--ease-app-dissolve) 220ms both;
+}
+
+.app-home-meter [data-slot="progress-indicator"] {
+    transform-origin: 0 50%;
+    animation: app-grow-in var(--duration-app-dissolve) var(--ease-app-dissolve) calc(var(--i, 0) * 40ms) both;
+}
+
+body:has(.app-shell[data-static-charts])
+    :is(
+        .app-home-figure-in,
+        .app-home-chart-in,
+        .app-home-row-in,
+        .app-home-fade-in,
+        .app-home-meter [data-slot="progress-indicator"]
+    ) {
+    animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .app-home-figure-in,
+    .app-home-chart-in,
+    .app-home-row-in,
+    .app-home-fade-in,
+    .app-home-meter [data-slot="progress-indicator"] {
+        animation: none;
     }
 }
 

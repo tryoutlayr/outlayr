@@ -18,7 +18,6 @@ import { isValidElement } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
-import { STACKED, TWO_BY_TWO } from "@/components/dashboard/home/kpi-group";
 import { MenuContent } from "@/components/ui/menu-content";
 import { viewTransition } from "@/lib/motion";
 import { stretch } from "@/lib/svg-stretch";
@@ -28,6 +27,11 @@ import { useViewport } from "@/lib/viewport";
 import { useAccountFlows } from "./flows";
 import { Glyph } from "./glyph";
 import type { AccountRow, AccountSort, CheckedAge } from "./model";
+
+const TWO_BY_TWO =
+    "@max-3xl:grid @max-3xl:grid-cols-2 @max-3xl:gap-y-5 @max-3xl:divide-x-0 @max-3xl:*:odd:border-e @max-3xl:*:odd:ps-0 @max-3xl:*:odd:pe-3 @max-3xl:*:even:ps-3 @max-3xl:*:even:pe-0";
+const STACKED =
+    "@max-sm:flex @max-sm:flex-col @max-sm:gap-y-4 @max-sm:divide-y-0 @max-sm:divide-x-0 @max-sm:*:px-0 @max-sm:*:odd:border-e-0 @max-sm:*:odd:pe-0 @max-sm:*:even:ps-0";
 
 /** `children` is the change as written, since Kpi.Trend only speaks percentages on its own. */
 export function Trend({

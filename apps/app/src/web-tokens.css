@@ -30,6 +30,14 @@
     --text-app-display: 32px;
     --text-app-display--line-height: 38px;
     --text-app-display--letter-spacing: -0.045em;
+    /* Home's Fraunces hero figure only (web-taste rule 2). */
+    --text-app-statement: 72px;
+    --text-app-statement--line-height: 76px;
+    --text-app-statement--letter-spacing: -0.03em;
+    --text-app-statement-sm: 52px;
+    --text-app-statement-sm--line-height: 56px;
+    --text-app-statement-sm--letter-spacing: -0.03em;
+    --font-figures: "Fraunces Variable", Georgia, serif;
     --spacing-app-control: 34px;
     --color-app-selected: color-mix(in srgb, var(--color-app-tint) 8%, var(--color-app-rail));
 }

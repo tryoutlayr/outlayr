@@ -14,7 +14,7 @@ import {
     transactionSplitRow,
 } from "../../../lib/test-ledger";
 import { budgetRows, categorySpend, everyDay, rangeBudgets, setupState, spendSplit } from "./model";
-import { spendingPace } from "./pace";
+import { paceCallouts, spendingPace } from "./pace";
 
 const NOW = Date.parse("2026-10-10T15:00:00Z");
 const period = { days: 31, from: "2026-10-01", key: "2026-10", to: "2026-10-31" };
@@ -314,5 +314,45 @@ describe("spendingPace", () => {
         expect(before?.spent).toBe(40);
         expect(after?.spent).toBe(140);
         expect(points.at(-1)).toMatchObject({ day: ledger.today, spent: 140 });
+    });
+});
+
+describe("paceCallouts", () => {
+    const books = {
+        ...ledger.books,
+        transactions: [
+            entry(10, "2026-10-01", "rent", 200),
+            entry(11, "2026-10-01", "food", 20),
+            entry(12, "2026-10-02", "food", 50),
+            entry(13, "2026-10-03", "travel", 10),
+            entry(14, "2026-10-04", "salary", 500, true),
+            entry(15, "2026-10-20", "rent", 900),
+            entry(16, "2026-09-20", "rent", 900),
+        ],
+    } as unknown as LedgerBooks;
+    const paced = prepareLedger(books, NOW);
+
+    it("includes a $0.57 day at exactly 15% of a $3.80 period", () => {
+        const boundary = prepareLedger(
+            {
+                ...books,
+                transactions: [entry(10, "2026-10-01", "food", 0.57), entry(11, "2026-10-02", "rent", 3.23)],
+            } as unknown as LedgerBooks,
+            NOW
+        );
+        expect(paceCallouts(boundary, period, SCOPE, []).map((day) => day.total)).toEqual([0.57, 3.23]);
+    });
+
+    it("picks the top two days at least 15% of the period, sorted by day, each with its biggest category", () => {
+        expect(paceCallouts(paced, period, SCOPE, [])).toStrictEqual([
+            { amount: 200, day: "2026-10-01", topId: "rent", total: 220 },
+            { amount: 50, day: "2026-10-02", topId: "food", total: 50 },
+        ]);
+    });
+
+    it("keeps future days, income and filtered-out categories out of the total and the callouts", () => {
+        expect(paceCallouts(paced, period, SCOPE, ["travel"])).toStrictEqual([
+            { amount: 10, day: "2026-10-03", topId: "travel", total: 10 },
+        ]);
     });
 });

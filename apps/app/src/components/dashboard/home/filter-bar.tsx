@@ -1,9 +1,9 @@
 import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
-import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
 import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
 import CreditCardIcon from "@hugeicons/core-free-icons/CreditCardIcon";
 import Search01Icon from "@hugeicons/core-free-icons/Search01Icon";
 import Tag01Icon from "@hugeicons/core-free-icons/Tag01Icon";
+import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import type { IconSvgElement } from "@hugeicons/react";
 import { accountLook } from "@outlayr/money/ledger-log";
@@ -24,6 +24,9 @@ import { CHIP } from "@/components/dashboard/shell/top-bar";
 import { AccountTile } from "@/components/ledger/tiles";
 import { Checkbox } from "@/components/ui/checkbox";
 import { MenuContent } from "@/components/ui/menu-content";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import type { PopoverAnchor } from "@/components/ui/popover";
+import { Separator } from "@/components/ui/separator";
 import { SheetContent } from "@/components/ui/sheet-content";
 import { openAccounts } from "@/lib/dashboard-series-ledger";
 import { useDisplayFormat } from "@/lib/ledger-settings";
@@ -74,7 +77,6 @@ interface FilterMenuProps {
     children: (matches: (name: string) => boolean) => ReactNode;
     compact?: boolean;
     count: number;
-    allLabel?: ReactNode;
     icon: IconSvgElement;
     label: ReactNode;
     onClear: () => void;
@@ -82,18 +84,7 @@ interface FilterMenuProps {
     width: string;
 }
 
-export function FilterMenu({
-    children,
-    compact = false,
-    count,
-    allLabel,
-    icon,
-    label,
-    onClear,
-    searchLabel,
-    width,
-}: FilterMenuProps) {
-    const { filters: copy } = useIntlayer("dashboard");
+function useFilterSearch(searchLabel: string) {
     const [query, setQuery] = useState("");
     const needle = query.trim().toLocaleLowerCase();
     const matches = (name: string) => name.toLocaleLowerCase().includes(needle);
@@ -102,33 +93,6 @@ export function FilterMenu({
             setQuery("");
         }
     };
-    const home = allLabel !== undefined;
-    const chip = (
-        <>
-            <HugeiconsIcon icon={home || count > 0 ? icon : Add01Icon} strokeWidth={1.5} />
-            {home && !count ? (
-                <>
-                    <span className="@max-[28rem]:hidden">{allLabel}</span>
-                    <span className="hidden @max-[28rem]:inline">{label}</span>
-                </>
-            ) : (
-                label
-            )}
-            {count > 0 ? (
-                <Badge className="dash-figure ml-1.5" size="sm" variant="secondary">
-                    {count}
-                </Badge>
-            ) : null}
-            {home ? (
-                <HugeiconsIcon
-                    className="text-muted-foreground @max-[28rem]:hidden"
-                    icon={ArrowDown01Icon}
-                    size={14}
-                    strokeWidth={2}
-                />
-            ) : null}
-        </>
-    );
     const search = (focus: boolean) => (
         <Input.Group className="mb-1.5 shrink-0">
             <Input.Addon>
@@ -153,6 +117,32 @@ export function FilterMenu({
                 value={query}
             />
         </Input.Group>
+    );
+    return { forget, matches, search };
+}
+
+export function FilterMenu({
+    children,
+    compact = false,
+    count,
+    icon,
+    label,
+    onClear,
+    searchLabel,
+    width,
+}: FilterMenuProps) {
+    const { filters: copy } = useIntlayer("dashboard");
+    const { forget, matches, search } = useFilterSearch(searchLabel);
+    const chip = (
+        <>
+            <HugeiconsIcon icon={count > 0 ? icon : Add01Icon} strokeWidth={1.5} />
+            {label}
+            {count > 0 ? (
+                <Badge className="dash-figure ml-1.5" size="sm" variant="secondary">
+                    {count}
+                </Badge>
+            ) : null}
+        </>
     );
     return (
         <>
@@ -247,15 +237,7 @@ function AccountRows({
     );
 }
 
-export function AccountMenu({
-    compact = false,
-    home = false,
-    quiet,
-}: {
-    compact?: boolean;
-    home?: boolean;
-    quiet: boolean;
-}) {
+export function AccountMenu({ compact = false, quiet }: { compact?: boolean; quiet: boolean }) {
     const { filters, ledger, setFilters } = useDashboard();
     const { filters: copy } = useIntlayer("dashboard");
     const accounts = openAccounts(ledger.books);
@@ -266,7 +248,6 @@ export function AccountMenu({
         <FilterMenu
             compact={compact}
             count={filters.accounts.length}
-            allLabel={home ? copy.allAccounts : undefined}
             icon={CreditCardIcon}
             label={copy.accountsChip}
             onClear={() => setFilters({ accounts: [] })}
@@ -324,7 +305,152 @@ function CategoryRows({
     );
 }
 
-export function CategoryMenu({ compact = false, home = false }: { compact?: boolean; home?: boolean }) {
+const SENTENCE_LINK =
+    "text-app-ink decoration-app-rule hover:decoration-app-ink text-app-label inline cursor-pointer align-baseline border-0 bg-transparent p-0 underline decoration-1 underline-offset-[3px] transition-colors outline-none focus-visible:rounded-app-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-app-tint";
+const SENTENCE_ROW =
+    "hover:bg-app-hover rounded-app-sm text-app-label flex min-h-8.5 w-full shrink-0 items-center gap-2 px-2 py-1.5 text-start outline-none focus-visible:bg-app-hover wrap-anywhere whitespace-normal";
+
+function Tick({ show }: { show: boolean }) {
+    return show ? (
+        <HugeiconsIcon className="text-app-ink ms-auto shrink-0" icon={Tick02Icon} size={15} strokeWidth={2} />
+    ) : null;
+}
+
+export function AccountFilter({ anchor, quiet }: { anchor?: PopoverAnchor; quiet: boolean }) {
+    const { filters, ledger, setFilters } = useDashboard();
+    const { money } = useDisplayFormat();
+    const { filters: copy } = useIntlayer("dashboard-home");
+    const { filters: base } = useIntlayer("dashboard");
+    const { forget, matches, search } = useFilterSearch(base.searchAccounts.value);
+    const accounts = openAccounts(ledger.books);
+    if (accounts.length < 2) {
+        return null;
+    }
+    const balances = new Map(
+        accountBalances(ledger, filters.range, quiet, []).accounts.map((each) => [each.id, each.balance])
+    );
+    let label: ReactNode = copy.allAccounts;
+    if (filters.accounts.length === 1) {
+        const only = ledger.accounts.get(filters.accounts[0] ?? "")?.name;
+        label = only || copy.accountsCount({ count: 1 });
+    } else if (filters.accounts.length > 0) {
+        label = copy.accountsCount({ count: filters.accounts.length });
+    }
+    return (
+        <Popover onOpenChange={forget}>
+            <PopoverTrigger className={SENTENCE_LINK}>{label}</PopoverTrigger>
+            <PopoverContent align="end" anchor={anchor} className="w-67 max-w-[calc(100vw-2rem)] p-1.5" sideOffset={6}>
+                {search(false)}
+                <div className="dash-menu-list flex max-h-80 flex-col gap-0.5 overflow-y-auto">
+                    <button
+                        aria-pressed={filters.accounts.length === 0}
+                        className={`${SENTENCE_ROW} ${filters.accounts.length === 0 ? "font-medium" : ""}`}
+                        onClick={() => setFilters({ accounts: [] })}
+                        type="button"
+                    >
+                        <span>{base.allAccounts}</span>
+                        <Tick show={filters.accounts.length === 0} />
+                    </button>
+                    <Separator className="bg-app-rule" />
+                    {accounts
+                        .filter((account) => matches(account.name))
+                        .map((account) => {
+                            const on = filters.accounts.includes(account.localId);
+                            return (
+                                <button
+                                    aria-pressed={on}
+                                    className={SENTENCE_ROW}
+                                    key={account.localId}
+                                    onClick={() =>
+                                        setFilters({ accounts: toggledAccounts(filters.accounts, account.localId) })
+                                    }
+                                    type="button"
+                                >
+                                    <AccountTile account={accountLook(account)} size="sm" />
+                                    <span className={`min-w-0 flex-1 ${on ? "font-medium" : ""}`}>{account.name}</span>
+                                    <span className="dash-figure text-app-muted text-app-caption">
+                                        {money(balances.get(account.localId) ?? 0, ledger.currency)}
+                                    </span>
+                                    <Tick show={on} />
+                                </button>
+                            );
+                        })}
+                </div>
+            </PopoverContent>
+        </Popover>
+    );
+}
+
+export function CategoryFilter({ anchor }: { anchor?: PopoverAnchor }) {
+    const { filters, ledger, setFilters } = useDashboard();
+    const { money } = useDisplayFormat();
+    const { filters: copy } = useIntlayer("dashboard-home");
+    const { filters: base } = useIntlayer("dashboard");
+    const { forget, matches, search } = useFilterSearch(base.searchCategories.value);
+    const categoryName = useCategoryName();
+    const choices = categoryChoices(ledger, filters.range, { accounts: filters.accounts }, filters.categories);
+    const rows = [...choices.recent, ...choices.all].filter((each) => matches(categoryName(each)));
+    const picked = filters.categories;
+    let label: ReactNode = copy.allCategories;
+    if (picked.length === 1) {
+        const category = ledger.categories.get(picked[0] ?? "");
+        label = category ? categoryName(category) : copy.allCategories;
+    } else if (picked.length > 1) {
+        label = copy.categoriesCount({ count: picked.length });
+    }
+    const toggle = (id: string) => {
+        setFilters({
+            categories: picked.includes(id) ? picked.filter((each) => each !== id) : [...picked, id],
+        });
+    };
+    return (
+        <Popover onOpenChange={forget}>
+            <PopoverTrigger className={SENTENCE_LINK}>{label}</PopoverTrigger>
+            <PopoverContent align="end" anchor={anchor} className="w-67 max-w-[calc(100vw-2rem)] p-1.5" sideOffset={6}>
+                {search(false)}
+                <div className="dash-menu-list flex max-h-80 flex-col gap-0.5 overflow-y-auto">
+                    <button
+                        aria-pressed={picked.length === 0}
+                        className={`${SENTENCE_ROW} ${picked.length === 0 ? "font-medium" : ""}`}
+                        onClick={() => setFilters({ categories: [] })}
+                        type="button"
+                    >
+                        <span>{base.allCategories}</span>
+                        <Tick show={picked.length === 0} />
+                    </button>
+                    <Separator className="bg-app-rule" />
+                    {rows.map((category) => {
+                        const on = picked.includes(category.id);
+                        return (
+                            <button
+                                aria-pressed={on}
+                                className={SENTENCE_ROW}
+                                key={category.id}
+                                onClick={() => toggle(category.id)}
+                                type="button"
+                            >
+                                <span
+                                    aria-hidden
+                                    className="size-2 shrink-0 rounded-full"
+                                    style={{ backgroundColor: category.color }}
+                                />
+                                <span className={`min-w-0 flex-1 ${on ? "font-medium" : ""}`}>
+                                    {categoryName(category)}
+                                </span>
+                                <span className="dash-figure text-app-muted text-app-caption">
+                                    {money(category.total, ledger.currency)}
+                                </span>
+                                <Tick show={on} />
+                            </button>
+                        );
+                    })}
+                </div>
+            </PopoverContent>
+        </Popover>
+    );
+}
+
+export function CategoryMenu({ compact = false }: { compact?: boolean }) {
     const { filters, ledger, setFilters } = useDashboard();
     const { filters: copy } = useIntlayer("dashboard");
     const categoryName = useCategoryName();
@@ -354,7 +480,6 @@ export function CategoryMenu({ compact = false, home = false }: { compact?: bool
         <FilterMenu
             compact={compact}
             count={filters.categories.length}
-            allLabel={home ? copy.allCategories : undefined}
             icon={Tag01Icon}
             label={copy.categoryChip}
             onClear={() => setFilters({ categories: [] })}

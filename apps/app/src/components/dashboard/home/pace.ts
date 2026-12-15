@@ -1,4 +1,6 @@
-import { partsOf, round, rowsOf } from "../../../lib/dashboard-series-ledger";
+import { decimalsFor } from "@outlayr/money/currency";
+
+import { partsBetween, partsOf, round, rowsOf, total } from "../../../lib/dashboard-series-ledger";
 import type { Ledger, Scope } from "../../../lib/dashboard-series-ledger";
 import { priorSlice } from "../../../lib/dashboard-series-period";
 import type { Period } from "../../../lib/dashboard-series-period";
@@ -56,3 +58,65 @@ export function spendingPace(ledger: Ledger, period: Period, scope: Scope, categ
 }
 
 export type PacePoint = ReturnType<typeof spendingPace>[number];
+
+export interface PaceCallout {
+    /** The biggest category's amount on that day. */
+    amount: number;
+    day: string;
+    topId: string;
+    /** All spending on that day, which decides whether the day earns a callout. */
+    total: number;
+}
+
+const CALLOUT_PERCENT = 15;
+const HUNDRED = 100;
+const MAX_CALLOUTS = 2;
+
+/**
+ * Days whose spending is at least 15% of the period, ranked by total,
+ * labelled with that day's top category.
+ */
+export function paceCallouts(
+    ledger: Ledger,
+    period: Period,
+    scope: Scope,
+    categories: readonly string[]
+): PaceCallout[] {
+    const through = ledger.today < period.to ? ledger.today : period.to;
+    if (period.from > through) {
+        return [];
+    }
+    const picked = new Set(categories);
+    const rows = partsBetween(ledger, scope, period.from, through, false).filter(
+        (row) => picked.size === 0 || picked.has(row.topId)
+    );
+    const scale = 10 ** decimalsFor(ledger.currency);
+    const periodSpent = Math.round(total(ledger, rows) * scale);
+    if (periodSpent <= 0) {
+        return [];
+    }
+    const byDay = Map.groupBy(rows, (row) => row.day);
+    const days: PaceCallout[] = [];
+    for (const [day, dayRows] of byDay) {
+        const dayTotal = total(ledger, dayRows);
+        if (Math.round(dayTotal * scale) * HUNDRED < periodSpent * CALLOUT_PERCENT) {
+            continue;
+        }
+        let amount = 0;
+        let topId = "";
+        for (const [id, categoryRows] of Map.groupBy(dayRows, (row) => row.topId)) {
+            const value = total(ledger, categoryRows);
+            if (value > amount || (value === amount && (topId === "" || id < topId))) {
+                amount = value;
+                topId = id;
+            }
+        }
+        if (topId !== "") {
+            days.push({ amount, day, topId, total: dayTotal });
+        }
+    }
+    return days
+        .toSorted((a, b) => b.total - a.total || a.day.localeCompare(b.day))
+        .slice(0, MAX_CALLOUTS)
+        .toSorted((a, b) => a.day.localeCompare(b.day));
+}

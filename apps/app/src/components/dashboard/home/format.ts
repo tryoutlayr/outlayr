@@ -7,7 +7,7 @@ import { useIntlayer, useLocale } from "react-intlayer";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { UNCATEGORIZED_ID } from "@/lib/dashboard-series-ledger";
 import type { LedgerCategory } from "@/lib/dashboard-series-ledger";
-import { isCustomKey, rangeKindOf } from "@/lib/dashboard-series-period";
+import { isCustomKey, isPeriodKey, priorSlice, rangeKindOf } from "@/lib/dashboard-series-period";
 import type { Period } from "@/lib/dashboard-series-period";
 import { useNumberLocale } from "@/lib/exchange-locale";
 import { moneyFormatter } from "@/lib/money-format";
@@ -92,10 +92,22 @@ export function categoryTone(color: string | undefined) {
     return tone;
 }
 
+export function staggerStyle(index: number): CSSProperties {
+    // SAFETY: --i is a custom property the row entry animation reads; CSSProperties does not list it.
+    return { "--i": index } as CSSProperties;
+}
+
 export function usePeriodTitle(firstDayOfMonth: number, currentKey: string) {
-    const date = useDateFormat();
     const { locale } = useLocale();
+    return periodTitleFor(firstDayOfMonth, currentKey, locale);
+}
+
+export function periodTitleFor(firstDayOfMonth: number, currentKey: string, locale: keyof typeof LANGUAGES) {
+    const date = dateFormats(LANGUAGES[locale]);
     return (period: Period) => {
+        if (period.from.slice(0, YEAR_LENGTH) !== period.to.slice(0, YEAR_LENGTH)) {
+            return `${date.full(period.from)} - ${date.full(period.to)}`;
+        }
         const title =
             firstDayOfMonth === 1
                 ? titled(date.month(period.key), locale)
@@ -158,3 +170,36 @@ export function useWholeMoney(currency: string) {
 export const percentChange = (delta: number) => `${delta > 0 ? "+" : ""}${(delta * 100).toFixed(1)}%`;
 
 export const timeOfDay = (instant: number, offset: number) => new Date(instant + offset).toISOString().slice(11, 16);
+
+export interface PeriodName {
+    long: string;
+    short: string;
+}
+
+export function usePaceNames() {
+    const { filters, ledger } = useDashboard();
+    const { locale } = useLocale();
+    const date = useDateFormat();
+    const { rangeLabel } = useIntlayer("dashboard").filters;
+    const prior = priorSlice(filters.range, ledger.today, ledger.firstDayOfMonth);
+    const calendar = isPeriodKey(filters.range.key) && ledger.firstDayOfMonth === 1;
+    const name = (period: Period): PeriodName => {
+        if (calendar) {
+            const month = titled(date.month(period.key), locale);
+            return { long: month, short: month };
+        }
+        // Year-to-date and its comparison can have identical month and day labels.
+        const format = filters.range.to.slice(0, 4) === prior.from.slice(0, 4) ? date.day : date.full;
+        const from = format(period.from);
+        const label = period.from === period.to ? from : rangeLabel({ from, to: format(period.to) }).value;
+        // The chart's end labels have one short line: the day the cumulative total reached.
+        return { long: label, short: date.day(period.to) };
+    };
+    return {
+        current: name({
+            ...filters.range,
+            to: ledger.today < filters.range.to ? ledger.today : filters.range.to,
+        }),
+        previous: name(prior),
+    };
+}

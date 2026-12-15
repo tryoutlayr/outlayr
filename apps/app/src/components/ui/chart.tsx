@@ -1,0 +1,207 @@
+"use client";
+
+import * as React from "react";
+import * as RechartsPrimitive from "recharts";
+import type { TooltipPayloadEntry, TooltipValueType } from "recharts";
+
+import { cn } from "@/lib/utils";
+
+const INITIAL_DIMENSION = { height: 200, width: 320 } as const;
+
+export type ChartConfig = Record<
+    string,
+    {
+        label?: React.ReactNode;
+        color?: string;
+    }
+>;
+
+const ChartContext = React.createContext<ChartConfig | null>(null);
+
+function useChart() {
+    const config = React.useContext(ChartContext);
+    if (config === null) {
+        throw new Error("useChart must be used within a <ChartContainer />");
+    }
+    return config;
+}
+
+function ChartStyle({ id, config }: { id: string; config: ChartConfig }) {
+    const variables = Object.entries(config)
+        .filter(([, item]) => item.color !== undefined)
+        .map(([key, item]) => `  --color-${key}: ${item.color};`);
+    if (variables.length === 0) {
+        return null;
+    }
+    const css = `[data-chart="${id}"] {\n${variables.join("\n")}\n}`;
+    return <style>{css}</style>;
+}
+
+function ChartContainer({
+    id,
+    className,
+    children,
+    config,
+    initialDimension = INITIAL_DIMENSION,
+    ...props
+}: React.ComponentProps<"div"> & {
+    config: ChartConfig;
+    children: React.ComponentProps<typeof RechartsPrimitive.ResponsiveContainer>["children"];
+    initialDimension?: {
+        width: number;
+        height: number;
+    };
+}) {
+    const uniqueId = React.useId();
+    const chartId = `chart-${id ?? uniqueId.replaceAll(":", "")}`;
+
+    return (
+        <ChartContext.Provider value={config}>
+            <div
+                data-slot="chart"
+                data-chart={chartId}
+                className={cn(
+                    "flex justify-center [&_.recharts-layer]:outline-hidden [&_.recharts-surface]:outline-hidden",
+                    className
+                )}
+                {...props}
+            >
+                <ChartStyle config={config} id={chartId} />
+                <RechartsPrimitive.ResponsiveContainer initialDimension={initialDimension}>
+                    {children}
+                </RechartsPrimitive.ResponsiveContainer>
+            </div>
+        </ChartContext.Provider>
+    );
+}
+
+const ChartTooltip = RechartsPrimitive.Tooltip;
+
+export interface ChartTooltipContentProps extends Omit<React.ComponentProps<"div">, "color" | "content"> {
+    active?: boolean;
+    color?: string;
+    hideIndicator?: boolean;
+    hideLabel?: boolean;
+    indicator?: "dashed" | "dot" | "line";
+    itemCaption?: (item: TooltipPayloadEntry) => string | undefined;
+    label?: React.ReactNode;
+    labelClassName?: string;
+    labelFormatter?: (label: React.ReactNode, payload: readonly TooltipPayloadEntry[]) => React.ReactNode;
+    nameKey?: string;
+    payload?: readonly TooltipPayloadEntry[];
+    valueFormatter?: (value: TooltipValueType | undefined) => React.ReactNode;
+}
+
+function ChartTooltipContent({
+    active,
+    payload,
+    className,
+    indicator = "dot",
+    hideLabel = false,
+    hideIndicator = false,
+    itemCaption,
+    label,
+    labelFormatter,
+    labelClassName,
+    valueFormatter,
+    color,
+    nameKey,
+}: ChartTooltipContentProps) {
+    const config = useChart();
+    if (active !== true || !payload?.length) {
+        return null;
+    }
+
+    const labelKey = nameKey ?? (label === undefined || label === null ? "value" : String(label));
+    const displayLabel = config[labelKey]?.label ?? label;
+    let tooltipLabel: React.ReactNode = null;
+    if (!hideLabel) {
+        if (labelFormatter && displayLabel !== undefined) {
+            tooltipLabel = (
+                <div className={cn("dash-figure font-medium", labelClassName)}>
+                    {labelFormatter(displayLabel, payload)}
+                </div>
+            );
+        } else if (displayLabel !== undefined && displayLabel !== null && displayLabel !== "") {
+            tooltipLabel = <div className={cn("dash-figure font-medium", labelClassName)}>{displayLabel}</div>;
+        }
+    }
+    const nestLabel = payload.length === 1 && indicator !== "dot";
+
+    return (
+        <div
+            className={cn(
+                "border-app-strong bg-app-float text-app-ink rounded-app-lg grid min-w-32 items-start gap-1.5 border px-2.5 py-1.5 shadow-(--shadow-app-popover)",
+                className
+            )}
+        >
+            {nestLabel ? null : tooltipLabel}
+            <div className="grid gap-1.5">
+                {payload
+                    .filter((item) => item.type !== "none")
+                    .map((item, index) => {
+                        const key = nameKey ?? String(item.name ?? item.dataKey ?? "value");
+                        const itemConfig = config[key] ?? config[String(item.dataKey ?? "value")];
+                        const indicatorColor = color ?? item.color ?? item.fill;
+                        const caption = itemCaption?.(item);
+                        const displayName = itemConfig?.label ?? item.name;
+                        let displayValue: React.ReactNode = "";
+                        if (item.value != null) {
+                            displayValue =
+                                valueFormatter === undefined ? String(item.value) : valueFormatter(item.value);
+                        }
+                        return (
+                            <div
+                                className={cn(
+                                    "flex w-full flex-wrap items-center gap-2",
+                                    indicator === "dot" ? "items-center" : "items-stretch"
+                                )}
+                                key={`${key}-${index}`}
+                            >
+                                {hideIndicator ? null : (
+                                    <div
+                                        className={cn("shrink-0 rounded-[2px]", {
+                                            "h-2.5 w-2.5": indicator === "dot",
+                                            "w-0 border-[1.5px] border-dashed bg-transparent": indicator === "dashed",
+                                            "my-0.5": nestLabel && indicator === "dashed",
+                                            "w-1": indicator === "line",
+                                        })}
+                                        style={
+                                            indicator === "dashed"
+                                                ? { borderColor: indicatorColor }
+                                                : { backgroundColor: indicatorColor }
+                                        }
+                                    />
+                                )}
+                                <div
+                                    className={cn(
+                                        "flex flex-1 justify-between gap-x-4 leading-none",
+                                        nestLabel ? "items-end" : "items-center"
+                                    )}
+                                >
+                                    <div className="grid min-w-0 gap-1.5">
+                                        {nestLabel ? tooltipLabel : null}
+                                        <span className="text-app-muted">
+                                            {caption === undefined ? (
+                                                displayName
+                                            ) : (
+                                                <span className="flex flex-col gap-0.5">
+                                                    <span>{displayName}</span>
+                                                    <span className="dash-figure text-app-caption">{caption}</span>
+                                                </span>
+                                            )}
+                                        </span>
+                                    </div>
+                                    <span className="text-app-ink dash-figure font-medium whitespace-nowrap">
+                                        {displayValue}
+                                    </span>
+                                </div>
+                            </div>
+                        );
+                    })}
+            </div>
+        </div>
+    );
+}
+
+export { ChartContainer, ChartStyle, ChartTooltip, ChartTooltipContent, useChart };

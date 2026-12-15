@@ -1,12 +1,13 @@
 import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
 import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Button } from "panelui-web/button";
+import { Button as PanelButton } from "panelui-web/button";
 import type { ComponentProps } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { useAccountFlows } from "@/components/dashboard/accounts/flows";
 import { useBudgetFlows } from "@/components/dashboard/budgets/flow-context";
+import { Button } from "@/components/ui/button";
 
 import type { SetupState, SetupStep } from "./model";
 
@@ -44,7 +45,7 @@ export function SetupHero({ setup }: { setup: SetupState }) {
         accounts.open(setup.step === "account" ? { kind: "create", type: "bank" } : { kind: "entry" });
     };
     return (
-        <section className="app-panel flex flex-col items-start gap-x-6 gap-y-4 p-5 @xl:flex-row @xl:items-center">
+        <section className="border-app-rule flex min-w-0 flex-col items-start gap-x-6 gap-y-4 border-y py-5 @xl:flex-row @xl:items-center">
             <div className="min-w-0 flex-1">
                 <h2 className="text-app-compact @xl:text-app-heading font-semibold">{title}</h2>
                 <ol className="mt-2.5 flex flex-wrap gap-x-5 gap-y-2">
@@ -70,7 +71,11 @@ export function SetupHero({ setup }: { setup: SetupState }) {
                     })}
                 </ol>
             </div>
-            <Button onClick={start} size="lg">
+            <Button
+                className="bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground h-app-control px-3 shadow-(--shadow-app-tint)"
+                onClick={start}
+                type="button"
+            >
                 <HugeiconsIcon icon={Add01Icon} strokeWidth={2} />
                 {cta}
             </Button>
@@ -78,7 +83,7 @@ export function SetupHero({ setup }: { setup: SetupState }) {
     );
 }
 
-export function PhoneButton(button: ComponentProps<typeof Button>) {
+export function PhoneButton(button: ComponentProps<typeof PanelButton>) {
     const { phoneHint } = useIntlayer("dashboard-home").setup;
-    return <Button aria-disabled title={phoneHint.value} {...button} />;
+    return <PanelButton aria-disabled title={phoneHint.value} {...button} />;
 }

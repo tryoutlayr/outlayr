@@ -52,7 +52,7 @@ export function useDashboard() {
 const NONE: readonly string[] = [];
 
 // A light ledger holds only recent rows, so "all" reaches past its cutoff and Home waits for the history.
-const earliestDay = ({ offsetAt, opening, rows, today }: Ledger) =>
+export const earliestDay = ({ offsetAt, opening, rows, today }: Ledger) =>
     opening === null
         ? rows.reduce((first, row) => (row.day < first ? row.day : first), today)
         : isoDay(opening.cutoff - 1, offsetAt(opening.cutoff - 1));
