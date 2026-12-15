@@ -21,10 +21,13 @@ export async function eraseIfDeleted(ctx: LateWriteCtx, userId: string, failed =
     await ctx.scheduler.runAfter(CONFIRM_AFTER_MS, internal.accountDeletion.eraseLateWrites, args);
 }
 
-// A timeout can still leave a customer upstream. Check after the attempt, including on failure.
+// A gateway error says nothing about whether the write landed upstream.
+export const unsettled = (response: { readonly status: number }) => response.status >= 500;
+
+// A timeout can still leave a customer upstream. Check after the attempt, including on failure or interruption.
 export const afterUpstreamWrite =
-    (userId: string) =>
-    <A, E, R>(self: Effect.Effect<A, E, R>) =>
+    <A>(userId: string, uncertain?: (value: A) => boolean) =>
+    <B extends A, E, R>(self: Effect.Effect<B, E, R>) =>
         self.pipe(
             Effect.onExit((exit) =>
                 // Every Convex action provides the context; a plain unit run of an HTTP helper has nothing to check.
@@ -32,7 +35,11 @@ export const afterUpstreamWrite =
                     Effect.flatMap(
                         Option.match({
                             onNone: () => Effect.void,
-                            onSome: (ctx) => Effect.promise(() => eraseIfDeleted(ctx, userId, Exit.isFailure(exit))),
+                            onSome: (ctx) => {
+                                const failed =
+                                    Exit.isFailure(exit) || (uncertain !== undefined && uncertain(exit.value));
+                                return Effect.promise(() => eraseIfDeleted(ctx, userId, failed));
+                            },
                         })
                     )
                 )

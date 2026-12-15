@@ -772,6 +772,30 @@ describe("writes during account deletion", () => {
         }
     );
 
+    it("rechecks a store read that answered 504 for a deletion that starts afterwards", async () => {
+        vi.useFakeTimers();
+        try {
+            const { client, resume, start, t, userId } = await preparedAccount();
+            let subscriber = false;
+            vi.stubGlobal("fetch", async (input: URL, init?: RequestInit) => {
+                if (String(input) !== `https://api.revenuecat.com/v1/subscribers/${userId}`) {
+                    return Response.json({ deletion_errors: [] });
+                }
+                subscriber = init?.method !== "DELETE";
+                return Response.json({}, { status: subscriber ? 504 : 404 });
+            });
+            await client.action(api.revenuecat.syncFromStore, {});
+            expect(subscriber).toBeTruthy();
+            await start();
+            await t.mutation(api.accountDeletion.advance, resume);
+            vi.advanceTimersByTime(15 * 60_000);
+            await t.finishInProgressScheduledFunctions();
+            expect(subscriber).toBeFalsy();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it("retries a queued RevenueCat deletion before the delayed confirmation", async () => {
         vi.useFakeTimers();
         try {

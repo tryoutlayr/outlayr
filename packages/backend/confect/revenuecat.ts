@@ -17,7 +17,7 @@ import * as Schema from "effect/Schema";
 import { components, internal } from "../convex/_generated/api";
 import type { Campaign } from "./checkout";
 import { bankingEntitlement, proAccounts, revenueCatSecretKey } from "./lib/config";
-import { afterUpstreamWrite } from "./lib/lateWrites";
+import { afterUpstreamWrite, unsettled } from "./lib/lateWrites";
 
 const REVENUECAT_TIMEOUT = Duration.seconds(10);
 const SUBSCRIBERS_URL = "https://api.revenuecat.com/v1/subscribers";
@@ -201,10 +201,10 @@ const postAttributes = Effect.fn("RevenueCat.postAttributes")(function* postAttr
             HttpClientRequest.bodyJsonUnsafe({ attributes })
         )
     ).pipe(
+        // Inside the timeout and before the fallbacks, so an interrupted or 5xx write still queues the recheck.
+        afterUpstreamWrite(appUserId, unsettled),
         Effect.flatMap((response) => (isOk(response.status) ? Effect.void : labelUnsent(response.status))),
         Effect.timeout(REVENUECAT_TIMEOUT),
-        // Before the fallback, so a timed-out write still queues the delayed recheck.
-        afterUpstreamWrite(appUserId),
         Effect.catchTags({ HttpClientError: labelUnsent, TimeoutError: labelUnsent })
     );
 });
@@ -262,14 +262,14 @@ export const storeSubscriber = Effect.fn("RevenueCat.storeSubscriber")(function*
     return yield* HttpClient.execute(
         HttpClientRequest.get(subscriberUrl(appUserId)).pipe(HttpClientRequest.bearerToken(secretKey.value))
     ).pipe(
+        // RevenueCat's GET creates a missing customer, so it counts as a write.
+        afterUpstreamWrite(appUserId, unsettled),
         Effect.flatMap((response) =>
             isOk(response.status)
                 ? decodeSubscriberResponse(response).pipe(Effect.map(({ subscriber }) => subscriber))
                 : Effect.succeed(null)
         ),
         Effect.timeout(REVENUECAT_TIMEOUT),
-        // RevenueCat's GET creates a missing customer, so it counts as a write.
-        afterUpstreamWrite(appUserId),
         Effect.catchTags({
             HttpClientError: subscriberUnread,
             SchemaError: () => Effect.succeed(null),
