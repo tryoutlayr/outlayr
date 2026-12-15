@@ -82,7 +82,8 @@
         "./valuation": "./src/valuation.ts",
         "./voice-currency": "./src/voice-currency.ts",
         "./referrals": "./src/referrals.ts",
-        "./transaction-csv": "./src/transaction-csv.ts"
+        "./transaction-csv": "./src/transaction-csv.ts",
+        "./zoned-calendar": "./src/zoned-calendar.ts"
     },
     "scripts": {
         "check-types": "tsc --noEmit",
