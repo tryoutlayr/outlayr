@@ -1,4 +1,4 @@
-import { createContext, use } from "react";
+import { createContext, useContext } from "react";
 import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 
@@ -18,17 +18,17 @@ const DetailPaneContext = createContext(false);
 
 /** Set while a list shows its detail beside it: a row selects instead of pushing, and marks itself when selected. */
 export function useListSelection(): ListSelection | null {
-    return use(ListSelectionContext);
+    return useContext(ListSelectionContext);
 }
 
 /** A pushed screen rendered in a detail pane: the screen beside it owns the header, so it declares none. */
 export function useInDetailPane(): boolean {
-    return use(DetailPaneContext);
+    return useContext(DetailPaneContext);
 }
 
 /** Header chrome a pushed screen declares (title, back button, toolbar), dropped inside a detail pane. */
 export function ScreenChrome({ children }: { children: ReactNode }) {
-    return use(DetailPaneContext) ? null : children;
+    return useContext(DetailPaneContext) ? null : children;
 }
 
 /** A list with the selected row's detail beside it, for a wide screen. */

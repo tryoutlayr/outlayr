@@ -1,4 +1,4 @@
-import { createContext, use } from "react";
+import { createContext, useContext } from "react";
 
 import { SwipeableTransactionRow } from "./swipeable-transaction-row";
 import type { SwipeableTransactionRowProps } from "./swipeable-transaction-row";
@@ -7,7 +7,7 @@ import type { SwipeableTransactionRowProps } from "./swipeable-transaction-row";
 export const LogSelectedIdContext = createContext<string | null>(null);
 
 export function useLogSelectedId(): string | null {
-    return use(LogSelectedIdContext);
+    return useContext(LogSelectedIdContext);
 }
 
 /** A day-list row that marks itself while the detail beside the list shows it. */

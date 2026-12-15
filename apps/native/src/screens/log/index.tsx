@@ -43,12 +43,13 @@ import { useAiConsent } from "@/data/settings";
 import type { AiConsent } from "@/data/settings-core";
 import { useSubscriptionSuggestions } from "@/data/subscription-suggestions";
 import { useLoggedTransactions } from "@/data/transactions";
-import type { TransactionWithCategory } from "@/data/transactions";
+import type { LoggedTransactions, TransactionWithCategory } from "@/data/transactions";
 import { LOG_PAGE_DAYS } from "@/data/transactions-core";
 import { logTransferBounds, useLogTransfers } from "@/data/transfer-log";
 import { useDeferredDelete } from "@/data/use-deferred-delete";
 import { useNow } from "@/data/use-now";
 import { useValuationIn } from "@/data/use-valuation";
+import type { Valuation } from "@/data/valuation-source";
 import { useValuedCurrencies } from "@/data/valued-currencies";
 import type { Database } from "@/db/client";
 import type { AuthGate } from "@/domain/auth-gate";
@@ -207,8 +208,32 @@ function useTailGrouping<T extends DayGroupable>(currency: string, rates: RateTa
     return next.group;
 }
 
-function noRowsToShow(filter: LogFilter, listCount: number, tailCount: number): boolean {
-    return filter === "all" && listCount === 0 && tailCount === 0;
+// Keep merging and grouping in one hook so the compiler can cache both across tour and author updates.
+function useLogSections(
+    { head, splitMs, tail }: LoggedTransactions,
+    filteredRows: readonly TransactionWithCategory[],
+    transferRows: readonly TransferLogRow[],
+    listFilter: LogFilter,
+    monthly: boolean,
+    isPending: (row: PendingDeleteRow) => boolean,
+    { displayCurrency: currency, rates }: Valuation,
+    zone: LedgerZone
+) {
+    const groupTail = useTailGrouping<LogRow>(currency, rates, zone);
+    const tailTransfers = transferRows.filter((transfer) => transfer.day.getTime() < splitMs);
+    const listRows = headListRows(listFilter, head, filteredRows, transferRows, splitMs);
+    const tailRows = listFilter === "all" ? mergeByRecency(tail, tailTransfers) : [];
+    const visibleRows = listRows.filter((row) => !isPending(row));
+    const keptTail = tailRows.filter((row) => !isPending(row));
+    const visibleTail = keptTail.length === tailRows.length ? tailRows : keptTail;
+    const headSections = groupByDay(visibleRows, currency, rates, zone);
+    const tailSections = groupTail(visibleTail);
+    const sections = monthly
+        ? groupByMonth(visibleRows, currency, rates, zone)
+        : joinDaySections(headSections, tailSections, () =>
+              groupByDay([...visibleRows, ...visibleTail], currency, rates, zone)
+          );
+    return { hasRows: listRows.length + tailRows.length > 0, sections, visibleRows, visibleTail };
 }
 
 function nothingToList(sectionCount: number, filter: LogMenuFilter, upcomingCount: number) {
@@ -268,11 +293,15 @@ function LogEmptyScreen({
     );
 }
 
-function layoutFor(screenWidth: number, wide: boolean, tablet: boolean) {
+// A hook result lets the compiler cache the list sections even though the detail pane also reads threeColumn.
+function useLogLayout() {
+    const wide = useWideScreen();
+    const { width: screenWidth } = useScreenSize();
+    const tablet = useTablet();
     const padWide = tablet && wide;
     // Android's app bar sits over the summary pane and keeps the chip; iPad's bar spans every pane, so it moves down.
     const paneChip = isPad && wide;
-    return { padWide, paneChip, threeColumn: padWide && screenWidth >= THREE_COLUMN_MIN_WIDTH };
+    return { padWide, paneChip, threeColumn: padWide && screenWidth >= THREE_COLUMN_MIN_WIDTH, wide };
 }
 
 type LogRow = TransactionWithCategory | TransferLogRow;
@@ -381,10 +410,7 @@ export function Log() {
     const markReviewed = useAtomCommand(markReviewedCommand);
     const { access, waiting } = useAutologUsage(db);
     const router = useRouter();
-    const wide = useWideScreen();
-    const { width: screenWidth } = useScreenSize();
-    const tablet = useTablet();
-    const { padWide, paneChip, threeColumn } = layoutFor(screenWidth, wide, tablet);
+    const { padWide, paneChip, threeColumn, wide } = useLogLayout();
     const { separator } = useColors();
     const t = useTranslation();
     const { language } = useLanguage();
@@ -452,7 +478,8 @@ export function Log() {
         ? filterDetail(filter, { cursor, firstWeekday, zone })
         : filterScopeLabel(t, filter, activeCategoryId ? categoryMeta.get(activeCategoryId)?.name : null);
 
-    const { head, reachedEnd, splitMs, tail } = useLoggedTransactions(db, nowMs, days, readingHead);
+    const logged = useLoggedTransactions(db, nowMs, days, readingHead);
+    const { head, reachedEnd, tail } = logged;
     const transferBounds = logTransferBounds({
         cursor,
         filter: listFilter,
@@ -491,26 +518,27 @@ export function Log() {
     const openRowActions = useTransactionRowActions(nowMs, requestDelete);
     const cardOptions = { currency, showCents, swapTimeLabel, use24Hour, zone };
     const shareDay = useDayCardShare(cardOptions);
-    const groupTail = useTailGrouping<TransactionWithCategory | TransferLogRow>(currency, rates, zone);
     const isPending = (row: PendingDeleteRow) =>
         goesWithPendingDelete(row, pendingId, pendingCuotas) || pendingPurchase.has(row.id);
     // Filtered like the day sections, or a deleted future row lingers under the undo toast.
     const upcomingRows = showUpcomingSection ? upcoming.rows.filter((row) => !isPending(row)) : [];
-    const today = zonedCalendar(zone).startOfLocalDay(nowMs);
-
-    const tailTransfers = transferRows.filter((transfer) => transfer.day.getTime() < splitMs);
-    const listRows = headListRows(listFilter, head, filteredRows, transferRows, splitMs);
-    const tailRows = listFilter === "all" ? mergeByRecency(tail, tailTransfers) : [];
-    const noRows = noRowsToShow(listFilter, listRows.length, tailRows.length);
+    const { hasRows, sections, visibleRows, visibleTail } = useLogSections(
+        logged,
+        filteredRows,
+        transferRows,
+        listFilter,
+        monthly,
+        isPending,
+        valuation,
+        zone
+    );
+    const noRows = listFilter === "all" && !hasRows;
     // Counted directly, since a day filter with no rows is not the empty state but still has nothing to point at.
-    useTourAutoStart("log", listRows.length + tailRows.length > 0);
+    useTourAutoStart("log", hasRows);
     useTourAutoStart(
         "subscriptions",
         !noRows && listFilter === "all" && upcomingRows.some((row) => row.recurringType !== RECURRING_TYPE.none)
     );
-    const visibleRows = listRows.filter((row) => !isPending(row));
-    const keptTail = tailRows.filter((row) => !isPending(row));
-    const visibleTail = keptTail.length === tailRows.length ? tailRows : keptTail;
     const reviewRows = useReviewQueue(db).filter((row) => !goesWithPendingDelete(row, pendingId, pendingCuotas));
     const { authorKey, authorOf } = useEntryAuthors([
         ...reviewRows,
@@ -520,13 +548,7 @@ export function Log() {
         ...transferRows,
         ...upcomingRows,
     ]);
-    const headSections = groupByDay(visibleRows, currency, rates, zone);
-    const tailSections = groupTail(visibleTail);
-    const sections = monthly
-        ? groupByMonth(visibleRows, currency, rates, zone)
-        : joinDaySections(headSections, tailSections, () =>
-              groupByDay([...visibleRows, ...visibleTail], currency, rates, zone)
-          );
+
     // In the sections themselves, so a recycled cell re-renders when the target or the consent moves.
     const suggestId = suggestTargetId(
         sections.flatMap((section) => section.data),
@@ -535,6 +557,7 @@ export function Log() {
     );
     // LegendList's SectionList keeps `extraData` to itself, so what rows read rides on each section.
     const view = { ...cardOptions, authorKey, language, monthly, suggestId, threeColumn };
+    const today = zonedCalendar(zone).startOfLocalDay(nowMs);
     const listSections = sections.map((section, index) => ({
         ...section,
         first: index === 0,

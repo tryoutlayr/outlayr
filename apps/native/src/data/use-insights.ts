@@ -63,6 +63,15 @@ export interface UseInsightsResult {
     total: number;
 }
 
+// The compiler can reuse a hook result across the query and aggregation without dropping the window caches.
+function useInsightsCalendar(db: Database) {
+    return {
+        firstDayOfMonth: useMeta(db, "firstDayOfMonth"),
+        firstWeekday: useMeta(db, "firstWeekday"),
+        zone: useLedgerZone(db),
+    };
+}
+
 export function useInsights(
     db: Database,
     nowMs: number,
@@ -70,11 +79,7 @@ export function useInsights(
     measure: InsightsMeasure,
     offset = 0
 ): UseInsightsResult {
-    const calendar = {
-        firstDayOfMonth: useMeta(db, "firstDayOfMonth"),
-        firstWeekday: useMeta(db, "firstWeekday"),
-        zone: useLedgerZone(db),
-    };
+    const calendar = useInsightsCalendar(db);
     // Passed explicitly: a cached result would freeze a `runtimeLanguage()` default on the previous language.
     const { language } = useLanguage();
 

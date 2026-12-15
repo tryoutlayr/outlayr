@@ -413,6 +413,8 @@ function useNetWorthIn(db: Database, valuation: Valuation, nowMs: number): NetWo
     const cells = useSettledCells(db, settledAt);
     const { displayCurrency } = valuation;
     const rates = useBalanceRates(db, displayCurrency, rows);
+    // A hook between building the map and reading it costs the compiler the series cache.
+    const zone = useLedgerZone(db);
     const byAccount = new Map<string, PlottedCell[]>();
     for (const { accountId, ...cell } of cells) {
         if (accountId == null) {
@@ -425,7 +427,7 @@ function useNetWorthIn(db: Database, valuation: Valuation, nowMs: number): NetWo
             byAccount.set(accountId, [cell]);
         }
     }
-    const series = netWorthSeries(rows, byAccount, rates, settledAt, displayCurrency, useLedgerZone(db));
+    const series = netWorthSeries(rows, byAccount, rates, settledAt, displayCurrency, zone);
     const overview = accountsOverview(rows, cells, displayCurrency, rates, settledAt);
     return { overview, series };
 }

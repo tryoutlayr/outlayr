@@ -4,7 +4,7 @@ import * as Effect from "effect/Effect";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import * as Schema from "effect/Schema";
-import { createContext, use, useCallback, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 
 import { AUTH_RESTORE_BUDGET_MS, authGate } from "@/domain/auth-gate";
@@ -46,7 +46,7 @@ const restoreBudgetAtom = Atom.make(Effect.sleep(Duration.millis(AUTH_RESTORE_BU
 );
 
 export function useAuthSession(): AuthSession {
-    return use(AuthSessionContext);
+    return useContext(AuthSessionContext);
 }
 
 export function AuthSessionProvider({ children }: { children: ReactNode }) {

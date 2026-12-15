@@ -1,4 +1,4 @@
-import { createContext, use } from "react";
+import { createContext, useContext } from "react";
 import type { ViewInstance } from "react-native";
 
 import type { TourRect } from "./callout-layout";
@@ -45,7 +45,7 @@ export interface TourContextValue {
 export const TourContext = createContext<TourContextValue | undefined>(undefined);
 
 export function useTour(): TourContextValue {
-    const context = use(TourContext);
+    const context = useContext(TourContext);
     if (!context) {
         throw new Error("useTour must be used within TourProvider");
     }

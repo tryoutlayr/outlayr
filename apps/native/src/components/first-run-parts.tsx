@@ -1,6 +1,6 @@
 import { Stack } from "expo-router";
 import { Button } from "panelui-native/components/button";
-import { createContext, use } from "react";
+import { createContext, useContext } from "react";
 import type { ReactNode } from "react";
 import { Platform, useWindowDimensions, View } from "react-native";
 import Animated, {
@@ -29,7 +29,7 @@ export const AsideShownContext = createContext(false);
 
 /** Step art that the receipt column already draws on a roomy landscape iPad. */
 export function UnlessAside({ children }: { children: ReactNode }) {
-    return use(AsideShownContext) ? null : children;
+    return useContext(AsideShownContext) ? null : children;
 }
 
 export const SHORT_SCREEN_HEIGHT = 700;

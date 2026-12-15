@@ -231,7 +231,7 @@ function DetailBody({
     const { showCents } = useDisplaySettings().state;
     const accounts = useAccounts(db);
     const zone = useLedgerZone(db);
-    const transactionRows = useAccountTransactions(db, account.id).map(paidFromAccount);
+    const transactions = useAccountTransactions(db, account.id);
     const transferRows = useAccountTransfers(db, account.id);
     const person = isPerson(account);
     const liability = toAccountKind(account.kind) === "liability";
@@ -243,7 +243,6 @@ function DetailBody({
     const paymentSheetRef = useRef<BottomSheetModal>(null);
     const [balanceSignIn, setBalanceSignIn] = useState<LinkedBankAccount | null>(null);
     const moveRows = useOutsideMoveRows(db, account, t("debts.field.outside"));
-    const liveMoves = moveRows.filter((row) => row.id !== pendingId);
     const pendingPurchase = usePendingPurchaseRows(db, useDeferredDelete("purchase").pendingId);
     const bankOverview = useBankOverview();
     const cardPayments = useCardPayments(!person && bankEntryShown(bankOverview, BANKING_READY), nowMs);
@@ -382,6 +381,9 @@ function DetailBody({
             ? { asOf: linked.account.balance.asOf, institution: linked.account.institution }
             : null;
     const relink = balanceSignInFor(bankOverview, account.id);
+    // Keep the derived arrays below the last hook so the compiler can cache the day sections.
+    const transactionRows = transactions.map(paidFromAccount);
+    const liveMoves = moveRows.filter((row) => row.id !== pendingId);
     const rows = mergeByRecency(
         mergeByRecency(
             mergeByRecency(

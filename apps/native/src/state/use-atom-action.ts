@@ -2,7 +2,7 @@ import { RegistryContext } from "@effect/atom-react/RegistryContext";
 import type * as Cause from "effect/Cause";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
-import { use } from "react";
+import { useContext } from "react";
 
 import { runAtomCommand } from "./atom-command";
 import type { AtomCommand, AtomCommandOptions } from "./atom-command";
@@ -40,6 +40,6 @@ export function useAtomAction<W, A, E>(
     handlers: AtomActionHandlers<A, E> = {},
     options?: AtomCommandOptions
 ) {
-    const registry = use(RegistryContext);
+    const registry = useContext(RegistryContext);
     return (input: W) => fireAtomCommand(registry, command, input, handlers, options);
 }

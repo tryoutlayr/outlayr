@@ -2,7 +2,7 @@ import { useAtom, useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-re
 import { RegistryContext } from "@effect/atom-react/RegistryContext";
 import * as Atom from "effect/reactivity/Atom";
 import * as Schema from "effect/Schema";
-import { use, useId } from "react";
+import { use, useContext, useId } from "react";
 import { makeMutable, withSpring } from "react-native-reanimated";
 import type { SharedValue } from "react-native-reanimated";
 
@@ -113,7 +113,7 @@ export function useSetLinkedWebsite(): (logo: MerchantWebsiteLogo) => void {
 }
 
 export function useIdentityReads() {
-    const registry = use(RegistryContext);
+    const registry = useContext(RegistryContext);
     return {
         draft: () => registry.get(draftAtom),
         linkedWebsite: () => registry.get(linkedWebsiteAtom),

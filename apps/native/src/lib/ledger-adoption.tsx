@@ -1,6 +1,6 @@
 import { RegistryContext } from "@effect/atom-react/RegistryContext";
 import * as Cause from "effect/Cause";
-import { createContext, use, useCallback, useMemo, useRef, useState } from "react";
+import { createContext, use, useCallback, useContext, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
 import { useDatabase } from "@/contexts/local-data-context";
@@ -39,7 +39,7 @@ const SETTLED: LedgerAdoption = {
 const LedgerAdoptionContext = createContext<LedgerAdoption>(SETTLED);
 
 export function useLedgerAdoption(): LedgerAdoption {
-    return use(LedgerAdoptionContext);
+    return useContext(LedgerAdoptionContext);
 }
 
 function shownStatus(holding: boolean, skipping: boolean, reconciled: AdoptionStatus): AdoptionStatus {

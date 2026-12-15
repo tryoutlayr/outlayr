@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { createContext, use } from "react";
+import { createContext, useContext } from "react";
 
 import { CATALOGS, EN } from "./catalog";
 import type { TranslatableKey } from "./catalog";
@@ -46,7 +46,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
 }
 
 function useLanguageContext(): LanguageContextValue {
-    const context = use(LanguageContext);
+    const context = useContext(LanguageContext);
     if (!context) {
         throw new Error("useTranslation must be used within LanguageProvider");
     }

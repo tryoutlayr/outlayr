@@ -1,4 +1,4 @@
-import { createContext, use } from "react";
+import { createContext, useContext } from "react";
 import type { ReactNode } from "react";
 import { View } from "react-native";
 import Animated from "react-native-reanimated";
@@ -21,8 +21,8 @@ const SentenceTextContext = createContext<string | null>(null);
 const SentenceRuleContext = createContext<number | null>(null);
 
 export function useSentenceStyle(): SentenceStyle {
-    const textClassName = use(SentenceTextContext);
-    const ruleBottom = use(SentenceRuleContext);
+    const textClassName = useContext(SentenceTextContext);
+    const ruleBottom = useContext(SentenceRuleContext);
     if (textClassName === null || ruleBottom === null) {
         throw new Error("A sentence part must render inside a <Sentence>");
     }

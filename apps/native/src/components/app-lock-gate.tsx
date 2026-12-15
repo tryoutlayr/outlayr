@@ -2,7 +2,7 @@ import { useAtomValue } from "@effect/atom-react/Hooks";
 import SquareLock02Icon from "@hugeicons-pro/core-solid-rounded/SquareLock02Icon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import { createContext, use, useRef, useState, useSyncExternalStore } from "react";
+import { createContext, useContext, useRef, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import { AppState, Pressable, View } from "react-native";
 
@@ -23,7 +23,7 @@ import { useColors } from "@/theme/use-colors";
 const LockOpenContext = createContext(true);
 
 export function useAppLockOpen(): boolean {
-    return use(LockOpenContext);
+    return useContext(LockOpenContext);
 }
 
 // Holds the shield over `children` rather than unmounting them, which would discard the navigation stack.
