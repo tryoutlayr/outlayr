@@ -1,17 +1,28 @@
+import ChevronDownIcon from "@hugeicons/core-free-icons/ChevronDownIcon";
+import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
+import { HugeiconsIcon } from "@hugeicons/react";
 import { BUDGET_TYPE, periodEnd, startOfPeriod } from "@outlayr/money/budget-window";
 import { addDays } from "@outlayr/money/calendar";
+import { zoneOffsets } from "@outlayr/money/ledger-zone";
 import { isoWeek, monthGrid, weekDays, weekdayOrder } from "@outlayr/money/time-grid";
+import { zoneChoices, zoneCity } from "@outlayr/money/zone-choices";
 import { LANGUAGES } from "@outlayr/shared/i18n";
+import { useDbClient } from "@tanstack/react-db";
+import { Button } from "panelui-web/button";
+import { Command } from "panelui-web/command";
 import { Select } from "panelui-web/select";
-import { useContext, useId, useSyncExternalStore } from "react";
+import { useContext, useId, useState, useSyncExternalStore } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 import { SkeletonBox } from "skullet/react";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { SelectContent } from "@/components/ui/select-content";
 import { LedgerSettingsContext, useDisplayFormat } from "@/lib/ledger-settings";
+import { profileOf } from "@/lib/ledger-write";
+import { useLedgerProfiles } from "@/lib/profile-registry";
 
-import { subscribeMinute } from "./minute";
+import { currentMinute, subscribeMinute } from "./minute";
 import { Choice, Row, SectionHead, SettingsCard, Tray, useSaveSettings } from "./parts";
 
 const SUNDAY = 1;
@@ -45,8 +56,12 @@ export function Time() {
     const { time } = copy;
     const { clockTime } = useDisplayFormat();
     const clock = useSyncExternalStore<string | null>(subscribeMinute, nowClock, serverClock);
+    const now = useSyncExternalStore(subscribeMinute, currentMinute, serverMinute);
+    const activeProfile = profileOf(useDbClient());
+    const profiles = useLedgerProfiles();
+    const ownLedger = activeProfile === null || profiles.some((profile) => profile.id === activeProfile);
+    const browserZone = useSyncExternalStore<string | null>(noSubscribe, browserTimeZone, serverZone);
     const { today } = useDashboard().ledger;
-    const zoneOffset = timeZone ? zoneLabel(timeZone) : null;
     return (
         <Tray>
             <SectionHead title={copy.sections.time} />
@@ -108,15 +123,158 @@ export function Time() {
                 </Row>
             </SettingsCard>
             <SettingsCard title={time.timeZone}>
-                <Row
-                    hint={
-                        <span className="font-app-mono">{timeZone ? `${timeZone}, ${zoneOffset}` : time.notSet}</span>
-                    }
-                    label={time.zone}
+                <HomeZone
+                    browserZone={browserZone}
+                    disabled={!ownLedger}
+                    home={timeZone}
+                    now={now}
+                    onPick={(zone) => save({ homeTimeZone: zone })}
                 />
             </SettingsCard>
             <Calendar firstWeekday={firstWeekday === MONDAY ? MONDAY : SUNDAY} today={today} />
         </Tray>
+    );
+}
+
+const noSubscribe = () => () => undefined;
+
+const browserTimeZone = () => {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    return zoneOffsets(zone) === null ? null : zone;
+};
+
+const serverZone = () => null;
+
+const two = (value: number) => String(value).padStart(2, "0");
+
+const localDay = (at: number) => {
+    const date = new Date(at);
+    return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
+};
+
+function HomeZone({
+    browserZone,
+    disabled,
+    home,
+    now,
+    onPick,
+}: {
+    browserZone: string | null;
+    disabled: boolean;
+    home: string | null;
+    now: number;
+    onPick: (zone: string) => void;
+}) {
+    const { time } = useIntlayer("dashboard-settings");
+    const { locale } = useLocale();
+    const { date } = LANGUAGES[locale];
+    const { clockTime } = useDisplayFormat();
+    const [open, setOpen] = useState(false);
+    const weekday = new Intl.DateTimeFormat(date, { timeZone: "UTC", weekday: "short" });
+    const homeOffset = home === null ? null : zoneOffsets(home);
+    const browserOffset = browserZone === null ? null : zoneOffsets(browserZone);
+    const browserDiffers = homeOffset !== null && browserOffset !== null && homeOffset(now) !== browserOffset(now);
+    const label =
+        home === null ? (
+            time.notSet
+        ) : (
+            <>
+                {zoneCity(home)}, <span className="font-app-mono tabular-nums">{zoneLabel(home)}</span>
+            </>
+        );
+    const browserDay = localDay(now);
+    const all = open ? zoneChoices(now, [home, browserZone]) : [];
+    const browserChoice = browserZone === null ? null : (all.find((choice) => choice.id === browserZone) ?? null);
+    const choices = all.filter((choice) => choice.id !== browserZone);
+    const row = (choice: { id: string; city: string; offsetMinutes: number }, browser: boolean) => {
+        const selected = home === choice.id;
+        const wall = new Date(now + choice.offsetMinutes * 60_000);
+        const clock = clockTime(`${two(wall.getUTCHours())}:${two(wall.getUTCMinutes())}`);
+        const day = wall.toISOString().slice(0, 10);
+        const timeLabel = day === browserDay ? clock : `${weekday.format(wall)} ${clock}`;
+        return (
+            <Command.Item
+                aria-current={selected}
+                key={browser ? "browser" : choice.id}
+                kind={
+                    <span className="flex items-center gap-1.5">
+                        <span className="font-app-mono tabular-nums">{timeLabel}</span>
+                        <span className="flex size-3.5 items-center justify-center">
+                            {selected ? <HugeiconsIcon className="text-app-tint" icon={Tick02Icon} size={14} /> : null}
+                        </span>
+                    </span>
+                }
+                onSelect={() => {
+                    onPick(choice.id);
+                    setOpen(false);
+                }}
+                textValue={
+                    browser ? `${choice.city} ${choice.id} ${time.thisBrowser.value}` : `${choice.city} ${choice.id}`
+                }
+                value={browser ? `browser:${choice.id}` : choice.id}
+            >
+                <span className={selected ? "font-semibold" : undefined}>
+                    {choice.city}
+                    {browser ? (
+                        <span className="text-app-muted">
+                            {" · "}
+                            {time.thisBrowser}
+                        </span>
+                    ) : null}
+                </span>
+            </Command.Item>
+        );
+    };
+    return (
+        <Row
+            hint={
+                <>
+                    <span className="block">{time.homeZoneHint}</span>
+                    {!disabled && browserDiffers && browserZone !== null ? (
+                        <span className="block">
+                            {time.browserZone({ city: zoneCity(browserZone) })}{" "}
+                            <button
+                                className="text-app-tint rounded-app-xs focus-visible:ring-ring font-medium outline-none hover:underline focus-visible:ring-2"
+                                onClick={() => onPick(browserZone)}
+                                type="button"
+                            >
+                                {time.useBrowserZone}
+                            </button>
+                        </span>
+                    ) : null}
+                </>
+            }
+            label={time.homeTimeZone}
+        >
+            <Popover onOpenChange={setOpen} open={open}>
+                <PopoverTrigger
+                    disabled={disabled}
+                    render={<Button className="gap-1.5" disabled={disabled} size="sm" variant="outline" />}
+                >
+                    <span>{label}</span>
+                    <HugeiconsIcon className="text-app-muted" icon={ChevronDownIcon} size={14} />
+                </PopoverTrigger>
+                <PopoverContent align="end" className="w-80 p-2.5" sideOffset={4}>
+                    <Command
+                        className="-mx-2 w-auto border-0 bg-transparent shadow-none"
+                        label={time.homeTimeZone.value}
+                        variant="compact"
+                    >
+                        <Command.Input autoFocus className="max-sm:text-base" placeholder={time.searchZone.value} />
+                        <Command.List className="max-h-80 flex-none overflow-y-auto">
+                            <Command.Empty>{time.zoneNone}</Command.Empty>
+                            {browserChoice ? (
+                                <>
+                                    {row(browserChoice, true)}
+                                    <Command.Separator />
+                                </>
+                            ) : null}
+                            {choices.map((choice) => row(choice, false))}
+                        </Command.List>
+                    </Command>
+                </PopoverContent>
+            </Popover>
+        </Row>
     );
 }
 
@@ -126,6 +284,7 @@ const nowClock = () => {
 };
 
 const serverClock = () => null;
+const serverMinute = () => 0;
 
 function zoneLabel(timeZone: string) {
     try {

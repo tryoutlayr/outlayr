@@ -83,6 +83,7 @@
         "./voice-currency": "./src/voice-currency.ts",
         "./referrals": "./src/referrals.ts",
         "./transaction-csv": "./src/transaction-csv.ts",
+        "./zone-choices": "./src/zone-choices.ts",
         "./zoned-calendar": "./src/zoned-calendar.ts"
     },
     "scripts": {
