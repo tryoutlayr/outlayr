@@ -43,6 +43,7 @@ Start with the [README](../README.md). Internal notes keep decisions, constraint
 - [Merchant logos](./operations/merchant-logos.md)
 - [Photo files](./operations/photo-files.md)
 - [Stuck guest retirement](./operations/guest-retirement.md)
+- [Stuck account deletion](./operations/account-deletion-stuck.md)
 - [Auth signing key (JWKS)](./operations/auth-signing-key.md)
 - [Old email rate limits](./operations/auth-rate-limit-cleanup.md)
 - [Production origin lockdown](./operations/production-origin.md)

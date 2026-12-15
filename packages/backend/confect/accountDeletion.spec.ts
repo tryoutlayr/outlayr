@@ -157,7 +157,7 @@ export default GroupSpec.make()
     .addFunction(
         FunctionSpec.internalMutation({
             name: "settleFinish",
-            args: () => ({ alerted: Schema.Boolean, jobId: Id("accountDeletionJobs") }),
+            args: () => ({ alerted: Schema.Boolean, done: Schema.Boolean, jobId: Id("accountDeletionJobs") }),
             returns: () => Schema.Null,
         })
     );

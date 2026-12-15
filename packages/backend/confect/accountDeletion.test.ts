@@ -1354,6 +1354,8 @@ describe("finishing a deletion its phone abandoned", () => {
     async function runFinisher(t: TestConvex<typeof schema>) {
         await t.mutation(internal.accountDeletion.finishAbandoned, {});
         await t.finishAllScheduledFunctions(vi.runAllTimers);
+        // The cron's own cadence.
+        vi.advanceTimersByTime(HOUR);
     }
 
     const postHogErasures = (fetchMock: ReturnType<typeof stubUpstream>) =>
@@ -1407,6 +1409,21 @@ describe("finishing a deletion its phone abandoned", () => {
         await runFinisher(t);
 
         const { _id: jobId } = await jobFor(t, resumeSecret);
+        await t.action(internal.accountDeletion.finishJob, { jobId });
+
+        await expect(jobFor(t, resumeSecret)).resolves.toMatchObject({ phase: "billingErased" });
+        await expect(authRows(t, "user", owner.userId)).resolves.toHaveLength(1);
+    });
+
+    it("leaves a job to the run that already started on it", async () => {
+        vi.useFakeTimers();
+        stubUpstream(200);
+        const { owner, resumeSecret, t } = await purgedJob();
+        await t.action(api.accountDeletion.eraseBilling, { resumeSecret });
+        await expireBy(t, resumeSecret, 49 * HOUR);
+        const { _id: jobId } = await jobFor(t, resumeSecret);
+        await t.run((ctx) => ctx.db.patch(jobId, { finishStartedAt: Date.now() }));
+
         await t.action(internal.accountDeletion.finishJob, { jobId });
 
         await expect(jobFor(t, resumeSecret)).resolves.toMatchObject({ phase: "billingErased" });

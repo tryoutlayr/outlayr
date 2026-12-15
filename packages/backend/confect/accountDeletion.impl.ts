@@ -668,7 +668,8 @@ const advanceById = FunctionImpl.make(
     )
 );
 
-const BILLING_CLAIM_MS = 15 * 60 * 1000;
+// Longer than any action can run, so a live holder never loses its claim; a crashed one frees it after this.
+const RUN_LIMIT_MS = 40 * 60 * 1000;
 const BILLING_WAIT = Duration.seconds(2);
 const BILLING_WAIT_ROUNDS = 30;
 
@@ -709,7 +710,7 @@ const claimBilling = FunctionImpl.make(
             ) {
                 return { kind: "busy" as const };
             }
-            const claimedUntil = now + BILLING_CLAIM_MS;
+            const claimedUntil = now + RUN_LIMIT_MS;
             yield* writer.table(accountDeletionJobsTable).patch(job._id, { billingClaimedUntil: claimedUntil });
             return { claimedUntil, jobId: job._id, kind: "erase" as const, userId };
         },
@@ -958,11 +959,11 @@ const finishAbandoned = FunctionImpl.make(
             ),
             { concurrency: "unbounded" }
         );
-        // Jobs already reported go last, so a handful that keep failing cannot starve newer ones.
+        // Least recently tried first, so jobs that keep failing take turns with newer ones instead of starving them.
         const due = batches
             .flat()
             .filter((job) => finishable(job, now))
-            .sort((a, b) => Number(a.stuckAlertedAt !== undefined) - Number(b.stuckAlertedAt !== undefined))
+            .sort((a, b) => (a.lastFinishAt ?? 0) - (b.lastFinishAt ?? 0))
             .slice(0, FINISH_BATCH);
         for (const job of due) {
             yield* scheduler.runAfter(Duration.zero, refs.internal.accountDeletion.finishJob, { jobId: job._id });
@@ -981,21 +982,19 @@ const finishJob = FunctionImpl.make(
             return null;
         }
         let { alerted } = run;
+        let reached: string = run.phase;
         const report = Effect.fn("AccountDeletion.reportStuck")(function* reportStuck(cause: unknown) {
-            yield* Console.error("[accountDeletion] abandoned deletion did not finish", run.phase, cause);
+            yield* Console.error("[accountDeletion] abandoned deletion did not finish", reached, cause);
             if (alerted) {
                 return;
             }
             // Recorded only once delivered, so a failed send is tried again on the next run.
-            alerted = yield* captureBackendAlert("account_deletion_stuck", {
-                phase: run.phase,
-                provider: run.provider,
-            });
+            alerted = yield* captureBackendAlert("account_deletion_stuck", { phase: reached, provider: run.provider });
             if (alerted) {
-                yield* runMutation(refs.internal.accountDeletion.settleFinish, { alerted: true, jobId });
+                yield* runMutation(refs.internal.accountDeletion.settleFinish, { alerted: true, done: false, jobId });
             }
         });
-        // The previous run never settled: it hit the action time limit, or its alert never went out.
+        // The previous run never settled: it died at the action time limit, or its alert never went out.
         if (run.interrupted) {
             yield* report("previous run did not settle");
         }
@@ -1011,6 +1010,7 @@ const finishJob = FunctionImpl.make(
                     return "yielded" as const;
                 }
                 ({ phase } = status);
+                reached = phase;
             }
             return phase;
         });
@@ -1018,11 +1018,13 @@ const finishJob = FunctionImpl.make(
         if (Exit.isSuccess(finished) && finished.value === "complete") {
             return null;
         }
-        if (Exit.isSuccess(finished) && finished.value === "yielded") {
-            yield* runMutation(refs.internal.accountDeletion.settleFinish, { alerted: false, jobId });
-            return null;
+        if (Exit.isFailure(finished) || finished.value !== "yielded") {
+            yield* report(finished);
         }
-        yield* report(finished);
+        // An undelivered alert keeps the run marked unsettled, so the next run sends it again.
+        if (alerted || (Exit.isSuccess(finished) && finished.value === "yielded")) {
+            yield* runMutation(refs.internal.accountDeletion.settleFinish, { alerted: false, done: true, jobId });
+        }
         return null;
     }, Effect.orDie)
 );
@@ -1037,7 +1039,11 @@ const beginFinish = FunctionImpl.make(
         if (!job || !finishable(job, now)) {
             return null;
         }
-        yield* writer.table(accountDeletionJobsTable).patch(job._id, { finishStartedAt: now });
+        // Another run, from the cron or by hand, is still within the action time limit.
+        if (job.finishStartedAt !== undefined && now - job.finishStartedAt < RUN_LIMIT_MS) {
+            return null;
+        }
+        yield* writer.table(accountDeletionJobsTable).patch(job._id, { finishStartedAt: now, lastFinishAt: now });
         return {
             alerted: job.stuckAlertedAt !== undefined,
             interrupted: job.finishStartedAt !== undefined,
@@ -1050,18 +1056,16 @@ const beginFinish = FunctionImpl.make(
 const settleFinish = FunctionImpl.make(
     spec,
     "settleFinish",
-    Effect.fn("AccountDeletion.settleFinish")(function* settleFinish({ alerted, jobId }) {
+    Effect.fn("AccountDeletion.settleFinish")(function* settleFinish({ alerted, done, jobId }) {
         const writer = yield* DatabaseWriter;
         const job = yield* jobById(jobId);
-        if (job) {
+        if (job && alerted) {
             yield* writer
                 .table(accountDeletionJobsTable)
-                .patch(
-                    job._id,
-                    alerted
-                        ? { finishStartedAt: undefined, stuckAlertedAt: yield* Clock.currentTimeMillis }
-                        : { finishStartedAt: undefined }
-                );
+                .patch(job._id, { stuckAlertedAt: yield* Clock.currentTimeMillis });
+        }
+        if (job && done) {
+            yield* writer.table(accountDeletionJobsTable).patch(job._id, { finishStartedAt: undefined });
         }
         return null;
     }, Effect.orDie)
