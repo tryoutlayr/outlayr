@@ -159,9 +159,15 @@ const recorded = (["leave", "review", "other"] as const).flatMap((uncategorized)
                     .map((a) => (a.uid === other ? { ...a, title: title ?? "" } : a));
                 const movement = transfer(income ? { toAmount: 2 * scale } : { fromAmount: 75 * scale });
                 const targets = Object.fromEntries(accounts.map(({ uid }) => [uid, uid === other ? skip : fresh]));
+                const ordinary = entry({
+                    accountUid: income ? "b" : "a",
+                    currency: income ? "USD" : "VES",
+                    amount: 1,
+                    defaultAmount: null,
+                });
                 return history(
                     `${uncategorized} ${income ? "income" : "expense"} other=${title} scale=${scale}`,
-                    { accounts, transfers: [movement] },
+                    { accounts, entries: uncategorized === "leave" ? [] : [ordinary], transfers: [movement] },
                     { accounts: targets, uncategorized }
                 );
             })
@@ -180,6 +186,26 @@ const recorded = (["leave", "review", "other"] as const).flatMap((uncategorized)
 });
 
 const ledgerAccount = { id: "wallet", name: "Ledger", kind: "liability", currency: "VES" } as const;
+
+const linkedTransfers = ["wallet", "savings"].flatMap((accountId) => {
+    const accounts = [account("a"), account("b", { position: 1 })];
+    const choices = { accounts: { a: existing, b: { ...existing, accountId } } };
+    const ledger = { accounts: [ledgerAccount, { ...ledgerAccount, id: "savings", name: "Savings" }] };
+    return [
+        history(
+            `recorded wallet to ${accountId}`,
+            { accounts, transfers: [transfer({ toCurrency: "VES", toAmount: 75 })] },
+            choices,
+            ledger
+        ),
+        history(
+            `pair wallet to ${accountId}`,
+            { accounts, entries: [entry(), entry({ uid: "in", accountUid: "b", income: true })] },
+            choices,
+            ledger
+        ),
+    ];
+});
 
 const pairedWithVoucher = [ledgerAccount.id, null].map((accountId) =>
     history(
@@ -231,22 +257,35 @@ const pairs = [
     )
 );
 
-function transferRows({ entries, transfers }: ImportPlan) {
+function transferRows({ entries, transfers, categories }: ImportPlan) {
     return {
         entries: entries
-            .map(({ date, ...row }) => ({ ...row, day: date.toISOString().slice(0, 10) }))
-            .sort((a, b) => Number(a.income) - Number(b.income)),
+            .map(({ date, categoryKey, ...row }) => ({
+                ...row,
+                category: categoryKey === null ? null : categories.find((c) => c.key === categoryKey)?.name,
+                day: date.toISOString().slice(0, 10),
+            }))
+            .sort((a, b) => Number(a.income) - Number(b.income) || a.amount - b.amount),
         transfers: transfers.map(({ date, ...row }) => ({ ...row, day: date.toISOString().slice(0, 10) })),
     };
 }
 
-function transferModel({ snapshot, choices, ledger }: History) {
-    const landing = (uid: string | null) => {
-        const target = uid == null ? undefined : choices.accounts[uid];
-        if (!target || target.kind === "skip") {
-            return null;
+function landingKey(sourceUid: string | null, choices: ImportChoices): string | null {
+    let uid = sourceUid;
+    while (uid != null) {
+        const target = choices.accounts[uid];
+        if (target?.kind !== "merge") {
+            return target && target.kind !== "skip" ? uid : null;
         }
-        return target.kind === "merge" ? target.intoUid : uid;
+        uid = target.intoUid;
+    }
+    return null;
+}
+
+function transferModel({ snapshot, choices, ledger }: History) {
+    const destination = (key: string) => {
+        const target = choices.accounts[key];
+        return target?.kind === "existing" ? `existing:${target.accountId}` : `new:${key}`;
     };
     const [record] = snapshot.transfers;
     const kept = snapshot.entries.filter((e) => {
@@ -263,6 +302,17 @@ function transferModel({ snapshot, choices, ledger }: History) {
             )
         );
     });
+    const entries = kept.map(({ accountUid, amount, currency, income, day: localDay, defaultAmount }) => ({
+        accountKey: landingKey(accountUid, choices),
+        amount,
+        currency,
+        income,
+        category: choices.uncategorized === "other" ? "Other" : null,
+        exchangeRate: currency === "VES" && amount > 0 && defaultAmount ? amount / defaultAmount : null,
+        note: "",
+        unreviewed: choices.uncategorized === "review",
+        day: localDay,
+    }));
     const [outgoing, incoming] = kept;
     const movement =
         record ??
@@ -280,9 +330,14 @@ function transferModel({ snapshot, choices, ledger }: History) {
             : null);
     if (movement) {
         const { fromAccountUid, toAccountUid, fromAmount, toAmount, fromCurrency, toCurrency, note } = movement;
-        const fromAccountKey = landing(fromAccountUid);
-        const toAccountKey = landing(toAccountUid);
-        if (fromAccountKey && toAccountKey && fromAccountKey !== toAccountKey && Math.min(fromAmount, toAmount) > 0) {
+        const fromAccountKey = landingKey(fromAccountUid, choices);
+        const toAccountKey = landingKey(toAccountUid, choices);
+        if (
+            fromAccountKey &&
+            toAccountKey &&
+            destination(fromAccountKey) !== destination(toAccountKey) &&
+            Math.min(fromAmount, toAmount) > 0
+        ) {
             return {
                 entries: [],
                 transfers: [
@@ -308,29 +363,16 @@ function transferModel({ snapshot, choices, ledger }: History) {
                 amount,
                 currency: income ? toCurrency : fromCurrency,
                 income,
-                categoryKey: null,
+                category: null,
                 exchangeRate: null,
                 note: ["Transfer", other?.title.trim()].filter(Boolean).join(" "),
                 unreviewed: false,
                 day: record.day,
             };
-            return { entries: amount > 0 ? [entryRow] : [], transfers: [] };
+            return { entries: amount > 0 ? [...entries, entryRow] : entries, transfers: [] };
         }
     }
-    return {
-        entries: kept.map(({ accountUid, amount, currency, income, day: localDay, defaultAmount }) => ({
-            accountKey: landing(accountUid),
-            amount,
-            currency,
-            income,
-            categoryKey: null,
-            exchangeRate: currency === "VES" && amount > 0 && defaultAmount ? amount / defaultAmount : null,
-            note: "",
-            unreviewed: false,
-            day: localDay,
-        })),
-        transfers: [],
-    };
+    return { entries, transfers: [] };
 }
 
 const openingHistories = [-4, 5.5].flatMap((hours) => {
@@ -345,6 +387,15 @@ const openingHistories = [-4, 5.5].flatMap((hours) => {
     const movement = transfer({ toCurrency: "VES", toAmount: 75 });
     return [
         history(`${hours} empty`, { accounts }, choices, ledger),
+        history(
+            `${hours} two-hop merge`,
+            {
+                accounts,
+                entries: [entry({ day: "2024-02-25" }), entry({ uid: "later", accountUid: "b" })],
+            },
+            { accounts: { a: { kind: "merge", intoUid: "b" }, b: { kind: "merge", intoUid: "c" }, c: fresh } },
+            ledger
+        ),
         history(
             `${hours} opening`,
             {
@@ -410,11 +461,9 @@ function openingDates({ snapshot, choices, ledger }: History) {
         if (choice?.kind !== "existing" && choice?.kind !== "new") {
             return [];
         }
-        const starts = events.flatMap(({ uid, date }) => {
-            const target = uid && choices.accounts[uid];
-            const member = uid === key || (target && target.kind === "merge" && target.intoUid === key);
-            return date && member ? [Date.parse(date) - ledger.offset] : [];
-        });
+        const starts = events.flatMap(({ uid, date }) =>
+            date && landingKey(uid, choices) === key ? [Date.parse(date) - ledger.offset] : []
+        );
         return [{ key, time: starts.length ? Math.min(...starts) : now }];
     });
 }
@@ -568,7 +617,7 @@ describe("import plan details", () => {
             authority: `${decision}Use the earliest ledger day touching the account or any merged member, including stated opening days and unwritten movements, or the plan instant when none exists.`,
             statement:
                 "Every planned account opens at the ledger start of the earliest member opening, source entry or transfer day, even after cutoff, skipMatches or a category skip, or at build time with no such day.",
-            limits: "One merge level, fixed UTC offsets of -4 and +5:30, a frozen clock and valid calendar days.",
+            limits: "Up to two merge levels, fixed UTC offsets of -4 and +5:30, a frozen clock and valid calendar days.",
         },
         owns: ["src/plan.ts#planAccounts", "src/plan.ts#landingTargets", "src/analysis.ts#matchedEntryUids"],
         work: { ratio: 1 },
@@ -581,6 +630,7 @@ describe("import plan details", () => {
                 "cutoff",
                 "skipMatches",
                 "merged transfer",
+                "two-hop merge",
                 "skipped category",
                 "east",
                 "west",
@@ -592,6 +642,11 @@ describe("import plan details", () => {
             choices.start.kind,
             ...(expected.some((a) => a.time === now) ? ["now"] : []),
             ...(snapshot.accounts.some((a) => a.openingDay) ? ["opening"] : []),
+            ...(Object.values(choices.accounts).some(
+                (target) => target.kind === "merge" && choices.accounts[target.intoUid]?.kind === "merge"
+            )
+                ? ["two-hop merge"]
+                : []),
             ...(snapshot.transfers.some((t) => t.fromAccountUid === "a" && t.toAccountUid === "b")
                 ? ["merged transfer"]
                 : []),
@@ -706,12 +761,12 @@ describe("import plan details", () => {
         law: {
             authority: `${decision}Recorded transfers preserve notes verbatim, pairs have empty notes and one-sided transfers become reviewed, uncategorized entries without rates naming the other source account, whatever the uncategorized choice (confirmed as a bug fix the same day).`,
             statement:
-                "For every positive transfer between distinct targets keep the original note or an empty note for a pair, and for one landing end write its expense or income with no category or rate, unreviewed false and Transfer followed by the other trimmed title if present, under every uncategorized choice.",
-            limits: "One recorded transfer or one unambiguous pair per backup, including skipped and missing ends, same-target pairs and zero amounts at the positive boundary. The pair can have one matching or unassigned ledger voucher on the same day.",
+                "For every positive transfer between distinct targets keep the original note or an empty note for a pair. Drop same-account recorded transfers and keep same-account pairs as plain entries. For one landing end write its expense or income with no category or rate, unreviewed false and Transfer followed by the other trimmed title if present. Only the ordinary expense follows the review or Other choice.",
+            limits: "One recorded transfer or one unambiguous pair per backup, including skipped and missing ends, shared or distinct existing targets and zero amounts at the positive boundary. The pair can have one matching or unassigned ledger voucher on the same day.",
         },
         owns: ["src/plan.ts#buildImportPlan", "src/analysis.ts#matchedEntryUids"],
         histories: {
-            enumerated: [...recorded, ...pairs, ...pairedWithVoucher],
+            enumerated: [...recorded, ...pairs, ...pairedWithVoucher, ...linkedTransfers],
             states: [
                 "leave",
                 "review",
@@ -722,6 +777,10 @@ describe("import plan details", () => {
                 "absent",
                 "pair",
                 "merged",
+                "same existing pair",
+                "same existing recorded",
+                "mixed review",
+                "mixed other",
                 "skipped",
                 "zero",
                 "recorded",
@@ -736,11 +795,19 @@ describe("import plan details", () => {
                 states.push(expected.transfers.length ? "unclaimed voucher" : "matched end");
             }
             const [record] = snapshot.transfers;
+            const { a: from, b: to } = choices.accounts;
+            if (from?.kind === "existing" && to?.kind === "existing" && from.accountId === to.accountId) {
+                states.push(record ? "same existing recorded" : "same existing pair");
+            }
             if (expected.transfers.length) {
                 states.push(record ? "recorded" : "pair");
             }
-            if (record && expected.entries.length) {
-                states.push(expected.entries[0]?.income ? "income" : "expense");
+            const transferEntry = expected.entries.find((row) => row.note);
+            if (record && transferEntry) {
+                states.push(transferEntry.income ? "income" : "expense");
+                if (snapshot.entries.length) {
+                    states.push(`mixed ${choices.uncategorized}`);
+                }
             }
             if (snapshot.accounts.some((a) => !a.title.trim())) {
                 states.push("blank");

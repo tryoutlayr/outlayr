@@ -612,10 +612,16 @@ function planCategories(
     return planned;
 }
 
+function sameLandingAccount(fromKey: string, toKey: string, targets: ReadonlyMap<string, string | null>): boolean {
+    const existingId = targets.get(fromKey);
+    return fromKey === toKey || (existingId != null && existingId === targets.get(toKey));
+}
+
 function planPairTransfers(
     snapshot: ImportSnapshot,
     analysis: ImportAnalysis,
     choices: ImportChoices,
+    targets: ReadonlyMap<string, string | null>,
     matched: ReadonlySet<string>,
     offsetAt: OffsetAt
 ) {
@@ -635,7 +641,12 @@ function planPairTransfers(
         }
         const fromKey = outgoing.accountUid == null ? null : resolveAccount(outgoing.accountUid, choices.accounts);
         const toKey = incoming.accountUid == null ? null : resolveAccount(incoming.accountUid, choices.accounts);
-        if (fromKey == null || toKey == null || fromKey === toKey || !(outgoing.amount > 0 && incoming.amount > 0)) {
+        if (
+            fromKey == null ||
+            toKey == null ||
+            sameLandingAccount(fromKey, toKey, targets) ||
+            !(outgoing.amount > 0 && incoming.amount > 0)
+        ) {
             continue;
         }
         consumed.add(outgoing.uid);
@@ -694,6 +705,7 @@ function planRecordedTransfers(
     snapshot: ImportSnapshot,
     analysis: ImportAnalysis,
     choices: ImportChoices,
+    targets: ReadonlyMap<string, string | null>,
     offsetAt: OffsetAt
 ) {
     const accountByUid = new Map(snapshot.accounts.map((account) => [account.uid, account]));
@@ -706,7 +718,13 @@ function planRecordedTransfers(
         const fromKey =
             transfer.fromAccountUid == null ? null : resolveAccount(transfer.fromAccountUid, choices.accounts);
         const toKey = transfer.toAccountUid == null ? null : resolveAccount(transfer.toAccountUid, choices.accounts);
-        if (fromKey != null && toKey != null && fromKey !== toKey && transfer.fromAmount > 0 && transfer.toAmount > 0) {
+        if (
+            fromKey != null &&
+            toKey != null &&
+            !sameLandingAccount(fromKey, toKey, targets) &&
+            transfer.fromAmount > 0 &&
+            transfer.toAmount > 0
+        ) {
             transfers.push({
                 date: entryDate(transfer.day, transfer.createdAt, offsetAt),
                 fromAccountKey: fromKey,
@@ -791,9 +809,10 @@ export function buildImportPlan(
     );
     const planned = planCategories(snapshot, analysis, choices, ledger);
     const matched = overlapMatches(snapshot, analysis, choices, ledger);
-    const pairs = planPairTransfers(snapshot, analysis, choices, matched, ledger.offsetAt);
+    const targets = landingTargets(choices);
+    const pairs = planPairTransfers(snapshot, analysis, choices, targets, matched, ledger.offsetAt);
     const entries = planPlainEntries(snapshot, analysis, choices, planned, matched, pairs.consumed, ledger.offsetAt);
-    const recorded = planRecordedTransfers(snapshot, analysis, choices, ledger.offsetAt);
+    const recorded = planRecordedTransfers(snapshot, analysis, choices, targets, ledger.offsetAt);
     const transfers = [...pairs.transfers, ...recorded.transfers];
     applyUncategorized(entries, choices.uncategorized, planned, ledger);
     entries.push(...recorded.entries);
