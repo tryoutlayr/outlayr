@@ -89,7 +89,7 @@ test("deletion suppresses a queued plan and assistant identity before the consen
             userId,
         })
     );
-    await expect(set("tablet", true)).resolves.toBeFalsy();
+    await expect(set("tablet", true)).rejects.toThrow("Unauthenticated");
     await expect(t.query(internal.analyticsChoices.sharedBy, { userId })).resolves.toBeNull();
     await drain();
     expect(reports).toStrictEqual([]);
