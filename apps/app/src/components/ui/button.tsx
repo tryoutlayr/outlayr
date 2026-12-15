@@ -10,8 +10,8 @@ const buttonVariants = cva(
         variants: {
             variant: {
                 outline:
-                    "border-border bg-background hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground",
-                ghost: "hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground",
+                    "border-border bg-background hover:bg-muted hover:text-foreground data-popup-open:bg-muted data-popup-open:text-foreground",
+                ghost: "hover:bg-muted hover:text-foreground data-popup-open:bg-muted data-popup-open:text-foreground",
             },
             size: {
                 default: "h-app-control gap-1.5 px-3 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
