@@ -3,7 +3,7 @@ import * as Effect from "effect/Effect";
 import { deleteItemAsync, getItemAsync, setItemAsync } from "expo-secure-store";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { resumePersistedCloudDeletion } from "./deletion-resume";
+import { recoverDeletionSecret, resumePersistedCloudDeletion } from "./deletion-resume";
 import { layer } from "./secure-storage";
 
 const mockRevokeGoogleProviderSubject = vi.fn<(subject: string) => Effect.Effect<void>>(() => Effect.void);
@@ -26,7 +26,8 @@ vi.mock("@/lib/convex", async (importOriginal) => ({
     convex: {},
 }));
 vi.mock("@/lib/posthog", () => ({ posthog: null, resetAnalyticsIdentity: vi.fn() }));
-vi.mock("@/lib/provider-revocation", () => ({
+vi.mock("@/lib/provider-revocation", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("@/lib/provider-revocation")>()),
     revokeGoogleProviderSubject: (subject: string) => mockRevokeGoogleProviderSubject(subject),
 }));
 
@@ -38,6 +39,54 @@ function cloudMocks() {
 
 const calledMutations = () =>
     cloudMocks().cloudMutation.mock.calls.map(([mutation, args]) => [getFunctionName(mutation), args]);
+
+describe("account confirmation", () => {
+    const binding = { betterAuthUserId: "user", provider: "google", providerSubject: "subject" };
+    const rotated = { receiptChallenge: "new-challenge", resumeSecret: "new-secret" };
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+        vi.mocked(getItemAsync).mockResolvedValue(JSON.stringify(binding));
+        vi.mocked(setItemAsync).mockResolvedValue();
+    });
+
+    it("never arms a cloud marker with a new, unstarted deletion", async () => {
+        mockedConvex.cloudMutation.mockReturnValueOnce(Effect.succeed({ ...rotated, phase: "prepared" }));
+        const phase = await Effect.runPromise(recoverDeletionSecret("user").pipe(Effect.provide(layer)));
+        expect(phase).toBe("prepared");
+        expect(setItemAsync).not.toHaveBeenCalled();
+    });
+
+    it("leaves the marker blocked when an older server omits the job phase", async () => {
+        mockedConvex.cloudMutation.mockReturnValueOnce(Effect.succeed(rotated));
+        await Effect.runPromise(recoverDeletionSecret("user").pipe(Effect.provide(layer), Effect.flip));
+        expect(setItemAsync).not.toHaveBeenCalled();
+    });
+
+    it("resumes a rotated secret after restart without revoking the provider again", async () => {
+        mockedConvex.cloudMutation.mockReturnValueOnce(Effect.succeed({ ...rotated, phase: "providersRevoked" }));
+        await Effect.runPromise(recoverDeletionSecret("user").pipe(Effect.provide(layer)));
+        const stored = vi
+            .mocked(setItemAsync)
+            .mock.calls.find(([key]) => key === "outlayr.account-deletion-resume")?.[1];
+        expect(JSON.parse(stored ?? "null")).toStrictEqual({
+            ...rotated,
+            provider: "google",
+            providerSubject: "subject",
+        });
+        vi.mocked(getItemAsync).mockResolvedValue(stored ?? null);
+        mockedConvex.cloudQuery
+            .mockReturnValueOnce(Effect.succeed({ phase: "providersRevoked" }))
+            .mockReturnValueOnce(Effect.succeed({ phase: "complete" }));
+        mockedConvex.cloudMutation.mockReturnValueOnce(Effect.succeed({ phase: "complete" }));
+        await Effect.runPromise(run({ clearOnComplete: false, required: true }));
+        expect(calledMutations()).toStrictEqual([
+            ["accountDeletion:prepare", {}],
+            ["accountDeletion:advance", { resumeSecret: "new-secret" }],
+        ]);
+        expect(mockRevokeGoogleProviderSubject).not.toHaveBeenCalled();
+    });
+});
 
 describe("resumePersistedCloudDeletion", () => {
     beforeEach(() => {

@@ -6,9 +6,18 @@ import type { ProviderBinding } from "./provider-revocation";
 
 export type AccountLifecycleAction = "deleteAll" | "deleteCloud" | "signOut";
 
-type DeletionPhase = "authDeleting" | "billingErased" | "complete" | "prepared" | "providersRevoked" | "purged";
+export const DeletionPhase = Schema.Literals([
+    "authDeleting",
+    "billingErased",
+    "complete",
+    "prepared",
+    "providersRevoked",
+    "purged",
+]);
+export type DeletionPhase = typeof DeletionPhase.Type;
 
 export interface DeletionPreparation {
+    phase?: DeletionPhase;
     provider?: ProviderBinding["provider"];
     providerSubject?: string;
     receiptChallenge: string;
@@ -95,7 +104,11 @@ const completeCloudDeletion = Effect.fn("AccountLifecycle.completeCloudDeletion"
     } = deps;
     const preparation = yield* prepareDeletion();
     yield* persistDeletionSecret(preparation);
-    yield* resumeCloudDeletion("prepared", preparation, { advanceDeletion, eraseBilling, revokeProvider });
+    yield* resumeCloudDeletion(preparation.phase ?? "prepared", preparation, {
+        advanceDeletion,
+        eraseBilling,
+        revokeProvider,
+    });
     if (clearSecret) {
         yield* clearDeletionSecret();
     }

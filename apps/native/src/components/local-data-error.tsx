@@ -1,15 +1,21 @@
+import { useAtomValue } from "@effect/atom-react/Hooks";
 import { Pressable, View } from "react-native";
 
-import { useLocalData } from "@/contexts/local-data-context";
+import { deletionRecoveryAtom, useLocalData } from "@/contexts/local-data-context";
 import { useTranslation } from "@/i18n/context";
 import { DeviceRecoveryError } from "@/lib/device-reset-recovery";
 
+import { DeletionRecovery } from "./account/deletion-recovery";
 import { Text } from "./text";
 
 /** Replaces the navigator: with no usable database no screen can render, and the splash must not hang. */
 export function LocalDataError() {
     const { error, status, retry } = useLocalData();
     const t = useTranslation();
+    const stage = useAtomValue(deletionRecoveryAtom);
+    if (stage) {
+        return <DeletionRecovery retry={retry} stage={stage} />;
+    }
     const retrying = status !== "error";
     const recovery = error instanceof DeviceRecoveryError;
 

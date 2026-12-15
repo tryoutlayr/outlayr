@@ -4,15 +4,16 @@ import * as Layer from "effect/Layer";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { localDataAtom, localDataState } from "@/contexts/local-data-context";
+import { deletionRecoveryAtom, localDataAtom, localDataState } from "@/contexts/local-data-context";
 import { Meta } from "@/data/app-meta-core";
 import * as LocalDatabase from "@/data/local-database";
 import type { Database } from "@/db/client";
 import { testDatabase, withAsyncTransactions } from "@/db/test-database";
+import { DeletionResumeError } from "@/lib/deletion-resume";
 import { DeviceRecoveryError } from "@/lib/device-reset-recovery";
 import { appRuntime } from "@/lib/runtime";
 
-const mockRecover = vi.fn<() => Effect.Effect<{ failures: { store: string }[] }>>(() =>
+const mockRecover = vi.fn<() => Effect.Effect<{ failures: { store: string }[] }, DeletionResumeError>>(() =>
     Effect.succeed({ failures: [] })
 );
 vi.mock("expo-localization", () => ({ getLocales: () => [] }));
@@ -94,6 +95,18 @@ describe("local data", () => {
 
         expect(state.status).toBe("ready");
         expect(steps).toStrictEqual(["recover", "open"]);
+    });
+
+    it("keeps the database closed and offers sign-in only for an unusable deletion secret", async () => {
+        const registry = registryOpening([]);
+        mockRecover.mockReturnValueOnce(Effect.fail(new DeletionResumeError({ reason: "unavailable" })));
+        expect((await settled(registry)).error).toBeInstanceOf(DeviceRecoveryError);
+        expect(registry.get(deletionRecoveryAtom)).toBeNull();
+
+        mockRecover.mockReturnValueOnce(Effect.fail(new DeletionResumeError({ reason: "reauthenticate" })));
+        registry.refresh(localDataAtom);
+        expect((await settled(registry)).error).toBeInstanceOf(DeviceRecoveryError);
+        expect(registry.get(deletionRecoveryAtom)?.step).toBe("confirm");
     });
 
     it("opens nothing onto a half-erased device, and retries the reset first", async () => {

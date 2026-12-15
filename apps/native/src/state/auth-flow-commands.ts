@@ -56,7 +56,7 @@ export const signInEmailCommand = createRuntimeCommand(appRuntime, {
         const { user } = yield* unwrap(result);
         yield* bindPassword(user);
         yield* Effect.sync(() => trackUsage("signed_in", { method: "email" }));
-        return "signed-in" as const;
+        return { userId: user.id };
     }),
     label: "auth-flow:sign-in-email",
 });

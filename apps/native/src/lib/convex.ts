@@ -19,13 +19,16 @@ export const convex = cloudRuntime?.convex ?? null;
 type CloudSession = "account" | "guest";
 
 let cloudSession: CloudSession | null = null;
+let cloudAccountId: string | null = null;
 const authListeners = new Set<() => void>();
 
-export function setCloudSession(next: CloudSession | null): void {
-    if (next === cloudSession) {
+export function setCloudSession(next: CloudSession | null, accountId: string | null = null): void {
+    const id = next === "account" ? accountId : null;
+    if (next === cloudSession && id === cloudAccountId) {
         return;
     }
     cloudSession = next;
+    cloudAccountId = id;
     for (const listener of authListeners) {
         listener();
     }
@@ -47,17 +50,22 @@ export function subscribeCloudAuthenticated(listener: () => void): () => void {
     };
 }
 
-export const awaitCloudSession = Effect.callback<undefined>((resume) => {
-    const unsubscribe = subscribeCloudAuthenticated(() => {
-        if (isCloudAuthenticated()) {
-            resume(Effect.undefined);
-        }
+const waitForSession = (ready: () => boolean) =>
+    Effect.callback<undefined>((resume) => {
+        const check = () => {
+            if (ready()) {
+                resume(Effect.undefined);
+            }
+        };
+        const unsubscribe = subscribeCloudAuthenticated(check);
+        check();
+        return Effect.sync(unsubscribe);
     });
-    if (isCloudAuthenticated()) {
-        resume(Effect.undefined);
-    }
-    return Effect.sync(unsubscribe);
-});
+
+export const awaitCloudSession = waitForSession(isCloudAuthenticated);
+
+// A guest or a previous account can still be connected while Better Auth switches identities.
+export const awaitCloudAccount = (accountId: string) => waitForSession(() => cloudAccountId === accountId);
 
 export function useCloudAuthenticated(): boolean {
     return useSyncExternalStore(subscribeCloudAuthenticated, isCloudAuthenticated, isCloudAuthenticated);

@@ -87,7 +87,7 @@ export const completeAppleSignIn = Effect.fn("ProviderSignIn.completeApple")(fun
     onFailure?: () => Effect.Effect<void, E>
 ) {
     activation.begin();
-    yield* Effect.gen(function* signIn() {
+    return yield* Effect.gen(function* signIn() {
         // SAFETY: the client is built without the provider generic better-auth needs here; only `data.user.id`
         // and `error.message` are read, and both are checked before use.
         const result = (yield* socialSignIn(() =>
@@ -117,6 +117,7 @@ export const completeAppleSignIn = Effect.fn("ProviderSignIn.completeApple")(fun
         });
         activation.activate();
         yield* Effect.sync(() => trackUsage("signed_in", { method: "apple" }));
+        return userId;
     }).pipe(
         Effect.tapError(() =>
             Effect.gen(function* cleanup() {
@@ -155,6 +156,7 @@ export const completeGoogleSignIn = Effect.fn("ProviderSignIn.completeGoogle")(f
     });
     yield* persistProviderBinding({ betterAuthUserId: userId, provider: "google", providerSubject });
     yield* Effect.sync(() => trackUsage("signed_in", { method: "google" }));
+    return userId;
 });
 
 export const signInWithProvider = Effect.fn("ProviderSignIn.start")(function* signInWithProvider(input: {
@@ -169,7 +171,7 @@ export const signInWithProvider = Effect.fn("ProviderSignIn.start")(function* si
             .getCredential()
             .pipe(Effect.mapError((error) => new ProviderSignInError({ cause: error.cause, operation: "credential" })));
         if (credential) {
-            yield* completeAppleSignIn(client, activation, credential, onAppleFailure);
+            return yield* completeAppleSignIn(client, activation, credential, onAppleFailure);
         }
         return;
     }
@@ -177,6 +179,6 @@ export const signInWithProvider = Effect.fn("ProviderSignIn.start")(function* si
         .getCredential()
         .pipe(Effect.mapError((error) => new ProviderSignInError({ cause: error.cause, operation: "credential" })));
     if (idToken) {
-        yield* completeGoogleSignIn(client, idToken);
+        return yield* completeGoogleSignIn(client, idToken);
     }
 });

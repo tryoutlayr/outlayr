@@ -47,25 +47,35 @@ describe("runAccountLifecycle", () => {
     });
 });
 
-test("persists the resume secret before revocation and advances idempotently", async () => {
-    const calls: string[] = [];
-    await Effect.runPromise(
-        runAccountLifecycle("deleteCloud", {
-            advanceDeletion: () => Effect.succeed({ phase: "complete" as const }),
-            allowLocal: () => calls.push("allowLocal"),
-            clearDeletionSecret: record(calls, "clear"),
-            eraseBilling: () => Effect.succeed({ phase: "billingErased" as const }),
-            navigateToLedger: () => calls.push("navigate"),
-            persistDeletionSecret: record(calls, "persist"),
-            prepareDeletion: () =>
-                Effect.succeed({ receiptChallenge: "receipt-challenge", resumeSecret: "resume-secret" }),
-            quiesce: record(calls, "quiesce"),
-            revokeProvider: record(calls, "revoke"),
-        })
-    );
+test.each(["prepared", "providersRevoked"] as const)(
+    "persists the secret and only revokes outstanding grants from %s",
+    async (phase) => {
+        const calls: string[] = [];
+        await Effect.runPromise(
+            runAccountLifecycle("deleteCloud", {
+                advanceDeletion: () => Effect.succeed({ phase: "complete" as const }),
+                allowLocal: () => calls.push("allowLocal"),
+                clearDeletionSecret: record(calls, "clear"),
+                eraseBilling: () => Effect.succeed({ phase: "billingErased" as const }),
+                navigateToLedger: () => calls.push("navigate"),
+                persistDeletionSecret: record(calls, "persist"),
+                prepareDeletion: () =>
+                    Effect.succeed({ phase, receiptChallenge: "receipt-challenge", resumeSecret: "resume-secret" }),
+                quiesce: record(calls, "quiesce"),
+                revokeProvider: record(calls, "revoke"),
+            })
+        );
 
-    expect(calls).toStrictEqual(["allowLocal", "quiesce", "persist", "revoke", "clear", "navigate"]);
-});
+        expect(calls).toStrictEqual([
+            "allowLocal",
+            "quiesce",
+            "persist",
+            ...(phase === "prepared" ? ["revoke"] : []),
+            "clear",
+            "navigate",
+        ]);
+    }
+);
 
 test("erases billing when the purge lands, and resumes from purged the same way", async () => {
     const calls: string[] = [];

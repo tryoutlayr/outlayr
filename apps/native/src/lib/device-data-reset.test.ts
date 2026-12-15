@@ -109,6 +109,7 @@ import {
 } from "./device-data-reset";
 import { createNativeDeviceDataStores, DEVICE_STORES, DeviceStoreError, KEYCHAIN_STORES } from "./device-data-stores";
 import type { DeviceDataStores, DeviceStore } from "./device-data-stores";
+import { resolveCloudMarker } from "./device-reset-recovery";
 import { isFreshInstall } from "./install-sentinel";
 import { layer } from "./secure-storage";
 
@@ -257,6 +258,50 @@ test("persists and validates the SecureStore reset marker", async () => {
 
     expect(writeMarker).toHaveBeenCalledWith("outlayr.device-reset", JSON.stringify({ phase: "cloud", v: 1 }));
     expect(eraseMarker).toHaveBeenCalledWith("outlayr.device-reset");
+});
+
+test.each(["erase", "keep"] as const)(
+    "a recovered %s decision survives a restart without contacting the server",
+    async (action) => {
+        const keys = new Map([
+            ["outlayr.device-reset", JSON.stringify({ phase: "cloud", v: 1 })],
+            ["outlayr.account-deletion-resume", "stale"],
+        ]);
+        vi.mocked(getItemAsync).mockImplementation(async (key) => keys.get(key) ?? null);
+        vi.mocked(setItemAsync).mockImplementation(async (key, value) => {
+            keys.set(key, value);
+        });
+        vi.mocked(deleteItemAsync).mockImplementation(async (key) => {
+            keys.delete(key);
+        });
+
+        await Effect.runPromise(resolveCloudMarker(action).pipe(Effect.provide(layer)));
+        expect(keys.has("outlayr.account-deletion-resume")).toBe(false);
+        const calls: string[] = [];
+        await Effect.runPromise(
+            recoverDeviceReset({
+                clearMarker: clearDeviceResetMarker,
+                completeCloudDeletion: Effect.die("unexpected server deletion"),
+                readMarker: readDeviceResetMarker,
+                stores: storesWith(calls),
+                writeMarker: writeDeviceResetMarker,
+            }).pipe(Effect.provide(layer))
+        );
+        expect(calls).toStrictEqual(action === "erase" ? DEVICE_STORES : []);
+        expect(keys.has("outlayr.device-reset")).toBe(false);
+    }
+);
+
+test("a failed secret removal leaves the cloud gate closed when keeping local data", async () => {
+    const removed: string[] = [];
+    vi.mocked(deleteItemAsync).mockImplementation(async (key) => {
+        if (key === "outlayr.account-deletion-resume") {
+            throw new Error("keychain locked");
+        }
+        removed.push(key);
+    });
+    await Effect.runPromise(resolveCloudMarker("keep").pipe(Effect.provide(layer), Effect.flip));
+    expect(removed).not.toContain("outlayr.device-reset");
 });
 
 test("still deletes every credential key when one delete fails, and reports the store as failed", async () => {

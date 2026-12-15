@@ -42,12 +42,14 @@ export function ProviderSignInButtons({
                     pending={busy === "google"}
                 />
             ) : null}
-            {emailRoute === undefined ? null : (
+            {emailRoute === undefined && !onEmail ? null : (
                 <EmailSignInButton
                     disabled={blocked}
                     onPress={() => {
                         onEmail?.();
-                        router.push(emailRoute);
+                        if (emailRoute) {
+                            router.push(emailRoute);
+                        }
                     }}
                 />
             )}

@@ -1,5 +1,6 @@
 import "../../global.css";
 import { ConvexBetterAuthProvider } from "@convex-dev/better-auth/react";
+import { useAtomValue } from "@effect/atom-react/Hooks";
 import { RegistryContext } from "@effect/atom-react/RegistryContext";
 import { GeistMono_400Regular } from "@expo-google-fonts/geist-mono/400Regular";
 import { GeistMono_500Medium } from "@expo-google-fonts/geist-mono/500Medium";
@@ -35,7 +36,7 @@ import { Text } from "@/components/text";
 import { UpdateRequiredGate } from "@/components/update-required-gate";
 import { UpdateSheet } from "@/components/update-sheet";
 import { YearSheetOpener } from "@/components/year-sheet-opener";
-import { useDatabase, useLocalData } from "@/contexts/local-data-context";
+import { deletionRecoveryAtom, useDatabase, useLocalData } from "@/contexts/local-data-context";
 import { RevenueCatSession } from "@/contexts/revenuecat-context";
 import { BackgroundWork } from "@/data/background-work";
 import { useAccountDeferred, useAccountOfferHeld, useOnboardingSettled } from "@/data/onboarding";
@@ -152,7 +153,7 @@ function ActivatedCloudRuntime({ children }: { children: ReactNode }) {
             client={cloudRuntime.convex}
             key={accountId ?? SIGNED_OUT}
         >
-            <CloudAuthMirror session={session} />
+            <CloudAuthMirror accountId={accountId} session={session} />
             {children}
         </ConvexBetterAuthProvider>
     );
@@ -160,11 +161,11 @@ function ActivatedCloudRuntime({ children }: { children: ReactNode }) {
 
 const SIGNED_OUT = "signed-out";
 
-function CloudAuthMirror({ session }: { session: "account" | "guest" | null }) {
+function CloudAuthMirror({ accountId, session }: { accountId: string | null; session: "account" | "guest" | null }) {
     const { isAuthenticated } = useConvexAuth();
     const current = isAuthenticated ? session : null;
-    useMirror([current], () => {
-        setCloudSession(current);
+    useMirror([current, accountId], () => {
+        setCloudSession(current, accountId);
         return () => {
             setCloudSession(null);
         };
@@ -179,7 +180,8 @@ function RootNavigator({ fontsLoaded }: { fontsLoaded: boolean }) {
     useApplyThemePreference();
     const { theme } = useTheme();
     const isDark = theme === "dark";
-    const [splashHidden, setSplashHidden] = useState(false);
+    const recovering = useAtomValue(deletionRecoveryAtom) !== null;
+    const [splashHidden, setSplashHidden] = useState(recovering);
     const [background, card, text, border, primary] = useCSSVariable([
         "--background",
         "--color-card",

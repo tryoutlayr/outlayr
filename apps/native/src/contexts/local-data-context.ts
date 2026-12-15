@@ -22,15 +22,55 @@ export interface LocalDataContextValue {
     status: LocalDataStatus;
 }
 
+export type RecoveryStage =
+    | { step: "confirm"; method?: "apple" | "google" | "password"; error?: string }
+    | { step: "cloud" | "device" | "open" | "erase"; failed?: boolean }
+    | { step: "active" | "fresh"; failed?: boolean };
+
+// The keyed auth provider remounts the entire screen during sign-in and again when prepare revokes the session.
+export const deletionRecoveryAtom = Atom.make<RecoveryStage | null>(null).pipe(
+    Atom.keepAlive,
+    Atom.withLabel("local-data:deletion-recovery")
+);
+
 export const localDataAtom = appRuntime
-    .atom(
+    .atom(({ registry }) => {
+        const onCloudDeleted = () => {
+            if (registry.get(deletionRecoveryAtom)?.step === "cloud") {
+                registry.set(deletionRecoveryAtom, { step: "device" });
+            }
+        };
         // Imported lazily: the reset reaches every device store, a native graph no consumer of this module should load.
-        Effect.promise(() => import("@/lib/device-reset-recovery")).pipe(
-            Effect.flatMap((recovery) => recovery.recoverInterruptedReset()),
+        return Effect.promise(() => import("@/lib/device-reset-recovery")).pipe(
+            Effect.flatMap((recovery) => recovery.recoverInterruptedReset(onCloudDeleted)),
             Effect.andThen(LocalDatabase),
-            Effect.flatMap((local) => local.open())
-        )
-    )
+            Effect.flatMap((local) => local.open()),
+            Effect.tapError((error) =>
+                Effect.sync(() => {
+                    const stage = registry.get(deletionRecoveryAtom);
+                    if (error instanceof LocalDatabaseError) {
+                        registry.set(
+                            deletionRecoveryAtom,
+                            stage?.step === "open" ? { failed: true, step: "open" } : null
+                        );
+                    } else if (error.needsSignIn) {
+                        registry.set(deletionRecoveryAtom, { step: "confirm" });
+                    } else if (
+                        stage &&
+                        (stage.step === "cloud" ||
+                            stage.step === "device" ||
+                            stage.step === "erase" ||
+                            stage.step === "open")
+                    ) {
+                        registry.set(deletionRecoveryAtom, { step: stage.step, failed: true });
+                    } else {
+                        registry.set(deletionRecoveryAtom, null);
+                    }
+                })
+            ),
+            Effect.tap(() => Effect.sync(() => registry.set(deletionRecoveryAtom, null)))
+        );
+    })
     .pipe(Atom.keepAlive, Atom.withLabel("local-data:open"));
 
 const OPENING = { db: null, error: null, status: "opening" } as const;

@@ -8,25 +8,27 @@ import type { SyncOutboxError } from "@/data/sync-outbox-core";
 import type { Database, CloseDatabaseError } from "@/db/client";
 import { closeDatabase } from "@/db/client";
 import { runAccountLifecycle } from "@/lib/account-lifecycle";
-import type { AccountLifecycleAction } from "@/lib/account-lifecycle";
+import type { AccountLifecycleAction, DeletionPhase } from "@/lib/account-lifecycle";
 import { forgetAnalyticsChoice } from "@/lib/analytics-choice";
 import { requestUnlock } from "@/lib/app-lock";
 import type { authClient } from "@/lib/auth-client";
 import { forgetBudgetPush } from "@/lib/budget-push";
 import { forgetCaptureLookup } from "@/lib/capture-lookup";
 import type { CloudError } from "@/lib/cloud-error";
-import { cloudAction, cloudMutation, convex } from "@/lib/convex";
+import { awaitCloudAccount, cloudAction, cloudMutation, convex } from "@/lib/convex";
 import {
     DeletionResumeError,
     deletionResumeSecretKey,
+    prepareDeletion,
+    recoverDeletionSecret,
     resumePersistedCloudDeletion,
     resumeProviderRevocation,
 } from "@/lib/deletion-resume";
 import type { StoredDeletionPreparation } from "@/lib/deletion-resume";
 import { createDeviceResetGate, writeDeviceResetMarker } from "@/lib/device-data-reset";
 import type { DeviceResetMarkerError } from "@/lib/device-data-reset";
+import { resolveCloudMarker } from "@/lib/device-reset-recovery";
 import type { ProviderRevocationError } from "@/lib/provider-revocation";
-import { providerBindingFor } from "@/lib/provider-revocation";
 import { signInWithProvider } from "@/lib/provider-sign-in";
 import { holdPushRegistration, releaseIfSignedOut } from "@/lib/push-gate";
 import { forgetReviewPush } from "@/lib/review-push";
@@ -40,7 +42,7 @@ import { reopenDrainsIfStillInLedger, settleBeforeSignOut, signOutToPersonal } f
 type AuthClient = NonNullable<typeof authClient>;
 
 interface DeletionStatus {
-    phase: "authDeleting" | "billingErased" | "complete" | "prepared" | "providersRevoked" | "purged";
+    phase: DeletionPhase;
 }
 
 export const requestUnlockCommand = createCommand({ execute: requestUnlock, label: "app-lock:request-unlock" });
@@ -48,6 +50,17 @@ export const requestUnlockCommand = createCommand({ execute: requestUnlock, labe
 export const providerSignInCommand = createRuntimeCommand(appRuntime, {
     execute: signInWithProvider,
     label: "cloud:provider-sign-in",
+});
+
+export const recoverDeletionCommand = createRuntimeCommand(appRuntime, {
+    execute: (userId: string) =>
+        awaitCloudAccount(userId).pipe(Effect.andThen(recoverDeletionSecret(userId)), Effect.timeout("30 seconds")),
+    label: "cloud:recover-deletion",
+});
+
+export const resolveCloudMarkerCommand = createRuntimeCommand(appRuntime, {
+    execute: resolveCloudMarker,
+    label: "cloud:resolve-reset-marker",
 });
 
 const cloudConfigured = Effect.suspend(() =>
@@ -150,15 +163,7 @@ export const deleteAccountCommand = createRuntimeCommand(appRuntime, {
             navigateToLedger: input.navigateToLedger,
             navigateToOnboarding: input.navigateToOnboarding,
             persistDeletionSecret: (preparation) => storage.set(deletionResumeSecretKey, JSON.stringify(preparation)),
-            prepareDeletion: Effect.fn("Cloud.prepareDeletion")(function* prepareDeletion() {
-                yield* cloudConfigured;
-                const binding = yield* providerBindingFor(userId);
-                const preparation = yield* cloudMutation<
-                    Record<string, never>,
-                    { receiptChallenge: string; resumeSecret: string }
-                >("accountDeletion:prepare", {});
-                return { ...preparation, provider: binding.provider, providerSubject: binding.providerSubject };
-            }),
+            prepareDeletion: () => cloudConfigured.pipe(Effect.andThen(prepareDeletion(userId))),
             quiesce: quiesce(db),
             resetDevice: resetGate ? () => resetGate.recover() : undefined,
             revokeProvider: (preparation) =>

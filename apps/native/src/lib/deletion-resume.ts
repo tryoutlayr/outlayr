@@ -4,12 +4,12 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
-import { resumeCloudDeletion } from "./account-lifecycle";
+import { DeletionPhase, resumeCloudDeletion } from "./account-lifecycle";
 import type { DeletionPreparation } from "./account-lifecycle";
 import { authClient } from "./auth-client";
 import { cloudAction, cloudMutation, cloudQuery, convex } from "./convex";
 import { resetAnalyticsIdentity } from "./posthog";
-import { revokeGoogleProviderSubject } from "./provider-revocation";
+import { providerBindingFor, revokeGoogleProviderSubject } from "./provider-revocation";
 import type { ProviderBinding } from "./provider-revocation";
 import { SecureStorage } from "./secure-storage";
 
@@ -51,6 +51,29 @@ const StoredPreparation = Schema.StructWithRest(
 
 const decodeStoredPreparation = Schema.decodeUnknownOption(Schema.fromJsonString(StoredPreparation));
 const encodeStoredPreparation = Schema.encodeSync(Schema.fromJsonString(StoredPreparation));
+
+export const prepareDeletion = Effect.fn("DeletionResume.prepare")(function* prepareDeletion(userId: string) {
+    const { provider, providerSubject } = yield* providerBindingFor(userId);
+    const preparation = yield* cloudMutation(api.accountDeletion.prepare, {});
+    return { ...preparation, provider, providerSubject };
+});
+
+const isDeletionPhase = Schema.is(DeletionPhase);
+
+export const recoverDeletionSecret = Effect.fn("DeletionResume.recoverSecret")(function* recoverSecret(userId: string) {
+    const { phase, ...preparation } = yield* prepareDeletion(userId);
+    // Older servers return no phase. Persisting their fresh secret would start a deletion on the next boot.
+    if (!isDeletionPhase(phase)) {
+        return yield* new DeletionResumeError({ reason: "unavailable" });
+    }
+    if (phase !== "prepared") {
+        // Rotating a started job revokes the session that just authenticated this request.
+        authClient?.$store.notify("$sessionSignal");
+        const storage = yield* SecureStorage;
+        yield* storage.set(deletionResumeSecretKey, encodeStoredPreparation(preparation));
+    }
+    return phase;
+});
 
 export const resumeProviderRevocation = Effect.fn("DeletionResume.resumeProviderRevocation")(
     function* resumeProviderRevocation(preparation: StoredDeletionPreparation) {
