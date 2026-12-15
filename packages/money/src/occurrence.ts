@@ -73,7 +73,8 @@ export function readOccurrencePeriod(period: string | null | undefined) {
 }
 
 export function feePeriod(period: string) {
-    return period.replace("|", "|fee/");
+    const cut = period.indexOf("|") + 1;
+    return cut === 0 ? period : `${period.slice(0, cut)}fee/${period.slice(cut)}`;
 }
 
 export function occurrenceRule(
