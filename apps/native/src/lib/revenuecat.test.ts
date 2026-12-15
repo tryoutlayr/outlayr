@@ -1,5 +1,4 @@
 import * as Effect from "effect/Effect";
-import type { CustomerInfo, PurchasesPackage } from "react-native-purchases";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 vi.mock("react-native-purchases", () => ({
@@ -10,9 +9,13 @@ vi.mock("react-native-purchases", () => ({
         INTRO_ELIGIBILITY_STATUS_UNKNOWN: 0,
     },
     LOG_LEVEL: { ERROR: "ERROR", WARN: "WARN" },
+    PACKAGE_TYPE: { CUSTOM: "CUSTOM" },
+    PERIOD_UNIT: { MONTH: "MONTH" },
+    PRODUCT_TYPE: { UNKNOWN: "UNKNOWN" },
     __esModule: true,
     default: {
         STORE_REPLACEMENT_MODE: { WITHOUT_PRORATION: "WITHOUT_PRORATION", WITH_TIME_PRORATION: "WITH_TIME_PRORATION" },
+        VERIFICATION_RESULT: { NOT_REQUESTED: "NOT_REQUESTED" },
         addCustomerInfoUpdateListener: vi.fn(),
         checkTrialOrIntroductoryPriceEligibility: vi.fn(),
         configure: vi.fn(),
@@ -32,12 +35,13 @@ vi.mock("react-native-purchases", () => ({
 
 import Purchases, { INTRO_ELIGIBILITY_STATUS } from "react-native-purchases";
 
+import { customerInfo, purchasesPackage } from "@/lib/test-revenuecat";
+
 import { logOutUser, replacementModeOf, trialIneligible, trialMetadataOf } from "./revenuecat";
 
 const purchases = vi.mocked(Purchases);
 
-// SAFETY: `replacementModeOf` reads only the product identifier.
-const packOf = (identifier: string) => ({ product: { identifier } }) as PurchasesPackage;
+const packOf = (identifier: string) => purchasesPackage({ product: { identifier } });
 
 beforeEach(() => {
     vi.clearAllMocks();
@@ -45,9 +49,8 @@ beforeEach(() => {
 
 describe("logOutUser", () => {
     it("never calls logOut while the SDK user is anonymous, and reports the resulting entitlement", async () => {
-        // SAFETY: only `entitlements.active` is read.
-        const anonymousPro = { entitlements: { active: { pro: {} } } } as unknown as CustomerInfo;
-        const loggedOut = { entitlements: { active: {} } } as unknown as CustomerInfo;
+        const anonymousPro = customerInfo({ entitlements: { active: { pro: {} } } });
+        const loggedOut = customerInfo({ entitlements: { active: {} } });
         purchases.isAnonymous.mockResolvedValue(true);
         purchases.getCustomerInfo.mockResolvedValue(anonymousPro);
         await expect(Effect.runPromise(logOutUser())).resolves.toBe(true);

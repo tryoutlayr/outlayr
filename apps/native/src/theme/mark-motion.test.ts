@@ -7,6 +7,6 @@ describe("frame builders run on the UI runtime", () => {
         ["arrivalFrame", arrivalFrame],
         ["settleFrame", settleFrame],
     ])("%s is workletized, so useAnimatedStyle can call it without a remote-function crash", (_name, fn) => {
-        expect((fn as unknown as { __workletHash?: number }).__workletHash).toStrictEqual(expect.any(Number));
+        expect(fn).toHaveProperty("__workletHash", expect.any(Number));
     });
 });

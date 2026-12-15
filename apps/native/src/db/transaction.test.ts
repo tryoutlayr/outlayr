@@ -4,7 +4,6 @@ import * as Exit from "effect/Exit";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 
-import type { Database } from "./client";
 import { transaction, withTransaction } from "./transaction";
 
 /** Like expo-sqlite: `BEGIN` inside an open transaction fails, as SQLite does on one connection. */
@@ -30,8 +29,8 @@ function fakeClient(log: string[]) {
     };
 }
 
-function database(log: string[]): Database {
-    return { $client: fakeClient(log) } as unknown as Database;
+function database(log: string[]) {
+    return { $client: fakeClient(log) };
 }
 
 const tick = () =>
@@ -150,7 +149,7 @@ describe("transaction", () => {
     it("maps a failed BEGIN through the caller's error", async () => {
         const db = {
             $client: { withTransactionAsync: () => Promise.reject(new Error("locked")) },
-        } as unknown as Database;
+        };
 
         const exit = await Effect.runPromiseExit(transaction(db, Effect.succeed(1), toCommitError));
 

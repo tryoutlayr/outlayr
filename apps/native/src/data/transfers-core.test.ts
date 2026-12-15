@@ -17,7 +17,7 @@ const DAY = new Date(Date.UTC(2026, 7, 9));
 const OFFICIAL_VES_PER_USD = 55.5;
 const P2P_VES_PER_USD = 60;
 
-function makeDb(): Database {
+function makeStore(): { db: Database; sqlite: BetterSqlite3.Database } {
     const sqlite = new BetterSqlite3(":memory:");
     sqlite.exec(`
 		CREATE TABLE appMeta (key text PRIMARY KEY NOT NULL, value text);
@@ -109,11 +109,15 @@ function makeDb(): Database {
     // withTransaction runs its task bare when the client has no async transaction
     // API, which would make every rollback assertion below vacuously true.
     withAsyncTransactions(sqlite);
-    return testDatabase(sqlite);
+    return { db: testDatabase(sqlite), sqlite };
 }
 
-function severTheDetach(db: Database): void {
-    (db.$client as unknown as { exec: (sql: string) => void }).exec(`
+function makeDb(): Database {
+    return makeStore().db;
+}
+
+function severTheDetach(sqlite: BetterSqlite3.Database): void {
+    sqlite.exec(`
 		CREATE TRIGGER jetsam BEFORE UPDATE OF accountId ON transactions
 		BEGIN SELECT RAISE(ABORT, 'the app died mid-delete'); END;
 	`);
@@ -359,7 +363,7 @@ describe("transfersRepo.update", () => {
     });
 
     it("keeps the USD value frozen on legs the edit left alone", async () => {
-        const db = makeDb();
+        const { db, sqlite } = makeStore();
         const { from, to } = await twoAccounts(db);
         const id = await Effect.runPromise(
             transfersRepo.create(db, {
@@ -369,7 +373,7 @@ describe("transfersRepo.update", () => {
                 toAmount: 100 * OFFICIAL_VES_PER_USD,
             })
         );
-        (db.$client as unknown as { exec: (sql: string) => void }).exec("DELETE FROM exchangeRates");
+        sqlite.exec("DELETE FROM exchangeRates");
 
         await Effect.runPromise(
             transfersRepo.update(db, id, {
@@ -389,7 +393,7 @@ describe("transfersRepo.update", () => {
     });
 
     it("carries the frozen USD value through an amount edit once its day's rates are gone", async () => {
-        const db = makeDb();
+        const { db, sqlite } = makeStore();
         const { from, to } = await twoAccounts(db);
         const id = await Effect.runPromise(
             transfersRepo.create(db, {
@@ -399,7 +403,7 @@ describe("transfersRepo.update", () => {
                 toAmount: 100 * OFFICIAL_VES_PER_USD,
             })
         );
-        (db.$client as unknown as { exec: (sql: string) => void }).exec("DELETE FROM exchangeRates");
+        sqlite.exec("DELETE FROM exchangeRates");
 
         await Effect.runPromise(
             transfersRepo.update(db, id, {
@@ -683,7 +687,7 @@ describe("deleting an account takes its transfers with it", () => {
 
 describe("an account delete that cannot finish", () => {
     it("leaves every one of its transfers live", async () => {
-        const db = makeDb();
+        const { db, sqlite } = makeStore();
         const { from, to } = await twoAccounts(db);
         await Effect.runPromise(transfersRepo.create(db, baseInput(from, to)));
         await Effect.runPromise(transfersRepo.create(db, baseInput(from, to)));
@@ -691,7 +695,7 @@ describe("an account delete that cannot finish", () => {
             transfersRepo.create(db, { ...baseInput(to, from), fromCurrency: "VES", toCurrency: "USD" })
         );
         await addEntry(db, from, "groceries");
-        severTheDetach(db);
+        severTheDetach(sqlite);
 
         const failure = await Effect.runPromise(Effect.flip(accountsRepo.softDelete(db, from, DAY)));
         expect(failure).toBeInstanceOf(DeletionPlanError);
@@ -711,7 +715,7 @@ describe("an account delete that cannot finish", () => {
     });
 
     it("leaves the fee transaction live with its transfer", async () => {
-        const db = makeDb();
+        const { db, sqlite } = makeStore();
         const { from, to } = await twoAccounts(db);
         await Effect.runPromise(
             transfersRepo.create(db, {
@@ -719,7 +723,7 @@ describe("an account delete that cannot finish", () => {
                 fees: { source: { amount: 2.7 } },
             })
         );
-        severTheDetach(db);
+        severTheDetach(sqlite);
 
         const failure = await Effect.runPromise(Effect.flip(accountsRepo.softDelete(db, from, DAY)));
         expect(failure).toBeInstanceOf(DeletionPlanError);

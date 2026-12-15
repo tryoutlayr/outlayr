@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { entitlementAtom, revenueCatAtom, revenueCatSessionAtom } from "@/contexts/revenuecat-context";
 import { WatchAppState } from "@/lib/app-events";
 import { appRuntime } from "@/lib/runtime";
+import { purchasesPackage } from "@/lib/test-revenuecat";
 
 import { PurchasesError } from "./revenuecat";
 import type { OfferingPackages, PurchaseCheck } from "./revenuecat";
@@ -63,8 +64,7 @@ const sdk = {
         }),
 };
 
-// SAFETY: the service hands the package straight to the fake SDK; nothing on it is read.
-const PACK = { identifier: "$rc_annual" } as unknown as PurchasesPackage;
+const PACK = purchasesPackage({ identifier: "$rc_annual" });
 const NOT_HELD: PurchaseCheck = { confirmed: false, pro: false };
 
 const scheduleTask = (task: () => void) => {
@@ -534,8 +534,7 @@ describe("revenueCat", () => {
         await start("user-10c");
         sdk.purchaseAndCheck.mockReturnValueOnce(Effect.fail(new PurchasesError({ cause: { userCancelled: true } })));
         sdk.refreshPurchase.mockReturnValueOnce(Effect.succeed({ confirmed: true, pro: true }));
-        // SAFETY: only the product identifier is read on this path.
-        const monthly = { product: { identifier: "outlayr_pro_v2:monthly" } } as unknown as PurchasesPackage;
+        const monthly = purchasesPackage({ product: { identifier: "outlayr_pro_v2:monthly" } });
 
         const purchase = call((revenueCat) => revenueCat.purchase("user-10c", monthly, "outlayr_pro_v2:yearly"));
         await flush();

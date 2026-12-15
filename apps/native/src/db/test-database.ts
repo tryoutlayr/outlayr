@@ -76,6 +76,13 @@ export function migratedSqlite({ foreignKeys = true } = {}): BetterSqlite3.Datab
 export const migratedDatabase = (options?: { foreignKeys?: boolean }): Database =>
     testDatabase(migratedSqlite(options));
 
+export const migratedStore = (options?: {
+    foreignKeys?: boolean;
+}): { db: Database; sqlite: BetterSqlite3.Database } => {
+    const sqlite = migratedSqlite(options);
+    return { db: testDatabase(sqlite), sqlite };
+};
+
 export function storeMetaText(db: Database, key: string, value: string): void {
     db.insert(appMeta).values({ key, value }).onConflictDoUpdate({ set: { value }, target: appMeta.key }).run();
 }

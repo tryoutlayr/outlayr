@@ -10,7 +10,25 @@ class FakeError extends Error {
 
 const fake = { errors: { Error: FakeError } };
 
-const hook = (body: unknown) => perform({} as ZObject, { cleanedRequest: body } as unknown as Bundle);
+const bundle = (fields: Partial<Bundle> = {}): Bundle => ({
+    authData: {},
+    inputData: {},
+    inputDataRaw: {},
+    meta: {
+        isBulkRead: false,
+        isFillingDynamicDropdown: false,
+        isLoadingSample: false,
+        isPopulatingDedupe: false,
+        inputFields: {},
+        isTestingAuth: false,
+        limit: 0,
+        page: 0,
+        timezone: null,
+    },
+    ...fields,
+});
+
+const hook = (body: unknown) => perform({} as ZObject, bundle({ cleanedRequest: body }));
 
 test("reads structuredContent without parsing text", () => {
     const payload = { jsonrpc: "2.0", id: 1, result: { structuredContent: { ok: true } } };

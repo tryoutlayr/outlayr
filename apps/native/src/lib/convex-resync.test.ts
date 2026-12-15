@@ -5,16 +5,33 @@ const ZERO_TS = "AAAAAAAAAAA=";
 const STALE_TS = "BQAAAAAAAAA=";
 const FIRST_TS = "AQAAAAAAAAA=";
 
-class FakeSocket {
+class FakeSocket extends EventTarget implements WebSocket {
     static instances: FakeSocket[] = [];
+    static readonly CONNECTING = 0 as const;
+    static readonly OPEN = 1 as const;
+    static readonly CLOSING = 2 as const;
+    static readonly CLOSED = 3 as const;
+
+    readonly CONNECTING = 0 as const;
+    readonly OPEN = 1 as const;
+    readonly CLOSING = 2 as const;
+    readonly CLOSED = 3 as const;
+    readonly bufferedAmount = 0;
+    readonly extensions = "";
+    readonly protocol = "";
+    readonly readyState: 0 | 1 | 2 | 3 = 1;
+    readonly url = "";
+    binaryType: BinaryType = "blob";
+
     readonly sent: { type: string }[] = [];
     closed = false;
-    onopen: (() => void) | null = null;
-    onclose: ((event: { code: number; reason: string }) => void) | null = null;
-    onerror: (() => void) | null = null;
-    onmessage: ((message: { data: string }) => void) | null = null;
+    onopen: ((this: WebSocket, event?: Event) => unknown) | null = null;
+    onclose: ((this: WebSocket, event?: { code: number; reason: string }) => unknown) | null = null;
+    onerror: ((this: WebSocket, event?: Event) => unknown) | null = null;
+    onmessage: ((this: WebSocket, message?: { data: string }) => unknown) | null = null;
 
     constructor() {
+        super();
         FakeSocket.instances.push(this);
     }
 
@@ -25,6 +42,10 @@ class FakeSocket {
     close() {
         this.closed = true;
         this.onclose?.({ code: 1000, reason: "" });
+    }
+
+    ping() {
+        return undefined;
     }
 
     receive(message: ServerFrame) {
@@ -52,7 +73,7 @@ afterEach(() => {
 
 test("reconnects and resyncs when a transition starts from a version the client no longer has", async () => {
     const client = new BaseConvexClient("https://example.convex.cloud", () => undefined, {
-        webSocketConstructor: FakeSocket as unknown as typeof WebSocket,
+        webSocketConstructor: FakeSocket,
         unsavedChangesWarning: false,
         logger: false,
     });
@@ -76,7 +97,7 @@ test("reconnects and resyncs when a transition starts from a version the client 
 
 const connect = () =>
     new BaseConvexClient("https://example.convex.cloud", () => undefined, {
-        webSocketConstructor: FakeSocket as unknown as typeof WebSocket,
+        webSocketConstructor: FakeSocket,
         unsavedChangesWarning: false,
         logger: false,
     });

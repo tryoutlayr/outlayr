@@ -103,21 +103,24 @@ describe("reading a file back", () => {
     });
 
     it("refuses a table that is not a list of rows", () => {
-        const broken = emptyDocument() as unknown as Record<string, unknown>;
-        (broken.tables as Record<string, unknown>).transactions = "nope";
+        const document = emptyDocument();
+        const broken = { ...document, tables: { ...document.tables, transactions: "nope" } };
         expect(parseArchive(JSON.stringify(broken))).toBeNull();
     });
 
     it("reads a table the file omits as empty rather than refusing it", () => {
-        const partial = emptyDocument() as unknown as Record<string, unknown>;
-        (partial.tables as Record<string, unknown>).transfers = undefined;
+        const document = emptyDocument();
+        const partial = { ...document, tables: { ...document.tables, transfers: undefined } };
         const parsed = parseArchive(JSON.stringify(partial));
         expect(parsed?.tables.transfers).toStrictEqual([]);
     });
 
     it("reads a file carrying a table this build has dropped", () => {
-        const legacy = emptyDocument() as unknown as Record<string, unknown>;
-        (legacy.tables as Record<string, unknown>).templateTransactions = [{ amount: 1, id: "p1" }];
+        const document = emptyDocument();
+        const legacy = {
+            ...document,
+            tables: { ...document.tables, templateTransactions: [{ amount: 1, id: "p1" }] },
+        };
         const parsed = parseArchive(JSON.stringify(legacy));
         expect(parsed).not.toBeNull();
         expect(Object.hasOwn(parsed?.tables ?? {}, "templateTransactions")).toBe(false);

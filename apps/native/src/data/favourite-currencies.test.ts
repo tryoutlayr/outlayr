@@ -27,11 +27,12 @@ describe("favourite currencies storage", () => {
     });
 
     it("keeps taking toggles after one of them fails", async () => {
-        const broken = {
-            select() {
+        const broken = makeDb();
+        Object.defineProperty(broken, "select", {
+            value: () => {
                 throw new Error("read failed");
             },
-        } as unknown as Parameters<typeof toggleFavouriteCurrency>[0];
+        });
         await expect(Effect.runPromise(toggleFavouriteCurrency(broken, "EUR"))).rejects.toThrow();
         await expect(Effect.runPromise(toggleFavouriteCurrency(db, "GBP"))).resolves.toStrictEqual(["GBP"]);
     });

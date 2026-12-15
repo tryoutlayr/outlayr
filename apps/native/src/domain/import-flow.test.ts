@@ -5,7 +5,6 @@ import type { ParsedImportFile } from "@/data/transfer-core";
 import { canAdvance, INITIAL_IMPORT_FLOW_STATE, importFlowReducer } from "./import-flow";
 import type { ImportFlowEvent, ImportFlowState } from "./import-flow";
 import type { ResolvedMapping } from "./import-mapping";
-import type { ImportSourceId } from "./import-sources";
 
 const PARSED: ParsedImportFile = {
     header: ["date", "description", "amount"],
@@ -100,7 +99,7 @@ describe("importFlowReducer — invalidation cascade", () => {
         const populated = dispatch(dispatch(withResolution(), { row: 0, type: "rowToggled" }), {
             type: "commitStarted",
         });
-        const otherId = "ofx" as unknown as ImportSourceId;
+        const otherId = "pdf";
         const reset = dispatch(populated, {
             sourceId: otherId,
             type: "sourceSelected",

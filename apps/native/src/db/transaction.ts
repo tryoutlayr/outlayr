@@ -7,6 +7,10 @@ import type { SpendDb } from "@/data/budget-spent";
 
 import type { Database } from "./client";
 
+interface TransactionDatabase {
+    readonly $client: Partial<Pick<Database["$client"], "withTransactionAsync">>;
+}
+
 export function bootTransaction(db: Database, task: () => void): void {
     db.run(sql`BEGIN`);
     try {
@@ -26,7 +30,7 @@ export function bootTransaction(db: Database, task: () => void): void {
  * Queued, because overlapping `withTransactionAsync` calls fail the second `BEGIN` and roll back the first caller.
  * The import is type-only: `-core.ts` modules run under node on better-sqlite3 and must not load expo-sqlite.
  */
-export async function withTransaction(db: Database, task: () => Promise<void>): Promise<void> {
+export async function withTransaction(db: TransactionDatabase, task: () => Promise<void>): Promise<void> {
     const previous = queue.get(db) ?? Promise.resolve();
     const run = previous.then(() => runTransaction(db, task));
     // Only settled links queue, so a failed transaction never blocks later ones; `run` still rejects for its caller.
@@ -46,22 +50,18 @@ const queue = new WeakMap<object, Promise<void>>();
 
 const noop = () => undefined;
 
-const repairs = new WeakMap<SpendDb, (() => void)[]>();
+const repairs = new WeakMap<object, (() => void)[]>();
 
 export function afterRollback(db: SpendDb, repair: () => void): void {
     repairs.get(db)?.push(repair);
 }
 
-async function runTransaction(db: Database, task: () => Promise<void>): Promise<void> {
-    // SAFETY: drizzle types `$client` per driver; only the optional method is read, and its absence is checked.
-    const client = db.$client as {
-        withTransactionAsync?: (t: () => Promise<void>) => Promise<void>;
-    };
+async function runTransaction(db: TransactionDatabase, task: () => Promise<void>): Promise<void> {
     const pending: (() => void)[] = [];
     repairs.set(db, pending);
     try {
         // better-sqlite3 test clients lack the async API; a test needing rollback injects `withAsyncTransactions`.
-        await (client.withTransactionAsync ? client.withTransactionAsync(task) : task());
+        await (db.$client.withTransactionAsync ? db.$client.withTransactionAsync(task) : task());
     } catch (error) {
         repairs.delete(db);
         for (const repair of pending) {
@@ -79,7 +79,7 @@ async function runTransaction(db: Database, task: () => Promise<void>): Promise<
 class BodyFailedError extends Schema.TaggedError<BodyFailedError>()("BodyFailedError", {}) {}
 
 export const transaction = <A, E, R, E2>(
-    db: Database,
+    db: TransactionDatabase,
     body: Effect.Effect<A, E, R>,
     toError: (cause: unknown) => E2
 ): Effect.Effect<A, E | E2, R> =>

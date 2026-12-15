@@ -321,8 +321,10 @@ describe("categoriesRepo.reorder", () => {
             })
         );
 
+        const notAnId = { notAnId: true };
         await expect(
-            Effect.runPromise(categoriesRepo.reorder(rollbackDb, [c, a, { notAnId: true } as unknown as string]))
+            // @ts-expect-error the database must reject an id that is not a string
+            Effect.runPromise(categoriesRepo.reorder(rollbackDb, [c, a, notAnId]))
         ).rejects.toThrow();
 
         expect((await getCategoryById(rollbackDb, c))?.sortOrder).toBe(2);

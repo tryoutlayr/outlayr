@@ -1,10 +1,11 @@
+import type BetterSqlite3 from "better-sqlite3";
 import { eq } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 
 import type { Database } from "@/db/client";
 import { accounts, budgets, categories, mainBudget, outbox, transactions } from "@/db/schema";
-import { migratedDatabase } from "@/db/test-database";
+import { migratedDatabase, migratedStore } from "@/db/test-database";
 
 import { AdoptionEngineError } from "./adoption-engine-core";
 import { AppMetaError, Meta } from "./app-meta-core";
@@ -49,9 +50,10 @@ async function queuedIds(target: Database, table: string): Promise<string[]> {
 }
 
 let db: Database;
+let sqlite: BetterSqlite3.Database;
 
 beforeEach(async () => {
-    db = migratedDatabase();
+    ({ db, sqlite } = migratedStore());
     await Effect.runPromise(seedCategories(db, "en"));
 });
 
@@ -263,7 +265,7 @@ describe("running an adoption", () => {
         await Effect.runPromise(setSyncCursor(db, 23));
         await Effect.runPromise(setSyncedAt(db, new Date(1_700_000_000_000)));
         await addTransaction(db, "t1");
-        (db.$client as unknown as { exec: (sql: string) => void }).exec(`
+        sqlite.exec(`
 			CREATE TRIGGER fail_outbox_enqueue BEFORE INSERT ON outbox
 			BEGIN SELECT RAISE(ABORT, 'queue unavailable'); END;
 		`);
@@ -297,7 +299,7 @@ describe("running an adoption", () => {
         await Effect.runPromise(
             runAdoption(db, null, { pushLocal: false, wipeAccount: false, wipeLocal: false }, "account-a")
         );
-        (db.$client as unknown as { exec: (sql: string) => void }).exec(`
+        sqlite.exec(`
 			CREATE TRIGGER fail_outbox_enqueue BEFORE INSERT ON outbox
 			BEGIN SELECT RAISE(ABORT, 'queue unavailable'); END;
 		`);

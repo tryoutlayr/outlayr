@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import type { Database } from "@/db/client";
 import { appMeta, transactions } from "@/db/schema";
-import { migratedDatabase } from "@/db/test-database";
+import { migratedStore } from "@/db/test-database";
 
 import { resolveLedgerZone } from "./ledger-zone";
 import { useLiveQuery, useLiveValue } from "./live-query";
@@ -44,14 +44,8 @@ async function fireChange(tableName: string, rows = 1) {
     });
 }
 
-const makeDb = migratedDatabase;
-
-function sqlite(db: Database): BetterSqlite3.Database {
-    return (db as unknown as { $client: BetterSqlite3.Database }).$client;
-}
-
-function write(db: Database, key: string, value: string) {
-    sqlite(db)
+function write(sqlite: BetterSqlite3.Database, key: string, value: string) {
+    sqlite
         .prepare("INSERT INTO appMeta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
         .run(key, value);
 }
@@ -71,9 +65,10 @@ function Probe({ db, watch }: { db: Database; watch: string }) {
 
 describe("useLiveValue", () => {
     let db: Database;
+    let sqlite: BetterSqlite3.Database;
 
     beforeEach(() => {
-        db = makeDb();
+        ({ db, sqlite } = migratedStore());
         mockChangeListeners.clear();
         renders = 0;
     });
@@ -93,7 +88,7 @@ describe("useLiveValue", () => {
         await waitFor(() => expect(result.current).toBe("unset"));
         const before = reads;
 
-        write(db, "alpha", "one");
+        write(sqlite, "alpha", "one");
         await fireChange("transactions");
 
         await waitFor(() => expect(result.current).toBe("one"));
@@ -105,7 +100,7 @@ describe("useLiveValue", () => {
         await waitFor(() => expect(getByTestId("probe").textContent).toBe("unset"));
         const before = renders;
 
-        write(db, "alpha", "one");
+        write(sqlite, "alpha", "one");
         await fireChange("appMeta");
 
         await waitFor(() => expect(getByTestId("probe").textContent).toBe("one"));
@@ -126,7 +121,7 @@ describe("useLiveValue", () => {
         );
         const before = reads;
 
-        write(db, "alpha", "one");
+        write(sqlite, "alpha", "one");
         await fireChange("appMeta", 300);
 
         expect(reads - before).toBe(1);
@@ -136,11 +131,12 @@ describe("useLiveValue", () => {
 
 describe("a useLiveQuery bounded by the clock", () => {
     let db: Database;
+    let sqlite: BetterSqlite3.Database;
     let reads = 0;
     let clockMs = Date.now();
 
     beforeEach(() => {
-        db = makeDb();
+        ({ db, sqlite } = migratedStore());
         mockChangeListeners.clear();
         reads = 0;
     });
@@ -165,7 +161,7 @@ describe("a useLiveQuery bounded by the clock", () => {
     }
 
     async function saveEntryLater(dateMs = 1) {
-        sqlite(db)
+        sqlite
             .prepare(
                 "INSERT INTO transactions (id, amount, income, date, day, month, updatedAt) VALUES ('t', 1, 0, ?, 1, 1, 1)"
             )
