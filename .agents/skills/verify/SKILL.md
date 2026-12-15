@@ -1,6 +1,6 @@
 ---
 name: verify
-description: Prove an apps/native change works on a real device by replaying its feature from apps/native/src/features.ts and saving a screenshot. Use after a change that a user can see or touch, before filing its PR, and when asked to "verify", "prove it on device" or "attach proof".
+description: Prove an apps/native change works on a real device, or an apps/app change in a signed-in browser, by replaying its feature from that app's src/features.ts and saving a screenshot. Use after a change that a user can see or touch, before filing its PR, and when asked to "verify", "prove it on device" or "attach proof".
 ---
 
 # Verify
@@ -39,3 +39,16 @@ Many Android phones keep the back, home and recents buttons, and that bar is abo
 - A keypad above a pinned button passes `fill` to `AmountNumpad` inside a ScrollView that fills the room, so Android shrinks the keys instead of scrolling rows away.
 
 Never close the app with `agent-device close`: it ends the lease.
+
+## Web (apps/app)
+
+`apps/app/src/features.ts` is the web map: the same fields, with `link` typed against the generated route tree.
+
+```sh
+cd apps/app && vpx scripts/drive.ts <feature>
+```
+
+- It uses the `convex dev` running in `packages/backend`, or starts a local one for the run (about a minute) and stops it after. It refuses a `.env.local` that names a cloud deployment.
+- Each run signs up a new account by email and reads the code from the Convex logs, so leave `EMAIL_PROVIDER` unset locally. Guests can't stand in: the backend treats them as signed out.
+- It seeds `scripts/fixture-ledger.ts`, opens the link in headless Chrome under `vp dev`, runs the steps, and prints hydration time, page errors and the data requests each click fires. A page error fails the run. A data request breaks "a click never waits on the network": fix it or say why in the PR.
+- The screenshot lands in `$TMPDIR/outlayr-verify/web-<feature>/`. Look at it, then attach it to the PR.

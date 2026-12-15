@@ -1,0 +1,55 @@
+import type { FileRouteTypes } from "./routeTree.gen";
+
+// A param route needs an id the fixture ledger may not have, so features start on routes without one.
+type Path = Exclude<FileRouteTypes["to"], `${string}$${string}`>;
+
+type Selector = `label="${string}"` | `text="${string}"`;
+
+export type Step = { readonly press: Selector } | { readonly see: string };
+
+export interface Feature {
+    readonly says: readonly string[];
+    readonly link: Path;
+    readonly steps: readonly Step[];
+    readonly proves: string;
+}
+
+export const features = {
+    budgets: {
+        link: "/budgets",
+        proves: "Budgets opens on the month's limits with spending against each, and Annual plan opens the plan for the year.",
+        says: ["budgets", "my limits", "how much I have left this month"],
+        steps: [{ see: "Category 1" }, { press: 'label="Annual plan"' }, { see: "Year-end" }],
+    },
+    transactions: {
+        link: "/transactions",
+        proves: "The ledger lists entries and sorting by largest amount brings the biggest ones to the top.",
+        says: ["transactions", "my ledger", "what I spent on"],
+        steps: [
+            { see: "Merchant 10" },
+            { press: 'label="Newest"' },
+            { press: 'text="Largest amount"' },
+            { see: "Category 0" },
+        ],
+    },
+    accounts: {
+        link: "/accounts",
+        proves: "Accounts lists each account with its balance and opens net worth.",
+        says: ["accounts", "my balances", "what I have in each account"],
+        steps: [{ see: "Checking" }, { press: 'text="Net worth"' }, { see: "Monthly change" }],
+    },
+    insights: {
+        link: "/insights",
+        proves: "Insights opens on the overview and the Breakdown tab shows where spending goes.",
+        says: ["insights", "where my money goes", "spending by category"],
+        steps: [{ see: "Overview" }, { press: 'text="Breakdown"' }, { see: "Subcategory" }],
+    },
+    import: {
+        link: "/import",
+        proves: "Import offers files and other apps, and opening Bluecoins asks for its backup.",
+        says: ["import", "bring my data from another app", "upload a file"],
+        steps: [{ see: "From another app" }, { press: 'text="Bluecoins"' }, { see: "Drop the backup here" }],
+    },
+} as const satisfies Record<string, Feature>;
+
+export type FeatureId = keyof typeof features;
