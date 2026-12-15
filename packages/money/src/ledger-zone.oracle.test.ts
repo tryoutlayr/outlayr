@@ -688,12 +688,8 @@ const capacities = { fixed: 256, zone: 64, day: 8192 } as const;
 interface Cache {
     kind: keyof typeof capacities;
     capacity: number;
-    probe: number;
 }
-const caches: Cache[] = (["fixed", "zone", "day"] as const).flatMap((kind) => {
-    const capacity = capacities[kind];
-    return [1, capacity / 2, capacity - 1].map((probe) => ({ kind, capacity, probe }));
-});
+const caches: Cache[] = (["fixed", "zone", "day"] as const).map((kind) => ({ kind, capacity: capacities[kind] }));
 const epoch = Date.UTC(2000, 0, 1);
 const steadyZone = "Asia/Kolkata";
 const neighborZone = "Asia/Tokyo";
@@ -706,7 +702,7 @@ function cacheZone(index: number) {
     return value;
 }
 
-function expectedCache({ kind, capacity, probe }: Cache) {
+function expectedCache({ kind, capacity }: Cache) {
     const offset = (index: number) => {
         if (kind === "fixed") {
             return index * 60_000;
@@ -714,14 +710,16 @@ function expectedCache({ kind, capacity, probe }: Cache) {
         return kind === "day" ? intlOffset(steadyZone)(epoch + index * DAY) : intlOffset(cacheZone(index))(epoch);
     };
     const neighbor = kind === "day" ? { offset: intlOffset(neighborZone)(epoch), reused: true } : null;
+    const earlier = Array.from({ length: capacity - 1 }, (_, i) => offset(i));
     return {
         cold: { offset: offset(0), reused: false },
         full: { offset: offset(0), reused: true },
         neighborFull: neighbor,
         overflow: { offset: offset(capacity), reused: false },
         neighborOverflow: neighbor,
-        probe: { offset: offset(probe), reused: false },
+        earlier: { hits: [] as number[], offsets: earlier },
         refill: { offset: offset(capacity), reused: true },
+        last: { offset: offset(capacity - 1), reused: false },
     };
 }
 
@@ -730,7 +728,8 @@ interface Read {
     reused: boolean;
 }
 
-function sampleCache({ capacity, probe }: Cache, read: (index: number) => Read, neighbor?: () => Read) {
+// Revisiting every earlier key but the last fills the cache back to capacity, so the refill must still hit.
+function sampleCache({ capacity }: Cache, read: (index: number) => Read, neighbor?: () => Read) {
     const cold = read(0);
     for (let i = 1; i < capacity; i += 1) {
         read(i);
@@ -739,7 +738,13 @@ function sampleCache({ capacity, probe }: Cache, read: (index: number) => Read, 
     const neighborFull = neighbor?.() ?? null;
     const overflow = read(capacity);
     const neighborOverflow = neighbor?.() ?? null;
-    return { cold, full, neighborFull, overflow, neighborOverflow, probe: read(probe), refill: read(capacity) };
+    const revisits = Array.from({ length: capacity - 1 }, (_, i) => read(i));
+    const earlier = {
+        hits: revisits.flatMap(({ reused }, i) => (reused ? [i] : [])),
+        offsets: revisits.map(({ offset }) => offset),
+    };
+    const refill = read(capacity);
+    return { cold, full, neighborFull, overflow, neighborOverflow, earlier, refill, last: read(capacity - 1) };
 }
 
 function probeCache(plan: Cache, ledger: typeof import("./ledger-zone")) {
@@ -775,10 +780,10 @@ oracleProperty<Cache, ReturnType<typeof expectedCache>>({
         authority: `${decision}The caches hold at most 256 fixed offsets, 64 zones and 8192 days per zone, clearing on overflow without changing answers.`,
         statement:
             "At capacity a repeated offset or zone reuses its function and a steady day needs no Intl read. The next distinct key clears every prior entry of that cache, and only that cache, with equally accurate answers.",
-        limits: "One fill and refill per cache from an empty module, using distinct minute offsets, Intl names and steady Kolkata days from 2000, with one Tokyo day cached alongside. After overflow one earlier key is revisited: the second, the middle or the last.",
+        limits: "One fill and refill per cache from an empty module, using distinct minute offsets, Intl names and steady Kolkata days from 2000, with one Tokyo day cached alongside.",
     },
     histories: { enumerated: caches, states: Object.keys(capacities) },
-    label: ({ kind, probe }) => `${kind} ${probe}`,
+    label: ({ kind }) => kind,
     model: expectedCache,
     reached: ({ kind }) => [kind],
     driver: async (plan, observe) => {
@@ -791,10 +796,10 @@ oracleProperty<Cache, ReturnType<typeof expectedCache>>({
         {
             name: "retain an earlier entry across overflow",
             law: "D1",
-            history: { enumerated: 1 },
+            history: { enumerated: 0 },
             corrupt: ([entry]) => {
                 const result = entry?.value as ReturnType<typeof expectedCache>;
-                return [{ checkpoint: "return", value: { ...result, probe: { ...result.probe, reused: true } } }];
+                return [{ checkpoint: "return", value: { ...result, earlier: { ...result.earlier, hits: [0] } } }];
             },
         },
     ],
