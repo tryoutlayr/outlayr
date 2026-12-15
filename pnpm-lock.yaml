@@ -65,22 +65,12 @@ catalogs:
       version: 4.6.7
 
 overrides:
-  '@coderabbitai/config>zod': ^4.6.7
   vite@*: npm:@voidzero-dev/vite-plus-core@8.3.8001
-  shell-quote@<1.11.0: ^1.11.0
   '@xmldom/xmldom@>=0.7.0 <0.8.15': ^0.8.15
   '@xmldom/xmldom@>=0.9.0 <0.9.12': ^0.9.12
-  brace-expansion@>=4.0.0 <5.0.11: ^5.0.11
-  compression@<1.8.2: ^1.8.2
-  fast-uri@>=3.0.0 <3.1.7: ^3.1.7
-  js-yaml@>=3.0.0 <3.15.2: ^3.15.2
-  node-forge@<1.4.1: ^1.4.1
-  toml@<5.0.1: ^5.0.1
-  '@ai-sdk/provider-utils>undici@>=7.0.0 <7.30.1': ^7.30.1
   zod@>=4.0.0 <4.6.6: ^4.6.6
   glob@>=9.0.0 <14.0.2: ^14.0.2
   minimatch@>=7.0.0 <11.0.1: ^11.0.1
-  postcss-selector-parser@<6.1.5: ^6.1.5
   uuid@<11.1.1: ^11.1.1
   '@react-email/ui>next@>=16.0.0 <16.4.5': 16.4.6
   ws@>=8.0.0 <8.23.0: ^8.23.0
