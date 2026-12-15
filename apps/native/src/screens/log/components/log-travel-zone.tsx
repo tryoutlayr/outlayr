@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Pressable, View } from "react-native";
 
 import { Text } from "@/components/text";
+import { useLedgerZone } from "@/data/ledger-zone";
 import { useTravelZone } from "@/data/travel-zone";
 import type { Database } from "@/db/client";
 import { useTranslation } from "@/i18n/context";
@@ -64,14 +65,18 @@ function TravelZoneSuggestion({ db }: { db: Database }) {
         onSuccess: () => setUndo(null),
     });
     const dismiss = useAtomAction(dismissTravelZoneCommand);
+    const home = useLedgerZone(db).timeZone;
 
-    if (undo !== null) {
+    // Another device can move the home while Undo shows; undoing then would bring back a stale zone.
+    if (undo !== null && (home === undo.device || home === undo.previous)) {
         return (
             <TravelZoneLine
                 actionLabel={t("log.travel.undo")}
                 city={zoneCity(undo.device)}
                 onAction={() => {
-                    undoChoice({ db, zone: undo.previous });
+                    if (home === undo.device) {
+                        undoChoice({ db, zone: undo.previous });
+                    }
                 }}
             />
         );

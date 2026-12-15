@@ -82,6 +82,7 @@ export const restoreArchive = Effect.fn("Archive.restoreArchive")(function* rest
         Effect.gen(function* replace() {
             // Restored rows carry the backup's filing, so the next pass re-files them in the live zone.
             yield* Meta.remove(db, ["dayZone"]);
+            const liveHome = yield* Meta.get(db, "homeTimeZone");
             for (const table of [...LEDGER_TABLES].reverse()) {
                 const spec = SYNCED_SPECS[table];
                 yield* query("restore", () => db.delete(spec.table).where(spec.scope));
@@ -99,6 +100,10 @@ export const restoreArchive = Effect.fn("Archive.restoreArchive")(function* rest
                     yield* query("restore", () => db.insert(SYNCED_SPECS[table].table).values(slice));
                     written += slice.length;
                 }
+            }
+            // A backup older than home zones would otherwise reseed from its legacy zone and outrank the real choice.
+            if (liveHome !== null && (yield* Meta.get(db, "homeTimeZone")) === null) {
+                yield* Meta.set(db, "homeTimeZone", liveHome);
             }
         }),
         (cause) => new ArchiveError({ cause, operation: "restore" })

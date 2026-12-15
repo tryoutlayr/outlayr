@@ -88,6 +88,19 @@ describe("archiving a ledger", () => {
         expect(row.accountId).toBe("a1");
     });
 
+    it("keeps the chosen home zone when the backup predates home zones", async () => {
+        await Effect.runPromise(Meta.set(db, "timeZone", "America/Caracas"));
+        const parsed = parseArchive(serializeArchive(await Effect.runPromise(buildArchive(db, new Date()))));
+        if (!parsed) {
+            throw new Error("expected the archive to parse");
+        }
+        const target = migratedDatabase();
+        await Effect.runPromise(Meta.set(target, "homeTimeZone", "Europe/Madrid"));
+        await Effect.runPromise(restoreArchive(target, parsed));
+
+        await expect(Effect.runPromise(Meta.get(target, "homeTimeZone"))).resolves.toBe("Europe/Madrid");
+    });
+
     it("keeps this device's profiles through a restore, and leaves them out of the file", async () => {
         const work = {
             customColor: null,

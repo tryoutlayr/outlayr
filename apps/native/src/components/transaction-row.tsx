@@ -188,7 +188,8 @@ function RowMeta({
     const compact = use(CompactRowsContext);
     const showOriginal = restated && !use(AmountsHiddenContext);
     const detailsLine = details || (itemCount ? t("receipt.items", { count: itemCount }) : null);
-    const shownSubtitle = subtitle === title.trim() ? "" : subtitle;
+    // A fee row keeps its byline: it carries the only fee announcement.
+    const shownSubtitle = !fee && subtitle === title.trim() ? "" : subtitle;
     return (
         <>
             <View className="flex-row flex-wrap items-center gap-1.25">

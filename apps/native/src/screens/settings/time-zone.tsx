@@ -5,8 +5,8 @@ import { zoneChoices } from "@outlayr/money/zone-choices";
 import { DEVICE_ZONE, namedZone, zonedCalendar } from "@outlayr/money/zoned-calendar";
 import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import { useCalendars } from "expo-localization";
-import { Stack, useRouter } from "expo-router";
-import { useState } from "react";
+import { Redirect, Stack, useRouter } from "expo-router";
+import { useState, useSyncExternalStore } from "react";
 import { Pressable, View } from "react-native";
 
 import { Text } from "@/components/text";
@@ -14,11 +14,12 @@ import { cn } from "@/components/tw";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useLedgerZone } from "@/data/ledger-zone";
-import { useNow } from "@/data/use-now";
 import { formatTime } from "@/domain/dates";
 import type { TranslationKey } from "@/i18n/catalog";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import type { Language } from "@/i18n/languages";
+import { activeLedgerIsJoined } from "@/lib/joined-profiles";
+import { readSecondClock, subscribeSecondClock } from "@/lib/second-clock";
 import { setHomeTimeZoneCommand } from "@/state/time-zone-commands";
 import { useAtomAction } from "@/state/use-atom-action";
 import { useColors } from "@/theme/use-colors";
@@ -34,6 +35,9 @@ const WEEKDAY_KEYS: readonly TranslationKey[] = [
 ];
 
 type ZoneChoice = ReturnType<typeof zoneChoices>[number];
+
+// The shared now only wakes at the ledger's midnight, so other zones' clocks need their own minute.
+const readMinute = () => Math.floor(readSecondClock() / 60_000) * 60_000;
 
 type PickerRow = { key: string; kind: "gap" } | { choice: ZoneChoice; key: string; kind: "zone"; phone: boolean };
 
@@ -108,12 +112,17 @@ function ZoneRow({ choice, nowMs, onPress, phone, selected, todayKey, use24Hour,
 }
 
 export function TimeZonePicker() {
+    // Members read the owner's zone in Settings; a deep link here must not let them move it.
+    return activeLedgerIsJoined() ? <Redirect href="/settings/time" /> : <TimeZoneList />;
+}
+
+function TimeZoneList() {
     const db = useDatabase();
     const router = useRouter();
     const t = useTranslation();
     const { language } = useLanguage();
     const { use24Hour } = useDisplaySettings().state;
-    const nowMs = useNow();
+    const nowMs = useSyncExternalStore(subscribeSecondClock, readMinute);
     const phoneZone = useCalendars()[0]?.timeZone ?? null;
     const home = useLedgerZone(db).timeZone;
     const selected = home ?? phoneZone;
