@@ -13,7 +13,9 @@ import type { MeasureStripCell } from "@/components/import-sheet/measure-strip";
 import { MonoLabel } from "@/components/mono-label";
 import { Text } from "@/components/text";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
+import { useDatabase } from "@/contexts/local-data-context";
 import type { MainBudgetView } from "@/data/budgets";
+import { useLedgerZone } from "@/data/ledger-zone";
 import { budgetDay } from "@/domain/budget-burndown";
 import type { Burndown } from "@/domain/budget-burndown";
 import { budgetPeriodPhrase, budgetTimeLeftLabel, leftPerDay } from "@/domain/budget-math";
@@ -204,7 +206,8 @@ export function HeroVerdict({
 }) {
     const t = useTranslation();
     const { language } = useLanguage();
-    const sentence = burndown ? burndownVerdict(burndown, currency, language, t) : null;
+    const zone = useLedgerZone(useDatabase());
+    const sentence = burndown ? burndownVerdict(burndown, currency, language, t, zone) : null;
     if (!sentence) {
         return null;
     }

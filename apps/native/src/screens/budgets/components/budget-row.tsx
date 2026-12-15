@@ -293,7 +293,9 @@ function FullBudgetRow({
           })
         : null;
     const dayVerdict = daySlots ? dayVerdictSentence(daySlots, budget.name, t) : null;
-    const verdict = dayVerdict ?? (burndown && !isDay ? burndownVerdict(burndown, currency, language, t) : null);
+    const verdict =
+        dayVerdict ??
+        (burndown && !isDay ? burndownVerdict(burndown, currency, language, t, budget.window.zone) : null);
     const differenceLabel = formatAmount(Math.abs(budget.leftover), currency, showCents, language);
     const meta = rowMeta(budget, currency, heroTimeLeft, now, language, t);
 

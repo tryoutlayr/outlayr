@@ -7,7 +7,9 @@ import type { ReactElement } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { cn } from "@/components/tw";
+import { useDatabase } from "@/contexts/local-data-context";
 import { useBudgetContributions } from "@/data/budgets";
+import { useLedgerZone } from "@/data/ledger-zone";
 import type { SubscriptionDetail } from "@/data/use-insights-answers";
 import { useValuation } from "@/data/use-valuation";
 import type { Database } from "@/db/client";
@@ -158,6 +160,7 @@ function SubscriptionsCard({
     const t = useTranslation();
     const { language } = useLanguage();
     const router = useRouter();
+    const zone = useLedgerZone(useDatabase());
     const unnamed = t("insights.answers.subs.unnamed");
     const rows = detail.items.slice(0, SUBSCRIPTION_ROWS).map((item) => ({
         amount: money.exact(item.perMonth),
@@ -168,7 +171,7 @@ function SubscriptionsCard({
     return (
         <AnswerCard
             evidence={t("insights.answers.subs.evidence", {
-                date: formatSentenceDate(detail.next.next, language),
+                date: formatSentenceDate(detail.next.next, language, zone),
                 name: detail.next.name || unnamed,
                 yearly: money.rounded(detail.perMonth * 12),
             })}

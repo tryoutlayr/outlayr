@@ -1,7 +1,7 @@
 import type { ExpenseContribution } from "@outlayr/money/budget-spent";
 import { lastMsBefore, purchasesToward, spentForCategory, spentForMain } from "@outlayr/money/budget-spent";
 import { typicalSpend } from "@outlayr/money/budget-typical";
-import { BUDGET_TYPE, periodEnd, startOfPeriod } from "@outlayr/money/budget-window";
+import { BUDGET_TYPE, budgetWindow, periodEnd, startOfPeriod } from "@outlayr/money/budget-window";
 import type { BudgetWindow } from "@outlayr/money/budget-window";
 import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import { useState } from "react";
@@ -91,7 +91,7 @@ export function BudgetLimitBody({
     const window =
         type === target.type && target.window
             ? target.window
-            : { end: periodEnd(periodStart, type, zone), start: periodStart, zone };
+            : budgetWindow(periodStart, periodEnd(periodStart, type, zone), zone);
 
     const { categoryId } = target;
     const spentIn = categoryId

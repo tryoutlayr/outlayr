@@ -5,6 +5,7 @@ import { Text } from "@/components/text";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useGlobalCurrency } from "@/data/app-meta";
+import { useLedgerZone } from "@/data/ledger-zone";
 import { useMonthSavings } from "@/data/use-month-savings";
 import { BALANCES_CATEGORIES } from "@/domain/balances";
 import { monthLongTitle } from "@/domain/dates";
@@ -19,6 +20,7 @@ import { SavingsBar, SavingsRow, SavingsSection } from "./savings-rows";
 
 export function SavingsBlock({ flush = false, month, nowMs }: { flush?: boolean; month: Date; nowMs: number }) {
     const db = useDatabase();
+    const zone = useLedgerZone(db);
     const t = useTranslation();
     const router = useRouter();
     const { language } = useLanguage();
@@ -38,7 +40,7 @@ export function SavingsBlock({ flush = false, month, nowMs }: { flush?: boolean;
 
     return (
         <View className={flush ? undefined : "pt-6"}>
-            <SavingsSection label={monthLongTitle(month, language)} title={t("insights.savings.title")}>
+            <SavingsSection label={monthLongTitle(month, language, zone)} title={t("insights.savings.title")}>
                 {budgetsKept > 0 && underBudgets > 0 ? (
                     <SavingsRow
                         detail={t("insights.savings.underDetail", {

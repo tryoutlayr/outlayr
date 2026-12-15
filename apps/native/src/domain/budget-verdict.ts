@@ -1,3 +1,5 @@
+import { DEVICE_ZONE } from "@outlayr/money/zoned-calendar";
+
 import type { TranslateFn } from "@/i18n/context";
 import type { Language } from "@/i18n/languages";
 
@@ -9,11 +11,12 @@ export function burndownVerdict(
     burndown: Burndown,
     currency: string,
     language: Language,
-    t: TranslateFn
+    t: TranslateFn,
+    zone = DEVICE_ZONE
 ): string | null {
     const { projectedBalance, runwayDate, runwayDay, totalDays } = burndown;
     if (runwayDate && runwayDay != null) {
-        const date = `${dayOfMonth(runwayDate, language)} ${monthAbbrev(runwayDate, language)}`;
+        const date = `${dayOfMonth(runwayDate, language, zone)} ${monthAbbrev(runwayDate, language, zone)}`;
         const early = totalDays - runwayDay;
         return early > 0
             ? t("budgets.hero.verdictRanOutEarly", { date, days: t("budgets.days", { count: early }) })
