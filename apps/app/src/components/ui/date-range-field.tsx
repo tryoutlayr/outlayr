@@ -15,6 +15,8 @@ import { daysBetween } from "@/lib/ledger";
 import { formatDayInput, parseRange } from "@/lib/typed-day";
 import type { RangeParse } from "@/lib/typed-day";
 
+import { OverlayHotkeys } from "./overlay-hotkeys";
+
 const POPUP =
     "app-shell ph-no-capture transition-none bg-app-float border border-app-rule rounded-app-lg shadow-(--shadow-app-popover) flex max-h-(--available-height) w-max max-w-[calc(100vw-2rem)] flex-col overflow-y-auto overscroll-contain sm:flex-row";
 const BOX =
@@ -252,73 +254,75 @@ export function DateRangeField<K extends string>({
             <Popover.Portal>
                 <Popover.Positioner align="start" className="z-60" sideOffset={4}>
                     <Popover.Popup className={POPUP}>
-                        <div className="border-app-rule order-2 w-full min-w-0 flex-none border-t p-1 sm:order-1 sm:w-max sm:max-w-64 sm:border-t-0 sm:border-r">
-                            {presets.map((preset) => (
+                        <OverlayHotkeys>
+                            <div className="border-app-rule order-2 w-full min-w-0 flex-none border-t p-1 sm:order-1 sm:w-max sm:max-w-64 sm:border-t-0 sm:border-r">
+                                {presets.map((preset) => (
+                                    <button
+                                        className="rounded-app-sm text-app-label hover:bg-app-fill flex min-h-8 w-full items-center gap-2 px-2 py-1.5 text-start"
+                                        key={preset.key}
+                                        onClick={() => pickPreset(preset)}
+                                        type="button"
+                                    >
+                                        <span className="min-w-0 flex-1 leading-tight">{preset.label}</span>
+                                        {picked === preset.key ? (
+                                            <span className="text-app-tint ms-auto flex-none">
+                                                <HugeiconsIcon icon={Tick02Icon} size={14} />
+                                            </span>
+                                        ) : null}
+                                    </button>
+                                ))}
                                 <button
                                     className="rounded-app-sm text-app-label hover:bg-app-fill flex min-h-8 w-full items-center gap-2 px-2 py-1.5 text-start"
-                                    key={preset.key}
-                                    onClick={() => pickPreset(preset)}
+                                    onClick={() => setPicked("custom")}
                                     type="button"
                                 >
-                                    <span className="min-w-0 flex-1 leading-tight">{preset.label}</span>
-                                    {picked === preset.key ? (
+                                    <span className="min-w-0 flex-1 leading-tight">{words.custom}</span>
+                                    {picked === "custom" ? (
                                         <span className="text-app-tint ms-auto flex-none">
                                             <HugeiconsIcon icon={Tick02Icon} size={14} />
                                         </span>
                                     ) : null}
                                 </button>
-                            ))}
-                            <button
-                                className="rounded-app-sm text-app-label hover:bg-app-fill flex min-h-8 w-full items-center gap-2 px-2 py-1.5 text-start"
-                                onClick={() => setPicked("custom")}
-                                type="button"
-                            >
-                                <span className="min-w-0 flex-1 leading-tight">{words.custom}</span>
-                                {picked === "custom" ? (
-                                    <span className="text-app-tint ms-auto flex-none">
-                                        <HugeiconsIcon icon={Tick02Icon} size={14} />
-                                    </span>
-                                ) : null}
-                            </button>
-                        </div>
-                        <div className="order-1 flex min-w-0 flex-col sm:order-2">
-                            <div className="p-2">
-                                <Calendar draft={painted} max={max ?? ledger.today} min={min} onPick={pickDay} />
                             </div>
-                            <div className="border-app-rule flex flex-wrap items-center gap-2 border-t px-3 py-2.5">
-                                {field("from")}
-                                <span className="text-app-label text-app-muted">{words.to}</span>
-                                {field("to")}
-                                {count === null ? null : (
-                                    <span className="text-app-label text-app-muted px-1 font-mono whitespace-nowrap">
-                                        {count === 1 ? copy.oneDay : copy.manyDays({ count: String(count) })}
-                                    </span>
+                            <div className="order-1 flex min-w-0 flex-col sm:order-2">
+                                <div className="p-2">
+                                    <Calendar draft={painted} max={max ?? ledger.today} min={min} onPick={pickDay} />
+                                </div>
+                                <div className="border-app-rule flex flex-wrap items-center gap-2 border-t px-3 py-2.5">
+                                    {field("from")}
+                                    <span className="text-app-label text-app-muted">{words.to}</span>
+                                    {field("to")}
+                                    {count === null ? null : (
+                                        <span className="text-app-label text-app-muted px-1 font-mono whitespace-nowrap">
+                                            {count === 1 ? copy.oneDay : copy.manyDays({ count: String(count) })}
+                                        </span>
+                                    )}
+                                    <Button
+                                        className="ms-auto"
+                                        onClick={() => {
+                                            if (first) {
+                                                pickPreset(first);
+                                            }
+                                        }}
+                                        size="sm"
+                                        variant="ghost"
+                                    >
+                                        {words.clear}
+                                    </Button>
+                                    <Button disabled={problem !== null} onClick={applyAndClose} size="sm">
+                                        {copy.apply}
+                                    </Button>
+                                </div>
+                                {problem === null ? null : (
+                                    <p
+                                        className="text-app-warn text-app-caption border-app-rule border-t px-3 py-2"
+                                        id={problemId}
+                                    >
+                                        {problemText(problem)}
+                                    </p>
                                 )}
-                                <Button
-                                    className="ms-auto"
-                                    onClick={() => {
-                                        if (first) {
-                                            pickPreset(first);
-                                        }
-                                    }}
-                                    size="sm"
-                                    variant="ghost"
-                                >
-                                    {words.clear}
-                                </Button>
-                                <Button disabled={problem !== null} onClick={applyAndClose} size="sm">
-                                    {copy.apply}
-                                </Button>
                             </div>
-                            {problem === null ? null : (
-                                <p
-                                    className="text-app-warn text-app-caption border-app-rule border-t px-3 py-2"
-                                    id={problemId}
-                                >
-                                    {problemText(problem)}
-                                </p>
-                            )}
-                        </div>
+                        </OverlayHotkeys>
                     </Popover.Popup>
                 </Popover.Positioner>
             </Popover.Portal>
