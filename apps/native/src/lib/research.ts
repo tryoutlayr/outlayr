@@ -84,10 +84,12 @@ export function enrollShortcut() {
 }
 
 export function takeShortcut(id: string) {
-    if (shortcut?.id !== id || Date.now() >= shortcut.until || researchClient()?.getDistinctId() !== id) {
+    const client = researchClient();
+    if (shortcut?.id !== id || Date.now() >= shortcut.until || client?.getDistinctId() !== id) {
         return false;
     }
     shortcut = undefined;
+    client.capture("research_shortcut_rendered");
     return true;
 }
 
@@ -96,6 +98,9 @@ const isResponse = Schema.is(Schema.Struct({ surveys: Schema.Array(Schema.Unknow
 function targeted(client: Client, kind: ResearchSurvey) {
     return client.getFeatureFlag(SURVEYS[kind].flag, { sendFeatureFlagEvent: false }) === true;
 }
+
+// The Log remounts this check on every tab visit, including when server targeting excludes the user.
+let lastCheck: { id: string; until: number } | undefined;
 
 export async function nextSurvey(id: string, signal: AbortSignal) {
     const client = researchClient();
@@ -113,11 +118,12 @@ export async function nextSurvey(id: string, signal: AbortSignal) {
             return surveyDue(Number(attempt), Date.now()) && !(await AsyncStorage.getItem(seenKey(kind))) ? kind : null;
         })
     );
-    if (!due.some(Boolean) || !valid()) {
+    if (!due.some(Boolean) || !valid() || (lastCheck?.id === id && Date.now() < lastCheck.until)) {
         return null;
     }
+    lastCheck = { id, until: Date.now() + DAY_MS / 2 };
     const flags = await client.reloadFeatureFlagsAsync();
-    if (flags.errorsLoading || !valid()) {
+    if (flags.errorsLoading || !valid() || !due.some((kind) => kind && targeted(client, kind))) {
         return null;
     }
     const response = await fetch(`${client.host}/api/surveys/?token=${client.projectToken}`, {
@@ -177,7 +183,7 @@ export function surveySession(id: string, kind: ResearchSurvey) {
                 });
                 return;
             }
-            const response = RESEARCH_CHOICES[kind][index];
+            const response = RESEARCH_CHOICES[kind][index]?.choice;
             if (opened && response) {
                 client.capture("survey sent", {
                     ...props,

@@ -55,7 +55,7 @@ function definition(kind: ResearchSurvey) {
                 type: "single_choice",
                 question: survey.question,
                 hasOpenChoice: false,
-                choices: RESEARCH_CHOICES[kind],
+                choices: RESEARCH_CHOICES[kind].map(({ choice }) => choice),
             },
         ],
     };
@@ -134,7 +134,11 @@ test("requires a setup decision, waits a day and refuses a paused or reordered s
     sdk.errors = true;
     await expect(check()).resolves.toBeNull();
     sdk.errors = false;
+    await expect(check()).resolves.toBeNull();
+    vi.setSystemTime(start + 3 * DAY_MS);
     await expect(check()).resolves.toBe("automatic");
+    await expect(check()).resolves.toBeNull();
+    vi.setSystemTime(start + 4 * DAY_MS);
     const survey = definition("automatic");
     const questions = survey.questions.map((q) => ({ ...q, choices: [...q.choices].reverse() }));
     vi.stubGlobal("fetch", async () =>

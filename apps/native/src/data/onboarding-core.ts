@@ -27,7 +27,7 @@ export const finishOnboarding = Effect.fn("Onboarding.finishOnboarding")(functio
     yield* Meta.set(db, "onboardingComplete", true);
     if (!already) {
         if (via === "flow" && (yield* Meta.get(db, "shareAnalytics").pipe(Effect.orElseSucceed(() => false)))) {
-            enrollShortcut();
+            yield* Effect.sync(enrollShortcut);
         }
         // `(tabs)` mounts under the onboarding stack, so its $screen can't mark the end of the funnel.
         yield* Effect.sync(() => trackOnboarding("onboarding_completed", { via }));

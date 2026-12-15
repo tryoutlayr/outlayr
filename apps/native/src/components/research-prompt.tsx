@@ -9,43 +9,23 @@ import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import { AppSymbol } from "@/components/app-symbol";
 import { Text } from "@/components/text";
 import { useSheetInsets } from "@/components/use-sheet-insets";
+import { RESEARCH_CHOICES } from "@/domain/research";
+import type { ResearchSurvey } from "@/domain/research";
 import type { TranslationKey } from "@/i18n/catalog";
 import { useTranslation } from "@/i18n/context";
 import { useColors } from "@/theme/use-colors";
 
-type SurveyKind = "entry" | "automatic";
 type ResearchKey = Extract<TranslationKey, `research.${string}`>;
-
-const OPTIONS = {
-    entry: [
-        "research.entry.option.start",
-        "research.entry.option.amount",
-        "research.entry.option.account",
-        "research.entry.option.category",
-        "research.entry.option.required",
-        "research.entry.option.somethingElse",
-        "research.entry.option.nothingHard",
-    ],
-    automatic: [
-        "research.automatic.option.review",
-        "research.automatic.option.source",
-        "research.automatic.option.duplicates",
-        "research.automatic.option.undo",
-        "research.automatic.option.prePrivacy",
-        "research.automatic.option.alreadyTrust",
-        "research.automatic.option.preferManual",
-    ],
-} as const satisfies Record<SurveyKind, readonly ResearchKey[]>;
 
 const HEADLINES = {
     automatic: "research.automatic.headline",
     entry: "research.entry.headline",
-} as const satisfies Record<SurveyKind, ResearchKey>;
+} as const satisfies Record<ResearchSurvey, ResearchKey>;
 
 const QUESTIONS = {
     automatic: "research.automatic.question",
     entry: "research.entry.question",
-} as const satisfies Record<SurveyKind, ResearchKey>;
+} as const satisfies Record<ResearchSurvey, ResearchKey>;
 
 // The sheet body yields to the pinned question and skip action on short screens.
 const LIST_MAX_SCREEN_SHARE = 0.62;
@@ -57,7 +37,7 @@ interface ShortcutProps {
 }
 
 interface SurveyProps {
-    kind: SurveyKind;
+    kind: ResearchSurvey;
     onAnswer: (index: number) => void;
     onClose: () => void;
     onOpen: () => void;
@@ -112,7 +92,7 @@ function SurveyPrompt({ kind, onAnswer, onClose, onOpen, open }: SurveyProps) {
     const cta = t("research.cta");
     const dismiss = t("research.dismiss");
     const skip = t("research.skip");
-    const options = OPTIONS[kind];
+    const options = RESEARCH_CHOICES[kind];
 
     return (
         <>
@@ -155,7 +135,7 @@ function SurveyPrompt({ kind, onAnswer, onClose, onOpen, open }: SurveyProps) {
                         </View>
                         <BottomSheet.Body style={{ maxHeight: screenHeight * LIST_MAX_SCREEN_SHARE }}>
                             <View accessibilityRole="radiogroup" className="border-border border-t">
-                                {options.map((key, index) => {
+                                {options.map(({ label: key }, index) => {
                                     const label = t(key);
                                     return (
                                         <Pressable

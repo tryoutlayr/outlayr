@@ -2,22 +2,22 @@ import * as Schema from "effect/Schema";
 
 export const RESEARCH_CHOICES = {
     entry: [
-        "Finding where to start",
-        "Entering the amount",
-        "Choosing an account",
-        "Picking a category",
-        "Knowing which fields were required",
-        "Something else",
-        "Nothing was hard",
+        { choice: "Finding where to start", label: "research.entry.option.start" },
+        { choice: "Entering the amount", label: "research.entry.option.amount" },
+        { choice: "Choosing an account", label: "research.entry.option.account" },
+        { choice: "Picking a category", label: "research.entry.option.category" },
+        { choice: "Knowing which fields were required", label: "research.entry.option.required" },
+        { choice: "Something else", label: "research.entry.option.somethingElse" },
+        { choice: "Nothing was hard", label: "research.entry.option.nothingHard" },
     ],
     automatic: [
-        "Reviewing entries before they’re saved",
-        "Seeing where each entry came from",
-        "Preventing duplicates",
-        "Undoing mistakes",
-        "Knowing what stays private",
-        "I already trust it",
-        "I prefer to log entries myself",
+        { choice: "Reviewing entries before they’re saved", label: "research.automatic.option.review" },
+        { choice: "Seeing where each entry came from", label: "research.automatic.option.source" },
+        { choice: "Preventing duplicates", label: "research.automatic.option.duplicates" },
+        { choice: "Undoing mistakes", label: "research.automatic.option.undo" },
+        { choice: "Knowing what stays private", label: "research.automatic.option.prePrivacy" },
+        { choice: "I already trust it", label: "research.automatic.option.alreadyTrust" },
+        { choice: "I prefer to log entries myself", label: "research.automatic.option.preferManual" },
     ],
 } as const;
 
@@ -82,7 +82,7 @@ export function matchesSurvey(kind: ResearchSurvey, value: typeof Survey.Type, n
         question.id === expected.questionId &&
         question.question === expected.question &&
         question.choices.length === choices.length &&
-        choices.every((choice, index) => choice === question.choices[index])
+        choices.every(({ choice }, index) => choice === question.choices[index])
     );
 }
 
