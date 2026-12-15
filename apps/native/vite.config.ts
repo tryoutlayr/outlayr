@@ -54,32 +54,91 @@ const METRO_ENTRY_POINTS = {
     mainFields: ["react-native", "module", "main"],
 };
 
-interface WorkletTransformOptions {
-    babelrc: false;
-    configFile: false;
-    filename: string;
-    parserOpts: { plugins: string[] };
-    plugins: string[];
-    sourceMaps: true;
-}
+type Os = "ios" | "android";
+
+type BabelTransformOptions =
+    | {
+          babelrc: false;
+          configFile: false;
+          filename: string;
+          parserOpts: { plugins: string[] };
+          plugins: string[];
+          sourceMaps: true;
+      }
+    | {
+          babelrc: false;
+          caller: Record<string, boolean | string>;
+          configFile: string;
+          cwd: string;
+          envName: "production";
+          filename: string;
+          presets: [string, { enableBabelRuntime: false }][];
+          sourceMaps: true;
+      };
+
+const presetPath = createRequire(import.meta.url).resolve("babel-preset-expo");
 
 const babel: {
     transformAsync: (
         code: string,
-        options: WorkletTransformOptions
+        options: BabelTransformOptions
     ) => Promise<{
         code?: string | null;
         map?: { mappings: string; names: string[]; sources: string[]; version: number } | null;
     } | null>;
-} = createRequire(createRequire(import.meta.url).resolve("babel-preset-expo"))("@babel/core");
+} = createRequire(presetPath)("@babel/core");
+
+const APP_SOURCE = `${here("src")}/`;
+// `test-*.ts` helpers run in Node only (the root lint config's NODE_SIDE_FILES), so they stay uncompiled.
+const isShippedSource = (id: string) =>
+    id.startsWith(APP_SOURCE) && /\.tsx?$/.test(id) && !/(?:\.test\.tsx?|\/test-[^/]*\.ts)$/.test(id);
+
+// Tests run the app's code through the same React Compiler pass as a release bundle, so a hook test catches
+// what only the compiled hook does: a dropped dependency, a stale cached value, a closure kept too long.
+const releaseCompile = (os: Os): Plugin => ({
+    enforce: "pre",
+    name: `outlayr:release-compile-${os}`,
+    async transform(code, id) {
+        if (!isShippedSource(id)) {
+            return null;
+        }
+        const result = await babel.transformAsync(code, {
+            babelrc: false,
+            caller: {
+                bundler: "metro",
+                isDev: false,
+                isNodeModule: false,
+                isServer: false,
+                name: "metro",
+                platform: os,
+                supportsReactCompiler: true,
+                supportsStaticESM: true,
+            },
+            configFile: here("babel.config.js"),
+            cwd: here("."),
+            envName: "production",
+            filename: id,
+            // Node runs these modules, so Babel inlines its helpers instead of importing Metro's runtime copies.
+            presets: [[presetPath, { enableBabelRuntime: false }]],
+            sourceMaps: true,
+        });
+        return result?.code ? { code: result.code, map: result.map } : null;
+    },
+});
 
 const WORKLET_SOURCE = /worklet|useAnimated|useDerivedValue|useFrameCallback|runOnUI|scheduleOn/;
 
+// For what the release compile skips (tests, workspace packages); babel-preset-expo already runs this plugin.
 const worklets: Plugin = {
     enforce: "pre",
     name: "outlayr:worklets",
     async transform(code, id) {
-        if (!/\/src\/.*\.tsx?$/.test(id) || id.includes("/node_modules/") || !WORKLET_SOURCE.test(code)) {
+        if (
+            isShippedSource(id) ||
+            !/\/src\/.*\.tsx?$/.test(id) ||
+            id.includes("/node_modules/") ||
+            !WORKLET_SOURCE.test(code)
+        ) {
             return null;
         }
         const result = await babel.transformAsync(code, {
@@ -96,7 +155,7 @@ const worklets: Plugin = {
 
 const ANDROID_TESTS = "src/**/*.android.test.ts";
 
-const extensionsFor = (os: "ios" | "android"): string[] =>
+const extensionsFor = (os: Os): string[] =>
     [os, "native", ""].flatMap((platform) =>
         [".ts", ".tsx", ".js", ".mjs", ".json"].map((ext) => (platform ? `.${platform}${ext}` : ext))
     );
@@ -145,11 +204,13 @@ export default defineConfig({
         projects: [
             {
                 extends: true,
+                plugins: [releaseCompile("ios")],
                 resolve: { extensions: extensionsFor("ios") },
                 test: { name: "ios", include: ["src/**/*.test.{ts,tsx}"], exclude: [ANDROID_TESTS] },
             },
             {
                 extends: true,
+                plugins: [releaseCompile("android")],
                 resolve: { extensions: extensionsFor("android") },
                 test: { name: "android", include: [ANDROID_TESTS], env: { EXPO_OS: "android" } },
             },

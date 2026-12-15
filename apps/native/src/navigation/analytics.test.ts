@@ -16,7 +16,8 @@ const { capture, segments, push, focused } = vi.hoisted(() => ({
 vi.mock("@/lib/posthog", () => ({ posthog: { capture, screen: vi.fn() } }));
 vi.mock("expo-router", () => ({
     useIsFocused: focused,
-    useSegments: () => segments,
+    // A fresh array, as the router returns after a navigation: the compiled hook caches on its identity.
+    useSegments: () => [...segments],
     useRouter: () => ({ navigate: vi.fn(), push }),
 }));
 vi.mock("@/hooks/use-bank-overview", () => ({ useBankEntry: () => ({ shown: false }) }));

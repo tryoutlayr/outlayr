@@ -6,7 +6,6 @@ import { shareImage } from "./calculator-image";
 
 const cache = vi.hoisted(() => new Map<string, number>());
 
-vi.mock("react-native", () => ({ Platform: { OS: "android" } }));
 vi.mock("@/domain/day-card", () => ({ CARD_PAPER: "white" }));
 vi.mock("@/domain/ids", () => ({ newId: () => "example" }));
 vi.mock("@shopify/react-native-skia", () => ({
