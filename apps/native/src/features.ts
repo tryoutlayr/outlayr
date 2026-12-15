@@ -654,6 +654,18 @@ export const features = {
         says: ["change my currency", "pick a different currency", "currency settings"],
         steps: [{ see: "All currencies" }],
     },
+    "home-time-zone": {
+        link: "/settings/time",
+        proves: "The Time frames screen opens the home time zone picker and saves Tokyo as the home zone.",
+        says: ["home time zone", "change my home time zone", "which time zone days count in"],
+        steps: [
+            { see: "Time zone" },
+            { press: 'id="home-time-zone"' },
+            { fill: ['text="Search city or zone" || label="Search city or zone"', "Tokyo"] },
+            { press: 'id="time-zone-Asia/Tokyo"' },
+            { see: "Tokyo, UTC+9" },
+        ],
+    },
     "settings-notifications": {
         link: "/settings/notifications",
         proves: "Notification settings open on the daily reminder and offer the weekly recap.",

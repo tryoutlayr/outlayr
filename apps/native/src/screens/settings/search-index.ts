@@ -149,6 +149,14 @@ export const SETTINGS_SEARCH_INDEX = [
         target: { page: "/settings/time" },
     },
     {
+        id: "timeFramesZone",
+        title: "settings.time.home",
+        icon: "Globe",
+        section: "settings.section.ledger",
+        trail: ["settings.row.timeFrames", "settings.time.zoneSection"],
+        target: { page: "/settings/time" },
+    },
+    {
         id: "timeFramesWeek",
         title: "settings.time.week",
         icon: "Calendar01",

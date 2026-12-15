@@ -1,18 +1,26 @@
 import { BUDGET_TYPE, periodEnd, startOfPeriod } from "@outlayr/money/budget-window";
 import { addDays } from "@outlayr/money/calendar";
 import type { CalendarSettings } from "@outlayr/money/calendar";
+import { zoneChoices } from "@outlayr/money/zone-choices";
+import { useCalendars } from "expo-localization";
+import { useRouter } from "expo-router";
+import { View } from "react-native";
 
-import { SettingsSection } from "@/components/list/list-row";
+import { LinkRow, SettingsSection } from "@/components/list/list-row";
 import { MonthRow } from "@/components/settings/month-day-grid";
 import { SegmentedRow } from "@/components/settings/segmented-row";
 import { SettingsScreen } from "@/components/settings/settings-screen";
 import { useAppSettings, useDisplaySettings } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
+import { useLedgerZone } from "@/data/ledger-zone";
 import { WEEKDAY_OPTIONS } from "@/data/settings-core";
+import { useNow } from "@/data/use-now";
 import { formatSentenceDate } from "@/domain/dates";
 import type { TranslationKey } from "@/i18n/catalog";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import type { Language } from "@/i18n/languages";
+import { activeProfileId } from "@/lib/active-profile";
+import { useJoinedProfiles } from "@/lib/joined-profiles";
 import { setBoolSettingCommand, setNumberSettingCommand } from "@/state/settings-commands";
 import { useAtomAction } from "@/state/use-atom-action";
 
@@ -22,6 +30,15 @@ const CLOCK_OPTIONS: readonly { label: TranslationKey; value: number }[] = [
 ];
 
 const NO_BREAK_SPACE = " ";
+const MINUS = "\u2212";
+
+function compactOffset(minutes: number): string {
+    const sign = minutes < 0 ? MINUS : "+";
+    const total = Math.abs(minutes);
+    const hours = Math.floor(total / 60);
+    const rest = total % 60;
+    return `UTC${sign}${hours}${rest === 0 ? "" : `:${String(rest).padStart(2, "0")}`}`;
+}
 
 function currentRangeLabel(type: number, calendar: CalendarSettings, language: Language) {
     const start = startOfPeriod(new Date(), type, calendar);
@@ -32,6 +49,7 @@ function currentRangeLabel(type: number, calendar: CalendarSettings, language: L
 
 export function TimeFrames() {
     const db = useDatabase();
+    const router = useRouter();
     const setBoolSetting = useAtomAction(setBoolSettingCommand);
     const setNumberSetting = useAtomAction(setNumberSettingCommand);
     const t = useTranslation();
@@ -41,9 +59,38 @@ export function TimeFrames() {
     const firstDayOfMonth = settings.get("firstDayOfMonth");
     // Displayed and overridden here; the device's convention is seeded at the root.
     const { use24Hour: use24HourClock } = useDisplaySettings().state;
+    const nowMs = useNow();
+    const phoneZone = useCalendars()[0]?.timeZone ?? null;
+    const zoneId = useLedgerZone(db).timeZone ?? phoneZone ?? "UTC";
+    const zoneChoicesNow = zoneChoices(nowMs, [zoneId]);
+    const zoneChoice =
+        zoneChoicesNow.find((choice) => choice.id === zoneId) ?? zoneChoicesNow.find((choice) => choice.id === "UTC");
+    const zoneValue =
+        zoneChoice === undefined ? undefined : `${zoneChoice.city}, ${compactOffset(zoneChoice.offsetMinutes)}`;
+    const joinedProfiles = useJoinedProfiles();
+    const active = activeProfileId();
+    const joined = active !== undefined && joinedProfiles.some(({ profileId }) => profileId === active);
 
     return (
         <SettingsScreen>
+            <SettingsSection title={t("settings.time.zoneSection")}>
+                <View collapsable={false} testID="home-time-zone">
+                    <LinkRow
+                        detail={joined ? t("settings.time.homeOwner") : t("settings.time.homeSubtitle")}
+                        icon="Globe"
+                        onPress={
+                            joined
+                                ? undefined
+                                : () => {
+                                      router.push("/settings/time-zone");
+                                  }
+                        }
+                        title={t("settings.time.home")}
+                        value={zoneValue}
+                    />
+                </View>
+            </SettingsSection>
+
             <SettingsSection title={t("settings.time.startsSection")}>
                 <SegmentedRow
                     icon="Calendar01"

@@ -105,6 +105,7 @@ import { LogListRow, LogSelectedIdContext } from "./components/log-selection";
 import { LogShelf } from "./components/log-shelf";
 import { LogSuggestPrompt } from "./components/log-suggest-prompt";
 import { LogToolbar } from "./components/log-toolbar";
+import { LogTravelZone } from "./components/log-travel-zone";
 import { UpcomingList, valueUpcoming } from "./components/log-upcoming";
 import { ProfileChip } from "./components/profile-chip";
 import { ProfileTitle } from "./components/profile-title";
@@ -677,6 +678,7 @@ export function Log() {
                     displayCurrency={currency}
                 />
             )}
+            <LogTravelZone db={db} />
             {listFilter === "all" ? (
                 <LogReview
                     zone={zone}
@@ -722,6 +724,7 @@ export function Log() {
             <PadProfileChip show={paneChip} />
             <LogPaymentFailed />
             <LogBankRelink />
+            <LogTravelZone db={db} />
             {accountsOverview || debts ? <AccountsBlock {...accountsProps} trailing={<AmountsEyeButton />} /> : null}
             {autologBanner}
         </>
