@@ -18,6 +18,14 @@ export default CronJobs.make()
     .add(CronJob.make("sweep unconfirmed photos", Cron.parseUnsafe("*/15 * * * *"), refs.internal.photos.sweepUploads))
     .add(CronJob.make("drop expired deletion jobs", Duration.hours(24), refs.internal.accountDeletion.cleanupExpired))
     .add(
+        CronJob.make(
+            "finish abandoned deletion jobs",
+            Duration.hours(24),
+            refs.internal.accountDeletion.finishAbandoned,
+            {}
+        )
+    )
+    .add(
         CronJob.make("disconnect lapsed bank links", Duration.hours(24), refs.internal.banking.sweep, { cursor: null })
     )
     .add(

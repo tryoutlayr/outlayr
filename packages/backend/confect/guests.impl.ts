@@ -15,14 +15,13 @@ import { authLimiter, emailBucketForgetDelayMs } from "./lib/authLimits";
 import { convexSiteUrl } from "./lib/config";
 import { GUEST_BUCKET_REFILL_MS, guestLimiter } from "./lib/guestLimits";
 import { outboundHttp } from "./lib/http";
-import { BACKEND_DISTINCT_ID, capturePostHogEvent, erasePostHogPerson } from "./lib/posthog";
+import { captureBackendAlert, erasePostHogPerson } from "./lib/posthog";
 import { eraseUpstreamCustomer, revenuecat } from "./revenuecat";
 
 const BACKOFF_ATTEMPTS = 20;
 const RETIRE_MAX_DELAY_MINUTES = 360;
 const STUCK_RETRY_DELAY = Duration.days(1);
 const FINAL_SWEEP_DELAY = Duration.hours(3);
-const STUCK_CAPTURE_TIMEOUT = Duration.seconds(10);
 
 // An unconfigured deployment has nothing upstream to erase, so only a real failure is retried.
 const settled = (label: string) => (error: { readonly reason: string }) =>
@@ -68,23 +67,7 @@ const retire = FunctionImpl.make(
                     customer,
                     guestId,
                 });
-                yield* capturePostHogEvent(
-                    {
-                        distinct_id: BACKEND_DISTINCT_ID,
-                        event: "guest_retirement_stuck",
-                        properties: { $process_person_profile: false, analytics, customer },
-                    },
-                    STUCK_CAPTURE_TIMEOUT
-                ).pipe(
-                    Effect.flatMap((response) =>
-                        Option.isSome(response) && (response.value.status < 200 || response.value.status >= 300)
-                            ? Console.error(`[guests] stuck event failed with HTTP ${response.value.status}`)
-                            : Effect.void
-                    ),
-                    Effect.tapError((error) => Console.error("[guests] stuck event failed", error)),
-                    Effect.ignore,
-                    Effect.provide(outboundHttp)
-                );
+                yield* captureBackendAlert("guest_retirement_stuck", { analytics, customer });
             }
         }
         return null;

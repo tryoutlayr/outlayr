@@ -12,6 +12,8 @@ export const PublicDeletionPhase = Schema.Literals([
 
 export default Table.make(() =>
     Schema.Struct({
+        // Only one run at a time calls Stripe, RevenueCat and PostHog; a crashed run's claim lapses on its own.
+        billingClaimedUntil: Schema.optional(Schema.Number),
         errorCode: Schema.NullOr(Schema.String),
         expiresAt: Schema.Number,
         googleReceiptChallengeHash: Schema.NullOr(Schema.String),
@@ -24,6 +26,7 @@ export default Table.make(() =>
             Schema.Null,
         ]),
         secretHash: Schema.String,
+        stuckAlertedAt: Schema.optional(Schema.Number),
         tokenIdentifier: Schema.optional(Schema.String),
         userId: Schema.NullOr(Schema.String),
     })

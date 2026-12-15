@@ -1,6 +1,7 @@
 import { FunctionSpec, GroupSpec } from "@confect/core";
 import * as Schema from "effect/Schema";
 
+import { Id } from "./_generated/id";
 import accountDeletionJobs from "./_generated/tables/accountDeletionJobs";
 import type { onCreate } from "./lib/betterAuth";
 import { PublicDeletionPhase } from "./tables/accountDeletionJobs";
@@ -11,6 +12,8 @@ const DeletionStatus = Schema.Struct({
 });
 
 const ResumeArgs = () => ({ resumeSecret: Schema.String });
+const JobArgs = () => ({ jobId: Id("accountDeletionJobs") });
+const ClaimArgs = () => ({ claimedUntil: Schema.Number, jobId: Id("accountDeletionJobs") });
 const UserArgs = () => ({ userId: Schema.String });
 
 export default GroupSpec.make()
@@ -68,15 +71,31 @@ export default GroupSpec.make()
         FunctionSpec.publicMutation({ name: "recordCredentialOnly", args: ResumeArgs, returns: () => DeletionStatus })
     )
     .addFunction(FunctionSpec.publicMutation({ name: "advance", args: ResumeArgs, returns: () => DeletionStatus }))
+    .addFunction(FunctionSpec.internalMutation({ name: "advanceById", args: JobArgs, returns: () => DeletionStatus }))
     .addFunction(
-        FunctionSpec.internalQuery({
-            name: "billingTarget",
-            args: ResumeArgs,
-            returns: () => Schema.NullOr(Schema.String),
+        FunctionSpec.internalMutation({
+            name: "claimBilling",
+            args: () => ({
+                target: Schema.Union([Schema.Struct(JobArgs()), Schema.Struct(ResumeArgs())]),
+            }),
+            returns: () =>
+                Schema.Union([
+                    Schema.Struct({ kind: Schema.Literal("done"), status: DeletionStatus }),
+                    Schema.Struct({ kind: Schema.Literal("busy") }),
+                    Schema.Struct({
+                        claimedUntil: Schema.Number,
+                        jobId: Id("accountDeletionJobs"),
+                        kind: Schema.Literal("erase"),
+                        userId: Schema.String,
+                    }),
+                ]),
         })
     )
     .addFunction(
-        FunctionSpec.internalMutation({ name: "recordBillingErased", args: ResumeArgs, returns: () => DeletionStatus })
+        FunctionSpec.internalMutation({ name: "releaseBillingClaim", args: ClaimArgs, returns: () => Schema.Null })
+    )
+    .addFunction(
+        FunctionSpec.internalMutation({ name: "recordBillingErased", args: ClaimArgs, returns: () => DeletionStatus })
     )
     .addFunction(FunctionSpec.publicAction({ name: "eraseBilling", args: ResumeArgs, returns: () => DeletionStatus }))
     .addFunction(
@@ -102,4 +121,28 @@ export default GroupSpec.make()
     )
     .addFunction(
         FunctionSpec.internalMutation({ name: "cleanupExpired", args: () => ({}), returns: () => Schema.Null })
+    )
+    .addFunction(
+        FunctionSpec.internalMutation({ name: "finishAbandoned", args: () => ({}), returns: () => Schema.Null })
+    )
+    .addFunction(
+        FunctionSpec.internalAction({
+            name: "finishJob",
+            args: () => ({ jobId: Id("accountDeletionJobs"), userId: Schema.String }),
+            returns: () => Schema.Null,
+        })
+    )
+    .addFunction(
+        FunctionSpec.internalMutation({
+            name: "markStuck",
+            args: JobArgs,
+            returns: () =>
+                Schema.NullOr(
+                    Schema.Struct({
+                        firstTime: Schema.Boolean,
+                        phase: accountDeletionJobs.Fields.fields.phase,
+                        provider: Schema.String,
+                    })
+                ),
+        })
     );

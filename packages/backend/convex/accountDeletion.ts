@@ -1,13 +1,17 @@
 import registeredFunctions from "../confect/_generated/registeredFunctions/accountDeletion";
 
 export const advance = registeredFunctions.advance;
+export const advanceById = registeredFunctions.advanceById;
 export const billingPassed = registeredFunctions.billingPassed;
-export const billingTarget = registeredFunctions.billingTarget;
+export const claimBilling = registeredFunctions.claimBilling;
 export const cleanupExpired = registeredFunctions.cleanupExpired;
 export const eraseBilling = registeredFunctions.eraseBilling;
 export const eraseLateWrites = registeredFunctions.eraseLateWrites;
+export const finishAbandoned = registeredFunctions.finishAbandoned;
+export const finishJob = registeredFunctions.finishJob;
 export const isDeleting = registeredFunctions.isDeleting;
 export const isLive = registeredFunctions.isLive;
+export const markStuck = registeredFunctions.markStuck;
 export const onCreate = registeredFunctions.onCreate;
 export const poll = registeredFunctions.poll;
 export const prepare = registeredFunctions.prepare;
@@ -15,6 +19,7 @@ export const prepareForGuest = registeredFunctions.prepareForGuest;
 export const recordAppleRevocation = registeredFunctions.recordAppleRevocation;
 export const recordBillingErased = registeredFunctions.recordBillingErased;
 export const recordCredentialOnly = registeredFunctions.recordCredentialOnly;
+export const releaseBillingClaim = registeredFunctions.releaseBillingClaim;
 export const resumeUserId = registeredFunctions.resumeUserId;
 export const revokeProviderToken = registeredFunctions.revokeProviderToken;
 export const startForGuest = registeredFunctions.startForGuest;
