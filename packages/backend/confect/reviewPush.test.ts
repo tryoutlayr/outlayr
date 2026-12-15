@@ -108,7 +108,7 @@ describe("review push target", () => {
                 environment: "development",
                 token: TOKEN,
             })
-        ).resolves.toBeFalsy();
+        ).rejects.toThrow("Unauthenticated");
         await expect(t.run((ctx) => ctx.db.query("reviewPushTargets").collect())).resolves.toHaveLength(0);
     });
 

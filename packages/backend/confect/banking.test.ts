@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
 
+import mcpTest from "@convex-dev/mcp/test";
 import workpoolTest from "@convex-dev/workpool/test";
 import type { BankAccount, BankAccountRef, BankingProviderName, Institution } from "@outlayr/banking/provider";
 import { BankingError } from "@outlayr/banking/provider";
@@ -76,6 +77,7 @@ const accountRow = (userId: string, localId: string, fields: Partial<Row<"accoun
 
 function setup() {
     const t = convexTest(schema, modules);
+    mcpTest.register(t);
     revenuecatTest.register(t);
     return t;
 }

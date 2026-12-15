@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
 
+import mcpTest from "@convex-dev/mcp/test";
 import rateLimiterTest from "@convex-dev/rate-limiter/test";
 import { storageComponent } from "@outlayr/storage/test";
 import revenuecatTest from "convex-revenuecat/test";
@@ -29,6 +30,7 @@ const LOOK = { customColor: null, emoji: "🏠", icon: null, imageColor: null, i
 
 function harness() {
     const t = convexTest(schema, modules);
+    mcpTest.register(t);
     revenuecatTest.register(t);
     rateLimiterTest.register(t);
     t.registerComponent("storage", storageComponent.schema, storageComponent.modules);

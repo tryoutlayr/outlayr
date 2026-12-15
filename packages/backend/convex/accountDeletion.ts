@@ -4,6 +4,7 @@ export const advance = registeredFunctions.advance;
 export const billingTarget = registeredFunctions.billingTarget;
 export const cleanupExpired = registeredFunctions.cleanupExpired;
 export const eraseBilling = registeredFunctions.eraseBilling;
+export const isDeleting = registeredFunctions.isDeleting;
 export const poll = registeredFunctions.poll;
 export const prepare = registeredFunctions.prepare;
 export const prepareForGuest = registeredFunctions.prepareForGuest;

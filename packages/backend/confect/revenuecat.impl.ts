@@ -26,7 +26,7 @@ import { optionalBillingId } from "./lib/auth";
 import { revenueCatSecretKey } from "./lib/config";
 import { outboundHttp } from "./lib/http";
 import { capturePostHogEvent } from "./lib/posthog";
-import { refuseWhileDeleting } from "./lib/syncGuards";
+import { liveUser, refuseWhileDeleting } from "./lib/syncGuards";
 import { planEventBody, planProperties } from "./proAnalytics";
 import { forgetRevokedGrant } from "./referrals";
 import { grantedPro, isPro, listsEntitlement, revenuecat, storeSubscriber, syncLimiter } from "./revenuecat";
@@ -43,6 +43,9 @@ const mirrorSubscriber = FunctionImpl.make(
     spec,
     "mirrorSubscriber",
     Effect.fn("RevenueCat.mirrorSubscriber")(function* mirrorSubscriber(args) {
+        if ((yield* liveUser(args.appUserId)) === null) {
+            return false;
+        }
         const ctx = yield* MutationCtx;
         // SAFETY: the component writes this blob from its own `RevenueCatSubscriber`.
         const subscriber = decodeSubscriber(args.subscriber) as RevenueCatSubscriber;

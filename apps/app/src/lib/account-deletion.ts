@@ -1,4 +1,5 @@
 import { api } from "@outlayr/backend/convex/_generated/api";
+import type { ConvexHttpClient } from "convex/browser";
 import type { ConvexReactClient } from "convex/react";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -79,27 +80,54 @@ export async function runDeletion(provider: DeletionProvider, userId: string, st
         await steps.revoke(preparation);
         status = { phase: "providersRevoked" };
     }
-    let { phase } = status;
-    while (phase !== "complete") {
-        const step: Phase = phase;
-        // oxlint-disable-next-line no-await-in-loop -- every phase needs the previous one committed.
-        ({ phase } = await (step === "purged"
-            ? steps.eraseBilling(preparation.resumeSecret)
-            : steps.advance(preparation.resumeSecret)));
-    }
+    await finishDeletion(preparation.resumeSecret, status.phase, steps);
     rememberDeletion(null);
 }
 
-export async function settleFinishedDeletion(poll: DeletionSteps["poll"], forgetCopy: () => Promise<void>) {
+type FinishSteps = Pick<DeletionSteps, "advance" | "eraseBilling">;
+
+async function finishDeletion(resumeSecret: string, initial: Phase, steps: FinishSteps) {
+    let phase = initial;
+    while (phase !== "complete") {
+        const step = phase === "purged" ? steps.eraseBilling : steps.advance;
+        // oxlint-disable-next-line no-await-in-loop -- every phase needs the previous one committed.
+        ({ phase } = await step(resumeSecret));
+    }
+}
+
+export async function settleFinishedDeletion(
+    poll: DeletionSteps["poll"],
+    forgetCopy: () => Promise<void>,
+    steps?: FinishSteps
+) {
     const stored = readDeletion();
     if (stored === null) {
         return;
     }
     const status = await poll(stored.resumeSecret);
-    if (status?.phase === "complete") {
+    if (status === null || status.phase === "prepared") {
+        return;
+    }
+    if (status.phase !== "complete") {
+        if (!steps) {
+            return;
+        }
+        await finishDeletion(stored.resumeSecret, status.phase, steps);
+    }
+    if (readDeletion()?.resumeSecret === stored.resumeSecret) {
         rememberDeletion(null);
         await forgetCopy();
     }
+}
+
+export function convexResumeSteps(
+    convex: ConvexHttpClient | ConvexReactClient
+): Pick<DeletionSteps, "poll" | "advance" | "eraseBilling"> {
+    return {
+        advance: (resumeSecret) => convex.mutation(api.accountDeletion.advance, { resumeSecret }),
+        eraseBilling: (resumeSecret) => convex.action(api.accountDeletion.eraseBilling, { resumeSecret }),
+        poll: (resumeSecret) => convex.query(api.accountDeletion.poll, { at: Date.now(), resumeSecret }),
+    };
 }
 
 export function convexDeletionSteps(
@@ -107,9 +135,7 @@ export function convexDeletionSteps(
     revokeApple: (resumeSecret: string) => Promise<void>
 ): DeletionSteps {
     return {
-        advance: (resumeSecret) => convex.mutation(api.accountDeletion.advance, { resumeSecret }),
-        eraseBilling: (resumeSecret) => convex.action(api.accountDeletion.eraseBilling, { resumeSecret }),
-        poll: (resumeSecret) => convex.query(api.accountDeletion.poll, { at: Date.now(), resumeSecret }),
+        ...convexResumeSteps(convex),
         prepare: () => convex.mutation(api.accountDeletion.prepare, {}),
         revoke: async ({ provider, receiptChallenge, resumeSecret }) => {
             if (provider === "apple") {

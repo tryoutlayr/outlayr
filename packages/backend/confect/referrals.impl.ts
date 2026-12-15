@@ -31,6 +31,7 @@ import { isGuest, optionalUserId, requireUserId } from "./lib/auth";
 import { authUserById } from "./lib/authUser";
 import { dieAsConvexError } from "./lib/convexError";
 import { outboundHttp } from "./lib/http";
+import { liveUser } from "./lib/syncGuards";
 import {
     creditMonths,
     firstName,
@@ -174,7 +175,11 @@ const claim = FunctionImpl.make(
     "claim",
     Effect.fn("Referrals.claim")(function* claim({ code, hadPro, userId }) {
         const owner = yield* codeOwner(code);
-        if (owner === null) {
+        if (owner === null || (yield* liveUser(owner.userId)) === null) {
+            return "invalid" as const;
+        }
+        const user = yield* liveUser(userId);
+        if (user === null) {
             return "invalid" as const;
         }
         const ctx = yield* MutationCtx;
@@ -187,15 +192,14 @@ const claim = FunctionImpl.make(
             .table(referralsTable)
             .get("by_referredId", owner.userId)
             .pipe(Effect.catchTags(nullOnMissing));
-        const [redeemed, ownerReferral, user, entitlements] = yield* Effect.all([
+        const [redeemed, ownerReferral, entitlements] = yield* Effect.all([
             redeemedEffect,
             ownerReferralEffect,
-            Effect.promise(() => authUserById(ctx, userId)),
             Effect.promise(() => revenuecat.getAllEntitlements(ctx, { appUserId: userId })),
         ]);
         const now = yield* Clock.currentTimeMillis;
         const refusal = refusalFor({
-            accountCreatedAt: user?.createdAt ?? null,
+            accountCreatedAt: user.createdAt,
             alreadyRedeemed: redeemed !== null,
             hadPro: hadPro || entitlements.some((entitlement) => entitlement.entitlementId === PRO_ENTITLEMENT_ID),
             now,
@@ -211,7 +215,7 @@ const claim = FunctionImpl.make(
             daysLogged: 0,
             lastCountedAt: null,
             referredId: userId,
-            referredName: firstName(user?.name),
+            referredName: firstName(user.name),
             referrerId: owner.userId,
             rewardedAt: null,
             status: "counting",

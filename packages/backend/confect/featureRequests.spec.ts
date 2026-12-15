@@ -45,7 +45,7 @@ export default GroupSpec.make()
         FunctionSpec.internalMutation({
             args: () => FeatureRequestInput.fields,
             name: "record",
-            returns: () => Schema.Struct({ created: Schema.Boolean, requestId: Id("featureRequests") }),
+            returns: () => Schema.NullOr(Schema.Struct({ created: Schema.Boolean, requestId: Id("featureRequests") })),
         })
     )
     .addFunction(

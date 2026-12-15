@@ -16,6 +16,7 @@ import { sessionUser } from "./lib/authUser";
 import { SUPPORT_EMAIL } from "./lib/email";
 import { recipientOf } from "./lib/mailRecipient";
 import { sendEmail } from "./lib/sendEmail";
+import { liveUser } from "./lib/syncGuards";
 
 type SubmitArgs = Schema.Struct<typeof submitArgs>["Type"];
 
@@ -51,12 +52,15 @@ const deliver = Effect.fn("FeatureRequests.deliver")(function* deliver(args: Sub
     }
 
     const { runMutation } = yield* MutationRunner;
-    const { created, requestId } = yield* runMutation(refs.internal.featureRequests.record, row);
-    if (!created) {
+    const recorded = yield* runMutation(refs.internal.featureRequests.record, row);
+    if (recorded === null) {
+        return { feature: null, status: "invalid" as const };
+    }
+    if (!recorded.created) {
         return { feature: row.matchedFeature ?? null, status: "ok" as const };
     }
     // The row is saved, so a mail outage must not turn the request into a failure.
-    yield* sendEmail(SUPPORT_EMAIL, supportEmail(row, requestId, account)).pipe(
+    yield* sendEmail(SUPPORT_EMAIL, supportEmail(row, recorded.requestId, account)).pipe(
         Effect.catchTags({
             EmailError: (error) => Console.error("[featureRequests] support email not sent", error.message),
         })
@@ -106,6 +110,9 @@ const record = FunctionImpl.make(
     spec,
     "record",
     Effect.fn("FeatureRequests.record")(function* record(row) {
+        if (row.userId !== undefined && (yield* liveUser(row.userId)) === null) {
+            return null;
+        }
         const existing = yield* (yield* DatabaseReader)
             .table(featureRequestsTable)
             .get("by_submissionId", row.submissionId)

@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
 
+import mcpTest from "@convex-dev/mcp/test";
 import { FREE_ACCOUNTS } from "@outlayr/money/free-limits";
 import revenuecatTest from "convex-revenuecat/test";
 import { convexTest } from "convex-test";
@@ -18,6 +19,7 @@ import type { SeededIdentity } from "./test.helpers";
 
 function harness() {
     const t = convexTest(schema, modules);
+    mcpTest.register(t);
     revenuecatTest.register(t);
     return t;
 }
@@ -1323,7 +1325,7 @@ describe("push during account deletion", () => {
 
         await expect(
             authenticatedAs(t, owner).mutation(api.sync.push, { deviceId: DEVICE_A, rows: [transactionRow("a", 1)] })
-        ).rejects.toThrow("being deleted");
+        ).rejects.toThrow("Unauthenticated");
     });
 });
 

@@ -1,4 +1,3 @@
-import { api } from "@outlayr/backend/convex/_generated/api";
 import { LANGUAGES } from "@outlayr/shared/i18n";
 import { useOnMount } from "@outlayr/shared/lifecycle";
 import { APP_URL, SITE_URL } from "@outlayr/shared/urls";
@@ -8,7 +7,7 @@ import * as Schema from "effect/Schema";
 
 import { SignInFlow } from "@/components/account/sign-in-flow";
 import { safeRedirect } from "@/lib/account";
-import { settleFinishedDeletion } from "@/lib/account-deletion";
+import { convexResumeSteps, settleFinishedDeletion } from "@/lib/account-deletion";
 import { convexUrls } from "@/lib/convex";
 import { rememberSignIn } from "@/lib/launch-analytics";
 import type { SignInMethod } from "@/lib/launch-analytics";
@@ -67,13 +66,9 @@ export const Route = createFileRoute("/_account/login")({
 function Login() {
     const target = safeRedirect(Route.useSearch().redirect);
     useOnMount(() => {
-        const poll = (resumeSecret: string) =>
-            new ConvexHttpClient(convexUrls().convexUrl).query(api.accountDeletion.poll, {
-                at: Date.now(),
-                resumeSecret,
-            });
-        settleFinishedDeletion(poll, forgetLedger).catch((error) => {
-            console.warn("Could not check the deletion job", error);
+        const { poll, ...steps } = convexResumeSteps(new ConvexHttpClient(convexUrls().convexUrl));
+        settleFinishedDeletion(poll, forgetLedger, steps).catch((error) => {
+            console.warn("Could not resume the deletion job", error);
         });
     });
     const finish = (method: SignInMethod) => {

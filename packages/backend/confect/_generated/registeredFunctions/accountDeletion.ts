@@ -15,6 +15,7 @@ const definitions = ConvexFunctionDefinitions.buildForGroup<typeof import("../..
  * @internal
  */
 export default {
+["isDeleting"]: RegisteredConvexFunction.register({ ...definitions["isDeleting"], handler: forward(definitions["isDeleting"].handler) }),
 ["prepare"]: RegisteredConvexFunction.register({ ...definitions["prepare"], handler: forward(definitions["prepare"].handler) }),
 ["prepareForGuest"]: RegisteredConvexFunction.register({ ...definitions["prepareForGuest"], handler: forward(definitions["prepareForGuest"].handler) }),
 ["startForGuest"]: RegisteredConvexFunction.register({ ...definitions["startForGuest"], handler: forward(definitions["startForGuest"].handler) }),

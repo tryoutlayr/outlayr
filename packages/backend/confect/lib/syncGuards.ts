@@ -2,23 +2,30 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 
 import refs from "../_generated/refs";
-import { DatabaseReader, DatabaseWriter, Scheduler } from "../_generated/services";
+import { DatabaseReader, DatabaseWriter, MutationCtx, Scheduler } from "../_generated/services";
 import accountDeletionJobsTable from "../_generated/tables/accountDeletionJobs";
 import syncStateTable from "../_generated/tables/syncState";
 import { AccountDeleting } from "../sync";
+import { authUserById, deletionStarted } from "./authUser";
 
-// The session and Pro outlive `purgeUserBatch` by up to a retried RevenueCat call, and a push in that window writes
-// rows for a user id no purge path can find again. `prepared` is allowed: the owner may yet cancel.
 export const refuseWhileDeleting = Effect.fn("Sync.refuseWhileDeleting")(function* refuseWhileDeleting(userId: string) {
     const reader = yield* DatabaseReader;
-    // Every job, not a page: a page could bury the refusing job. `accountDeletion.prepare` caps the set per user.
     const jobs = yield* reader
         .table(accountDeletionJobsTable)
         .index("by_userId", (q) => q.eq("userId", userId))
         .collect();
-    if (jobs.some((job) => job.phase !== "prepared")) {
+    if (jobs.some(deletionStarted)) {
         return yield* new AccountDeleting();
     }
+});
+
+// Completion unlinks the job, so a late callback also needs proof the user still exists.
+export const liveUser = Effect.fn("Sync.liveUser")(function* liveUser(userId: string) {
+    const ctx = yield* MutationCtx;
+    return yield* refuseWhileDeleting(userId).pipe(
+        Effect.andThen(() => Effect.promise(() => authUserById(ctx, userId))),
+        Effect.catchTags({ AccountDeleting: () => Effect.succeed(null) })
+    );
 });
 
 export const seqCounter = Effect.fn("Sync.seqCounter")(function* seqCounter(userId: string) {

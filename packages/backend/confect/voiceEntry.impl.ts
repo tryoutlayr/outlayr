@@ -251,6 +251,9 @@ const grantStream = FunctionImpl.make(
     spec,
     "grantStream",
     Effect.fn("VoiceEntry.grantStream")(function* grantStream({ threadId }) {
+        if ((yield* threadOwner((yield* MutationCtx).db, threadId)) === null) {
+            return null;
+        }
         const reader = yield* DatabaseReader;
         const writer = yield* DatabaseWriter;
         const now = yield* Clock.currentTimeMillis;

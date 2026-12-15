@@ -22,11 +22,13 @@ import photoObjectsTable from "./_generated/tables/photoObjects";
 import photoSizesTable from "./_generated/tables/photoSizes";
 import profileMembersTable from "./_generated/tables/profileMembers";
 import profilesTable from "./_generated/tables/profiles";
+import { releaseObject } from "./lib/account";
 import { requireUserId } from "./lib/auth";
 import { dieAsConvexError } from "./lib/convexError";
 import { isPhotoName, merchantLogoUrl, ownsPhotoKey, photoKeyFor, photoOwnerFromKey } from "./lib/photoKeys";
 import { currentLook, dieNotProfileMember, isReferenced, resolveLedger, sharedLedgers } from "./lib/profileLedger";
 import { componentProvider, storageSetup } from "./lib/storageSetup";
+import { liveUser } from "./lib/syncGuards";
 import {
     MAX_PHOTO_BYTES,
     NotAPhotoName,
@@ -246,6 +248,9 @@ const writePhotoSize = Effect.fn("Photos.writePhotoSize")(function* writePhotoSi
     const userId = photoOwnerFromKey(key);
     if (userId === null) {
         return;
+    }
+    if ((yield* liveUser(userId)) === null) {
+        return yield* releaseObject(yield* MutationCtx, key);
     }
     const reader = yield* DatabaseReader;
     const writer = yield* DatabaseWriter;

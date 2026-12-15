@@ -21,6 +21,7 @@ import {
     DatabaseWriter,
     MutationCtx,
     MutationRunner,
+    QueryCtx,
     QueryRunner,
     Scheduler,
 } from "./_generated/services";
@@ -41,8 +42,9 @@ import {
 import type { DeletionJob } from "./accountDeletion";
 import spec from "./accountDeletion.spec";
 import { forgetBankUser } from "./banking";
-import { purgeUserBatch } from "./lib/account";
+import { deleteCaptureKeys, purgeUserBatch } from "./lib/account";
 import { requireUserId } from "./lib/auth";
+import { isDeleting } from "./lib/authUser";
 import { tryOpenGrant } from "./lib/bankGrant";
 import { appleRevokeClients, decryptStoredToken } from "./lib/betterAuth";
 import { appleConfig, convexSiteUrl } from "./lib/config";
@@ -147,6 +149,15 @@ const prepareJob = Effect.fn("AccountDeletion.prepareJob")(function* prepareJob(
     });
     return { phase: "prepared" as const, receiptChallenge, resumeSecret };
 });
+
+const isDeletingQuery = FunctionImpl.make(
+    spec,
+    "isDeleting",
+    Effect.fn("AccountDeletion.isDeleting")(function* checkDeletion({ userId }) {
+        const ctx = yield* QueryCtx;
+        return yield* Effect.promise(() => isDeleting(ctx, userId));
+    })
+);
 
 const prepare = FunctionImpl.make(
     spec,
@@ -281,6 +292,7 @@ const submitGoogleLocalReceipt = FunctionImpl.make(
                 phase: consumed.phase,
                 provider: consumed.provider,
             });
+            yield* revokeAccess(job.userId);
             return publicStatus(consumed);
         },
         refusedAsConvexError,
@@ -306,6 +318,7 @@ const recordAppleRevocation = FunctionImpl.make(
             yield* writer
                 .table(accountDeletionJobsTable)
                 .patch(job._id, { phase: "providersRevoked", provider: "appleServerRevoked" });
+            yield* revokeAccess(job.userId);
             return publicStatus({ ...job, phase: "providersRevoked" });
         },
         refusedAsConvexError,
@@ -339,6 +352,7 @@ const recordCredentialOnly = FunctionImpl.make(
             yield* writer
                 .table(accountDeletionJobsTable)
                 .patch(job._id, { phase: "providersRevoked", provider: "credentialOnly" });
+            yield* revokeAccess(userId);
             return publicStatus({ ...job, phase: "providersRevoked" });
         },
         refusedAsConvexError,
@@ -468,6 +482,15 @@ const revokeAgentConnections = Effect.fn("AccountDeletion.revokeAgentConnections
     }
 });
 
+const revokeAccess = Effect.fn("AccountDeletion.revokeAccess")(function* revokeAccess(userId: string | null) {
+    if (userId === null) {
+        return;
+    }
+    yield* deleteAuthRows("session", userId);
+    yield* revokeAgentConnections(userId);
+    yield* deleteCaptureKeys(yield* MutationCtx, userId);
+});
+
 const advance = FunctionImpl.make(
     spec,
     "advance",
@@ -506,6 +529,12 @@ const advance = FunctionImpl.make(
                 yield* writer.table(accountDeletionJobsTable).patch(job._id, { phase: "authDeleting" });
                 return publicStatus({ ...job, phase: "authDeleting" });
             }
+            // Finish the last sweep and remove the user atomically so a late writer cannot slip between them.
+            const sweep = yield* purgeUserBatch(ctx, userId);
+            if (!sweep.done) {
+                return publicStatus(job);
+            }
+            yield* Effect.promise(() => revenuecat.deleteCustomer(ctx, { appUserId: userId }));
             yield* forgetUsage(userId, job.tokenIdentifier);
             yield* revokeAgentConnections(userId);
             yield* deleteAuthRows("session", userId);
@@ -689,6 +718,7 @@ const cleanupExpired = FunctionImpl.make(
 );
 
 export default GroupImpl.make(spec).pipe(
+    Layer.provide(isDeletingQuery),
     Layer.provide(prepare),
     Layer.provide(prepareForGuest),
     Layer.provide(startForGuest),

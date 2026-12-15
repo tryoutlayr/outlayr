@@ -92,6 +92,25 @@ describe("account deletion", () => {
         expect(storedDeletion("user-a")).toBeNull();
     });
 
+    it("finishes a started deletion signed out before forgetting the local copy", async () => {
+        const offline = fakeSteps({ eraseBilling: () => Promise.reject(new Error("offline")) });
+        await expect(runDeletion("password", "user-a", offline)).rejects.toThrow("offline");
+
+        const steps = fakeSteps({ poll: () => Promise.resolve({ phase: "purged" as const }) });
+        let erased = false;
+        await settleFinishedDeletion(
+            steps.poll,
+            () => {
+                erased = true;
+                return Promise.resolve();
+            },
+            steps
+        );
+
+        expect(erased).toBeTruthy();
+        expect(storedDeletion("user-a")).toBeNull();
+    });
+
     it("never resumes another account's job left in this browser", async () => {
         memory.set(
             "outlayr-account-deletion",

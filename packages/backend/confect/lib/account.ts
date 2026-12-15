@@ -15,6 +15,22 @@ const CELLS_PURGE_BATCH = 8;
 
 const FORGOTTEN_LOOK = { customColor: null, emoji: null, icon: null, imageColor: null, imageKey: null, name: "" };
 
+export const deleteCaptureKeys = Effect.fn("Account.deleteCaptureKeys")(function* deleteCaptureKeys(
+    ctx: MutationCtx,
+    userId: string
+) {
+    const captureKeys = yield* Effect.promise(() =>
+        ctx.db
+            .query("captureKeys")
+            .withIndex("by_user_and_device", (q) => q.eq("userId", userId))
+            .collect()
+    );
+    yield* Effect.all(
+        captureKeys.map((row) => Effect.promise(() => ctx.db.delete(row._id))),
+        { concurrency: "unbounded", discard: true }
+    );
+});
+
 /** Webhooks first, so nothing is sent while the rest goes; then photos, which live outside Convex. */
 export const purgeUserBatch = Effect.fn("Account.purgeUserBatch")(function* purgeUserBatch(
     ctx: MutationCtx,
@@ -224,16 +240,7 @@ export const purgeUserBatch = Effect.fn("Account.purgeUserBatch")(function* purg
         { concurrency: "unbounded", discard: true }
     );
 
-    const captureKeys = yield* Effect.promise(() =>
-        ctx.db
-            .query("captureKeys")
-            .withIndex("by_user_and_device", (q) => q.eq("userId", userId))
-            .collect()
-    );
-    yield* Effect.all(
-        captureKeys.map((row) => Effect.promise(() => ctx.db.delete(row._id))),
-        { concurrency: "unbounded", discard: true }
-    );
+    yield* deleteCaptureKeys(ctx, userId);
 
     const reviewTargets = yield* Effect.promise(() =>
         ctx.db
@@ -365,8 +372,8 @@ export const purgeUserBatch = Effect.fn("Account.purgeUserBatch")(function* purg
     return { done: true, removed: mailRemoved };
 });
 
-/** No ownership check: every row that could name the object is going too. */
-const releaseObject = Effect.fn("Account.releaseObject")(function* releaseObject(ctx: MutationCtx, key: string) {
+/** Only for an account being erased or already gone. */
+export const releaseObject = Effect.fn("Account.releaseObject")(function* releaseObject(ctx: MutationCtx, key: string) {
     const mapping = yield* Effect.promise(() =>
         ctx.db
             .query("photoObjects")

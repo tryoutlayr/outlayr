@@ -19,7 +19,7 @@ import {
 import { pool } from "../enrichmentQueue";
 import { isPro } from "../revenuecat";
 import { hasAiConsent } from "./aiGate";
-import { authUserById } from "./authUser";
+import { liveUser } from "./syncGuards";
 
 export interface JobArgs {
     readonly aiConsent?: number | undefined;
@@ -35,16 +35,19 @@ export interface JobArgs {
     readonly shareAnalytics?: boolean | undefined;
 }
 
-// Null is a refusal (consent, name length, a guest without Pro or the per-user limit); a job already keyed by
-// `localId` is replaced.
+// A retry replaces the job keyed by `localId`. Device captures reach this point without a session.
 export const insertJob = Effect.fn("EnrichmentQueue.insertJob")(function* insertJob(userId: string, args: JobArgs) {
     const ctx = yield* MutationCtx;
     const name = args.name.trim();
     if (!hasAiConsent(args) || [...name].length > MAX_NAME_LENGTH || !isMatchableKey(merchantKey(name))) {
         return null;
     }
-    const [user, pro] = yield* Effect.all([Effect.promise(() => authUserById(ctx, userId)), isPro(ctx, userId)]);
-    if (user?.isAnonymous === true && !pro) {
+    const user = yield* liveUser(userId);
+    if (user === null) {
+        return null;
+    }
+    const pro = yield* isPro(ctx, userId);
+    if (user.isAnonymous === true && !pro) {
         return null;
     }
     const gate = yield* Effect.promise(() => rateLimiter.limit(ctx, "enrichmentQueue", { key: userId }));

@@ -26,7 +26,9 @@ const claimWelcome = FunctionImpl.make(
         if (state?.welcomedAt != null) {
             return null;
         }
-        yield* saveState(userId, state, { language, welcomedAt: yield* Clock.currentTimeMillis });
+        if (!(yield* saveState(userId, state, { language, welcomedAt: yield* Clock.currentTimeMillis }))) {
+            return null;
+        }
         const scheduler = yield* Scheduler;
         yield* scheduler.runAfter(Duration.zero, refs.internal.mailDelivery.sendWelcome, { userId });
         return null;
@@ -84,7 +86,9 @@ const claimPro = FunctionImpl.make(
             return null;
         }
         const now = yield* Clock.currentTimeMillis;
-        yield* saveState(userId, state, { proSentAt: now });
+        if (!(yield* saveState(userId, state, { proSentAt: now }))) {
+            return null;
+        }
         const scheduler = yield* Scheduler;
         yield* scheduler.runAfter(Duration.zero, refs.internal.mailDelivery.sendPro, {
             expiresAtMs: args.expiresAtMs,

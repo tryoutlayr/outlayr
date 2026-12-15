@@ -3,6 +3,7 @@ import * as Effect from "effect/Effect";
 import { DatabaseReader, DatabaseWriter } from "../_generated/services";
 import type mailState from "../_generated/tables/mailState";
 import mailStateTable from "../_generated/tables/mailState";
+import { liveUser } from "./syncGuards";
 
 export type MailState = typeof mailState.Doc.Type;
 
@@ -19,12 +20,14 @@ export const saveState = Effect.fn("Mail.saveState")(function* saveState(
     state: MailState | null,
     fields: Partial<Omit<MailState, "_creationTime" | "_id" | "userId">>
 ) {
-    const writer = yield* DatabaseWriter;
-    if (state) {
-        yield* writer.table(mailStateTable).patch(state._id, fields);
-        return;
+    if ((yield* liveUser(userId)) === null) {
+        return false;
     }
-    yield* writer
-        .table(mailStateTable)
-        .insert({ language: "en", proSentAt: null, welcomedAt: null, ...fields, userId });
+    const table = (yield* DatabaseWriter).table(mailStateTable);
+    if (state) {
+        yield* table.patch(state._id, fields);
+        return true;
+    }
+    yield* table.insert({ language: "en", proSentAt: null, welcomedAt: null, ...fields, userId });
+    return true;
 });
