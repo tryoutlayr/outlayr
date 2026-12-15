@@ -1,3 +1,5 @@
+import { namedZone, zonedCalendar } from "@outlayr/money/zoned-calendar";
+import { eq } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 
@@ -13,11 +15,12 @@ import {
     transactions,
     transactionTags,
 } from "@/db/schema";
-import { migratedDatabase } from "@/db/test-database";
+import { migratedDatabase, transactionalDatabase } from "@/db/test-database";
 import { parseArchive, serializeArchive } from "@/lib/archive";
 
 import { Meta } from "./app-meta-core";
 import { buildArchive, restoreArchive } from "./archive-core";
+import { refileDays } from "./refile-days";
 
 const CATEGORY = {
     id: "c1",
@@ -206,6 +209,28 @@ describe("archiving a ledger", () => {
             carried: null,
             elsewhere: "photos/u1/b.jpg",
         });
+    });
+
+    it("re-files a backup taken in another zone, even when this ledger was already filed in its own", async () => {
+        const madrid = namedZone("Europe/Madrid");
+        const caracas = namedZone("America/Caracas");
+        expect.assert(madrid);
+        expect.assert(caracas);
+        // 00:30 on Dec 1 in Madrid is still Nov 30 in Caracas.
+        const date = zonedCalendar(madrid).at(2026, 11, 1, 0, 30);
+        await db.insert(categories).values(CATEGORY);
+        await db.insert(transactions).values(transactionRow("t1", { date, ...zonedCalendar(madrid).calendar(date) }));
+        const parsed = parseArchive(serializeArchive(await Effect.runPromise(buildArchive(db, new Date()))));
+        expect.assert(parsed);
+
+        const target = transactionalDatabase({ foreignKeys: false });
+        await Effect.runPromise(Meta.set(target, "dayZone", "America/Caracas"));
+        await Effect.runPromise(restoreArchive(target, parsed));
+        await Effect.runPromise(refileDays(target, caracas));
+
+        const [row] = await target.select().from(transactions).where(eq(transactions.id, "t1"));
+        expect(row?.day).toStrictEqual(zonedCalendar(caracas).calendar(date).day);
+        expect(row?.month).toStrictEqual(zonedCalendar(caracas).calendar(date).month);
     });
 
     it("restores an instant as the same moment, not as text", async () => {

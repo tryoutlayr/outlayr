@@ -97,7 +97,7 @@ export function watchLedgerDays(db: Database, watch: Watch<string>) {
         return stop;
     }).pipe(
         Stream.runForEach(() =>
-            transaction(db, ledgerZoneOf(db), failed).pipe(
+            ledgerZoneOf(db).pipe(
                 Effect.flatMap((zone) => refileDays(db, zone)),
                 warnAndContinue("Failed to re-file ledger days")
             )

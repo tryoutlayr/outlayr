@@ -8,6 +8,7 @@ import { transaction } from "@/db/transaction";
 import { ARCHIVE_FORMAT, ARCHIVE_VERSION, decodeArchiveRow, encodeArchiveRow } from "@/lib/archive";
 import type { ArchiveDocument, TableRow } from "@/lib/archive";
 
+import { Meta } from "./app-meta-core";
 import { photoFileName } from "./photo-store-core";
 import { SYNCED_SPECS, SYNCED_TABLES } from "./sync-tables";
 
@@ -79,6 +80,8 @@ export const restoreArchive = Effect.fn("Archive.restoreArchive")(function* rest
     yield* transaction(
         db,
         Effect.gen(function* replace() {
+            // Restored rows carry the backup's filing, so the next pass re-files them in the live zone.
+            yield* Meta.remove(db, ["dayZone"]);
             for (const table of [...LEDGER_TABLES].reverse()) {
                 const spec = SYNCED_SPECS[table];
                 yield* query("restore", () => db.delete(spec.table).where(spec.scope));

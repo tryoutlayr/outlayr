@@ -42,7 +42,7 @@ import { chunkRows } from "@/lib/chunk";
 import type { CloudError } from "@/lib/cloud-error";
 
 import { Meta } from "./app-meta-core";
-import { HOME_ZONE_DAYS, ledgerZoneOf } from "./ledger-zone";
+import { ledgerZoneOf } from "./ledger-zone";
 import { needsUpload } from "./photo-sync-core";
 import { getOrCreateDeviceId, getSyncCursor, isSyncEnabled, setSyncCursor } from "./sync-outbox-core";
 import { SYNCED_SPECS, SYNCED_TABLES } from "./sync-tables";
@@ -525,16 +525,7 @@ export const writePulledRows = Effect.fn("SyncCore.writePulledRows")(function* w
                   };
         const isPending = pending.has(`${row.table}\0${row.localId}`);
         if (incomingWinsLocally(row, localVersion, isPending)) {
-            // A page (including an account replacement) can carry its own new calendar after the entries.
-            if (
-                HOME_ZONE_DAYS &&
-                row.table === "appMeta" &&
-                (row.localId === "homeTimeZone" || row.localId === "timeZone")
-            ) {
-                winners.unshift(row);
-            } else {
-                winners.push(row);
-            }
+            winners.push(row);
         }
     }
 
