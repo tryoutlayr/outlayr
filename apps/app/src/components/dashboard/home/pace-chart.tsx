@@ -122,7 +122,6 @@ export function PaceChart({ quiet }: { quiet: boolean }) {
     const ticks = tickIndexes(points.length)
         .map((index) => points[index]?.day)
         .filter((day): day is string => day !== undefined);
-    const firstDay = points[0]?.day;
     const config = {
         spent: { label: copy.kpi.spent.value, color: "var(--color-app-trace)" },
         previous: { label: copy.pace.previous.value, color: "var(--color-app-ghost)" },
@@ -156,15 +155,11 @@ export function PaceChart({ quiet }: { quiet: boolean }) {
         last && compare
             ? { amount: money(last.previous, ledger.currency), name: names.previous.short, value: last.previous }
             : null;
-    const formatTick = (value: string) => {
+    const formatTick = (value: string, before: string | undefined) => {
         if (value === lastDay && lastDay === ledger.today) {
             return copy.pace.today({ day: date.dayNumber(ledger.today) }).value;
         }
-        const before = ticks[ticks.indexOf(value) - 1];
-        // A tick names its month when the month turns, so a quarter's axis is not bare numbers.
-        return value === firstDay || before?.slice(0, 7) !== value.slice(0, 7)
-            ? date.day(value)
-            : date.dayNumber(value);
+        return before?.slice(0, 7) === value.slice(0, 7) ? date.dayNumber(value) : date.day(value);
     };
 
     return (

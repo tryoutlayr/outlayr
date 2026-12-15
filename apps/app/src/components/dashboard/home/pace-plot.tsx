@@ -32,7 +32,7 @@ const MONO_CHAR_WIDTH = 7.5;
 const MIN_LABEL_CHARS = 4;
 const MAX_LABEL_CHARS = 14;
 const MAX_CALLOUT_CHARS = 14;
-const CALLOUT_EDGE = 0.12;
+const TICK_GAP = 12;
 
 export interface AnnotationCallout {
     amount: string;
@@ -54,7 +54,8 @@ export interface PacePlotProps {
     current: EndAnnotation | null;
     formatAmount: (value: number) => string;
     formatDay: (day: string) => string;
-    formatTick: (value: string) => string;
+    /** `before` is the previous tick shown, so a tick names its month when the month turns. */
+    formatTick: (value: string, before: string | undefined) => string;
     lastDay: string;
     lastValue: number;
     points: PacePoint[];
@@ -92,6 +93,78 @@ function PaceTick({
         >
             {label}
         </Text>
+    );
+}
+
+const labelWidth = (label: string) => label.length * MONO_CHAR_WIDTH;
+
+/** Keeps the first and last ticks and every middle one that clears its neighbours. */
+function fitTicks(
+    candidates: readonly string[],
+    xOf: (day: string) => number | undefined,
+    format: PacePlotProps["formatTick"]
+) {
+    const labels = new Map<string, string>();
+    const [first] = candidates;
+    const last = candidates.at(-1);
+    if (first === undefined || last === undefined) {
+        return labels;
+    }
+    const firstLabel = format(first, undefined);
+    labels.set(first, firstLabel);
+    if (last === first) {
+        return labels;
+    }
+    const firstX = xOf(first);
+    const lastX = xOf(last);
+    let before = first;
+    if (firstX !== undefined && lastX !== undefined) {
+        // The first label starts at its day and the last ends at its day (see PaceTick); the last is
+        // sized as if it named its month, the longest it can get.
+        const lastLeft = lastX - labelWidth(format(last, undefined));
+        let right = firstX + labelWidth(firstLabel);
+        for (const day of candidates.slice(1, -1)) {
+            const x = xOf(day);
+            const label = format(day, before);
+            const half = labelWidth(label) / 2;
+            if (x !== undefined && x - half >= right + TICK_GAP && x + half <= lastLeft - TICK_GAP) {
+                labels.set(day, label);
+                right = x + half;
+                before = day;
+            }
+        }
+    }
+    labels.set(last, format(last, before));
+    return labels;
+}
+
+function PaceXAxis({
+    days,
+    format,
+    ticks,
+}: {
+    days: readonly string[];
+    format: PacePlotProps["formatTick"];
+    ticks: readonly string[];
+}) {
+    // The axis scale depends on its ticks, so reading it here loops; the chart width does not.
+    const width = useChartWidth();
+    const band = width ? (width - MARGIN.left - MARGIN.right) / days.length : 0;
+    const xOf = (day: string) => {
+        const index = days.indexOf(day);
+        return band > 0 && index !== -1 ? MARGIN.left + (index + 0.5) * band : undefined;
+    };
+    const labels = fitTicks(ticks, xOf, format);
+    return (
+        <XAxis
+            axisLine={{ stroke: "var(--color-app-rule)", strokeWidth: 1 }}
+            dataKey="day"
+            interval={0}
+            tick={PaceTick}
+            tickFormatter={(value: string) => labels.get(value) ?? value}
+            tickLine={false}
+            ticks={[...labels.keys()]}
+        />
     );
 }
 
@@ -250,11 +323,12 @@ function PaceAnnotations({
                 if (x === undefined || y === undefined) {
                     return null;
                 }
-                const fraction = (x - plotArea.x) / plotArea.width;
+                // Mono width overestimates the sans label, so a centred callout that fits really does.
+                const half = labelWidth(`${truncate(callout.label, MAX_CALLOUT_CHARS)} ${callout.amount}`) / 2;
                 let anchor: "start" | "middle" | "end" = "middle";
-                if (fraction < CALLOUT_EDGE) {
+                if (x - half < plotArea.x) {
                     anchor = "start";
-                } else if (fraction > 1 - CALLOUT_EDGE) {
+                } else if (x + half > plotArea.x + plotArea.width) {
                     anchor = "end";
                 }
                 return <CalloutAnnotation anchor={anchor} callout={callout} key={callout.day} x={x} y={y} />;
@@ -283,17 +357,7 @@ export function PacePlot({
     return (
         <ChartContainer className="h-full w-full" config={config}>
             <LineChart data={points} margin={MARGIN}>
-                <XAxis
-                    axisLine={{ stroke: "var(--color-app-rule)", strokeWidth: 1 }}
-                    dataKey="day"
-                    // Keeps Dec 1 and Today, dropping middle ticks that would collide on a narrow chart.
-                    interval="preserveStartEnd"
-                    minTickGap={12}
-                    tick={PaceTick}
-                    tickFormatter={(value: string) => formatTick(value)}
-                    tickLine={false}
-                    ticks={ticks}
-                />
+                <PaceXAxis days={points.map((point) => point.day)} format={formatTick} ticks={ticks} />
                 <YAxis domain={[0, ceiling]} hide />
                 <ChartTooltip
                     content={
