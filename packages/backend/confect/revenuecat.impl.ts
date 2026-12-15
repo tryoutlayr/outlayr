@@ -197,6 +197,29 @@ const entitlementDeactivated = FunctionImpl.make(
     }, Effect.orDie)
 );
 
+const reconcileFromStore = FunctionImpl.make(
+    spec,
+    "reconcileFromStore",
+    Effect.fn("RevenueCat.reconcileFromStore")(function* reconcileFromStore({ appUserId }) {
+        const { runQuery } = yield* QueryRunner;
+        if (
+            Option.isNone(yield* revenueCatSecretKey) ||
+            !(yield* runQuery(refs.internal.accountDeletion.isLive, { userId: appUserId }))
+        ) {
+            return null;
+        }
+        const subscriber = yield* storeSubscriber(appUserId).pipe(Effect.provide(outboundHttp));
+        if (subscriber !== null) {
+            const { runMutation } = yield* MutationRunner;
+            yield* runMutation(refs.internal.revenuecat.mirrorSubscriber, {
+                appUserId,
+                subscriber: encodeSubscriber(subscriber),
+            });
+        }
+        return null;
+    }, Effect.orDie)
+);
+
 const planReportUsers = FunctionImpl.make(
     spec,
     "planReportUsers",
@@ -289,6 +312,7 @@ export default GroupImpl.make(spec).pipe(
     Layer.provide(reportPlan),
     Layer.provide(entitlementActivated),
     Layer.provide(entitlementDeactivated),
+    Layer.provide(reconcileFromStore),
     Layer.provide(planReportUsers),
     Layer.provide(backfillPlans),
     Layer.provide(syncFromStore),

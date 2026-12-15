@@ -75,6 +75,13 @@ export default GroupSpec.make()
         })
     )
     .addFunction(
+        FunctionSpec.internalAction({
+            name: "reconcileFromStore",
+            args: () => ({ appUserId: Schema.String }),
+            returns: () => Schema.Null,
+        })
+    )
+    .addFunction(
         FunctionSpec.internalQuery({
             name: "planReportUsers",
             args: () => ({ cursor: Schema.NullOr(Schema.String) }),

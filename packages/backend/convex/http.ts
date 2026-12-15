@@ -2,7 +2,7 @@ import { BankingProviderName } from "@outlayr/banking/provider";
 import { bankingProviders } from "@outlayr/banking/registry";
 import { OfferId } from "@outlayr/money/pro-catalog";
 import { RevenueCat } from "convex-revenuecat";
-import { httpRouter } from "convex/server";
+import { getFunctionAddress, httpRouter } from "convex/server";
 import type { PublicHttpAction } from "convex/server";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -48,6 +48,9 @@ const ingest = handlerOf(
 );
 
 const WebhookCustomer = Schema.Struct({
+    type: Schema.optional(Schema.Unknown),
+    cancel_reason: Schema.optional(Schema.Unknown),
+    price: Schema.optional(Schema.Unknown),
     app_user_id: Schema.optional(Schema.Unknown),
     original_app_user_id: Schema.optional(Schema.Unknown),
     aliases: Schema.optional(Schema.Unknown),
@@ -57,6 +60,18 @@ const WebhookCustomer = Schema.Struct({
     redeemed_from: Schema.optional(Schema.Unknown),
 });
 const hasPayload = Schema.is(Schema.Struct({ payload: WebhookCustomer }));
+const isRefundPrice = Schema.is(Schema.Number.check(Schema.isLessThan(0)));
+const processWebhook = getFunctionAddress(components.revenuecat.webhooks.process).reference;
+
+function revokesAccess(payload: typeof WebhookCustomer.Type) {
+    return (
+        payload.type === "EXPIRATION" ||
+        payload.type === "REFUND" ||
+        // Same test as the component's `processCancellation`: either signal marks a refund.
+        (payload.type === "CANCELLATION" &&
+            (payload.cancel_reason === "CUSTOMER_SUPPORT" || isRefundPrice(payload.price)))
+    );
+}
 
 // The component normalizes in its own namespace and returns null for both malformed and erased ids.
 const isCustomerId = Schema.is(Schema.String.check(Schema.isPattern(/^[a-z0-9]{32,37}$/)));
@@ -82,7 +97,8 @@ http.route({
         // The component only calls its mutation after authenticating, validating and redacting the event.
         const runMutation: typeof ctx.runMutation = async (ref, ...args) => {
             const input: unknown = args[0];
-            const ids = hasPayload(input) ? customerIds(input.payload) : [];
+            const payload = hasPayload(input) ? input.payload : undefined;
+            const ids = payload ? customerIds(payload) : [];
             const users = await Promise.all(ids.map((id) => authUserById(ctx, id)));
             if (ids.length > 0 && !users.some(Boolean)) {
                 throw skipped;
@@ -92,6 +108,13 @@ http.route({
                 ids.map(async (appUserId) => {
                     if (!(await authUserById(ctx, appUserId))) {
                         await revenuecat.deleteCustomer(ctx, { appUserId });
+                    } else if (
+                        payload?.app_user_id === appUserId &&
+                        getFunctionAddress(ref).reference === processWebhook &&
+                        revokesAccess(payload)
+                    ) {
+                        // Sync rebuilds grantors from the latest product only, so the store decides after revocation.
+                        await ctx.scheduler.runAfter(0, internal.revenuecat.reconcileFromStore, { appUserId });
                     }
                 })
             );
