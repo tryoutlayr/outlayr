@@ -99,7 +99,7 @@ function CardAvatar({ name, size }: { name: string; size: number }) {
     const unread = useNotices().feed?.unread ?? 0;
     return (
         <span className="relative flex-none">
-            <Avatar className={size >= 40 ? "size-10" : "size-8"} size={size >= 40 ? "lg" : "default"}>
+            <Avatar className={size >= 40 ? "size-10" : "size-8"}>
                 <AvatarFallback className="bg-app-count text-app-on-count font-app-sans text-app-caption font-medium">
                     {initialsOf(name)}
                 </AvatarFallback>

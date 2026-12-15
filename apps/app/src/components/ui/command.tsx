@@ -89,16 +89,6 @@ function CommandList({ className, ...props }: React.ComponentProps<typeof Comman
     );
 }
 
-function CommandEmpty({ className, ...props }: React.ComponentProps<typeof CommandPrimitive.Empty>) {
-    return (
-        <CommandPrimitive.Empty
-            data-slot="command-empty"
-            className={cn("text-app-body py-6 text-center", className)}
-            {...props}
-        />
-    );
-}
-
 function CommandGroup({ className, ...props }: React.ComponentProps<typeof CommandPrimitive.Group>) {
     return (
         <CommandPrimitive.Group
@@ -107,16 +97,6 @@ function CommandGroup({ className, ...props }: React.ComponentProps<typeof Comma
                 "text-foreground **:[[cmdk-group-heading]]:text-muted-foreground **:[[cmdk-group-heading]]:text-app-caption overflow-hidden [&+&]:mt-2 **:[[cmdk-group-heading]]:px-2 **:[[cmdk-group-heading]]:pt-2 **:[[cmdk-group-heading]]:pb-1 **:[[cmdk-group-heading]]:font-medium",
                 className
             )}
-            {...props}
-        />
-    );
-}
-
-function CommandSeparator({ className, ...props }: React.ComponentProps<typeof CommandPrimitive.Separator>) {
-    return (
-        <CommandPrimitive.Separator
-            data-slot="command-separator"
-            className={cn("bg-border -mx-1 h-px", className)}
             {...props}
         />
     );
@@ -150,14 +130,4 @@ function CommandShortcut({ className, ...props }: React.ComponentProps<"span">) 
     );
 }
 
-export {
-    Command,
-    CommandDialog,
-    CommandInput,
-    CommandList,
-    CommandEmpty,
-    CommandGroup,
-    CommandItem,
-    CommandShortcut,
-    CommandSeparator,
-};
+export { Command, CommandDialog, CommandInput, CommandList, CommandGroup, CommandItem, CommandShortcut };

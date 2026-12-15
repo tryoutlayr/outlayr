@@ -1,22 +1,11 @@
 import { Dialog as SheetPrimitive } from "@base-ui/react/dialog";
-import { Cancel01Icon } from "@hugeicons/core-free-icons";
-import { HugeiconsIcon } from "@hugeicons/react";
 import * as React from "react";
 
-import { Button } from "@/components/ui/button";
 import { OverlayHotkeys } from "@/components/ui/overlay-hotkeys";
 import { cn } from "@/lib/utils";
 
 function Sheet({ ...props }: SheetPrimitive.Root.Props) {
     return <SheetPrimitive.Root data-slot="sheet" {...props} />;
-}
-
-function SheetTrigger({ ...props }: SheetPrimitive.Trigger.Props) {
-    return <SheetPrimitive.Trigger data-slot="sheet-trigger" {...props} />;
-}
-
-function SheetClose({ ...props }: SheetPrimitive.Close.Props) {
-    return <SheetPrimitive.Close data-slot="sheet-close" {...props} />;
 }
 
 function SheetPortal({ ...props }: SheetPrimitive.Portal.Props) {
@@ -36,40 +25,20 @@ function SheetOverlay({ className, ...props }: SheetPrimitive.Backdrop.Props) {
     );
 }
 
-function SheetContent({
-    className,
-    children,
-    side = "right",
-    showCloseButton = true,
-    ...props
-}: SheetPrimitive.Popup.Props & {
-    side?: "top" | "right" | "bottom" | "left";
-    showCloseButton?: boolean;
-}) {
+/** Left-only: the mobile sidebar is the one sheet, and each unused side's classes cost CSS budget. */
+function SheetContent({ className, children, ...props }: SheetPrimitive.Popup.Props) {
     return (
         <SheetPortal>
             <SheetOverlay />
             <SheetPrimitive.Popup
                 data-slot="sheet-content"
-                data-side={side}
                 className={cn(
-                    "app-shell ph-no-capture bg-app-float text-app-ink border-app-rule text-app-body data-[side=bottom]:rounded-t-app-2xl data-[side=top]:rounded-b-app-2xl fixed z-50 flex flex-col gap-4 bg-clip-padding shadow-(--shadow-app-sheet) transition duration-150 ease-out data-ending-style:opacity-0 data-starting-style:opacity-0 data-[side=bottom]:inset-x-0 data-[side=bottom]:bottom-0 data-[side=bottom]:h-auto data-[side=bottom]:border-t data-[side=bottom]:data-ending-style:translate-y-[2.5rem] data-[side=bottom]:data-starting-style:translate-y-[2.5rem] data-[side=left]:inset-y-0 data-[side=left]:left-0 data-[side=left]:h-full data-[side=left]:w-3/4 data-[side=left]:border-r data-[side=left]:data-ending-style:translate-x-[-2.5rem] data-[side=left]:data-starting-style:translate-x-[-2.5rem] data-[side=right]:inset-y-0 data-[side=right]:right-0 data-[side=right]:h-full data-[side=right]:w-3/4 data-[side=right]:border-l data-[side=right]:data-ending-style:translate-x-[2.5rem] data-[side=right]:data-starting-style:translate-x-[2.5rem] data-[side=top]:inset-x-0 data-[side=top]:top-0 data-[side=top]:h-auto data-[side=top]:border-b data-[side=top]:data-ending-style:translate-y-[-2.5rem] data-[side=top]:data-starting-style:translate-y-[-2.5rem]",
+                    "app-shell ph-no-capture bg-app-float text-app-ink border-app-rule text-app-body fixed inset-y-0 left-0 z-50 flex h-full w-3/4 flex-col gap-4 border-r bg-clip-padding shadow-(--shadow-app-sheet) transition duration-150 ease-out data-ending-style:translate-x-[-2.5rem] data-ending-style:opacity-0 data-starting-style:translate-x-[-2.5rem] data-starting-style:opacity-0",
                     className
                 )}
                 {...props}
             >
                 <OverlayHotkeys>{children}</OverlayHotkeys>
-                {showCloseButton && (
-                    <SheetPrimitive.Close
-                        data-slot="sheet-close"
-                        render={
-                            <Button variant="ghost" className="absolute top-3 right-3" size="icon-sm" type="button" />
-                        }
-                    >
-                        <HugeiconsIcon icon={Cancel01Icon} strokeWidth={2} />
-                        <span className="sr-only">Close</span>
-                    </SheetPrimitive.Close>
-                )}
             </SheetPrimitive.Popup>
         </SheetPortal>
     );
@@ -77,10 +46,6 @@ function SheetContent({
 
 function SheetHeader({ className, ...props }: React.ComponentProps<"div">) {
     return <div data-slot="sheet-header" className={cn("flex flex-col gap-0.5 p-4", className)} {...props} />;
-}
-
-function SheetFooter({ className, ...props }: React.ComponentProps<"div">) {
-    return <div data-slot="sheet-footer" className={cn("mt-auto flex flex-col gap-2 p-4", className)} {...props} />;
 }
 
 function SheetTitle({ className, ...props }: SheetPrimitive.Title.Props) {
@@ -103,4 +68,4 @@ function SheetDescription({ className, ...props }: SheetPrimitive.Description.Pr
     );
 }
 
-export { Sheet, SheetTrigger, SheetClose, SheetContent, SheetHeader, SheetFooter, SheetTitle, SheetDescription };
+export { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription };

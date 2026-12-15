@@ -227,12 +227,7 @@ export function Sidebar() {
     const due = feed ? feed.notices.filter((notice) => notice.kind === "recurring").length : 0;
     const close = () => setOpenMobile(false);
     return (
-        <NavSidebar
-            aria-label={nav.label.value}
-            className="app-shell app-nav ph-no-capture"
-            collapsible="icon"
-            variant="floating"
-        >
+        <NavSidebar aria-label={nav.label.value} className="app-shell app-nav ph-no-capture">
             <SidebarHeader className="flex-row items-center gap-2 px-4 py-3 pb-1 group-data-[collapsible=icon]:px-3 group-data-[collapsible=icon]:py-2.5">
                 <Brand collapsed={collapsed} onNavigate={close} />
                 {collapsed ? null : (

@@ -9,29 +9,18 @@ const buttonVariants = cva(
     {
         variants: {
             variant: {
-                default: "bg-primary text-primary-foreground hover:bg-primary/85",
                 outline:
                     "border-border bg-background hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground",
-                secondary:
-                    "bg-secondary text-secondary-foreground hover:bg-muted aria-expanded:bg-muted aria-expanded:text-foreground",
                 ghost: "hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground",
-                destructive:
-                    "bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20",
-                link: "text-primary underline-offset-4 hover:underline",
             },
             size: {
                 default: "h-app-control gap-1.5 px-3 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
-                xs: "rounded-app-xs text-app-caption h-6 gap-1 px-2 has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3",
-                sm: "rounded-app-xs text-app-caption h-7 gap-1 px-2.5 has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5",
-                lg: "text-app-body h-10 gap-1.5 px-3.5 has-data-[icon=inline-end]:pr-2.5 has-data-[icon=inline-start]:pl-2.5",
                 icon: "size-9",
-                "icon-xs": "rounded-app-xs size-6 [&_svg:not([class*='size-'])]:size-3",
                 "icon-sm": "rounded-app-xs size-7",
-                "icon-lg": "size-11",
             },
         },
         defaultVariants: {
-            variant: "default",
+            variant: "ghost",
             size: "default",
         },
     }
@@ -39,7 +28,7 @@ const buttonVariants = cva(
 
 function Button({
     className,
-    variant = "default",
+    variant = "ghost",
     size = "default",
     ...props
 }: ButtonPrimitive.Props & VariantProps<typeof buttonVariants>) {
