@@ -145,8 +145,11 @@ function plannedLabels(
         if (target.kind === "preset" && presetKey(target.presetName, income) !== own) {
             labels.push(ledger.presetLabel(target.presetName));
         }
-        if (target.kind === "sub" && "presetName" in target.parent) {
-            labels.push(ledger.presetLabel(target.parent.presetName));
+        if (target.kind === "sub") {
+            const parent = "mmUid" in target.parent ? choices.categories[target.parent.mmUid] : target.parent;
+            if (parent != null && "presetName" in parent) {
+                labels.push(ledger.presetLabel(parent.presetName));
+            }
         }
     }
     return new Set(labels.map(capitalizeCategoryName));

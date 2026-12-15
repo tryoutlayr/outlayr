@@ -232,7 +232,7 @@ function parentOfSource(h: History, { target, income }: Source): PlannedCategory
     if (owner.target.kind === "existing") {
         return { categoryId: owner.target.categoryId };
     }
-    const key = keyOf(owner);
+    const key = keyOf({ ...owner, income });
     return key == null ? null : { key };
 }
 
@@ -243,11 +243,9 @@ function destinations(h: History) {
         if (key != null) {
             groups.set(key, [...(groups.get(key) ?? []), s]);
         }
-        if (s.target.kind === "sub" && "presetName" in s.target.parent) {
-            const parent = parentOfSource(h, s);
-            if (parent && "key" in parent && !groups.has(parent.key)) {
-                groups.set(parent.key, []);
-            }
+        const parent = parentOfSource(h, s);
+        if (parent && "key" in parent && parent.key.startsWith("preset:") && !groups.has(parent.key)) {
+            groups.set(parent.key, []);
         }
     }
     return groups;
@@ -276,7 +274,8 @@ function landing(h: History, trace: readonly Observation[]) {
 
 function nameClaims(h: History) {
     const claims = [];
-    for (const [key, sources] of destinations(h)) {
+    const groups = destinations(h);
+    for (const [key, sources] of groups) {
         const [s] = sources;
         const ledger = h.ledger.find((item) => key === `existing:${item.id}`);
         if (!key.startsWith("preset:") && !ledger) {
@@ -289,22 +288,19 @@ function nameClaims(h: History) {
             !ledger || (ledger.preset != null && !ledger.customName && nameOf(initial) === nameOf(ledger.preset));
         const blocked =
             h.ledger.some((item) => item.income === income && item !== ledger && nameOf(item.name) === candidate) ||
-            h.sources.some((other) => {
-                if (other.income !== income || other.target.kind === "skip") {
-                    return false;
-                }
-                if (other !== s && nameOf(other.title) === candidate) {
-                    return true;
-                }
-                const { target } = other;
-                let label: string | null = null;
-                if (target.kind === "preset") {
-                    label = target.presetName;
-                } else if (target.kind === "sub" && "presetName" in target.parent) {
-                    label = target.parent.presetName;
-                }
-                return label != null && label !== initial && nameOf(label) === candidate;
-            });
+            [...groups.keys()].some(
+                (other) =>
+                    other !== key &&
+                    other.startsWith(`preset:${income ? "in" : "out"}:`) &&
+                    nameOf(other.slice(other.lastIndexOf(":") + 1)) === candidate
+            ) ||
+            h.sources.some(
+                (other) =>
+                    other !== s &&
+                    other.income === income &&
+                    other.target.kind !== "skip" &&
+                    nameOf(other.title) === candidate
+            );
         const keep = sources.length === 1 && candidate !== "" && untouched && !blocked && candidate !== nameOf(initial);
         claims.push({ income, key, name: keep ? candidate : initial, rename: keep && ledger != null });
     }
@@ -402,6 +398,16 @@ const claims = sides.flatMap((income) => {
         history(`${income} source conflict`, [a, source("b", income, "Small Bites", create)]),
         history(`${income} skipped source`, [a, source("b", income, "Small Bites", skip)]),
         history(`${income} opposite source`, [a, source("b", !income, "Small Bites", create)]),
+        history(`${income} new source parent`, [
+            { ...a, title: "Gifts" },
+            source("c", income, "Birthdays", child),
+            source("p", income, "Presents", create),
+        ]),
+        history(`${income} cross-side Gifts parent`, [
+            { ...a, title: "Gifts" },
+            source("c", income, "Birthdays", child),
+            source("p", !income, "Presents", gift),
+        ]),
         ...sides.flatMap((other) => [
             history(`${income} Gifts preset on ${other}`, [
                 { ...a, title: "Gifts" },
@@ -702,7 +708,7 @@ describe("import category plan", () => {
             authority: `${
                 decision
             }A single source names its preset only when its name is free on the same side. User-renamed categories and shared targets keep their names.`,
-            limits: "English preset labels, nonempty source titles, at most two sources. A renamed existing preset must carry the rename flag.",
+            limits: "English preset labels, nonempty source titles, at most three sources. A renamed existing preset must carry the rename flag.",
         },
         owns: [
             "src/plan.ts#keptCategoryNames",
@@ -723,6 +729,8 @@ describe("import category plan", () => {
                 "same-side preset",
                 "opposite-side preset",
                 "preset parent",
+                "cross-side preset parent",
+                "new source parent",
             ],
         },
         reached: (h) => {
@@ -738,15 +746,22 @@ describe("import category plan", () => {
             if (other && s && other.income === s.income && nameOf(other.title) === nameOf(s.title)) {
                 states.push(other.target.kind === "skip" ? "skipped" : "source");
             }
-            if (
-                other &&
-                s &&
-                (other.target.kind === "sub" || other.target.kind === "preset") &&
-                keyOf(s) !== keyOf(other)
-            ) {
-                states.push(other.income === s.income ? "same-side preset" : "opposite-side preset");
-                if (other.target.kind === "sub") {
+            if (other && s && keyOf(s) !== keyOf(other)) {
+                const parent = other.target.kind === "sub" ? other.target.parent : null;
+                const owner =
+                    parent && "mmUid" in parent ? h.sources.find((candidate) => candidate.uid === parent.mmUid) : null;
+                const presetParent = parent && ("presetName" in parent || owner?.target.kind === "preset");
+                if (other.target.kind === "preset" || presetParent) {
+                    states.push(other.income === s.income ? "same-side preset" : "opposite-side preset");
+                }
+                if (presetParent) {
                     states.push("preset parent");
+                }
+                if (owner?.target.kind === "preset" && owner.income !== other.income) {
+                    states.push("cross-side preset parent");
+                }
+                if (owner?.target.kind === "new") {
+                    states.push("new source parent");
                 }
             }
             return states;
