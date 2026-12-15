@@ -50,13 +50,18 @@ describe("prefer-schema-tagged-error", () => {
     const reported = (base: string) =>
         `Extend \`Schema.TaggedError<X>()("X", {...})\`, not \`${base}\`: it stays \`instanceof Error\`, carries a \`_tag\` for \`Effect.catchTags\`, and can be a typed error on a Confect function.`;
 
-    it("reports Data.TaggedError and a plain Error subclass, not Schema.TaggedError", () => {
+    it("reports Data errors and a plain Error subclass, not Schema.TaggedError", () => {
         const source = `import * as Data from "effect/Data";
 import * as Schema from "effect/Schema";
 export class RateError extends Data.TaggedError("RateError")<{ readonly code: string }> {}
 export const Missing = class extends Error {};
+export class StaleError extends Data.Error<{ readonly at: number }> {}
 export class FeedError extends Schema.TaggedError<FeedError>()("FeedError", {}) {}
 `;
-        expect(messages(errors(source))).toStrictEqual([reported('Data.TaggedError("RateError")'), reported("Error")]);
+        expect(messages(errors(source))).toStrictEqual([
+            reported('Data.TaggedError("RateError")'),
+            reported("Error"),
+            reported("Data.Error"),
+        ]);
     });
 });

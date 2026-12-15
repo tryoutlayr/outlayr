@@ -740,17 +740,18 @@ const lockedRules = {
 };
 
 const DATA_ERRORS = new Set(["Error", "TaggedError"]);
+const isDataError = (node) =>
+    node?.type === "MemberExpression" && isIdentifier(node.object, "Data") && DATA_ERRORS.has(node.property.name);
 
 const preferSchemaTaggedError = {
     create(context) {
         const check = (node) => {
             const base = node.superClass;
-            const dataError =
-                base?.type === "CallExpression" &&
-                base.callee.type === "MemberExpression" &&
-                isIdentifier(base.callee.object, "Data") &&
-                DATA_ERRORS.has(base.callee.property.name);
-            if (dataError || isIdentifier(base, "Error")) {
+            if (
+                isIdentifier(base, "Error") ||
+                isDataError(base) ||
+                (base?.type === "CallExpression" && isDataError(base.callee))
+            ) {
                 context.report({ data: { base: context.sourceCode.getText(base) }, messageId: "schema", node: base });
             }
         };

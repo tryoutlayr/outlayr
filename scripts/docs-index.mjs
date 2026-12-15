@@ -93,14 +93,14 @@ const unresolved = docsWithPaths.flatMap((doc) => {
                   }));
         })
         .filter(({ raw }) => !/^[/@~]|:\/\/|[<>$*{}()=|,?'"]/u.test(raw))
-        .map(({ at, raw }) => ({
-            at,
-            token: raw
-                .replace(/^\.\//u, "")
-                .replace(/(?::\d+)+$|#.*$/u, "")
-                .replace(/\/$/u, ""),
-        }))
-        .filter(({ token }) => isPath(token) && !resolves(doc, token));
+        .map(({ at, raw }) => {
+            const token = raw.replace(/(?::\d+)+$|#.*$/u, "").replace(/\/$/u, "");
+            // `./` and `../` always mean a path, from the doc's folder.
+            return /^\.\.?\//u.test(token)
+                ? { at, relative: true, token: posix.normalize(posix.join(posix.dirname(doc), token)) }
+                : { at, relative: false, token };
+        })
+        .filter(({ relative, token }) => (relative || isPath(token)) && !resolves(doc, token));
 });
 // Generated and local-only paths (node_modules, .convex, credentials) are fine to name.
 let ignored = new Set();
@@ -108,7 +108,10 @@ try {
     ignored = new Set(
         git(
             ["check-ignore", "--no-index", "--stdin"],
-            unresolved.flatMap(({ token }) => [token, `${token}/`]).join("\n")
+            unresolved
+                .filter(({ token }) => !token.startsWith("../"))
+                .flatMap(({ token }) => [token, `${token}/`])
+                .join("\n")
         ).split("\n")
     );
 } catch (error) {
