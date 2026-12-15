@@ -1,4 +1,5 @@
 import { toAccountKind } from "@outlayr/money/account-kind";
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -12,6 +13,7 @@ import type { CardDueInput } from "@/data/due-payments";
 import { duePayments, withoutBilledCuotas } from "@/data/due-payments";
 import { readPlans } from "@/data/installments-core";
 import type { PlanWithStanding } from "@/data/installments-core";
+import { ledgerZoneOf } from "@/data/ledger-zone";
 import { owedPayoffPlans } from "@/data/payoff-plans";
 import { loadValuationIn } from "@/data/valuation-source";
 import type { Database } from "@/db/client";
@@ -29,6 +31,7 @@ import {
 import type { TimeOfDay } from "@/domain/reminder";
 import { paymentAlertsOn, reminderReconcile } from "@/domain/reminder";
 import { reminderFireAt } from "@/domain/subscription-reminder";
+import { runtimeLanguage } from "@/i18n/runtime";
 
 import { armReminders, readReminderTime } from "./reminder-sync";
 import { Reminders } from "./reminders";
@@ -44,17 +47,22 @@ export class InstallmentReminderError extends Schema.TaggedError<InstallmentRemi
     }
 }
 
-const readDuePlans = Effect.fn("InstallmentReminderSync.readDuePlans")(function* readDuePlans(db: Database, now: Date) {
+const readDuePlans = Effect.fn("InstallmentReminderSync.readDuePlans")(function* readDuePlans(
+    db: Database,
+    now: Date,
+    zone: LedgerZone
+) {
     return yield* Effect.try({
         catch: (cause) => new InstallmentReminderError({ cause }),
-        try: () => readPlans(db, now),
+        try: () => readPlans(db, now, undefined, zone),
     });
 });
 
 const cardStatements = Effect.fn("InstallmentReminderSync.cardStatements")(function* cardStatements(
     db: Database,
     now: Date,
-    plans: readonly PlanWithStanding[]
+    plans: readonly PlanWithStanding[],
+    zone: LedgerZone
 ) {
     const cards = (yield* accountsRepo.listActive(db)).filter(
         (account) =>
@@ -67,7 +75,7 @@ const cardStatements = Effect.fn("InstallmentReminderSync.cardStatements")(funct
             { concurrency: "unbounded" }
         );
         const own = plans.filter(({ plan }) => plan.accountId === card.id);
-        inputs.push({ account: card, statement: cardStatement(card, cells, rates, own, now.getTime()) });
+        inputs.push({ account: card, statement: cardStatement(card, cells, rates, own, now.getTime(), zone) });
     }
     return inputs;
 });
@@ -75,12 +83,13 @@ const cardStatements = Effect.fn("InstallmentReminderSync.cardStatements")(funct
 const cardCloseNotices = Effect.fn("InstallmentReminderSync.cardCloseNotices")(function* cardCloseNotices(
     db: Database,
     now: Date,
-    time: TimeOfDay
+    time: TimeOfDay,
+    zone: LedgerZone
 ) {
     const cards = (yield* accountsRepo.listActive(db))
         .filter((account) => toAccountKind(account.kind) === "liability")
         .map((account) => ({ accountId: account.id, card: account.name, statementDay: account.statementDay }));
-    return cardCloseReminders(cards, now, time).map((notice) => cardCloseNotice(notice));
+    return cardCloseReminders(cards, now, time, zone).map((notice) => cardCloseNotice(notice));
 });
 
 const byTime = (a: DatedReminder, b: DatedReminder) => a.fireAt.getTime() - b.fireAt.getTime();
@@ -93,24 +102,28 @@ const dueNotices = Effect.fn("InstallmentReminderSync.dueNotices")(function* due
     hideAmounts: boolean,
     dropBilledCuotas: boolean
 ) {
-    const plans = yield* readDuePlans(db, now);
-    const [payoffs, cards] = yield* Effect.all([owedPayoffPlans(db, now), cardStatements(db, now, plans)], {
+    const zone = yield* ledgerZoneOf(db);
+    const language = runtimeLanguage();
+    const plans = yield* readDuePlans(db, now, zone);
+    const [payoffs, cards] = yield* Effect.all([owedPayoffPlans(db, now), cardStatements(db, now, plans, zone)], {
         concurrency: "unbounded",
     });
-    const dues = duePayments({ cards, now, payoffs, plans });
-    const notifiable = dropBilledCuotas ? withoutBilledCuotas(dues) : dues;
+    const dues = duePayments({ cards, now, payoffs, plans }, zone);
+    const notifiable = dropBilledCuotas ? withoutBilledCuotas(dues, zone) : dues;
 
     const cuotas = cuotaReminders(
         notifiable.flatMap((due) => (due.kind === "cuota" ? [{ ...due, dueDate: due.dueOn, order: due.name }] : [])),
         now,
         time,
-        cap
-    ).map((cuota) => cuotaNotice(cuota, hideAmounts));
+        cap,
+        zone
+    ).map((cuota) => cuotaNotice(cuota, hideAmounts, language, zone));
 
     const debts = debtReminders(
         notifiable.flatMap((due) => (due.kind === "debt" ? [{ ...due, targetDate: due.dueOn }] : [])),
         now,
-        time
+        time,
+        zone
     ).map((debt) =>
         debtNotice(
             {
@@ -123,7 +136,9 @@ const dueNotices = Effect.fn("InstallmentReminderSync.dueNotices")(function* due
                 name: debt.name,
                 person: debt.person,
             },
-            hideAmounts
+            hideAmounts,
+            language,
+            zone
         )
     );
 
@@ -131,7 +146,7 @@ const dueNotices = Effect.fn("InstallmentReminderSync.dueNotices")(function* due
         if (due.kind !== "card") {
             return [];
         }
-        const fireAt = reminderFireAt(due.dueOn, 1, time);
+        const fireAt = reminderFireAt(due.dueOn, 1, time, zone);
         if (fireAt.getTime() <= now.getTime()) {
             return [];
         }
@@ -145,12 +160,14 @@ const dueNotices = Effect.fn("InstallmentReminderSync.dueNotices")(function* due
                     dueOn: due.dueOn,
                     fireAt,
                 },
-                hideAmounts
+                hideAmounts,
+                language,
+                zone
             ),
         ];
     });
 
-    const closes = yield* cardCloseNotices(db, now, time);
+    const closes = yield* cardCloseNotices(db, now, time, zone);
     // Payment notices claim the cap first: a missed due date costs money, a missed close only a heads-up.
     const payments = [...cuotas, ...debts, ...cardNotices].sort(byTime).slice(0, cap);
     return [...payments, ...closes.sort(byTime).slice(0, cap - payments.length)].sort(byTime);

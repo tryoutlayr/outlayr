@@ -1,4 +1,4 @@
-import { addDays, addMonths, firstOfMonth, startOfDay } from "@outlayr/money/calendar";
+import { DEVICE_ZONE, zonedCalendar } from "@outlayr/money/zoned-calendar";
 
 import { CATALOGS, EN } from "@/i18n/catalog";
 import type { Language } from "@/i18n/languages";
@@ -13,6 +13,9 @@ import { formatAmount, roundToMinorUnits } from "./money";
 import { recapMonthKey } from "./recap-month";
 import { recapWeekKey } from "./recap-week";
 import type { WeekRecap } from "./week-recap";
+
+// Daily nudges and recaps follow the person when they travel, even with a fixed ledger zone.
+const { addDays, addMonths, firstOfMonth, startOfDay } = zonedCalendar(DEVICE_ZONE);
 
 export const REMINDER_MORNING = 1;
 export const REMINDER_EVENING = 2;
@@ -247,7 +250,7 @@ export function monthlyRecapNotice(
 ): DatedReminder {
     const fireAt = addMonths(firstOfMonth(month), 1);
     fireAt.setHours(time.hour, time.minute, 0, 0);
-    const key = recapMonthKey(month);
+    const key = recapMonthKey(month, DEVICE_ZONE);
     const say = (id: string, params?: TranslationParams) =>
         translate(id, { catalog: CATALOGS[language], fallback: EN, params });
     return {
@@ -255,7 +258,7 @@ export function monthlyRecapNotice(
         data: { month: key, open: "recap" },
         fireAt,
         id: `${RECAP_REMINDER_PREFIX}.${key}`,
-        title: say("reminder.recap.title", { month: monthLongTitle(month, language) }),
+        title: say("reminder.recap.title", { month: monthLongTitle(month, language, DEVICE_ZONE) }),
     };
 }
 
@@ -325,7 +328,7 @@ export function weeklyRecapNotice({
     }
     const fireAt = addDays(week, 7);
     fireAt.setHours(time.hour, time.minute, 0, 0);
-    const key = recapWeekKey(week);
+    const key = recapWeekKey(week, DEVICE_ZONE);
     const say = (id: string, params?: TranslationParams) =>
         translate(id, { catalog: CATALOGS[language], fallback: EN, params });
     const amount = (value: number) => formatAmount(value, currency, true, language);

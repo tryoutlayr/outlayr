@@ -1,6 +1,6 @@
-import { addDays } from "@outlayr/money/calendar";
 import { normalizeLead, REMINDER_LEAD_OFF } from "@outlayr/money/entry-row";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
+import { DEVICE_ZONE, zonedCalendar } from "@outlayr/money/zoned-calendar";
 
 import type { TimeOfDay } from "./reminder";
 
@@ -46,9 +46,20 @@ export function effectiveLead({ cadence, every, income, leadDays, paymentAlerts 
     return DEFAULT_PAYMENT_ALERT_LEAD_DAYS;
 }
 
-// Whole days back, then the wall-clock hour set outright, so a DST change in between does not shift it an hour.
-export function reminderFireAt(landing: Date, leadDays: number, time: TimeOfDay): Date {
-    const fire = addDays(landing, -leadDays);
+const device = zonedCalendar(DEVICE_ZONE);
+
+// The bill owns the ledger date, but the alert and its "tomorrow" copy run on the device clock.
+export function reminderDay(landing: Date, zone = DEVICE_ZONE): Date {
+    if (zone.timeZone === null) {
+        return device.startOfDay(landing);
+    }
+    const { year, month, date } = zonedCalendar(zone).parts(landing.getTime());
+    return device.at(year, month, date);
+}
+
+export function reminderFireAt(landing: Date, leadDays: number, time: TimeOfDay, zone = DEVICE_ZONE): Date {
+    const day = zone.timeZone === null ? landing : reminderDay(landing, zone);
+    const fire = device.addDays(day, -leadDays);
     fire.setHours(time.hour, time.minute, 0, 0);
     return fire;
 }

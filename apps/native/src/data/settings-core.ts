@@ -123,11 +123,16 @@ export const mirrorTimeZone = Effect.fn("Settings.mirrorTimeZone")(function* mir
     db: Database,
     deviceTimeZone: string | null
 ) {
-    if (deviceTimeZone == null || (yield* Meta.get(db, "timeZoneMirrored")) === deviceTimeZone) {
-        return;
+    if (deviceTimeZone == null) {
+        return false;
+    }
+    const previous = yield* Meta.get(db, "timeZoneMirrored");
+    if (previous === deviceTimeZone) {
+        return false;
     }
     yield* Meta.set(db, "timeZone", deviceTimeZone);
     yield* Meta.set(db, "timeZoneMirrored", deviceTimeZone);
+    return previous !== null;
 });
 
 export function ordinalDay(day: number, language: Language = "en"): string {

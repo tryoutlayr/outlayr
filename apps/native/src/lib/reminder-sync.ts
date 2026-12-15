@@ -1,4 +1,4 @@
-import { addDays, addMonths, firstOfMonth, startOfWeek } from "@outlayr/money/calendar";
+import { DEVICE_ZONE, zonedCalendar } from "@outlayr/money/zoned-calendar";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
@@ -24,6 +24,8 @@ import type { TimeOfDay } from "@/domain/reminder";
 import { posthog } from "./posthog";
 import { Reminders } from "./reminders";
 import type { DatedReminder } from "./reminders";
+
+const { addDays, addMonths, firstOfMonth, startOfWeek } = zonedCalendar(DEVICE_ZONE);
 
 export const readReminderTime = Effect.fn("ReminderSync.readReminderTime")(function* readReminderTime(db: Database) {
     const [option, hour, minute] = yield* Effect.all(
@@ -119,7 +121,7 @@ export const reconcileDailyReminder = Effect.fn("ReminderSync.reconcileDailyRemi
                 time,
             })
         );
-        for (const month of [previousMonth(now), firstOfMonth(now)]) {
+        for (const month of [previousMonth(now, DEVICE_ZONE), firstOfMonth(now)]) {
             const notice = monthlyRecapNotice(month, time);
             if (notice.fireAt > now && (yield* hasEntriesBetween(db, month, addMonths(month, 1), now))) {
                 notices.push(notice);

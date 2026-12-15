@@ -9,20 +9,30 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import type { Database } from "@/db/client";
 import { transactions } from "@/db/schema";
 import { migratedDatabase, storedMetaText, storeMetaText } from "@/db/test-database";
+import { REMINDER_CUSTOM } from "@/domain/reminder";
 import { WatchAppState, WatchTableWrites } from "@/lib/app-events";
 import * as DailyReminderSync from "@/lib/daily-reminder-sync";
 import * as DueReminderSync from "@/lib/due-reminder-sync";
 import { asCloudCall } from "@/lib/fake-cloud";
+import { reconcileDailyReminder } from "@/lib/reminder-sync";
+import { Reminders } from "@/lib/reminders";
 import { appRuntime } from "@/lib/runtime";
 import { PUBLISH_DEBOUNCE_MS } from "@/lib/sync-cadence";
 import * as SystemSync from "@/lib/system-sync";
 import { watchable } from "@/lib/test-watch";
 
+import { Meta } from "./app-meta-core";
 import * as BackgroundProgram from "./background-program";
 import type { RateWireRow } from "./rates";
 import * as RecurrenceSweep from "./recurrence-sweep";
 
 const flush = () => vi.advanceTimersByTimeAsync(0);
+
+vi.mock("expo-notifications", () => ({}));
+vi.mock("expo-localization", () => ({
+    getCalendars: () => [{ timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }],
+    getLocales: () => [],
+}));
 
 // The preset-label pass reads the active ledger, which cannot touch the filesystem under the node runner.
 vi.mock("@/lib/active-profile", () => ({
@@ -49,7 +59,7 @@ describe("background program", () => {
             events.push(event);
         });
 
-    const start = () => {
+    const start = (sync: () => Effect.Effect<void, Error> = step("daily")) => {
         const services = Layer.mergeAll(
             DailyReminderSync.layer,
             DueReminderSync.layer,
@@ -82,7 +92,7 @@ describe("background program", () => {
             ],
         });
         const surfaces = Layer.mergeAll(
-            Layer.succeed(DailyReminderSync.DailyReminderSteps, { arm: () => Effect.void, sync: step("daily") }),
+            Layer.succeed(DailyReminderSync.DailyReminderSteps, { arm: () => Effect.void, sync }),
             Layer.succeed(DueReminderSync.DueReminderPasses, {
                 installment: step("installments"),
                 subscription: step("subscriptions"),
@@ -113,6 +123,50 @@ describe("background program", () => {
     afterEach(() => {
         registry.dispose();
         vi.useRealTimers();
+        vi.unstubAllEnvs();
+    });
+
+    it("replaces the queued Caracas reminder with 21:00 in Madrid when the device zone changes", async () => {
+        vi.stubEnv("TZ", "America/Caracas");
+        vi.setSystemTime(new Date("2026-12-14T12:00:00Z"));
+        await Effect.runPromise(
+            Effect.all([
+                Meta.set(db, "showNotifications", true),
+                Meta.set(db, "weeklyRecap", false),
+                Meta.set(db, "notificationOption", REMINDER_CUSTOM),
+                Meta.set(db, "notificationHour", 21),
+            ])
+        );
+        const pending = new Map<string, Date>();
+        await start(() =>
+            reconcileDailyReminder(db).pipe(
+                Effect.provideService(Reminders, {
+                    cancel: (ids) =>
+                        Effect.sync(() => {
+                            for (const id of ids) {
+                                pending.delete(id);
+                            }
+                        }),
+                    pendingIds: () => Effect.succeed([...pending.keys()]),
+                    permission: () => Effect.succeed("granted"),
+                    request: () => Effect.succeed("granted"),
+                    schedule: ({ id, fireAt }) =>
+                        Effect.sync(() => {
+                            pending.set(id, fireAt);
+                        }),
+                })
+            )
+        );
+        const first = () => Math.min(...Array.from(pending.values(), (date) => date.getTime()));
+        expect(first()).toBe(Date.parse("2026-12-14T21:00:00-04:00"));
+
+        // A catch-up without a foreground event isolates the zone change from the usual foreground refresh.
+        vi.stubEnv("TZ", "Europe/Madrid");
+        pendingWrites.emit(undefined);
+        await flush();
+        expect(storedMetaText(db, "timeZoneMirrored")).toBe("Europe/Madrid");
+        expect(first()).toBe(Date.parse("2026-12-14T21:00:00+01:00"));
+        expect([...pending.values()]).not.toContainEqual(new Date("2026-12-14T21:00:00-04:00"));
     });
 
     it("leaves legacy days alone on open and after a home change while device days are active", async () => {

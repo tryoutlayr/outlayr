@@ -1,4 +1,3 @@
-import { addDays, startOfDay } from "@outlayr/money/calendar";
 import { occurrenceId } from "@outlayr/money/occurrence";
 import { anchorDayOf, nextLanding, RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { zonedCalendar } from "@outlayr/money/zoned-calendar";
@@ -13,6 +12,7 @@ import type { TimeOfDay } from "@/domain/reminder";
 import {
     DEFAULT_PAYMENT_ALERT_LEAD_DAYS,
     effectiveLead,
+    reminderDay,
     reminderFireAt,
     reminderPlan,
 } from "@/domain/subscription-reminder";
@@ -81,6 +81,7 @@ export const reminderCandidates = Effect.fn("SubscriptionReminders.reminderCandi
         { concurrency: "unbounded" }
     );
     const zone = yield* ledgerZoneOf(db);
+    const calendar = zonedCalendar(zone);
     const alertsOn = paymentAlertsOn({ installmentReminders, paymentAlerts, subscriptionReminders });
     const rows = yield* query("rows", () =>
         db
@@ -100,7 +101,7 @@ export const reminderCandidates = Effect.fn("SubscriptionReminders.reminderCandi
                                   isNull(transactions.transferId),
                                   isNull(transactions.feeForId),
                                   isNull(transactions.installmentId),
-                                  gt(transactions.day, zonedCalendar(zone).startOfDay(now)),
+                                  gt(transactions.day, calendar.startOfDay(now)),
                                   notExists(
                                       db
                                           .select({ id: installmentPlans.id })
@@ -132,7 +133,7 @@ export const reminderCandidates = Effect.fn("SubscriptionReminders.reminderCandi
     const candidates: SubscriptionReminderCandidate[] = rows.flatMap((row) => {
         const currency = row.currency ?? ledgerCurrency;
         if (row.recurringType === RECURRING_TYPE.none) {
-            const landing = startOfDay(row.date);
+            const landing = reminderDay(row.date, zone);
             return [
                 {
                     account: row.account,
@@ -170,11 +171,12 @@ export const reminderCandidates = Effect.fn("SubscriptionReminders.reminderCandi
                 row.recurringCoefficient,
                 row.recurringEndDate,
                 day,
-                anchorDayOf(row)
+                anchorDayOf(row, zone),
+                zone
             );
-        const soonest = landingAfter(addDays(now, -1));
+        const soonest = landingAfter(calendar.addDays(now, -1));
         const charge =
-            soonest !== null && reminderFireAt(soonest, lead, time).getTime() > now.getTime()
+            soonest !== null && reminderFireAt(soonest, lead, time, zone).getTime() > now.getTime()
                 ? soonest
                 : landingAfter(now);
         if (charge == null) {
@@ -189,7 +191,7 @@ export const reminderCandidates = Effect.fn("SubscriptionReminders.reminderCandi
                 chargeId: charge.getTime() === row.date.getTime() ? row.id : occurrenceId(row.id, charge),
                 currency,
                 income: row.income,
-                landing: startOfDay(charge),
+                landing: reminderDay(charge, zone),
                 leadDays: lead,
                 localId: row.id,
                 note: row.note,

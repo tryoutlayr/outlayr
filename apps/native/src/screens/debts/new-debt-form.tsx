@@ -204,6 +204,7 @@ export function useNewDebtForm({ onDirtyChange, onDone, personId, pushed, verb: 
     const t = useTranslation();
     const { language } = useLanguage();
     const haptics = useHaptics();
+    const zone = useLedgerZone(db);
     const people = usePeople(db);
     const banks = useBankAccounts(db);
     const globalCurrency = useGlobalCurrency(db);
@@ -321,6 +322,7 @@ export function useNewDebtForm({ onDirtyChange, onDone, personId, pushed, verb: 
                 dueDate: debt.targetDate,
                 language,
                 name: debt.account.name,
+                zone,
             }),
         });
     };

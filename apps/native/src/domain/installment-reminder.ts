@@ -1,3 +1,5 @@
+import { DEVICE_ZONE } from "@outlayr/money/zoned-calendar";
+
 import { CATALOGS, EN } from "@/i18n/catalog";
 import type { TranslatableKey } from "@/i18n/catalog";
 import type { Language } from "@/i18n/languages";
@@ -52,12 +54,13 @@ export function cuotaReminders<Cuota extends { dueDate: Date; installmentId: str
     cuotas: readonly Cuota[],
     now: Date,
     time: TimeOfDay,
-    cap: number
+    cap: number,
+    zone = DEVICE_ZONE
 ): (Cuota & { fireAt: Date; id: string })[] {
     return cuotas
         .map((cuota) => ({
             ...cuota,
-            fireAt: reminderFireAt(cuota.dueDate, 1, time),
+            fireAt: reminderFireAt(cuota.dueDate, 1, time, zone),
             id: installmentReminderId(cuota.installmentId),
         }))
         .filter((cuota) => cuota.fireAt.getTime() > now.getTime())
@@ -81,7 +84,8 @@ export interface CuotaNoticeInput {
 export function cuotaNotice(
     cuota: CuotaNoticeInput,
     hideAmounts: boolean,
-    language: Language = runtimeLanguage()
+    language: Language = runtimeLanguage(),
+    zone = DEVICE_ZONE
 ): DatedReminder {
     const say = (key: TranslatableKey, params: TranslationParams) =>
         translate(key, { catalog: CATALOGS[language], fallback: EN, params });
@@ -94,7 +98,7 @@ export function cuotaNotice(
                   order: cuota.order,
               });
     return {
-        body: say("reminder.due.body", { date: formatSentenceDate(cuota.dueOn, language) }),
+        body: say("reminder.due.body", { date: formatSentenceDate(cuota.dueOn, language, zone) }),
         data: { open: "installment", plan: cuota.planId },
         fireAt: cuota.fireAt,
         id: cuota.id,
@@ -110,12 +114,13 @@ export function orphanedInstallmentReminderIds(armed: readonly string[], pending
 export function debtReminders<Plan extends { goalId: string; targetDate: Date }>(
     plans: readonly Plan[],
     now: Date,
-    time: TimeOfDay
+    time: TimeOfDay,
+    zone = DEVICE_ZONE
 ): (Plan & { fireAt: Date; id: string })[] {
     return plans
         .map((plan) => ({
             ...plan,
-            fireAt: reminderFireAt(plan.targetDate, 1, time),
+            fireAt: reminderFireAt(plan.targetDate, 1, time, zone),
             id: `${DEBT_REMINDER_PREFIX}${plan.goalId}`,
         }))
         .filter((plan) => plan.fireAt.getTime() > now.getTime());
@@ -135,11 +140,12 @@ export interface DebtNoticeInput {
 export function debtNotice(
     debt: DebtNoticeInput,
     hideAmounts: boolean,
-    language: Language = runtimeLanguage()
+    language: Language = runtimeLanguage(),
+    zone = DEVICE_ZONE
 ): DatedReminder {
     const say = (key: TranslatableKey, params: TranslationParams) =>
         translate(key, { catalog: CATALOGS[language], fallback: EN, params });
-    const date = formatSentenceDate(debt.dueOn, language);
+    const date = formatSentenceDate(debt.dueOn, language, zone);
     return {
         body: say(debt.person ? "reminder.due.body" : "reminder.due.payoffBody", { date }),
         data: { account: debt.accountId, open: "account" },
@@ -161,12 +167,13 @@ export interface CardNoticeInput {
 export function cardNotice(
     notice: CardNoticeInput,
     hideAmounts: boolean,
-    language: Language = runtimeLanguage()
+    language: Language = runtimeLanguage(),
+    zone = DEVICE_ZONE
 ): DatedReminder {
     const say = (key: TranslatableKey, params: TranslationParams) =>
         translate(key, { catalog: CATALOGS[language], fallback: EN, params });
     return {
-        body: say("reminder.due.body", { date: formatSentenceDate(notice.dueOn, language) }),
+        body: say("reminder.due.body", { date: formatSentenceDate(notice.dueOn, language, zone) }),
         data: { account: notice.accountId, open: "account" },
         fireAt: notice.fireAt,
         id: `${CARD_REMINDER_PREFIX}${notice.accountId}`,
@@ -191,19 +198,20 @@ export interface CardCloseNoticeInput {
 export function cardCloseReminders(
     cards: readonly CardCloseCandidate[],
     now: Date,
-    time: TimeOfDay
+    time: TimeOfDay,
+    zone = DEVICE_ZONE
 ): CardCloseNoticeInput[] {
     return cards.flatMap((card) => {
         if (card.statementDay === null) {
             return [];
         }
-        const close = nextStatementCloseOn(card.statementDay, now.getTime());
-        const soonest = reminderFireAt(close, 1, time);
+        const close = nextStatementCloseOn(card.statementDay, now.getTime(), zone);
+        const soonest = reminderFireAt(close, 1, time, zone);
         // On closing day the current close has no future eve left, so arm the next one instead of waiting a sweep.
         const fireAt =
             soonest.getTime() > now.getTime()
                 ? soonest
-                : reminderFireAt(statementCloseAfter(close, card.statementDay), 1, time);
+                : reminderFireAt(statementCloseAfter(close, card.statementDay, zone), 1, time, zone);
         return fireAt.getTime() > now.getTime() ? [{ accountId: card.accountId, card: card.card, fireAt }] : [];
     });
 }

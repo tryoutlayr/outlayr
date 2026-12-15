@@ -5,6 +5,7 @@ import * as Layer from "effect/Layer";
 import * as Queue from "effect/Queue";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
+import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import { getCalendars } from "expo-localization";
 
@@ -118,7 +119,13 @@ export const liveSources = Layer.effect(
 
 export class SystemSync extends Context.Service<
     SystemSync,
-    { readonly run: (db: Database, swept: Stream.Stream<unknown>) => Effect.Effect<void, never, SystemSurfaces> }
+    {
+        readonly run: <R>(
+            db: Database,
+            swept: Stream.Stream<unknown>,
+            onZoneChange: Effect.Effect<void, never, R>
+        ) => Effect.Effect<void, never, SystemSurfaces | R>;
+    }
 >()("outlayr/lib/SystemSync") {}
 
 const failedAt = (step: typeof SystemStep.Type) => (cause: unknown) =>
@@ -213,7 +220,11 @@ export const make = Effect.gen(function* make() {
     const watchAppState = yield* WatchAppState;
     const watchTableWrites = yield* WatchTableWrites;
 
-    const run = Effect.fn("SystemSync.run")(function* run(db: Database, swept: Stream.Stream<unknown>) {
+    const run = Effect.fn("SystemSync.run")(function* run<R>(
+        db: Database,
+        swept: Stream.Stream<unknown>,
+        onZoneChange: Effect.Effect<void, never, R>
+    ) {
         const surfaces = yield* SystemSurfaces;
         yield* Effect.sync(() => {
             armLogoBackfill(db);
@@ -255,8 +266,12 @@ export const make = Effect.gen(function* make() {
                 )
             )
         );
-        const zoneRun = Effect.suspend(() => mirrorTimeZone(db, getCalendars()[0].timeZone)).pipe(
+        // A foreground sweep and a pending write can catch up together and both see the old zone.
+        const zoneLock = yield* Semaphore.make(1);
+        const zoneRun = Effect.suspend(() => mirrorTimeZone(db, getCalendars()[0]?.timeZone ?? null)).pipe(
+            zoneLock.withPermits(1),
             failedStep("zone"),
+            Effect.flatMap((changed) => (changed ? onZoneChange : Effect.void)),
             Effect.catchTags({ SystemSyncError: (error) => warn(error) })
         );
         const catchUp = Effect.all([mirrorRun, zoneRun, drainRun], { concurrency: "unbounded", discard: true }).pipe(

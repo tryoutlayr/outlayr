@@ -3,13 +3,14 @@ import { occurrenceId } from "@outlayr/money/occurrence";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { eq } from "drizzle-orm";
 import * as Effect from "effect/Effect";
-import { beforeEach, describe, expect, it } from "vite-plus/test";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vite-plus/test";
 
 import type { Database } from "@/db/client";
 import { installmentPlans, transactions } from "@/db/schema";
 import { migratedDatabase } from "@/db/test-database";
 
 import { Meta } from "./app-meta-core";
+import * as Ledger from "./ledger-zone";
 import { backfillRecurring } from "./recurrence-backfill";
 import { pendingReminderPlan, reminderCandidates } from "./subscription-reminders-core";
 
@@ -79,6 +80,27 @@ describe("reminderCandidates", () => {
     let db: Database;
     beforeEach(() => {
         db = makeDb();
+    });
+
+    it("arms Madrid at 09:00 on Dec 14 for a Dec 15 monthly charge at 22:00 in Caracas", async () => {
+        vi.stubEnv("TZ", "Europe/Madrid");
+        onTestFinished(() => {
+            vi.unstubAllEnvs();
+        });
+        const home = Ledger.resolveLedgerZone("America/Caracas", "Europe/Madrid", true);
+        const reader = vi.spyOn(Ledger, "ledgerZoneOf").mockReturnValue(Effect.succeed(home));
+        onTestFinished(() => reader.mockRestore());
+
+        const id = await seedCarrier(db, {
+            date: new Date("2026-11-15T22:00:00-04:00"),
+            reminderLeadDays: 1,
+        });
+        const [notice] = await Effect.runPromise(pendingReminderPlan(db, at(2026, 12, 13), NINE_AM));
+        expect(notice).toMatchObject({
+            chargeId: occurrenceId(id, new Date("2026-12-16T03:00:00+01:00")),
+            fireAt: new Date("2026-12-14T09:00:00+01:00"),
+            landing: at(2026, 12, 15),
+        });
     });
 
     it("dates the landing from the ledger day, not the last charge's clock time", async () => {

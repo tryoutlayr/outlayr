@@ -50,7 +50,11 @@ export const make = Effect.gen(function* make() {
                 dueReminders.run(db),
                 // After the sweep, so a subscription that advanced this foreground is in the table when the widgets
                 // rebuild.
-                system.run(db, Stream.fromQueue(swept)),
+                system.run(
+                    db,
+                    Stream.fromQueue(swept),
+                    dailyReminders.reconcile(db).pipe(Effect.andThen(dueReminders.reconcile(db)))
+                ),
                 launchAndForegrounds(watchAppState).pipe(
                     Stream.runForEach(() =>
                         // Rewriting labels in a joined ledger would push the member's language into the owner's rows.

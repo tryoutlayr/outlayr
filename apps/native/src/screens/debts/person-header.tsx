@@ -11,6 +11,7 @@ import type { ToolbarAction, ToolbarButtonAction } from "@/components/toolbar-ac
 import { toolbarIcon } from "@/components/toolbar-icons";
 import { stackMenuActions } from "@/components/toolbar-menu";
 import type { Account } from "@/data/accounts-core";
+import { useLedgerZone } from "@/data/ledger-zone";
 import type { PayoffLine } from "@/data/payoff-plans";
 import { useDeferredDelete } from "@/data/use-deferred-delete";
 import type { Database } from "@/db/client";
@@ -97,6 +98,7 @@ export function PersonToolbar({
     const t = useTranslation();
     const { language } = useLanguage();
     const { requestDelete } = useDeferredDelete("account");
+    const zone = useLedgerZone(db);
     const interest = useInterestRateAction(account, db);
     const updateAccount = useAtomAction(
         updateAccountCommand,
@@ -113,6 +115,7 @@ export function PersonToolbar({
                 dueDate: payoff !== null && payoff.endedOn === null ? payoff.targetDate : null,
                 language,
                 name: account.name,
+                zone,
             }),
         });
     };

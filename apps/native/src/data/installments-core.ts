@@ -914,7 +914,7 @@ export function upcomingInstallments(
         .sort((a, b) => a.standing.row.dueDate.getTime() - b.standing.row.dueDate.getTime());
 }
 
-export function readPlans(db: Database, today: Date, accountId?: string): PlanWithStanding[] {
+export function readPlans(db: Database, today: Date, accountId?: string, zone = DEVICE_ZONE): PlanWithStanding[] {
     return assemblePlans(
         {
             allocationTransfers: allocationTransfersQuery(db).all(),
@@ -926,6 +926,7 @@ export function readPlans(db: Database, today: Date, accountId?: string): PlanWi
             plans: livePlansQuery(db, accountId).all(),
             purchases: planPurchasesQuery(db).all(),
         },
-        today
+        today,
+        zone
     );
 }

@@ -1,3 +1,5 @@
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
+
 import { CATALOGS, EN } from "@/i18n/catalog";
 import type { Language } from "@/i18n/languages";
 import { translate } from "@/i18n/translate";
@@ -12,6 +14,7 @@ export interface DebtReminderInput {
     dueDate: Date | null;
     language: Language;
     name: string;
+    zone: LedgerZone;
 }
 
 // The recipient has no account context, so a "$" that several currencies share needs its code.
@@ -20,19 +23,20 @@ function reminderAmount(amount: number, currency: string, language: Language): s
     return symbolIsShared(currency) ? `${formatted} ${currency}` : formatted;
 }
 
-function reminderDate(date: Date, language: Language): string {
+function reminderDate(date: Date, language: Language, zone: LedgerZone): string {
     return new Intl.DateTimeFormat(numberLocale(language).tag, {
         day: "numeric",
         month: "long",
+        timeZone: zone.timeZone ?? undefined,
         year: "numeric",
     }).format(date);
 }
 
-export function debtReminderMessage({ amount, currency, dueDate, language, name }: DebtReminderInput): string {
+export function debtReminderMessage({ amount, currency, dueDate, language, name, zone }: DebtReminderInput): string {
     const params = { amount: reminderAmount(amount, currency, language), name };
     return translate(dueDate === null ? "debts.send.message" : "debts.send.messageDue", {
         catalog: CATALOGS[language] ?? EN,
         fallback: EN,
-        params: dueDate === null ? params : { ...params, date: reminderDate(dueDate, language) },
+        params: dueDate === null ? params : { ...params, date: reminderDate(dueDate, language, zone) },
     });
 }
