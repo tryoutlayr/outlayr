@@ -1,6 +1,6 @@
 import type { BottomSheetModal } from "@expo/ui/community/bottom-sheet";
 import { toAccountKind } from "@outlayr/money/account-kind";
-import { draftSchedule, paidBeforeCount, planPrice, upfrontOf } from "@outlayr/money/installment-draft";
+import { draftSchedule, planPrice, upfrontOf } from "@outlayr/money/installment-draft";
 import type { InstallmentDraft } from "@outlayr/money/installment-draft";
 import type { EntryRateType } from "@outlayr/money/rates";
 import type * as Effect from "effect/Effect";
@@ -233,14 +233,13 @@ export function useInstallmentOrder({
             return null;
         }
         const hasUpfront = schedule.some((row) => row.sequence === 0);
-        const paidOutside = paidBeforeCount(draft, schedule, new Date(), zone);
         return placeOrder(
             db,
             {
                 inSameTransaction,
-                installmentsPaidOutside: paidOutside,
+                draft,
+                price: plan,
                 purchase: { ...input, accountId: account.id },
-                schedule,
                 upfront: hasUpfront ? upfrontSource(plan) : undefined,
             },
             seeded?.fees ?? [],

@@ -1,5 +1,5 @@
 import { toAccountKind } from "@outlayr/money/account-kind";
-import { draftSchedule, paidBeforeCount, upfrontOf } from "@outlayr/money/installment-draft";
+import { draftSchedule, upfrontOf } from "@outlayr/money/installment-draft";
 import type { InstallmentDraft } from "@outlayr/money/installment-draft";
 import { startingDraft } from "@outlayr/money/installment-terms";
 import * as Effect from "effect/Effect";
@@ -180,7 +180,8 @@ export function NewInstallmentPurchase({
         const flow = placeOrder(
             db,
             {
-                installmentsPaidOutside: paidBeforeCount(draft, schedule, new Date(), zone),
+                draft,
+                price: total,
                 purchase: {
                     accountId: account.id,
                     amount: total,
@@ -191,7 +192,6 @@ export function NewInstallmentPurchase({
                     income: false,
                     note: name.trim(),
                 },
-                schedule,
                 upfront: schedule.some((row) => row.sequence === 0) ? upfrontSource : undefined,
             },
             [],

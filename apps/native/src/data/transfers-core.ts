@@ -198,8 +198,8 @@ export const stageTransfer = Effect.fn("Transfers.stageTransfer")(function* stag
     const now = yield* DateTime.nowAsDate;
     const id = newId();
     const { feesUsd, fromAmountUsd, toAmountUsd } = yield* freezeLegs(db, "create", input);
-    const { calendar } = zonedCalendar(yield* ledgerZoneOf(db));
     const write = Effect.gen(function* write() {
+        const { calendar } = zonedCalendar(yield* ledgerZoneOf(db));
         yield* query("create", () =>
             db.insert(transfers).values({
                 ...legColumns(input, fromAmountUsd, toAmountUsd, { calendar, now }),
@@ -252,7 +252,6 @@ export const transfersRepo = {
     }),
     update: Effect.fn("Transfers.update")(function* update(db: Database, id: string, input: TransferInput) {
         yield* assertMovable("update", input);
-        const { calendar } = zonedCalendar(yield* ledgerZoneOf(db));
         if (!(yield* read("update", () => liveTransfer(db, id)))) {
             return yield* new TransfersError({ operation: "update", reason: "missing" });
         }
@@ -266,6 +265,7 @@ export const transfersRepo = {
         yield* transaction(
             db,
             Effect.gen(function* write() {
+                const { calendar } = zonedCalendar(yield* ledgerZoneOf(db));
                 const previous = yield* read("update", () => liveTransfer(db, id));
                 if (!previous) {
                     return yield* new TransfersError({ operation: "update", reason: "missing" });

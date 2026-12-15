@@ -1311,6 +1311,8 @@ const alignLoans = Effect.fn("SyncCore.alignLoans")(function* alignLoans(db: Dat
         db,
         // The read queues too: on the shared connection it would otherwise see a date from a save that rolls back.
         Effect.gen(function* write() {
+            const zone = yield* ledgerZoneOf(db).pipe(Effect.mapError(failedAt("read")));
+            const calendar = zone.timeZone === null ? null : zonedCalendar(zone).calendar;
             const misaligned = yield* query("read", () =>
                 db
                     .select({
@@ -1347,14 +1349,17 @@ const alignLoans = Effect.fn("SyncCore.alignLoans")(function* alignLoans(db: Dat
                     },
                     loan.fromAmount
                 );
+                const { day, month } = calendar
+                    ? calendar(loan.entryDate)
+                    : { day: loan.entryDay, month: loan.entryMonth };
                 const [updated] = yield* query("write", () =>
                     db
                         .update(transfers)
                         .set({
                             date: loan.entryDate,
-                            day: loan.entryDay,
+                            day,
                             fromAmountUsd,
-                            month: loan.entryMonth,
+                            month,
                             updatedAt: new Date(loan.updatedAt.getTime() + 1),
                             ...(loan.toCurrency === loan.fromCurrency && { toAmountUsd: fromAmountUsd }),
                         })

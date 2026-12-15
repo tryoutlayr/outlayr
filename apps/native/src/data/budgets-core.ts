@@ -1,6 +1,8 @@
-import { startOfPeriod } from "@outlayr/money/budget-window";
+import { advanceBudgetWindow, healSkippedMidnightStart, startOfPeriod } from "@outlayr/money/budget-window";
 import { canonicalUsd } from "@outlayr/money/canonical-usd";
 import { TOMBSTONED_BUDGET, TOMBSTONED_MAIN_BUDGET } from "@outlayr/money/erase";
+import { zonedCalendar } from "@outlayr/money/zoned-calendar";
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import { and, eq, isNull } from "drizzle-orm";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -10,6 +12,7 @@ import { Meta } from "@/data/app-meta-core";
 import { localRateLookup } from "@/data/rates";
 import type { Database } from "@/db/client";
 import { budgets, mainBudget } from "@/db/schema";
+import { transaction } from "@/db/transaction";
 import { newId } from "@/domain/ids";
 
 import { ledgerZoneOf } from "./ledger-zone";
@@ -101,6 +104,7 @@ export interface CreateMainBudgetInput {
 
 /** Omitted fields are left alone: each editor row commits only its own fact. */
 export interface PatchBudgetInput {
+    pickedStart?: Date;
     amount?: number;
     name?: string | null;
     rollover?: boolean;
@@ -157,15 +161,13 @@ const budgetPatch = Effect.fn("Budgets.budgetPatch")(function* budgetPatch(
     // A cadence change re-anchors to the new cadence's current window. A restated cadence is not a change: the limit
     // sheet always sends the type it opened on, and re-anchoring would discard a start date set by hand.
     const cadenceChanged = input.type !== undefined && input.type !== row.type;
-    const anchor = yield* anchorFor(
-        operation,
-        db,
-        input.startDate ?? (cadenceChanged ? null : row.startDate),
-        type,
-        now
-    );
+    const start =
+        input.pickedStart === undefined
+            ? input.startDate
+            : zonedCalendar(yield* ledgerZoneOf(db)).startOfDay(input.pickedStart);
+    const anchor = yield* anchorFor(operation, db, start ?? (cadenceChanged ? null : row.startDate), type, now);
     const patch: BudgetPatch = { updatedAt: now };
-    const reAnchored = cadenceChanged || input.startDate !== undefined;
+    const reAnchored = cadenceChanged || start !== undefined;
 
     if (reAnchored) {
         patch.startDate = anchor;
@@ -186,51 +188,92 @@ const budgetPatch = Effect.fn("Budgets.budgetPatch")(function* budgetPatch(
     return patch;
 });
 
+export function nextBudgetStart(
+    row: Pick<typeof budgets.$inferSelect, "dateCreated" | "startDate" | "type">,
+    now: Date,
+    healDrift: boolean,
+    zone: LedgerZone
+) {
+    if (!row.startDate) {
+        return null;
+    }
+    const anchor = healDrift ? healSkippedMidnightStart(row.startDate, row.type, row.dateCreated, zone) : row.startDate;
+    const { start } = advanceBudgetWindow(anchor, row.type, now, zone);
+    return start.getTime() === row.startDate.getTime() ? null : start;
+}
+
+const createBudgetInTransaction = Effect.fn("Budgets.createBudgetInTransaction")(function* createBudget(
+    db: Database,
+    input: CreateBudgetInput
+) {
+    const now = yield* DateTime.nowAsDate;
+    const id = newId();
+    const start = yield* anchorFor("create-budget", db, input.startDate, input.type, now);
+    const limit = yield* budgetLimit("create-budget", db, input.amount, start);
+    yield* query("create-budget", () =>
+        db.insert(budgets).values({
+            id,
+            name: customName(input.name),
+            ...limit,
+            categoryId: input.categoryId,
+            dateCreated: now,
+            deletedAt: null,
+            green: false,
+            rollover: input.rollover ?? false,
+            startDate: start,
+            type: input.type,
+            updatedAt: now,
+        })
+    );
+    return id;
+});
+
+const budgetTransaction =
+    (operation: typeof BudgetsOperation.Type) =>
+    <A, E>(effect: Effect.Effect<A, E>, db: Database) =>
+        transaction(db, effect, (cause) => new BudgetsError({ cause, operation }));
+
 export const budgetsRepo = {
-    advanceBudgetStart: Effect.fn("Budgets.advanceBudgetStart")(function* advanceBudgetStart(
+    advanceStart: Effect.fn("Budgets.advanceStart")(function* advanceStart(
         db: Database,
+        kind: "budget" | "main",
         id: string,
-        start: Date
+        now: Date,
+        deviceZone: string | undefined | null
     ) {
-        const updatedAt = yield* DateTime.nowAsDate;
-        yield* query("advance-budget-start", () =>
-            db.update(budgets).set({ startDate: start, updatedAt }).where(eq(budgets.id, id))
+        const table = kind === "main" ? mainBudget : budgets;
+        const operation = kind === "main" ? "advance-main-start" : "advance-budget-start";
+        return yield* transaction(
+            db,
+            Effect.gen(function* advance() {
+                const [row] = yield* query(operation, () =>
+                    db
+                        .select()
+                        .from(table)
+                        .where(and(eq(table.id, id), isNull(table.deletedAt)))
+                        .limit(1)
+                );
+                if (!row) {
+                    return;
+                }
+                const zone = yield* ledgerZoneOf(db);
+                const heal = zone.timeZone !== null || (yield* Meta.get(db, "timeZone")) === deviceZone;
+                const startDate = nextBudgetStart(row, now, heal, zone);
+                if (startDate) {
+                    const updatedAt = yield* DateTime.nowAsDate;
+                    yield* query(operation, () =>
+                        db.update(table).set({ startDate, updatedAt }).where(eq(table.id, id))
+                    );
+                }
+            }),
+            (cause) => new BudgetsError({ cause, operation })
         );
     }),
 
-    advanceMainStart: Effect.fn("Budgets.advanceMainStart")(function* advanceMainStart(
-        db: Database,
-        id: string,
-        start: Date
-    ) {
-        const updatedAt = yield* DateTime.nowAsDate;
-        yield* query("advance-main-start", () =>
-            db.update(mainBudget).set({ startDate: start, updatedAt }).where(eq(mainBudget.id, id))
-        );
-    }),
-
+    createBudgetInTransaction,
     createBudget: Effect.fn("Budgets.createBudget")(function* createBudget(db: Database, input: CreateBudgetInput) {
-        const now = yield* DateTime.nowAsDate;
-        const id = newId();
-        const start = yield* anchorFor("create-budget", db, input.startDate, input.type, now);
-        const limit = yield* budgetLimit("create-budget", db, input.amount, start);
-        yield* query("create-budget", () =>
-            db.insert(budgets).values({
-                id,
-                name: customName(input.name),
-                ...limit,
-                categoryId: input.categoryId,
-                dateCreated: now,
-                deletedAt: null,
-                green: false,
-                rollover: input.rollover ?? false,
-                startDate: start,
-                type: input.type,
-                updatedAt: now,
-            })
-        );
-        return id;
-    }),
+        return yield* createBudgetInTransaction(db, input);
+    }, budgetTransaction("create-budget")),
 
     createMainBudget: Effect.fn("Budgets.createMainBudget")(function* createMainBudget(
         db: Database,
@@ -277,7 +320,7 @@ export const budgetsRepo = {
             })
         );
         return id;
-    }),
+    }, budgetTransaction("create-main-budget")),
 
     // An already-deleted row is left alone, so a repeated delete doesn't re-stamp and push an unchanged row.
     deleteBudget: Effect.fn("Budgets.deleteBudget")(function* deleteBudget(db: Database, id: string) {
@@ -330,7 +373,7 @@ export const budgetsRepo = {
         }
         const patch = yield* budgetPatch("patch-budget", db, row, input, now);
         yield* query("patch-budget", () => db.update(budgets).set(patch).where(eq(budgets.id, id)));
-    }),
+    }, budgetTransaction("patch-budget")),
 
     patchMainBudget: Effect.fn("Budgets.patchMainBudget")(function* patchMainBudget(
         db: Database,
@@ -355,5 +398,5 @@ export const budgetsRepo = {
         }
         const patch = yield* budgetPatch("patch-main-budget", db, row, input, now);
         yield* query("patch-main-budget", () => db.update(mainBudget).set(patch).where(eq(mainBudget.id, id)));
-    }),
+    }, budgetTransaction("patch-main-budget")),
 };

@@ -43,7 +43,7 @@ import {
     WALLET_DEDUPE_WINDOW_MS,
 } from "./pending-write-decision";
 import type { PendingWriteDecision, PendingWriteFacts, SettledOccurrence } from "./pending-write-decision";
-import { backfillRecurring } from "./recurrence-backfill";
+import { backfillInTransaction } from "./recurrence-backfill";
 import { readRemoteEnrichment } from "./settings-core";
 import { transactionsRepo } from "./transactions-core";
 import { rememberCard, rememberNotification, rememberRepriced, rememberWalletEntry } from "./wallet-state-core";
@@ -287,7 +287,7 @@ const writeLanding = Effect.fn("PendingWrites.writeLanding")(function* writeLand
     { currency, landing, parentId }: Landing,
     now: Date
 ) {
-    const result = yield* backfillRecurring(
+    const result = yield* backfillInTransaction(
         db,
         parentId,
         DateTime.toDate(DateTime.makeUnsafe(Math.max(now.getTime(), landing.getTime())))
@@ -326,22 +326,20 @@ const writeLanding = Effect.fn("PendingWrites.writeLanding")(function* writeLand
     return written ? { ...written, currency } : null;
 });
 
-const decide = Effect.fn("PendingWrites.decide")(function* decide(
-    db: Database,
-    write: PendingWrite,
-    batch: Batch,
-    now: Date
-) {
-    const decision = decidePendingWrite(write, yield* gatherFacts(db, write, batch), yield* ledgerZoneOf(db));
-    if (decision.kind !== "land") {
-        return decision;
-    }
-    if (isDismissedPurchase(write)) {
-        return decision.otherwise;
-    }
-    const occurrence = yield* writeLanding(db, decision, now);
-    return occurrence ? ({ filing: decision.filing, kind: "settle", occurrence } as const) : decision.otherwise;
-});
+const decide = Effect.fn("PendingWrites.decide")(
+    function* decide(db: Database, write: PendingWrite, batch: Batch, now: Date) {
+        const decision = decidePendingWrite(write, yield* gatherFacts(db, write, batch), yield* ledgerZoneOf(db));
+        if (decision.kind !== "land") {
+            return decision;
+        }
+        if (isDismissedPurchase(write)) {
+            return decision.otherwise;
+        }
+        const occurrence = yield* writeLanding(db, decision, now);
+        return occurrence ? ({ filing: decision.filing, kind: "settle", occurrence } as const) : decision.otherwise;
+    },
+    (effect, db) => transaction(db, effect, (cause) => new PendingWritesError({ cause, operation: "write" }))
+);
 
 const settleOccurrence = Effect.fn("PendingWrites.settleOccurrence")(function* settleOccurrence(
     db: Database,
@@ -394,7 +392,7 @@ const createEntry = Effect.fn("PendingWrites.createEntry")(function* createEntry
     const fee = yield* attemptSync("read", () =>
         usualCardFee(db, { account, categoryId, currency, income: write.income, merchant: note })
     );
-    const id = yield* transactionsRepo.create(
+    const id = yield* transactionsRepo.createInTransaction(
         db,
         {
             accountId: account?.id ?? null,

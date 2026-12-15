@@ -1,4 +1,3 @@
-import { draftSchedule, paidBeforeCount } from "@outlayr/money/installment-draft";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
@@ -6,10 +5,11 @@ import * as Effect from "effect/Effect";
 
 import type { Account } from "@/data/accounts-core";
 import { installmentsRepo, liveInstallmentsQuery } from "@/data/installments-core";
-import type { InstallmentOrderInput } from "@/data/installments-core";
-import { ledgerZoneOf } from "@/data/ledger-zone";
+import type { InstallmentOrderSource } from "@/data/installments-core";
 import type { Database } from "@/db/client";
-import type { InstallmentSeed, ScannedOrder } from "@/domain/installment-scan";
+import { scannedOrder } from "@/domain/installment-scan";
+import type { InstallmentSeed } from "@/domain/installment-scan";
+import type { InstallmentPlanDraft } from "@/lib/cloud-ai";
 import { appRuntime } from "@/lib/runtime";
 import { rearmInstallmentReminders } from "@/state/surfaces-commands";
 
@@ -62,13 +62,13 @@ const addSeededFees = Effect.fn("InstallmentOrder.addSeededFees")(function* addS
 
 export const placeOrder = Effect.fn("InstallmentOrder.placeOrder")(function* placeOrder<E = never>(
     db: Database,
-    order: InstallmentOrderInput<E>,
+    order: InstallmentOrderSource<E>,
     fees: readonly SeededFee[],
     callbacks: { onFeesFailed: () => void; onOrdered: () => void }
 ) {
-    const { planId, transactionId } = yield* installmentsRepo.createOrder(db, order);
+    const { paidOutside, planId, transactionId } = yield* installmentsRepo.createOrder(db, order);
     callbacks.onOrdered();
-    yield* addSeededFees(db, fees, planId, order.installmentsPaidOutside ?? 0, callbacks.onFeesFailed);
+    yield* addSeededFees(db, fees, planId, paidOutside, callbacks.onFeesFailed);
     rearmInstallmentReminders(db);
     return transactionId;
 });
@@ -76,7 +76,8 @@ export const placeOrder = Effect.fn("InstallmentOrder.placeOrder")(function* pla
 interface ScannedImport {
     account: Account;
     name: string;
-    order: ScannedOrder;
+    fees: readonly SeededFee[];
+    plan: InstallmentPlanDraft;
 }
 
 const importScannedOrders = Effect.fn("InstallmentOrder.importScannedOrders")(function* importScannedOrders({
@@ -90,31 +91,31 @@ const importScannedOrders = Effect.fn("InstallmentOrder.importScannedOrders")(fu
     onFeesFailed: () => void;
     onSaved: (position: number) => void;
 }) {
-    const zone = yield* ledgerZoneOf(db);
-    for (const [position, { account, name, order }] of imports.entries()) {
-        const schedule = draftSchedule(order.draft, order.price, order.purchaseDay, account.currency, zone);
-        if (schedule === null) {
-            continue;
-        }
+    for (const [position, { account, name, plan, fees }] of imports.entries()) {
         const transactionId = yield* placeOrder(
             db,
-            {
-                installmentsPaidOutside: paidBeforeCount(order.draft, schedule, yield* DateTime.nowAsDate, zone),
-                purchase: {
-                    accountId: account.id,
-                    amount: order.price,
-                    categoryId: null,
-                    currency: account.currency,
-                    date: order.purchaseDay,
-                    details: null,
-                    income: false,
-                    note: name,
-                    unreviewed: true,
-                },
-                schedule,
-                upfront: schedule.some((row) => row.sequence === 0) ? null : undefined,
+            (zone) => {
+                const order = scannedOrder(plan, account.currency, zone);
+                return (
+                    order && {
+                        draft: order.draft,
+                        price: order.price,
+                        purchase: {
+                            accountId: account.id,
+                            amount: order.price,
+                            categoryId: null,
+                            currency: account.currency,
+                            date: order.purchaseDay,
+                            details: null,
+                            income: false,
+                            note: name,
+                            unreviewed: true,
+                        },
+                        upfront: null,
+                    }
+                );
             },
-            order.fees,
+            fees,
             { onFeesFailed, onOrdered: () => onSaved(position) }
         );
         yield* logged("Failed to queue the merchant lookup")(queueLookup(db, transactionId));

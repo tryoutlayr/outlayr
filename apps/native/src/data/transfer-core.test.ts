@@ -550,13 +550,13 @@ describe("applyImport", () => {
         const transactionalDb = makeDb({ withRealTransactions: true });
         await seed(transactionalDb);
         const plan = buildImportPlan(rows, MAPPING, "yyyy-MM-dd", ".", links, income, true);
-        const originalCreate = transactionsRepo.create;
+        const originalCreate = transactionsRepo.createInTransaction;
         const diskFull = Effect.fail(new TransactionsError({ cause: new Error("disk full"), operation: "create" }));
-        let calls = 0;
-        const spy = vi.spyOn(transactionsRepo, "create").mockImplementation((targetDb, input) => {
-            calls += 1;
-            return calls === 2 ? diskFull : originalCreate<never>(targetDb, input, { logoCandidate: false });
-        });
+        const spy = vi
+            .spyOn(transactionsRepo, "createInTransaction")
+            .mockImplementation((targetDb, input) =>
+                input.note === "Salary" ? diskFull : originalCreate<never>(targetDb, input, { logoCandidate: false })
+            );
 
         const failure = await Effect.runPromise(Effect.flip(applyImport(transactionalDb, plan)));
         expect(failure).toBeInstanceOf(CsvTransferError);
@@ -654,7 +654,7 @@ describe("applyImport", () => {
             true
         );
         const spy = vi
-            .spyOn(transactionsRepo, "create")
+            .spyOn(transactionsRepo, "createInTransaction")
             .mockReturnValue(
                 Effect.fail(new TransactionsError({ cause: new Error("disk full"), operation: "create" }))
             );

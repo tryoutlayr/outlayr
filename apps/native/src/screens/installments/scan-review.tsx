@@ -32,7 +32,15 @@ import { useAtomAction } from "@/state/use-atom-action";
 import { useColors } from "@/theme/use-colors";
 
 type Reviewed =
-    | { account: Account; index: number; kind: "ready"; name: string; order: ScannedOrder; standing: PlanStanding }
+    | {
+          account: Account;
+          index: number;
+          kind: "ready";
+          name: string;
+          fees: ScannedOrder["fees"];
+          plan: InstallmentPlanDraft;
+          standing: PlanStanding;
+      }
     | { account: Account; index: number; kind: "foreign"; name: string; plan: string }
     | { index: number; kind: "unclear"; name: string };
 
@@ -83,7 +91,7 @@ export function ScanReview({
         if (result.kind === "unclear" || standing === null) {
             return { index, kind: "unclear", name };
         }
-        return { account, index, kind: "ready", name, order: result.order, standing };
+        return { account, index, kind: "ready", name, fees: result.order.fees, plan, standing };
     });
     const ready = reviewed.filter((row) => row.kind === "ready").filter((row) => !saved.has(row.index));
     const blocked = reviewed.filter((row) => row.kind !== "ready");
@@ -131,7 +139,7 @@ export function ScanReview({
         setBusy(true);
         save({
             db,
-            imports: picked.map(({ account, name, order }) => ({ account, name, order })),
+            imports: picked,
             onFeesFailed: () =>
                 notifyFailure({ body: t("installments.failedBody"), title: t("installments.failedTitle") }),
             onSaved: (position) => {

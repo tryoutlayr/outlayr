@@ -9,6 +9,7 @@ import { goalProgress, isPayoffPlan } from "@outlayr/money/savings-goal";
 import type { GoalProgress } from "@outlayr/money/savings-goal";
 import type { RateTable } from "@outlayr/money/valuation";
 import { DEVICE_ZONE } from "@outlayr/money/zoned-calendar";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
@@ -165,46 +166,37 @@ export const personDebtAt = Effect.fn("PayoffPlans.personDebtAt")(function* pers
 
 // A new plan anchors on the balance now, in the account's own currency, so the share paid doesn't move with the rate.
 // Null with nothing written when the balance isn't a debt; fails with {@link GoalValuationError} when unvalued.
-export const setPayoffPlan = Effect.fn("PayoffPlans.setPayoffPlan")(function* setPayoffPlan(
-    db: Database,
-    account: Account,
-    targetDate: Date,
-    now: Date = new Date()
-) {
-    const plans = yield* plansOn(db, account, now);
-    const live = plans.find((plan) => plan.endedOn === null);
-    if (live !== undefined) {
-        yield* savingsGoalsRepo.update(db, live.goal.id, { targetDate });
-        return live.goal.id;
-    }
-    const balance = yield* settledBalanceAt(db, account, yield* loadValuationIn(db, account.currency), now);
-    if (!balance.exact) {
-        return yield* new GoalValuationError();
-    }
-    if (!takesPayoffPlan(account, balance.value)) {
-        return null;
-    }
-    let id = "";
-    yield* transaction(
-        db,
-        Effect.gen(function* write() {
-            yield* Effect.all(
-                plans.map(({ goal }) => savingsGoalsRepo.remove(db, goal.id, now)),
-                { concurrency: "unbounded", discard: true }
-            );
-            id = yield* savingsGoalsRepo.create(db, {
-                accountId: account.id,
-                currency: account.currency,
-                name: account.name,
-                startAmount: balance.value,
-                targetAmount: 0,
-                targetDate,
-            });
-        }),
-        (cause) => new PayoffPlansError({ cause, operation: "write-plan" })
-    );
-    return id;
-});
+export const setPayoffPlan = Effect.fn("PayoffPlans.setPayoffPlan")(
+    function* setPayoffPlan(db: Database, account: Account, targetDate: Date, at?: Date) {
+        const now = at ?? (yield* DateTime.nowAsDate);
+        const plans = yield* plansOn(db, account, now);
+        const live = plans.find((plan) => plan.endedOn === null);
+        if (live !== undefined) {
+            yield* savingsGoalsRepo.update(db, live.goal.id, { targetDate });
+            return live.goal.id;
+        }
+        const balance = yield* settledBalanceAt(db, account, yield* loadValuationIn(db, account.currency), now);
+        if (!balance.exact) {
+            return yield* new GoalValuationError();
+        }
+        if (!takesPayoffPlan(account, balance.value)) {
+            return null;
+        }
+        yield* Effect.all(
+            plans.map(({ goal }) => savingsGoalsRepo.remove(db, goal.id, now)),
+            { concurrency: "unbounded", discard: true }
+        );
+        return yield* savingsGoalsRepo.create(db, {
+            accountId: account.id,
+            currency: account.currency,
+            name: account.name,
+            startAmount: balance.value,
+            targetAmount: 0,
+            targetDate,
+        });
+    },
+    (effect, db) => transaction(db, effect, (cause) => new PayoffPlansError({ cause, operation: "write-plan" }))
+);
 
 // What the free cap counts. Read on demand, not subscribed: only each account's history says whether its plan ended.
 export const livePayoffPlanCount = Effect.fn("PayoffPlans.livePayoffPlanCount")(function* livePayoffPlanCount(

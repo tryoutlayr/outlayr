@@ -50,7 +50,9 @@ function planFromFixture(ledger: OutlayrLedgerState = EMPTY) {
     const snapshot = readMoneyManagerSnapshot(all);
     sqlite.close();
     const analysis = analyzeSnapshot(snapshot, ledger);
-    return buildImportPlan(snapshot, analysis, defaultChoices(snapshot, analysis, ledger), ledger);
+    const choices = defaultChoices(snapshot, analysis, ledger);
+    return (offsetAt: OutlayrLedgerState["offsetAt"]) =>
+        buildImportPlan(snapshot, analysis, choices, { ...ledger, offsetAt });
 }
 
 describe("applyAppImport", () => {
@@ -235,7 +237,7 @@ describe("applyAppImport", () => {
 
     it("rolls the whole import back when a category cannot be saved", async () => {
         const db = transactionalDatabase();
-        const plan = planFromFixture();
+        const plan = planFromFixture()(deviceOffset);
         plan.categories.unshift({
             color: "#B56858",
             existingId: null,
@@ -245,7 +247,7 @@ describe("applyAppImport", () => {
             name: " ",
             parent: null,
         });
-        await expect(Effect.runPromise(applyAppImport(db, "moneyManager", plan))).rejects.toBeInstanceOf(
+        await expect(Effect.runPromise(applyAppImport(db, "moneyManager", () => plan))).rejects.toBeInstanceOf(
             AppImportError
         );
         await expect(db.select({ id: accounts.id }).from(accounts)).resolves.toHaveLength(0);

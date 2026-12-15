@@ -2,6 +2,7 @@ import { canonicalOccurrence, occurrenceFeeId, occurrenceRow, successorRow } fro
 import { RECURRING_TYPE, anchorDayOf, nextDateInZone } from "@outlayr/money/recurrence";
 import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import { and, eq, gt, isNotNull, isNull } from "drizzle-orm";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
@@ -108,96 +109,95 @@ export const insertOccurrences = Effect.fn("RecurrenceBackfill.insertOccurrences
     return legacy;
 });
 
+export const backfillInTransaction = Effect.fn("RecurrenceBackfill.backfillInTransaction")(
+    function* backfillInTransaction(db: Database, id: string, at?: Date) {
+        const now = at ?? (yield* DateTime.nowAsDate);
+        const source = yield* loadSource(db, id);
+        if (source == null || !source.onceRecurring || source.recurringType === RECURRING_TYPE.none) {
+            return;
+        }
+
+        const type = source.recurringType;
+        const coefficient = source.recurringCoefficient;
+        const zone = yield* ledgerZoneOf(db);
+        const { startOfDay } = zonedCalendar(zone);
+        const anchorDay = anchorDayOf(source, zone);
+        const today = startOfDay(now);
+        const endLimit = source.recurringEndDate == null ? null : startOfDay(source.recurringEndDate);
+        const withinEndLimit = (d: Date): boolean => endLimit == null || startOfDay(d).getTime() <= endLimit.getTime();
+
+        const next = nextDateInZone(zone, source.date, type, coefficient, anchorDay) ?? source.date;
+        const pending: ReturnType<typeof occurrenceRow>[] = [];
+        const occurrenceAt = (holding: Date, carriesSchedule: boolean) =>
+            occurrenceRow(source, holding, carriesSchedule, now, zone, pending.length + 1);
+
+        // Inherits the schedule only when its next charge is strictly ahead of today and itself, or the next sweep gets
+        // the same charge forever.
+        const carriesFrom = (holding: Date, advanced: Date | null): boolean =>
+            advanced != null &&
+            startOfDay(advanced).getTime() > today.getTime() &&
+            startOfDay(advanced).getTime() > startOfDay(holding).getTime() &&
+            withinEndLimit(advanced);
+
+        if (startOfDay(next).getTime() < today.getTime()) {
+            let holding = next;
+            while (startOfDay(holding).getTime() <= today.getTime() && withinEndLimit(holding)) {
+                const advanced = nextDateInZone(zone, holding, type, coefficient, anchorDay);
+                pending.push(occurrenceAt(holding, carriesFrom(holding, advanced)));
+                if (advanced == null) {
+                    break;
+                }
+                if (startOfDay(advanced).getTime() <= startOfDay(holding).getTime()) {
+                    break;
+                }
+                holding = advanced;
+            }
+        } else if (startOfDay(next).getTime() === today.getTime()) {
+            if (withinEndLimit(next)) {
+                const advanced = nextDateInZone(zone, next, type, coefficient, anchorDay);
+                pending.push(occurrenceAt(next, carriesFrom(next, advanced)));
+            }
+        } else {
+            return;
+        }
+
+        const lookup = localRateLookup(db);
+        const display = yield* Meta.get(db, "currency");
+        const canonicalized = yield* Effect.all(
+            pending.map((row) => canonicalOccurrence(lookup, row, display).pipe(Effect.mapError(failedAt("backfill")))),
+            { concurrency: "unbounded" }
+        );
+
+        const legacy = yield* insertOccurrences(db, source.id, canonicalized, now);
+        yield* refreshLogoCandidate(db, source.id, now.getTime());
+        yield* query("backfill", () =>
+            db
+                .update(transactions)
+                .set({
+                    recurringType: RECURRING_TYPE.none,
+                    reminderLeadDays: null,
+                    updatedAt: now,
+                })
+                .where(eq(transactions.id, source.id))
+        );
+        return { legacy, pending };
+    }
+);
+
 export const backfillRecurring = Effect.fn("RecurrenceBackfill.backfillRecurring")(function* backfillRecurring(
     db: Database,
     id: string,
-    now: Date = new Date()
+    at?: Date
 ) {
-    const source = yield* loadSource(db, id);
-    if (source == null || !source.onceRecurring || source.recurringType === RECURRING_TYPE.none) {
-        return;
-    }
-
-    const type = source.recurringType;
-    const coefficient = source.recurringCoefficient;
-    const zone = yield* ledgerZoneOf(db);
-    const { startOfDay } = zonedCalendar(zone);
-    const anchorDay = anchorDayOf(source, zone);
-    const today = startOfDay(now);
-    const endLimit = source.recurringEndDate == null ? null : startOfDay(source.recurringEndDate);
-    const withinEndLimit = (d: Date): boolean => endLimit == null || startOfDay(d).getTime() <= endLimit.getTime();
-
-    const next = nextDateInZone(zone, source.date, type, coefficient, anchorDay) ?? source.date;
-    const pending: ReturnType<typeof occurrenceRow>[] = [];
-    const occurrenceAt = (holding: Date, carriesSchedule: boolean) =>
-        occurrenceRow(source, holding, carriesSchedule, now, zone, pending.length + 1);
-
-    // Inherits the schedule only when its next charge is strictly ahead of today and itself, or the next sweep gets
-    // the same charge forever.
-    const carriesFrom = (holding: Date, advanced: Date | null): boolean =>
-        advanced != null &&
-        startOfDay(advanced).getTime() > today.getTime() &&
-        startOfDay(advanced).getTime() > startOfDay(holding).getTime() &&
-        withinEndLimit(advanced);
-
-    if (startOfDay(next).getTime() < today.getTime()) {
-        let holding = next;
-        while (startOfDay(holding).getTime() <= today.getTime() && withinEndLimit(holding)) {
-            const advanced = nextDateInZone(zone, holding, type, coefficient, anchorDay);
-            pending.push(occurrenceAt(holding, carriesFrom(holding, advanced)));
-            if (advanced == null) {
-                break;
-            }
-            if (startOfDay(advanced).getTime() <= startOfDay(holding).getTime()) {
-                break;
-            }
-            holding = advanced;
-        }
-    } else if (startOfDay(next).getTime() === today.getTime()) {
-        if (withinEndLimit(next)) {
-            const advanced = nextDateInZone(zone, next, type, coefficient, anchorDay);
-            pending.push(occurrenceAt(next, carriesFrom(next, advanced)));
-        }
-    } else {
-        return;
-    }
-
-    // Built outside the write transaction because the rate lookup reads.
-    const lookup = localRateLookup(db);
-    const display = yield* Meta.get(db, "currency");
-    const canonicalized = yield* Effect.all(
-        pending.map((row) => canonicalOccurrence(lookup, row, display).pipe(Effect.mapError(failedAt("backfill")))),
-        { concurrency: "unbounded" }
-    );
-
-    // Atomic: dying between insert and retire leaves the source recurring, so the next launch rewrites every charge.
-    const legacy = yield* transaction(
-        db,
-        Effect.gen(function* write() {
-            const owner = yield* insertOccurrences(db, source.id, canonicalized, now);
-            yield* refreshLogoCandidate(db, source.id, now.getTime());
-            yield* query("backfill", () =>
-                db
-                    .update(transactions)
-                    .set({
-                        recurringType: RECURRING_TYPE.none,
-                        reminderLeadDays: null,
-                        updatedAt: now,
-                    })
-                    .where(eq(transactions.id, source.id))
-            );
-            return owner;
-        }),
-        failedAt("backfill")
-    );
-    return { legacy, pending };
+    return yield* transaction(db, backfillInTransaction(db, id, at), failedAt("backfill"));
 });
 
 // Ids are resolved up front: each backfill hands the schedule to a new future-dated row a re-read would pick up.
 export const backfillAllRecurring = Effect.fn("RecurrenceBackfill.backfillAllRecurring")(function* backfillAllRecurring(
     db: Database,
-    now: Date = new Date()
+    at?: Date
 ) {
+    const now = at ?? (yield* DateTime.nowAsDate);
     const live = yield* query("backfill", () =>
         db
             .select({ id: transactions.id })
@@ -230,87 +230,84 @@ export const scheduleSuccessor = Effect.fn("RecurrenceBackfill.scheduleSuccessor
  * it. Unlike the backfill this never writes a charge that is already due, and the future row exists at once for the
  * bank matcher to link the real charge to.
  */
-export const handScheduleForward = Effect.fn("RecurrenceBackfill.handScheduleForward")(function* handScheduleForward(
+const handOver = Effect.fn("RecurrenceBackfill.handOver")(function* handOver(
     db: Database,
     carrier: TransactionRow,
     now: Date
 ) {
-    const successor = yield* scheduleSuccessor(db, carrier, now);
-    const written = yield* transaction(
-        db,
-        Effect.gen(function* write() {
-            // The write waits in the queue, so a sync that touched the row meanwhile makes this snapshot stale.
-            const [current] = yield* query("handover", () =>
-                db
-                    .select({ updatedAt: transactions.updatedAt })
-                    .from(transactions)
-                    .where(eq(transactions.id, carrier.id))
-            );
-            if (current?.updatedAt.getTime() !== carrier.updatedAt.getTime()) {
-                return false;
-            }
-            if (successor != null) {
-                yield* insertOccurrences(db, carrier.id, [successor], now);
-            }
-            // Before the update, which moves `updatedAt` out from under a candidate stamp.
-            yield* refreshLogoCandidate(db, carrier.id, now.getTime());
-            yield* query("handover", () =>
-                db
-                    .update(transactions)
-                    .set({
-                        onceRecurring: carrier.onceRecurring,
-                        recurringAnchorDay: carrier.recurringAnchorDay,
-                        recurringCoefficient: carrier.recurringCoefficient,
-                        recurringEndDate: carrier.recurringEndDate,
-                        recurringType: RECURRING_TYPE.none,
-                        reminderLeadDays: null,
-                        updatedAt: now,
-                    })
-                    .where(eq(transactions.id, carrier.id))
-            );
-            return true;
-        }),
-        failedAt("handover")
+    // The write waits in the queue, so a sync that touched the row meanwhile makes this snapshot stale.
+    const [current] = yield* query("handover", () =>
+        db.select({ updatedAt: transactions.updatedAt }).from(transactions).where(eq(transactions.id, carrier.id))
     );
-    return { handed: written && successor != null, written };
+    if (current?.updatedAt.getTime() !== carrier.updatedAt.getTime()) {
+        return { handed: false, written: false };
+    }
+    const successor = yield* scheduleSuccessor(db, carrier, now);
+    if (successor != null) {
+        yield* insertOccurrences(db, carrier.id, [successor], now);
+    }
+    // Before the update, which moves `updatedAt` out from under a candidate stamp.
+    yield* refreshLogoCandidate(db, carrier.id, now.getTime());
+    yield* query("handover", () =>
+        db
+            .update(transactions)
+            .set({
+                onceRecurring: carrier.onceRecurring,
+                recurringAnchorDay: carrier.recurringAnchorDay,
+                recurringCoefficient: carrier.recurringCoefficient,
+                recurringEndDate: carrier.recurringEndDate,
+                recurringType: RECURRING_TYPE.none,
+                reminderLeadDays: null,
+                updatedAt: now,
+            })
+            .where(eq(transactions.id, carrier.id))
+    );
+    return { handed: successor != null, written: true };
 });
+
+export const handScheduleForward = (db: Database, carrier: TransactionRow, now: Date) =>
+    transaction(db, handOver(db, carrier, now), failedAt("handover"));
 
 /**
  * Puts a charge already in the ledger on a schedule and hands it to its next charge in one write, so a crash cannot
  * leave a past-dated carrier the next sweep back-charges. Tombstones and live schedules are left alone.
  */
-export const startSchedule = Effect.fn("RecurrenceBackfill.startSchedule")(function* startSchedule(
-    db: Database,
-    id: string,
-    schedule: { anchorDay: number | null; coefficient: number; leadDays: number; type: number },
-    now: Date
-) {
-    const row = yield* loadSource(db, id);
-    if (row == null || row.deletedAt != null || row.onceRecurring || row.recurringType > RECURRING_TYPE.none) {
-        return false;
-    }
-    const { startOfDay } = zonedCalendar(yield* ledgerZoneOf(db));
-    // A charge synced to a later date has no successor yet, so handing it over would retire it unscheduled.
-    if (startOfDay(row.date).getTime() > startOfDay(now).getTime()) {
-        return false;
-    }
-    const carrier: TransactionRow = {
-        ...row,
-        onceRecurring: true,
-        recurringAnchorDay: schedule.anchorDay,
-        recurringCoefficient: schedule.coefficient,
-        recurringEndDate: null,
-        recurringType: schedule.type,
-        reminderLeadDays: schedule.leadDays,
-    };
-    const { written } = yield* handScheduleForward(db, carrier, now);
-    return written;
-});
+export const startSchedule = Effect.fn("RecurrenceBackfill.startSchedule")(
+    function* startSchedule(
+        db: Database,
+        id: string,
+        schedule: { anchorDay: number | null; coefficient: number; leadDays: number; type: number },
+        now: Date
+    ) {
+        const row = yield* loadSource(db, id);
+        if (row == null || row.deletedAt != null || row.onceRecurring || row.recurringType > RECURRING_TYPE.none) {
+            return false;
+        }
+        const { startOfDay } = zonedCalendar(yield* ledgerZoneOf(db));
+        // A charge synced to a later date has no successor yet, so handing it over would retire it unscheduled.
+        if (startOfDay(row.date).getTime() > startOfDay(now).getTime()) {
+            return false;
+        }
+        const carrier: TransactionRow = {
+            ...row,
+            onceRecurring: true,
+            recurringAnchorDay: schedule.anchorDay,
+            recurringCoefficient: schedule.coefficient,
+            recurringEndDate: null,
+            recurringType: schedule.type,
+            reminderLeadDays: schedule.leadDays,
+        };
+        const { written } = yield* handOver(db, carrier, now);
+        return written;
+    },
+    (effect, db) => transaction(db, effect, failedAt("handover"))
+);
 
 // One-shot repair for carriers soft-deleted before the delete handover existed; the tombstone still holds the
 // schedule. Other orphaned chains are unrecoverable: no column links a chain's rows.
 export const repairOrphanedRecurrence = Effect.fn("RecurrenceBackfill.repairOrphanedRecurrence")(
-    function* repairOrphanedRecurrence(db: Database, now: Date = new Date()) {
+    function* repairOrphanedRecurrence(db: Database, at?: Date) {
+        const now = at ?? (yield* DateTime.nowAsDate);
         if (yield* Meta.get(db, "recurrenceRepaired")) {
             return 0;
         }

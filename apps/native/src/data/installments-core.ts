@@ -2,9 +2,12 @@ import { toAccountKind } from "@outlayr/money/account-kind";
 import { canonicalUsd } from "@outlayr/money/canonical-usd";
 import { decimalsFor } from "@outlayr/money/currency";
 import { installmentAllocations as effectiveAllocations } from "@outlayr/money/installment-allocations";
+import { draftSchedule, paidBeforeCount } from "@outlayr/money/installment-draft";
+import type { InstallmentDraft } from "@outlayr/money/installment-draft";
 import { planStanding } from "@outlayr/money/installments";
 import type { InstallmentStanding, PlanStanding, ScheduledInstallment } from "@outlayr/money/installments";
 import { DEVICE_ZONE, zonedCalendar } from "@outlayr/money/zoned-calendar";
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -49,15 +52,19 @@ export interface PaymentSource {
     note?: string;
 }
 
-export interface InstallmentOrderInput<E = never> {
+export type InstallmentOrderInput<E = never> = {
     inSameTransaction?: (transactionId: string) => Effect.Effect<void, E>;
-    /** Installments 1..k paid before the order was recorded, each on its due date (today at the latest). */
-    installmentsPaidOutside?: number;
     purchase: TransactionInput & { accountId: string };
-    schedule: readonly ScheduledInstallment[];
     /** Required with an upfront row (sequence 0): its source account, or null when paid outside Outlayr. */
     upfront?: PaymentSource | null;
-}
+} & (
+    | { draft: InstallmentDraft; price: number }
+    | { installmentsPaidOutside?: number; schedule: readonly ScheduledInstallment[] }
+);
+
+export type InstallmentOrderSource<E = never> =
+    | InstallmentOrderInput<E>
+    | ((zone: LedgerZone) => InstallmentOrderInput<E> | null);
 
 export interface InstallmentFeeInput {
     amount: number;
@@ -288,27 +295,33 @@ const deleteInstallment = Effect.fn("Installments.deleteInstallment")(function* 
     );
 });
 
-const updateInstallment = Effect.fn("Installments.updateInstallment")(function* updateInstallment(
-    db: Database,
-    id: string,
-    patch: { amount?: number; dueDate?: Date },
-    now: Date = new Date()
-) {
-    if (patch.amount !== undefined && !(patch.amount > 0)) {
-        return yield* new InstallmentsError({ operation: "update-installment", reason: "installment-not-positive" });
+interface InstallmentPatch {
+    amount?: number;
+    dueDate?: Date;
+}
+
+const updateInstallmentInTransaction = Effect.fn("Installments.updateInstallmentInTransaction")(
+    function* updateInstallment(db: Database, id: string, patch: InstallmentPatch, at?: Date) {
+        const now = at ?? (yield* DateTime.nowAsDate);
+        if (patch.amount !== undefined && !(patch.amount > 0)) {
+            return yield* new InstallmentsError({
+                operation: "update-installment",
+                reason: "installment-not-positive",
+            });
+        }
+        const dueDate = patch.dueDate && zonedCalendar(yield* ledgerZoneOf(db)).startOfDay(patch.dueDate);
+        yield* query("update-installment", () =>
+            db
+                .update(installments)
+                .set({
+                    ...(patch.amount !== undefined && { amount: patch.amount }),
+                    dueDate,
+                    updatedAt: now,
+                })
+                .where(and(eq(installments.id, id), isNull(installments.deletedAt)))
+        );
     }
-    const calendar = zonedCalendar(yield* ledgerZoneOf(db));
-    yield* query("update-installment", () =>
-        db
-            .update(installments)
-            .set({
-                ...(patch.amount !== undefined && { amount: patch.amount }),
-                ...(patch.dueDate !== undefined && { dueDate: calendar.startOfDay(patch.dueDate) }),
-                updatedAt: now,
-            })
-            .where(and(eq(installments.id, id), isNull(installments.deletedAt)))
-    );
-});
+);
 
 export const installmentsRepo = {
     addFee: Effect.fn("Installments.addFee")(function* addFee(db: Database, input: InstallmentFeeInput) {
@@ -320,27 +333,27 @@ export const installmentsRepo = {
         const [current, ...extra] = yield* read("add-fee", () => liveFees(db, input.installmentId));
         const now = yield* DateTime.nowAsDate;
         const date = input.date ?? current?.date ?? now;
-        const calendar = zonedCalendar(yield* ledgerZoneOf(db));
-        const values = {
-            ...(yield* canonicalUsd(localRateLookup(db), {
-                amount: input.amount,
-                currency: account.currency,
-                date,
-                displayCurrency: account.currency,
-            }).pipe(Effect.mapError((cause) => new InstallmentsError({ cause, operation: "add-fee" })))),
-            accountId: account.id,
-            amount: input.amount,
-            currency: account.currency,
-            date,
-            day: calendar.startOfDay(date),
-            installmentId: input.installmentId,
-            month: calendar.firstOfMonth(date),
-            updatedAt: now,
-        };
         const id = current?.id ?? newId();
         yield* transaction(
             db,
             Effect.gen(function* write() {
+                const calendar = zonedCalendar(yield* ledgerZoneOf(db));
+                const values = {
+                    ...(yield* canonicalUsd(localRateLookup(db), {
+                        amount: input.amount,
+                        currency: account.currency,
+                        date,
+                        displayCurrency: account.currency,
+                    }).pipe(Effect.mapError((cause) => new InstallmentsError({ cause, operation: "add-fee" })))),
+                    accountId: account.id,
+                    amount: input.amount,
+                    currency: account.currency,
+                    date,
+                    day: calendar.startOfDay(date),
+                    installmentId: input.installmentId,
+                    month: calendar.firstOfMonth(date),
+                    updatedAt: now,
+                };
                 if (current) {
                     yield* query("add-fee", () =>
                         db.update(transactions).set(values).where(eq(transactions.id, current.id))
@@ -379,91 +392,107 @@ export const installmentsRepo = {
         return id;
     }),
 
-    createOrder: Effect.fn("Installments.createOrder")(function* createOrder<E = never>(
-        db: Database,
-        input: InstallmentOrderInput<E>
-    ) {
-        const { purchase, schedule } = input;
-        const account = yield* liabilityAccount("create-order", db, purchase.accountId);
-        if (purchase.income) {
-            return yield* new InstallmentsError({ operation: "create-order", reason: "not-expense" });
-        }
-        if (schedule.length === 0 || schedule.some((row) => !(row.amount > 0))) {
-            return yield* new InstallmentsError({ operation: "create-order", reason: "empty-schedule" });
-        }
-        const calendar = zonedCalendar(yield* ledgerZoneOf(db));
-        const planId = newId();
-        const now = yield* DateTime.nowAsDate;
-        const upfrontRow = schedule.find((row) => row.sequence === 0);
-        const paidOutside = input.installmentsPaidOutside ?? 0;
-        const cuotas = schedule.filter((row) => row.sequence > 0).sort((a, b) => a.sequence - b.sequence);
-        if (!(Number.isInteger(paidOutside) && paidOutside >= 0 && paidOutside <= cuotas.length)) {
-            return yield* new InstallmentsError({ operation: "create-order", reason: "bad-paid-outside" });
-        }
-        if (upfrontRow && input.upfront === undefined) {
-            return yield* new InstallmentsError({ operation: "create-order", reason: "missing-upfront-source" });
-        }
-        const outside = yield* outsideRows(
-            db,
-            planId,
-            account.currency,
-            [
-                ...(upfrontRow && input.upfront === null ? [{ amount: upfrontRow.amount, date: purchase.date }] : []),
-                ...cuotas.slice(0, paidOutside).map((row) => ({
-                    amount: row.amount,
-                    date: new Date(Math.min(calendar.startOfDay(row.dueDate).getTime(), now.getTime())),
-                })),
-            ],
-            now
-        );
-        const upfront =
-            upfrontRow && input.upfront
-                ? yield* stageTransfer(
-                      db,
-                      paymentTransfer(planId, account.id, account.currency, {
-                          amount: upfrontRow.amount,
-                          date: purchase.date,
-                          source: input.upfront,
-                      })
-                  )
-                : null;
+    createOrder: Effect.fn("Installments.createOrder")(
+        function* createOrder<E = never>(db: Database, source: InstallmentOrderSource<E>) {
+            const zone = yield* ledgerZoneOf(db);
+            const input = "purchase" in source ? source : source(zone);
+            if (!input) {
+                return yield* new InstallmentsError({ operation: "create-order", reason: "empty-schedule" });
+            }
+            const { purchase } = input;
+            const account = yield* liabilityAccount("create-order", db, purchase.accountId);
+            if (purchase.income) {
+                return yield* new InstallmentsError({ operation: "create-order", reason: "not-expense" });
+            }
+            const schedule =
+                "draft" in input
+                    ? draftSchedule(input.draft, input.price, purchase.date, account.currency, zone)
+                    : input.schedule;
+            if (schedule === null || schedule.length === 0 || schedule.some((row) => !(row.amount > 0))) {
+                return yield* new InstallmentsError({ operation: "create-order", reason: "empty-schedule" });
+            }
+            const calendar = zonedCalendar(zone);
+            const planId = newId();
+            const now = yield* DateTime.nowAsDate;
+            const upfrontRow = schedule.find((row) => row.sequence === 0);
+            const paidOutside =
+                "draft" in input
+                    ? paidBeforeCount(input.draft, schedule, now, zone)
+                    : (input.installmentsPaidOutside ?? 0);
+            const cuotas = schedule.filter((row) => row.sequence > 0).sort((a, b) => a.sequence - b.sequence);
+            if (!(Number.isInteger(paidOutside) && paidOutside >= 0 && paidOutside <= cuotas.length)) {
+                return yield* new InstallmentsError({ operation: "create-order", reason: "bad-paid-outside" });
+            }
+            if (upfrontRow && input.upfront === undefined) {
+                return yield* new InstallmentsError({ operation: "create-order", reason: "missing-upfront-source" });
+            }
+            const outside = yield* outsideRows(
+                db,
+                planId,
+                account.currency,
+                [
+                    ...(upfrontRow && input.upfront === null
+                        ? [{ amount: upfrontRow.amount, date: purchase.date }]
+                        : []),
+                    ...cuotas.slice(0, paidOutside).map((row) => ({
+                        amount: row.amount,
+                        date: DateTime.toDate(
+                            DateTime.makeUnsafe(Math.min(calendar.startOfDay(row.dueDate).getTime(), now.getTime()))
+                        ),
+                    })),
+                ],
+                now
+            );
+            const upfront =
+                upfrontRow && input.upfront
+                    ? yield* stageTransfer(
+                          db,
+                          paymentTransfer(planId, account.id, account.currency, {
+                              amount: upfrontRow.amount,
+                              date: purchase.date,
+                              source: input.upfront,
+                          })
+                      )
+                    : null;
 
-        const purchaseId = yield* transactionsRepo.create(db, purchase, {
-            inSameTransaction: Effect.fn("Installments.createOrderRows")(function* createOrderRows(transactionId) {
-                yield* query("create-order", () =>
-                    db.insert(installmentPlans).values({
-                        accountId: account.id,
-                        dateCreated: now,
-                        id: planId,
-                        transactionId,
-                        updatedAt: now,
-                    })
-                );
-                yield* query("create-order", () =>
-                    db.insert(installments).values(
-                        schedule.map((row) => ({
-                            amount: row.amount,
-                            dueDate: calendar.startOfDay(row.dueDate),
-                            id: newId(),
-                            planId,
-                            sequence: row.sequence,
+            const purchaseId = yield* transactionsRepo.createInTransaction(db, purchase, {
+                inSameTransaction: Effect.fn("Installments.createOrderRows")(function* createOrderRows(transactionId) {
+                    yield* query("create-order", () =>
+                        db.insert(installmentPlans).values({
+                            accountId: account.id,
+                            dateCreated: now,
+                            id: planId,
+                            transactionId,
                             updatedAt: now,
-                        }))
-                    )
-                );
-                if (outside.length > 0) {
-                    yield* query("create-order", () => db.insert(outsidePayments).values(outside));
-                }
-                if (upfront) {
-                    yield* upfront.write;
-                }
-                if (input.inSameTransaction) {
-                    yield* input.inSameTransaction(transactionId);
-                }
-            }),
-        });
-        return { planId, transactionId: purchaseId };
-    }),
+                        })
+                    );
+                    yield* query("create-order", () =>
+                        db.insert(installments).values(
+                            schedule.map((row) => ({
+                                amount: row.amount,
+                                dueDate: calendar.startOfDay(row.dueDate),
+                                id: newId(),
+                                planId,
+                                sequence: row.sequence,
+                                updatedAt: now,
+                            }))
+                        )
+                    );
+                    if (outside.length > 0) {
+                        yield* query("create-order", () => db.insert(outsidePayments).values(outside));
+                    }
+                    if (upfront) {
+                        yield* upfront.write;
+                    }
+                    if (input.inSameTransaction) {
+                        yield* input.inSameTransaction(transactionId);
+                    }
+                }),
+            });
+            return { paidOutside, planId, transactionId: purchaseId };
+        },
+        (effect, db) => transaction(db, effect, (cause) => new InstallmentsError({ cause, operation: "create-order" }))
+    ),
 
     deleteInstallment,
 
@@ -494,15 +523,13 @@ export const installmentsRepo = {
 
     // Rows its payments cover stay and a partly paid one is trimmed, so the liability's balance doesn't move. An order
     // with nothing paid goes entirely, its transfers left as plain ones.
-    deletePlan: Effect.fn("Installments.deletePlan")(function* deletePlan(
-        db: Database,
-        planId: string,
-        now: Date = new Date()
-    ) {
+    deletePlan: Effect.fn("Installments.deletePlan")(function* deletePlan(db: Database, planId: string, at?: Date) {
+        const now = at ?? (yield* DateTime.nowAsDate);
         return yield* transaction(
             db,
             Effect.gen(function* write() {
-                const entry = (yield* read("delete-plan", () => readPlans(db, now))).find(
+                const zone = yield* ledgerZoneOf(db);
+                const entry = (yield* read("delete-plan", () => readPlans(db, now, undefined, zone))).find(
                     ({ plan }) => plan.id === planId
                 );
                 if (!entry) {
@@ -524,7 +551,7 @@ export const installmentsRepo = {
                             }
                             if (covered > row.fee) {
                                 const amount = roundToMinorUnits(covered - row.fee, entry.plan.currency);
-                                yield* updateInstallment(db, row.id, { amount }, now);
+                                yield* updateInstallmentInTransaction(db, row.id, { amount }, now);
                                 return;
                             }
                             yield* query("delete-plan", () =>
@@ -533,7 +560,7 @@ export const installmentsRepo = {
                                     .set({ installmentId: null, updatedAt: now })
                                     .where(and(eq(transactions.installmentId, row.id), isNull(transactions.deletedAt)))
                             );
-                            yield* updateInstallment(db, row.id, { amount: covered }, now);
+                            yield* updateInstallmentInTransaction(db, row.id, { amount: covered }, now);
                         })
                     ),
                     { concurrency: "unbounded", discard: true }
@@ -660,7 +687,12 @@ export const installmentsRepo = {
         );
     }),
 
-    updateInstallment,
+    updateInstallment: (db: Database, id: string, patch: InstallmentPatch, now?: Date) =>
+        transaction(
+            db,
+            updateInstallmentInTransaction(db, id, patch, now),
+            (cause) => new InstallmentsError({ cause, operation: "update-installment" })
+        ),
 };
 
 export function livePlansQuery(db: Database, accountId?: string, pending: PendingDeletes = NO_PENDING_DELETES) {

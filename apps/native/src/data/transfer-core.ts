@@ -22,6 +22,7 @@ import { NOTHING_UNDONE, undoRecordedImport } from "./app-import-core";
 import { Meta } from "./app-meta-core";
 import type { MetaName } from "./app-meta-registry";
 import { capitalizeCategoryName, ensureCategoryByName, formatCategoryName } from "./categories-core";
+import { ledgerZoneOf } from "./ledger-zone";
 import { transactionsRepo } from "./transactions-core";
 
 const CsvTransferOperation = Schema.Literals(["export", "import", "undo"]);
@@ -84,6 +85,7 @@ export interface ImportEntry {
     income: boolean;
     note: string;
     row: number;
+    sourceDate?: { format: string; value: string };
 }
 
 export type SkipReason = "category" | "date" | "amount" | "rate";
@@ -222,7 +224,8 @@ function readImportRow(
         return skip("category");
     }
 
-    const date = parseCsvDate(row[mapping.date] ?? "", dateFormat, zone);
+    const value = row[mapping.date] ?? "";
+    const date = parseCsvDate(value, dateFormat, zone);
     if (date == null) {
         return skip("date");
     }
@@ -252,6 +255,7 @@ function readImportRow(
             categoryId,
             currency,
             date,
+            sourceDate: { format: dateFormat, value },
             ...rateMetadata,
             income: declaredType ?? categoryIncome.get(categoryId) ?? false,
             note: mapping.note == null ? "" : (row[mapping.note] ?? "").trim(),
@@ -389,7 +393,7 @@ export function applyCategoryOverrides(plan: ImportPlan, overrides: ReadonlyMap<
  */
 const createEntry = (db: Database, entry: ImportEntry) =>
     transactionsRepo
-        .create(
+        .createInTransaction(
             db,
             {
                 amount: entry.amount,
@@ -451,13 +455,26 @@ export const applyImport = Effect.fn("CsvTransfer.applyImport")(function* applyI
     yield* transaction(
         db,
         Effect.gen(function* write() {
+            const zone = yield* ledgerZoneOf(db).pipe(
+                Effect.mapError((cause) => new CsvTransferError({ cause, operation: "import" }))
+            );
             const { created, ids } = yield* createPlannedCategories(db, plan);
             const transactionIds: string[] = [];
             for (const entry of plan.entries) {
                 // Each create reads before it inserts on the one connection the transaction holds, so running them
                 // together interleaves those reads and writes.
+                const date = entry.sourceDate
+                    ? parseCsvDate(entry.sourceDate.value, entry.sourceDate.format, zone)
+                    : entry.date;
+                if (date === null) {
+                    return yield* new CsvTransferError({
+                        cause: new Error(`Invalid date on row ${entry.row}`),
+                        operation: "import",
+                    });
+                }
                 const id = yield* createEntry(db, {
                     ...entry,
+                    date,
                     categoryId: ids.get(entry.categoryId) ?? entry.categoryId,
                 });
                 transactionIds.push(id);

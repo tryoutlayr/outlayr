@@ -64,16 +64,17 @@ export const loadAppImportBackupCommand = createCommand({
 export const applyAppImportCommand = createCommand({
     execute: Effect.fn("AppImport.apply")(function* apply(input: { db: Database; draft: AppImportDraft }) {
         const { analysis, choices, ledger, snapshot } = input.draft;
-        const plan = buildImportPlan(snapshot, analysis, choices, ledger);
-        appImportSession.setProgress({ done: 0, total: plan.entries.length + plan.transfers.length });
-        const record = yield* applyAppImport(input.db, input.draft.source.app, plan, (done, total) =>
-            appImportSession.setProgress({ done, total })
+        const record = yield* applyAppImport(
+            input.db,
+            input.draft.source.app,
+            (offsetAt) => buildImportPlan(snapshot, analysis, choices, { ...ledger, offsetAt }),
+            (done, total) => appImportSession.setProgress({ done, total })
         );
         // The rows are committed by now; a failed check only hides the balances, a retry would import twice.
         const checks = yield* verifyImportedBalances(input.db, record).pipe(Effect.orElseSucceed(() => []));
         appImportSession.finish({ checks, record });
         posthog?.capture("import_finished", {
-            rows: countBucket(plan.entries.length + plan.transfers.length),
+            rows: countBucket(record.transactionIds.length + record.transferIds.length),
             source: IMPORT_SOURCE[input.draft.source.app],
         });
         return record;

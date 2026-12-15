@@ -1,14 +1,14 @@
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { and, eq, isNull } from "drizzle-orm";
 import * as Effect from "effect/Effect";
-import { beforeEach, describe, expect, it, vi, afterEach } from "vite-plus/test";
+import { beforeEach, describe, expect, it, vi, afterEach, onTestFinished } from "vite-plus/test";
 
 import type { Database } from "@/db/client";
 import { accounts, exchangeRates, outbox, transactions, transfers } from "@/db/schema";
 import { migratedDatabase, migratedSqlite, testDatabase, transactionalDatabase } from "@/db/test-database";
 
 import { Meta } from "./app-meta-core";
-import { resolveLedgerZone } from "./ledger-zone";
+import * as Ledger from "./ledger-zone";
 import { dismissedLogoIds } from "./logo-backfill-state";
 import { setSyncEnabled } from "./sync-outbox-core";
 import {
@@ -18,7 +18,6 @@ import {
     ledgerSizeQuery,
     logWindowDaysQuery,
     transactionsRepo,
-    toRow,
 } from "./transactions-core";
 import type { TransactionInput } from "./transactions-core";
 import { transfersRepo } from "./transfers-core";
@@ -793,12 +792,42 @@ describe("transactionsRepo.setUncleared", () => {
 describe("ledger filing", () => {
     afterEach(() => vi.unstubAllEnvs());
 
+    function enableNamedZones() {
+        const reader = vi
+            .spyOn(Ledger, "ledgerZoneOf")
+            .mockImplementation((tx) =>
+                Effect.succeed(Ledger.resolveLedgerZone(Meta.getSync(tx, "homeTimeZone"), null, true))
+            );
+        onTestFinished(() => reader.mockRestore());
+    }
+
+    it("files an edit in the zone that took effect while waiting for its transaction", async () => {
+        enableNamedZones();
+        const db = transactionalDatabase({ foreignKeys: false });
+        await Effect.runPromise(Meta.set(db, "homeTimeZone", "Europe/Madrid"));
+        const id = await Effect.runPromise(transactionsRepo.create(db, DRAFT));
+        const begin = db.$client.withTransactionAsync.bind(db.$client);
+        vi.spyOn(db.$client, "withTransactionAsync").mockImplementationOnce(async (task) => {
+            await Effect.runPromise(Meta.set(db, "homeTimeZone", "America/Caracas"));
+            await begin(task);
+        });
+
+        const date = new Date("2026-03-01T01:30:00Z");
+        await Effect.runPromise(transactionsRepo.update(db, id, { ...DRAFT, date }));
+        expect(getTransactionById(db, id)).toMatchObject({
+            day: new Date("2026-02-28T04:00:00Z"),
+            month: new Date("2026-02-01T04:00:00Z"),
+        });
+    });
+
     it("files Madrid's first half hour on the previous Caracas day", async () => {
         vi.stubEnv("TZ", "Europe/Madrid");
         const date = new Date(2026, 11, 15, 0, 30);
-        const zone = resolveLedgerZone("America/Caracas", "Europe/Madrid", true);
-        const row = await Effect.runPromise(toRow(makeDb(), "entry", { ...DRAFT, currency: "USD", date }, zone));
-        expect(row).toMatchObject({
+        enableNamedZones();
+        const db = makeDb();
+        await Effect.runPromise(Meta.set(db, "homeTimeZone", "America/Caracas"));
+        const id = await Effect.runPromise(transactionsRepo.create(db, { ...DRAFT, currency: "USD", date }));
+        expect(getTransactionById(db, id)).toMatchObject({
             date: new Date("2026-12-14T23:30:00Z"),
             day: new Date("2026-12-14T04:00:00Z"),
             month: new Date("2026-12-01T04:00:00Z"),
@@ -810,9 +839,14 @@ describe("ledger filing", () => {
         async (device) => {
             vi.stubEnv("TZ", device);
             const date = new Date(2024, 8, 8, 1, 30);
-            const zone = resolveLedgerZone("America/Caracas", device);
-            const row = await Effect.runPromise(toRow(makeDb(), "entry", { ...DRAFT, currency: "USD", date }, zone));
-            expect(row).toMatchObject({ date, day: new Date(2024, 8, 8), month: new Date(2024, 8, 1) });
+            const db = makeDb();
+            await Effect.runPromise(Meta.set(db, "homeTimeZone", "America/Caracas"));
+            const id = await Effect.runPromise(transactionsRepo.create(db, { ...DRAFT, currency: "USD", date }));
+            expect(getTransactionById(db, id)).toMatchObject({
+                date,
+                day: new Date(2024, 8, 8),
+                month: new Date(2024, 8, 1),
+            });
         }
     );
 });

@@ -2,10 +2,11 @@ import type { TransferInput } from "@outlayr/money/transfer-row";
 import * as Effect from "effect/Effect";
 
 import { openingForBalance } from "@/data/accounts";
-import { accountsRepo } from "@/data/accounts-core";
+import { AccountsError, accountsRepo } from "@/data/accounts-core";
 import type { Account, AccountInput } from "@/data/accounts-core";
 import { transfersRepo } from "@/data/transfers-core";
 import type { Database } from "@/db/client";
+import { transaction } from "@/db/transaction";
 import { freshEntries } from "@/lib/fresh-entries";
 import { notifySaved } from "@/lib/notify";
 import { posthog } from "@/lib/posthog";
@@ -41,11 +42,19 @@ export const saveAccountCommand = accountsCommand(
                 yield* accountsRepo.create(db, { ...draft, initialBalance: balance });
                 return;
             }
-            const initialBalance =
-                target.reopenAt == null
-                    ? target.initialBalance
-                    : yield* openingForBalance(db, target.id, balance, draft.currency, target.reopenAt);
-            yield* accountsRepo.update(db, target.id, { ...draft, initialBalance });
+            if (target.reopenAt === null) {
+                yield* accountsRepo.update(db, target.id, { ...draft, initialBalance: target.initialBalance });
+                return;
+            }
+            const { reopenAt } = target;
+            yield* transaction(
+                db,
+                Effect.gen(function* reopen() {
+                    const initialBalance = yield* openingForBalance(db, target.id, balance, draft.currency, reopenAt);
+                    yield* accountsRepo.update(db, target.id, { ...draft, initialBalance });
+                }),
+                (cause) => new AccountsError({ cause, operation: "update" })
+            );
         }).pipe(tapFailure(onFailure));
         yield* Effect.sync(onSaved).pipe(tapFailure(onFailure));
     })

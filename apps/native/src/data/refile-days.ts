@@ -95,9 +95,9 @@ function refileChunk(
     return { changed, next: last };
 }
 
-const batch = Effect.fn("RefileDays.batch")(function* batch<A>(db: Database, run: () => A) {
+const batch = Effect.fn("RefileDays.batch")(function* batch<A, E>(db: Database, write: Effect.Effect<A, E>) {
     const start = performance.now();
-    const result = yield* transaction(db, Effect.try({ catch: failed, try: run }), failed);
+    const result = yield* transaction(db, write, failed);
     const ms = performance.now() - start;
     yield* Effect.sleep(UI_YIELD);
     return { ms, result };
@@ -106,15 +106,18 @@ const batch = Effect.fn("RefileDays.batch")(function* batch<A>(db: Database, run
 const dropPieces = (db: Database) => Effect.sync(() => db.run(sql`DROP TABLE IF EXISTS temp.refile_pieces`));
 
 export const refileDays = Effect.fn("RefileDays.refileDays")(
-    function* refileDays(db: Database, zone: LedgerZone) {
+    function* refileDays(db: Database, fixedZone: LedgerZone | null) {
+        // Only the isolated benchmark and fixtures pin a zone. The watcher follows the ledger between batches.
+        const readZone = () => (fixedZone ? Effect.succeed(fixedZone) : ledgerZoneOf(db));
+        const { timeZone } = yield* readZone();
         let changed = 0;
         let maxBatchMs = 0;
-        if (zone.timeZone === null || (yield* Meta.get(db, "dayZone")) === zone.timeZone) {
+        if (timeZone === null || (yield* Meta.get(db, "dayZone")) === timeZone) {
             return { changed, maxBatchMs };
         }
         // Never a zone name, so an interrupted pass looks incomplete to every zone. A restore mid-pass
         // removes it, and the pass then leaves the zone unstamped for the queued one to redo.
-        const pending = `refiling:${zone.timeZone}`;
+        const pending = `refiling:${timeZone}`;
         yield* Meta.set(db, "dayZone", pending);
         yield* dropPieces(db);
         db.run(sql`CREATE TEMP TABLE refile_pieces (start INTEGER PRIMARY KEY, end INTEGER NOT NULL,
@@ -123,18 +126,32 @@ export const refileDays = Effect.fn("RefileDays.refileDays")(
         for (const table of ["transactions", "transfers"] as const) {
             let after: number | undefined;
             do {
-                const cursor = after;
-                const { ms, result } = yield* batch(db, (): Chunk => refileChunk(db, table, zone, filed, cursor));
+                const cursor: number | undefined = after;
+                const { ms, result } = yield* batch(
+                    db,
+                    Effect.gen(function* write() {
+                        const zone = yield* readZone();
+                        if (zone.timeZone !== timeZone) {
+                            return null;
+                        }
+                        return yield* Effect.try({
+                            catch: failed,
+                            try: (): Chunk => refileChunk(db, table, zone, filed, cursor),
+                        });
+                    })
+                );
+                if (result === null) {
+                    return { changed, maxBatchMs };
+                }
                 maxBatchMs = Math.max(maxBatchMs, ms);
                 changed += result.changed;
                 after = result.next;
             } while (after !== undefined);
         }
-        const { timeZone } = zone;
         yield* transaction(
             db,
             Effect.gen(function* stamp() {
-                if ((yield* Meta.get(db, "dayZone")) === pending) {
+                if ((yield* readZone()).timeZone === timeZone && (yield* Meta.get(db, "dayZone")) === pending) {
                     yield* Meta.set(db, "dayZone", timeZone);
                 }
             }),
@@ -156,12 +173,5 @@ export function watchLedgerDays(db: Database, watch: Watch<string>) {
         });
         changed();
         return stop;
-    }).pipe(
-        Stream.runForEach(() =>
-            ledgerZoneOf(db).pipe(
-                Effect.flatMap((zone) => refileDays(db, zone)),
-                warnAndContinue("Failed to re-file ledger days")
-            )
-        )
-    );
+    }).pipe(Stream.runForEach(() => refileDays(db, null).pipe(warnAndContinue("Failed to re-file ledger days"))));
 }

@@ -185,13 +185,14 @@ const renameMatchedCategories = Effect.fn("AppImport.renameMatchedCategories")(f
 export const applyAppImport = Effect.fn("AppImport.apply")(function* applyAppImport(
     db: Database,
     app: ImportApp,
-    plan: ImportPlan,
+    planFor: (offsetAt: OutlayrLedgerState["offsetAt"]) => ImportPlan,
     onProgress?: (done: number, total: number) => void
 ) {
-    const total = plan.entries.length + plan.transfers.length;
     return yield* transaction(
         db,
         Effect.gen(function* write() {
+            const plan = planFor((yield* ledgerZoneOf(db)).offsetAt);
+            const total = plan.entries.length + plan.transfers.length;
             if (plan.ledgerCurrency != null) {
                 yield* Meta.set(db, "currency", plan.ledgerCurrency).pipe(Effect.mapError(fail("apply")));
                 yield* Meta.set(db, "currencyChosen", true).pipe(Effect.mapError(fail("apply")));
@@ -278,7 +279,7 @@ export const applyAppImport = Effect.fn("AppImport.apply")(function* applyAppImp
                     });
                 }
                 const id = yield* budgetsRepo
-                    .createBudget(db, { amount: budget.amount, categoryId, type: BUDGET_TYPE.month })
+                    .createBudgetInTransaction(db, { amount: budget.amount, categoryId, type: BUDGET_TYPE.month })
                     .pipe(Effect.mapError(fail("apply")));
                 budgetIds.push(id);
             }
@@ -339,7 +340,7 @@ export const applyAppImport = Effect.fn("AppImport.apply")(function* applyAppImp
                     });
                 }
                 const id = yield* transactionsRepo
-                    .create(
+                    .createInTransaction(
                         db,
                         {
                             accountId,

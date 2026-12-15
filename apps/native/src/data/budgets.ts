@@ -3,13 +3,7 @@ import { categoryBudgetFigures, overallBudgetFigures } from "@outlayr/money/budg
 import { carryWindows } from "@outlayr/money/budget-rollover";
 import { contributionsOf } from "@outlayr/money/budget-spent";
 import type { ExpenseContribution } from "@outlayr/money/budget-spent";
-import {
-    advanceBudgetWindow,
-    healSkippedMidnightStart,
-    periodsBackTo,
-    shiftWindow,
-    windowEndMs,
-} from "@outlayr/money/budget-window";
+import { advanceBudgetWindow, periodsBackTo, shiftWindow, windowEndMs } from "@outlayr/money/budget-window";
 import type { BudgetWindow } from "@outlayr/money/budget-window";
 import { utcDateString } from "@outlayr/money/dates";
 import { allocationsFor } from "@outlayr/money/split";
@@ -35,7 +29,7 @@ import { appRuntime } from "@/lib/runtime";
 
 import { useMeta } from "./app-meta";
 import { expenseContributionQuery } from "./budget-spent";
-import { budgetsRepo } from "./budgets-core";
+import { budgetsRepo, nextBudgetStart } from "./budgets-core";
 import { useCategoryMeta } from "./categories";
 import { useLiveQuery } from "./live-query";
 import { useParts } from "./splits";
@@ -53,7 +47,7 @@ export type Budget = typeof budgets.$inferSelect;
 interface StartAdvance {
     readonly id: string;
     readonly kind: "budget" | "main";
-    readonly startMs: number;
+    readonly now: Date;
 }
 
 const startAdvancesAtom = Atom.family((db: Database) =>
@@ -61,14 +55,12 @@ const startAdvancesAtom = Atom.family((db: Database) =>
         appRuntime
             .atom(
                 Effect.all(
-                    advances.map(({ id, kind, startMs }) =>
-                        kind === "main"
-                            ? budgetsRepo.advanceMainStart(db, id, new Date(startMs))
-                            : budgetsRepo.advanceBudgetStart(db, id, new Date(startMs))
+                    advances.map(({ id, kind, now }) =>
+                        budgetsRepo.advanceStart(db, kind, id, now, getCalendars()[0]?.timeZone)
                     ),
                     { concurrency: "unbounded", discard: true }
                 ).pipe(
-                    Effect.catchTags({ BudgetsError: (error) => Effect.logWarning(error.message, error.cause) }),
+                    Effect.catch((error) => Effect.logWarning(error.message, error)),
                     Effect.uninterruptible
                 )
             )
@@ -85,15 +77,8 @@ function pendingAdvances(
 ): StartAdvance[] {
     const advances: StartAdvance[] = [];
     for (const row of rows) {
-        if (!row.startDate) {
-            continue;
-        }
-        const anchor = healDrift
-            ? healSkippedMidnightStart(row.startDate, row.type, row.dateCreated, zone)
-            : row.startDate;
-        const { start } = advanceBudgetWindow(anchor, row.type, now, zone);
-        if (start.getTime() !== row.startDate.getTime()) {
-            advances.push({ id: row.id, kind, startMs: start.getTime() });
+        if (nextBudgetStart(row, now, healDrift, zone)) {
+            advances.push({ id: row.id, kind, now });
         }
     }
     return advances;

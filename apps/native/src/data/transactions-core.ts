@@ -7,7 +7,6 @@ import { merchantKey } from "@outlayr/money/merchant-key";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { roundMoney } from "@outlayr/money/round";
 import { DEVICE_ZONE, zonedCalendar } from "@outlayr/money/zoned-calendar";
-import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import {
     and,
     asc,
@@ -326,12 +325,7 @@ const writeFee = Effect.fn("Transactions.writeFee")(function* writeFee(
     );
 });
 
-export const toRow = Effect.fn("Transactions.toRow")(function* toRow(
-    db: Database,
-    id: string,
-    input: TransactionInput,
-    zone: LedgerZone
-) {
+const toRow = Effect.fn("Transactions.toRow")(function* toRow(db: Database, id: string, input: TransactionInput) {
     const { categoryId } = input;
     const category =
         input.note.trim() === "" && categoryId != null
@@ -339,7 +333,7 @@ export const toRow = Effect.fn("Transactions.toRow")(function* toRow(
             : null;
     const currency = input.currency ?? (yield* displayCurrency(db));
     return yield* entryRow(localRateLookup(db), id, input, {
-        calendar: zonedCalendar(zone).calendar,
+        calendar: zonedCalendar(yield* ledgerZoneOf(db)).calendar,
         categoryName: category?.name ?? null,
         currency,
         now: yield* DateTime.nowAsDate,
@@ -386,40 +380,45 @@ export interface CreateOptions<E = never> {
     inSameTransaction?: (id: string) => Effect.Effect<void, E>;
 }
 
+// Imports, pending writes and installment orders already hold the SQLite transaction.
+const createInTransaction = Effect.fn("Transactions.createInTransaction")(function* createInTransaction<E = never>(
+    db: Database,
+    input: TransactionInput,
+    options: CreateOptions<E> = {}
+) {
+    const id = options.id ?? newId();
+    const row = yield* toRow(db, id, input);
+    const fee = input.fee == null ? null : yield* cardFeeValues(db, id, feePurchase(row, input.paidTotal), input.fee);
+    const { inSameTransaction } = options;
+    yield* query("create", () =>
+        db.insert(transactions).values(fee === null ? [row] : [row, { ...fee, id: newId(), updatedAt: row.updatedAt }])
+    );
+    if (inSameTransaction) {
+        yield* inSameTransaction(id);
+    }
+    // Bookkeeping, so it cannot fail the save: a caller told otherwise would retry and write the row twice.
+    // Judged on the caller's merchant, not `row.note`, which falls back to the category name.
+    if (options.logoCandidate !== false && isLogoCandidate({ ...row, note: input.note })) {
+        yield* rememberLogoCandidate(db, id, row.updatedAt.getTime(), LOGO_CANDIDATE_KEEP_MS).pipe(
+            Effect.catchTags({
+                AppMetaError: (error) => Effect.logWarning("[outlayr] logo candidate not recorded", error),
+                CorruptMetaError: (error) => Effect.logWarning("[outlayr] logo candidate not recorded", error),
+            })
+        );
+    }
+    return id;
+});
+
 export const transactionsRepo = {
     create: Effect.fn("Transactions.create")(function* create<E = never>(
         db: Database,
         input: TransactionInput,
         options: CreateOptions<E> = {}
     ) {
-        const id = options.id ?? newId();
-        const row = yield* toRow(db, id, input, yield* ledgerZoneOf(db));
-        const fee =
-            input.fee == null ? null : yield* cardFeeValues(db, id, feePurchase(row, input.paidTotal), input.fee);
-        const { inSameTransaction } = options;
-        const write = Effect.gen(function* write() {
-            yield* query("create", () =>
-                db
-                    .insert(transactions)
-                    .values(fee === null ? [row] : [row, { ...fee, id: newId(), updatedAt: row.updatedAt }])
-            );
-            if (inSameTransaction) {
-                yield* inSameTransaction(id);
-            }
-        });
-        yield* inSameTransaction ? transaction(db, write, failedAt("create")) : write;
-        // Bookkeeping, so it cannot fail the save: a caller told otherwise would retry and write the row twice.
-        // Judged on the caller's merchant, not `row.note`, which falls back to the category name.
-        if (options.logoCandidate !== false && isLogoCandidate({ ...row, note: input.note })) {
-            yield* rememberLogoCandidate(db, id, row.updatedAt.getTime(), LOGO_CANDIDATE_KEEP_MS).pipe(
-                Effect.catchTags({
-                    AppMetaError: (error) => Effect.logWarning("[outlayr] logo candidate not recorded", error),
-                    CorruptMetaError: (error) => Effect.logWarning("[outlayr] logo candidate not recorded", error),
-                })
-            );
-        }
-        return id;
+        return yield* transaction(db, createInTransaction(db, input, options), failedAt("create"));
     }),
+
+    createInTransaction,
 
     markReviewed: Effect.fn("Transactions.markReviewed")(function* markReviewed(db: Database, ids: readonly string[]) {
         if (ids.length === 0) {
@@ -490,13 +489,14 @@ export const transactionsRepo = {
      * Re-anchors the schedule on a successor first, since the newest occurrence holds it. The tombstone retires to
      * `none`, which is how deleting the pending charge stops a subscription.
      */
-    remove: Effect.fn("Transactions.remove")(function* remove(db: Database, id: string, now: Date = new Date()) {
-        const row = yield* read("remove", () => getTransactionById(db, id));
-        const successor = row == null || row.deletedAt != null ? null : yield* scheduleSuccessor(db, row, now);
-
+    remove: Effect.fn("Transactions.remove")(function* remove(db: Database, id: string, at?: Date) {
+        const now = at ?? (yield* DateTime.nowAsDate);
         yield* transaction(
             db,
             Effect.gen(function* write() {
+                const row = yield* read("remove", () => getTransactionById(db, id));
+                const successor = row == null || row.deletedAt != null ? null : yield* scheduleSuccessor(db, row, now);
+
                 if (successor != null) {
                     // The successor's id derives from its schedule, so a peer that anchored it already holds this row.
                     yield* insertOccurrences(db, id, [successor], now);
@@ -644,28 +644,34 @@ export const transactionsRepo = {
         { inSameTransaction }: Pick<CreateOptions<E>, "inSameTransaction"> = {}
     ) {
         const previous = yield* read("update", () => getTransactionById(db, id));
-        const row = yield* toRow(db, id, input, yield* ledgerZoneOf(db));
-        const { id: _omit, uncleared: _uncleared, ...rest } = row;
-        const loanTotal = previous === null ? 0 : yield* read("update", () => liveLoanTotal(db, id));
-        // Undefined shares leave the loans alone, so the total still carries them.
-        const paidTotal = input.paidTotal ?? row.amount + loanTotal;
-        const decimals = decimalsFor(row.currency);
-        const paidSame =
-            previous !== null && roundMoney(previous.amount + loanTotal, decimals) === roundMoney(paidTotal, decimals);
-        // Splitting what was already paid moves only the share: an old quote may be gone, so it keeps the frozen rate.
-        const frozen = paidSame
-            ? { ...previous, amount: row.amount, amountUsd: usdAtEntryRate(previous, row.amount) }
-            : previous;
-        const kept = keptCanonical(row, frozen, input);
-        const accountId = keptAccount(previous, input);
-        const fee =
-            input.fee == null
-                ? null
-                : yield* cardFeeValues(db, id, feePurchase({ ...row, ...kept, accountId }, input.paidTotal), input.fee);
         // One transaction: a stamp moved for an UPDATE that then failed would never match the row again.
         yield* transaction(
             db,
             Effect.gen(function* write() {
+                const row = yield* toRow(db, id, input);
+                const { id: _omit, uncleared: _uncleared, ...rest } = row;
+                const loanTotal = previous === null ? 0 : yield* read("update", () => liveLoanTotal(db, id));
+                // Undefined shares leave the loans alone, so the total still carries them.
+                const paidTotal = input.paidTotal ?? row.amount + loanTotal;
+                const decimals = decimalsFor(row.currency);
+                const paidSame =
+                    previous !== null &&
+                    roundMoney(previous.amount + loanTotal, decimals) === roundMoney(paidTotal, decimals);
+                // Splitting a payment moves only the share. Its original quote may no longer be available.
+                const frozen = paidSame
+                    ? { ...previous, amount: row.amount, amountUsd: usdAtEntryRate(previous, row.amount) }
+                    : previous;
+                const kept = keptCanonical(row, frozen, input);
+                const accountId = keptAccount(previous, input);
+                const fee =
+                    input.fee == null
+                        ? null
+                        : yield* cardFeeValues(
+                              db,
+                              id,
+                              feePurchase({ ...row, ...kept, accountId }, input.paidTotal),
+                              input.fee
+                          );
                 // Before the row goes bare: the painter reads the dismissal list in its own UPDATE.
                 if (clearsIdentity(previous, row)) {
                     yield* rememberLogoDismissal(db, id);
