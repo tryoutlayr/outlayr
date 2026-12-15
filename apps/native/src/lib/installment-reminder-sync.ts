@@ -105,7 +105,7 @@ const dueNotices = Effect.fn("InstallmentReminderSync.dueNotices")(function* due
     const zone = yield* ledgerZoneOf(db);
     const language = runtimeLanguage();
     const plans = yield* readDuePlans(db, now, zone);
-    const [payoffs, cards] = yield* Effect.all([owedPayoffPlans(db, now), cardStatements(db, now, plans, zone)], {
+    const [payoffs, cards] = yield* Effect.all([owedPayoffPlans(db, now, zone), cardStatements(db, now, plans, zone)], {
         concurrency: "unbounded",
     });
     const dues = duePayments({ cards, now, payoffs, plans }, zone);

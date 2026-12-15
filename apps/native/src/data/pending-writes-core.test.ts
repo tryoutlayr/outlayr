@@ -332,7 +332,7 @@ describe("applyPendingWrites", () => {
     });
 
     it.each(["Europe/Madrid", "America/Santiago"])(
-        "settles a subscription once on the %s device day",
+        "settles a subscription once on the Caracas day from a %s device",
         async (device) => {
             vi.stubEnv("TZ", device);
             onTestFinished(() => {
@@ -369,8 +369,8 @@ describe("applyPendingWrites", () => {
                     id: "sub-netflix",
                     note: "Netflix",
                     date: NOW,
-                    day: new Date(2026, 2, 4),
-                    month: new Date(2026, 2, 1),
+                    day: new Date("2026-03-04T04:00:00Z"),
+                    month: new Date("2026-03-01T04:00:00Z"),
                 },
             ]);
             expect((await Effect.runPromise(Meta.get(db, "lastWalletEntry")))?.txId).toBe("sub-netflix");

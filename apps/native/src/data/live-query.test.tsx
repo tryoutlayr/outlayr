@@ -10,9 +10,10 @@ import type { Database } from "@/db/client";
 import { appMeta, transactions } from "@/db/schema";
 import { migratedDatabase } from "@/db/test-database";
 
+import { resolveLedgerZone } from "./ledger-zone";
 import { useLiveQuery, useLiveValue } from "./live-query";
 import { createTabPause, TabPauseContext } from "./tab-pause";
-import { readNow, useNow } from "./use-now";
+import { readNow, setClockZoneSource, useNow } from "./use-now";
 
 type ChangeListener = (event: { tableName: string }) => void;
 
@@ -213,6 +214,25 @@ describe("a useLiveQuery bounded by the clock", () => {
         await saveEntryLater();
 
         expect(result.current).toHaveLength(1);
+    });
+
+    it("ticks at ledger midnight before the background row source mounts", async () => {
+        vi.stubEnv("TZ", "Europe/Madrid");
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date("2025-04-01T03:59:59Z"));
+        setClockZoneSource(() => resolveLedgerZone("America/Caracas", null));
+        const { result, unmount } = renderHook(() => useNow());
+        try {
+            await act(async () => {
+                await vi.advanceTimersByTimeAsync(1000);
+            });
+            expect(result.current).toBe(Date.parse("2025-04-01T04:00:00Z"));
+        } finally {
+            unmount();
+            setClockZoneSource(() => resolveLedgerZone(null, null));
+            vi.useRealTimers();
+            vi.unstubAllEnvs();
+        }
     });
 
     it("moves useNow() on a payment made outside Outlayr", async () => {

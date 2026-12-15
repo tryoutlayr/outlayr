@@ -506,7 +506,7 @@ describe("late fees", () => {
     });
 
     it.each(["Europe/Madrid", "America/Santiago"])(
-        "files a fee on the device day in %s while the switch is off",
+        "files a fee on the Caracas day from a %s device",
         async (device) => {
             vi.stubEnv("TZ", device);
             onTestFinished(() => {
@@ -517,7 +517,11 @@ describe("late fees", () => {
             const installmentId = await cuota(await order(), 1);
             await Effect.runPromise(installmentsRepo.addFee(db, { amount: 4, date, installmentId }));
             await expect(liveFees()).resolves.toMatchObject([
-                { date, day: new Date(2024, 8, 8), month: new Date(2024, 8, 1) },
+                {
+                    date,
+                    day: new Date(device === "Europe/Madrid" ? "2024-09-07T04:00:00Z" : "2024-09-08T04:00:00Z"),
+                    month: new Date("2024-09-01T04:00:00Z"),
+                },
             ]);
         }
     );

@@ -3,17 +3,20 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
+import { getCalendars } from "expo-localization";
 
 import type { Database } from "@/db/client";
 import type { SyncLimit } from "@/domain/sync-limit";
 import { activeProfileId } from "@/lib/active-profile";
 import { syncTransport } from "@/lib/cloud-sync";
 import { inboundWritesTransport } from "@/lib/cloud-webhooks";
+import { activeLedgerIsJoined } from "@/lib/joined-profiles";
 
 import { Meta } from "./app-meta-core";
 import { pullInboundWrites } from "./inbound-writes";
 import { acquireDrains, closeDrains, reopenDrains } from "./pending-writes";
 import { deletedProfilesOwed, retireProfiles } from "./profile-registry";
+import { seedHomeTimeZone } from "./settings-core";
 import { runSync } from "./sync-engine-core";
 import type { SyncCoreError } from "./sync-engine-core";
 import { getSyncCursor, isSyncEnabled, outboxPendingCount, setSyncedAt } from "./sync-outbox-core";
@@ -65,7 +68,7 @@ export const make = Effect.gen(function* make() {
 
     const sync = Effect.fn("SyncStore.sync")(function* sync(db: Database) {
         const inbox = yield* InboxTransport;
-        const { heldByLimit, tables } = yield* runSync(db, transport).pipe(
+        const { caughtUp, heldByLimit, tables } = yield* runSync(db, transport).pipe(
             // Before `surfaced` folds a dead session into a pass failure: the flag is the one failure Settings shows.
             Effect.catchTags({
                 SyncSignedOut: (error) =>
@@ -81,6 +84,12 @@ export const make = Effect.gen(function* make() {
         );
         // Outside the write transaction, so nothing repaints rows a rollback is about to remove.
         yield* Effect.try({ catch: failedAt("pass"), try: () => invalidateAll(tables) });
+        // An earlier page can advance the cursor before the owner's choice arrives. A local seed would win LWW.
+        if (caughtUp) {
+            yield* seedHomeTimeZone(db, () =>
+                activeLedgerIsJoined() ? null : (getCalendars()[0]?.timeZone ?? null)
+            ).pipe(Effect.mapError(failedAt("pass")));
+        }
         // A tombstone can arrive in this pass, after the registry opened. Retiring writes held files and routes, so it
         // takes the drain gate, and only when there is work: a transition refuses to start while the gate is held.
         if (activeProfileId() === undefined) {

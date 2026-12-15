@@ -1,14 +1,13 @@
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { and, eq, isNull } from "drizzle-orm";
 import * as Effect from "effect/Effect";
-import { beforeEach, describe, expect, it, vi, afterEach, onTestFinished } from "vite-plus/test";
+import { beforeEach, describe, expect, it, vi, afterEach } from "vite-plus/test";
 
 import type { Database } from "@/db/client";
 import { accounts, exchangeRates, outbox, transactions, transfers } from "@/db/schema";
 import { migratedDatabase, migratedSqlite, testDatabase, transactionalDatabase } from "@/db/test-database";
 
 import { Meta } from "./app-meta-core";
-import * as Ledger from "./ledger-zone";
 import { dismissedLogoIds } from "./logo-backfill-state";
 import { setSyncEnabled } from "./sync-outbox-core";
 import {
@@ -792,17 +791,7 @@ describe("transactionsRepo.setUncleared", () => {
 describe("ledger filing", () => {
     afterEach(() => vi.unstubAllEnvs());
 
-    function enableNamedZones() {
-        const reader = vi
-            .spyOn(Ledger, "ledgerZoneOf")
-            .mockImplementation((tx) =>
-                Effect.succeed(Ledger.resolveLedgerZone(Meta.getSync(tx, "homeTimeZone"), null, true))
-            );
-        onTestFinished(() => reader.mockRestore());
-    }
-
     it("files an edit in the zone that took effect while waiting for its transaction", async () => {
-        enableNamedZones();
         const db = transactionalDatabase({ foreignKeys: false });
         await Effect.runPromise(Meta.set(db, "homeTimeZone", "Europe/Madrid"));
         const id = await Effect.runPromise(transactionsRepo.create(db, DRAFT));
@@ -823,7 +812,6 @@ describe("ledger filing", () => {
     it("files Madrid's first half hour on the previous Caracas day", async () => {
         vi.stubEnv("TZ", "Europe/Madrid");
         const date = new Date(2026, 11, 15, 0, 30);
-        enableNamedZones();
         const db = makeDb();
         await Effect.runPromise(Meta.set(db, "homeTimeZone", "America/Caracas"));
         const id = await Effect.runPromise(transactionsRepo.create(db, { ...DRAFT, currency: "USD", date }));
@@ -834,19 +822,16 @@ describe("ledger filing", () => {
         });
     });
 
-    it.each(["Europe/Madrid", "America/Santiago"])(
-        "keeps device filing in %s while the switch is off",
-        async (device) => {
-            vi.stubEnv("TZ", device);
-            const date = new Date(2024, 8, 8, 1, 30);
-            const db = makeDb();
-            await Effect.runPromise(Meta.set(db, "homeTimeZone", "America/Caracas"));
-            const id = await Effect.runPromise(transactionsRepo.create(db, { ...DRAFT, currency: "USD", date }));
-            expect(getTransactionById(db, id)).toMatchObject({
-                date,
-                day: new Date(2024, 8, 8),
-                month: new Date(2024, 8, 1),
-            });
-        }
-    );
+    it.each(["Europe/Madrid", "America/Santiago"])("files on the Caracas calendar from a %s device", async (device) => {
+        vi.stubEnv("TZ", device);
+        const date = new Date(2024, 8, 8, 1, 30);
+        const db = makeDb();
+        await Effect.runPromise(Meta.set(db, "homeTimeZone", "America/Caracas"));
+        const id = await Effect.runPromise(transactionsRepo.create(db, { ...DRAFT, currency: "USD", date }));
+        expect(getTransactionById(db, id)).toMatchObject({
+            date,
+            day: new Date(device === "Europe/Madrid" ? "2024-09-07T04:00:00Z" : "2024-09-08T04:00:00Z"),
+            month: new Date("2024-09-01T04:00:00Z"),
+        });
+    });
 });

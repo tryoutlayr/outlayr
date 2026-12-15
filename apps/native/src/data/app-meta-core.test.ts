@@ -213,6 +213,7 @@ const STORED_TODAY = {
     termsNoticeSeen: ["2"],
     timeZone: ["America/Caracas"],
     timeZoneMirrored: ["America/Caracas"],
+    travelZoneDismissed: ["Europe/Madrid"],
     use24HourClock: BOOL,
     walletCards: [
         JSON.stringify([

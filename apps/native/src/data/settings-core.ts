@@ -1,10 +1,11 @@
 import * as Effect from "effect/Effect";
 
 import type { Database } from "@/db/client";
+import { transaction } from "@/db/transaction";
 import type { TranslationKey } from "@/i18n/catalog";
 import type { Language } from "@/i18n/languages";
 
-import { Meta } from "./app-meta-core";
+import { AppMetaError, Meta } from "./app-meta-core";
 
 interface ChoiceOption {
     label: TranslationKey;
@@ -119,7 +120,7 @@ export const seedClockPreference = Effect.fn("Settings.seedClockPreference")(fun
     yield* Meta.set(db, "use24HourClock", deviceUses24Hour);
 });
 
-export const mirrorTimeZone = Effect.fn("Settings.mirrorTimeZone")(function* mirrorTimeZone(
+export const noteDeviceZone = Effect.fn("Settings.noteDeviceZone")(function* noteDeviceZone(
     db: Database,
     deviceTimeZone: string | null
 ) {
@@ -130,10 +131,38 @@ export const mirrorTimeZone = Effect.fn("Settings.mirrorTimeZone")(function* mir
     if (previous === deviceTimeZone) {
         return false;
     }
-    yield* Meta.set(db, "timeZone", deviceTimeZone);
     yield* Meta.set(db, "timeZoneMirrored", deviceTimeZone);
     return previous !== null;
 });
+
+const zoneWriteFailed = (cause: unknown) => new AppMetaError({ cause, key: "homeTimeZone", operation: "set" });
+
+const writeHomeTimeZone = Effect.fn("Settings.writeHomeTimeZone")(function* writeHomeTimeZone(
+    db: Database,
+    zone: string
+) {
+    yield* Meta.set(db, "homeTimeZone", zone);
+    // A row can be filed in B even if the watcher only sees A before and after the switch.
+    yield* Meta.remove(db, ["dayZone"]);
+});
+
+export const setHomeTimeZone = (db: Database, zone: string) =>
+    transaction(db, writeHomeTimeZone(db, zone), zoneWriteFailed);
+
+export const seedHomeTimeZone = (db: Database, deviceZone: () => string | null) =>
+    transaction(
+        db,
+        Effect.gen(function* seed() {
+            if ((yield* Meta.get(db, "homeTimeZone")) !== null) {
+                return;
+            }
+            const zone = (yield* Meta.get(db, "timeZone")) ?? deviceZone();
+            if (zone !== null) {
+                yield* writeHomeTimeZone(db, zone);
+            }
+        }),
+        zoneWriteFailed
+    );
 
 export function ordinalDay(day: number, language: Language = "en"): string {
     if (language === "de") {

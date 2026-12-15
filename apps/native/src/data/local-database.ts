@@ -17,7 +17,10 @@ import { activeLedgerIsJoined } from "@/lib/joined-profiles";
 import { warnAndContinue } from "@/lib/warn-and-continue";
 
 import migrationsBundle from "../../drizzle/migrations";
+import { Meta } from "./app-meta-core";
+import { resolveLedgerZone } from "./ledger-zone";
 import { openProfileRegistry } from "./profile-registry";
+import { setClockZoneSource } from "./use-now";
 
 const LocalDatabaseStage = Schema.Literals(["open", "migrate", "bootstrap", "settle"]);
 
@@ -60,6 +63,7 @@ export const make = Effect.gen(function* make() {
         }
         // Ahead of `ready`, so the onboarding guard's first read already sees post-backfill appMeta.
         yield* settleLegacyOnboarding(db).pipe(Effect.mapError((error) => failedAt("settle")(error.cause ?? error)));
+        setClockZoneSource(() => resolveLedgerZone(Meta.getSync(db, "homeTimeZone"), Meta.getSync(db, "timeZone")));
         return db;
     });
 

@@ -590,6 +590,9 @@ export const writePulledRows = Effect.fn("SyncCore.writePulledRows")(function* w
         if (outcome === "unchanged") {
             continue;
         }
+        if (row.table === "appMeta" && row.localId === "homeTimeZone" && row.fields.value !== local?.value) {
+            yield* Meta.remove(db, ["dayZone"]).pipe(Effect.mapError(failedAt("write")));
+        }
         // An R3 rewrite is not what the server holds, so it stays queued and pushes the correction.
         if (outcome === "verbatim") {
             replicatedVerbatim.push(row);
@@ -1447,6 +1450,7 @@ const walkLog = Effect.fn("SyncCore.walkLog")(function* walkLog(
 ) {
     const tables = scope?.tables;
     let cursor = from;
+    let caughtUp = false;
     let applied = 0;
     const touched = new Set<SyncedTable>();
     const fetchPage = (after: number) =>
@@ -1460,6 +1464,7 @@ const walkLog = Effect.fn("SyncCore.walkLog")(function* walkLog(
         if (page === null) {
             return yield* new SyncSignedOut();
         }
+        caughtUp = !page.hasMore;
         if (page.rows.length === 0) {
             break;
         }
@@ -1482,7 +1487,7 @@ const walkLog = Effect.fn("SyncCore.walkLog")(function* walkLog(
             break;
         }
     }
-    return { applied, tables: [...touched] };
+    return { applied, caughtUp, tables: [...touched] };
 });
 
 interface RereadScope {
@@ -1504,13 +1509,13 @@ export const pullAndApply = Effect.fn("SyncCore.pullAndApply")(function* pullAnd
     now: Date = new Date()
 ) {
     if (!(yield* isSyncEnabled(db))) {
-        return nothingApplied();
+        return { ...nothingApplied(), caughtUp: false };
     }
     const main = yield* walkLog(db, pull, yield* getSyncCursor(db), now);
     const reread = yield* Meta.get(db, "syncReread").pipe(Effect.mapError(failedAt("read")));
     const restores = yield* Meta.get(db, "syncRestoresReread").pipe(Effect.mapError(failedAt("read")));
     if (reread === null && !restores) {
-        return yield* settleLoans(db, main, now);
+        return { ...(yield* settleLoans(db, main, now)), caughtUp: main.caughtUp };
     }
     const named = reread?.split(",") ?? [];
     const whole = SYNCED_TABLES.filter((table) => named.includes(table));
@@ -1518,11 +1523,11 @@ export const pullAndApply = Effect.fn("SyncCore.pullAndApply")(function* pullAnd
     const tables = [...whole, ...markersOnly];
     const extra =
         tables.length === 0
-            ? nothingApplied()
+            ? { ...nothingApplied(), caughtUp: true }
             : yield* walkLog(db, pull, 0, now, { markersOnly: new Set(markersOnly), repair: restores, tables });
     yield* Meta.remove(db, ["syncReread", "syncRestoresReread"]).pipe(Effect.mapError(failedAt("write")));
     const pulled = { applied: main.applied + extra.applied, tables: [...new Set([...main.tables, ...extra.tables])] };
-    return yield* settleLoans(db, pulled, now);
+    return { ...(yield* settleLoans(db, pulled, now)), caughtUp: main.caughtUp && extra.caughtUp };
 });
 
 const RESTORABLE = {
@@ -1598,6 +1603,6 @@ export const runSync = Effect.fn("SyncCore.runSync")(function* runSync(
     const pushed = yield* drainOutbox(db, transport.push);
     // Read after the drain: a refused batch records the cap here, and a landed push clears it.
     const heldByLimit = yield* Meta.get(db, "syncHeldByLimit").pipe(Effect.mapError(failedAt("read")));
-    const { applied, tables } = yield* pullAndApply(db, transport.pull, now);
-    return { applied, heldByLimit, pushed, tables };
+    const { applied, caughtUp, tables } = yield* pullAndApply(db, transport.pull, now);
+    return { applied, caughtUp, heldByLimit, pushed, tables };
 });

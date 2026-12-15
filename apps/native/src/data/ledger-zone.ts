@@ -9,7 +9,7 @@ import { useMeta } from "./app-meta";
 import { Meta } from "./app-meta-core";
 
 // Reads and writes must switch calendars together.
-export const HOME_ZONE_DAYS = false;
+export const HOME_ZONE_DAYS = true;
 
 export function resolveLedgerZone(
     homeTimeZone: string | null,

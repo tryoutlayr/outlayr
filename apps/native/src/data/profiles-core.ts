@@ -30,7 +30,6 @@ export const CARRIED_META_KEYS: readonly MetaName[] = [
     "onboardingGateMigrated",
     "reminderAsked",
     "reminderChosen",
-    "timeZone",
 ];
 
 const DEVICE_META_KEYS = CARRIED_META_KEYS.filter((name) => META[name].scope === "device");

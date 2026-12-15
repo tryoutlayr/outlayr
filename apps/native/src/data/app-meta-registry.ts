@@ -206,6 +206,7 @@ const BOOKKEEPING = defineMeta({
     syncedAt: { default: null, schema: NumberText, scope: "device" },
     timeZone: { default: null, schema: Schema.String, scope: "synced" },
     timeZoneMirrored: { default: null, schema: Schema.String, scope: "device" },
+    travelZoneDismissed: { default: null, schema: Schema.String, scope: "device" },
     // Epoch ms, mirrored from the App Group on foreground.
     walletLastRunAt: { default: null, schema: NumberText, scope: "device" },
     walletShortcutAdded: { default: false, schema: BitText, scope: "device" },

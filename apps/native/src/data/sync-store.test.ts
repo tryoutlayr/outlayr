@@ -1,6 +1,8 @@
 import * as Effect from "effect/Effect";
 import { expect, test, vi } from "vite-plus/test";
 
+vi.mock("expo-localization", () => ({ getCalendars: () => [{ timeZone: "Asia/Tokyo" }], getLocales: () => [] }));
+
 vi.mock("@/lib/active-profile", async (importOriginal) => ({
     ...(await importOriginal<typeof import("@/lib/active-profile")>()),
     activeProfileId: () => undefined,
@@ -10,8 +12,10 @@ import type { Database } from "@/db/client";
 import { transactions } from "@/db/schema";
 import { migratedDatabase } from "@/db/test-database";
 import { asCloudCall } from "@/lib/fake-cloud";
+import * as JoinedProfiles from "@/lib/joined-profiles";
 
 import { Meta } from "./app-meta-core";
+import type { PullFn } from "./sync-engine-core";
 import { outboxPendingCount, setSyncEnabled } from "./sync-outbox-core";
 import * as SyncStore from "./sync-store";
 
@@ -40,6 +44,91 @@ const inbox = (onCall: () => void) => ({
         return [];
     }),
 });
+
+const syncWith = (db: Database, pull: PullFn) =>
+    Effect.runPromise(
+        SyncStore.make.pipe(
+            Effect.flatMap((store) => store.sync(db)),
+            Effect.provideService(SyncStore.SyncTransport, {
+                pull,
+                push: asCloudCall(async () => ({ accepted: 0, nextSeq: 1, skipped: 0 })),
+            }),
+            Effect.provideService(
+                SyncStore.InboxTransport,
+                inbox(() => undefined)
+            )
+        )
+    );
+
+const emptyPull: PullFn = asCloudCall(async () => ({ cursor: 0, hasMore: false, rows: [] }));
+
+function zoneRow(localId: string, value: string, seq: number) {
+    return {
+        deletedAt: null,
+        deviceId: "peer",
+        fields: { value },
+        localId,
+        seq,
+        table: "appMeta" as const,
+        updatedAt: seq,
+    };
+}
+
+test("waits for the last page, even across a failed first pull, and preserves the owner's home", async () => {
+    const db = migratedDatabase();
+    await syncWith(db, emptyPull);
+    expect(Meta.getSync(db, "homeTimeZone")).toBeNull();
+    await Effect.runPromise(setSyncEnabled(db, true));
+    await expect(
+        syncWith(
+            db,
+            asCloudCall(async ({ cursor }: { cursor: number }) =>
+                cursor === 0 ? { cursor: 1, hasMore: true, rows: [zoneRow("timeZone", "Europe/Madrid", 1)] } : null
+            )
+        )
+    ).rejects.toMatchObject({ stage: "signedOut" });
+    expect(Meta.getSync(db, "homeTimeZone")).toBeNull();
+
+    await syncWith(
+        db,
+        asCloudCall(async () => ({
+            cursor: 2,
+            hasMore: false,
+            rows: [zoneRow("homeTimeZone", "America/Caracas", 2)],
+        }))
+    );
+    expect(Meta.getSync(db, "homeTimeZone")).toBe("America/Caracas");
+    await expect(Effect.runPromise(outboxPendingCount(db))).resolves.toBe(0);
+});
+
+test.each([
+    { joined: false, legacy: "Europe/Madrid", expected: "Europe/Madrid" },
+    { joined: false, legacy: null, expected: "Asia/Tokyo" },
+    { joined: true, legacy: "Europe/Madrid", expected: "Europe/Madrid" },
+    { joined: true, legacy: null, expected: null },
+])(
+    "seeds $expected after a complete pull with legacy=$legacy and joined=$joined",
+    async ({ joined, legacy, expected }) => {
+        const db = migratedDatabase();
+        const membership = vi.spyOn(JoinedProfiles, "activeLedgerIsJoined").mockReturnValue(joined);
+        try {
+            await Effect.runPromise(setSyncEnabled(db, true));
+            const pull: PullFn =
+                legacy === null
+                    ? emptyPull
+                    : asCloudCall(async () => ({
+                          cursor: 1,
+                          hasMore: false,
+                          rows: [zoneRow("timeZone", legacy, 1)],
+                      }));
+            await syncWith(db, pull);
+            expect(Meta.getSync(db, "homeTimeZone")).toBe(expected);
+            await expect(Effect.runPromise(outboxPendingCount(db))).resolves.toBe(expected === null ? 0 : 1);
+        } finally {
+            membership.mockRestore();
+        }
+    }
+);
 
 test("fails a pass that throws as a SyncError, so the engine logs it and keeps listening", async () => {
     const db = migratedDatabase({ foreignKeys: false });

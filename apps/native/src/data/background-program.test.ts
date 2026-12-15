@@ -29,13 +29,6 @@ import * as RecurrenceSweep from "./recurrence-sweep";
 const flush = () => vi.advanceTimersByTimeAsync(0);
 
 vi.mock("expo-notifications", () => ({}));
-const zoneDays = vi.hoisted(() => ({ on: false }));
-vi.mock("./ledger-zone", async (actual) => ({
-    ...(await actual<typeof import("./ledger-zone")>()),
-    get HOME_ZONE_DAYS() {
-        return zoneDays.on;
-    },
-}));
 vi.mock("expo-localization", () => ({
     getCalendars: () => [{ timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }],
     getLocales: () => [],
@@ -73,7 +66,7 @@ describe("background program", () => {
             RecurrenceSweep.layer,
             SystemSync.layer
         ).pipe(
-            Layer.provide(
+            Layer.provideMerge(
                 Layer.mergeAll(
                     Layer.succeed(RecurrenceSweep.RecurrenceWalk, {
                         backfill: () => Effect.promise(() => walk()),
@@ -131,11 +124,9 @@ describe("background program", () => {
         registry.dispose();
         vi.useRealTimers();
         vi.unstubAllEnvs();
-        zoneDays.on = false;
     });
 
     it("replaces the queued Caracas reminder with 21:00 in Madrid when the device zone changes", async () => {
-        zoneDays.on = true;
         vi.stubEnv("TZ", "America/Caracas");
         vi.setSystemTime(new Date("2026-12-14T12:00:00Z"));
         await Effect.runPromise(
@@ -178,19 +169,23 @@ describe("background program", () => {
         expect([...pending.values()]).not.toContainEqual(new Date("2026-12-14T21:00:00-04:00"));
     });
 
-    it("leaves legacy days alone on open and after a home change while device days are active", async () => {
+    it("re-files legacy days on open and after a home change", async () => {
         storeMetaText(db, "homeTimeZone", "Europe/Madrid");
         const original = { date: new Date(1000), day: new Date(123), month: new Date(456) };
         await db
             .insert(transactions)
             .values({ ...original, amount: 10, id: "legacy", income: false, updatedAt: original.date });
         await start();
-        await vi.advanceTimersByTimeAsync(100);
+        await vi.waitFor(() => expect(storedMetaText(db, "dayZone")).toBe("Europe/Madrid"));
+        await expect(db.select().from(transactions)).resolves.toMatchObject([
+            { day: new Date("1970-01-01T00:00:00+01:00"), month: new Date("1970-01-01T00:00:00+01:00") },
+        ]);
         storeMetaText(db, "homeTimeZone", "America/Caracas");
         tableWrites.emit("appMeta");
-        await vi.advanceTimersByTimeAsync(100);
-        await expect(db.select().from(transactions)).resolves.toMatchObject([original]);
-        expect(storedMetaText(db, "dayZone")).toBeNull();
+        await vi.waitFor(() => expect(storedMetaText(db, "dayZone")).toBe("America/Caracas"));
+        await expect(db.select().from(transactions)).resolves.toMatchObject([
+            { day: new Date("1969-12-31T00:00:00-04:00"), month: new Date("1969-12-01T00:00:00-04:00") },
+        ]);
     });
 
     it("reconciles due reminders and rebuilds the widgets only once the sweep has committed", async () => {

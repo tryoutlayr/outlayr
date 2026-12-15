@@ -9,6 +9,7 @@ import { goalProgress, isPayoffPlan } from "@outlayr/money/savings-goal";
 import type { GoalProgress } from "@outlayr/money/savings-goal";
 import type { RateTable } from "@outlayr/money/valuation";
 import { DEVICE_ZONE } from "@outlayr/money/zoned-calendar";
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -97,10 +98,15 @@ const readGoals = (db: Database) =>
         try: () => savingsGoalsQuery(db),
     });
 
-const plansOn = Effect.fn("PayoffPlans.plansOn")(function* plansOn(db: Database, account: Account, now: Date) {
-    const zone = yield* ledgerZoneOf(db);
+const plansOn = Effect.fn("PayoffPlans.plansOn")(function* plansOn(
+    db: Database,
+    account: Account,
+    now: Date,
+    ledgerZone?: LedgerZone
+) {
+    const zone = ledgerZone ?? (yield* ledgerZoneOf(db));
     const [goals, cells, { rates }] = yield* Effect.all(
-        [readGoals(db), settledCellsAt(db, account.id, now), loadValuationIn(db, account.currency)],
+        [readGoals(db), settledCellsAt(db, account.id, now, zone), loadValuationIn(db, account.currency)],
         { concurrency: "unbounded" }
     );
     return goals
@@ -110,7 +116,8 @@ const plansOn = Effect.fn("PayoffPlans.plansOn")(function* plansOn(db: Database,
 
 export const owedPayoffPlans = Effect.fn("PayoffPlans.owedPayoffPlans")(function* owedPayoffPlans(
     db: Database,
-    now: Date = new Date()
+    now: Date = new Date(),
+    zone?: LedgerZone
 ) {
     const [goals, rows] = yield* Effect.all([readGoals(db), accountsRepo.listActive(db)], {
         concurrency: "unbounded",
@@ -121,12 +128,18 @@ export const owedPayoffPlans = Effect.fn("PayoffPlans.owedPayoffPlans")(function
             .filter((row) => (isPerson(row) || toAccountKind(row.kind) === "liability") && planned.has(row.id))
             .map((row) =>
                 Effect.gen(function* owedBy() {
-                    const plans = yield* plansOn(db, row, now);
+                    const plans = yield* plansOn(db, row, now, zone);
                     const live = plans.find((plan) => plan.endedOn === null);
                     if (live === undefined) {
                         return null;
                     }
-                    const balance = yield* settledBalanceAt(db, row, yield* loadValuationIn(db, row.currency), now);
+                    const balance = yield* settledBalanceAt(
+                        db,
+                        row,
+                        yield* loadValuationIn(db, row.currency),
+                        now,
+                        zone
+                    );
                     return balance.exact && balance.value < 0
                         ? { account: row, goalId: live.goal.id, owed: -balance.value, targetDate: live.goal.targetDate }
                         : null;

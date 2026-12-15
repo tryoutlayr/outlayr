@@ -23,7 +23,7 @@ import { subscribeToSettingChanges } from "@/data/database-changes";
 import { drainDevicePendingWrites } from "@/data/pending-writes";
 import { applyRecentRates, pullRatesIfDue } from "@/data/rates";
 import type { PullRatesFn, RateWireRow, RatesError } from "@/data/rates";
-import { mirrorTimeZone } from "@/data/settings-core";
+import { noteDeviceZone } from "@/data/settings-core";
 import { fileWaitingPurchases, takeRepriced } from "@/data/wallet-state-core";
 import type { Database } from "@/db/client";
 import { autologAccessOf } from "@/domain/autolog-cap";
@@ -268,7 +268,7 @@ export const make = Effect.gen(function* make() {
         );
         // A foreground sweep and a pending write can catch up together and both see the old zone.
         const zoneLock = yield* Semaphore.make(1);
-        const zoneRun = Effect.suspend(() => mirrorTimeZone(db, getCalendars()[0]?.timeZone ?? null)).pipe(
+        const zoneRun = Effect.suspend(() => noteDeviceZone(db, getCalendars()[0]?.timeZone ?? null)).pipe(
             zoneLock.withPermits(1),
             failedStep("zone"),
             Effect.flatMap((changed) => (changed ? onZoneChange : Effect.void)),

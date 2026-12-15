@@ -9,6 +9,7 @@ import { migratedSqlite, testDatabase, transactionalDatabase, withAsyncTransacti
 
 import { Meta } from "./app-meta-core";
 import { filingPieces, refileDays } from "./refile-days";
+import { setHomeTimeZone } from "./settings-core";
 
 function zone(name: string) {
     const result = namedZone(name);
@@ -50,6 +51,24 @@ describe("re-filing local ledger days", () => {
             expect.assert(piece && piece[0] <= at, `${name} has no piece for ${new Date(at).toISOString()}`);
             expect({ at, day: piece[2], month: piece[3] }).toStrictEqual({ at, ...filedOn(at, offsetAt) });
         }
+    });
+
+    it("repairs a row filed during a round trip before the watcher runs", async () => {
+        const db = transactionalDatabase();
+        await Effect.runPromise(setHomeTimeZone(db, "America/Caracas"));
+        await Effect.runPromise(refileDays(db, null));
+        await Effect.runPromise(setHomeTimeZone(db, "Europe/Madrid"));
+        const date = new Date("2024-04-01T01:30:00Z");
+        const { day, month } = zonedCalendar(madrid).calendar(date);
+        await db
+            .insert(transactions)
+            .values({ amount: 10, date, day, id: "late", income: false, month, updatedAt: date });
+        await Effect.runPromise(setHomeTimeZone(db, "America/Caracas"));
+
+        await expect(Effect.runPromise(refileDays(db, null))).resolves.toMatchObject({ changed: 1 });
+        await expect(db.select().from(transactions)).resolves.toMatchObject([
+            { day: new Date("2024-03-31T04:00:00Z"), month: new Date("2024-03-01T04:00:00Z") },
+        ]);
     });
 
     it("moves entries and transfers across month and DST boundaries without changing their sync versions", async () => {

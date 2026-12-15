@@ -5,6 +5,7 @@ import { accountsOverview, balanceIn } from "@outlayr/money/account-overview";
 import type { AccountCellRow, DisplayedBalance, AccountsOverview } from "@outlayr/money/account-overview";
 import { utcDateString } from "@outlayr/money/dates";
 import type { RateTable } from "@outlayr/money/valuation";
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import { isNull } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -280,11 +281,12 @@ const readCell = <A>(accountId: string, run: () => PromiseLike<A>) =>
 export const settledCellsAt = Effect.fn("AccountBalance.settledCellsAt")(function* settledCellsAt(
     db: Database,
     accountId: string,
-    now: Date
+    now: Date,
+    ledgerZone?: LedgerZone
 ) {
-    const zone = yield* ledgerZoneOf(db).pipe(
-        Effect.mapError((cause) => new AccountBalanceError({ accountId, cause }))
-    );
+    const zone =
+        ledgerZone ??
+        (yield* ledgerZoneOf(db).pipe(Effect.mapError((cause) => new AccountBalanceError({ accountId, cause }))));
     const [rows, outbound, inbound, outside, moves] = yield* Effect.all(
         [
             readCell(accountId, () => settledAccountCellQuery(db, accountId, now, undefined, zone)),
@@ -443,10 +445,11 @@ export const settledBalanceAt = Effect.fn("AccountBalance.settledBalanceAt")(fun
     db: Database,
     account: Account,
     valuation: Valuation,
-    now: Date
+    now: Date,
+    zone?: LedgerZone
 ) {
     const [cells, { rates }] = yield* Effect.all(
-        [settledCellsAt(db, account.id, now), loadValuationIn(db, valuation.displayCurrency, [account.currency])],
+        [settledCellsAt(db, account.id, now, zone), loadValuationIn(db, valuation.displayCurrency, [account.currency])],
         { concurrency: "unbounded" }
     );
     const { exact, value } = balanceIn(account, cells, valuation.displayCurrency, rates, utcDateString(now.getTime()));

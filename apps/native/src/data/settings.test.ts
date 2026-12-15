@@ -1,12 +1,13 @@
+import { sql } from "drizzle-orm";
 import * as Effect from "effect/Effect";
-import { beforeEach, describe, expect, it } from "vite-plus/test";
+import { beforeEach, describe, expect, it, test } from "vite-plus/test";
 
 import type { Database } from "@/db/client";
-import { migratedDatabase } from "@/db/test-database";
+import { migratedDatabase, transactionalDatabase } from "@/db/test-database";
 
 import { Meta } from "./app-meta-core";
 import type { BoolSettingKey } from "./app-meta-registry";
-import { mirrorTimeZone, remoteEnrichmentOn, seedClockPreference } from "./settings-core";
+import { noteDeviceZone, remoteEnrichmentOn, seedClockPreference, setHomeTimeZone } from "./settings-core";
 
 const makeDb = migratedDatabase;
 
@@ -23,19 +24,30 @@ describe("the 12/24-hour clock", () => {
     });
 });
 
-describe("the mirrored time zone", () => {
-    it("rewrites on a change of this device's zone, never over another device's pulled zone", async () => {
+describe("the device time zone", () => {
+    it("reports only changes on this phone and never mirrors them over a pulled zone", async () => {
         const db = makeDb();
-        const stored = () => Effect.runPromise(Meta.get(db, "timeZone"));
-        await Effect.runPromise(mirrorTimeZone(db, "America/Caracas"));
+        const note = (zone: string | null) => Effect.runPromise(noteDeviceZone(db, zone));
+        await expect(note("America/Caracas")).resolves.toBe(false);
+        expect(Meta.getSync(db, "timeZone")).toBeNull();
         await Effect.runPromise(Meta.set(db, "timeZone", "Pacific/Niue"));
 
-        await Effect.runPromise(mirrorTimeZone(db, "America/Caracas"));
-        await expect(stored()).resolves.toBe("Pacific/Niue");
-
-        await Effect.runPromise(mirrorTimeZone(db, "Europe/Madrid"));
-        await expect(stored()).resolves.toBe("Europe/Madrid");
+        await expect(note("America/Caracas")).resolves.toBe(false);
+        await expect(note(null)).resolves.toBe(false);
+        await expect(note("Europe/Madrid")).resolves.toBe(true);
+        expect(Meta.getSync(db, "timeZoneMirrored")).toBe("Europe/Madrid");
+        expect(Meta.getSync(db, "timeZone")).toBe("Pacific/Niue");
     });
+});
+
+test("rolls back a home change if its completed filing stamp cannot be cleared", async () => {
+    const db = transactionalDatabase();
+    await Effect.runPromise(Meta.set(db, "homeTimeZone", "America/Caracas"));
+    await Effect.runPromise(Meta.set(db, "dayZone", "America/Caracas"));
+    db.run(sql`CREATE TRIGGER block_clear BEFORE DELETE ON appMeta WHEN OLD.key = 'dayZone'
+        BEGIN SELECT RAISE(ABORT, 'busy'); END`);
+    await expect(Effect.runPromise(setHomeTimeZone(db, "Europe/Madrid"))).rejects.toThrow();
+    expect(Meta.getSync(db, "homeTimeZone")).toBe("America/Caracas");
 });
 
 describe("remoteEnrichmentOn", () => {

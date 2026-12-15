@@ -19,6 +19,7 @@ const MOUNT_RESTATE_AFTER_MS = 60_000;
 
 let readingMs = Date.now();
 let clockTimer: ReturnType<typeof setTimeout> | null = null;
+let readLedgerZone: (() => LedgerZone) | undefined;
 let wakeDelay: ((nowMs: number) => number) | null = null;
 let teardown: (() => void)[] = [];
 const subscribers = new Set<() => void>();
@@ -54,8 +55,16 @@ function armClock(): void {
             publish(Date.now());
             armClock();
         },
-        wakeDelay?.(nowMs) ?? nextClockWake(nowMs, null)
+        wakeDelay?.(nowMs) ?? nextClockWake(nowMs, null, readLedgerZone?.())
     );
+}
+
+// The database opens before deferred background work can bind the next dated row.
+export function setClockZoneSource(read: () => LedgerZone): void {
+    readLedgerZone = read;
+    if (clockTimer !== null && wakeDelay === null) {
+        armClock();
+    }
 }
 
 export function bindNextRowSource(read: (afterMs: number) => number | null, zone: LedgerZone): () => void {
@@ -71,6 +80,9 @@ export function bindNextRowSource(read: (afterMs: number) => number | null, zone
     return () => {
         if (wakeDelay === delay) {
             wakeDelay = null;
+            if (clockTimer !== null) {
+                armClock();
+            }
         }
     };
 }
@@ -92,7 +104,12 @@ function start(): void {
         })
     );
 
-    teardown = [() => phase.remove(), ...changes];
+    const zoneChanges = subscribeToTableChanges("appMeta", () => {
+        if (wakeDelay === null) {
+            armClock();
+        }
+    });
+    teardown = [() => phase.remove(), zoneChanges, ...changes];
 }
 
 function stop(): void {
@@ -132,7 +149,7 @@ export function readNow(): number {
 
 /**
  * The one "now" every date-bounded read shares: a screen freezing its own `Date.now()` at mount hides rows saved
- * after it. Moves on a write to any `BOUNDED_TABLES` table, on returning to the foreground, at local midnight, and
+ * after it. Moves on a write to any `BOUNDED_TABLES` table, on returning to the foreground, at ledger midnight, and
  * when the time of a dated row passes.
  */
 export function useNow(): number {
