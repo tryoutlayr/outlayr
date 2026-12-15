@@ -52,6 +52,8 @@ export function planIdForPurchase(db: Database, transactionId: string): string |
 
 const NO_CUOTAS: ReadonlySet<string> = new Set();
 
+// Both run a SQL query during render. The memo ties it to the pending id, so it runs once per pending delete
+// whether or not the caller's compiled cache holds.
 export function usePendingPurchaseRows(db: Database, planId: string | null): ReadonlySet<string> {
     return useMemo(() => (planId === null ? NO_CUOTAS : purchaseGoneIds(db, planId)), [db, planId]);
 }

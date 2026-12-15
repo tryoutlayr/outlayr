@@ -1,6 +1,6 @@
 import { RegistryContext } from "@effect/atom-react/RegistryContext";
 import * as Cause from "effect/Cause";
-import { createContext, use, useCallback, useContext, useMemo, useRef, useState } from "react";
+import { createContext, use, useContext, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
 import { useDatabase } from "@/contexts/local-data-context";
@@ -123,32 +123,30 @@ export function LedgerAdoptionProvider({ children }: { children: ReactNode }) {
         };
     });
 
-    const choose = useCallback(
-        (choice: AdoptionChoice) => {
-            if (accountId == null) {
-                return;
-            }
-            setReconciled("working");
-            setFailed(false);
-            fireAtomCommand(
-                registry,
-                completeAdoptionCommand,
-                { accountId, actions: choiceActions(choice), db },
-                {
-                    onFailure: (cause) => {
-                        console.warn("[outlayr] ledger adoption failed", Cause.squash(cause));
-                        setFailed(true);
-                        setReconciled("ask");
-                    },
-                    onSuccess: () => setReconciled("settled"),
+    const choose = (choice: AdoptionChoice) => {
+        if (accountId == null) {
+            return;
+        }
+        setReconciled("working");
+        setFailed(false);
+        fireAtomCommand(
+            registry,
+            completeAdoptionCommand,
+            { accountId, actions: choiceActions(choice), db },
+            {
+                onFailure: (cause) => {
+                    console.warn("[outlayr] ledger adoption failed", Cause.squash(cause));
+                    setFailed(true);
+                    setReconciled("ask");
                 },
-                SILENT
-            );
-        },
-        [db, accountId, registry]
-    );
+                onSuccess: () => setReconciled("settled"),
+            },
+            SILENT
+        );
+    };
 
-    const value = useMemo(() => ({ choose, failed, status }), [status, failed, choose]);
+    const value = { choose, failed, status };
 
+    // oxlint-disable-next-line react/jsx-no-constructed-context-values -- the compiler caches the object for this provider.
     return <LedgerAdoptionContext.Provider value={value}>{children}</LedgerAdoptionContext.Provider>;
 }

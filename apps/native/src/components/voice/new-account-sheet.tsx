@@ -11,9 +11,9 @@ import { ROUNDED, Text } from "@/components/text";
 import { useSheetBottomPadding } from "@/components/use-sheet-insets";
 import { roundToMinorUnits } from "@/domain/money";
 import { AMOUNT_CEILING, numpadToNumber } from "@/domain/numpad";
-import { useMergedRef } from "@/hooks/use-merged-ref";
 import { useSheetSurface } from "@/hooks/use-sheet-surface";
 import { useTranslation } from "@/i18n/context";
+import { mergeRefs } from "@/lib/merge-refs";
 import { withAlpha } from "@/theme/shade";
 import { useColors } from "@/theme/use-colors";
 
@@ -51,7 +51,7 @@ export function NewAccountSheet({ currency, entryName, onCreate, ref, saveEntry 
     const sheetBottom = useSheetBottomPadding(24);
     const currencyRef = useRef<BottomSheetModal>(null);
     const sheetRef = useRef<BottomSheetModal>(null);
-    const setRefs = useMergedRef(sheetRef, ref);
+    const setRefs = mergeRefs(sheetRef, ref);
     const [name, setName] = useState(entryName);
     const [kind, setKind] = useState(ASSET);
     const [code, setCode] = useState(currency);

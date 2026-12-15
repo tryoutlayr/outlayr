@@ -17,9 +17,9 @@ import type { Category } from "@/data/categories-core";
 import type { Database } from "@/db/client";
 import { formatAmount } from "@/domain/money";
 import { numberToNumpad, numpadToNumber } from "@/domain/numpad";
-import { useMergedRef } from "@/hooks/use-merged-ref";
 import { useSheetSurface } from "@/hooks/use-sheet-surface";
 import { useLanguage, useTranslation } from "@/i18n/context";
+import { mergeRefs } from "@/lib/merge-refs";
 import { useColors } from "@/theme/use-colors";
 
 import { AmountEntrySheet } from "./amount-entry-sheet";
@@ -53,7 +53,7 @@ export function SplitSheet({ db, income, total, code, minorUnits, allocations, o
     const [amountText, setAmountText] = useState("");
     const sheetBottom = useSheetBottomPadding(0);
 
-    const setRefs = useMergedRef(sheetRef, ref);
+    const setRefs = mergeRefs(sheetRef, ref);
 
     const byId = new Map<string, Category>();
     for (const parent of categories) {

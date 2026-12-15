@@ -11,7 +11,7 @@ import { Text } from "@/components/text";
 import { toolbarIcon } from "@/components/toolbar-icons";
 import { useSetting } from "@/contexts/display-settings-context";
 import { useGlobalCurrency } from "@/data/app-meta";
-import { useBudgetContributions, useBurndown, useExpenseContributions, useMainBudget } from "@/data/budgets";
+import { burndownOf, useBudgetContributions, useExpenseContributions, useMainBudget } from "@/data/budgets";
 import { useDeferredDelete } from "@/data/use-deferred-delete";
 import { useNow } from "@/data/use-now";
 import type { Database } from "@/db/client";
@@ -61,7 +61,6 @@ export function OverallBudgetDetail({ db, onDone }: { db: Database; onDone: () =
     const calendar = { firstDayOfMonth, firstWeekday };
     const contributions = useExpenseContributions(db, nowMs);
     const budget = useMainBudget(db, nowMs, contributions, periodOffset);
-    const burndown = useBurndown(contributions, nowMs, budget?.type === BUDGET_TYPE.day ? null : budget, null);
     const transactions = useBudgetContributions(
         db,
         null,
@@ -74,6 +73,8 @@ export function OverallBudgetDetail({ db, onDone }: { db: Database; onDone: () =
     if (!budget) {
         return <View className="bg-background flex-1" />;
     }
+
+    const burndown = burndownOf(contributions, nowMs, budget.type === BUDGET_TYPE.day ? null : budget, null);
 
     const deleteBudget = () => {
         requestDelete(budget.id);

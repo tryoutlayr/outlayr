@@ -10,7 +10,7 @@ import { ScreenHeader } from "@/components/screen-header";
 import { Text } from "@/components/text";
 import { useSetting } from "@/contexts/display-settings-context";
 import { useGlobalCurrency } from "@/data/app-meta";
-import { useBurndown, useCategoryBudget } from "@/data/budgets";
+import { burndownOf, useCategoryBudget } from "@/data/budgets";
 import { useDeferredDelete } from "@/data/use-deferred-delete";
 import { useNow } from "@/data/use-now";
 import type { Database } from "@/db/client";
@@ -51,12 +51,6 @@ export function BudgetDetail({ db, id, onDone }: { db: Database; id: string; onD
     const nowMs = useNow();
     const [periodOffset, setPeriodOffset] = useState(0);
     const { budget, transactions, periodsBack, contributions } = useCategoryBudget(db, id, nowMs, periodOffset);
-    const burndown = useBurndown(
-        contributions,
-        nowMs,
-        budget?.type === BUDGET_TYPE.day ? null : budget,
-        budget?.categoryId ?? null
-    );
     const { requestDelete } = useDeferredDelete("budget");
     const limitSheetRef = useRef<BottomSheetModal>(null);
     const firstDayOfMonth = useSetting("firstDayOfMonth");
@@ -68,6 +62,13 @@ export function BudgetDetail({ db, id, onDone }: { db: Database; id: string; onD
     if (!budget) {
         return <View className="bg-background flex-1" />;
     }
+
+    const burndown = burndownOf(
+        contributions,
+        nowMs,
+        budget.type === BUDGET_TYPE.day ? null : budget,
+        budget.categoryId ?? null
+    );
 
     const deleteBudget = () => {
         requestDelete(budget.id);

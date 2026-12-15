@@ -18,7 +18,7 @@ import { cn } from "@/components/tw";
 import { useDisplaySettings, useSetting } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
 import type { CategoryBudgetView, MainBudgetView } from "@/data/budgets";
-import { compareBudgetSeverity, earliestDate, useBurndown, useBurndowns } from "@/data/budgets";
+import { burndownOf, burndownsOf, compareBudgetSeverity, earliestDate } from "@/data/budgets";
 import { useCategoryMeta } from "@/data/categories";
 import { useLedgerZone } from "@/data/ledger-zone";
 import { useDeferredDelete } from "@/data/use-deferred-delete";
@@ -112,8 +112,8 @@ export function BalancesCategories({
     const { pendingId, requestDelete } = useDeferredDelete("budget");
     const main = mainRow?.id === pendingId ? null : mainRow;
     const budgets = allBudgets.filter((budget) => budget.id !== pendingId);
-    const mainBurndown = useBurndown(contributions, nowMs, main, null);
-    const burndowns = useBurndowns(contributions, nowMs, budgets);
+    const mainBurndown = burndownOf(contributions, nowMs, main, null);
+    const burndowns = burndownsOf(contributions, nowMs, budgets);
 
     if (contributions.length === 0 && mainRow === null && allBudgets.length === 0) {
         return (

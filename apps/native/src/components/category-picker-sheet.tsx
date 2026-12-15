@@ -16,9 +16,9 @@ import type { Category } from "@/data/categories-core";
 import { useRecentCategoryIds } from "@/data/category-recents";
 import type { Database } from "@/db/client";
 import { expandedForSelectedCategory, searchCategoryTree } from "@/domain/category-search";
-import { useMergedRef } from "@/hooks/use-merged-ref";
 import { useSheetSurface } from "@/hooks/use-sheet-surface";
 import { useTranslation } from "@/i18n/context";
+import { mergeRefs } from "@/lib/merge-refs";
 import { useColors } from "@/theme/use-colors";
 
 import {
@@ -74,7 +74,7 @@ export function CategoryPickerSheet({
     const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
     const sheetBottom = useSheetBottomPadding(0);
 
-    const setRefs = useMergedRef(sheetRef, ref);
+    const setRefs = mergeRefs(sheetRef, ref);
 
     const [seededFor, setSeededFor] = useState<string | null | undefined>(undefined);
 

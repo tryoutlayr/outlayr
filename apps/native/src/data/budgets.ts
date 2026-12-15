@@ -17,7 +17,6 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Atom from "effect/reactivity/Atom";
 import { getCalendars } from "expo-localization";
-import { useMemo } from "react";
 
 import { useLedgerZone } from "@/data/ledger-zone";
 import type { Database } from "@/db/client";
@@ -219,46 +218,42 @@ export function useMainBudget(
     };
 }
 
-export function useBurndown(
+export function burndownOf(
     contributions: readonly ExpenseContribution[],
     nowMs: number,
     budget: { amount: number; window: BudgetWindow } | null,
     categoryId: string | null = null
 ): Burndown | null {
-    return useMemo(() => {
-        if (!budget) {
-            return null;
-        }
-        return buildBurndown(contributions, {
-            categoryId,
-            limit: budget.amount,
-            now: new Date(nowMs),
-            window: budget.window,
-        });
-    }, [contributions, budget, nowMs, categoryId]);
+    if (!budget) {
+        return null;
+    }
+    return buildBurndown(contributions, {
+        categoryId,
+        limit: budget.amount,
+        now: new Date(nowMs),
+        window: budget.window,
+    });
 }
 
-export function useBurndowns(
+export function burndownsOf(
     contributions: readonly ExpenseContribution[],
     nowMs: number,
     budgetList: readonly CategoryBudgetView[]
 ): Map<string, Burndown> {
-    return useMemo(() => {
-        const now = new Date(nowMs);
-        const series = new Map<string, Burndown>();
-        for (const budget of budgetList) {
-            series.set(
-                budget.id,
-                buildBurndown(contributions, {
-                    categoryId: budget.categoryId,
-                    limit: budget.amount,
-                    now,
-                    window: budget.window,
-                })
-            );
-        }
-        return series;
-    }, [contributions, budgetList, nowMs]);
+    const now = new Date(nowMs);
+    const series = new Map<string, Burndown>();
+    for (const budget of budgetList) {
+        series.set(
+            budget.id,
+            buildBurndown(contributions, {
+                categoryId: budget.categoryId,
+                limit: budget.amount,
+                now,
+                window: budget.window,
+            })
+        );
+    }
+    return series;
 }
 
 export function useCategoryBudgetCount(db: Database): number {

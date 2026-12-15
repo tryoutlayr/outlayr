@@ -13,9 +13,9 @@ import { Text } from "@/components/text";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
 import type { InstallmentRow } from "@/data/installments-core";
 import { formatAmount } from "@/domain/money";
-import { useMergedRef } from "@/hooks/use-merged-ref";
 import { useSheetSurface } from "@/hooks/use-sheet-surface";
 import { useLanguage, useTranslation } from "@/i18n/context";
+import { mergeRefs } from "@/lib/merge-refs";
 import { withAlpha } from "@/theme/shade";
 import { useMaterialColors } from "@/theme/use-material-colors";
 
@@ -38,7 +38,7 @@ export function CuotaSheet({ accountId, count, currency, earliest, onDismiss, re
     const insets = useSafeAreaInsets();
     const sheetSurface = useSheetSurface();
     const sheetRef = useRef<BottomSheetModal>(null);
-    const setRefs = useMergedRef(sheetRef, ref);
+    const setRefs = mergeRefs(sheetRef, ref);
     return (
         <BottomSheetModal
             backgroundStyle={{ backgroundColor: sheetSurface }}

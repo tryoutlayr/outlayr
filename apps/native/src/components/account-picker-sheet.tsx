@@ -13,9 +13,9 @@ import type { Account } from "@/data/accounts-core";
 import { useMeta } from "@/data/app-meta";
 import type { Database } from "@/db/client";
 import { pickerOrder } from "@/domain/account-order";
-import { useMergedRef } from "@/hooks/use-merged-ref";
 import { useSheetSurface } from "@/hooks/use-sheet-surface";
 import { useTranslation } from "@/i18n/context";
+import { mergeRefs } from "@/lib/merge-refs";
 import { withAlpha } from "@/theme/shade";
 import { useColors } from "@/theme/use-colors";
 
@@ -68,7 +68,7 @@ export function AccountPickerSheet({
     const sheetRef = useRef<BottomSheetModal>(null);
     const sheetBottom = useSheetBottomPadding(40);
 
-    const setRefs = useMergedRef(sheetRef, ref);
+    const setRefs = mergeRefs(sheetRef, ref);
 
     const pick = (account: Account | null) => {
         onSelect(account);

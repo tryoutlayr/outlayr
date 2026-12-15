@@ -43,16 +43,7 @@ const HERMES_SOURCE = [
     "packages/money/src/**",
     "packages/importer/src/**",
 ];
-const MANUAL_MEMO_FILES = [
-    "apps/native/src/data/budgets.ts",
-    "apps/native/src/data/categories.ts",
-    "apps/native/src/data/installment-reads.ts",
-    "apps/native/src/data/transactions.ts",
-    "apps/native/src/hooks/use-merged-ref.ts",
-    "apps/native/src/lib/auth-session.tsx",
-    "apps/native/src/lib/ledger-adoption.tsx",
-    "apps/native/src/lib/use-day-card-share.ts",
-];
+const MANUAL_MEMO_FILES = ["apps/native/src/data/installment-reads.ts", "apps/native/src/data/transactions.ts"];
 const SHIPPED_SOURCE = ["apps/native/src/**", "apps/site/src/**", "apps/app/src/**", "packages/*/src/**"];
 const TEST_FILES = ["**/*.test.{ts,tsx,mts,cts,js,jsx,mjs,cjs}", "**/*.spec.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"];
 const NODE_SIDE_FILES = [

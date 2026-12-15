@@ -4,7 +4,7 @@ import * as Effect from "effect/Effect";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import * as Schema from "effect/Schema";
-import { createContext, useCallback, useContext, useMemo, useState } from "react";
+import { createContext, useContext, useState } from "react";
 import type { ReactNode } from "react";
 
 import { AUTH_RESTORE_BUDGET_MS, authGate } from "@/domain/auth-gate";
@@ -59,17 +59,18 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
 function LiveSession({ children }: { children: ReactNode }) {
     const { data: session, isPending } = useAuthClientSession();
     const [provisional, setProvisional] = useState(false);
-    const restoreExpired = AsyncResult.isSuccess(useAtomValue(restoreBudgetAtom));
-
-    const begin = useCallback(() => setProvisional(true), []);
-    const activate = useCallback(() => setProvisional(false), []);
-    const reject = useCallback(() => setProvisional(false), []);
+    // Read on its own line: a hook call nested in `AsyncResult.isSuccess(...)` leaves the session view uncached.
+    const restoreBudget = useAtomValue(restoreBudgetAtom);
     const restoring = isPending && storedCookie() !== "";
-    const value = useMemo(
-        () => ({ ...sessionView(session, restoring, provisional, restoreExpired), activate, begin, reject }),
-        [activate, begin, restoring, provisional, reject, restoreExpired, session]
-    );
+    const restoreExpired = AsyncResult.isSuccess(restoreBudget);
+    const value = {
+        ...sessionView(session, restoring, provisional, restoreExpired),
+        activate: () => setProvisional(false),
+        begin: () => setProvisional(true),
+        reject: () => setProvisional(false),
+    };
 
+    // oxlint-disable-next-line react/jsx-no-constructed-context-values -- the compiler caches the object for this provider.
     return <AuthSessionContext.Provider value={value}>{children}</AuthSessionContext.Provider>;
 }
 

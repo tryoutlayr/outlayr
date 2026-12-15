@@ -73,9 +73,9 @@ import type { TransferLogRow } from "@/domain/transfer-log-rows";
 import { useAiGate } from "@/hooks/use-ai-gate";
 import { useReviewAsk } from "@/hooks/use-review-ask";
 import { useLanguage, useTranslation } from "@/i18n/context";
+import { shareDayCard } from "@/lib/day-card-share";
 import { isPad } from "@/lib/is-pad";
 import { posthog } from "@/lib/posthog";
-import { useDayCardShare } from "@/lib/use-day-card-share";
 import { useTransactionRowActions } from "@/lib/use-transaction-row-actions";
 import { useScreenSize, useTablet, useWideScreen } from "@/navigation/screen-frame";
 import { selectedOrFirst } from "@/navigation/wide-split";
@@ -517,7 +517,6 @@ export function Log() {
     const pendingCuotas = usePendingCuotas(db, pendingId);
     const openRowActions = useTransactionRowActions(nowMs, requestDelete);
     const cardOptions = { currency, showCents, swapTimeLabel, use24Hour, zone };
-    const shareDay = useDayCardShare(cardOptions);
     const isPending = (row: PendingDeleteRow) =>
         goesWithPendingDelete(row, pendingId, pendingCuotas) || pendingPurchase.has(row.id);
     // Filtered like the day sections, or a deleted future row lingers under the undo toast.
@@ -805,7 +804,7 @@ export function Log() {
                     first={section.first}
                     plain
                     label={monthly ? formatMonthTitle(section.day, language, zone) : undefined}
-                    onShare={monthly ? undefined : () => shareDay(section)}
+                    onShare={monthly ? undefined : () => shareDayCard(section, cardOptions)}
                 />
             )}
             renderItem={({ item }) => (

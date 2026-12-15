@@ -1,7 +1,6 @@
 import { valueCell } from "@outlayr/money/currency-totals";
 import { allocationsFor } from "@outlayr/money/split";
 import { and, asc, eq, isNull } from "drizzle-orm";
-import { useMemo } from "react";
 
 import type { Database } from "@/db/client";
 import { categories, transactionSplits, transactions } from "@/db/schema";
@@ -38,20 +37,18 @@ export function useCategoryMeta(db: Database): Map<string, CategoryMetaRow> {
             .from(categories)
             .where(isNull(categories.deletedAt))
     );
-    return useMemo(() => {
-        const byId = new Map<string, CategoryMetaRow>();
-        for (const row of rows) {
-            byId.set(row.id, {
-                color: row.color,
-                emoji: row.emoji,
-                icon: row.icon,
-                name: row.name,
-                parentId: row.parentId,
-                preset: row.preset,
-            });
-        }
-        return byId;
-    }, [rows]);
+    const byId = new Map<string, CategoryMetaRow>();
+    for (const row of rows) {
+        byId.set(row.id, {
+            color: row.color,
+            emoji: row.emoji,
+            icon: row.icon,
+            name: row.name,
+            parentId: row.parentId,
+            preset: row.preset,
+        });
+    }
+    return byId;
 }
 
 // All-time and unfiltered by date, like Swift's `Category.allTransactions`. Each entry is the category's own spend;

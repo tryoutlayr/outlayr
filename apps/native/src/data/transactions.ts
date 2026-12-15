@@ -59,6 +59,8 @@ export function useDecoratedRows<Row extends { categoryId: string | null }>(
     rows: readonly Row[]
 ): (Row & CategoryDisplay)[] {
     const meta = useCategoryMeta(db);
+    // `growing` keeps state between calls, so the compiler counts each call as a mutation and would rebuild it with
+    // `rows`; it must live as long as `meta` to keep decorated row objects through a page grow.
     const decorate = useMemo(
         () =>
             growing(
@@ -146,7 +148,7 @@ export function useLoggedTransactions(db: Database, nowMs: number, days: number,
     const head = useDecoratedRows(db, headData);
     const tail = useDecoratedRows(db, tailRead.rows);
 
-    return useMemo(() => ({ head, reachedEnd, splitMs, tail }), [head, reachedEnd, splitMs, tail]);
+    return { head, reachedEnd, splitMs, tail };
 }
 
 /** Reads nothing while `enabled` is off, or once the first entry is too old for the card. */

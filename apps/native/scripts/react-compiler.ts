@@ -41,12 +41,13 @@ const FUNCTION_TYPES = new Set([
     "ObjectMethod",
 ]);
 
-// Each call builds a list's sections or a screen's totals from every row it shows. The compiler drops such a
-// cache without a diagnostic when a value stays live across a later hook call, and every render then rebuilds
-// it and hands the list new data. Keys are callee names, values the number of calls in the file.
+// Each call builds a list's sections, a screen's totals or a context value. The compiler drops such a cache
+// without a diagnostic (a value live across a later hook call, a hook call nested in a plain call's arguments),
+// and every render then rebuilds it and hands its consumers new data. Values count the calls in the file.
 const CACHED_CALLS: Record<string, Record<string, number>> = {
     "src/data/accounts.ts": { netWorthSeries: 1 },
     "src/data/use-insights.ts": { windowsOf: 2 },
+    "src/lib/auth-session.tsx": { sessionView: 1 },
     "src/screens/accounts/detail.tsx": { groupByDay: 1 },
     "src/screens/budgets/components/budget-detail-view.tsx": { groupByDay: 1 },
     "src/screens/log/index.tsx": { groupByDay: 1, joinDaySections: 1 },

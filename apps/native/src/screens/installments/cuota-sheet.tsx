@@ -12,9 +12,9 @@ import { useDisplaySettings } from "@/contexts/display-settings-context";
 import type { InstallmentRow } from "@/data/installments-core";
 import { formatTargetDate } from "@/domain/dates";
 import { formatAmount } from "@/domain/money";
-import { useMergedRef } from "@/hooks/use-merged-ref";
 import { useSheetSurface } from "@/hooks/use-sheet-surface";
 import { useLanguage, useTranslation } from "@/i18n/context";
+import { mergeRefs } from "@/lib/merge-refs";
 import { CompactDatePicker } from "@/screens/budgets/components/compact-date-picker";
 import { EditorRow } from "@/screens/budgets/components/editor-row";
 
@@ -36,7 +36,7 @@ export interface CuotaSheetProps {
 export function CuotaSheet({ accountId, count, currency, earliest, onDismiss, ref, row }: CuotaSheetProps) {
     const sheetSurface = useSheetSurface();
     const sheetRef = useRef<BottomSheetModal>(null);
-    const setRefs = useMergedRef(sheetRef, ref);
+    const setRefs = mergeRefs(sheetRef, ref);
     return (
         <BottomSheetModal
             backgroundStyle={{ backgroundColor: sheetSurface }}
