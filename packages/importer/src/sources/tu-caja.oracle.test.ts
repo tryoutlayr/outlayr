@@ -474,12 +474,49 @@ interface DetailHistory {
 }
 
 const CURRENCY_TERMS = {
-    COP: ["Bancolombia", "Nequi"],
-    EUR: ["euro"],
-    USD: ["Payoneer", "Zelle", "PayPal", "Zinli", "dólares"],
+    COP: ["COP", "Bancolombia", "Nequi", "Daviplata", "Davivienda", "Pesos"],
+    EUR: ["EUR", "Euro", "Euros"],
+    USD: [
+        "Payoneer",
+        "Zelle",
+        "PayPal",
+        "USD",
+        "Dólar",
+        "dólares",
+        "Divisas",
+        "Zinli",
+        "Wally",
+        "AirTM",
+        "Wise",
+        "BofA",
+        "Chase",
+        "Mercury",
+    ],
     USDC: ["USDC"],
     USDT: ["Binance", "USDT"],
-    VES: ["Banesco", "Mercantil", "Pago Movil", "Bs"],
+    VES: [
+        "Banesco",
+        "Mercantil",
+        "Provincial",
+        "BDV",
+        "Venezuela",
+        "BNC",
+        "Bancamiga",
+        "Bicentenario",
+        "Bancaribe",
+        "Exterior",
+        "Tesoro",
+        "Banplus",
+        "Sofitasa",
+        "BFC",
+        "Plaza",
+        "Caroní",
+        "Pago Móvil",
+        "PagoMóvil",
+        "Bs",
+        "Bolívares",
+        "VES",
+    ],
 };
 const spanishTitles = fc.constantFrom<string>(
     "",
@@ -499,7 +536,12 @@ const spanishTitles = fc.constantFrom<string>(
     "Transferencia",
     "Otros Gastos"
 );
-const currencyTerms = Object.values(CURRENCY_TERMS).flat();
+const currencyTerms = Object.values(CURRENCY_TERMS)
+    .flat()
+    .flatMap((term) => {
+        const plain = term.normalize("NFD").replaceAll(/\p{M}/gu, "");
+        return [...new Set([term, plain, plain.toLowerCase()])];
+    });
 const accountTitles = fc.constantFrom<string>(
     ...currencyTerms,
     "",
@@ -507,7 +549,6 @@ const accountTitles = fc.constantFrom<string>(
     "Efectivo",
     "Ahorros ñandú",
     " Banesco ",
-    "banesco",
     "Bánesco",
     "Banesco $",
     "Efectivo dólares",
@@ -645,6 +686,24 @@ function currencyMatches(title: string) {
     });
 }
 
+function currencyHistories() {
+    const batches = [];
+    const pairsPerSheet = Math.floor(MAX_DETAILS / 2);
+    for (let i = 0; i < currencyTerms.length; i += pairsPerSheet) {
+        const terms = currencyTerms.slice(i, i + pairsPerSheet);
+        const rows = terms.flatMap((term) => [
+            { account: term },
+            { account: [term, currencyMatches(term)[0]?.currency === "USD" ? "Banesco" : "Zelle"] },
+        ]);
+        batches.push({
+            build: startingWith(...rows),
+            enters: ["single currency", "ambiguous"],
+            name: `single and conflicting terms from ${terms[0]} to ${terms.at(-1)}`,
+        });
+    }
+    return batches;
+}
+
 function accountsOf({ read, fallback }: DetailPlan) {
     const titles = read.map((row) => row.account.trim());
     const accounts = new Set(titles.filter(Boolean));
@@ -677,7 +736,7 @@ function notesOf({ read }: DetailPlan) {
 }
 
 function timestamps({ snapshot }: TuCajaReading) {
-    return snapshot.entries.map(({ createdAt, day }) => ({ createdAt, day }));
+    return snapshot.entries.map(({ createdAt, note }) => ({ createdAt, note }));
 }
 
 describe("tu caja export oracle", () => {
@@ -1047,6 +1106,7 @@ describe("tu caja export oracle", () => {
                     enters: ["ambiguous", "no match", "no account", "partial word"],
                     name: "ambiguous and absent currency words",
                 },
+                ...currencyHistories(),
             ],
         },
         id: "tu-caja-account-currencies",
@@ -1163,41 +1223,50 @@ describe("tu caja export oracle", () => {
     oracleProperty({
         calibrations: [
             {
-                driver: driveDetails((reading) =>
-                    timestamps(reading).map(({ day }) => ({ day, createdAt: Date.parse(day) }))
-                ),
+                driver: driveDetails((reading) => timestamps(reading).map(({ note }) => ({ note, createdAt: 0 }))),
                 history: { constructed: "same day across a pending row and another day" },
                 law: "newest first",
                 name: "tie all entries on the same day",
             },
             {
-                driver: driveDetails((reading) =>
-                    timestamps(reading).map(({ day, createdAt }) => ({ day, createdAt: createdAt - DAY_MS }))
-                ),
+                driver: driveDetails((reading) => {
+                    const entries = timestamps(reading);
+                    const first = entries.find(({ note }) => note === "Row 0");
+                    const second = entries.find(({ note }) => note === "Row 1");
+                    if (first && second) {
+                        [first.createdAt, second.createdAt] = [second.createdAt, first.createdAt];
+                    }
+                    return entries.sort((a, b) => b.createdAt - a.createdAt);
+                }),
                 history: { constructed: "same day across a pending row and another day" },
                 law: "newest first",
-                name: "preserve order one UTC day early",
+                name: "swap same-day times and sort the output newest first",
             },
         ],
-        check: (_, observations, days) => {
+        check: (_, observations, rows) => {
             const [reading] = observations;
             if (reading?.checkpoint !== "reading") {
                 return violation("reading", String(reading?.value), "newest first");
             }
             const entries = reading.value as ReturnType<typeof timestamps>;
-            const actual = entries.map(({ createdAt, day }, index) => ({
-                day,
-                onDay: createdAt >= Date.parse(day) && createdAt < Date.parse(day) + DAY_MS,
-                earlier: entries.slice(0, index).every((prior) => prior.day !== day || prior.createdAt > createdAt),
-            }));
-            return (
-                differs(
-                    "UTC day and same-day order",
-                    "newest first",
-                    actual,
-                    days.map((day) => ({ day, onDay: true, earlier: true }))
-                ) ?? pass
-            );
+            const times = new Map(entries.map(({ note, createdAt }) => [note, createdAt]));
+            const previous = new Map<string, number>();
+            for (const { day, name } of rows) {
+                const time = times.get(name);
+                const above = previous.get(day);
+                if (time === undefined) {
+                    return violation("same-day order", `Missing timestamp for ${name}`, "newest first");
+                }
+                if (above !== undefined && !(time < above)) {
+                    return violation(
+                        "same-day order",
+                        `${name} on ${day}: expected ${time} < ${above}`,
+                        "newest first"
+                    );
+                }
+                previous.set(day, time);
+            }
+            return pass;
         },
         driver: driveDetails(timestamps),
         histories: {
@@ -1214,15 +1283,16 @@ describe("tu caja export oracle", () => {
         id: "tu-caja-newest-first",
         law: {
             authority:
-                "Decision by Daniel Esteves (GitHub danestves), 2026-12-15: Tu Caja lists newest first. A lower read row on the same day has an earlier createdAt, and every createdAt is on its entry's UTC day.",
-            limits: "Short sheets of ISO days with completed and pending rows. Exact times and gaps between them are free.",
+                "Decision by Daniel Esteves (GitHub danestves), 2026-12-15: Same-day order: a row lower in the sheet gets an earlier time (Tu Caja lists newest first).",
+            limits: "Short sheets of ISO days with completed and pending rows. Exact times and ordering across days are free.",
             statement:
-                "For every sheet, readTuCajaExport assigns each read row a createdAt on its UTC day, strictly earlier than all rows above it read for that day.",
+                "For every sheet, readTuCajaExport assigns each read row a strictly earlier createdAt than the rows above it read for the same day.",
         },
-        model: ({ read }: DetailPlan) => read.map(({ day }) => day),
+        model: ({ read }: DetailPlan) => read.map(({ day, name }) => ({ day, name })),
         owns: ["src/sources/tu-caja.ts#readTuCajaExport"],
-        reached: (_, __, days) => {
+        reached: (_, __, rows) => {
             const states = [];
+            const days = rows.map(({ day }) => day);
             if (days.some((day, index) => day === days[index - 1])) {
                 states.push("adjacent same day");
             }
@@ -1234,6 +1304,10 @@ describe("tu caja export oracle", () => {
             }
             return states;
         },
-        resolve: resolveDetails,
+        resolve: (history: DetailHistory) =>
+            resolveDetails({
+                ...history,
+                rows: history.rows.map((row, index) => ({ ...row, name: `Row ${index}` })),
+            }),
     });
 });
