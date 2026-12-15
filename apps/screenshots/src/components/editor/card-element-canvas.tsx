@@ -7,7 +7,6 @@ const CARD_BASE_WIDTH = 330;
 
 const DEFAULT_ICON_BACKGROUND = "#c2371b";
 
-
 export function CardElementCanvas({ element, locale, cW }: { element: CardElement; locale: string; cW: number }) {
   const k = cW / CARD_BASE_WIDTH;
   switch (element.variant) {
@@ -48,7 +47,6 @@ function CardIcon({
       }}
     >
       {icon && (
-        // eslint-disable-next-line @next/next/no-img-element
         <img
           src={icon}
           alt=""

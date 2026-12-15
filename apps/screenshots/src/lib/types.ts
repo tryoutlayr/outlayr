@@ -10,6 +10,7 @@ export type Device =
   | "duo-outer-landscape"
   | "duo-inner"
   | "duo-inner-landscape"
+  | "visionos"
   | "tvos"
   | "watchos"
   | "carplay"
@@ -111,7 +112,7 @@ export type CardElement = {
   iconBackground?: string;
 };
 
-/** Soft circle of colour behind one slide's device. x/y/size are 0-1 fractions. */
+/** Center is relative to the canvas, diameter relative to its width. */
 export type SlideGlow = {
   color: string;
   x: number;
@@ -236,7 +237,7 @@ export type Scene = {
   captionAlign: "auto" | "left" | "center";
   /** App icon and name above every caption, except the feature graphic. */
   brandLockup?: boolean;
-  /** "light" draws a cream phone frame instead of the PNG bezel (iPhone and Android portrait). */
+  /** Light frames cover phones, landscape tablets and the upright Duo pair. */
   deviceFinish?: "frame" | "light";
 };
 

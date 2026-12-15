@@ -24,10 +24,14 @@ export function BackgroundControls({ slide, theme, onChange }: Props) {
   // Keep partial hex input local so typing "#0B" or clearing the field doesn't
   // write an invalid color into the slide (or drop it out of custom mode).
   const [draft, setDraft] = React.useState(customColor);
-  React.useEffect(() => setDraft(customColor), [customColor]);
+  const [draftFor, setDraftFor] = React.useState(customColor);
+  if (draftFor !== customColor) {
+    setDraftFor(customColor);
+    setDraft(customColor);
+  }
 
   return (
-    <div className="space-y-1.5">
+    <div className="stack-1.5">
       <Label className="text-xs">Background</Label>
       <Select
         value={mode}
@@ -69,11 +73,11 @@ export function BackgroundControls({ slide, theme, onChange }: Props) {
         </div>
       )}
       {mode === "custom" && (
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           Caption text switches to a readable colour when the theme&apos;s colours would be too faint.
         </p>
       )}
-      <div className="space-y-1.5 border-t pt-2">
+      <div className="stack-1.5 border-t pt-2">
         <label className="flex cursor-pointer items-start gap-2 text-xs">
           <input
             type="checkbox"
@@ -113,7 +117,7 @@ function GlowControls({
 }) {
   const patch = (next: Partial<NonNullable<Slide["glow"]>>) => onChange({ ...glow, ...next });
   return (
-    <div className="space-y-2 rounded-md border bg-muted/30 p-2">
+    <div className="stack-2 rounded-md border bg-muted/30 p-2">
       <div className="flex items-center gap-2">
         <input
           type="color"
@@ -145,7 +149,7 @@ function GlowSlider({
   onChange: (value: number) => void;
 }) {
   return (
-    <div className="space-y-0.5">
+    <div className="stack-0.5">
       <div className="flex items-center justify-between">
         <Label className="text-[11px] text-muted-foreground">{label}</Label>
         <span className="text-[11px] tabular-nums text-muted-foreground">{value}%</span>

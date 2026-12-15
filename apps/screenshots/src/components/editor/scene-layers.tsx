@@ -6,8 +6,6 @@ import * as React from "react";
 import { img } from "@/lib/image-cache";
 import type { Callout, Scene, Theme } from "@/lib/types";
 
-// ---------- Colour helpers ----------
-
 export function shade(hex: string, percent: number) {
   const c = hex.replace("#", "");
   const num = parseInt(c.length === 3 ? c.split("").map((x) => x + x).join("") : c, 16);
@@ -30,8 +28,6 @@ function hash01(n: number) {
   const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
   return x - Math.floor(x);
 }
-
-// ---------- Backdrop ----------
 
 type BackdropProps = {
   scene: Scene;
@@ -265,7 +261,6 @@ function SceneDecor({
     );
   }
 
-  // Sparkles: four-point stars scattered with a fixed seed per screen.
   const stars: { x: number; y: number; s: number; o: number }[] = [];
   for (let i = 0; i < screens; i++) {
     for (let j = 0; j < 5; j++) {
@@ -298,8 +293,6 @@ function SceneDecor({
     </svg>
   );
 }
-
-// ---------- Device depth ----------
 
 /**
  * Shadow, glow and 3D tilt around a device frame. The wrapper is always the
@@ -359,16 +352,16 @@ export function DeviceDepth({
   );
 }
 
-// ---------- Magnified callout ----------
-
 /**
  * A loupe showing part of the screenshot at `zoom`× the size it appears on the
- * device. `screenWidth` is the device's on-canvas screen width in canvas px.
+ * device. `screenWidth` is the device's on-canvas screen width in canvas px;
+ * `shortSide` is the lens's shorter side in canvas px.
  */
 export function CalloutLoupe({
   callout,
   src,
   screenWidth,
+  shortSide,
   cW,
   accent,
   hideEmpty,
@@ -376,12 +369,15 @@ export function CalloutLoupe({
   callout: Callout;
   src: string;
   screenWidth: number;
+  shortSide?: number;
   cW: number;
   accent: string;
   hideEmpty?: boolean;
 }) {
   const resolved = img(src);
   const border = Math.max(3, cW * 0.009);
+  // Treatment artwork uses elliptical corners. Other decks keep a constant radius on wide lenses.
+  const radius = callout.shape === "circle" ? "50%" : shortSide === undefined ? "14%" : `${shortSide * 0.14}px`;
   // An export without a screenshot shouldn't ship an empty lens.
   if (!resolved && hideEmpty) return null;
   return (
@@ -390,7 +386,7 @@ export function CalloutLoupe({
         position: "relative",
         width: "100%",
         height: "100%",
-        borderRadius: callout.shape === "circle" ? "50%" : "14%",
+        borderRadius: radius,
         overflow: "hidden",
         background: "#0f0f12",
         boxShadow: `0 0 0 ${border}px #ffffff, 0 ${cW * 0.025}px ${cW * 0.06}px rgba(0,0,0,0.32)`,

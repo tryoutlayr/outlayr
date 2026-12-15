@@ -1,247 +1,37 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { DEFAULT_SCREENSHOT_FONT_ID, PROJECT_SCHEMA_VERSION, SCREENSHOT_FONTS, STORAGE_KEY, orientationOf } from "./constants";
-import { cleanHexColor } from "./clean-hex-color";
-import { cleanImportedFont } from "./clean-imported-font";
+import { STORAGE_KEY } from "./constants";
 import { DEFAULT_PROJECT } from "./defaults";
-import { coerceLocalized } from "./locale";
-import { projectValidationError } from "./project-validation";
-import { cleanCallout, cleanLook, cleanScene } from "./scene";
-import { cleanTypography } from "./typography";
-import type { CardElement, Device, ElementTransform, ImageElement, Look, ProjectState, ScreenshotFontId, Slide, SlideGlow, TextElement } from "./types";
+import { normalizeProject } from "./project-schema";
+import type { Device, ProjectState } from "./types";
+import { sameJson } from "./utils";
 
 const HISTORY_LIMIT = 50;
 // Coalesce rapid edits (typing, slider drags) into a single undo step.
 const COALESCE_MS = 500;
 // Debounce file/localStorage writes — frequent enough to feel instant, infrequent enough not to thrash disk.
 const SAVE_DEBOUNCE_MS = 600;
-
-function cleanTransform(value: unknown): ElementTransform | undefined {
-  if (!value || typeof value !== "object") return undefined;
-  const raw = value as Partial<ElementTransform>;
-  const required = [raw.x, raw.y, raw.width, raw.height];
-  if (!required.every((n) => typeof n === "number" && Number.isFinite(n))) return undefined;
-  return {
-    x: raw.x!,
-    y: raw.y!,
-    width: Math.max(1, raw.width!),
-    height: Math.max(1, raw.height!),
-    ...(typeof raw.rotation === "number" && Number.isFinite(raw.rotation)
-      ? { rotation: raw.rotation }
-      : {}),
-    ...(typeof raw.zIndex === "number" && Number.isFinite(raw.zIndex)
-      ? { zIndex: raw.zIndex }
-      : {}),
-  };
-}
-
-function cleanTextElement(value: unknown): TextElement | undefined {
-  if (!value || typeof value !== "object") return undefined;
-  const raw = value as Partial<TextElement>;
-  if (typeof raw.id !== "string" || !raw.id.trim()) return undefined;
-  const transform = cleanTransform(raw.transform);
-  if (!transform) return undefined;
-  return {
-    id: raw.id,
-    text: coerceLocalized(raw.text as unknown),
-    transform,
-    ...(typeof raw.fontSize === "number" && Number.isFinite(raw.fontSize)
-      ? { fontSize: raw.fontSize }
-      : {}),
-    ...(typeof raw.fontWeight === "number" && Number.isFinite(raw.fontWeight)
-      ? { fontWeight: raw.fontWeight }
-      : {}),
-    ...(typeof raw.color === "string" ? { color: raw.color } : {}),
-    ...(raw.align === "left" || raw.align === "center" || raw.align === "right"
-      ? { align: raw.align }
-      : {}),
-  };
-}
-
-function cleanImageElement(value: unknown): ImageElement | undefined {
-  if (!value || typeof value !== "object") return undefined;
-  const raw = value as Partial<ImageElement>;
-  if (typeof raw.id !== "string" || !raw.id.trim() || typeof raw.src !== "string") return undefined;
-  const transform = cleanTransform(raw.transform);
-  if (!transform) return undefined;
-  return {
-    id: raw.id,
-    src: raw.src,
-    transform,
-    ...(raw.fit === "cover" || raw.fit === "contain" ? { fit: raw.fit } : {}),
-    ...(raw.fade &&
-    typeof raw.fade === "object" &&
-    ["top", "bottom", "left", "right"].includes(raw.fade.edge as string) &&
-    typeof raw.fade.amount === "number" &&
-    Number.isFinite(raw.fade.amount)
-      ? {
-          fade: {
-            edge: raw.fade.edge,
-            amount: Math.max(0, Math.min(100, raw.fade.amount)),
-          },
-        }
-      : {}),
-  };
-}
-
-function cleanCardElement(value: unknown): CardElement | undefined {
-  if (!value || typeof value !== "object") return undefined;
-  const raw = value as Partial<CardElement>;
-  if (typeof raw.id !== "string" || !raw.id.trim()) return undefined;
-  const transform = cleanTransform(raw.transform);
-  if (!transform) return undefined;
-  if (raw.variant !== "stat" && raw.variant !== "notification" && raw.variant !== "bubble") return undefined;
-  return {
-    id: raw.id,
-    variant: raw.variant,
-    transform,
-    ...(raw.label !== undefined ? { label: coerceLocalized(raw.label as unknown) } : {}),
-    ...(raw.title !== undefined ? { title: coerceLocalized(raw.title as unknown) } : {}),
-    ...(raw.body !== undefined ? { body: coerceLocalized(raw.body as unknown) } : {}),
-    ...(raw.meta !== undefined ? { meta: coerceLocalized(raw.meta as unknown) } : {}),
-    ...(typeof raw.iconSrc === "string" ? { iconSrc: raw.iconSrc } : {}),
-    ...(typeof raw.iconBackground === "string" ? { iconBackground: raw.iconBackground } : {}),
-  };
-}
-
-function cleanSlideGlow(value: unknown): SlideGlow | undefined {
-  if (!value || typeof value !== "object") return undefined;
-  const raw = value as Partial<SlideGlow>;
-  const color = typeof raw.color === "string" ? cleanHexColor(raw.color) : undefined;
-  if (!color) return undefined;
-  const x = typeof raw.x === "number" && Number.isFinite(raw.x) ? Math.min(1, Math.max(0, raw.x)) : 0.5;
-  const y = typeof raw.y === "number" && Number.isFinite(raw.y) ? Math.min(1, Math.max(0, raw.y)) : 0.5;
-  const size = typeof raw.size === "number" && Number.isFinite(raw.size) ? Math.min(2, Math.max(0.05, raw.size)) : 0.8;
-  return { color, x, y, size };
-}
-
-// Early builds had a "Classic Serif" that rendered exactly like Georgia.
-const LEGACY_FONT_IDS: Record<string, ScreenshotFontId> = { "classic-serif": "template-serif" };
-
-function cleanFontId(value: unknown, hasImportedFont: boolean): ScreenshotFontId {
-  if (typeof value !== "string") return DEFAULT_SCREENSHOT_FONT_ID;
-  const id = LEGACY_FONT_IDS[value] ?? value;
-  if (!Object.prototype.hasOwnProperty.call(SCREENSHOT_FONTS, id)) return DEFAULT_SCREENSHOT_FONT_ID;
-  // "Imported font" without a file behind it would render the fallback.
-  if (id === "self-hosted" && !hasImportedFont) return DEFAULT_SCREENSHOT_FONT_ID;
-  return id as ScreenshotFontId;
-}
-
-// Migrate older projects into the current schema while keeping legacy decks
-// visually stable until they explicitly opt into connected canvas.
-function migrateSlide(slide: Slide): Slide {
-  const backgroundColor = cleanHexColor(slide.backgroundColor);
-  const transforms = slide.transforms
-    ? Object.fromEntries(
-        Object.entries(slide.transforms)
-          .map(([id, transform]) => [id, cleanTransform(transform)])
-          .filter((entry): entry is [string, ElementTransform] => !!entry[1]),
-      )
-    : undefined;
-  const textElements = Array.isArray(slide.textElements)
-    ? slide.textElements.map(cleanTextElement).filter((t): t is TextElement => !!t)
-    : undefined;
-  const imageElements = Array.isArray(slide.imageElements)
-    ? slide.imageElements.map(cleanImageElement).filter((image): image is ImageElement => !!image)
-    : undefined;
-  const cardElements = Array.isArray(slide.cardElements)
-    ? slide.cardElements.map(cleanCardElement).filter((card): card is CardElement => !!card)
-    : undefined;
-  const glow = cleanSlideGlow(slide.glow);
-  const headlineAccentColor = cleanHexColor(slide.headlineAccentColor);
-  const callout = cleanCallout(slide.callout);
-
-  return {
-    ...slide,
-    label: coerceLocalized(slide.label as unknown),
-    headline: coerceLocalized(slide.headline as unknown),
-    typography: cleanTypography(slide.typography),
-    ...(backgroundColor ? { backgroundColor } : { backgroundColor: undefined }),
-    ...(glow ? { glow } : { glow: undefined }),
-    ...(headlineAccentColor ? { headlineAccentColor } : { headlineAccentColor: undefined }),
-    ...(transforms && Object.keys(transforms).length > 0 ? { transforms } : { transforms: undefined }),
-    ...(textElements && textElements.length > 0 ? { textElements } : { textElements: undefined }),
-    ...(imageElements && imageElements.length > 0 ? { imageElements } : { imageElements: undefined }),
-    ...(cardElements && cardElements.length > 0 ? { cardElements } : { cardElements: undefined }),
-    ...(callout ? { callout } : { callout: undefined }),
-  };
-}
-
-function mergeWithDefaults(parsed: Partial<ProjectState>): ProjectState {
-  const validationError = projectValidationError(parsed);
-  if (validationError) throw new Error(validationError);
-  const connectedCanvas =
-    typeof parsed.connectedCanvas === "boolean"
-      ? parsed.connectedCanvas
-      : false;
-  const themeId =
-    typeof parsed.themeId === "string" && parsed.themeId.trim()
-      ? parsed.themeId
-      : DEFAULT_PROJECT.themeId;
-  const importedFont = cleanImportedFont(parsed.importedFont);
-  const scene = cleanScene(parsed.scene);
-  const savedLooks = Array.isArray(parsed.savedLooks)
-    ? parsed.savedLooks.map(cleanLook).filter((look): look is Look => !!look)
-    : [];
-  const fontId = cleanFontId(parsed.fontId, !!importedFont);
-  const slidesByDevice = parsed.slidesByDevice
-    ? Object.fromEntries(
-        Object.entries(parsed.slidesByDevice).map(([device, slides]) => [
-          device,
-          Array.isArray(slides)
-            ? slides.map((slide) => {
-                const migrated = migrateSlide(slide as Slide);
-                // The Play Store banner deck only has one layout. Normalising
-                // here (not while editing) keeps it out of undo history.
-                return device === "feature-graphic" && migrated.layout !== "feature-graphic"
-                  ? { ...migrated, layout: "feature-graphic" as const, transforms: undefined, screenshotSecondary: undefined }
-                  : migrated;
-              })
-            : [],
-        ]),
-      )
-    : {};
-  const merged: ProjectState = {
-    ...DEFAULT_PROJECT,
-    ...parsed,
-    schemaVersion: PROJECT_SCHEMA_VERSION,
-    themeId,
-    fontId,
-    ...(importedFont ? { importedFont } : { importedFont: undefined }),
-    ...(scene ? { scene } : { scene: undefined }),
-    ...(savedLooks.length > 0 ? { savedLooks } : { savedLooks: undefined }),
-    connectedCanvas,
-    slidesByDevice: {
-      ...DEFAULT_PROJECT.slidesByDevice,
-      ...slidesByDevice,
-    } as ProjectState["slidesByDevice"],
-  };
-  // Duo decks are fixed to one orientation each; keep the project's in step.
-  merged.orientation = orientationOf(merged.device, merged.orientation);
-  // Clamp the active locale into the project's locale list so a stale
-  // `locale` (e.g. from a project that dropped languages) doesn't show blank.
-  if (!merged.locales || merged.locales.length === 0) {
-    merged.locales = [...DEFAULT_PROJECT.locales];
-  }
-  if (!merged.locales.includes(merged.locale)) {
-    merged.locale = merged.locales[0];
-  }
-  return merged;
-}
+// How often an idle editor asks whether the project file changed under it
+// (an agent or script wrote it, or another tab saved).
+const DISK_POLL_MS = 3000;
 
 function loadFromLocalStorage(): ProjectState | null {
   if (typeof window === "undefined") return null;
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
-    return mergeWithDefaults(JSON.parse(raw) as Partial<ProjectState>);
+    return normalizeProject(JSON.parse(raw) as Partial<ProjectState>);
   } catch {
     return null;
   }
 }
 
+/**
+ * `current` is false when the file is missing or reading it changed something
+ * (an older format, a retired deck, a repaired value), so it should be written back.
+ */
 async function loadFromFile(): Promise<
-  { ok: true; state: ProjectState | null; revision: string | null } | { ok: false; error: string }
+  { ok: true; state: ProjectState | null; revision: string | null; current: boolean } | { ok: false; error: string }
 > {
   if (typeof window === "undefined") return { ok: false, error: "Window is not available" };
   try {
@@ -249,25 +39,38 @@ async function loadFromFile(): Promise<
     const json = (await resp.json()) as { ok: boolean; state: Partial<ProjectState> | null; error?: string };
     if (!resp.ok || !json.ok) return { ok: false, error: json.error || `HTTP ${resp.status}` };
     const revision = resp.headers.get("etag");
-    if (!json.state) return { ok: true, state: null, revision };
-    return { ok: true, state: mergeWithDefaults(json.state), revision };
+    if (!json.state) return { ok: true, state: null, revision, current: false };
+    const state = normalizeProject(json.state);
+    return { ok: true, state, revision, current: sameJson(state, json.state) };
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : "Project file could not be loaded" };
   }
 }
 
-function saveToLocalStorage(state: ProjectState): { ok: true } | { ok: false; error: string } {
-  if (typeof window === "undefined") return { ok: true };
+// The browser copy is only a fallback for when the file can't be read, so a
+// full or blocked localStorage is not a failed save: the file is what counts.
+function saveToLocalStorage(state: ProjectState) {
+  if (typeof window === "undefined") return;
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    return { ok: true };
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e);
-    return { ok: false, error: msg };
+  } catch {
+    // Quota exceeded or storage blocked.
   }
 }
 
-async function saveToFile(state: ProjectState, revision: string | null): Promise<{ ok: true; revision: string | null } | { ok: false; error: string }> {
+/** The file's current revision without its contents, or undefined if it can't be read. */
+async function diskRevision(): Promise<string | undefined> {
+  try {
+    const resp = await fetch("/api/project/revision", { cache: "no-store", signal: AbortSignal.timeout(5000) });
+    if (!resp.ok) return undefined;
+    const json = (await resp.json()) as { revision?: unknown };
+    return typeof json.revision === "string" ? json.revision : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+async function saveToFile(state: ProjectState, revision: string | null): Promise<{ ok: true; revision: string | null } | { ok: false; error: string; conflict: boolean }> {
   try {
     const resp = await fetch("/api/project", {
       method: "POST",
@@ -276,10 +79,11 @@ async function saveToFile(state: ProjectState, revision: string | null): Promise
       signal: AbortSignal.timeout(15000),
     });
     const json = (await resp.json()) as { ok: boolean; error?: string };
-    if (!resp.ok || !json.ok) return { ok: false, error: json.error || `HTTP ${resp.status}` };
+    // 412: the file no longer matches the revision this editor last saw.
+    if (!resp.ok || !json.ok) return { ok: false, error: json.error || `HTTP ${resp.status}`, conflict: resp.status === 412 };
     return { ok: true, revision: resp.headers.get("etag") };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+    return { ok: false, error: e instanceof Error ? e.message : String(e), conflict: false };
   }
 }
 
@@ -302,25 +106,41 @@ export function useProject() {
   const fileRevision = useRef<string | null>(null);
   const unsaved = useRef(false);
   const [retry, setRetry] = useState(0);
+  // True from the moment a save is scheduled until the latest one settles.
+  const pendingSave = useRef(false);
+  // A state that came straight from disk: it is already saved.
+  const fromDisk = useRef<ProjectState | null>(null);
+  const [conflict, setConflict] = useState(false);
+  const [diskLoads, setDiskLoads] = useState(0);
+
+  // History stacks live in refs: only whether each is empty is rendered, and
+  // that is mirrored into state whenever a project is committed.
+  const pastRef = useRef<ProjectState[]>([]);
+  const futureRef = useRef<ProjectState[]>([]);
+  const lastPushAt = useRef(0);
+  const [history, setHistory] = useState({ canUndo: false, canRedo: false });
+  const syncHistory = useCallback(() => {
+    const canUndo = pastRef.current.length > 0;
+    const canRedo = futureRef.current.length > 0;
+    setHistory((h) => (h.canUndo === canUndo && h.canRedo === canRedo ? h : { canUndo, canRedo }));
+  }, []);
 
   // Run updates once, outside React render/updater replay. Async callbacks also
   // see the latest state before React has committed the next render.
   const commit = useCallback((next: ProjectState) => {
     stateRef.current = next;
     _setState(next);
-  }, []);
-
-  // History stacks live in refs — they don't drive any rendered UI, so
-  // mutating them never needs to re-render.
-  const pastRef = useRef<ProjectState[]>([]);
-  const futureRef = useRef<ProjectState[]>([]);
-  const lastPushAt = useRef(0);
+    syncHistory();
+  }, [syncHistory]);
 
   // Hydrate: prefer file (git-tracked) → localStorage (cache) → defaults.
   // localStorage is consulted first for instant paint, then file overwrites if present.
   useEffect(() => {
     let cancelled = false;
     const cached = loadFromLocalStorage();
+    // localStorage only exists after mount; reading it during render would
+    // make the first client render differ from the server's.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (cached) commit(cached);
 
     void (async () => {
@@ -329,6 +149,9 @@ export function useProject() {
       if (fromFile.ok) {
         fileRevision.current = fromFile.revision;
         if (fromFile.state) {
+          // Nothing to write when the file already holds exactly this: opening
+          // the editor then leaves the file, and its git status, untouched.
+          if (fromFile.current) fromDisk.current = fromFile.state;
           commit(fromFile.state);
         } else {
           commit(DEFAULT_PROJECT);
@@ -341,13 +164,14 @@ export function useProject() {
       pastRef.current = [];
       futureRef.current = [];
       lastPushAt.current = 0;
+      syncHistory();
       setHydrated(true);
     })();
 
     return () => {
       cancelled = true;
     };
-  }, [commit]);
+  }, [commit, syncHistory]);
 
   // A refresh inside the debounce window must not silently discard edits.
   useEffect(() => {
@@ -360,14 +184,47 @@ export function useProject() {
     return () => window.removeEventListener("beforeunload", warn);
   }, []);
 
-  // Debounced autosave to BOTH localStorage (fast, offline) and file (git-trackable).
+  // Replace the open project with the file's. Without `force` this only
+  // happens while there is nothing unsaved to lose. The replaced project stays
+  // one Undo away either way.
+  const loadDisk = useCallback(async (force: boolean): Promise<"loaded" | "same" | "busy" | "failed"> => {
+    const fromFile = await loadFromFile();
+    if (!fromFile.ok || !fromFile.state) return "failed";
+    if (!force && (unsaved.current || pendingSave.current)) return "busy";
+    if (!force && fromFile.revision === fileRevision.current) return "same";
+    fileRevision.current = fromFile.revision;
+    pastRef.current.push(stateRef.current);
+    if (pastRef.current.length > HISTORY_LIMIT) pastRef.current.shift();
+    futureRef.current.length = 0;
+    lastPushAt.current = 0;
+    unsaved.current = false;
+    fromDisk.current = fromFile.state;
+    setConflict(false);
+    setSaveError(null);
+    commit(fromFile.state);
+    setDiskLoads((count) => count + 1);
+    return "loaded";
+  }, [commit]);
+
   useEffect(() => {
     if (!hydrated || !fileReady) return;
     if (timer.current) clearTimeout(timer.current);
     const revision = ++saveRevision.current;
+    if (state === fromDisk.current) {
+      // Loaded from the file a moment ago: writing it back would only race
+      // whoever is editing that file.
+      pendingSave.current = false;
+      saveToLocalStorage(state);
+      setSavedAt(Date.now());
+      return;
+    }
+    // Any other project ends that: coming back to the loaded one through
+    // Undo/Redo is an edit like any other and has to be written.
+    fromDisk.current = null;
+    pendingSave.current = true;
     setSavedAt(null);
     timer.current = setTimeout(() => {
-      const localResult = saveToLocalStorage(state);
+      saveToLocalStorage(state);
       // Serialize requests so a slow older write cannot overwrite a newer edit.
       saveQueue.current = saveQueue.current.then(async () => {
         if (revision !== saveRevision.current) return;
@@ -375,19 +232,27 @@ export function useProject() {
         // Advance even if another edit arrived while this request was in flight.
         if (fileResult.ok) fileRevision.current = fileResult.revision;
         if (revision !== saveRevision.current) return;
-        if (!fileResult.ok) {
+        pendingSave.current = false;
+        if (!fileResult.ok && fileResult.conflict && !unsaved.current) {
+          // Nothing here was edited (this was the write that follows opening
+          // the project), so there is nothing to choose between: follow the file.
+          // An edit made while this was in flight keeps it open and saves next.
+          if ((await loadDisk(false)) === "failed") setSaveError(`File save failed: ${fileResult.error}`);
+        } else if (!fileResult.ok) {
+          setConflict(fileResult.conflict);
           setSaveError(`File save failed: ${fileResult.error}`);
         } else {
           unsaved.current = false;
+          setConflict(false);
           setSavedAt(Date.now());
-          setSaveError(localResult.ok ? null : localResult.error);
+          setSaveError(null);
         }
       });
     }, SAVE_DEBOUNCE_MS);
     return () => {
       if (timer.current) clearTimeout(timer.current);
     };
-  }, [state, hydrated, fileReady, retry]);
+  }, [state, hydrated, fileReady, retry, loadDisk]);
 
   // `history: false` is for navigation (device, orientation, locale): it isn't
   // an edit, so it neither takes an undo step nor clears redo. Undo still
@@ -432,8 +297,54 @@ export function useProject() {
     commit(next);
   }, [commit]);
 
+  // Follow the file while idle, so an agent's edit to app-store-screenshots.json
+  // (or a save from another tab) shows up without a manual reload.
+  useEffect(() => {
+    if (!hydrated || !fileReady) return;
+    let stopped = false;
+    let checking = false;
+    // A revision already looked at, so a file that can't be loaded isn't refetched every tick.
+    let seen: string | null = null;
+    const check = async () => {
+      if (checking || document.hidden || unsaved.current || pendingSave.current) return;
+      checking = true;
+      try {
+        const revision = await diskRevision();
+        if (stopped || !revision || revision === fileRevision.current || revision === seen) return;
+        if ((await loadDisk(false)) !== "busy") seen = revision;
+      } finally {
+        checking = false;
+      }
+    };
+    const interval = setInterval(check, DISK_POLL_MS);
+    window.addEventListener("focus", check);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      stopped = true;
+      clearInterval(interval);
+      window.removeEventListener("focus", check);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [hydrated, fileReady, loadDisk]);
+
+  // After a conflict the user decides which version wins; nothing is overwritten silently.
+  const resolveConflict = useCallback(async (keep: "mine" | "disk") => {
+    if (keep === "disk") {
+      if ((await loadDisk(true)) === "failed") setSaveError("The project file on disk could not be loaded.");
+      return;
+    }
+    const revision = await diskRevision();
+    if (!revision) {
+      setSaveError("File save failed: the project file could not be checked. Try again.");
+      return;
+    }
+    fileRevision.current = revision;
+    setConflict(false);
+    setRetry((value) => value + 1);
+  }, [loadDisk]);
+
   // "Reset all devices" resets the decks only. App name, theme, font, icon and
-  // especially `locales` (which has no editor UI) are project settings.
+  // languages are project settings.
   const reset = useCallback(() => {
     setState((prev) => ({ ...prev, slidesByDevice: DEFAULT_PROJECT.slidesByDevice }), { coalesce: false });
   }, [setState]);
@@ -448,18 +359,25 @@ export function useProject() {
     }), { coalesce: false });
   }, [setState]);
 
+  const retrySave = useCallback(() => setRetry((value) => value + 1), []);
+
   return {
     state,
     setState,
     hydrated,
     savedAt,
     saveError,
-    retrySave: fileReady ? () => setRetry((value) => value + 1) : undefined,
+    retrySave: fileReady ? retrySave : undefined,
+    /** The last save was refused because the file changed on disk. */
+    conflict,
+    resolveConflict,
+    /** Counts projects loaded from disk after the first, for announcing them. */
+    diskLoads,
     reset,
     resetDevice,
     undo,
     redo,
-    canUndo: pastRef.current.length > 0,
-    canRedo: futureRef.current.length > 0,
+    canUndo: history.canUndo,
+    canRedo: history.canRedo,
   };
 }

@@ -1,27 +1,27 @@
 "use client";
 import * as React from "react";
-import { MAC_RATIO, MAC_TITLE_BAR, PHONE_SCREEN } from "@/lib/constants";
-import { bezelGeometry, isDuoDevice, type DuoDevice } from "@/lib/frame-assets";
-import type { Device } from "@/lib/types";
+import { type DuoDevice } from "@/lib/devices";
+import { LIGHT_ASPECT, LIGHT_SCREEN, LIGHT_DUO, lightFrame, FRAME_ASPECT, MAC_TITLE_BAR, MOCKUP_SRC, PHONE_SCREEN, bezelGeometry, captureFits, fillsFromTop } from "@/lib/frame-assets";
+import type { Device, Orientation, Scene } from "@/lib/types";
 import { img, imgSize } from "@/lib/image-cache";
 
 type FrameProps = {
   src: string;
-  alt?: string;
   style?: React.CSSProperties;
   /** When true, hide EmptySlot placeholder (so it doesn't bake into exports). */
   hideEmpty?: boolean;
 };
 
-// iPhone — uses pre-measured mockup.png overlay
-export function Phone({ src, alt = "", style, hideEmpty }: FrameProps) {
+type FrameComponent = React.ComponentType<FrameProps>;
+
+function Phone({ src, style, hideEmpty }: FrameProps) {
   const resolved = img(src);
   return (
-    <div style={{ position: "relative", aspectRatio: "1022 / 2082", ...style }}>
+    <div style={{ position: "relative", aspectRatio: FRAME_ASPECT.iphone, ...style }}>
       {/* The screen layer covers the bezel's centre, so the exporter checks the
           whole mockup (its visible bezel) rather than its hidden middle. */}
       <img
-        src={img("/mockup.png")}
+        src={img(MOCKUP_SRC)}
         alt=""
         data-export-check="full"
         style={{ display: "block", width: "100%", height: "100%" }}
@@ -43,7 +43,7 @@ export function Phone({ src, alt = "", style, hideEmpty }: FrameProps) {
         {resolved ? (
           <img
             src={resolved}
-            alt={alt}
+            alt=""
             style={{ display: "block", width: "100%", height: "100%", objectFit: "cover", objectPosition: "top" }}
             draggable={false}
           />
@@ -55,10 +55,23 @@ export function Phone({ src, alt = "", style, hideEmpty }: FrameProps) {
   );
 }
 
-export function AndroidPhone({ src, alt = "", style, hideEmpty }: FrameProps) {
+// Show spatial captures directly, without a hardware bezel.
+function Capture({ src, style, hideEmpty }: FrameProps) {
   const resolved = img(src);
   return (
-    <div style={{ position: "relative", aspectRatio: "9 / 19.5", ...style }}>
+    <div style={{ ...style, overflow: "hidden", background: "#121214", borderRadius: "2.5% / 4%",
+      boxShadow: "0 18px 60px rgba(0,0,0,.22)" }}>
+      {resolved ? (
+        <img src={resolved} alt="" draggable={false} style={{ width: "100%", height: "100%", objectFit: "contain" }} />
+      ) : hideEmpty ? null : <EmptySlot />}
+    </div>
+  );
+}
+
+function AndroidPhone({ src, style, hideEmpty }: FrameProps) {
+  const resolved = img(src);
+  return (
+    <div style={{ position: "relative", aspectRatio: FRAME_ASPECT.android, ...style }}>
       <div
         style={{
           width: "100%",
@@ -99,8 +112,8 @@ export function AndroidPhone({ src, alt = "", style, hideEmpty }: FrameProps) {
           {resolved ? (
             <img
               src={resolved}
-              alt={alt}
-              style={{ display: "block", width: "100%", height: "100%", objectFit: "cover", objectPosition: "top" }}
+              alt=""
+              style={{ display: "block", width: "100%", height: "100%", objectFit: "contain", objectPosition: "center" }}
               draggable={false}
             />
           ) : hideEmpty ? null : (
@@ -112,10 +125,10 @@ export function AndroidPhone({ src, alt = "", style, hideEmpty }: FrameProps) {
   );
 }
 
-export function AndroidTabletP({ src, alt = "", style, hideEmpty }: FrameProps) {
+function AndroidTabletP({ src, style, hideEmpty }: FrameProps) {
   const resolved = img(src);
   return (
-    <div style={{ position: "relative", aspectRatio: "5 / 8", ...style }}>
+    <div style={{ position: "relative", aspectRatio: FRAME_ASPECT.tabletPortrait, ...style }}>
       <div
         style={{
           width: "100%",
@@ -155,8 +168,8 @@ export function AndroidTabletP({ src, alt = "", style, hideEmpty }: FrameProps) 
           {resolved ? (
             <img
               src={resolved}
-              alt={alt}
-              style={{ display: "block", width: "100%", height: "100%", objectFit: "cover", objectPosition: "top" }}
+              alt=""
+              style={{ display: "block", width: "100%", height: "100%", objectFit: "contain", objectPosition: "center" }}
               draggable={false}
             />
           ) : hideEmpty ? null : (
@@ -168,10 +181,10 @@ export function AndroidTabletP({ src, alt = "", style, hideEmpty }: FrameProps) 
   );
 }
 
-export function AndroidTabletL({ src, alt = "", style, hideEmpty }: FrameProps) {
+function AndroidTabletL({ src, style, hideEmpty }: FrameProps) {
   const resolved = img(src);
   return (
-    <div style={{ position: "relative", aspectRatio: "8 / 5", ...style }}>
+    <div style={{ position: "relative", aspectRatio: FRAME_ASPECT.tabletLandscape, ...style }}>
       <div
         style={{
           width: "100%",
@@ -211,8 +224,8 @@ export function AndroidTabletL({ src, alt = "", style, hideEmpty }: FrameProps) 
           {resolved ? (
             <img
               src={resolved}
-              alt={alt}
-              style={{ display: "block", width: "100%", height: "100%", objectFit: "cover", objectPosition: "top" }}
+              alt=""
+              style={{ display: "block", width: "100%", height: "100%", objectFit: "contain", objectPosition: "center" }}
               draggable={false}
             />
           ) : hideEmpty ? null : (
@@ -224,25 +237,10 @@ export function AndroidTabletL({ src, alt = "", style, hideEmpty }: FrameProps) 
   );
 }
 
-const LIGHT_SCREEN = {
-  iphone: 1320 / 2868,
-  android: 1080 / 2400,
-  "ipad-landscape": 2752 / 2064,
-  "android-tablet-landscape": 2560 / 1600,
-};
-
 const LIGHT_PHONE = { bezel: 3, radius: 17, screenRadius: 14, edge: 0.46, rim: 1.84 };
 const LIGHT_TABLET = { bezel: 2.3, radius: 4.4, screenRadius: 2.2, edge: 0.2, rim: 0.8 };
 
-// Sized from the capture so the bezel never crops it.
-export const LIGHT_ASPECT = {
-  iphone: 1 / (0.94 / LIGHT_SCREEN.iphone + 0.06),
-  android: 1 / (0.94 / LIGHT_SCREEN.android + 0.06),
-  "ipad-landscape": 1 / (0.954 / LIGHT_SCREEN["ipad-landscape"] + 0.046),
-  "android-tablet-landscape": 1 / (0.954 / LIGHT_SCREEN["android-tablet-landscape"] + 0.046),
-};
-
-function DrawnLightDevice({ src, alt = "", style, hideEmpty, device }: FrameProps & { device: keyof typeof LIGHT_ASPECT }) {
+function DrawnLightDevice({ src, style, hideEmpty, device }: FrameProps & { device: keyof typeof LIGHT_SCREEN }) {
   const resolved = img(src);
   const screen = LIGHT_SCREEN[device];
   const aspect = LIGHT_ASPECT[device];
@@ -274,7 +272,7 @@ function DrawnLightDevice({ src, alt = "", style, hideEmpty, device }: FrameProp
           {resolved ? (
             <img
               src={resolved}
-              alt={alt}
+              alt=""
               style={{ display: "block", width: "100%", height: "100%", objectFit: "cover", objectPosition: "top" }}
               draggable={false}
             />
@@ -287,25 +285,9 @@ function DrawnLightDevice({ src, alt = "", style, hideEmpty, device }: FrameProp
   );
 }
 
-export function LightPhone(props: FrameProps) {
-  return <DrawnLightDevice device="iphone" {...props} />;
-}
-
-export function LightAndroidPhone(props: FrameProps) {
-  return <DrawnLightDevice device="android" {...props} />;
-}
-
-export function LightIPadLandscape(props: FrameProps) {
-  return <DrawnLightDevice device="ipad-landscape" {...props} />;
-}
-
-export function LightAndroidTabletLandscape(props: FrameProps) {
-  return <DrawnLightDevice device="android-tablet-landscape" {...props} />;
-}
-
 // Mac window: title bar + a content area that is exactly 16:10, the Mac App
 // Store's own aspect, so a full-screen or 16:10 capture fills it uncropped.
-export function MacWindow({ src, alt = "", style, hideEmpty }: FrameProps) {
+function MacWindow({ src, style, hideEmpty }: FrameProps) {
   const resolved = img(src);
   const titleBar = `${(MAC_TITLE_BAR / (1 + MAC_TITLE_BAR)) * 100}%`;
   const light = (color: string) => (
@@ -321,13 +303,13 @@ export function MacWindow({ src, alt = "", style, hideEmpty }: FrameProps) {
     />
   );
   return (
-    <div style={{ position: "relative", aspectRatio: `${MAC_RATIO}`, ...style }}>
+    <div style={{ position: "relative", aspectRatio: FRAME_ASPECT.mac, ...style }}>
       <div
         style={{
           width: "100%",
           height: "100%",
           // Circular corners: the vertical radius is scaled by the frame aspect.
-          borderRadius: `1.1% / ${1.1 * MAC_RATIO}%`,
+          borderRadius: `1.1% / ${1.1 * FRAME_ASPECT.mac}%`,
           background: "#1C1C1E",
           boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.12), 0 18px 60px rgba(0,0,0,0.40)",
           overflow: "hidden",
@@ -356,7 +338,7 @@ export function MacWindow({ src, alt = "", style, hideEmpty }: FrameProps) {
           {resolved ? (
             <img
               src={resolved}
-              alt={alt}
+              alt=""
               style={{ display: "block", width: "100%", height: "100%", objectFit: "cover", objectPosition: "top" }}
               draggable={false}
             />
@@ -369,10 +351,10 @@ export function MacWindow({ src, alt = "", style, hideEmpty }: FrameProps) {
   );
 }
 
-export function IPad({ src, alt = "", style, hideEmpty }: FrameProps) {
+function IPad({ src, style, hideEmpty }: FrameProps) {
   const resolved = img(src);
   return (
-    <div style={{ position: "relative", aspectRatio: "770 / 1000", ...style }}>
+    <div style={{ position: "relative", aspectRatio: FRAME_ASPECT.ipad, ...style }}>
       <div
         style={{
           width: "100%",
@@ -412,7 +394,7 @@ export function IPad({ src, alt = "", style, hideEmpty }: FrameProps) {
           {resolved ? (
             <img
               src={resolved}
-              alt={alt}
+              alt=""
               style={{ display: "block", width: "100%", height: "100%", objectFit: "cover", objectPosition: "top" }}
               draggable={false}
             />
@@ -425,32 +407,15 @@ export function IPad({ src, alt = "", style, hideEmpty }: FrameProps) {
   );
 }
 
-// ---------- iPhone Duo ----------
 // Geometry comes from Apple's bezel in public/frames/ (measured by
 // /api/frames) or, without one, a drawn frame whose screen has the capture's
 // exact aspect. The frame fits itself inside whatever box it is given, so a
 // placement saved with a different bezel never stretches it.
 
-// A capture whose aspect is off by more than this is letterboxed rather than
-// cropped: cropping would cut real UI, which is worse than a visible bar.
-// Loose enough for every size a device accepts: Apple Watch slots differ from
-// the Ultra's 422 × 514 screen by up to 2.6 %.
-const FIT_TOLERANCE = 0.03;
-// The two iPhone Duo displays differ by only 2.35 % (1398 × 2034 against
-// 2007 × 2853), so Duo captures must match far more closely to tell an outer
-// capture from an inner one. Scaled-down captures of the right display pass.
-export const DUO_FIT_TOLERANCE = 0.005;
-
-export function captureFits(src: string, screenAspect: number, tolerance = FIT_TOLERANCE) {
-  const size = imgSize(src);
-  return !size || Math.abs(size.w / size.h / screenAspect - 1) <= tolerance;
-}
-
 // A device drawn under Apple's bezel (or, for iPhone Duo without one, a drawn
-// stand-in). Mac captures are 16:10 but MacBook screens are a little taller, so
-// a Mac capture fills the screen from the top and loses a sliver at the bottom,
-// like the built-in Mac window; everything else is letterboxed if it doesn't fit.
-function BezelFrame({ device, src, alt = "", style, hideEmpty }: FrameProps & { device: Device }) {
+// stand-in). A capture that doesn't fit the screen is letterboxed, unless the
+// device fills from the top (see fillsFromTop).
+function BezelFrame({ device, src, style, hideEmpty }: FrameProps & { device: Device }) {
   const g = bezelGeometry(device);
   if (!g) return null;
   const resolved = img(src);
@@ -495,13 +460,13 @@ function BezelFrame({ device, src, alt = "", style, hideEmpty }: FrameProps & { 
           {resolved ? (
             <img
               src={resolved}
-              alt={alt}
+              alt=""
               style={{
                 display: "block",
                 width: "100%",
                 height: "100%",
-                objectFit: device === "mac" || captureFits(src, g.screenAspect, isDuoDevice(device) ? DUO_FIT_TOLERANCE : undefined) ? "cover" : "contain",
-                objectPosition: device === "mac" ? "top" : "center",
+                objectFit: fillsFromTop(device) || captureFits(imgSize(src), g.screenAspect, device) ? "cover" : "contain",
+                objectPosition: fillsFromTop(device) ? "top" : "center",
               }}
               draggable={false}
             />
@@ -553,58 +518,15 @@ function BezelFrame({ device, src, alt = "", style, hideEmpty }: FrameProps & { 
   );
 }
 
-type LightDuoDevice = Extract<DuoDevice, "duo-outer" | "duo-inner-landscape">;
+type LightDuoDevice = keyof typeof LIGHT_DUO;
 type Box = { x: number; y: number; w: number; h: number };
-// Top-left, top-right, bottom-right, bottom-left, like the CSS shorthand.
-type Corners = [number, number, number, number];
 
-// In the pixels of Apple's bezel for that display, cropped to the body.
-const LIGHT_DUO: Record<
-  LightDuoDevice,
-  { w: number; h: number; spine?: Box; body: Box; bodyCorners: Corners; screen: Box; screenCorners: Corners; buttons: Box[]; marks: Box[]; camera?: Box }
-> = {
-  "duo-outer": {
-    w: 1523,
-    h: 2130,
-    spine: { x: 0, y: 29, w: 90, h: 2072 },
-    body: { x: 36, y: 0, w: 1487, h: 2130 },
-    bodyCorners: [20, 262, 262, 20],
-    screen: { x: 77, y: 48, w: 1398, h: 2034 },
-    screenCorners: [28, 214, 214, 28],
-    buttons: [
-      { x: 705, y: -9, w: 197, h: 30 },
-      { x: 948, y: -9, w: 197, h: 30 },
-      { x: 1502, y: 607, w: 30, h: 338 },
-    ],
-    marks: [],
-    camera: { x: 1278, y: 137, w: 109, h: 109 },
-  },
-  "duo-inner-landscape": {
-    w: 2977,
-    h: 2131,
-    body: { x: 0, y: 0, w: 2977, h: 2131 },
-    bodyCorners: [252, 252, 252, 252],
-    screen: { x: 62, y: 62, w: 2853, h: 2007 },
-    screenCorners: [190, 190, 190, 190],
-    buttons: [
-      { x: 2160, y: -9, w: 197, h: 30 },
-      { x: 2403, y: -9, w: 197, h: 30 },
-      { x: 2956, y: 608, w: 30, h: 337 },
-    ],
-    // Where the hinge parts the rim.
-    marks: [
-      { x: 1480, y: 0, w: 17, h: 62 },
-      { x: 1480, y: 2069, w: 17, h: 62 },
-    ],
-  },
-};
-
-function DrawnLightDuo({ src, alt = "", style, hideEmpty, device }: FrameProps & { device: LightDuoDevice }) {
+function DrawnLightDuo({ src, style, hideEmpty, device }: FrameProps & { device: LightDuoDevice }) {
   const resolved = img(src);
   const { w, h, spine, body, bodyCorners, screen, screenCorners, buttons, marks, camera } = LIGHT_DUO[device];
   const u = (px: number) => `${(px / w) * 100}cqw`;
   const place = (box: Box): React.CSSProperties => ({ position: "absolute", left: u(box.x), top: u(box.y), width: u(box.w), height: u(box.h) });
-  const corners = (radii: Corners) => radii.map(u).join(" ");
+  const corners = (radii: number[]) => radii.map(u).join(" ");
   return (
     <div style={{ position: "relative", aspectRatio: `${w / h}`, containerType: "size", ...style }}>
       {buttons.map((button) => (
@@ -628,12 +550,12 @@ function DrawnLightDuo({ src, alt = "", style, hideEmpty, device }: FrameProps &
         {resolved ? (
           <img
             src={resolved}
-            alt={alt}
+            alt=""
             style={{
               display: "block",
               width: "100%",
               height: "100%",
-              objectFit: captureFits(src, screen.w / screen.h, DUO_FIT_TOLERANCE) ? "cover" : "contain",
+              objectFit: captureFits(imgSize(src), screen.w / screen.h, device) ? "cover" : "contain",
             }}
             draggable={false}
           />
@@ -646,29 +568,26 @@ function DrawnLightDuo({ src, alt = "", style, hideEmpty, device }: FrameProps &
   );
 }
 
-export const LIGHT_DUO_FRAMES: Partial<Record<Device, { Comp: React.ComponentType<FrameProps>; aspect: number }>> = {
-  "duo-outer": {
-    Comp: (props) => <DrawnLightDuo device="duo-outer" {...props} />,
-    aspect: LIGHT_DUO["duo-outer"].w / LIGHT_DUO["duo-outer"].h,
-  },
-  "duo-inner-landscape": {
-    Comp: (props) => <DrawnLightDuo device="duo-inner-landscape" {...props} />,
-    aspect: LIGHT_DUO["duo-inner-landscape"].w / LIGHT_DUO["duo-inner-landscape"].h,
-  },
+const LIGHT_FRAMES: Record<keyof typeof LIGHT_ASPECT, FrameComponent> = {
+  iphone: (props) => <DrawnLightDevice device="iphone" {...props} />,
+  android: (props) => <DrawnLightDevice device="android" {...props} />,
+  "ipad-landscape": (props) => <DrawnLightDevice device="ipad-landscape" {...props} />,
+  "android-tablet-landscape": (props) => <DrawnLightDevice device="android-tablet-landscape" {...props} />,
+  "duo-outer": (props) => <DrawnLightDuo device="duo-outer" {...props} />,
+  "duo-inner-landscape": (props) => <DrawnLightDuo device="duo-inner-landscape" {...props} />,
 };
 
 // One stable component per target, so switching decks doesn't remount frames.
-export const DUO_FRAMES: Record<DuoDevice, React.ComponentType<FrameProps>> = {
+const DUO_FRAMES: Record<DuoDevice, FrameComponent> = {
   "duo-outer": (props) => <BezelFrame device="duo-outer" {...props} />,
   "duo-outer-landscape": (props) => <BezelFrame device="duo-outer-landscape" {...props} />,
   "duo-inner": (props) => <BezelFrame device="duo-inner" {...props} />,
   "duo-inner-landscape": (props) => <BezelFrame device="duo-inner-landscape" {...props} />,
 };
 
-const bezelFrames = new Map<Device, React.ComponentType<FrameProps>>();
+const bezelFrames = new Map<Device, FrameComponent>();
 
-/** The stable bezel frame component for a device (used once its bezel is measured). */
-export function bezelFrameFor(device: Device): React.ComponentType<FrameProps> {
+function bezelFrameFor(device: Device): FrameComponent {
   let frame = bezelFrames.get(device);
   if (!frame) {
     const Component = (props: FrameProps) => <BezelFrame device={device} {...props} />;
@@ -677,6 +596,39 @@ export function bezelFrameFor(device: Device): React.ComponentType<FrameProps> {
     bezelFrames.set(device, frame);
   }
   return frame;
+}
+
+const TABLET_FRAMES: Record<Orientation, FrameComponent> = { portrait: AndroidTabletP, landscape: AndroidTabletL };
+
+/** Built-in frame of each device; sizes and aspects come from lib/frame-assets.ts. */
+const BUILT_IN_FRAMES: Record<Exclude<Device, DuoDevice>, FrameComponent | Record<Orientation, FrameComponent>> = {
+  iphone: Phone,
+  "iphone-treatment": Phone,
+  ipad: IPad,
+  "ipad-landscape": AndroidTabletL,
+  visionos: Capture,
+  tvos: AppleTV,
+  watchos: AppleWatch,
+  carplay: CarPlayScreen,
+  mac: MacWindow,
+  android: AndroidPhone,
+  "android-treatment": AndroidPhone,
+  "android-7": TABLET_FRAMES,
+  "android-10": TABLET_FRAMES,
+  "feature-graphic": Phone,
+  "creative-universal": Phone,
+  "creative-header": Phone,
+  "creative-search": Phone,
+};
+
+/** The frame component that draws `device`: its Apple bezel when measured, otherwise its built-in frame. */
+export function frameComponent(device: Device, orientation: Orientation, scene?: Scene): FrameComponent {
+  const light = lightFrame(device, orientation, scene);
+  if (light) return LIGHT_FRAMES[light];
+  if (device in DUO_FRAMES) return DUO_FRAMES[device as DuoDevice];
+  if (bezelGeometry(device)) return bezelFrameFor(device);
+  const frame = BUILT_IN_FRAMES[device as Exclude<Device, DuoDevice>];
+  return typeof frame === "function" ? frame : frame[orientation];
 }
 
 function EmptySlot() {
@@ -705,37 +657,33 @@ function EmptySlot() {
           boxSizing: "border-box",
         }}
       >
-        Drop a screenshot here
+        Choose a screenshot in settings
       </div>
     </div>
   );
 }
 
-// ---------- Apple TV ----------
 // The screenshot IS the content, so there is no device UI to draw. A thin dark
-// bezel reads as "TV" without competing with the capture. `bare` renders the
-// capture edge-to-edge with no bezel at all.
-export function AppleTV({ src, alt = "", style, hideEmpty, bare }: FrameProps & { bare?: boolean }) {
+// bezel reads as "TV" without competing with the capture.
+function AppleTV({ src, style, hideEmpty }: FrameProps) {
   const resolved = img(src);
   return (
-    <div style={{ position: "relative", aspectRatio: "16 / 9", ...style }}>
+    <div style={{ position: "relative", aspectRatio: FRAME_ASPECT.tv, ...style }}>
       <div
         style={{
           width: "100%", height: "100%",
-          borderRadius: bare ? "0.6% / 1.1%" : "1.1% / 2.0%",
-          background: bare ? "transparent" : "#0A0A0C",
-          padding: bare ? "0" : "0.9%",
+          borderRadius: "1.1% / 2.0%",
+          background: "#0A0A0C",
+          padding: "0.9%",
           boxSizing: "border-box",
-          boxShadow: bare
-            ? "0 18px 60px rgba(0,0,0,0.28)"
-            : "0 22px 70px rgba(0,0,0,0.40), inset 0 0 0 1px rgba(255,255,255,0.06)",
+          boxShadow: "0 22px 70px rgba(0,0,0,0.40), inset 0 0 0 1px rgba(255,255,255,0.06)",
           overflow: "hidden",
         }}
       >
         <div style={{ width: "100%", height: "100%", overflow: "hidden", background: "#111",
-                      borderRadius: bare ? "0.6% / 1.1%" : "0.5% / 0.9%" }}>
+                      borderRadius: "0.5% / 0.9%" }}>
           {resolved ? (
-            <img src={resolved} alt={alt} draggable={false}
+            <img src={resolved} alt="" draggable={false}
                  style={{ display: "block", width: "100%", height: "100%", objectFit: "cover", objectPosition: "center" }} />
           ) : hideEmpty ? null : (<EmptySlot />)}
         </div>
@@ -744,14 +692,13 @@ export function AppleTV({ src, alt = "", style, hideEmpty, bare }: FrameProps & 
   );
 }
 
-// ---------- Apple Watch ----------
 // Cushion-shaped body with a very large corner radius, plus the digital crown and
 // side button on the right. The bezel is proportionally much thicker than a phone's,
 // which is what makes a watch read as a watch at small sizes.
-export function AppleWatch({ src, alt = "", style, hideEmpty }: FrameProps) {
+function AppleWatch({ src, style, hideEmpty }: FrameProps) {
   const resolved = img(src);
   return (
-    <div style={{ position: "relative", aspectRatio: "422 / 514", ...style }}>
+    <div style={{ position: "relative", aspectRatio: FRAME_ASPECT.watch, ...style }}>
       {/* crown + side button */}
       <div style={{ position: "absolute", right: "-2.6%", top: "27%", width: "3.4%", height: "12%",
                     background: "linear-gradient(180deg,#8E8E93,#5A5A5E)", borderRadius: "40%" }} />
@@ -771,7 +718,7 @@ export function AppleWatch({ src, alt = "", style, hideEmpty }: FrameProps) {
         <div style={{ width: "100%", height: "100%", overflow: "hidden", background: "#000",
                       borderRadius: "22% / 18%" }}>
           {resolved ? (
-            <img src={resolved} alt={alt} draggable={false}
+            <img src={resolved} alt="" draggable={false}
                  style={{ display: "block", width: "100%", height: "100%", objectFit: "cover", objectPosition: "center" }} />
           ) : hideEmpty ? null : (<EmptySlot />)}
         </div>
@@ -780,14 +727,13 @@ export function AppleWatch({ src, alt = "", style, hideEmpty }: FrameProps) {
   );
 }
 
-// ---------- CarPlay ----------
 // A dashboard head unit: wide, squared-off, minimal bezel. Deliberately plainer than
 // the TV frame because CarPlay screens are set into a fascia rather than being a
 // product silhouette anyone recognises.
-export function CarPlayScreen({ src, alt = "", style, hideEmpty }: FrameProps) {
+function CarPlayScreen({ src, style, hideEmpty }: FrameProps) {
   const resolved = img(src);
   return (
-    <div style={{ position: "relative", aspectRatio: "800 / 480", ...style }}>
+    <div style={{ position: "relative", aspectRatio: FRAME_ASPECT.carplay, ...style }}>
       <div
         style={{
           width: "100%", height: "100%",
@@ -802,7 +748,7 @@ export function CarPlayScreen({ src, alt = "", style, hideEmpty }: FrameProps) {
         <div style={{ width: "100%", height: "100%", overflow: "hidden", background: "#000",
                       borderRadius: "1.4% / 2.3%" }}>
           {resolved ? (
-            <img src={resolved} alt={alt} draggable={false}
+            <img src={resolved} alt="" draggable={false}
                  style={{ display: "block", width: "100%", height: "100%", objectFit: "cover", objectPosition: "center" }} />
           ) : hideEmpty ? null : (<EmptySlot />)}
         </div>

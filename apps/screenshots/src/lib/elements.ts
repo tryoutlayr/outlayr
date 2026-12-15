@@ -1,15 +1,15 @@
 import type { BuiltInElementId, CardElementId, ElementId, ImageElementId, TextElementId } from "./types";
 
-export const BUILT_IN_ELEMENT_IDS: BuiltInElementId[] = [
+const BUILT_IN_ELEMENT_IDS: BuiltInElementId[] = [
   "caption",
   "device",
   "deviceSecondary",
   "callout",
 ];
 
-export const TEXT_ELEMENT_PREFIX = "text:";
-export const IMAGE_ELEMENT_PREFIX = "image:";
-export const CARD_ELEMENT_PREFIX = "card:";
+const TEXT_ELEMENT_PREFIX = "text:";
+const IMAGE_ELEMENT_PREFIX = "image:";
+const CARD_ELEMENT_PREFIX = "card:";
 
 export function isBuiltInElementId(id: ElementId | string): id is BuiltInElementId {
   return (BUILT_IN_ELEMENT_IDS as string[]).includes(id);

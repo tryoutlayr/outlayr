@@ -5,8 +5,9 @@ import { Check, Dices, Download, FlaskConical, Lock, LockOpen, Shuffle, Star, Tr
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { DEVICE_LABEL, SCREENSHOT_FONTS, THEMES, themeById } from "@/lib/constants";
-import { renderSlide } from "@/lib/export-render";
+import { SCREENSHOT_FONTS, THEMES, screenshotFontFamily, themeById } from "@/lib/constants";
+import { DEVICES, canvasSize } from "@/lib/devices";
+import { renderSlide, waitForPaint } from "@/lib/export-render";
 import { BACKDROPS, DECORATIONS } from "@/lib/scene";
 import {
   LOCK_LABEL,
@@ -22,13 +23,15 @@ import {
   type LockKey,
   type Locks,
 } from "@/lib/style-lab";
-import { cn } from "@/lib/utils";
+import { cn, downloadBlob, slugify } from "@/lib/utils";
 import type { Look, ProjectState } from "@/lib/types";
-import { DeckCanvas, getCanvas } from "./slide-canvas";
+import { DeckCanvas } from "./slide-canvas";
+import { Zoomed } from "./zoomed";
 
 type Slot = { direction: string; seed: number };
 
-const PREVIEW_MIN_H = 160;
+// Below this a screen is too small to judge; a longer deck scrolls sideways instead.
+const PREVIEW_MIN_H = 112;
 const PREVIEW_MAX_H = 440;
 // Card padding + border inside the scrolling list.
 const ROW_CHROME_W = 28;
@@ -69,13 +72,17 @@ export function StyleLab({
   const slides = state.slidesByDevice[state.device] || [];
   const rearrange = canRearrange(state.device, state.orientation);
   const saved = state.savedLooks || [];
-  const base = React.useMemo(() => currentLook(state), [state]);
+  // What the previews draw. Saving a look rewrites the project but none of
+  // this, so it must not redraw every deck on the board.
+  const { savedLooks: _savedLooks, ...drawn } = state;
+  const deck: ProjectState = useShallowStable(drawn);
+  const base = React.useMemo(() => currentLook(deck), [deck]);
   const looks = React.useMemo(
     () => slots.map((slot) => withLocks(generateLook(slot.direction, slot.seed), base, locks)),
     [slots, base, locks],
   );
   // Size every deck preview so the whole strip fits the row without scrolling.
-  const { cW, cH } = getCanvas(state.device, state.orientation);
+  const { cW, cH } = canvasSize(state.device, state.orientation);
   const previewH = Math.round(
     Math.max(
       PREVIEW_MIN_H,
@@ -113,8 +120,7 @@ export function StyleLab({
     if (exporting) return;
     setExporting(true);
     try {
-      // Let the board mount and lay out before capturing it.
-      await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      await waitForPaint();
       await document.fonts?.ready;
       const el = boardRef.current;
       if (!el) throw new Error("Comparison board did not render");
@@ -122,12 +128,7 @@ export function StyleLab({
       const h = el.offsetHeight;
       const rendered = await renderSlide(el, w, h, "#F4F3EF");
       const png = await rendered.toPng(w, h);
-      const url = URL.createObjectURL(new Blob([png as BlobPart], { type: "image/png" }));
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `${slug(state.appName)}-style-lab.png`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      downloadBlob(new Blob([png as BlobPart], { type: "image/png" }), `${slugify(state.appName)}-style-lab.png`);
       toast.success("Comparison image exported");
     } catch (error) {
       toast.error("Couldn't export the comparison", {
@@ -145,18 +146,18 @@ export function StyleLab({
 
   return (
     <Dialog open={open} onOpenChange={(next) => !exporting && onOpenChange(next)}>
-      <DialogContent className="flex h-[92vh] max-w-[min(1240px,96vw)] flex-col gap-0 p-0">
-        <DialogHeader className="space-y-1 border-b px-5 pb-3 pt-4 text-left">
+      <DialogContent className="flex h-[92dvh] max-w-[min(1240px,96vw)] flex-col gap-0 p-0">
+        <DialogHeader className="gap-1 border-b px-3 pb-3 pt-4 text-left sm:px-5">
           <DialogTitle className="flex items-center gap-2">
             <FlaskConical className="h-4 w-4" /> Style Lab
           </DialogTitle>
           <DialogDescription>
-            Four complete looks for your {DEVICE_LABEL[state.device]} deck. Lock what you like, shuffle the rest, apply
+            Four complete looks for your {DEVICES[state.device].label} deck. Lock what you like, shuffle the rest, apply
             one. Your screenshots and copy stay as they are.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex flex-wrap items-center gap-2 border-b px-5 py-2.5">
+        <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2.5 sm:px-5">
           <span className="text-xs font-medium text-muted-foreground">Keep</span>
           {(Object.keys(LOCK_LABEL) as LockKey[]).map((key) => {
             const unavailable = key === "layout" && !rearrange;
@@ -205,7 +206,7 @@ export function StyleLab({
           </div>
         </div>
 
-        <div ref={listRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-muted/30 px-5 py-4" data-testid="style-lab-looks">
+        <div ref={listRef} className="min-h-0 flex-1 stack-3 overflow-y-auto bg-muted/30 px-3 py-4 sm:px-5" data-testid="style-lab-looks">
           {slides.length === 0 ? (
             <p className="py-16 text-center text-sm text-muted-foreground">Add a screen to try looks on it.</p>
           ) : (
@@ -215,12 +216,13 @@ export function StyleLab({
                   key={row.key}
                   title={row.title}
                   look={row.look}
-                  project={row.current ? state : applyLook(state, row.look, locks)}
+                  deck={deck}
+                  locks={locks}
                   height={previewH}
                   current={row.current}
                   actions={
                     row.current ? (
-                      <span className="text-[11px] text-muted-foreground">Your deck now</span>
+                      <span className="text-xs text-muted-foreground">Your deck now</span>
                     ) : (
                       <>
                         <Button
@@ -253,14 +255,15 @@ export function StyleLab({
               ))}
 
               {saved.length > 0 && (
-                <div className="space-y-3 pt-3">
+                <div className="stack-3 pt-3">
                   <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Saved looks</h3>
                   {saved.map((look) => (
                     <LookRow
                       key={`saved-${look.id}`}
                       title={look.name}
                       look={look}
-                      project={applyLook(state, look, locks)}
+                      deck={deck}
+                      locks={locks}
                       height={previewH}
                       actions={
                         <>
@@ -268,7 +271,7 @@ export function StyleLab({
                             type="button"
                             size="sm"
                             variant="ghost"
-                            className="h-7 w-7 p-0 hover:text-destructive"
+                            className="touch-target h-7 w-7 p-0 hover:text-destructive"
                             onClick={() => onSavedLooksChange(saved.filter((s) => s.id !== look.id))}
                             aria-label={`Remove saved look ${look.name}`}
                             title="Remove from saved looks"
@@ -343,17 +346,28 @@ function describe(look: Look) {
   ].filter(Boolean).join(" · ");
 }
 
+/** `value`, but the same object for as long as none of its own properties change. */
+function useShallowStable<T extends object>(value: T): T {
+  const [kept, setKept] = React.useState(value);
+  const keys = Object.keys(value) as (keyof T)[];
+  const same = keys.length === Object.keys(kept).length && keys.every((key) => kept[key] === value[key]);
+  if (!same) setKept(value);
+  return same ? kept : value;
+}
+
 function LookRow({
   title,
   look,
-  project,
+  deck,
+  locks,
   height,
   current,
   actions,
 }: {
   title: string;
   look: Look;
-  project: ProjectState;
+  deck: ProjectState;
+  locks: Locks;
   height: number;
   current?: boolean;
   actions: React.ReactNode;
@@ -361,37 +375,71 @@ function LookRow({
   return (
     <section
       aria-label={title}
-      className={cn("rounded-lg border bg-card p-3 shadow-sm", current && "border-dashed bg-card/60")}
+      className={cn("rounded-lg border bg-card p-3 shadow-xs", current && "border-dashed bg-card/60")}
     >
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <h3 className="truncate text-sm font-semibold">{title}</h3>
             {!current && look.direction && (
-              <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+              <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
                 {directionName(look.direction)}
               </span>
             )}
           </div>
-          <p className="truncate text-[11px] text-muted-foreground">{describe(look)}</p>
+          <p className="truncate text-xs text-muted-foreground">{describe(look)}</p>
         </div>
         <div className="flex shrink-0 items-center gap-1">{actions}</div>
       </div>
-      <div className="overflow-x-auto">
-        <DeckPreview project={project} height={height} />
-      </div>
+      <ScrollStrip>
+        <LookPreview deck={deck} look={current ? undefined : look} locks={locks} height={height} />
+      </ScrollStrip>
     </section>
   );
 }
 
-function fontFamilyOf(project: ProjectState) {
-  return SCREENSHOT_FONTS[project.fontId || "template-default"].family;
+/** A strip that scrolls sideways, fading its trailing edge while more of it lies that way. */
+function ScrollStrip({ children }: { children: React.ReactNode }) {
+  const [more, setMore] = React.useState(false);
+  const observer = React.useRef<ResizeObserver | null>(null);
+  const measure = (el: HTMLElement) => setMore(el.scrollLeft + el.clientWidth < el.scrollWidth - 1);
+  const scroller = React.useCallback((node: HTMLDivElement | null) => {
+    observer.current?.disconnect();
+    if (!node) return;
+    observer.current = new ResizeObserver(() => measure(node));
+    observer.current.observe(node);
+    if (node.firstElementChild) observer.current.observe(node.firstElementChild);
+  }, []);
+  return (
+    <div className="relative">
+      <div ref={scroller} className="overflow-x-auto" onScroll={(event) => measure(event.currentTarget)} data-more={more || undefined}>
+        {children}
+      </div>
+      {more && (
+        <div aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-10 rounded-r-md bg-linear-to-l from-card to-transparent" />
+      )}
+    </div>
+  );
 }
+
+/**
+ * The deck restyled with one look (or as it is, without one). A look is
+ * compared by what it contains: remixing one row builds every row's look
+ * afresh, and only the row that actually changed should be drawn again.
+ */
+const LookPreview = React.memo(
+  function LookPreview({ deck, look, locks, height }: { deck: ProjectState; look?: Look; locks: Locks; height: number }) {
+    const project = React.useMemo(() => (look ? applyLook(deck, look, locks) : deck), [deck, look, locks]);
+    return <DeckPreview project={project} height={height} />;
+  },
+  (a, b) =>
+    a.deck === b.deck && a.locks === b.locks && a.height === b.height && JSON.stringify(a.look) === JSON.stringify(b.look),
+);
 
 /** A whole deck, scaled to `height`, exactly as the export would render it. */
 function DeckPreview({ project, height }: { project: ProjectState; height: number }) {
   const slides = project.slidesByDevice[project.device] || [];
-  const { cW, cH } = getCanvas(project.device, project.orientation);
+  const { cW, cH } = canvasSize(project.device, project.orientation);
   const scale = height / cH;
   return (
     <div
@@ -399,7 +447,7 @@ function DeckPreview({ project, height }: { project: ProjectState; height: numbe
       style={{ width: slides.length * cW * scale, height }}
       aria-hidden
     >
-      <div style={{ position: "absolute", left: 0, top: 0, transformOrigin: "top left", transform: `scale(${scale})` }}>
+      <Zoomed zoom={scale}>
         <DeckCanvas
           slides={slides}
           device={project.device}
@@ -408,12 +456,12 @@ function DeckPreview({ project, height }: { project: ProjectState; height: numbe
           locale={project.locale}
           appName={project.appName}
           appIcon={project.appIcon}
-          fontFamily={fontFamilyOf(project)}
+          fontFamily={screenshotFontFamily(project.fontId)}
           connectedCanvas={project.connectedCanvas}
           scene={project.scene}
           hideEmpty
         />
-      </div>
+      </Zoomed>
     </div>
   );
 }
@@ -429,7 +477,7 @@ const ComparisonBoard = React.forwardRef<
   { appName: string; rows: { title: string; project: ProjectState }[] }
 >(function ComparisonBoard({ appName, rows }, ref) {
   const first = rows[0].project;
-  const { cW, cH } = getCanvas(first.device, first.orientation);
+  const { cW, cH } = canvasSize(first.device, first.orientation);
   const count = (first.slidesByDevice[first.device] || []).length;
   // Stay well under Safari's canvas limit for long or landscape decks.
   const rowH = Math.min(BOARD_ROW_H, Math.floor((BOARD_MAX_W - BOARD_PAD * 2) / Math.max(1, count) / (cW / cH)));
@@ -463,7 +511,3 @@ const ComparisonBoard = React.forwardRef<
     </div>
   );
 });
-
-function slug(s: string) {
-  return s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "") || "screenshots";
-}

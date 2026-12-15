@@ -2,8 +2,9 @@
 import * as React from "react";
 import { Image as ImageIcon, Upload, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { didFail, img, setImage } from "@/lib/image-cache";
+import { didFail, img, readAsDataUrl, setImage } from "@/lib/image-cache";
 import { resolveScreenshot } from "@/lib/locale";
+import { UPLOADED_ASSETS, UPLOAD_ERRORS } from "@/lib/uploaded-assets";
 
 type Props = {
   label: string;
@@ -12,17 +13,8 @@ type Props = {
   onChange: (v: string) => void;
 };
 
-const ACCEPTED = ["image/png", "image/jpeg"];
+const { types, maxBytes, maxPixels } = UPLOADED_ASSETS.image;
 class UploadRejectedError extends Error {}
-
-async function fileToDataUrl(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onloadend = () => resolve(reader.result as string);
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
-}
 
 async function uploadDataUrl(dataUrl: string): Promise<string | null> {
   try {
@@ -53,25 +45,29 @@ export function ScreenshotPicker({ label, value, locale, onChange }: Props) {
   const [error, setError] = React.useState<string | null>(null);
   const [uploading, setUploading] = React.useState(false);
 
-  React.useEffect(() => {
+  // A message about one screenshot must not linger on the next one.
+  const shown = `${locale}\n${value}`;
+  const [errorFor, setErrorFor] = React.useState(shown);
+  if (errorFor !== shown) {
+    setErrorFor(shown);
     setError(null);
-  }, [value, locale]);
+  }
 
   async function handleFile(file: File) {
     const request = ++requestId.current;
     setUploading(false);
     setError(null);
-    if (!ACCEPTED.includes(file.type)) {
+    if (!Object.values(types).includes(file.type)) {
       setError("Use PNG or JPG (App Store rejects other formats)");
       return;
     }
-    if (file.size > 8 * 1024 * 1024) {
-      setError("Image too large (>8MB)");
+    if (file.size > maxBytes) {
+      setError(UPLOAD_ERRORS.imageTooLarge);
       return;
     }
     let dataUrl: string;
     try {
-      dataUrl = await fileToDataUrl(file);
+      dataUrl = await readAsDataUrl(file);
     } catch {
       if (request === requestId.current) setError("Failed to read file");
       return;
@@ -82,10 +78,10 @@ export function ScreenshotPicker({ label, value, locale, onChange }: Props) {
       const image = new Image();
       image.src = dataUrl;
       await image.decode();
-      if (image.naturalWidth * image.naturalHeight > 64 * 1024 * 1024) throw new Error("too large");
+      if (image.naturalWidth * image.naturalHeight > maxPixels) throw new Error("too large");
       size = { w: image.naturalWidth, h: image.naturalHeight };
     } catch {
-      if (request === requestId.current) setError("Image is corrupt or exceeds 64 megapixels");
+      if (request === requestId.current) setError(UPLOAD_ERRORS.imageCorrupt);
       return;
     }
     if (request !== requestId.current) return;
@@ -128,7 +124,7 @@ export function ScreenshotPicker({ label, value, locale, onChange }: Props) {
         : value.replace(/^.*\/(?=[^/]+\/[^/]+$)/, "…/");
 
   return (
-    <div className="space-y-1">
+    <div className="stack-1">
       <div
         className={`flex items-center gap-3 rounded-md border p-2 transition-colors ${
           dragging ? "border-primary bg-accent ring-2 ring-primary/30" : "border-input"
@@ -149,7 +145,6 @@ export function ScreenshotPicker({ label, value, locale, onChange }: Props) {
       >
         <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-muted">
           {previewSrc ? (
-            // eslint-disable-next-line @next/next/no-img-element
             <img
               src={previewSrc}
               alt=""
@@ -163,14 +158,14 @@ export function ScreenshotPicker({ label, value, locale, onChange }: Props) {
         </div>
         <div className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-xs font-medium">{label}</span>
-          <span className="truncate text-[10px] text-muted-foreground">
+          <span className="truncate text-xs text-muted-foreground">
             {dragging ? "Drop to upload" : valueLabel}
           </span>
         </div>
         <input
           ref={inputRef}
           type="file"
-          accept="image/png,image/jpeg"
+          accept={Object.values(types).join(",")}
           className="hidden"
           onChange={async (e) => {
             const input = e.currentTarget;
@@ -209,9 +204,9 @@ export function ScreenshotPicker({ label, value, locale, onChange }: Props) {
         )}
       </div>
       {error ? (
-        <p className="text-[11px] text-destructive">{error}</p>
+        <p className="text-xs text-destructive">{error}</p>
       ) : knownMissing ? (
-        <p className="text-[11px] text-destructive">Image not found at {resolvedValue}</p>
+        <p className="text-xs text-destructive">Image not found at {resolvedValue}</p>
       ) : null}
     </div>
   );
