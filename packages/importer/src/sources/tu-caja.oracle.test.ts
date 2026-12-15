@@ -1,4 +1,4 @@
-import { differs, oracleProperty, pass } from "@tanstack/oracles";
+import { differs, oracleProperty, pass, violation } from "@tanstack/oracles";
 /**
  * Owns what a Tu Caja export becomes: every data row is an entry or a counted unread row, amounts and days read as
  * written, and accounts and directions follow the sheet. Limits are on each property.
@@ -9,7 +9,7 @@ import { describe } from "vite-plus/test";
 
 import { readTuCajaExport } from "./tu-caja";
 
-type DayKind = "iso" | "dmy" | "serial" | "compact" | "badCal";
+type DayKind = "iso" | "dmy" | "serial" | "compact" | "badCal" | "blank";
 
 interface RowSpec {
     state: number;
@@ -34,6 +34,7 @@ interface AmountRow {
 }
 
 interface AmountHistory {
+    account: string;
     rows: AmountRow[];
 }
 
@@ -110,6 +111,9 @@ function groupedText(row: { frac: number; whole: number }): string {
 }
 
 function dayCell(row: RowSpec): Cell {
+    if (row.dayKind === "blank") {
+        return "";
+    }
     if (row.dayKind === "iso") {
         return `${row.year}-${pad(row.month)}-${pad(row.day)}`;
     }
@@ -167,17 +171,13 @@ function amountCell(row: AmountRow): Cell {
 function amountSheetOf(history: AmountHistory): Uint8Array {
     const rows: (readonly Cell[])[] = [HEADER];
     for (const row of history.rows) {
-        rows.push(["nota", amountCell(row), "2026-12-03", "Varios", "Gasto", ACCOUNTS[0], "completed"]);
+        rows.push(["nota", amountCell(row), "2026-12-03", "Varios", "Gasto", history.account, "completed"]);
     }
     return xlsx(rows);
 }
 
 function amountCents(row: AmountRow): number {
-    if (row.kind === "number") {
-        return row.whole * 100 + row.frac;
-    }
-    const [whole = "0", fraction = "0"] = groupedText(row).split(",");
-    return Number(whole.replaceAll(".", "")) * 100 + Number(fraction);
+    return row.whole * 100 + row.frac;
 }
 
 interface ModelRow {
@@ -222,15 +222,14 @@ function readingOf(observations: readonly { checkpoint: string; value: unknown }
     return found == null ? null : (found as Reading);
 }
 
-function observeSheet(bytes: Uint8Array, observe: (checkpoint: string, value: unknown) => void): Reading | null {
+function readSheet(bytes: Uint8Array): Reading {
     const result = readTuCajaExport(bytes, "USD");
     if (!result.ok) {
-        observe("reading", { entries: [], unread: -1 });
-        return null;
+        throw new Error(result.error.kind);
     }
     const { snapshot } = result.reading;
     const titles = new Map(snapshot.accounts.map((account) => [account.uid, account.title]));
-    const reading: Reading = {
+    return {
         entries: snapshot.entries.map((entry) => ({
             cents: Math.round(entry.amount * 100),
             day: entry.day,
@@ -240,11 +239,21 @@ function observeSheet(bytes: Uint8Array, observe: (checkpoint: string, value: un
         })),
         unread: snapshot.unreadRowCount,
     };
+}
+
+function observeSheet(bytes: Uint8Array, observe: (checkpoint: string, value: unknown) => void): Reading | null {
+    let reading: Reading;
+    try {
+        reading = readSheet(bytes);
+    } catch (error) {
+        observe("error", String(error));
+        return null;
+    }
     observe("reading", reading);
     return reading;
 }
 
-const rowSpec = fc.record({
+const rowFields = {
     account: fc.integer({ min: 0, max: ACCOUNTS.length - 1 }),
     day: fc.integer({ min: 1, max: 31 }),
     dayKind: fc.constantFrom<DayKind>("iso", "dmy", "serial", "compact", "badCal"),
@@ -254,15 +263,40 @@ const rowSpec = fc.record({
     tipo: fc.integer({ min: 0, max: 9 }),
     whole: fc.oneof(fc.constantFrom(0, 1, 12, 999, 1000, 1500, 2000, 12_500), fc.integer({ min: 0, max: 20_000 })),
     year: fc.integer({ min: 2020, max: 2030 }),
-});
+};
 
-const specArbitrary = fc.record({ rows: fc.array(rowSpec, { maxLength: 8 }) });
+const specArbitrary = fc.record({ rows: fc.array(fc.record(rowFields), { maxLength: 8 }) });
+const rowWithUnreadableDay = fc.record({
+    ...rowFields,
+    dayKind: fc.oneof(rowFields.dayKind, fc.constant("blank" as const)),
+});
 
 const goodRow = (overrides: Partial<RowSpec> = {}): RowSpec => ({ ...ANCHOR, whole: 10, ...overrides });
 
-const STATES = ["grouped amount", "compact day", "unread row", "serial day"] as const;
+const STATES = [
+    "grouped amount",
+    "compact day",
+    "unread row",
+    "serial day",
+    "day first",
+    "zero amount",
+    "unknown type",
+] as const;
 
 const CONSTRUCTED = [
+    {
+        build: (): Spec => ({
+            rows: [
+                goodRow({ dayKind: "dmy", day: 29, month: 2, year: 2024, tipo: 2, account: 1 }),
+                goodRow({ dayKind: "dmy", day: 29, month: 2, year: 2023 }),
+                goodRow({ whole: 0, frac: 0 }),
+                goodRow({ tipo: 0 }),
+                goodRow({ day: 1, month: 1, year: 2030 }),
+            ],
+        }),
+        enters: ["day first", "zero amount", "unknown type"],
+        name: "a leap day and three independently unread rows before a valid row",
+    },
     {
         build: (): Spec => ({ rows: [goodRow({ frac: 0, whole: 1500 })] }),
         enters: ["grouped amount"],
@@ -290,26 +324,34 @@ const histories = {
     states: STATES,
 };
 
-const AMOUNT_STATES = ["all-numeric amounts", "mixed amounts", "grouping-looking numeric"] as const;
+const AMOUNT_STATES = ["all-numeric amounts", "mixed amounts", "grouping-looking numeric", "no account title"] as const;
 
-const amountRowArbitrary = fc.oneof(
-    fc.record({
-        frac: fc.constantFrom(0, 25, 50, 99),
-        kind: fc.constant("number" as const),
-        whole: fc.integer({ min: 1, max: 20_000 }),
-    }),
-    fc.record({
-        frac: fc.constantFrom(25, 50, 99),
-        kind: fc.constant("text" as const),
-        whole: fc.integer({ min: 1, max: 20_000 }),
-    })
-);
+const wholeAmount = fc.integer({ min: 1, max: 20_000 });
+const numeric = fc.record({
+    frac: fc.integer({ min: 0, max: 99 }),
+    kind: fc.constant("number" as const),
+    whole: wholeAmount,
+});
+const decimal = fc.record({
+    frac: fc.integer({ min: 1, max: 99 }),
+    kind: fc.constant("text" as const),
+    whole: wholeAmount,
+});
+const integerText = fc.record({ frac: fc.constant(0), kind: fc.constant("text" as const), whole: wholeAmount });
 
+// An integer text cell needs another text cell to establish the comma locale.
 const amountHistories = {
-    arbitrary: fc.record({ rows: fc.array(amountRowArbitrary, { maxLength: 6 }) }),
+    arbitrary: fc.record({
+        account: fc.constantFrom<string>(ACCOUNTS[0], ""),
+        rows: fc.oneof(
+            fc.array(fc.oneof(numeric, decimal), { maxLength: 6 }),
+            fc.tuple(numeric, decimal, integerText, numeric)
+        ),
+    }),
     constructed: [
         {
             build: (): AmountHistory => ({
+                account: ACCOUNTS[0],
                 rows: [
                     { frac: 50, kind: "number", whole: 1500 },
                     { frac: 0, kind: "number", whole: 12 },
@@ -320,6 +362,7 @@ const amountHistories = {
         },
         {
             build: (): AmountHistory => ({
+                account: ACCOUNTS[0],
                 rows: [
                     { frac: 50, kind: "number", whole: 1 },
                     { frac: 50, kind: "text", whole: 1500 },
@@ -330,6 +373,20 @@ const amountHistories = {
         },
         {
             build: (): AmountHistory => ({
+                account: "",
+                rows: [
+                    { frac: 50, kind: "number", whole: 1 },
+                    { frac: 50, kind: "text", whole: 1500 },
+                    { frac: 0, kind: "text", whole: 1500 },
+                    { frac: 1, kind: "number", whole: 12 },
+                ],
+            }),
+            enters: ["mixed amounts", "grouping-looking numeric", "no account title"],
+            name: "numeric decimals outnumber the comma beside a grouped integer",
+        },
+        {
+            build: (): AmountHistory => ({
+                account: ACCOUNTS[0],
                 rows: [
                     { frac: 50, kind: "number", whole: 1 },
                     { frac: 0, kind: "number", whole: 1500 },
@@ -350,6 +407,18 @@ function drive(spec: Spec, observe: (checkpoint: string, value: unknown) => void
     if (reading == null) {
         return;
     }
+    if (spec.rows.some((row) => row.dayKind === "dmy" && expectedDay(row) != null)) {
+        observe("reach", "day first");
+    }
+    if (spec.rows.some((row) => row.whole === 0 && row.frac === 0)) {
+        observe("reach", "zero amount");
+    }
+    if (spec.rows.some((row) => row.tipo === 0)) {
+        observe("reach", "unknown type");
+    }
+    if (spec.rows.some((row) => row.dayKind === "blank")) {
+        observe("reach", "blank day");
+    }
     if (spec.rows.some((row) => row.dayKind === "compact")) {
         observe("reach", "compact day");
     }
@@ -367,6 +436,9 @@ function drive(spec: Spec, observe: (checkpoint: string, value: unknown) => void
 function driveAmounts(history: AmountHistory, observe: (checkpoint: string, value: unknown) => void): void {
     if (observeSheet(amountSheetOf(history), observe) == null) {
         return;
+    }
+    if (history.account === "" && history.rows.length > 0) {
+        observe("reach", "no account title");
     }
     if (history.rows.length > 0 && history.rows.every((row) => row.kind === "number")) {
         observe("reach", "all-numeric amounts");
@@ -391,31 +463,54 @@ describe("tu caja export oracle", () => {
     oracleProperty({
         calibrations: [
             {
+                corrupt: corruptReading((reading) => ({
+                    ...reading,
+                    entries: reading.entries.slice(1),
+                    unread: reading.unread + 1,
+                })),
+                history: { constructed: "a serial date and a pending row" },
+                law: "rows accounted",
+                name: "a readable row counted as unread",
+            },
+            {
                 corrupt: corruptReading((reading) => ({ ...reading, unread: reading.unread + 1 })),
                 history: { constructed: "a serial date and a pending row" },
                 law: "rows accounted",
                 name: "one unread row too many",
             },
         ],
-        check: (spec, observations) => {
+        check: (_, observations, model) => {
             const reading = readingOf(observations);
             if (reading == null) {
-                return pass;
+                return violation("reading", String(observations[0]?.value), "rows accounted");
             }
-            const rows = reading.entries.map((entry) => entry.row);
-            const inOrder = rows.every((row, index) => index === 0 || row > (rows[index - 1] ?? -1));
-            const verdict = differs(
-                "rows read plus unread, in sheet order",
-                "rows accounted",
-                [rows.length + reading.unread, inOrder],
-                [spec.rows.length + 1, true]
+            // A missing readable row and an extra unread row cancel in the total.
+            const rows = model.filter((row) => row.readable).map((row) => row.row);
+            return (
+                differs(
+                    "rows read plus unread, in sheet order",
+                    "rows accounted",
+                    [reading.entries.map((entry) => entry.row), reading.unread],
+                    [rows, model.length - rows.length]
+                ) ?? pass
             );
-            return verdict ?? pass;
         },
         driver: (spec, observe) => {
             drive(spec, observe);
         },
-        histories,
+        histories: {
+            ...histories,
+            arbitrary: fc.record({ rows: fc.array(rowWithUnreadableDay, { maxLength: 8 }) }),
+            states: [...STATES, "blank day"],
+            constructed: [
+                ...CONSTRUCTED,
+                {
+                    build: (): Spec => ({ rows: [goodRow({ dayKind: "blank" }), goodRow()] }),
+                    enters: ["blank day"],
+                    name: "a missing date leaves a data row unread",
+                },
+            ],
+        },
         id: "tu-caja-rows-accounted",
         law: {
             authority:
@@ -424,9 +519,10 @@ describe("tu caja export oracle", () => {
             statement:
                 "For every sheet, each data row is either an entry, kept in sheet order, or counted once in unreadRowCount, so entries plus unread rows equal the data rows.",
         },
-        model: (spec) => spec.rows.length + 1,
+        model: modelOf,
         owns: ["src/sources/tu-caja.ts#readTuCajaExport"],
         resolve: (spec) => spec,
+        work: { ratio: 1 },
     });
 
     oracleProperty({
@@ -441,15 +537,13 @@ describe("tu caja export oracle", () => {
                 name: "every amount one cent over",
             },
         ],
-        check: (spec, observations) => {
+        check: (_, observations, model) => {
             const reading = readingOf(observations);
             if (reading == null) {
-                return pass;
+                return violation("reading", String(observations[0]?.value), "amounts as written");
             }
-            const model = modelOf(spec);
-            const judged = reading.entries.filter((entry) => model[entry.row]?.readable);
-            const got = judged.map((entry) => [entry.row, entry.cents]);
-            const want = judged.map((entry) => [entry.row, model[entry.row]?.cents]);
+            const got = reading.entries.map((entry) => [entry.row, entry.cents]);
+            const want = reading.entries.map((entry) => [entry.row, model[entry.row]?.cents]);
             return differs("amount of each read row in cents", "amounts as written", got, want) ?? pass;
         },
         driver: (spec, observe) => {
@@ -464,7 +558,7 @@ describe("tu caja export oracle", () => {
             statement:
                 "For every sheet whose text amounts are written with '.' grouping and ',' decimals, each row that is read carries the written amount, so '1.500' is fifteen hundred.",
         },
-        model: (spec) => modelOf(spec).map((row) => row.cents),
+        model: modelOf,
         owns: ["src/sources/tu-caja.ts#readTuCajaExport"],
         resolve: (spec) => spec,
     });
@@ -481,12 +575,11 @@ describe("tu caja export oracle", () => {
                 name: "every day moved",
             },
         ],
-        check: (spec, observations) => {
+        check: (_, observations, model) => {
             const reading = readingOf(observations);
             if (reading == null) {
-                return pass;
+                return violation("reading", String(observations[0]?.value), "days as written");
             }
-            const model = modelOf(spec);
             const got = reading.entries.map((entry) => [entry.row, entry.day]);
             const want = reading.entries.map((entry) => [entry.row, model[entry.row]?.day]);
             return differs("day of each read row", "days as written", got, want) ?? pass;
@@ -503,7 +596,7 @@ describe("tu caja export oracle", () => {
             statement:
                 "For every sheet, a row that is read carries the calendar day its date cell names, and a date cell that names no calendar day leaves the row unread instead of inventing a day.",
         },
-        model: (spec) => modelOf(spec).map((row) => row.day),
+        model: modelOf,
         owns: ["src/sources/tu-caja.ts#readTuCajaExport"],
         resolve: (spec) => spec,
     });
@@ -520,15 +613,13 @@ describe("tu caja export oracle", () => {
                 name: "every direction flipped",
             },
         ],
-        check: (spec, observations) => {
+        check: (_, observations, model) => {
             const reading = readingOf(observations);
             if (reading == null) {
-                return pass;
+                return violation("reading", String(observations[0]?.value), "accounts and directions");
             }
-            const model = modelOf(spec);
-            const judged = reading.entries.filter((entry) => model[entry.row]?.readable);
-            const got = judged.map((entry) => [entry.row, entry.income, entry.title]);
-            const want = judged.map((entry) => [entry.row, model[entry.row]?.income, model[entry.row]?.title]);
+            const got = reading.entries.map((entry) => [entry.row, entry.income, entry.title]);
+            const want = reading.entries.map((entry) => [entry.row, model[entry.row]?.income, model[entry.row]?.title]);
             return differs("direction and account of each read row", "accounts and directions", got, want) ?? pass;
         },
         driver: (spec, observe) => {
@@ -543,7 +634,7 @@ describe("tu caja export oracle", () => {
             statement:
                 "For every sheet, each row that is read lands on the account its Cuenta cell names and is an income exactly when its Tipo cell says income.",
         },
-        model: (spec) => modelOf(spec).map((row) => [row.income, row.title]),
+        model: modelOf,
         owns: ["src/sources/tu-caja.ts#readTuCajaExport"],
         resolve: (spec) => spec,
     });
@@ -560,13 +651,13 @@ describe("tu caja export oracle", () => {
                 name: "every amount one cent over",
             },
         ],
-        check: (history, observations) => {
+        check: (_, observations, model) => {
             const reading = readingOf(observations);
             if (reading == null) {
-                return pass;
+                return violation("reading", String(observations[0]?.value), "numeric amounts as numbers");
             }
             const got = reading.entries.map((entry) => [entry.row, entry.cents]);
-            const want = history.rows.map((row, index) => [index, amountCents(row)]);
+            const want = model.map((value, index) => [index, value]);
             return differs("amount of each amount cell in cents", "numeric amounts as numbers", got, want) ?? pass;
         },
         driver: (history, observe) => {
@@ -581,7 +672,7 @@ describe("tu caja export oracle", () => {
             statement:
                 "For every Tu Caja workbook whose amount column holds numeric cells, alone or mixed with text cells in a comma-decimal locale, each row carries its written amount: a numeric cell at its exact number and a text cell at the value its '.'-grouped, ','-decimal text names, and the numeric cells never change which separator the text cells are read with.",
         },
-        model: (history) => history.rows.map((row) => amountCents(row)),
+        model: (history: AmountHistory) => history.rows.map(amountCents),
         owns: ["src/sources/tu-caja.ts#readTuCajaExport"],
         resolve: (history) => history,
     });

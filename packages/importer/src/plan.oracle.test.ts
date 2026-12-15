@@ -1,5 +1,5 @@
 import { deviceOffset } from "@outlayr/money/ledger-zone";
-import { differs, oracleProperty, pass } from "@tanstack/oracles";
+import { differs, oracleProperty, pass, violation } from "@tanstack/oracles";
 /**
  * Owns the plan an import writes: every kept source entry once with its booked amount, direction and day, each
  * recorded transfer once, and each new account opened on the source's stated balance. Limits are on each property.
@@ -41,13 +41,14 @@ interface EntrySpec {
     skew: number;
     foreign: boolean;
     foreignCurrency: number;
-    foreignCents: number;
+    foreignCents: number | null;
     echo: boolean;
     note: string;
     withDefault: boolean;
 }
 
 interface TransferSpec {
+    ends: "both" | "from" | "to";
     from: number;
     to: number;
     cents: number;
@@ -70,6 +71,7 @@ interface Spec {
     extras: ExtraSpec[];
     start: StartKind;
     pairs: boolean;
+    skipFirst: boolean;
 }
 
 const CURRENCIES = ["USD", "VES", "EUR"] as const;
@@ -81,7 +83,11 @@ const cents = fc.oneof(fc.constantFrom(100, 250, 500, 1999), fc.integer({ min: 1
 const dayArb = fc.integer({ min: 0, max: DAY_COUNT });
 const currencyIndex = fc.integer({ min: 0, max: CURRENCIES.length - 1 });
 
-function specArbitrary(starts: readonly StartKind[]): fc.Arbitrary<Spec> {
+// Only the balance law counts one-sided movements. Only the row law judges
+// the face of a foreign entry without a positive account amount.
+function specArbitrary(law: "balance" | "rows" | "transfers"): fc.Arbitrary<Spec> {
+    const endpoints =
+        law === "balance" ? fc.constantFrom<TransferSpec["ends"]>("both", "from", "to") : fc.constant("both" as const);
     return fc.record({
         accounts: fc.array(
             fc.record({
@@ -103,12 +109,12 @@ function specArbitrary(starts: readonly StartKind[]): fc.Arbitrary<Spec> {
                 day: dayArb,
                 echo: fc.boolean(),
                 foreign: fc.boolean(),
-                foreignCents: cents,
+                foreignCents: law === "rows" ? fc.oneof(cents, fc.constantFrom(0, null)) : cents,
                 foreignCurrency: currencyIndex,
                 income: fc.boolean(),
                 note: fc.constantFrom("", " x "),
                 orphanRoll: fc.integer({ min: 0, max: 9 }),
-                skew: fc.integer({ min: 0, max: 2 }),
+                skew: fc.integer({ min: 0, max: 3 }),
                 withDefault: fc.boolean(),
             }),
             { maxLength: 8 }
@@ -117,10 +123,14 @@ function specArbitrary(starts: readonly StartKind[]): fc.Arbitrary<Spec> {
             maxLength: 3,
         }),
         pairs: fc.boolean(),
-        start: fc.constantFrom(...starts),
-        transfers: fc.array(fc.record({ cents, day: dayArb, from: fc.nat(5), otherCents: cents, to: fc.nat(5) }), {
-            maxLength: 3,
-        }),
+        skipFirst: fc.boolean(),
+        start: fc.constantFrom<StartKind>("all", "cutoff", "skipMatches"),
+        transfers: fc.array(
+            fc.record({ cents, day: dayArb, ends: endpoints, from: fc.nat(5), otherCents: cents, to: fc.nat(5) }),
+            {
+                maxLength: 3,
+            }
+        ),
     });
 }
 
@@ -138,7 +148,8 @@ function localDayOf(date: Date): string {
     return `${date.getFullYear()}-${month}-${dayOfMonth}`;
 }
 
-const SKEW_MS = [0, 36 * HOUR_MS, -30 * HOUR_MS] as const;
+// A finite epoch outside the Date range still has a source calendar day.
+const SKEW_MS = [0, 36 * HOUR_MS, -30 * HOUR_MS, 9e15] as const;
 
 interface Resolved {
     spec: Spec;
@@ -147,7 +158,7 @@ interface Resolved {
     ledgerDays: string[];
 }
 
-function resolve(spec: Spec): Resolved {
+function resolve(spec: Spec, includeUsdFaces = false): Resolved {
     const accounts: SourceAccount[] = spec.accounts.map((account, index) => {
         const source: SourceAccount = {
             currency: CURRENCIES[account.currency] ?? "USD",
@@ -171,10 +182,14 @@ function resolve(spec: Spec): Resolved {
         const owner = accounts[account];
         const orphan = entry.orphanRoll === 0 || owner == null;
         const foreignCurrency = CURRENCIES[entry.foreignCurrency] ?? "USD";
-        const foreign = !orphan && entry.foreign && owner.currency !== "USD" && foreignCurrency !== owner.currency;
+        const foreign =
+            !orphan &&
+            entry.foreign &&
+            (includeUsdFaces || owner.currency !== "USD") &&
+            foreignCurrency !== owner.currency;
         const fallbackCurrency = orphan ? (CURRENCIES[spec.defaultCurrency] ?? "USD") : owner.currency;
         const currency = foreign ? foreignCurrency : fallbackCurrency;
-        const accountAmount = foreign ? entry.foreignCents / 100 : null;
+        const accountAmount = foreign && entry.foreignCents != null ? entry.foreignCents / 100 : null;
         return {
             accountAmount,
             accountUid: orphan ? null : `a${account}`,
@@ -183,7 +198,7 @@ function resolve(spec: Spec): Resolved {
             createdAt: localNoon(entry.day) + (SKEW_MS[entry.skew] ?? 0),
             currency,
             day: dayString(entry.day),
-            defaultAmount: entry.withDefault && accountAmount == null ? entry.cents / 100 : null,
+            defaultAmount: entry.withDefault && !foreign ? entry.cents / 100 : null,
             income: entry.income,
             note: entry.note,
             uid: `e${index}`,
@@ -203,11 +218,11 @@ function resolve(spec: Spec): Resolved {
                   return {
                       createdAt: localNoon(transfer.day),
                       day: dayString(transfer.day),
-                      fromAccountUid: `a${fromIndex}`,
+                      fromAccountUid: transfer.ends === "to" ? null : (from?.uid ?? null),
                       fromAmount: transfer.cents / 100,
                       fromCurrency,
                       note: "T",
-                      toAccountUid: `a${toIndex}`,
+                      toAccountUid: transfer.ends === "from" ? null : (to?.uid ?? null),
                       toAmount: (fromCurrency === toCurrency ? transfer.cents : transfer.otherCents) / 100,
                       toCurrency,
                       uid: `t${index}`,
@@ -297,7 +312,8 @@ interface TransferRow {
 
 interface AccountRow {
     currency: string;
-    existing: boolean;
+    existingId: string | null;
+    expectedCents: number | null;
     initialCents: number;
     key: string;
 }
@@ -318,7 +334,8 @@ function writtenOf(plan: ImportPlan): Written {
     return {
         accounts: plan.accounts.map((account) => ({
             currency: account.currency,
-            existing: account.existingId != null,
+            existingId: account.existingId,
+            expectedCents: account.expectedBalance == null ? null : toCents(account.expectedBalance),
             initialCents: toCents(account.initialBalance),
             key: account.key,
         })),
@@ -351,10 +368,15 @@ interface RunInputs {
 function planOf(resolved: Resolved, start: StartKind): { inputs: RunInputs; plan: ImportPlan } {
     const analysis = analyzeSnapshot(resolved.snapshot, resolved.ledger);
     const base = defaultChoices(resolved.snapshot, analysis, resolved.ledger);
-    const choices: ImportChoices = { ...base, pairsAsTransfers: resolved.spec.pairs, start: { kind: start } };
+    const canSkipFirst =
+        !resolved.snapshot.transfers.some((t) => t.fromAccountUid === "a0" || t.toAccountUid === "a0") &&
+        !Object.values(base.accounts).some((target) => target.kind === "merge" && target.intoUid === "a0");
+    const accounts: ImportChoices["accounts"] =
+        resolved.spec.skipFirst && canSkipFirst ? { ...base.accounts, a0: { kind: "skip" } } : base.accounts;
+    const choices: ImportChoices = { ...base, accounts, pairsAsTransfers: resolved.spec.pairs, start: { kind: start } };
     return {
         inputs: {
-            choices: base.accounts,
+            choices: accounts,
             matches: skipMatchCount(resolved.snapshot, analysis, choices, resolved.ledger),
             overlap: analysis.overlap != null,
         },
@@ -547,7 +569,7 @@ function expectedTransfers(resolved: Resolved, inputs: RunInputs, start: StartKi
     return rows;
 }
 
-function statedBalances(resolved: Resolved, inputs: RunInputs): Map<string, number> {
+function statedBalances(resolved: Resolved, inputs: RunInputs) {
     const totals = new Map<string, number>();
     for (const account of resolved.snapshot.accounts) {
         const target = landing(account.uid, inputs.choices);
@@ -555,28 +577,44 @@ function statedBalances(resolved: Resolved, inputs: RunInputs): Map<string, numb
             totals.set(target, (totals.get(target) ?? 0) + toCents(account.storedBalance));
         }
     }
-    return totals;
+    return Array.from(totals, ([key, stated]) => ({
+        key,
+        stated,
+        currency: resolved.snapshot.accounts.find((source) => source.uid === key)?.currency,
+    }));
 }
 
 function endingCents(written: Written, account: AccountRow): number {
     let balance = account.initialCents;
     for (const entry of written.entries) {
-        if (entry.account === account.key) {
+        if (entry.account === account.key && entry.currency === account.currency) {
             balance += entry.income ? entry.cents : -entry.cents;
         }
     }
     for (const transfer of written.transfers) {
-        if (transfer.fromAccount === account.key) {
+        if (transfer.fromAccount === account.key && transfer.fromCurrency === account.currency) {
             balance -= transfer.fromCents;
         }
-        if (transfer.toAccount === account.key) {
+        if (transfer.toAccount === account.key && transfer.toCurrency === account.currency) {
             balance += transfer.toCents;
         }
     }
     return balance;
 }
 
-const STATES = ["merged accounts", "cutoff", "pair", "foreign booked", "recorded transfer", "matches"] as const;
+const STATES = [
+    "merged accounts",
+    "cutoff",
+    "pair",
+    "foreign booked",
+    "recorded transfer",
+    "matches",
+    "skipped account",
+    "duplicate candidates",
+    "partial pair",
+    "zero gap",
+    "merged transfer",
+] as const;
 
 function reached(resolved: Resolved, inputs: RunInputs, written: Written, start: StartKind): string[] {
     const states: string[] = [];
@@ -589,7 +627,9 @@ function reached(resolved: Resolved, inputs: RunInputs, written: Written, start:
     if (written.transfers.some((transfer) => transfer.note === "")) {
         states.push("pair");
     }
-    if (resolved.snapshot.entries.some((entry) => entry.accountAmount != null)) {
+    if (
+        resolved.snapshot.entries.some((row) => bookedFace(row, resolved.snapshot.accounts).currency !== row.currency)
+    ) {
         states.push("foreign booked");
     }
     if (written.transfers.some((transfer) => transfer.note === "T")) {
@@ -597,6 +637,59 @@ function reached(resolved: Resolved, inputs: RunInputs, written: Written, start:
     }
     if (start === "skipMatches" && inputs.matches > 0) {
         states.push("matches");
+    }
+    const { entries, transfers, accounts } = resolved.snapshot;
+    if (entries.some((row) => row.accountUid != null && inputs.choices[row.accountUid]?.kind === "skip")) {
+        states.push("skipped account");
+    }
+    if (start === "skipMatches") {
+        const keys = entries.map((row) => keyOf(row.day, toCents(row.amount), row.currency, row.income));
+        if (new Set(keys).size < keys.length) {
+            states.push("duplicate candidates");
+        }
+        const dropped = droppedUids(resolved, inputs.choices, start);
+        if (
+            resolved.spec.pairs &&
+            entries.some(
+                (out) =>
+                    !out.income &&
+                    out.defaultAmount != null &&
+                    entries.some(
+                        (incoming) =>
+                            incoming.income &&
+                            incoming.day === out.day &&
+                            incoming.defaultAmount === out.defaultAmount &&
+                            dropped.has(out.uid) !== dropped.has(incoming.uid)
+                    )
+            )
+        ) {
+            states.push("partial pair");
+        }
+    }
+    if (
+        accounts.some(
+            (a) =>
+                a.openingBalance != null &&
+                a.openingBalance === a.storedBalance &&
+                !entries.some((row) => row.accountUid === a.uid) &&
+                transfers.length === 0
+        )
+    ) {
+        states.push("zero gap");
+    }
+    if (
+        transfers.some((t) => {
+            const from = landing(t.fromAccountUid, inputs.choices);
+            return from != null && from === landing(t.toAccountUid, inputs.choices);
+        })
+    ) {
+        states.push("merged transfer");
+    }
+    if (transfers.some((t) => t.fromAccountUid == null || t.toAccountUid == null)) {
+        states.push("one-sided movement");
+    }
+    if (entries.some((row) => row.accountAmount === 0)) {
+        states.push("zero account amount");
     }
     return states;
 }
@@ -611,8 +704,6 @@ function readTrace(observations: readonly { checkpoint: string; value: unknown }
     const written = observations.find((entry) => entry.checkpoint === "written")?.value as Written | undefined;
     return inputs == null || written == null ? null : { inputs, written };
 }
-
-const START_STATE_ARBITRARY = specArbitrary(["all", "cutoff", "skipMatches"]);
 
 const account = (overrides: Partial<AccountSpec> = {}): AccountSpec => ({
     currency: 0,
@@ -641,10 +732,145 @@ const entry = (overrides: Partial<EntrySpec> = {}): EntrySpec => ({
     ...overrides,
 });
 
+const backup = (overrides: Partial<Spec>): Spec => ({
+    accounts: [account({ title: 0 }), account()],
+    defaultCurrency: 0,
+    entries: [],
+    extras: [],
+    pairs: false,
+    skipFirst: false,
+    start: "all",
+    transfers: [],
+    ...overrides,
+});
+
 const CONSTRUCTED = [
+    {
+        build: () =>
+            backup({
+                extras: [{ cents: 700, currency: 0, day: 10, income: false }],
+                start: "cutoff",
+                transfers: [
+                    { cents: 601, day: 9, ends: "both", from: 0, otherCents: 601, to: 1 },
+                    { cents: 602, day: 10, ends: "both", from: 0, otherCents: 602, to: 1 },
+                ],
+            }),
+        enters: ["cutoff", "recorded transfer"],
+        name: "a cutoff keeps the previous day's transfer and drops the one on the boundary",
+    },
+    {
+        build: () =>
+            backup({
+                accounts: [account(), account()],
+                entries: [entry({ withDefault: true }), entry({ account: 1, withDefault: true, income: true })],
+                pairs: false,
+            }),
+        enters: ["merged accounts"],
+        name: "pairing switched off for opposite entries merging into one account",
+    },
+    {
+        build: () =>
+            backup({
+                accounts: [account(), account()],
+                transfers: [{ cents: 657, day: 4, ends: "both", from: 0, otherCents: 657, to: 1 }],
+            }),
+        enters: ["merged transfer"],
+        name: "both ends of a recorded transfer merge into the same account",
+    },
+    {
+        build: () =>
+            backup({
+                entries: [
+                    entry({ day: 1, cents: 75, account: 1 }),
+                    entry({ withDefault: true }),
+                    entry({ account: 1, income: true, withDefault: true }),
+                ],
+                pairs: true,
+            }),
+        enters: ["pair"],
+        name: "an unrelated earlier entry cannot substitute for either end of a pair",
+    },
+    {
+        build: () =>
+            backup({
+                accounts: [account({ hasOpening: true, opening: 5000 }), account({ hasStored: false })],
+            }),
+        enters: ["zero gap"],
+        name: "the opening alone already equals the stated balance",
+    },
+    {
+        build: () =>
+            backup({
+                skipFirst: true,
+                start: "skipMatches",
+                pairs: true,
+                entries: [
+                    entry({ echo: true, withDefault: true }),
+                    entry({ account: 1, income: true, withDefault: true }),
+                ],
+            }),
+        enters: ["skipped account"],
+        name: "a skipped account cannot consume a voucher or carry a pair",
+    },
+    {
+        build: () =>
+            backup({
+                start: "skipMatches",
+                entries: [
+                    entry({ echo: true }),
+                    entry(),
+                    entry({ account: 1 }),
+                    entry({ day: 11, echo: true }),
+                    entry({ day: 11, account: 1, echo: true }),
+                    entry({ day: 12, echo: true }),
+                    entry({ day: 12 }),
+                    entry({ day: 12, income: true }),
+                ],
+            }),
+        enters: ["duplicate candidates", "matches"],
+        name: "short and exact voucher pools across accounts and within one",
+    },
+    {
+        build: () =>
+            backup({
+                start: "skipMatches",
+                pairs: true,
+                entries: [
+                    entry({ echo: true, withDefault: true }),
+                    entry({ account: 1, income: true, withDefault: true }),
+                    entry({ day: 11, withDefault: true }),
+                    entry({ day: 11, account: 1, income: true, echo: true, withDefault: true }),
+                ],
+            }),
+        enters: ["partial pair", "matches"],
+        name: "only one end of each pair has a voucher",
+    },
+    {
+        build: () =>
+            backup({
+                accounts: [account({ title: 0 }), account({ currency: 1 })],
+                start: "skipMatches",
+                entries: [entry({ day: 5, skew: 3 }), entry({ day: 10, echo: true }), entry({ day: 10, account: 1 })],
+                extras: [{ cents: 1000, day: 3, currency: 0, income: false }],
+            }),
+        enters: ["matches"],
+        name: "the voucher has the same amount and direction in only one currency",
+    },
+    {
+        build: () =>
+            backup({
+                accounts: [account({ title: 0 }), account({ currency: 1 }), account({ currency: 1, hasStored: false })],
+                entries: [entry({ account: 2, cents: 501, skew: 3 })],
+                transfers: [{ cents: 500, day: 3, ends: "both", from: 0, otherCents: 19_500, to: 2 }],
+            }),
+        enters: ["merged accounts", "recorded transfer"],
+        name: "a blank member contributes both an expense and the converted transfer amount",
+    },
+
     {
         build: (base: Spec): Spec => ({
             ...base,
+            skipFirst: false,
             accounts: [account({ title: 0 }), account({ opening: 700, hasOpening: true, stored: 1200, title: 0 })],
             entries: [entry({ cents: 300 }), entry({ account: 1, cents: 450, income: true, day: 12 })],
             pairs: false,
@@ -657,6 +883,7 @@ const CONSTRUCTED = [
     {
         build: (base: Spec): Spec => ({
             ...base,
+            skipFirst: false,
             accounts: [account()],
             entries: [entry({ day: 5 }), entry({ day: 20, income: true })],
             extras: [{ cents: 777, currency: 0, day: 10, income: false }],
@@ -670,6 +897,7 @@ const CONSTRUCTED = [
     {
         build: (base: Spec): Spec => ({
             ...base,
+            skipFirst: false,
             accounts: [account({ title: 0 }), account({ title: 2 })],
             entries: [
                 entry({ cents: 2500, withDefault: true }),
@@ -686,6 +914,7 @@ const CONSTRUCTED = [
     {
         build: (base: Spec): Spec => ({
             ...base,
+            skipFirst: false,
             accounts: [account({ currency: 1, stored: 150_000 })],
             entries: [entry({ account: 0, cents: 1500, foreign: true, foreignCents: 150_000, foreignCurrency: 0 })],
             extras: [],
@@ -699,12 +928,13 @@ const CONSTRUCTED = [
     {
         build: (base: Spec): Spec => ({
             ...base,
+            skipFirst: false,
             accounts: [account({ title: 0, stored: 10_000 }), account({ title: 2, stored: 0 })],
             entries: [entry({ cents: 2000, income: true })],
             extras: [],
             pairs: false,
             start: "all",
-            transfers: [{ cents: 4000, day: 11, from: 0, otherCents: 4000, to: 1 }],
+            transfers: [{ cents: 4000, day: 11, ends: "both", from: 0, otherCents: 4000, to: 1 }],
         }),
         enters: ["recorded transfer"],
         name: "a transfer between two accounts is written with both amounts",
@@ -712,6 +942,7 @@ const CONSTRUCTED = [
     {
         build: (base: Spec): Spec => ({
             ...base,
+            skipFirst: false,
             accounts: [account({ title: 0 })],
             entries: [entry({ cents: 999, echo: true }), entry({ cents: 999, echo: true, income: true })],
             extras: [],
@@ -724,28 +955,26 @@ const CONSTRUCTED = [
     },
 ] as const;
 
-function history(
-    id: string,
-    arbitrary: fc.Arbitrary<Spec>,
-    reachOf: (spec: Spec) => string[]
-): {
-    arbitrary: fc.Arbitrary<Spec>;
-    constructed: typeof CONSTRUCTED;
-    fixedSeeds: readonly number[];
-    runs: number;
-    states: readonly string[];
-} {
-    void id;
-    void reachOf;
-    return { arbitrary, constructed: CONSTRUCTED, fixedSeeds: [1], runs: 120, states: STATES };
-}
+const histories = {
+    constructed: CONSTRUCTED,
+    fixedSeeds: [1],
+    runs: 120,
+    states: STATES,
+};
 
-function drive(resolved: Resolved, observe: (checkpoint: string, value: unknown) => void, start: StartKind): void {
-    const { inputs, plan } = planOf(resolved, start);
-    const written = writtenOf(plan);
-    observe("inputs", inputs);
-    observe("written", written);
-    for (const state of reached(resolved, inputs, written, start)) {
+function drive(resolved: Resolved, observe: (checkpoint: string, value: unknown) => void): void {
+    const { start } = resolved.spec;
+    let run: Trace;
+    try {
+        const { inputs, plan } = planOf(resolved, start);
+        run = { inputs, written: writtenOf(plan) };
+    } catch (error) {
+        observe("error", String(error));
+        return;
+    }
+    observe("inputs", run.inputs);
+    observe("written", run.written);
+    for (const state of reached(resolved, run.inputs, run.written, start)) {
         observe("reach", state);
     }
 }
@@ -753,6 +982,17 @@ function drive(resolved: Resolved, observe: (checkpoint: string, value: unknown)
 describe("import plan oracle", () => {
     oracleProperty({
         calibrations: [
+            {
+                corrupt: (trace) =>
+                    trace.map((observation) =>
+                        observation.checkpoint === "written"
+                            ? { ...observation, value: { ...(observation.value as Written), accounts: [] } }
+                            : observation
+                    ),
+                history: { constructed: "the opening alone already equals the stated balance" },
+                law: "balance lands",
+                name: "an account with no gap disappears",
+            },
             {
                 corrupt: (trace) =>
                     trace.map((observation) => {
@@ -776,33 +1016,50 @@ describe("import plan oracle", () => {
                 name: "an opening balance one cent off",
             },
         ],
-        check: (resolved, observations) => {
+        check: (_, observations, expected: ReturnType<typeof statedBalances>) => {
             const trace = readTrace(observations);
             if (trace == null) {
-                return pass;
+                return violation("written", String(observations[0]?.value), "balance lands");
             }
-            const expected = statedBalances(resolved, trace.inputs);
-            for (const row of trace.written.accounts) {
-                const stated = expected.get(row.key);
-                if (stated == null || row.existing) {
-                    continue;
-                }
-                const verdict = differs(
-                    `ending balance of ${row.key}`,
-                    "balance lands",
-                    endingCents(trace.written, row),
-                    stated
-                );
+            // Start from the owed accounts. Iterating only the plan would let a missing account pass.
+            for (const { key, stated, currency } of expected) {
+                const actual = trace.written.accounts
+                    .filter((row) => row.key === key)
+                    .map((row) => ({
+                        currency: row.currency,
+                        ending: endingCents(trace.written, row),
+                        existingId: row.existingId,
+                        stated: row.expectedCents,
+                    }));
+                const verdict = differs(`ending balance of ${key}`, "balance lands", actual, [
+                    { currency, ending: stated, existingId: null, stated },
+                ]);
                 if (verdict != null) {
                     return verdict;
                 }
             }
             return pass;
         },
-        driver: (resolved, observe) => {
-            drive(resolved, observe, resolved.spec.start);
+        driver: drive,
+        histories: {
+            ...histories,
+            arbitrary: specArbitrary("balance"),
+            states: [...STATES, "one-sided movement"],
+            constructed: [
+                ...CONSTRUCTED,
+                {
+                    build: () =>
+                        backup({
+                            transfers: [
+                                { cents: 255, day: 11, ends: "from", from: 0, otherCents: 255, to: 1 },
+                                { cents: 430, day: 12, ends: "to", from: 0, otherCents: 430, to: 1 },
+                            ],
+                        }),
+                    enters: ["one-sided movement"],
+                    name: "an incoming and an outgoing transfer each have only one account",
+                },
+            ],
         },
-        histories: history("balance", START_STATE_ARBITRARY, () => []),
         id: "import-plan-balance-lands",
         law: {
             authority:
@@ -813,10 +1070,11 @@ describe("import plan oracle", () => {
         },
         model: (resolved, trace) => {
             const read = readTrace(trace);
-            return read == null ? new Map<string, number>() : statedBalances(resolved, read.inputs);
+            return read == null ? [] : statedBalances(resolved, read.inputs);
         },
         owns: ["src/plan.ts#buildImportPlan"],
-        resolve,
+        resolve: (spec: Spec) => resolve(spec),
+        work: { ratio: 1 },
     });
 
     oracleProperty({
@@ -835,19 +1093,37 @@ describe("import plan oracle", () => {
                 name: "the first written entry lost",
             },
         ],
-        check: (resolved, observations) => {
+        check: (_, observations, expected: ReturnType<typeof expectedRows>) => {
             const trace = readTrace(observations);
             if (trace == null) {
-                return pass;
+                return violation("written", String(observations[0]?.value), "rows land once");
             }
-            const want = sortedJson(expectedRows(resolved, trace.inputs, resolved.spec.start));
+            const want = sortedJson(expected);
             const got = sortedJson(expandedRows(trace.written));
             return differs("written money rows", "rows land once", got, want) ?? pass;
         },
-        driver: (resolved, observe) => {
-            drive(resolved, observe, resolved.spec.start);
+        driver: drive,
+        histories: {
+            ...histories,
+            arbitrary: specArbitrary("rows"),
+            states: [...STATES, "zero account amount"],
+            constructed: [
+                ...CONSTRUCTED,
+                {
+                    build: () =>
+                        backup({
+                            accounts: [account({ currency: 0 }), account({ currency: 1 })],
+                            entries: [
+                                entry({ foreign: true }),
+                                entry({ account: 1, foreign: true, foreignCurrency: 0, foreignCents: 0 }),
+                                entry({ account: 1, foreign: true, foreignCurrency: 0, foreignCents: null }),
+                            ],
+                        }),
+                    enters: ["zero account amount"],
+                    name: "a USD account and foreign entries without a positive booked amount retain the entered face",
+                },
+            ],
         },
-        histories: history("rows", START_STATE_ARBITRARY, () => []),
         id: "import-plan-rows-land-once",
         law: {
             authority:
@@ -861,7 +1137,8 @@ describe("import plan oracle", () => {
             return read == null ? [] : expectedRows(resolved, read.inputs, resolved.spec.start);
         },
         owns: ["src/plan.ts#buildImportPlan", "src/analysis.ts#matchedEntryUids"],
-        resolve,
+        resolve: (spec: Spec) => resolve(spec, true),
+        work: { ratio: 1 },
     });
 
     oracleProperty({
@@ -880,19 +1157,17 @@ describe("import plan oracle", () => {
                 name: "the recorded transfer lost",
             },
         ],
-        check: (resolved, observations) => {
+        check: (_, observations, expected: ReturnType<typeof expectedTransfers>) => {
             const trace = readTrace(observations);
             if (trace == null) {
-                return pass;
+                return violation("written", String(observations[0]?.value), "recorded transfers land once");
             }
-            const want = sortedJson(expectedTransfers(resolved, trace.inputs, resolved.spec.start));
+            const want = sortedJson(expected);
             const got = sortedJson(trace.written.transfers.filter((transfer) => transfer.note === "T"));
             return differs("recorded transfers", "recorded transfers land once", got, want) ?? pass;
         },
-        driver: (resolved, observe) => {
-            drive(resolved, observe, resolved.spec.start);
-        },
-        histories: history("transfers", START_STATE_ARBITRARY, () => []),
+        driver: drive,
+        histories: { ...histories, arbitrary: specArbitrary("transfers") },
         id: "import-plan-recorded-transfers-land-once",
         law: {
             authority:
@@ -906,6 +1181,6 @@ describe("import plan oracle", () => {
             return read == null ? [] : expectedTransfers(resolved, read.inputs, resolved.spec.start);
         },
         owns: ["src/plan.ts#buildImportPlan"],
-        resolve,
+        resolve: (spec: Spec) => resolve(spec),
     });
 });
