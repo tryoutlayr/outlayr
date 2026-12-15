@@ -25,7 +25,7 @@ export const features = {
         link: "/transactions",
         proves: "The ledger opens on this month's entries and the period arrow steps back to last month's.",
         says: ["transactions", "my ledger", "what I spent last month"],
-        steps: [{ see: "Merchant 10" }, { press: 'label="Previous period"' }, { see: "Nov 30" }],
+        steps: [{ see: "Corner coffee" }, { press: 'label="Previous period"' }, { see: "Month-end rent" }],
     },
     accounts: {
         link: "/accounts",

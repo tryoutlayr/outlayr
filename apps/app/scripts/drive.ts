@@ -12,7 +12,17 @@ import { ConvexHttpClient } from "convex/browser";
 
 import { features } from "../src/features";
 import type { Step } from "../src/features";
-import { ALERT, freePort, launchChrome, openTab, settle, waitForHydration, waitForLine, watchPage } from "./chrome";
+import {
+    ALERT,
+    freePort,
+    launchChrome,
+    openTab,
+    settle,
+    stopChrome,
+    waitForHydration,
+    waitForLine,
+    watchPage,
+} from "./chrome";
 import type { PageWatch, Tab } from "./chrome";
 import { fixtureRows, retrying, seedLedger } from "./fixture-ledger";
 
@@ -20,7 +30,12 @@ const APP_DIR = resolvePath(import.meta.dirname, "..");
 const BACKEND_DIR = resolvePath(APP_DIR, "../../packages/backend");
 const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
 // The Convex CLI prefers any of these over `.env.local`, so one of them could point it at a cloud deployment.
-const CLOUD_KEYS = ["CONVEX_DEPLOY_KEY", "CONVEX_SELF_HOSTED_URL", "CONVEX_SELF_HOSTED_ADMIN_KEY"];
+const CLOUD_KEYS = [
+    "CONVEX_DEPLOY_KEY",
+    "CONVEX_DEPLOYMENT_TOKEN",
+    "CONVEX_SELF_HOSTED_URL",
+    "CONVEX_SELF_HOSTED_ADMIN_KEY",
+];
 const SESSION_COOKIE = "better-auth.session_token";
 const CONVEX_START_MS = 300_000;
 const HTTP_MS = 30_000;
@@ -58,7 +73,8 @@ const transient = (error: unknown) => error instanceof TransientError;
 
 const readEnv = (file: string) => (existsSync(file) ? parseEnv(readFileSync(file, "utf-8")) : {});
 
-// `convex dev` names a local deployment `local:…` or `anonymous:…`; anything else is a cloud one.
+// The CLI only treats `local:local-…` and `anonymous:anonymous-…` as local;
+// `anonymous:<name>` is cloud deployment `<name>`.
 function localDeployment() {
     const fallback = readEnv(join(BACKEND_DIR, ".env"));
     const env = readEnv(join(BACKEND_DIR, ".env.local"));
@@ -77,7 +93,7 @@ function localDeployment() {
     const convexUrl = env.CONVEX_URL ?? env.VITE_CONVEX_URL ?? "";
     const siteUrl = env.CONVEX_SITE_URL ?? env.VITE_CONVEX_SITE_URL ?? "";
     const local = (url: string) => URL.canParse(url) && LOCAL_HOSTS.has(new URL(url).hostname);
-    if (!/^(?:local|anonymous):/u.test(deployment) || !local(convexUrl) || !local(siteUrl)) {
+    if (!/^(?:local:local-|anonymous:anonymous-)\S+$/u.test(deployment) || !local(convexUrl) || !local(siteUrl)) {
         throw new Error(`.env.local names ${deployment} at ${convexUrl}; drive only runs against a local deployment.`);
     }
     return { convexUrl, deployment, siteUrl };
@@ -143,7 +159,8 @@ async function startConvex() {
     console.log(`Starting a local Convex, logging to ${log} (keep \`convex dev\` running to skip this)...`);
     const convex = spawnChild(
         "vp",
-        ["exec", "convex", "dev", "--typecheck", "disable"],
+        // Tailed function logs would copy the sign-in code into convex.log.
+        ["exec", "convex", "dev", "--typecheck", "disable", "--tail-logs", "disable"],
         BACKEND_DIR,
         fresh ? { CONVEX_AGENT_MODE: "anonymous" } : {}
     );
@@ -248,26 +265,23 @@ async function emailedCode(email: string) {
 // A new account per run, signed up the way a person does: email, password, then the emailed code.
 async function signUp(siteUrl: string) {
     const auth = `${siteUrl}/api/auth`;
-    // A sign-up that failed partway can leave its user behind, so a retry takes a new address.
-    const email = await retrying(async () => {
+    // A step that failed partway can leave a user behind or spend its code, so a retry starts over on a new address.
+    const { email, session } = await retrying(async () => {
         const address = `drive-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}@example.com`;
         const body = { email: address, name: "Drive", password: crypto.randomUUID() };
         checked("Sign-up", await authRequest(`${auth}/sign-up/email`, { body }));
-        return address;
-    }, transient);
-    const otp = await emailedCode(email);
-    const session = await retrying(async () => {
+        const otp = await emailedCode(address);
         const verified = checked(
-            `Verifying ${email}`,
-            await authRequest(`${auth}/email-otp/verify-email`, { body: { email, otp } })
+            `Verifying ${address}`,
+            await authRequest(`${auth}/email-otp/verify-email`, { body: { email: address, otp } })
         );
         const cookie = verified.cookies
             .map((line) => line.split(";")[0] ?? "")
             .find((line) => line.startsWith(`${SESSION_COOKIE}=`));
         if (cookie === undefined) {
-            throw new Error(`Verifying ${email} set no session cookie.`);
+            throw new Error(`Verifying ${address} set no session cookie.`);
         }
-        return cookie;
+        return { email: address, session: cookie };
     }, transient);
     // The session was just created, so a 401 here is a session lookup that timed out.
     const token = await retrying(async () => {
@@ -290,6 +304,7 @@ async function startWeb(convexUrl: string, siteUrl: string) {
     // Process variables outrank apps/app/.env.local under varlock, so the page and its server render read this Convex.
     const web = spawnChild("vp", ["dev", "--port", String(port), "--strictPort"], APP_DIR, {
         CONVEX_INTERNAL_URL: convexUrl,
+        TZ: "UTC",
         VITE_CONVEX_SITE_URL: siteUrl,
         VITE_CONVEX_URL: convexUrl,
     });
@@ -343,6 +358,23 @@ async function see(tab: Tab, text: string) {
     throw new Error(`"${text}" never appeared within ${SEE_MS / 1000}s`);
 }
 
+const record = (value: unknown) => (typeof value === "object" && value !== null ? value : {});
+// Names the functions a Convex socket frame subscribes to or calls; an unsubscribe or a ping fetches nothing.
+const convexData = (payload: string) => {
+    const frame = record(JSON.parse(payload));
+    const type = "type" in frame ? String(frame.type) : "";
+    if (!CONVEX_DATA.has(type)) {
+        return null;
+    }
+    const parts = "modifications" in frame && Array.isArray(frame.modifications) ? frame.modifications : [frame];
+    const paths = parts
+        .map(record)
+        .flatMap((part) =>
+            "udfPath" in part && !("type" in part && part.type === "Remove") ? [String(part.udfPath)] : []
+        );
+    return paths.length > 0 ? `Convex ${type} ${paths.join(", ")}` : null;
+};
+
 const describe = (step: Step) => ("press" in step ? `press ${step.press}` : `see "${step.see}"`);
 const listed = (lines: readonly string[]) => lines.map((line) => `\n    ${line}`).join("");
 
@@ -355,11 +387,9 @@ async function settled(watch: PageWatch, problems: string[]) {
     }
 }
 
-let chrome: Awaited<ReturnType<typeof launchChrome>> | undefined;
 const failures: string[] = [];
 const stopAll = async () => {
-    await chrome?.stop();
-    await stopGroups();
+    await Promise.all([stopChrome(), stopGroups()]);
 };
 const watchdog = setTimeout(() => {
     console.error(`drive took longer than ${WATCHDOG_MS / 60_000} minutes.`);
@@ -375,16 +405,18 @@ try {
     const { convexUrl, siteUrl } = await backend();
     const account = await signUp(siteUrl);
     console.log(`Signed up ${account.email}; seeding its ledger...`);
-    await seedLedger(new ConvexHttpClient(convexUrl, { auth: account.token }), fixtureRows({ budgets: true }));
+    await seedLedger(new ConvexHttpClient(convexUrl, { auth: account.token }), fixtureRows({ features: true }));
     const origin = await startWeb(convexUrl, siteUrl);
-    chrome = await launchChrome(["--lang=en-US", "--accept-lang=en-US"]);
-    const tab = await openTab(chrome.browserUrl);
+    const { browserUrl } = await launchChrome(["--lang=en-US", "--accept-lang=en-US"]);
+    const tab = await openTab(browserUrl);
     await tab.page("Emulation.setDeviceMetricsOverride", {
         deviceScaleFactor: 1,
         height: 900,
         mobile: false,
         width: 1440,
     });
+    // The fixture's days are UTC days; the page and its server render must agree on which one is today.
+    await tab.page("Emulation.setTimezoneOverride", { timezoneId: "UTC" });
     await tab.page("Network.setCookie", { httpOnly: true, name: SESSION_COOKIE, url: origin, value: account.session });
     const convexSockets = new Set<string>();
     tab.listen((event) => {
@@ -413,40 +445,51 @@ try {
     const problems: string[] = [];
     const { hydratedAt, watch } = await load(problems);
 
+    // A click owns every request until the next click, so a query its result fires late still counts against it.
     const clicks: string[] = [];
+    let click: { code: number; data: string[]; step: Step } | undefined;
+    const closeClick = () => {
+        if (click) {
+            const { code, data, step } = click;
+            clicks.push(`${describe(step)}: ${data.length} data requests, ${code} code or asset loads${listed(data)}`);
+        }
+    };
+    const stopCounting = tab.listen((event) => {
+        if (!click) {
+            return;
+        }
+        if (event.method === "Network.requestWillBeSent") {
+            if (CODE_REQUESTS.has(event.params.type ?? "")) {
+                click.code += 1;
+            } else {
+                click.data.push(`${event.params.request.method} ${event.params.request.url}`);
+            }
+        } else if (event.method === "Network.webSocketFrameSent" && convexSockets.has(event.params.requestId)) {
+            const fetched = convexData(event.params.response.payloadData);
+            if (fetched) {
+                click.data.push(fetched);
+            }
+        }
+    });
     for (const step of feature.steps) {
         try {
             if ("see" in step) {
                 await see(tab, step.see);
                 continue;
             }
-            const data: string[] = [];
-            let code = 0;
-            const stopCounting = tab.listen((event) => {
-                if (event.method === "Network.requestWillBeSent") {
-                    if (CODE_REQUESTS.has(event.params.type ?? "")) {
-                        code += 1;
-                    } else {
-                        data.push(`${event.params.request.method} ${event.params.request.url}`);
-                    }
-                } else if (event.method === "Network.webSocketFrameSent" && convexSockets.has(event.params.requestId)) {
-                    const type = /"type":"(\w+)"/u.exec(event.params.response.payloadData)?.[1] ?? "";
-                    if (CONVEX_DATA.has(type)) {
-                        data.push(`Convex ${type}`);
-                    }
-                }
-            });
+            closeClick();
+            click = { code: 0, data: [], step };
             await press(tab, step.press);
             await sleep(AFTER_CLICK_MS);
             await settle(watch, SETTLE);
-            stopCounting();
-            clicks.push(`${describe(step)}: ${data.length} data requests, ${code} code or asset loads${listed(data)}`);
         } catch (error) {
             failures.push(`${describe(step)}: ${message(error)}`);
             break;
         }
     }
     await settled(watch, problems);
+    stopCounting();
+    closeClick();
     watch.stop();
     problems.unshift(...watch.problems);
     const alert = await tab.evaluate(ALERT);

@@ -9,6 +9,7 @@ import type { Readable } from "node:stream";
 import { setTimeout as sleep } from "node:timers/promises";
 
 const START_MS = 30_000;
+const STOP_MS = 3000;
 // react-dom tags each node it adopts with `__reactFiber$…`.
 export const HYDRATED = `[...document.body.querySelectorAll("*")].some((node) => Object.keys(node).some((key) => key.startsWith("__reactFiber$")))`;
 // Route error boundaries render the crash page silently in production; it is the only alert a fresh page shows.
@@ -81,6 +82,10 @@ const chromePath = () => {
     return installed.at(-1) ?? "google-chrome";
 };
 
+const running = new Set<() => Promise<void>>();
+/** Stops every Chrome this process launched, including one still starting, so a signal or watchdog leaks none. */
+export const stopChrome = () => Promise.all([...running].map((stop) => stop()));
+
 /** Starts headless Chrome; `stop` kills it and removes its profile, and is safe to call twice. */
 export async function launchChrome(args: readonly string[] = []) {
     const profile = mkdtempSync(join(tmpdir(), "outlayr-chrome-"));
@@ -91,18 +96,30 @@ export async function launchChrome(args: readonly string[] = []) {
     );
     // A binary that fails to spawn ends its streams, so waitForLine reports it; this only keeps Node from crashing.
     chrome.on("error", (error) => console.error(error.message));
+    const alive = () => chrome.pid !== undefined && chrome.exitCode === null && chrome.signalCode === null;
+    const exited = new Promise((resolve) => {
+        chrome.once("exit", resolve);
+    });
     let stopping: Promise<void> | undefined;
     const stop = () =>
         (stopping ??= (async () => {
-            chrome.kill();
-            // Chrome still holds the profile for a moment after the signal.
-            await sleep(500);
+            running.delete(stop);
+            if (alive()) {
+                chrome.kill();
+                await Promise.race([exited, sleep(STOP_MS)]);
+            }
+            if (alive()) {
+                chrome.kill("SIGKILL");
+                await exited;
+            }
             try {
-                rmSync(profile, { force: true, recursive: true });
+                // Chrome's helpers can still hold the profile for a moment after the browser exits.
+                rmSync(profile, { force: true, maxRetries: 5, recursive: true });
             } catch (error) {
                 console.error(`Could not remove the Chrome profile: ${String(error)}`);
             }
         })());
+    running.add(stop);
     // Killing a Chrome that never says where it listens ends its stderr, so waitForLine gives up too.
     const timer = setTimeout(() => chrome.kill(), START_MS);
     const [, browserUrl = ""] = await waitForLine(chrome.stderr, /DevTools listening on (ws:\S+)/, "Chrome")

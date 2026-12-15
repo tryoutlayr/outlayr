@@ -4,7 +4,17 @@ import { spawn } from "node:child_process";
 import { resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
-import { ALERT, freePort, launchChrome, openTab, settle, waitForHydration, waitForLine, watchPage } from "./chrome";
+import {
+    ALERT,
+    freePort,
+    launchChrome,
+    openTab,
+    settle,
+    stopChrome,
+    waitForHydration,
+    waitForLine,
+    watchPage,
+} from "./chrome";
 
 const PAGES = [
     { path: "/login", status: 200 },
@@ -32,13 +42,12 @@ const server = spawn(process.execPath, [resolve(import.meta.dirname, "../.output
 });
 // A server that fails to spawn ends its streams, so waitForLine reports it; this only keeps Node from crashing.
 server.on("error", (error) => console.error(error.message));
-let chrome: Awaited<ReturnType<typeof launchChrome>> | undefined;
 let stopping: Promise<void> | undefined;
 // The watchdog and the finally block can both get here; the first caller does the work.
 const stopChildren = () =>
     (stopping ??= (async () => {
         server.kill();
-        await chrome?.stop();
+        await stopChrome();
     })());
 const watchdog = setTimeout(() => {
     console.error(`The boot check took longer than ${WATCHDOG_MS / 1000}s.`);
@@ -47,8 +56,8 @@ const watchdog = setTimeout(() => {
 
 try {
     await waitForLine(server.stdout, /Listening on/, "The production server");
-    chrome = await launchChrome(["about:blank"]);
-    const failures = await checkPages(chrome.browserUrl);
+    const { browserUrl } = await launchChrome(["about:blank"]);
+    const failures = await checkPages(browserUrl);
     if (failures.length > 0) {
         console.error(failures.join("\n"));
         process.exitCode = 1;

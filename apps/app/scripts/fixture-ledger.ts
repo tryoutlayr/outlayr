@@ -1,7 +1,8 @@
 import { setTimeout as sleep } from "node:timers/promises";
 
 // The synthetic ledger the benchmark and the feature driver seed: three USD accounts, twelve categories and
-// 3600 transactions over 1200 days, ending today. `budgets` adds as many monthly category limits as a free plan holds.
+// 3600 transactions over the 1200 days before today, all in UTC days. `features` adds what src/features.ts looks
+// for: as many monthly category limits as a free plan holds, and two entries that pin this month and the last.
 import type { PushRow } from "@outlayr/backend/confect/sync";
 import { api } from "@outlayr/backend/convex/_generated/api";
 import { FREE_BUDGETS } from "@outlayr/money/free-limits";
@@ -32,7 +33,7 @@ export async function retrying<Result>(work: () => Promise<Result>, retry: (erro
 // Convex stops a function at its time limit and rolls its writes back, which a loaded local backend hits now and then.
 const timedOut = (error: unknown) => error instanceof Error && error.message.includes("Function execution timed out");
 
-export function fixtureRows({ budgets = false }: { budgets?: boolean } = {}) {
+export function fixtureRows({ features = false }: { features?: boolean } = {}) {
     const today = Math.floor(Date.now() / DAY_MS) * DAY_MS;
     const start = today - 1200 * DAY_MS;
     const appearance = { customColor: null, emoji: null, icon: null, imageColor: null, imageKey: null };
@@ -72,16 +73,15 @@ export function fixtureRows({ budgets = false }: { budgets?: boolean } = {}) {
             },
         });
     }
-    for (let i = 0; i < 3600; i += 1) {
-        const day = start + Math.floor(i / 3) * DAY_MS;
-        const date = day + (9 + (i % 3) * 4) * 3_600_000;
+    const transaction = (localId: string, i: number, date: number, note: string) => {
+        const day = Math.floor(date / DAY_MS) * DAY_MS;
         const d = new Date(day);
         const amount = i % 12 === 0 ? 300 : (100 + ((i * 97) % 5000)) / 100;
         rows.push({
             deletedAt: null,
             updatedAt: date,
             table: "transactions",
-            localId: `t${i}`,
+            localId,
             fields: {
                 ...appearance,
                 accountId: `a${(i % 7) % 3}`,
@@ -96,17 +96,28 @@ export function fixtureRows({ budgets = false }: { budgets?: boolean } = {}) {
                 exchangeRateType: "official",
                 income: i % 12 === 0,
                 month: Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1),
-                note: `Merchant ${i % 97}`,
+                note,
                 onceRecurring: false,
                 recurringCoefficient: 1,
                 recurringEndDate: null,
                 recurringType: 0,
             },
         });
+    };
+    for (let i = 0; i < 3600; i += 1) {
+        transaction(
+            `t${i}`,
+            i,
+            start + Math.floor(i / 3) * DAY_MS + (9 + (i % 3) * 4) * 3_600_000,
+            `Merchant ${i % 97}`
+        );
     }
-    if (budgets) {
+    if (features) {
         const thisMonth = new Date(today);
         const startDate = Date.UTC(thisMonth.getUTCFullYear(), thisMonth.getUTCMonth(), 1);
+        // Never in the future, which the ledger could hold back as scheduled.
+        transaction("today", 1, Math.min(today + 9 * 3_600_000, Date.now()), "Corner coffee");
+        transaction("month-end", 2, startDate - DAY_MS + 9 * 3_600_000, "Month-end rent");
         for (const [i, amount] of [400, 250, 600, 150].slice(0, FREE_BUDGETS).entries()) {
             rows.push({
                 ...meta,
