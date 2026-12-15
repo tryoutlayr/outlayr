@@ -64,12 +64,6 @@ export function applyMigrations(sqlite: BetterSqlite3.Database, include: (file: 
  */
 export function migratedSqlite({ foreignKeys = true } = {}): BetterSqlite3.Database {
     const sqlite = new BetterSqlite3(":memory:");
-    Object.assign(sqlite, {
-        prepareSync: (query: string) => {
-            const statement = sqlite.prepare(query);
-            return { executeSync: (...args: unknown[]) => statement.run(...args), finalizeSync: () => undefined };
-        },
-    });
     applyMigrations(sqlite);
     ensureOutboxTriggers(testDatabase(sqlite), SYNCED_SPECS);
     if (!foreignKeys) {

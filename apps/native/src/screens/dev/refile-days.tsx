@@ -94,7 +94,7 @@ const measure = Effect.fn("RefileBenchmark.measure")(function* measure(db: Datab
 
 async function benchmark(count: number) {
     const name = `refile-benchmark-${newId()}.db`;
-    const sqlite = openDatabaseSync(name);
+    const sqlite = openDatabaseSync(name, { enableChangeListener: true });
     try {
         sqlite.execSync("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON");
         const db = drizzle(sqlite);

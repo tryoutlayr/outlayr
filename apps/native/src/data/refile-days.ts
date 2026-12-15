@@ -15,7 +15,7 @@ import { warnAndContinue } from "@/lib/warn-and-continue";
 import { Meta } from "./app-meta-core";
 import { ledgerZoneOf } from "./ledger-zone";
 
-const BATCH = 2000;
+const BATCH = 1000;
 const UI_YIELD = Duration.millis(1);
 
 export class RefileDaysError extends Schema.TaggedError<RefileDaysError>()("RefileDaysError", {
@@ -36,21 +36,19 @@ function refileBatch(db: Database, table: "transactions" | "transfers", zone: Le
     const rows = db.all<FiledRow>(
         sql`SELECT id, date, day, month FROM ${sql.identifier(table)} ${where} ORDER BY id LIMIT ${BATCH}`
     );
-    let changed = 0;
-    // Drizzle's Expo driver prepares and finalizes even a prepared query on each run.
-    const update = db.$client.prepareSync(`UPDATE ${table} SET day = ?, month = ? WHERE id = ?`);
-    try {
-        for (const row of rows) {
-            const { day, month } = filedOn(row.date, zone.offsetAt);
-            if (day !== row.day || month !== row.month) {
-                update.executeSync(day, month, row.id);
-                changed += 1;
-            }
+    const moved: [id: string, day: number, month: number][] = [];
+    for (const row of rows) {
+        const { day, month } = filedOn(row.date, zone.offsetAt);
+        if (day !== row.day || month !== row.month) {
+            moved.push([row.id, day, month]);
         }
-    } finally {
-        update.finalizeSync();
     }
-    return { changed, next: rows.length === BATCH ? rows.at(-1)?.id : undefined };
+    // One statement per batch: a native call per row cost ~250µs on an emulator.
+    if (moved.length > 0) {
+        db.run(sql`UPDATE ${sql.identifier(table)} SET day = moved.value ->> 1, month = moved.value ->> 2
+            FROM json_each(${JSON.stringify(moved)}) AS moved WHERE ${sql.identifier(table)}.id = moved.value ->> 0`);
+    }
+    return { changed: moved.length, next: rows.length === BATCH ? rows.at(-1)?.id : undefined };
 }
 
 export const refileDays = Effect.fn("RefileDays.refileDays")(function* refileDays(db: Database, zone: LedgerZone) {
