@@ -1,0 +1,120 @@
+import { namedZone, zonedCalendar } from "@outlayr/money/zoned-calendar";
+import { eq, sql } from "drizzle-orm";
+import * as Effect from "effect/Effect";
+import { describe, expect, it } from "vite-plus/test";
+
+import { outbox, transactions, transfers } from "@/db/schema";
+import { migratedSqlite, testDatabase, transactionalDatabase, withAsyncTransactions } from "@/db/test-database";
+
+import { Meta } from "./app-meta-core";
+import { refileDays } from "./refile-days";
+
+function zone(name: string) {
+    const result = namedZone(name);
+    expect.assert(result);
+    return result;
+}
+
+const madrid = zone("Europe/Madrid");
+const caracas = zone("America/Caracas");
+
+describe("re-filing local ledger days", () => {
+    it("moves entries and transfers across month and DST boundaries without changing their sync versions", async () => {
+        const db = transactionalDatabase({ foreignKeys: false });
+        const from = zonedCalendar(madrid);
+        const to = zonedCalendar(caracas);
+        const dates = [
+            from.at(2024, 2, 31, 0, 30),
+            from.at(2024, 2, 31, 23, 30),
+            from.at(2024, 3, 1, 0, 30),
+            from.at(2024, 9, 27, 0, 30),
+            from.at(2024, 9, 27, 23, 30),
+            to.at(2024, 11, 31, 23, 30),
+            to.at(2025, 0, 1, 0, 30),
+        ];
+        const totals = new Map<number, number>();
+        for (const [i, date] of dates.entries()) {
+            const { day, month } = from.calendar(date);
+            const row = { date, day, id: String(i), month, updatedAt: date };
+            const amount = i + 1;
+            await db.insert(transactions).values({ ...row, amount, income: false });
+            await db.insert(transfers).values({
+                ...row,
+                dateCreated: date,
+                fromAccountId: "a",
+                fromAmount: amount,
+                fromCurrency: "USD",
+                toAccountId: "b",
+                toAmount: amount,
+                toCurrency: "USD",
+            });
+            const key = to.calendar(date).month.getTime();
+            totals.set(key, (totals.get(key) ?? 0) + amount);
+        }
+        await Effect.runPromise(Meta.set(db, "dayZone", "Europe/Madrid"));
+        await Effect.runPromise(Meta.set(db, "syncEnabled", true));
+        const { changed } = await Effect.runPromise(refileDays(db, caracas));
+        expect(changed).toBe(dates.length * 2);
+
+        for (const table of [transactions, transfers]) {
+            const rows = await db
+                .select({ date: table.date, day: table.day, month: table.month, updatedAt: table.updatedAt })
+                .from(table)
+                .orderBy(table.id);
+            expect(rows).toStrictEqual(
+                dates.map((date) => {
+                    const { day, month } = to.calendar(date);
+                    return { date, day, month, updatedAt: date };
+                })
+            );
+        }
+        const months = await db
+            .select({ month: transactions.month, amount: sql<number>`sum(${transactions.amount})` })
+            .from(transactions)
+            .groupBy(transactions.month);
+        expect(new Map(months.map(({ month, amount }) => [month.getTime(), amount]))).toStrictEqual(totals);
+        await expect(db.select().from(outbox)).resolves.toStrictEqual([]);
+
+        await db.update(transactions).set({ amount: 99 }).where(eq(transactions.id, "0"));
+        await db
+            .update(transfers)
+            .set({ date: new Date(0) })
+            .where(eq(transfers.id, "0"));
+        await expect(
+            db.select({ id: outbox.localId, table: outbox.tableName }).from(outbox).orderBy(outbox.seq)
+        ).resolves.toStrictEqual([
+            { id: "0", table: "transactions" },
+            { id: "0", table: "transfers" },
+        ]);
+    });
+
+    it("resumes after a failed second batch without rewriting the first or stamping an incomplete ledger", async () => {
+        const sqlite = migratedSqlite();
+        withAsyncTransactions(sqlite);
+        const db = testDatabase(sqlite);
+        const date = new Date("2024-04-01T01:00Z");
+        const original = zonedCalendar(madrid).calendar(date);
+        const target = zonedCalendar(caracas).calendar(date);
+        const insert = sqlite.prepare(
+            "INSERT INTO transactions (id, date, day, month, amount, income, updatedAt) VALUES (?, ?, ?, ?, 1, 0, 1)"
+        );
+        for (let id = 0; id < 2002; id += 1) {
+            insert.run(String(id).padStart(4, "0"), date.getTime(), original.day.getTime(), original.month.getTime());
+        }
+        await Effect.runPromise(Meta.set(db, "dayZone", "Europe/Madrid"));
+        sqlite.exec(`CREATE TRIGGER interrupt BEFORE UPDATE ON transactions WHEN OLD.id = '2001'
+            BEGIN SELECT RAISE(ABORT, 'interrupted'); END`);
+        await expect(Effect.runPromise(refileDays(db, caracas))).rejects.toThrow();
+        expect(Meta.getSync(db, "dayZone")).toBeNull();
+        const converted = () =>
+            sqlite
+                .prepare("SELECT count(*) FROM transactions WHERE day = ? AND month = ?")
+                .pluck()
+                .get(target.day.getTime(), target.month.getTime());
+        expect(converted()).toBe(2000);
+        sqlite.exec("DROP TRIGGER interrupt");
+        expect((await Effect.runPromise(refileDays(db, caracas))).changed).toBe(2);
+        expect(converted()).toBe(2002);
+        expect(Meta.getSync(db, "dayZone")).toBe("America/Caracas");
+    });
+});

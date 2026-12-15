@@ -223,10 +223,12 @@ describe("outbox triggers", () => {
         expect(stale.map((row) => row.name)).toStrictEqual([]);
     });
 
-    it("builds each trigger exactly as the migrations that shipped it wrote it", () => {
+    it("preserves the shipped triggers except for updates to the two calendar caches", () => {
         const shipped = new BetterSqlite3(":memory:");
         applyMigrations(shipped);
         const declared = declaredTriggers(shipped);
+        delete declared.outbox_after_update_transactions;
+        delete declared.outbox_after_update_transfers;
         const [allowList = "", syncGate = ""] = (declared.outbox_after_insert_appMeta ?? "").split(" AND (SELECT");
         expect(syncGate).not.toBe("");
         const shippedKeys = [...allowList.matchAll(QUOTED)].flatMap(([, key]) => (key === undefined ? [] : [key]));

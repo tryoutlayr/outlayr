@@ -1,10 +1,11 @@
-import { sql } from "drizzle-orm";
-import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
+import { getTableColumns, sql } from "drizzle-orm";
+import type { SQLiteColumn, SQLiteTable } from "drizzle-orm/sqlite-core";
 
 import type { Database } from "./client";
 import { bootTransaction } from "./transaction";
 
 export interface OutboxTriggerSpec {
+    readonly table: SQLiteTable;
     readonly id: SQLiteColumn;
     readonly syncedIds: readonly string[] | undefined;
 }
@@ -38,12 +39,30 @@ const FORGET = [
 const fill = (template: string, values: Readonly<Record<string, string>>): string =>
     Object.entries(values).reduce((text, [name, value]) => text.replaceAll(`{${name}}`, value), template);
 
-function tableTriggers(table: string, { id, syncedIds }: OutboxTriggerSpec): OutboxTrigger[] {
+function updateEvent(table: SQLiteTable): string {
+    const columns = getTableColumns(table);
+    // Only the two derived timestamps are local. A budget plan's month is part of the plan itself.
+    if (!columns.day || !columns.month) {
+        return "UPDATE";
+    }
+    const pushed = Object.values(columns)
+        .filter((column) => column !== columns.day && column !== columns.month)
+        .map((column) => `\`${column.name}\``);
+    return `UPDATE OF ${pushed.join(", ")}`;
+}
+
+function tableTriggers(table: string, { id, syncedIds, table: source }: OutboxTriggerSpec): OutboxTrigger[] {
     const allowed = syncedIds?.map((syncedId) => `'${syncedId}'`).join(", ");
     const when = allowed === undefined ? SYNC_ENABLED : `\`new\`.\`${id.name}\` IN (${allowed}) AND ${SYNC_ENABLED}`;
     const enqueue = (["insert", "update"] as const).map((event) => ({
         name: `outbox_after_${event}_${table}`,
-        sql: fill(ENQUEUE, { EVENT: event.toUpperCase(), event, id: id.name, table, when }),
+        sql: fill(ENQUEUE, {
+            EVENT: event === "update" ? updateEvent(source) : "INSERT",
+            event,
+            id: id.name,
+            table,
+            when,
+        }),
     }));
     return [...enqueue, { name: `outbox_after_delete_${table}`, sql: fill(FORGET, { id: id.name, table }) }];
 }

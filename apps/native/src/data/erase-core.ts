@@ -1,4 +1,5 @@
 import { ERASED_DATE, ERASED_TRANSACTION, ERASED_TRANSFER } from "@outlayr/money/erase";
+import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import { isNotNull, isNull } from "drizzle-orm";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -6,6 +7,7 @@ import * as Schema from "effect/Schema";
 
 import { Meta } from "@/data/app-meta-core";
 import { TOMBSTONED_BUDGET, TOMBSTONED_MAIN_BUDGET } from "@/data/budgets-core";
+import { ledgerZoneOf } from "@/data/ledger-zone";
 import type { Database } from "@/db/client";
 import {
     accounts,
@@ -39,6 +41,17 @@ export class EraseLedgerError extends Schema.TaggedError<EraseLedgerError>()("Er
 const query = <A>(scope: EraseScope, run: () => PromiseLike<A>) =>
     Effect.tryPromise({ catch: (cause) => new EraseLedgerError({ cause, scope }), try: run });
 
+// The zero instant keeps a scrubbed row out of Recently Deleted. Its calendar must still match a pulled copy.
+export const erasedRows = Effect.fn("Erase.erasedRows")(function* erasedRows(db: Database, now: Date) {
+    const zone = yield* ledgerZoneOf(db);
+    const { day, month } = zone.timeZone === null ? ERASED_TRANSACTION : zonedCalendar(zone).calendar(ERASED_DATE);
+    const stamp = { day, deletedAt: now, month, updatedAt: now };
+    return {
+        transaction: { ...ERASED_TRANSACTION, ...stamp },
+        transfer: { ...ERASED_TRANSFER, ...stamp },
+    };
+});
+
 // Tombstoned, not dropped: a hard delete leaves nothing to replicate, so the first pull would hand the ledger back.
 // Already-tombstoned rows are skipped so a second erase doesn't re-stamp and push unchanged rows.
 export const eraseLedger = Effect.fn("Erase.eraseLedger")(function* eraseLedger(db: Database, scope: EraseScope) {
@@ -47,18 +60,11 @@ export const eraseLedger = Effect.fn("Erase.eraseLedger")(function* eraseLedger(
     yield* transaction(
         db,
         Effect.gen(function* write() {
+            const erased = yield* erasedRows(db, now);
             yield* query(scope, () =>
-                db
-                    .update(transactions)
-                    .set({ ...ERASED_TRANSACTION, deletedAt: now, updatedAt: now })
-                    .where(isNull(transactions.deletedAt))
+                db.update(transactions).set(erased.transaction).where(isNull(transactions.deletedAt))
             );
-            yield* query(scope, () =>
-                db
-                    .update(transfers)
-                    .set({ ...ERASED_TRANSFER, deletedAt: now, updatedAt: now })
-                    .where(isNull(transfers.deletedAt))
-            );
+            yield* query(scope, () => db.update(transfers).set(erased.transfer).where(isNull(transfers.deletedAt)));
             yield* query(scope, () =>
                 db
                     .update(installments)

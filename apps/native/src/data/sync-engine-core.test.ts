@@ -1,8 +1,10 @@
 import { occurrenceId } from "@outlayr/money/occurrence";
+import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import { ConvexError } from "convex/values";
 import { eq, sql } from "drizzle-orm";
 import * as Effect from "effect/Effect";
-import { beforeEach, describe, expect, it } from "vite-plus/test";
+import * as Fiber from "effect/Fiber";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vite-plus/test";
 
 import type { Database } from "@/db/client";
 import {
@@ -20,6 +22,7 @@ import {
 } from "@/db/schema";
 import { migratedDatabase, transactionalDatabase } from "@/db/test-database";
 import { asCloudCall } from "@/lib/fake-cloud";
+import { watchable } from "@/lib/test-watch";
 
 import {
     FIELDS_BY_TABLE,
@@ -30,6 +33,9 @@ import {
 import { PUSH_BATCH_LIMIT as CONVEX_PUSH_BATCH_LIMIT } from "../../../../packages/backend/confect/sync";
 import { accountsRepo } from "./accounts-core";
 import { Meta } from "./app-meta-core";
+import { eraseLedger } from "./erase-core";
+import * as Ledger from "./ledger-zone";
+import { watchLedgerDays } from "./refile-days";
 import {
     applyPulledRows,
     drainOutbox,
@@ -525,10 +531,42 @@ describe("a batch the free plan refuses", () => {
     });
 });
 
+function enableNamedZones() {
+    const resolve = (db: Database) =>
+        Ledger.resolveLedgerZone(Meta.getSync(db, "homeTimeZone"), Meta.getSync(db, "timeZone"), true);
+    const reader = vi.spyOn(Ledger, "ledgerZoneOf").mockImplementation((db) => Effect.succeed(resolve(db)));
+    onTestFinished(() => reader.mockRestore());
+    return resolve;
+}
+
 describe("applyPulledRows", () => {
     let db: Database;
     beforeEach(() => {
         db = makeDb();
+    });
+
+    it("keeps foreign filing verbatim while the ledger uses device days, even with a stored home", async () => {
+        await Effect.runPromise(Meta.set(db, "homeTimeZone", "America/Caracas"));
+        const row = txRow("foreign", 1, 42, { fields: { day: 123, month: 456 } });
+        await Effect.runPromise(applyPulledRows(db, { cursor: 1, rows: [row] }));
+        await expect(db.select().from(transactions)).resolves.toMatchObject([{ day: AT(123), month: AT(456) }]);
+    });
+
+    it("files both an entry and a transfer by their instants under the receiving ledger's calendar", async () => {
+        const resolve = enableNamedZones();
+        const source = makeDb();
+        const server = makeServer();
+        await Effect.runPromise(Meta.set(db, "timeZone", "America/Caracas"));
+        for (const device of [source, db]) {
+            await Effect.runPromise(setSyncEnabled(device, true));
+        }
+        await splitDinner(source);
+        await Effect.runPromise(drainOutbox(source, server.pushFn));
+        await Effect.runPromise(pullAndApply(db, server.pullFn));
+        const { day, month } = zonedCalendar(resolve(db)).calendar(AT(1000));
+        await expect(db.select().from(transactions)).resolves.toMatchObject([{ day, month }]);
+        await expect(db.select().from(transfers)).resolves.toMatchObject([{ day, month }]);
+        await expect(db.select().from(outbox)).resolves.toStrictEqual([]);
     });
 
     it("inserts a row this device has never seen", async () => {
@@ -1515,6 +1553,64 @@ describe("a pulled page that outgrows the queue lookup's chunk", () => {
 });
 
 describe("two devices against one account", () => {
+    it("files scrubbed entries and transfers the same way on the erasing device and its peer", async () => {
+        const resolve = enableNamedZones();
+        const alpha = makeDb();
+        const beta = makeDb();
+        const server = makeServer();
+        for (const db of [alpha, beta]) {
+            await Effect.runPromise(Meta.set(db, "homeTimeZone", "America/Caracas"));
+            await Effect.runPromise(setSyncEnabled(db, true));
+        }
+        await splitDinner(alpha);
+        await Effect.runPromise(eraseLedger(alpha, "transactions"));
+        await Effect.runPromise(drainOutbox(alpha, server.pushFn));
+        await Effect.runPromise(pullAndApply(beta, server.pullFn));
+
+        const date = AT(0);
+        const { day, month } = zonedCalendar(resolve(alpha)).calendar(date);
+        for (const db of [alpha, beta]) {
+            await expect(db.select().from(transactions)).resolves.toMatchObject([{ date, day, month }]);
+            await expect(db.select().from(transfers)).resolves.toMatchObject([{ date, day, month }]);
+        }
+    });
+
+    it("converges when an offline entry races a home switch across a month boundary", async () => {
+        const resolve = enableNamedZones();
+        const alpha = makeDb();
+        const beta = makeDb();
+        const server = makeServer();
+        const date = new Date("2024-04-01T01:30:00Z");
+        const writes = watchable<string>();
+        for (const db of [alpha, beta]) {
+            await Effect.runPromise(Meta.set(db, "timeZone", "America/Caracas"));
+            const fiber = Effect.runFork(watchLedgerDays(db, writes.watch));
+            onTestFinished(() => Effect.runPromise(Fiber.interrupt(fiber)));
+            await vi.waitFor(() => expect(Meta.getSync(db, "dayZone")).toBe("America/Caracas"));
+            await Effect.runPromise(setSyncEnabled(db, true));
+        }
+        const { day, month } = zonedCalendar(resolve(alpha)).calendar(date);
+        await addTransaction(alpha, "late", { date, day, month });
+        await Effect.runPromise(Meta.set(beta, "homeTimeZone", "Europe/Madrid"));
+        writes.emit("appMeta");
+        await vi.waitFor(() => expect(Meta.getSync(beta, "dayZone")).toBe("Europe/Madrid"));
+
+        await Effect.runPromise(drainOutbox(alpha, server.pushFn));
+        await Effect.runPromise(drainOutbox(beta, server.pushFn));
+        await Effect.runPromise(pullAndApply(alpha, server.pullFn));
+        await Effect.runPromise(pullAndApply(beta, server.pullFn));
+        writes.emit("appMeta");
+        await vi.waitFor(() => expect(Meta.getSync(alpha, "dayZone")).toBe("Europe/Madrid"));
+
+        const expected = zonedCalendar(Ledger.resolveLedgerZone("Europe/Madrid", null, true)).calendar(date);
+        for (const db of [alpha, beta]) {
+            await expect(db.select().from(transactions)).resolves.toMatchObject([
+                { day: expected.day, month: expected.month },
+            ]);
+            await expect(db.select().from(outbox)).resolves.toStrictEqual([]);
+        }
+    });
+
     it("applies a re-emitted pending-custom winner after its original sequence was consumed", async () => {
         const db = makeDb();
         await Effect.runPromise(setSyncEnabled(db, true));

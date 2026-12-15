@@ -61,6 +61,7 @@ const STORED_TODAY = {
     csvImport: FILE_IMPORT,
     currency: ["EUR"],
     currencyChosen: ["true"],
+    dayZone: ["Europe/Madrid"],
     dismissedSubscriptions: [JSON.stringify(["netflix|USD"]), "[]"],
     notificationDebts: [
         JSON.stringify([

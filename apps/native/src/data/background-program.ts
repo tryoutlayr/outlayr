@@ -6,7 +6,7 @@ import * as Stream from "effect/Stream";
 
 import type { Database } from "@/db/client";
 import { deviceLanguage } from "@/i18n/device-language";
-import { launchAndForegrounds, WatchAppState } from "@/lib/app-events";
+import { launchAndForegrounds, WatchAppState, WatchTableWrites } from "@/lib/app-events";
 import { DailyReminderSync } from "@/lib/daily-reminder-sync";
 import type { DailyReminderSteps } from "@/lib/daily-reminder-sync";
 import { DueReminderSync } from "@/lib/due-reminder-sync";
@@ -17,7 +17,9 @@ import type { SystemSurfaces } from "@/lib/system-sync";
 import { warnAndContinue } from "@/lib/warn-and-continue";
 
 import { localizePresetCategories } from "./categories-core";
+import { HOME_ZONE_DAYS } from "./ledger-zone";
 import { RecurrenceSweep } from "./recurrence-sweep";
+import { watchLedgerDays } from "./refile-days";
 
 export class BackgroundProgram extends Context.Service<
     BackgroundProgram,
@@ -34,11 +36,13 @@ export const make = Effect.gen(function* make() {
     const sweep = yield* RecurrenceSweep;
     const system = yield* SystemSync;
     const watchAppState = yield* WatchAppState;
+    const watchTableWrites = yield* WatchTableWrites;
 
     const run = Effect.fn("BackgroundProgram.run")(function* run(db: Database) {
         const swept = yield* Queue.sliding<undefined>(1);
         yield* Effect.all(
             [
+                HOME_ZONE_DAYS ? watchLedgerDays(db, watchTableWrites) : Effect.void,
                 dailyReminders.run(db),
                 // The sweep moves the landing the notices are dated from, so due reminders reconcile from its
                 // callback.

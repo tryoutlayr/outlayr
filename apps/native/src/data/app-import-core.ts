@@ -21,7 +21,7 @@ import { Meta } from "@/data/app-meta-core";
 import { TOMBSTONED_BUDGET, budgetsRepo } from "@/data/budgets-core";
 import { pickFreeCategoryIcon, categoriesRepo, presetLabel } from "@/data/categories-core";
 import { settledAccountCellQuery, toCurrencyCell } from "@/data/cell-query";
-import { ERASED_TRANSACTION, ERASED_TRANSFER } from "@/data/erase-core";
+import { erasedRows } from "@/data/erase-core";
 import { transactionsRepo } from "@/data/transactions-core";
 import {
     settledOutsideMoveQuery,
@@ -450,8 +450,9 @@ export const undoRecordedImport = Effect.fn("AppImport.undoRecorded")(function* 
                 }
             }
 
-            const removedTransactions = yield* softDelete(db, [...transactionIds], now, "transactions");
-            const removedTransfers = yield* softDelete(db, [...record.transferIds, ...loanIds], now, "transfers");
+            const erased = yield* erasedRows(db, now);
+            const removedTransactions = yield* softDelete(db, [...transactionIds], erased, "transactions");
+            const removedTransfers = yield* softDelete(db, [...record.transferIds, ...loanIds], erased, "transfers");
             const removedBudgets = yield* tombstoneBudgets(db, record.budgetIds, now);
             const removedCategories = yield* tombstoneUnusedCategories(db, record.categoryIds, now);
             const removedAccounts = yield* tombstoneUnusedAccounts(db, record.accountIds, now);
@@ -486,7 +487,7 @@ export const undoRecordedImport = Effect.fn("AppImport.undoRecorded")(function* 
 const softDelete = Effect.fn("AppImport.softDelete")(function* softDelete(
     db: Database,
     ids: readonly string[],
-    now: Date,
+    erased: Effect.Success<ReturnType<typeof erasedRows>>,
     table: "transactions" | "transfers"
 ) {
     let total = 0;
@@ -510,11 +511,11 @@ const softDelete = Effect.fn("AppImport.softDelete")(function* softDelete(
             table === "transactions"
                 ? db
                       .update(transactions)
-                      .set({ ...ERASED_TRANSACTION, deletedAt: now, updatedAt: now })
+                      .set(erased.transaction)
                       .where(and(inArray(transactions.id, chunk), isNull(transactions.deletedAt)))
                 : db
                       .update(transfers)
-                      .set({ ...ERASED_TRANSFER, deletedAt: now, updatedAt: now })
+                      .set(erased.transfer)
                       .where(and(inArray(transfers.id, chunk), isNull(transfers.deletedAt)))
         );
     }

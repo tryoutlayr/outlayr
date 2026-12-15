@@ -1,4 +1,6 @@
+import type { LedgerCalendar } from "@outlayr/money/calendar";
 import { occurrenceId } from "@outlayr/money/occurrence";
+import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import {
     and,
     asc,
@@ -40,6 +42,7 @@ import { chunkRows } from "@/lib/chunk";
 import type { CloudError } from "@/lib/cloud-error";
 
 import { Meta } from "./app-meta-core";
+import { HOME_ZONE_DAYS, ledgerZoneOf } from "./ledger-zone";
 import { needsUpload } from "./photo-sync-core";
 import { getOrCreateDeviceId, getSyncCursor, isSyncEnabled, setSyncCursor } from "./sync-outbox-core";
 import { SYNCED_SPECS, SYNCED_TABLES } from "./sync-tables";
@@ -442,6 +445,36 @@ function holdsCorruptMeta(row: PulledRow): boolean {
     return !(isMetaText(value) && Meta.check(row.localId, value));
 }
 
+function reminderLeads(winners: readonly PulledRow[], localEntries: ReadonlyMap<string, Row> | undefined) {
+    const carriedLeads = new Map<string, number>();
+    const retiring = winners.filter(
+        (row) => row.table === "transactions" && (row.deletedAt !== null || row.fields.recurringType === 0)
+    );
+    if (retiring.length > 0) {
+        const transactionWinners = winners.filter((row) => row.table === "transactions");
+        for (const carrier of retiring) {
+            const local = localEntries?.get(carrier.localId);
+            const lead = local?.reminderLeadDays;
+            if (local === undefined || local.deletedAt != null || local.recurringType === 0 || !isWireEpoch(lead)) {
+                continue;
+            }
+            for (const successor of transactionWinners) {
+                const { date, recurringType } = successor.fields;
+                if (
+                    successor.deletedAt === null &&
+                    isWireEpoch(recurringType) &&
+                    recurringType > 0 &&
+                    isWireEpoch(date) &&
+                    successor.localId === occurrenceId(carrier.localId, DateTime.toDate(DateTime.makeUnsafe(date)))
+                ) {
+                    carriedLeads.set(successor.localId, lead);
+                }
+            }
+        }
+    }
+    return carriedLeads;
+}
+
 export const writePulledRows = Effect.fn("SyncCore.writePulledRows")(function* writePulledRows(
     db: Database,
     page: { rows: readonly PulledRow[]; cursor: number },
@@ -492,46 +525,36 @@ export const writePulledRows = Effect.fn("SyncCore.writePulledRows")(function* w
                   };
         const isPending = pending.has(`${row.table}\0${row.localId}`);
         if (incomingWinsLocally(row, localVersion, isPending)) {
-            winners.push(row);
-        }
-    }
-
-    const carriedLeads = new Map<string, number>();
-    const retiring = winners.filter(
-        (row) => row.table === "transactions" && (row.deletedAt !== null || row.fields.recurringType === 0)
-    );
-    if (retiring.length > 0) {
-        const transactionWinners = winners.filter((row) => row.table === "transactions");
-        for (const carrier of retiring) {
-            const local = existing.get("transactions")?.get(carrier.localId);
-            const lead = local?.reminderLeadDays;
-            if (local === undefined || local.deletedAt != null || local.recurringType === 0 || !isWireEpoch(lead)) {
-                continue;
-            }
-            for (const successor of transactionWinners) {
-                const { date, recurringType } = successor.fields;
-                if (
-                    successor.deletedAt === null &&
-                    isWireEpoch(recurringType) &&
-                    recurringType > 0 &&
-                    isWireEpoch(date) &&
-                    successor.localId === occurrenceId(carrier.localId, DateTime.toDate(DateTime.makeUnsafe(date)))
-                ) {
-                    carriedLeads.set(successor.localId, lead);
-                }
+            // A page (including an account replacement) can carry its own new calendar after the entries.
+            if (
+                HOME_ZONE_DAYS &&
+                row.table === "appMeta" &&
+                (row.localId === "homeTimeZone" || row.localId === "timeZone")
+            ) {
+                winners.unshift(row);
+            } else {
+                winners.push(row);
             }
         }
     }
 
+    const carriedLeads = reminderLeads(winners, existing.get("transactions"));
+    let calendar: LedgerCalendar | null | undefined;
     const replicatedVerbatim: PulledRow[] = [];
     // R3 resolution inside writeRow reads the budgets an earlier winner left live, so the winners must be
     // written one at a time.
     for (const row of winners) {
+        const dated = row.table === "transactions" || row.table === "transfers";
+        if (dated && calendar === undefined) {
+            const zone = yield* ledgerZoneOf(db).pipe(Effect.mapError(failedAt("read")));
+            calendar = zone.timeZone === null ? null : zonedCalendar(zone).calendar;
+        }
         const outcome = yield* writeRow(
             db,
             row,
             existing.get(row.table)?.get(row.localId),
             now,
+            dated ? calendar : null,
             carriedLeads.get(row.localId)
         );
         if (outcome === "unchanged") {
@@ -671,6 +694,7 @@ const writeRow = Effect.fn("SyncCore.writeRow")(function* writeRow(
     row: PulledRow,
     local: Row | undefined,
     now: Date,
+    calendar: LedgerCalendar | null | undefined,
     carriedLead?: number
 ) {
     const spec = SYNCED_SPECS[row.table];
@@ -685,6 +709,11 @@ const writeRow = Effect.fn("SyncCore.writeRow")(function* writeRow(
         ...toLocalFields(spec, row.fields),
         [spec.id.name]: row.localId,
     } satisfies Row;
+    if (calendar && values.date instanceof Date && Number.isFinite(values.date.getTime())) {
+        const { day, month } = calendar(values.date);
+        values.day = day;
+        values.month = month;
+    }
     if (spec.clock === "row") {
         values.deletedAt = rewritten ? now : toLocalDate(row.deletedAt);
         // Dropped by drizzle on a table without the column.

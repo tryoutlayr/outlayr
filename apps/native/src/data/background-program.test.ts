@@ -7,7 +7,8 @@ import type { AppStateStatus } from "react-native";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { Database } from "@/db/client";
-import { migratedDatabase } from "@/db/test-database";
+import { transactions } from "@/db/schema";
+import { migratedDatabase, storedMetaText, storeMetaText } from "@/db/test-database";
 import { WatchAppState, WatchTableWrites } from "@/lib/app-events";
 import * as DailyReminderSync from "@/lib/daily-reminder-sync";
 import * as DueReminderSync from "@/lib/due-reminder-sync";
@@ -24,7 +25,11 @@ import * as RecurrenceSweep from "./recurrence-sweep";
 const flush = () => vi.advanceTimersByTimeAsync(0);
 
 // The preset-label pass reads the active ledger, which cannot touch the filesystem under the node runner.
-vi.mock("@/lib/active-profile", () => ({ activeProfileId: () => undefined }));
+vi.mock("@/lib/active-profile", () => ({
+    activeProfileId: () => undefined,
+    ledgerKey: () => "personal",
+    readProfileSwitch: () => [],
+}));
 
 describe("background program", () => {
     let db: Database;
@@ -108,6 +113,21 @@ describe("background program", () => {
     afterEach(() => {
         registry.dispose();
         vi.useRealTimers();
+    });
+
+    it("leaves legacy days alone on open and after a home change while device days are active", async () => {
+        storeMetaText(db, "homeTimeZone", "Europe/Madrid");
+        const original = { date: new Date(1000), day: new Date(123), month: new Date(456) };
+        await db
+            .insert(transactions)
+            .values({ ...original, amount: 10, id: "legacy", income: false, updatedAt: original.date });
+        await start();
+        await vi.advanceTimersByTimeAsync(100);
+        storeMetaText(db, "homeTimeZone", "America/Caracas");
+        tableWrites.emit("appMeta");
+        await vi.advanceTimersByTimeAsync(100);
+        await expect(db.select().from(transactions)).resolves.toMatchObject([original]);
+        expect(storedMetaText(db, "dayZone")).toBeNull();
     });
 
     it("reconciles due reminders and rebuilds the widgets only once the sweep has committed", async () => {
