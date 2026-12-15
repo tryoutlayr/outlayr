@@ -279,12 +279,22 @@ function readings(plan: Names) {
 }
 
 type Readings = ReturnType<typeof readings>;
+// A rejected name reads as its own value, so an accepted zone whose offset is null cannot pass for one.
+function expectedRead(setting: string | null, t: number) {
+    if (setting === null) {
+        return null;
+    }
+    return offsetOrNull(setting, t) ?? "rejected";
+}
+
 function expectedReadings({ home, device, instant: t, names: others, dates }: Readings) {
     const selected = selection(home, device, t);
     const read = selected.name === null ? undefined : intlOffset(selected.name);
     return {
         ...selected,
-        others: others.map((z) => offsetOrNull(z, t)),
+        home: expectedRead(home, t),
+        device: expectedRead(device, t),
+        others: others.map((z) => expectedRead(z, t)),
         daily: dates.map((d) => read?.(d) ?? null),
     };
 }
@@ -388,12 +398,18 @@ oracleProperty<Names, ReturnType<typeof expectedReadings>, Readings>({
         ...(result.name === null ? ["no-zone"] : []),
         ...(result.name !== null && result.name === home ? ["home-wins"] : []),
         ...(result.name !== null && result.name !== home ? ["device-wins"] : []),
-        ...([result.home, result.device].some((o) => o !== null && o % 60_000 !== 0) ? ["seconds"] : []),
+        ...([result.home, result.device].some((o) => typeof o === "number" && o % 60_000 !== 0) ? ["seconds"] : []),
         ...(result.name && intlOffset(result.name)(t) !== intlOffset(result.name)(t - 1) ? ["cut"] : []),
     ],
     driver: ({ home, device, instant: t, dates, names: others }, observe) =>
         record(observe, () => {
-            const read = (value: string | null) => (value === null ? null : (zoneOffsets(value)?.(t) ?? null));
+            const read = (value: string | null) => {
+                if (value === null) {
+                    return null;
+                }
+                const offsetAt = zoneOffsets(value);
+                return offsetAt === null ? "rejected" : offsetAt(t);
+            };
             const selected = ledgerZoneName(home, device);
             const daily = selected === null ? null : zoneOffsets(selected);
             return {
