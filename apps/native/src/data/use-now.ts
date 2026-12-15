@@ -1,3 +1,4 @@
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import { getTableName } from "drizzle-orm";
 import { useSyncExternalStore } from "react";
 import { AppState } from "react-native";
@@ -18,7 +19,7 @@ const MOUNT_RESTATE_AFTER_MS = 60_000;
 
 let readingMs = Date.now();
 let clockTimer: ReturnType<typeof setTimeout> | null = null;
-let nextRowSource: ((afterMs: number) => number | null) | null = null;
+let wakeDelay: ((nowMs: number) => number) | null = null;
 let teardown: (() => void)[] = [];
 const subscribers = new Set<() => void>();
 
@@ -33,9 +34,9 @@ function publish(candidateMs: number): void {
     }
 }
 
-function nextRowAfter(nowMs: number): number | null {
+function nextRowAfter(read: (afterMs: number) => number | null, nowMs: number): number | null {
     try {
-        return nextRowSource?.(nowMs) ?? null;
+        return read(nowMs);
     } catch (error) {
         console.warn("[outlayr] reading the next dated row failed", error);
         return null;
@@ -53,18 +54,23 @@ function armClock(): void {
             publish(Date.now());
             armClock();
         },
-        nextClockWake(nowMs, nextRowAfter(nowMs))
+        wakeDelay?.(nowMs) ?? nextClockWake(nowMs, null)
     );
 }
 
-export function bindNextRowSource(read: (afterMs: number) => number | null): () => void {
-    nextRowSource = read;
+export function bindNextRowSource(read: (afterMs: number) => number | null, zone: LedgerZone): () => void {
+    const delay = (nowMs: number) => nextClockWake(nowMs, nextRowAfter(read, nowMs), zone);
+    wakeDelay = delay;
+    if (zone.timeZone !== null) {
+        // The last tick in the previous zone can be on yesterday's side of the new midnight.
+        publish(Date.now());
+    }
     if (clockTimer != null) {
         armClock();
     }
     return () => {
-        if (nextRowSource === read) {
-            nextRowSource = null;
+        if (wakeDelay === delay) {
+            wakeDelay = null;
         }
     };
 }

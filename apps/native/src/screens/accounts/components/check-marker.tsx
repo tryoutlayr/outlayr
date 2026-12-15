@@ -7,6 +7,8 @@ import { AmountsHiddenContext } from "@/components/amount-text";
 import { RowPressable } from "@/components/row-pressable";
 import { Text } from "@/components/text";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
+import { useDatabase } from "@/contexts/local-data-context";
+import { useLedgerZone } from "@/data/ledger-zone";
 import { formatTime } from "@/domain/dates";
 import { formatAmount, maskedAmount } from "@/domain/money";
 import type { TransferLogRow } from "@/domain/transfer-log-rows";
@@ -25,9 +27,10 @@ export function CheckMarker({ move, onPress }: CheckMarkerProps) {
     const { showCents, use24Hour } = useDisplaySettings().state;
     const hidden = use(AmountsHiddenContext);
     const figure = hidden ? maskedAmount(move.currency) : formatAmount(move.amount, move.currency, showCents, language);
+    const zone = useLedgerZone(useDatabase());
     const label = t("accounts.check.marker", {
         amount: `${move.sign ?? ""}${figure}`,
-        time: formatTime(move.date, use24Hour, language),
+        time: formatTime(move.date, use24Hour, language, zone),
     });
 
     return (

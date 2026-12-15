@@ -88,7 +88,7 @@ export function weekRecap({
         }
     }
 
-    const loggedKeys = new Set(logged.map(localDayKey));
+    const loggedKeys = new Set(logged.map((ms) => localDayKey(ms)));
     const days = Array.from({ length: WEEK_DAYS }, (_, offset) =>
         loggedKeys.has(localDayKey(addLocalDays(startMs, offset)))
     );

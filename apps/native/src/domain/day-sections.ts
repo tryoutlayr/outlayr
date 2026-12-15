@@ -3,6 +3,7 @@ import type { CurrencyBucket } from "@outlayr/money/currency-totals";
 import { utcDateString } from "@outlayr/money/dates";
 import { isExact, valueRowsIn } from "@outlayr/money/valuation";
 import type { RateTable } from "@outlayr/money/valuation";
+import { DEVICE_ZONE, zonedCalendar } from "@outlayr/money/zoned-calendar";
 
 import { growing } from "./growing";
 import { DEFAULT_CURRENCY } from "./money";
@@ -39,13 +40,6 @@ export type WithFee<T> = T & { fees?: readonly T[] };
 export type Valued<T> = T & Pick<DayGroupable, "valued">;
 
 const instant = (row: DayGroupable): number => (row.date ?? row.day).getTime();
-
-const localDay = (row: DayGroupable): number => new Date(instant(row)).setHours(0, 0, 0, 0);
-
-function localMonth(row: DayGroupable): number {
-    const at = new Date(instant(row));
-    return new Date(at.getFullYear(), at.getMonth(), 1).getTime();
-}
 
 function feeParent(row: DayGroupable): string | null {
     const parent = row.feeForId ?? row.transferId ?? null;
@@ -149,18 +143,22 @@ function groupBy<T extends DayGroupable>(
 export function groupByDay<T extends DayGroupable>(
     rows: readonly T[],
     globalCurrency: string = DEFAULT_CURRENCY,
-    rates?: RateTable
+    rates?: RateTable,
+    zone = DEVICE_ZONE
 ): DaySection<WithFee<Valued<T>>>[] {
-    return groupBy(rows, localDay, globalCurrency, rates);
+    const { startOfLocalDay } = zonedCalendar(zone);
+    return groupBy(rows, (row) => startOfLocalDay(instant(row)), globalCurrency, rates);
 }
 
 /** {@link groupByDay} by local month; each section's `day` is the month's first midnight. */
 export function groupByMonth<T extends DayGroupable>(
     rows: readonly T[],
     globalCurrency: string,
-    rates?: RateTable
+    rates?: RateTable,
+    zone = DEVICE_ZONE
 ): DaySection<WithFee<Valued<T>>>[] {
-    return groupBy(rows, localMonth, globalCurrency, rates);
+    const { firstOfMonth } = zonedCalendar(zone);
+    return groupBy(rows, (row) => firstOfMonth(new Date(instant(row))).getTime(), globalCurrency, rates);
 }
 
 /** A zone change can push the stored `day` across a local day, so halves that meet or cross regroup whole. */
@@ -178,20 +176,25 @@ export function joinDaySections<T>(
 }
 
 /** For rows that grow by older ones (the Log paging): groups only the added rows and joins them on. One per list. */
-export function groupByDayAsItGrows<T extends DayGroupable>(globalCurrency: string, rates?: RateTable) {
+export function groupByDayAsItGrows<T extends DayGroupable>(
+    globalCurrency: string,
+    rates?: RateTable,
+    zone = DEVICE_ZONE
+) {
     return growing(
-        (rows: readonly T[]) => groupByDay(rows, globalCurrency, rates),
-        (held, added, rows) => joinDaySections(held, added, () => groupByDay(rows, globalCurrency, rates))
+        (rows: readonly T[]) => groupByDay(rows, globalCurrency, rates, zone),
+        (held, added, rows) => joinDaySections(held, added, () => groupByDay(rows, globalCurrency, rates, zone))
     );
 }
 
 /** Runs the first `cap` rows on to the end of the last one's day, so no header totals part of a day. */
-export function capAtDayEnd(rows: readonly DayGroupable[], cap: number): number {
+export function capAtDayEnd(rows: readonly DayGroupable[], cap: number, zone = DEVICE_ZONE): number {
     const last = rows[cap - 1];
     if (rows.length <= cap || !last) {
         return rows.length;
     }
-    const lastDay = localDay(last);
-    const next = rows.findIndex((row, index) => index >= cap && localDay(row) !== lastDay);
+    const { startOfLocalDay } = zonedCalendar(zone);
+    const lastDay = startOfLocalDay(instant(last));
+    const next = rows.findIndex((row, index) => index >= cap && startOfLocalDay(instant(row)) !== lastDay);
     return next === -1 ? rows.length : next;
 }

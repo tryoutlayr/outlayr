@@ -1,4 +1,3 @@
-import { addDays, startOfDay } from "@outlayr/money/calendar";
 import { keptFeeValue } from "@outlayr/money/card-fee";
 import type { CardFeeInput } from "@outlayr/money/card-fee";
 import { decimalsFor } from "@outlayr/money/currency";
@@ -7,7 +6,7 @@ import type { EntryInput } from "@outlayr/money/entry-row";
 import { merchantKey } from "@outlayr/money/merchant-key";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { roundMoney } from "@outlayr/money/round";
-import { zonedCalendar } from "@outlayr/money/zoned-calendar";
+import { DEVICE_ZONE, zonedCalendar } from "@outlayr/money/zoned-calendar";
 import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import {
     and,
@@ -210,7 +209,12 @@ export function arrivedSinceQuery(db: SpendDb, sinceMs: number, limit: number) {
 }
 
 /** A calendar line rather than a count of days, so a write never moves the head/tail split. */
-export const logSplitMs = (nowMs: number): number => addDays(startOfDay(new Date(nowMs)), -LOG_PAGE_DAYS).getTime();
+export function logSplitMs(nowMs: number, zone = DEVICE_ZONE): number {
+    const { addDays, startOfDay, addLocalDays } = zonedCalendar(zone);
+    return zone.timeZone === null
+        ? addDays(startOfDay(new Date(nowMs)), -LOG_PAGE_DAYS).getTime()
+        : addLocalDays(nowMs, -LOG_PAGE_DAYS);
+}
 
 export function logTailRowsQuery(db: SpendDb, floorMs: number | null, splitMs: number) {
     return db

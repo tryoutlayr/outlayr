@@ -1,3 +1,5 @@
+import { DEVICE_ZONE } from "@outlayr/money/zoned-calendar";
+
 import { addLocalDays, daysBetween, localDayKey, startOfLocalDay } from "./local-day";
 
 export const WEEK_DAYS = 7;
@@ -20,17 +22,22 @@ export interface FirstWeek {
 }
 
 /** The first week after `firstMs` is up to `firstWeekEnd`, so a card on day 14 still shows only that week. */
-export const firstWeekEnd = (firstMs: number): number => addLocalDays(firstMs, WEEK_DAYS);
+export const firstWeekEnd = (firstMs: number, zone = DEVICE_ZONE): number => addLocalDays(firstMs, WEEK_DAYS, zone);
 
 /** Days 7 to 14 for an owner who logged enough in their first week, else null. */
-export function firstWeekOf(firstMs: number, entries: readonly FirstWeekEntry[], nowMs: number): FirstWeek | null {
-    const elapsed = daysBetween(startOfLocalDay(firstMs), startOfLocalDay(nowMs)) + 1;
+export function firstWeekOf(
+    firstMs: number,
+    entries: readonly FirstWeekEntry[],
+    nowMs: number,
+    zone = DEVICE_ZONE
+): FirstWeek | null {
+    const elapsed = daysBetween(startOfLocalDay(firstMs, zone), startOfLocalDay(nowMs, zone)) + 1;
     if (elapsed < SHOWN_FROM_DAY || elapsed > SHOWN_THROUGH_DAY) {
         return null;
     }
-    const end = firstWeekEnd(firstMs);
+    const end = firstWeekEnd(firstMs, zone);
     const week = entries.filter((entry) => entry.date < end);
-    const days = new Set(week.map((entry) => localDayKey(entry.date))).size;
+    const days = new Set(week.map((entry) => localDayKey(entry.date, zone))).size;
     if (week.length < MIN_ENTRIES || days < MIN_DAYS) {
         return null;
     }

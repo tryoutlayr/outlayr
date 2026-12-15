@@ -1,6 +1,7 @@
 import { restate } from "@outlayr/money/account-overview";
 import { utcDateString } from "@outlayr/money/dates";
 import type { RateTable } from "@outlayr/money/valuation";
+import { DEVICE_ZONE } from "@outlayr/money/zoned-calendar";
 
 import { accountBalanceSeries } from "./account-balance-series";
 import type { AccountBalanceSeriesAccount } from "./account-balance-series";
@@ -23,17 +24,18 @@ export function netWorthSeries(
     cellsByAccount: ReadonlyMap<string, readonly PlottedCell[]>,
     rates: RateTable,
     now: Date,
-    displayCurrency: string
+    displayCurrency: string,
+    zone = DEVICE_ZONE
 ): NetWorthSeriesPoint[] {
     if (accounts.length === 0) {
         return [];
     }
 
     // Restated at each day's rate so the last point is the accounts card's total, which values today at its UTC day.
-    const today = localDayKey(now.getTime());
+    const today = localDayKey(now.getTime(), zone);
     const todaysRate = utcDateString(now.getTime());
     const perAccount = accounts.map((account) => {
-        const series = accountBalanceSeries(account, cellsByAccount.get(account.id) ?? [], rates, now);
+        const series = accountBalanceSeries(account, cellsByAccount.get(account.id) ?? [], rates, now, zone);
         return {
             byDate: new Map(
                 series.map((point) => {

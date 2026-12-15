@@ -520,7 +520,7 @@ export default function TransferEditor({
             ...providers,
             {
                 figure: formatRateFigure(quoted, language),
-                label: t("transfers.rate.lastUsed", { date: formatSentenceDate(prior.date, language) }),
+                label: t("transfers.rate.lastUsed", { date: formatSentenceDate(prior.date, language, zone) }),
                 onPress: chosen(() => {
                     draft.setRateType("custom");
                     draft.setCustomRate(rateEntryText(quoted), prior.rate);
@@ -668,7 +668,7 @@ export default function TransferEditor({
                                         prior === null
                                             ? t("transaction.rate.typeHint")
                                             : t("transaction.rate.lastUsed", {
-                                                  date: formatSentenceDate(prior.date, language),
+                                                  date: formatSentenceDate(prior.date, language, zone),
                                                   rate: formatRateFigure(
                                                       quotePairRate(draft.rateInverse, prior.rate),
                                                       language

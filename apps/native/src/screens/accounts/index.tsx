@@ -44,6 +44,7 @@ import { groupedList, groupedRows } from "@/components/native/styles";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
 import { useAccountBalance } from "@/data/accounts";
 import type { Account } from "@/data/accounts-core";
+import { useLedgerZone } from "@/data/ledger-zone";
 import { useNow } from "@/data/use-now";
 import type { Database } from "@/db/client";
 import { formatSignedAmount } from "@/domain/account-display";
@@ -291,7 +292,7 @@ function AccountRow({ account, colors, db, onDelete, onOpen }: AccountRowProps) 
     const currency = isMultiCurrency(balance.composition, account.currency)
         ? t("accounts.multiCurrency")
         : account.currency;
-    const checked = listCheckedWording(t, account.checkedAt, nowMs);
+    const checked = listCheckedWording(t, account.checkedAt, nowMs, useLedgerZone(db));
     const subtitle = checked === null ? currency : `${currency} · ${checked.text}`;
     const subtitleColor = checked?.stale ? colors.tint : colors.muted;
     const tileColor = account.imageColor ?? account.customColor ?? colors.foreground;

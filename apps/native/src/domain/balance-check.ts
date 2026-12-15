@@ -1,5 +1,6 @@
 import { decimalsFor } from "@outlayr/money/currency";
 import { roundMoney } from "@outlayr/money/round";
+import { DEVICE_ZONE } from "@outlayr/money/zoned-calendar";
 
 import { daysBetween, startOfLocalDay } from "./local-day";
 
@@ -12,11 +13,11 @@ export type CheckedAge =
     | { days: number; state: "daysAgo" | "stale" };
 
 /** Counts local calendar days, so a check at 23:50 reads "yesterday" ten minutes into the next day. */
-export function checkedAge(checkedAt: Date | null, nowMs: number): CheckedAge {
+export function checkedAge(checkedAt: Date | null, nowMs: number, zone = DEVICE_ZONE): CheckedAge {
     if (checkedAt === null) {
         return { state: "never" };
     }
-    const days = daysBetween(startOfLocalDay(checkedAt.getTime()), startOfLocalDay(nowMs));
+    const days = daysBetween(startOfLocalDay(checkedAt.getTime(), zone), startOfLocalDay(nowMs, zone));
     // A check stamped by a phone whose clock runs ahead is still a check from today.
     if (days <= 0) {
         return { state: "today" };

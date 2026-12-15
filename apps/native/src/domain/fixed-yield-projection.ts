@@ -1,4 +1,5 @@
 import { grownBalance } from "@outlayr/money/fixed-yield";
+import { DEVICE_ZONE } from "@outlayr/money/zoned-calendar";
 
 import { addDayKey, localDayKey } from "./local-day";
 
@@ -23,13 +24,14 @@ export function projectedBalanceSeries(
     last: { date: string; value: number },
     annualYield: number | null,
     maturity: Date | null,
-    now: Date
+    now: Date,
+    zone = DEVICE_ZONE
 ): ProjectionPoint[] {
     if (annualYield === null || annualYield <= 0 || last.value <= 0) {
         return [];
     }
-    const todayKey = localDayKey(now.getTime());
-    const maturityKey = maturity === null ? null : localDayKey(maturity.getTime());
+    const todayKey = localDayKey(now.getTime(), zone);
+    const maturityKey = maturity === null ? null : localDayKey(maturity.getTime(), zone);
     if (maturityKey !== null && maturityKey <= todayKey) {
         return [];
     }

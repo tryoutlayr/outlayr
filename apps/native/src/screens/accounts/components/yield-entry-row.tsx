@@ -7,13 +7,16 @@ import { Pressable, View } from "react-native";
 import { AmountsHiddenContext } from "@/components/amount-text";
 import { Text } from "@/components/text";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
+import { useDatabase } from "@/contexts/local-data-context";
 import type { Account } from "@/data/accounts-core";
+import { useLedgerZone } from "@/data/ledger-zone";
 import { localDayKey } from "@/domain/local-day";
 import { formatAmount, maskedAmount, minorUnitsFor } from "@/domain/money";
 import { useLanguage, useTranslation } from "@/i18n/context";
 
 /** A prefilled entry the person saves themselves; nothing is posted on their behalf. */
 export function YieldEntryRow({ account, balance, nowMs }: { account: Account; balance: number; nowMs: number }) {
+    const zone = useLedgerZone(useDatabase());
     const router = useRouter();
     const t = useTranslation();
     const { language } = useLanguage();
@@ -24,7 +27,7 @@ export function YieldEntryRow({ account, balance, nowMs }: { account: Account; b
     if (toAccountKind(account.kind) !== "asset" || rate === null || rate <= 0 || balance <= 0) {
         return null;
     }
-    if (maturity !== null && localDayKey(maturity.getTime()) <= localDayKey(nowMs)) {
+    if (maturity !== null && localDayKey(maturity.getTime(), zone) <= localDayKey(nowMs, zone)) {
         return null;
     }
     const monthly = monthlyYield(balance, rate, minorUnitsFor(account.currency));

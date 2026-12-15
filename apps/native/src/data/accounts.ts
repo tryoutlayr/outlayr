@@ -26,6 +26,7 @@ import {
     toCurrencyCell,
 } from "./cell-query";
 import type { CellRow } from "./cell-query";
+import { ledgerZoneOf, useLedgerZone } from "./ledger-zone";
 import { useLiveQuery } from "./live-query";
 import { useDecoratedRows } from "./transactions";
 import type { TransactionWithCategory } from "./transactions";
@@ -87,37 +88,38 @@ export function useBalanceRates(db: Database, code: string, accountRows: readonl
 }
 
 export function useSettledAccountCells(db: Database, accountId: string, nowMs: number): PlottedCell[] {
+    const zone = useLedgerZone(db);
     // Bounded in SQL (see `settledAccountsCellQuery`): a grouped cell keeps only its day key.
     const settledAt = new Date(nowMs);
     const pending = usePendingDeletes();
     const rows = useLiveQuery(
         transactions,
-        () => settledAccountCellQuery(db, accountId, settledAt, pending),
-        [accountId, settledAt, pending],
+        () => settledAccountCellQuery(db, accountId, settledAt, pending, zone),
+        [accountId, settledAt, pending, zone.timeZone],
         nowMs
     );
     const outbound = useLiveQuery(
         transfers,
-        () => settledTransferOutboundQuery(db, accountId, settledAt, pending),
-        [accountId, settledAt, pending],
+        () => settledTransferOutboundQuery(db, accountId, settledAt, pending, zone),
+        [accountId, settledAt, pending, zone.timeZone],
         nowMs
     );
     const inbound = useLiveQuery(
         transfers,
-        () => settledTransferInboundQuery(db, accountId, settledAt, pending),
-        [accountId, settledAt, pending],
+        () => settledTransferInboundQuery(db, accountId, settledAt, pending, zone),
+        [accountId, settledAt, pending, zone.timeZone],
         nowMs
     );
     const outside = useLiveQuery(
         outsidePayments,
-        () => settledOutsidePaymentQuery(db, accountId, settledAt, pending),
-        [accountId, settledAt, pending],
+        () => settledOutsidePaymentQuery(db, accountId, settledAt, pending, zone),
+        [accountId, settledAt, pending, zone.timeZone],
         nowMs
     );
     const moves = useLiveQuery(
         outsideMoves,
-        () => settledOutsideMoveQuery(db, accountId, settledAt, pending),
-        [accountId, settledAt, pending],
+        () => settledOutsideMoveQuery(db, accountId, settledAt, pending, zone),
+        [accountId, settledAt, pending, zone.timeZone],
         nowMs
     );
     return plottedCells(rows, outbound, inbound, [...outside, ...moves]);
@@ -280,13 +282,16 @@ export const settledCellsAt = Effect.fn("AccountBalance.settledCellsAt")(functio
     accountId: string,
     now: Date
 ) {
+    const zone = yield* ledgerZoneOf(db).pipe(
+        Effect.mapError((cause) => new AccountBalanceError({ accountId, cause }))
+    );
     const [rows, outbound, inbound, outside, moves] = yield* Effect.all(
         [
-            readCell(accountId, () => settledAccountCellQuery(db, accountId, now)),
-            readCell(accountId, () => settledTransferOutboundQuery(db, accountId, now)),
-            readCell(accountId, () => settledTransferInboundQuery(db, accountId, now)),
-            readCell(accountId, () => settledOutsidePaymentQuery(db, accountId, now)),
-            readCell(accountId, () => settledOutsideMoveQuery(db, accountId, now)),
+            readCell(accountId, () => settledAccountCellQuery(db, accountId, now, undefined, zone)),
+            readCell(accountId, () => settledTransferOutboundQuery(db, accountId, now, undefined, zone)),
+            readCell(accountId, () => settledTransferInboundQuery(db, accountId, now, undefined, zone)),
+            readCell(accountId, () => settledOutsidePaymentQuery(db, accountId, now, undefined, zone)),
+            readCell(accountId, () => settledOutsideMoveQuery(db, accountId, now, undefined, zone)),
         ],
         { concurrency: "unbounded" }
     );
@@ -341,30 +346,31 @@ export function useAccountBalance(
 }
 
 function useSettledCells(db: Database, settledAt: Date): SettledCell[] {
+    const zone = useLedgerZone(db);
     const clock = settledAt.getTime();
     const pending = usePendingDeletes();
     const cellRows = useLiveQuery(
         transactions,
-        () => settledAccountsCellQuery(db, settledAt, pending),
-        [settledAt, pending],
+        () => settledAccountsCellQuery(db, settledAt, pending, zone),
+        [settledAt, pending, zone.timeZone],
         clock
     );
     const legs = useLiveQuery(
         transfers,
-        () => settledTransfersQuery(db, settledAt, pending),
-        [settledAt, pending],
+        () => settledTransfersQuery(db, settledAt, pending, zone),
+        [settledAt, pending, zone.timeZone],
         clock
     );
     const outside = useLiveQuery(
         outsidePayments,
-        () => settledOutsidePaymentsQuery(db, settledAt, pending),
-        [settledAt, pending],
+        () => settledOutsidePaymentsQuery(db, settledAt, pending, zone),
+        [settledAt, pending, zone.timeZone],
         clock
     );
     const moves = useLiveQuery(
         outsideMoves,
-        () => settledOutsideMovesQuery(db, settledAt, pending),
-        [settledAt, pending],
+        () => settledOutsideMovesQuery(db, settledAt, pending, zone),
+        [settledAt, pending, zone.timeZone],
         clock
     );
     const outbound = legs.filter((leg) => leg.leg === "out");
@@ -417,7 +423,7 @@ function useNetWorthIn(db: Database, valuation: Valuation, nowMs: number): NetWo
             byAccount.set(accountId, [cell]);
         }
     }
-    const series = netWorthSeries(rows, byAccount, rates, settledAt, displayCurrency);
+    const series = netWorthSeries(rows, byAccount, rates, settledAt, displayCurrency, useLedgerZone(db));
     const overview = accountsOverview(rows, cells, displayCurrency, rates, settledAt);
     return { overview, series };
 }

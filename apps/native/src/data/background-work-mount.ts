@@ -28,6 +28,7 @@ import { publishWidgets } from "@/widgets/publish";
 
 import { BackgroundProgram } from "./background-program";
 import { clockWakeAtom } from "./clock-wake";
+import { useLedgerZone } from "./ledger-zone";
 import { reconcilePhotos } from "./photo-store-core";
 import { PhotoPasses, PhotoSync } from "./photo-sync";
 import { runPhotoSync } from "./photo-sync-core";
@@ -135,7 +136,8 @@ const reconcileJoinedAtom = appRuntime
 export function BackgroundProgramMount({ db }: { db: Database }) {
     useAtomMount(backgroundProgramAtom(db));
     useAtomMount(photoReconcileAtom(db));
-    useAtomMount(clockWakeAtom(db));
+    const zone = useLedgerZone(db);
+    useAtomMount(clockWakeAtom(db)(zone));
     return null;
 }
 

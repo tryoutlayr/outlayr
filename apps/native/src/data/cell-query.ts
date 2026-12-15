@@ -1,5 +1,6 @@
 import type { CurrencyCell } from "@outlayr/money/currency-totals";
 import { MICROS } from "@outlayr/money/valuation";
+import { DEVICE_ZONE } from "@outlayr/money/zoned-calendar";
 import { and, count, eq, exists, gte, isNotNull, isNull, lte, sql, sum } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
@@ -8,14 +9,10 @@ import { transactionSplits, transactions } from "@/db/schema";
 
 import { kept, NO_PENDING_DELETES } from "./deletion-plan";
 import type { PendingDeletes } from "./deletion-plan";
+import { plotDaySql } from "./zone-day-key";
 
 // The same key `utcDateString` derives in JS, so SQL and the Log's day sections look rates up on the same day.
 export const UTC_DAY = sql<string>`strftime('%Y-%m-%d', ${transactions.date} / 1000, 'unixepoch')`;
-
-// Where a row is PLOTTED (local days, like goals and `useNow`), never where it is VALUED: `dateKey` stays the rate
-// lookup day. Every read of an account's cells groups by it, since each cell rounds on its own when valued and two
-// reads splitting a UTC day differently land a cent apart.
-export const LOCAL_DAY = sql<string>`strftime('%Y-%m-%d', ${transactions.date} / 1000, 'unixepoch', 'localtime')`;
 
 // Summing whole micro-units matches `toCells` summing the same rows in JS, where a plain `SUM` drifts and can flip
 // a half-cent tie. `TOTAL` sums as REAL, so a huge total loses precision instead of throwing `integer overflow`.
@@ -94,10 +91,12 @@ export function settledAccountCellQuery(
     db: SpendDb,
     accountId: string,
     now: Date,
-    pending: PendingDeletes = NO_PENDING_DELETES
+    pending: PendingDeletes = NO_PENDING_DELETES,
+    zone = DEVICE_ZONE
 ) {
+    const plotDay = plotDaySql(db, transactions, zone, now);
     return db
-        .select({ ...CELL_COLUMNS, plotDay: LOCAL_DAY })
+        .select({ ...CELL_COLUMNS, plotDay })
         .from(transactions)
         .where(
             and(
@@ -107,7 +106,7 @@ export function settledAccountCellQuery(
                 kept("transactions", pending)
             )
         )
-        .groupBy(transactions.currency, transactions.income, UTC_DAY, LOCAL_DAY);
+        .groupBy(transactions.currency, transactions.income, UTC_DAY, plotDay);
 }
 
 /** The rows `settledAccountCellQuery` sums, one by one, for callers that need each row's own date and id. */
@@ -141,9 +140,15 @@ export function settledAccountRowQuery(
 
 // Bounded before grouping: a cell carries only a day key, so an entry scheduled for 23:00 today is indistinguishable
 // from one made at 09:00.
-export function settledAccountsCellQuery(db: SpendDb, now: Date, pending: PendingDeletes = NO_PENDING_DELETES) {
+export function settledAccountsCellQuery(
+    db: SpendDb,
+    now: Date,
+    pending: PendingDeletes = NO_PENDING_DELETES,
+    zone = DEVICE_ZONE
+) {
+    const plotDay = plotDaySql(db, transactions, zone, now);
     return db
-        .select({ accountId: transactions.accountId, ...CELL_COLUMNS, plotDay: LOCAL_DAY })
+        .select({ accountId: transactions.accountId, ...CELL_COLUMNS, plotDay })
         .from(transactions)
         .where(
             and(
@@ -153,7 +158,7 @@ export function settledAccountsCellQuery(db: SpendDb, now: Date, pending: Pendin
                 kept("transactions", pending)
             )
         )
-        .groupBy(transactions.accountId, transactions.currency, transactions.income, UTC_DAY, LOCAL_DAY);
+        .groupBy(transactions.accountId, transactions.currency, transactions.income, UTC_DAY, plotDay);
 }
 
 // Unbounded by date, like Swift's `Category.allTransactions`, which counts future-dated logs too. Only an entry with

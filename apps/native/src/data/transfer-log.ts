@@ -1,3 +1,4 @@
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import { and, desc, eq, getTableColumns, gte, isNotNull, isNull, lt, lte, notExists } from "drizzle-orm";
 
 import type { Database } from "@/db/client";
@@ -26,6 +27,7 @@ export interface TransferBounds {
 
 export interface TransferScope {
     cursor: Date;
+    zone?: LedgerZone;
     filter: LogFilter;
     /** 1 = Sunday, 2 = Monday. */
     firstWeekday: number;
@@ -38,8 +40,8 @@ export function logTransferBounds(scope: TransferScope): TransferBounds | null {
     if (unit) {
         return {
             floorOn: "date",
-            since: cursorStart(unit, scope.cursor, scope.firstWeekday),
-            until: cursorEnd(unit, scope.cursor, scope.firstWeekday),
+            since: cursorStart(unit, scope.cursor, scope.firstWeekday, scope.zone),
+            until: cursorEnd(unit, scope.cursor, scope.firstWeekday, scope.zone),
         };
     }
     switch (scope.filter) {

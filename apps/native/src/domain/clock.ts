@@ -1,16 +1,20 @@
-import { addDays, startOfDay } from "@outlayr/money/calendar";
+import { DEVICE_ZONE, zonedCalendar } from "@outlayr/money/zoned-calendar";
 
 const DAY_MS = 86_400_000;
 
 /** Milliseconds to the next local midnight, via the local calendar: DST days run 23 and 25 hours. */
-export function nextClockTick(nowMs: number): number {
-    const delay = addDays(startOfDay(new Date(nowMs)), 1).getTime() - nowMs;
+export function nextClockTick(nowMs: number, zone = DEVICE_ZONE): number {
+    const { addDays, startOfDay, addLocalDays } = zonedCalendar(zone);
+    const delay =
+        zone.timeZone === null
+            ? addDays(startOfDay(new Date(nowMs)), 1).getTime() - nowMs
+            : addLocalDays(nowMs, 1) - nowMs;
     // A zone that repeats 00:00 can put the earlier midnight behind `nowMs`, and a zero delay would re-arm and spin.
     return delay > 0 ? delay : DAY_MS;
 }
 
-export function nextClockWake(nowMs: number, nextRowMs: number | null): number {
-    const midnight = nextClockTick(nowMs);
+export function nextClockWake(nowMs: number, nextRowMs: number | null, zone = DEVICE_ZONE): number {
+    const midnight = nextClockTick(nowMs, zone);
     if (nextRowMs == null || nextRowMs <= nowMs) {
         return midnight;
     }

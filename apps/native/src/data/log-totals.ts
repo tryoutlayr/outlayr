@@ -1,7 +1,7 @@
-import { firstOfMonth, startOfDay, startOfWeek, startOfYear } from "@outlayr/money/calendar";
 import { cellFigures } from "@outlayr/money/currency-totals";
 import { valueDatedRowsIn } from "@outlayr/money/valuation";
 import type { RateTable } from "@outlayr/money/valuation";
+import { DEVICE_ZONE, zonedCalendar } from "@outlayr/money/zoned-calendar";
 import { and, asc, gte, isNull, lte } from "drizzle-orm";
 
 import type { Database } from "@/db/client";
@@ -12,6 +12,7 @@ import { previousPeriodWindow } from "@/domain/period-window";
 import { logCellQuery, toCurrencyCells } from "./cell-query";
 import type { CellRow } from "./cell-query";
 import { kept } from "./deletion-plan";
+import { useLedgerZone } from "./ledger-zone";
 import { NO_READ, useLiveQuery } from "./live-query";
 import { usePendingDeletes } from "./use-deferred-delete";
 
@@ -36,7 +37,8 @@ export function storedLogPeriod(period: LogPeriod): number {
 }
 
 /** `null` for all-time, which has no lower bound. */
-export function logPeriodStart(period: LogPeriod, now: Date, firstWeekday: number): Date | null {
+export function logPeriodStart(period: LogPeriod, now: Date, firstWeekday: number, zone = DEVICE_ZONE): Date | null {
+    const { firstOfMonth, startOfDay, startOfWeek, startOfYear } = zonedCalendar(zone);
     switch (period) {
         case "day": {
             return startOfDay(now);
@@ -124,13 +126,14 @@ export function useLogInsights(
     rates?: RateTable
 ): LogInsights {
     const now = new Date(nowMs);
-    const start = logPeriodStart(period, now, firstWeekday);
+    const zone = useLedgerZone(db);
+    const start = logPeriodStart(period, now, firstWeekday, zone);
 
     const pending = usePendingDeletes();
     const rows = useLiveQuery(
         transactions,
         () => logCellQuery(db, start, now, pending),
-        [nowMs, period, firstWeekday, pending],
+        [nowMs, period, firstWeekday, pending, zone.timeZone],
         nowMs
     );
     return insightsFrom(rows, globalCurrency, rates);
@@ -145,13 +148,15 @@ export function usePreviousLogInsights(
     globalCurrency: string,
     rates?: RateTable
 ): LogInsights | null {
-    const start = logPeriodStart(period, new Date(nowMs), firstWeekday);
-    const window = period === "all" || start === null ? null : previousPeriodWindow(period, start, new Date(nowMs));
+    const zone = useLedgerZone(db);
+    const start = logPeriodStart(period, new Date(nowMs), firstWeekday, zone);
+    const window =
+        period === "all" || start === null ? null : previousPeriodWindow(period, start, new Date(nowMs), zone);
     const pending = usePendingDeletes();
     const rows = useLiveQuery(
         transactions,
         () => (window ? logCellQuery(db, window.start, window.end, pending) : NO_READ),
-        [nowMs, period, firstWeekday, pending],
+        [nowMs, period, firstWeekday, pending, zone.timeZone],
         nowMs
     );
     return window ? insightsFrom(rows, globalCurrency, rates) : null;

@@ -1,24 +1,26 @@
-import { addLocalDays } from "@outlayr/money/calendar";
 import { utcDateString } from "@outlayr/money/dates";
+import { DEVICE_ZONE, zonedCalendar } from "@outlayr/money/zoned-calendar";
 
-export { addLocalDays, addLocalMonths, startOfLocalDay } from "@outlayr/money/calendar";
-
-/** The local day SQLite's `'localtime'` cuts (`LOCAL_DAY`). */
-export function localDayKey(ms: number): string {
-    const date = new Date(ms);
-    const month = String(date.getMonth() + 1).padStart(2, "0");
-    const day = String(date.getDate()).padStart(2, "0");
-    return `${date.getFullYear()}-${month}-${day}`;
+export function addLocalDays(ms: number, days: number, zone = DEVICE_ZONE): number {
+    return zonedCalendar(zone).addLocalDays(ms, days);
 }
 
-export function tomorrowLocal(nowMs: number = Date.now()): Date {
-    const date = new Date(nowMs);
-    date.setDate(date.getDate() + 1);
-    date.setHours(0, 0, 0, 0);
-    return date;
+export function addLocalMonths(ms: number, months: number, zone = DEVICE_ZONE): Date {
+    return zonedCalendar(zone).addLocalMonths(ms, months);
 }
 
-// Rounded, not divided: a span crossing a clock shift is not a whole number of 24-hour days.
+export function startOfLocalDay(ms: number, zone = DEVICE_ZONE): number {
+    return zonedCalendar(zone).startOfLocalDay(ms);
+}
+
+export function localDayKey(ms: number, zone = DEVICE_ZONE): string {
+    return zonedCalendar(zone).dayKey(ms);
+}
+
+export function tomorrowLocal(nowMs: number = Date.now(), zone = DEVICE_ZONE): Date {
+    return zonedCalendar(zone).nextDayStart(nowMs);
+}
+
 export function daysBetween(fromMs: number, toMs: number): number {
     return Math.round((toMs - fromMs) / 86_400_000);
 }
@@ -31,16 +33,16 @@ export interface PayDays {
 
 const FRIDAY = 5;
 
-export function payDays(nowMs: number): PayDays {
-    const tomorrow = tomorrowLocal(nowMs);
-    const friday = new Date(addLocalDays(tomorrow.getTime(), 1));
-    while (friday.getDay() !== FRIDAY) {
-        friday.setDate(friday.getDate() + 1);
+export function payDays(nowMs: number, zone = DEVICE_ZONE): PayDays {
+    const calendar = zonedCalendar(zone);
+    const tomorrow = calendar.nextDayStart(nowMs);
+    const { year, month } = calendar.parts(nowMs);
+    let friday = new Date(calendar.addLocalDays(tomorrow.getTime(), 1));
+    while (calendar.parts(friday.getTime()).weekday !== FRIDAY) {
+        friday = zone.timeZone === null ? calendar.addDays(friday, 1) : calendar.nextDayStart(friday.getTime());
     }
-    const today = new Date(nowMs);
-    const thisMonthEnd = new Date(today.getFullYear(), today.getMonth() + 1, 0);
-    // The month's last day only slips to the next month once today is it.
-    const monthEnd = thisMonthEnd > today ? thisMonthEnd : new Date(today.getFullYear(), today.getMonth() + 2, 0);
+    const thisMonthEnd = calendar.at(year, month + 1, 0);
+    const monthEnd = thisMonthEnd.getTime() > nowMs ? thisMonthEnd : calendar.at(year, month + 2, 0);
     return { friday, monthEnd, tomorrow };
 }
 

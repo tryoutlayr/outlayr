@@ -1,9 +1,10 @@
 import { SectionList } from "@legendapp/list/section-list";
-import { addDays, addMonths, startOfDay } from "@outlayr/money/calendar";
 import { countBucket } from "@outlayr/money/count-bucket";
 import { isUsdValued } from "@outlayr/money/currency";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import type { RateTable } from "@outlayr/money/valuation";
+import { zonedCalendar } from "@outlayr/money/zoned-calendar";
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import type { ReactElement, ReactNode } from "react";
@@ -27,6 +28,7 @@ import { useCategoryMeta } from "@/data/categories";
 import { useLogOverviewIn } from "@/data/debts";
 import { useFavouriteCurrencies } from "@/data/favourite-currencies";
 import { usePendingCuotas, usePendingPurchaseRows } from "@/data/installment-reads";
+import { useLedgerZone } from "@/data/ledger-zone";
 import { useFilteredTransactions, useUpcomingTransactions } from "@/data/log-filtered";
 import {
     logPeriodFromStored,
@@ -125,8 +127,10 @@ function useSparkline(
     measure: LogMeasure,
     period: LogPeriod,
     displayCurrency: string,
-    rates: RateTable
+    rates: RateTable,
+    zone: LedgerZone
 ): SparklineData | null {
+    const { startOfDay, addDays, addMonths } = zonedCalendar(zone);
     const today = startOfDay(new Date(nowMs));
     const floor = period === "month" ? addMonths(today, -1) : addDays(today, -7);
     const rows = useSparklineRows(
@@ -143,7 +147,7 @@ function useSparkline(
     if (!enabled || period === "all") {
         return null;
     }
-    return { byMonth: period === "year", points: sparklineSeries(rows, measure, period, new Date(nowMs)) };
+    return { byMonth: period === "year", points: sparklineSeries(rows, measure, period, new Date(nowMs), zone) };
 }
 
 /** Starts under the name: the 32 tile plus the 12 gap. */
@@ -187,16 +191,17 @@ function headListRows(
     return mergeByRecency(filteredRows, transferRows);
 }
 
-function useTailGrouping<T extends DayGroupable>(currency: string, rates: RateTable) {
+function useTailGrouping<T extends DayGroupable>(currency: string, rates: RateTable, zone: LedgerZone) {
     const [grouping, setGrouping] = useState(() => ({
         currency,
-        group: groupByDayAsItGrows<T>(currency, rates),
+        zone,
+        group: groupByDayAsItGrows<T>(currency, rates, zone),
         rates,
     }));
-    if (grouping.currency === currency && grouping.rates === rates) {
+    if (grouping.currency === currency && grouping.rates === rates && grouping.zone.timeZone === zone.timeZone) {
         return grouping.group;
     }
-    const next = { currency, group: groupByDayAsItGrows<T>(currency, rates), rates };
+    const next = { currency, zone, group: groupByDayAsItGrows<T>(currency, rates, zone), rates };
     setGrouping(next);
     return next.group;
 }
@@ -366,6 +371,7 @@ function LogDetailPane({
 
 export function Log() {
     const db = useDatabase();
+    const zone = useLedgerZone(db);
     useReviewAsk(db);
     const aiConsent = useAiConsent(db);
     const aiGate = useAiGate();
@@ -442,7 +448,7 @@ export function Log() {
     const cursorUnit: CursorUnit = filter === "week" || filter === "month" ? filter : "day";
     const cursor = cursors[cursorUnit];
     const detail = filterPeriodUnit(filter)
-        ? filterDetail(filter, { cursor, firstWeekday })
+        ? filterDetail(filter, { cursor, firstWeekday, zone })
         : filterScopeLabel(t, filter, activeCategoryId ? categoryMeta.get(activeCategoryId)?.name : null);
 
     const { head, reachedEnd, splitMs, tail } = useLoggedTransactions(db, nowMs, days, readingHead);
@@ -450,6 +456,7 @@ export function Log() {
         cursor,
         filter: listFilter,
         firstWeekday,
+        zone,
         page: { floor: (tail.at(-1) ?? head.at(-1))?.day ?? null, reachedEnd },
     });
     const transferRows = useLogTransfers(db, nowMs, transferBounds);
@@ -458,6 +465,7 @@ export function Log() {
         cursor,
         filter: listFilter,
         firstWeekday,
+        zone,
         income,
     });
     // The section renders only under its own filter or the all view's setting, so the scan waits for either.
@@ -474,20 +482,20 @@ export function Log() {
         global: globalCurrency,
         produced: insights.perCurrency.map((figures) => figures.currencyCode),
     });
-    const sparkline = useSparkline(db, nowMs, logViewLineGraph, headMeasure, period, currency, rates);
+    const sparkline = useSparkline(db, nowMs, logViewLineGraph, headMeasure, period, currency, rates, zone);
     const pendingPurchase = usePendingPurchaseRows(db, useDeferredDelete("purchase").pendingId);
     const transferIds = new Set(transferRows.map((transfer) => transfer.id));
     const { pendingId, requestDelete } = useDeferredDelete("row");
     const pendingCuotas = usePendingCuotas(db, pendingId);
     const openRowActions = useTransactionRowActions(nowMs, requestDelete);
-    const cardOptions = { currency, showCents, swapTimeLabel, use24Hour };
+    const cardOptions = { currency, showCents, swapTimeLabel, use24Hour, zone };
     const shareDay = useDayCardShare(cardOptions);
-    const groupTail = useTailGrouping<TransactionWithCategory | TransferLogRow>(currency, rates);
+    const groupTail = useTailGrouping<TransactionWithCategory | TransferLogRow>(currency, rates, zone);
     const isPending = (row: PendingDeleteRow) =>
         goesWithPendingDelete(row, pendingId, pendingCuotas) || pendingPurchase.has(row.id);
     // Filtered like the day sections, or a deleted future row lingers under the undo toast.
     const upcomingRows = showUpcomingSection ? upcoming.rows.filter((row) => !isPending(row)) : [];
-    const today = startOfDay(new Date(nowMs)).getTime();
+    const today = zonedCalendar(zone).startOfLocalDay(nowMs);
 
     const tailTransfers = transferRows.filter((transfer) => transfer.day.getTime() < splitMs);
     const listRows = headListRows(listFilter, head, filteredRows, transferRows, splitMs);
@@ -511,12 +519,12 @@ export function Log() {
         ...transferRows,
         ...upcomingRows,
     ]);
-    const headSections = groupByDay(visibleRows, currency, rates);
+    const headSections = groupByDay(visibleRows, currency, rates, zone);
     const tailSections = groupTail(visibleTail);
     const sections = monthly
-        ? groupByMonth(visibleRows, currency, rates)
+        ? groupByMonth(visibleRows, currency, rates, zone)
         : joinDaySections(headSections, tailSections, () =>
-              groupByDay([...visibleRows, ...visibleTail], currency, rates)
+              groupByDay([...visibleRows, ...visibleTail], currency, rates, zone)
           );
     // In the sections themselves, so a recycled cell re-renders when the target or the consent moves.
     const suggestId = suggestTargetId(
@@ -656,10 +664,11 @@ export function Log() {
                         setCursors((current) => ({
                             ...current,
                             // Period filters fetch on a unit's first instant; a raw cursor finds nothing.
-                            [cursorUnit]: cursorStart(cursorUnit, next, firstWeekday),
+                            [cursorUnit]: cursorStart(cursorUnit, next, firstWeekday, zone),
                         }))
                     }
                     firstWeekday={firstWeekday}
+                    zone={zone}
                     nowMs={nowMs}
                     onClear={() => setFilter("all")}
                     totals={scopeFigures}
@@ -670,6 +679,7 @@ export function Log() {
             )}
             {listFilter === "all" ? (
                 <LogReview
+                    zone={zone}
                     authorOf={authorOf}
                     currency={currency}
                     menuItems={(transaction) => rowMenu(transaction, false)}
@@ -762,16 +772,18 @@ export function Log() {
             }
             renderSectionHeader={({ section }) => (
                 <DaySectionHeader
+                    zone={zone}
                     section={section}
                     first={section.first}
                     plain
-                    label={monthly ? formatMonthTitle(section.day, language) : undefined}
+                    label={monthly ? formatMonthTitle(section.day, language, zone) : undefined}
                     onShare={monthly ? undefined : () => shareDay(section)}
                 />
             )}
             renderItem={({ item }) => (
                 <>
                     <LogListRow
+                        zone={zone}
                         author={authorOf(item.createdBy, item.unsent)}
                         transaction={item}
                         currency={currency}

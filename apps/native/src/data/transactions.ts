@@ -8,6 +8,7 @@ import { growing } from "@/domain/growing";
 import { addLocalDays } from "@/domain/local-day";
 
 import { useCategoryMeta } from "./categories";
+import { useLedgerZone } from "./ledger-zone";
 import { NO_READ, NO_ROWS, useLiveQuery, useLiveRead, useLiveValue } from "./live-query";
 import { sameRows } from "./same-rows";
 import {
@@ -117,7 +118,7 @@ export function useLoggedTransactions(db: Database, nowMs: number, days: number,
 
     const floorMs = dayRows.at(-1)?.day?.getTime() ?? null;
     const reachedEnd = dayRows.length < days;
-    const splitMs = logSplitMs(nowMs);
+    const splitMs = logSplitMs(nowMs, useLedgerZone(db));
     const headFloorMs = floorMs === null ? null : Math.max(floorMs, splitMs);
 
     const headData = useLiveQuery(
@@ -156,15 +157,16 @@ export function useFirstWeek(db: Database, me: string | null, nowMs: number, ena
         (rows) => rows[0]?.first?.getTime() ?? null,
         [enabled, me]
     );
-    const since = firstMs !== null && firstMs >= addLocalDays(nowMs, -SHOWN_THROUGH_DAY) ? firstMs : null;
+    const zone = useLedgerZone(db);
+    const since = firstMs !== null && firstMs >= addLocalDays(nowMs, -SHOWN_THROUGH_DAY, zone) ? firstMs : null;
     const rows = useLiveQuery(
         transactions,
-        () => (since === null ? NO_READ : entryDatesQuery(db, me, since, firstWeekEnd(since))),
-        [since, me]
+        () => (since === null ? NO_READ : entryDatesQuery(db, me, since, firstWeekEnd(since, zone))),
+        [since, me, zone.timeZone]
     );
     if (since === null) {
         return null;
     }
     const entries = rows.map((row) => ({ categoryId: row.categoryId, date: row.date.getTime() }));
-    return firstWeekOf(since, entries, nowMs);
+    return firstWeekOf(since, entries, nowMs, zone);
 }

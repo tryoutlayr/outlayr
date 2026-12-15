@@ -19,7 +19,7 @@ export function useDayCardShare(options: DayCardOptions): (section: CardableSect
             fireAtomCommand(
                 appAtomRegistry,
                 shareDayCardCommand,
-                { fileName: dayCardFileName(section.day), input: dayCardContent(section, options) },
+                { fileName: dayCardFileName(section.day, options.zone), input: dayCardContent(section, options) },
                 {
                     onFailure: (cause) => {
                         const failure = Cause.squash(cause);

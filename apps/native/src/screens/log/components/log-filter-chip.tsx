@@ -1,4 +1,5 @@
 import type { MenuAction } from "@expo/ui/community/menu";
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import { View } from "react-native";
 
 import { MeasureCellAmount } from "@/components/amount-text";
@@ -29,6 +30,7 @@ interface LogFilterChipProps {
     displayCurrency: string;
     filter: LogMenuFilter;
     firstWeekday: number;
+    zone: LedgerZone;
     measure: LogMeasure;
     nowMs: number;
     onCategory: (id: string) => void;
@@ -48,6 +50,7 @@ export function LogFilterChip({
     cursor,
     onCursor,
     firstWeekday,
+    zone,
     nowMs,
     onClear,
     totals,
@@ -72,6 +75,7 @@ export function LogFilterChip({
                                   cursor,
                                   filter,
                                   firstWeekday,
+                                  zone,
                                   nowMs,
                                   t,
                               })
@@ -83,6 +87,7 @@ export function LogFilterChip({
                             cursor,
                             filter,
                             firstWeekday,
+                            zone,
                             onCategory,
                             onCursor,
                         })
@@ -186,6 +191,7 @@ interface MenuContext {
     cursor: Date;
     filter: LogMenuFilter;
     firstWeekday: number;
+    zone: LedgerZone;
     nowMs: number;
     t: TranslateFn;
 }
@@ -203,7 +209,7 @@ function menuActions(ctx: MenuContext): MenuAction[] {
             },
             {
                 attributes: {
-                    disabled: !canStepForward(unit, ctx.cursor, new Date(ctx.nowMs), ctx.firstWeekday),
+                    disabled: !canStepForward(unit, ctx.cursor, new Date(ctx.nowMs), ctx.firstWeekday, ctx.zone),
                 },
                 id: "later",
                 image: "chevron.right",
@@ -249,6 +255,7 @@ function handleAction(
         filter: LogMenuFilter;
         cursor: Date;
         firstWeekday: number;
+        zone: LedgerZone;
         onCursor: (date: Date) => void;
         onCategory: (id: string) => void;
     }
@@ -266,5 +273,5 @@ function handleAction(
         ctx.onCursor(new Date());
         return;
     }
-    ctx.onCursor(stepCursor(unit, ctx.cursor, event === "later" ? 1 : -1, ctx.firstWeekday));
+    ctx.onCursor(stepCursor(unit, ctx.cursor, event === "later" ? 1 : -1, ctx.firstWeekday, ctx.zone));
 }

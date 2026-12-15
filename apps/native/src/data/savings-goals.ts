@@ -6,6 +6,7 @@ import { goalProgress, isPayoffPlan } from "@outlayr/money/savings-goal";
 import type { GoalProgress } from "@outlayr/money/savings-goal";
 import { convertUsdSum } from "@outlayr/money/valuation";
 import type { RateTable } from "@outlayr/money/valuation";
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 
 import type { Database } from "@/db/client";
 import { outsideMoves, outsidePayments, savingsGoals, transactions, transfers } from "@/db/schema";
@@ -19,6 +20,7 @@ import { useAccounts, useBalanceRates, useSettledAccountCells } from "./accounts
 import type { Account } from "./accounts-core";
 import { useGlobalCurrency } from "./app-meta";
 import { settledAccountsCellQuery, toCurrencyCell } from "./cell-query";
+import { useLedgerZone } from "./ledger-zone";
 import { NO_READ, useLiveQuery } from "./live-query";
 import type { SavingsGoal } from "./savings-goals-core";
 import { savingsGoalsQuery } from "./savings-goals-core";
@@ -47,6 +49,7 @@ export interface SavingsGoalWithProgress {
 // the hook: pace and months left are clock-relative, and a result keyed on the data alone would freeze them past
 // midnight.
 export function useSavingsGoals(db: Database, nowMs: number): SavingsGoalWithProgress[] {
+    const zone = useLedgerZone(db);
     const all = useLiveQuery(savingsGoals, () => savingsGoalsQuery(db));
     const accounts = useAccounts(db);
     // Bounded at `now` in SQL: a cell carries only a day key, so a later-today entry would read as money already saved.
@@ -55,32 +58,32 @@ export function useSavingsGoals(db: Database, nowMs: number): SavingsGoalWithPro
     const pending = usePendingDeletes();
     const cellRows = useLiveQuery(
         transactions,
-        () => (enabled ? settledAccountsCellQuery(db, settledAt, pending) : NO_READ),
-        [enabled, settledAt, pending],
+        () => (enabled ? settledAccountsCellQuery(db, settledAt, pending, zone) : NO_READ),
+        [enabled, settledAt, pending, zone.timeZone],
         nowMs
     );
     const outbound = useLiveQuery(
         transfers,
-        () => (enabled ? settledTransfersOutboundQuery(db, settledAt, pending) : NO_READ),
-        [enabled, settledAt, pending],
+        () => (enabled ? settledTransfersOutboundQuery(db, settledAt, pending, zone) : NO_READ),
+        [enabled, settledAt, pending, zone.timeZone],
         nowMs
     );
     const inbound = useLiveQuery(
         transfers,
-        () => (enabled ? settledTransfersInboundQuery(db, settledAt, pending) : NO_READ),
-        [enabled, settledAt, pending],
+        () => (enabled ? settledTransfersInboundQuery(db, settledAt, pending, zone) : NO_READ),
+        [enabled, settledAt, pending, zone.timeZone],
         nowMs
     );
     const outside = useLiveQuery(
         outsidePayments,
-        () => (enabled ? settledOutsidePaymentsQuery(db, settledAt, pending) : NO_READ),
-        [enabled, settledAt, pending],
+        () => (enabled ? settledOutsidePaymentsQuery(db, settledAt, pending, zone) : NO_READ),
+        [enabled, settledAt, pending, zone.timeZone],
         nowMs
     );
     const moves = useLiveQuery(
         outsideMoves,
-        () => (enabled ? settledOutsideMovesQuery(db, settledAt, pending) : NO_READ),
-        [enabled, settledAt, pending],
+        () => (enabled ? settledOutsideMovesQuery(db, settledAt, pending, zone) : NO_READ),
+        [enabled, settledAt, pending, zone.timeZone],
         nowMs
     );
     const displayCurrency = useGlobalCurrency(db);
@@ -182,6 +185,7 @@ export interface SavingsGoalDetail extends SavingsGoalWithProgress {
 }
 
 export function useSavingsGoal(db: Database, id: string, nowMs: number): SavingsGoalDetail | null {
+    const zone = useLedgerZone(db);
     const goals = useSavingsGoals(db, nowMs);
     const accounts = useAccounts(db);
     const accountId = goals.find((candidate) => candidate.goal.id === id)?.goal.accountId ?? "";
@@ -194,7 +198,7 @@ export function useSavingsGoal(db: Database, id: string, nowMs: number): Savings
     if (entry == null || account == null) {
         return null;
     }
-    return savingsGoalDetail({ account, cells, displayCurrency, entry, nowMs, rates });
+    return savingsGoalDetail({ account, cells, displayCurrency, entry, nowMs, rates, zone });
 }
 
 function savingsGoalDetail({
@@ -204,6 +208,7 @@ function savingsGoalDetail({
     entry,
     nowMs,
     rates,
+    zone,
 }: {
     account: Account;
     cells: PlottedCell[];
@@ -211,11 +216,12 @@ function savingsGoalDetail({
     entry: SavingsGoalWithProgress;
     nowMs: number;
     rates: RateTable;
+    zone: LedgerZone;
 }): SavingsGoalDetail {
     // The day the goal was set, not the instant, or a goal made today draws no line.
-    const since = startOfLocalDay(entry.goal.dateCreated.getTime());
-    const today = startOfLocalDay(nowMs);
-    const history = goalBalanceSeries(cells, account, displayCurrency, rates, since).filter(
+    const since = startOfLocalDay(entry.goal.dateCreated.getTime(), zone);
+    const today = startOfLocalDay(nowMs, zone);
+    const history = goalBalanceSeries(cells, account, displayCurrency, rates, since, zone).filter(
         (point) => point.time < today
     );
     // Today's point is `saved` by construction, so the chart can't disagree with the figure beside it. The frozen

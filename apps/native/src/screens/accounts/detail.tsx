@@ -5,6 +5,7 @@ import { HugeiconsIcon } from "@hugeicons/react-native";
 import { SectionList } from "@legendapp/list/section-list";
 import { isPerson, toAccountKind } from "@outlayr/money/account-kind";
 import { currencyTotals } from "@outlayr/money/currency-totals";
+import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import * as Cause from "effect/Cause";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { Stack, useRouter } from "expo-router";
@@ -32,6 +33,7 @@ import { useMeta } from "@/data/app-meta";
 import { useAccountPayoff, useOutsideMoveRows } from "@/data/debts";
 import { UNDO_WINDOW_MS } from "@/data/deferred-delete-registry";
 import { useOutsidePaymentRows, usePendingPurchaseRows } from "@/data/installment-reads";
+import { useLedgerZone } from "@/data/ledger-zone";
 import type { TransactionWithCategory } from "@/data/transactions";
 import { useDeferredDelete } from "@/data/use-deferred-delete";
 import { useNow } from "@/data/use-now";
@@ -228,6 +230,7 @@ function DetailBody({
     const { language } = useLanguage();
     const { showCents } = useDisplaySettings().state;
     const accounts = useAccounts(db);
+    const zone = useLedgerZone(db);
     const transactionRows = useAccountTransactions(db, account.id).map(paidFromAccount);
     const transferRows = useAccountTransfers(db, account.id);
     const person = isPerson(account);
@@ -409,7 +412,8 @@ function DetailBody({
     const datedSections = groupByDay(
         rows.filter((row) => !inUncleared(row)),
         account.currency,
-        rates
+        rates,
+        zone
     );
     const unclearedTotals = currencyTotals(unclearedRows, account.currency, rates);
     const sections =
@@ -486,7 +490,7 @@ function DetailBody({
 
     const startedAt = t("accounts.detail.startedAt", {
         amount: formatSignedAmount(account.initialBalance, account.currency, showCents, language),
-        month: `${monthAbbrevTitle(account.initialBalanceDate, language)} ${account.initialBalanceDate.getFullYear()}`,
+        month: `${monthAbbrevTitle(account.initialBalanceDate, language, zone)} ${zonedCalendar(zone).parts(account.initialBalanceDate.getTime()).year}`,
     });
     let accountLine = <Text className="font-sans-medium text-muted text-subtitle">{startedAt}</Text>;
     if (liability && hasCardLines(account)) {
@@ -623,6 +627,7 @@ function DetailBody({
                         <CheckMarker move={move} onPress={openRow} />
                     ) : (
                         <TransactionRow
+                            zone={zone}
                             currency={account.currency}
                             onPress={openRow}
                             rates={rates}
@@ -642,9 +647,9 @@ function DetailBody({
                 }}
                 renderSectionHeader={({ section }) =>
                     section.key === "uncleared" ? (
-                        <DaySectionHeader first label={t("accounts.detail.uncleared")} section={section} />
+                        <DaySectionHeader zone={zone} first label={t("accounts.detail.uncleared")} section={section} />
                     ) : (
-                        <DaySectionHeader first={sections[0] === section} section={section} />
+                        <DaySectionHeader zone={zone} first={sections[0] === section} section={section} />
                     )
                 }
                 sections={sections}

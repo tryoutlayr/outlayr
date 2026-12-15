@@ -1,6 +1,7 @@
 import { currencyTotals } from "@outlayr/money/currency-totals";
 import { landingDate } from "@outlayr/money/recurrence";
 import type { RateTable } from "@outlayr/money/valuation";
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import { use } from "react";
 import type { ReactNode } from "react";
 import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
@@ -17,6 +18,7 @@ import { useDisplaySettings } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
 import type { PendingDeleteRow } from "@/data/card-fees-core";
 import { useEntryFacts } from "@/data/entry-facts";
+import { useLedgerZone } from "@/data/ledger-zone";
 import { useMerchantHistory } from "@/data/merchant-history";
 import type { TransactionWithCategory } from "@/data/transactions";
 import { formatSignedAmount } from "@/domain/account-display";
@@ -200,6 +202,7 @@ function EntryActions({ actions, canDelete, onDelete, onEdit, rowId, t }: Action
 }
 
 interface HistoryProps {
+    zone: LedgerZone;
     currency: string;
     hidden: boolean;
     language: Language;
@@ -210,7 +213,7 @@ interface HistoryProps {
     title: string;
 }
 
-function EntryHistory({ currency, hidden, language, onPressRow, rates, rows, showCents, title }: HistoryProps) {
+function EntryHistory({ zone, currency, hidden, language, onPressRow, rates, rows, showCents, title }: HistoryProps) {
     const valued = valueRows(rows, currency, rates);
     const totals = currencyTotals(valued, currency, rates);
     const sum = hidden
@@ -242,6 +245,7 @@ function EntryHistory({ currency, hidden, language, onPressRow, rates, rows, sho
                     >
                         {index > 0 ? <View className="bg-border ml-11 h-px" /> : null}
                         <TransactionRow
+                            zone={zone}
                             currency={currency}
                             dated
                             onPress={onPressRow}
@@ -288,6 +292,7 @@ export function EntryDetail({
     showCents,
 }: EntryDetailProps) {
     const db = useDatabase();
+    const zone = useLedgerZone(db);
     const t = useTranslation();
     const { language } = useLanguage();
     const { use24Hour } = useDisplaySettings().state;
@@ -347,7 +352,7 @@ export function EntryDetail({
     const now = new Date(nowMs);
     const date = future
         ? formatDueDay(landingDate(row, now), now, language)
-        : `${formatChargeDate(row.date, now, language)} · ${formatTime(row.date, use24Hour, language)}`;
+        : `${formatChargeDate(row.date, now, language, zone)} · ${formatTime(row.date, use24Hour, language, zone)}`;
 
     return (
         <ScrollView
@@ -408,6 +413,7 @@ export function EntryDetail({
                     <View>
                         {history.length > 0 ? (
                             <EntryHistory
+                                zone={zone}
                                 currency={currency}
                                 hidden={hidden}
                                 language={language}

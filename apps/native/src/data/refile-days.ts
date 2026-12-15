@@ -1,4 +1,4 @@
-import { DAY_MS, filedOn } from "@outlayr/money/ledger-zone";
+import { DAY_MS, filedOn, firstOffsetChange } from "@outlayr/money/ledger-zone";
 import type { OffsetAt } from "@outlayr/money/ledger-zone";
 import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import { sql } from "drizzle-orm";
@@ -28,15 +28,6 @@ export class RefileDaysError extends Schema.TaggedError<RefileDaysError>()("Refi
 const failed = (cause: unknown) => new RefileDaysError({ cause });
 
 type Piece = [start: number, end: number, day: number, month: number];
-
-function firstOffsetChange(from: number, to: number, offset: number, offsetAt: OffsetAt) {
-    let [low, high] = [from, to];
-    while (high - low > 1) {
-        const mid = Math.floor((low + high) / 2);
-        [low, high] = offsetAt(mid) === offset ? [mid, high] : [low, mid];
-    }
-    return high;
-}
 
 // Spans of instants that share a filing. Inside one, the offset holds and no local midnight passes,
 // so the wall date and its filing do too; a few thousand spans replace a JS call per row.

@@ -1,3 +1,4 @@
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import { View } from "react-native";
 
 import { useDisplaySettings } from "@/contexts/display-settings-context";
@@ -14,6 +15,7 @@ import { cn } from "./tw";
 
 interface DaySectionHeaderProps {
     first?: boolean;
+    zone?: LedgerZone;
     /** Replaces the day name on a section that spans more than one day. */
     label?: string;
     /** The Log's sentence-case day name over a hairline, in place of the mono label. */
@@ -22,13 +24,20 @@ interface DaySectionHeaderProps {
     section: DaySection<unknown>;
 }
 
-export function DaySectionHeader({ section, first = false, label, onShare, plain = false }: DaySectionHeaderProps) {
+export function DaySectionHeader({
+    section,
+    zone,
+    first = false,
+    label,
+    onShare,
+    plain = false,
+}: DaySectionHeaderProps) {
     const { showCents } = useDisplaySettings().state;
     // Consuming the language re-renders this on a change; `formatDayHeader`'s default is invisible to React.
     const { language } = useLanguage();
     const t = useTranslation();
     const largeText = useAccessibilityTextSize();
-    const dayName = label ?? (plain ? formatDayTitle : formatDayHeader)(section.day, undefined, language);
+    const dayName = label ?? (plain ? formatDayTitle : formatDayHeader)(section.day, undefined, language, zone);
     const body = (
         <>
             <View className={cn("flex-row items-baseline justify-between gap-2", largeText && "flex-wrap")}>

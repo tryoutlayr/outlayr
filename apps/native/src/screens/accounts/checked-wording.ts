@@ -1,3 +1,5 @@
+import { DEVICE_ZONE } from "@outlayr/money/zoned-calendar";
+
 import { checkedAge } from "@/domain/balance-check";
 import type { TranslateFn } from "@/i18n/context";
 
@@ -6,8 +8,13 @@ export interface ListChecked {
     text: string;
 }
 
-export function listCheckedWording(t: TranslateFn, checkedAt: Date | null, nowMs: number): ListChecked | null {
-    const age = checkedAge(checkedAt, nowMs);
+export function listCheckedWording(
+    t: TranslateFn,
+    checkedAt: Date | null,
+    nowMs: number,
+    zone = DEVICE_ZONE
+): ListChecked | null {
+    const age = checkedAge(checkedAt, nowMs, zone);
     if (age.state === "never") {
         return null;
     }
@@ -23,8 +30,8 @@ export function listCheckedWording(t: TranslateFn, checkedAt: Date | null, nowMs
     return { stale: true, text: t("accounts.check.listStale", { count: age.days }) };
 }
 
-export function cardCheckedTitle(t: TranslateFn, checkedAt: Date | null, nowMs: number): string {
-    const age = checkedAge(checkedAt, nowMs);
+export function cardCheckedTitle(t: TranslateFn, checkedAt: Date | null, nowMs: number, zone = DEVICE_ZONE): string {
+    const age = checkedAge(checkedAt, nowMs, zone);
     if (age.state === "never") {
         return t("accounts.check.never");
     }

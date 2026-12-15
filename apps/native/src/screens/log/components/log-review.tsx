@@ -1,4 +1,5 @@
 import type { RateTable } from "@outlayr/money/valuation";
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import { Pressable, View } from "react-native";
 
 import type { ActionMenuItem } from "@/components/action-menu";
@@ -16,6 +17,7 @@ import { useLogSelectedId } from "./log-selection";
 import { SwipeableTransactionRow } from "./swipeable-transaction-row";
 
 interface LogReviewProps {
+    zone: LedgerZone;
     authorOf: (createdBy: string | null | undefined, unsent: boolean) => string | null;
     currency: string;
     menuItems: (transaction: TransactionWithCategory) => readonly ActionMenuItem[];
@@ -33,6 +35,7 @@ export function LogReview(props: LogReviewProps) {
 }
 
 function ReviewShelf({
+    zone,
     authorOf,
     currency,
     menuItems,
@@ -71,6 +74,7 @@ function ReviewShelf({
                 <View key={row.id}>
                     {index > 0 ? <View className="bg-border ml-11 h-px" /> : null}
                     <SwipeableTransactionRow
+                        zone={zone}
                         author={authorOf(row.createdBy, row.unsent)}
                         currency={currency}
                         dated

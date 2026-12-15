@@ -1,4 +1,5 @@
 import type { RateTable } from "@outlayr/money/valuation";
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import { useRef, useState, useSyncExternalStore } from "react";
 import { Pressable, View } from "react-native";
 import ReanimatedSwipeable, { SwipeDirection } from "react-native-gesture-handler/ReanimatedSwipeable";
@@ -16,6 +17,7 @@ import { freshEntries } from "@/lib/fresh-entries";
 import { swipeActivation } from "@/lib/swipe-activation";
 
 export interface SwipeableTransactionRowProps {
+    zone?: LedgerZone;
     author?: string | null;
     currency: string;
     dated?: boolean;
@@ -31,6 +33,7 @@ export interface SwipeableTransactionRowProps {
 }
 
 export function SwipeableTransactionRow({
+    zone,
     transaction,
     author,
     currency,
@@ -105,6 +108,7 @@ export function SwipeableTransactionRow({
                 <Animated.View className={selected ? "bg-surface-secondary" : "bg-background"}>
                     <CompactRowsContext value>
                         <TransactionRow
+                            zone={zone}
                             author={author}
                             currency={currency}
                             dated={dated}

@@ -6,6 +6,7 @@ import { utcDateString } from "@outlayr/money/dates";
 import { isTransactionRateNeeded } from "@outlayr/money/rates";
 import { isExact } from "@outlayr/money/valuation";
 import type { RateTable } from "@outlayr/money/valuation";
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import { use } from "react";
 import type { ReactNode } from "react";
 import { View } from "react-native";
@@ -272,6 +273,7 @@ export type RowTransaction = TransactionWithCategory & {
 };
 
 interface TransactionRowProps {
+    zone?: LedgerZone;
     /** First name of whoever logged someone else's entry, printed after the time. */
     author?: string | null;
     currency: string;
@@ -398,6 +400,7 @@ function RowTile({
 }
 
 export function TransactionRow({
+    zone,
     transaction,
     author,
     currency,
@@ -444,11 +447,11 @@ export function TransactionRow({
             rates
         );
 
-    const timeLabel = swapTimeLabel ? (transaction.categoryName ?? "") : formatTime(date, use24Hour, language);
+    const timeLabel = swapTimeLabel ? (transaction.categoryName ?? "") : formatTime(date, use24Hour, language, zone);
     const pastLabel = dated
-        ? withGuessedCategory(formatChargeDate(date, undefined, language), transaction, false)
+        ? withGuessedCategory(formatChargeDate(date, undefined, language, zone), transaction, false)
         : withGuessedCategory(timeLabel, transaction, swapTimeLabel);
-    const subtitle = future ? (upcomingLabel ?? formatUpcomingDate(date, language)) : pastLabel;
+    const subtitle = future ? (upcomingLabel ?? formatUpcomingDate(date, language, zone)) : pastLabel;
     const byline = rowByline({
         author,
         figure: (value, figureCode) =>

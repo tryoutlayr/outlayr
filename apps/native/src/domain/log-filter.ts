@@ -1,3 +1,5 @@
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
+
 import type { CursorUnit } from "./log-period-cursor";
 import { cursorLabel } from "./log-period-cursor";
 
@@ -53,13 +55,14 @@ export function filterHasMenu(filter: LogFilter): boolean {
 export interface FilterScopeLabels {
     categoryName?: string | null;
     cursor: Date;
+    zone?: LedgerZone;
     firstWeekday?: number;
 }
 
 export function filterDetail(filter: LogFilter, scope: FilterScopeLabels): string | null {
     const unit = filterPeriodUnit(filter);
     if (unit) {
-        return cursorLabel(unit, scope.cursor, scope.firstWeekday ?? 1);
+        return cursorLabel(unit, scope.cursor, scope.firstWeekday ?? 1, undefined, scope.zone);
     }
     switch (filter) {
         case "category": {

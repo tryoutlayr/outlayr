@@ -12,6 +12,7 @@ import { TransactionRow } from "@/components/transaction-row";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
 import { goesWithPendingDelete } from "@/data/card-fees-core";
+import { useLedgerZone } from "@/data/ledger-zone";
 import { useSearchedTransactions } from "@/data/log-search";
 import { useDeferredDelete } from "@/data/use-deferred-delete";
 import { useNow } from "@/data/use-now";
@@ -40,6 +41,7 @@ function emptyState(query: string, noResults: boolean) {
 /** A modal: pinning a field open on the Log forces its title inline. */
 export function Search() {
     const db = useDatabase();
+    const zone = useLedgerZone(db);
     const router = useRouter();
     const t = useTranslation();
     const paddingHorizontal = useReadableGutter(20);
@@ -53,7 +55,7 @@ export function Search() {
 
     const found = useSearchedTransactions(db, readQuery, nowMs);
     const rows = found.filter((row) => !goesWithPendingDelete(row, pendingId));
-    const sections = groupByDay(rows, currency, rates);
+    const sections = groupByDay(rows, currency, rates, zone);
     const figures = cellFigures(toCells(rows), currency, rates);
     const count = sections.reduce((total, section) => total + section.data.length, 0);
 
@@ -87,6 +89,7 @@ export function Search() {
                     recycleItems
                     renderItem={({ item }) => (
                         <TransactionRow
+                            zone={zone}
                             currency={currency}
                             menuItems={openRowActions(item, false)}
                             onPress={(id) => router.push(`/transactions/${id}`)}
@@ -94,7 +97,7 @@ export function Search() {
                             transaction={item}
                         />
                     )}
-                    renderSectionHeader={({ section }) => <DaySectionHeader section={section} />}
+                    renderSectionHeader={({ section }) => <DaySectionHeader zone={zone} section={section} />}
                     sections={sections}
                 />
             )}

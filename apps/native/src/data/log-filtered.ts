@@ -1,5 +1,6 @@
 import { addDays, startOfDay } from "@outlayr/money/calendar";
 import { RECURRING_TYPE, landingDate } from "@outlayr/money/recurrence";
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import { and, asc, desc, eq, gt, gte, inArray, isNull, lt, lte, or } from "drizzle-orm";
 
 import type { Database } from "@/db/client";
@@ -18,6 +19,7 @@ import { LOG_COLUMNS } from "./transactions-core";
 export interface LogFilterScope {
     categoryId: string | null;
     cursor: Date;
+    zone?: LedgerZone;
     filter: LogFilter;
     /** 1 = Sunday, 2 = Monday. */
     firstWeekday: number;
@@ -50,8 +52,8 @@ function filterPredicate(db: Database, scope: LogFilterScope, now: Date, categor
         case "week":
         case "month": {
             const unit = scope.filter;
-            const start = cursorStart(unit, scope.cursor, scope.firstWeekday);
-            const end = cursorEnd(unit, scope.cursor, scope.firstWeekday);
+            const start = cursorStart(unit, scope.cursor, scope.firstWeekday, scope.zone);
+            const end = cursorEnd(unit, scope.cursor, scope.firstWeekday, scope.zone);
             // The current window ends at now: a future-dated row inside it belongs to Upcoming.
             const upper = end.getTime() > now.getTime() ? now : end;
             return and(isNull(transactions.deletedAt), gte(transactions.date, start), lt(transactions.date, upper));
@@ -91,6 +93,7 @@ export function useFilteredTransactions(db: Database, nowMs: number, scope: LogF
             scope.cursor.getTime(),
             scope.income,
             scope.firstWeekday,
+            scope.zone?.timeZone,
             categoryIds?.join(",") ?? "",
         ],
         nowMs

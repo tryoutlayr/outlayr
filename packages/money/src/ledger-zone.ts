@@ -7,6 +7,31 @@ const LATEST_PAYDAY = 28;
 
 export type OffsetAt = (instant: number) => number;
 
+export function firstOffsetChange(from: number, to: number, offset: number, offsetAt: OffsetAt) {
+    let [low, high] = [from, to];
+    while (high - low > 1) {
+        const mid = Math.floor((low + high) / 2);
+        [low, high] = offsetAt(mid) === offset ? [mid, high] : [low, mid];
+    }
+    return high;
+}
+
+// A daily sample brackets a change. Find its first millisecond so a row right on the cut uses the new offset.
+export function offsetTransitions(offsetAt: OffsetAt, start: number, end: number) {
+    const changes: { at: number; before: number }[] = [];
+    let before = offsetAt(start);
+    for (let day = start; day < end; day += DAY_MS) {
+        const right = Math.min(day + DAY_MS, end);
+        const after = offsetAt(right);
+        if (before === after) {
+            continue;
+        }
+        changes.push({ at: firstOffsetChange(day, right, before, offsetAt), before });
+        before = after;
+    }
+    return changes;
+}
+
 const fixedOffsets = new Map<number, OffsetAt>();
 const MAX_FIXED_OFFSETS = 256;
 

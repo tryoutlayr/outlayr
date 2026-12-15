@@ -1,6 +1,7 @@
 import { balanceCellValue, cellIsExact } from "@outlayr/money/account-balance";
 import type { CurrencyCell } from "@outlayr/money/currency-totals";
 import type { RateTable } from "@outlayr/money/valuation";
+import { DEVICE_ZONE } from "@outlayr/money/zoned-calendar";
 
 import type { PlottedCell } from "./goal-balance-series";
 import { addDayKey, localDayKey } from "./local-day";
@@ -37,12 +38,13 @@ export function accountBalanceSeries(
     account: AccountBalanceSeriesAccount,
     cells: readonly PlottedCell[],
     rates: RateTable,
-    now: Date
+    now: Date,
+    zone = DEVICE_ZONE
 ): AccountBalanceSeriesPoint[] {
     const { currency, initialBalance: opening } = account;
-    const nowKey = localDayKey(now.getTime());
+    const nowKey = localDayKey(now.getTime(), zone);
     const windowStart = addDayKey(nowKey, -(HISTORY_DAYS - 1));
-    const stampedOpening = localDayKey(account.initialBalanceDate.getTime());
+    const stampedOpening = localDayKey(account.initialBalanceDate.getTime(), zone);
     const openingDate = stampedOpening > nowKey ? nowKey : stampedOpening;
     const cellsByDate = new Map<string, CurrencyCell[]>();
     const state = { exact: true, value: 0 };

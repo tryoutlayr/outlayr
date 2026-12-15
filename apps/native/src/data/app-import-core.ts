@@ -687,6 +687,7 @@ export const verifyImportedBalances = Effect.fn("AppImport.verify")(function* ve
     record: ImportRecord
 ) {
     const now = yield* DateTime.nowAsDate;
+    const zone = yield* ledgerZoneOf(db).pipe(Effect.mapError(fail("verify")));
     const checks: BalanceCheck[] = [];
     for (const [accountId, expected] of Object.entries(record.expectedBalances)) {
         const account = yield* Effect.try({
@@ -697,11 +698,11 @@ export const verifyImportedBalances = Effect.fn("AppImport.verify")(function* ve
             continue;
         }
         // One connection: the five reads cannot run together.
-        const rows = yield* verifyQuery(() => settledAccountCellQuery(db, account.id, now));
-        const outbound = yield* verifyQuery(() => settledTransferOutboundQuery(db, account.id, now));
-        const inbound = yield* verifyQuery(() => settledTransferInboundQuery(db, account.id, now));
-        const outside = yield* verifyQuery(() => settledOutsidePaymentQuery(db, account.id, now));
-        const moves = yield* verifyQuery(() => settledOutsideMoveQuery(db, account.id, now));
+        const rows = yield* verifyQuery(() => settledAccountCellQuery(db, account.id, now, undefined, zone));
+        const outbound = yield* verifyQuery(() => settledTransferOutboundQuery(db, account.id, now, undefined, zone));
+        const inbound = yield* verifyQuery(() => settledTransferInboundQuery(db, account.id, now, undefined, zone));
+        const outside = yield* verifyQuery(() => settledOutsidePaymentQuery(db, account.id, now, undefined, zone));
+        const moves = yield* verifyQuery(() => settledOutsideMoveQuery(db, account.id, now, undefined, zone));
         const cells = [
             ...rows.map((row) => toCurrencyCell(row)),
             ...outbound.map((row) => toTransferCell(row, false)),

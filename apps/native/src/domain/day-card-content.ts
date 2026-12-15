@@ -1,7 +1,9 @@
 import type { CurrencyBucket } from "@outlayr/money/currency-totals";
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 
 import { formatDayHeader, formatTime } from "./dates";
 import type { DayCardInput } from "./day-card";
+import { localDayKey } from "./local-day";
 import { amountDigits, amountParts, withCurrencySymbol } from "./money";
 
 interface CardableTransaction {
@@ -21,6 +23,7 @@ export interface CardableSection {
 }
 
 export interface DayCardOptions {
+    zone?: LedgerZone;
     currency: string;
     showCents: boolean;
     swapTimeLabel: boolean;
@@ -43,7 +46,7 @@ export function dayCardContent(
     now: Date = new Date()
 ): DayCardInput {
     return {
-        dayLabel: formatDayHeader(section.day, now),
+        dayLabel: formatDayHeader(section.day, now, undefined, options.zone),
         rows: section.data
             .flatMap((row) => [row, ...(row.fees ?? [])])
             .map((row) => {
@@ -51,7 +54,9 @@ export function dayCardContent(
                 const magnitude = figure(row.amount, code, options.showCents);
                 return {
                     amount: `${row.income ? "+" : "-"}${magnitude}`,
-                    meta: options.swapTimeLabel ? (row.categoryName ?? "") : formatTime(row.date, options.use24Hour),
+                    meta: options.swapTimeLabel
+                        ? (row.categoryName ?? "")
+                        : formatTime(row.date, options.use24Hour, undefined, options.zone),
                     note: row.note,
                 };
             }),
@@ -62,9 +67,6 @@ export function dayCardContent(
     };
 }
 
-export function dayCardFileName(day: Date): string {
-    const year = day.getFullYear();
-    const month = `${day.getMonth() + 1}`.padStart(2, "0");
-    const date = `${day.getDate()}`.padStart(2, "0");
-    return `outlayr-${year}-${month}-${date}.png`;
+export function dayCardFileName(day: Date, zone?: LedgerZone): string {
+    return `outlayr-${localDayKey(day.getTime(), zone)}.png`;
 }

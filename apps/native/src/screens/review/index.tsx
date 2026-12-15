@@ -11,6 +11,7 @@ import { useDisplaySettings, useSetting } from "@/contexts/display-settings-cont
 import { useDatabase } from "@/contexts/local-data-context";
 import { useAccounts } from "@/data/accounts";
 import { goesWithPendingDelete } from "@/data/card-fees-core";
+import { useLedgerZone } from "@/data/ledger-zone";
 import { useReviewQueue } from "@/data/review-queue";
 import type { ReviewRow } from "@/data/review-queue";
 import { useDeferredDelete } from "@/data/use-deferred-delete";
@@ -29,6 +30,7 @@ import { useAtomCommand } from "@/state/use-atom-command";
 
 export function Review() {
     const db = useDatabase();
+    const zone = useLedgerZone(db);
     const router = useRouter();
     const t = useTranslation();
     const insets = useSafeAreaInsets();
@@ -92,6 +94,7 @@ export function Review() {
                                 <View key={row.id}>
                                     {index > 0 ? <View className="bg-border ml-11 h-px" /> : null}
                                     <SwipeableTransactionRow
+                                        zone={zone}
                                         author={authorOf(row.createdBy, row.unsent)}
                                         currency={currency}
                                         dated

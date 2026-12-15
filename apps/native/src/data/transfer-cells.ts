@@ -1,5 +1,6 @@
 import type { CurrencyCell } from "@outlayr/money/currency-totals";
 import { MICROS } from "@outlayr/money/valuation";
+import { DEVICE_ZONE } from "@outlayr/money/zoned-calendar";
 import { and, count, eq, isNull, lte, or, sql, sum } from "drizzle-orm";
 
 import type { SpendDb } from "@/data/budget-spent";
@@ -9,11 +10,9 @@ import { microSum } from "./cell-query";
 import type { CellRow } from "./cell-query";
 import { kept, NO_PENDING_DELETES } from "./deletion-plan";
 import type { PendingDeletes } from "./deletion-plan";
+import { plotDaySql } from "./zone-day-key";
 
 const TRANSFER_UTC_DAY = sql<string>`strftime('%Y-%m-%d', ${transfers.date} / 1000, 'unixepoch')`;
-
-/** Where a transfer leg is PLOTTED, never where it is valued (see `LOCAL_DAY`). */
-const TRANSFER_LOCAL_DAY = sql<string>`strftime('%Y-%m-%d', ${transfers.date} / 1000, 'unixepoch', 'localtime')`;
 
 /** Which leg {@link settledTransfersQuery} tags: `out` reads its `from` side, later stamped `income: false`. */
 type TransferLeg = "in" | "out";
@@ -57,10 +56,12 @@ export function settledTransferOutboundQuery(
     db: SpendDb,
     accountId: string,
     now: Date,
-    pending: PendingDeletes = NO_PENDING_DELETES
+    pending: PendingDeletes = NO_PENDING_DELETES,
+    zone = DEVICE_ZONE
 ) {
+    const plotDay = plotDaySql(db, transfers, zone, now);
     return db
-        .select({ ...OUTBOUND_COLUMNS, plotDay: TRANSFER_LOCAL_DAY.as("plotDay") })
+        .select({ ...OUTBOUND_COLUMNS, plotDay: plotDay.as("plotDay") })
         .from(transfers)
         .where(
             and(
@@ -70,17 +71,19 @@ export function settledTransferOutboundQuery(
                 kept("transfers", pending)
             )
         )
-        .groupBy(transfers.fromCurrency, TRANSFER_UTC_DAY, TRANSFER_LOCAL_DAY);
+        .groupBy(transfers.fromCurrency, TRANSFER_UTC_DAY, plotDay);
 }
 
 export function settledTransferInboundQuery(
     db: SpendDb,
     accountId: string,
     now: Date,
-    pending: PendingDeletes = NO_PENDING_DELETES
+    pending: PendingDeletes = NO_PENDING_DELETES,
+    zone = DEVICE_ZONE
 ) {
+    const plotDay = plotDaySql(db, transfers, zone, now);
     return db
-        .select({ ...INBOUND_COLUMNS, plotDay: TRANSFER_LOCAL_DAY.as("plotDay") })
+        .select({ ...INBOUND_COLUMNS, plotDay: plotDay.as("plotDay") })
         .from(transfers)
         .where(
             and(
@@ -90,56 +93,73 @@ export function settledTransferInboundQuery(
                 kept("transfers", pending)
             )
         )
-        .groupBy(transfers.toCurrency, TRANSFER_UTC_DAY, TRANSFER_LOCAL_DAY);
+        .groupBy(transfers.toCurrency, TRANSFER_UTC_DAY, plotDay);
 }
 
-export function settledTransfersOutboundQuery(db: SpendDb, now: Date, pending: PendingDeletes = NO_PENDING_DELETES) {
+export function settledTransfersOutboundQuery(
+    db: SpendDb,
+    now: Date,
+    pending: PendingDeletes = NO_PENDING_DELETES,
+    zone = DEVICE_ZONE
+) {
+    const plotDay = plotDaySql(db, transfers, zone, now);
     return db
-        .select({ accountId: transfers.fromAccountId, ...OUTBOUND_COLUMNS, plotDay: TRANSFER_LOCAL_DAY.as("plotDay") })
+        .select({ accountId: transfers.fromAccountId, ...OUTBOUND_COLUMNS, plotDay: plotDay.as("plotDay") })
         .from(transfers)
         .where(and(isNull(transfers.deletedAt), lte(transfers.date, now), kept("transfers", pending)))
-        .groupBy(transfers.fromAccountId, transfers.fromCurrency, TRANSFER_UTC_DAY, TRANSFER_LOCAL_DAY);
+        .groupBy(transfers.fromAccountId, transfers.fromCurrency, TRANSFER_UTC_DAY, plotDay);
 }
 
-export function settledTransfersInboundQuery(db: SpendDb, now: Date, pending: PendingDeletes = NO_PENDING_DELETES) {
+export function settledTransfersInboundQuery(
+    db: SpendDb,
+    now: Date,
+    pending: PendingDeletes = NO_PENDING_DELETES,
+    zone = DEVICE_ZONE
+) {
+    const plotDay = plotDaySql(db, transfers, zone, now);
     return db
-        .select({ accountId: transfers.toAccountId, ...INBOUND_COLUMNS, plotDay: TRANSFER_LOCAL_DAY.as("plotDay") })
+        .select({ accountId: transfers.toAccountId, ...INBOUND_COLUMNS, plotDay: plotDay.as("plotDay") })
         .from(transfers)
         .where(and(isNull(transfers.deletedAt), lte(transfers.date, now), kept("transfers", pending)))
-        .groupBy(transfers.toAccountId, transfers.toCurrency, TRANSFER_UTC_DAY, TRANSFER_LOCAL_DAY);
+        .groupBy(transfers.toAccountId, transfers.toCurrency, TRANSFER_UTC_DAY, plotDay);
 }
 
 /**
  * Both whole-ledger legs in one statement: each arm keeps its own group-by expressions, so every leg's rows are the
  * same cells the separate queries return, in the same order the callers reassemble them (outbound arm first).
  */
-export function settledTransfersQuery(db: SpendDb, now: Date, pending: PendingDeletes = NO_PENDING_DELETES) {
+export function settledTransfersQuery(
+    db: SpendDb,
+    now: Date,
+    pending: PendingDeletes = NO_PENDING_DELETES,
+    zone = DEVICE_ZONE
+) {
+    const plotDay = plotDaySql(db, transfers, zone, now);
     return db
         .select({
             leg: LEG_OUT.as("leg"),
             accountId: transfers.fromAccountId,
             ...OUTBOUND_COLUMNS,
-            plotDay: TRANSFER_LOCAL_DAY.as("plotDay"),
+            plotDay: plotDay.as("plotDay"),
         })
         .from(transfers)
         .where(and(isNull(transfers.deletedAt), lte(transfers.date, now), kept("transfers", pending)))
-        .groupBy(transfers.fromAccountId, transfers.fromCurrency, TRANSFER_UTC_DAY, TRANSFER_LOCAL_DAY)
+        .groupBy(transfers.fromAccountId, transfers.fromCurrency, TRANSFER_UTC_DAY, plotDay)
         .unionAll(
             db
                 .select({
                     leg: LEG_IN.as("leg"),
                     accountId: transfers.toAccountId,
                     ...INBOUND_COLUMNS,
-                    plotDay: TRANSFER_LOCAL_DAY.as("plotDay"),
+                    plotDay: plotDay.as("plotDay"),
                 })
                 .from(transfers)
                 .where(and(isNull(transfers.deletedAt), lte(transfers.date, now), kept("transfers", pending)))
-                .groupBy(transfers.toAccountId, transfers.toCurrency, TRANSFER_UTC_DAY, TRANSFER_LOCAL_DAY)
+                .groupBy(transfers.toAccountId, transfers.toCurrency, TRANSFER_UTC_DAY, plotDay)
         );
 }
 
 const OUTSIDE_UTC_DAY = sql<string>`strftime('%Y-%m-%d', ${outsidePayments.date} / 1000, 'unixepoch')`;
-const OUTSIDE_LOCAL_DAY = sql<string>`strftime('%Y-%m-%d', ${outsidePayments.date} / 1000, 'unixepoch', 'localtime')`;
 
 /**
  * An order's outside payments arrive on its liability account like a transfer's
@@ -168,7 +188,6 @@ function settledOutside(now: Date, pending: PendingDeletes) {
 }
 
 const MOVE_UTC_DAY = sql<string>`strftime('%Y-%m-%d', ${outsideMoves.date} / 1000, 'unixepoch')`;
-const MOVE_LOCAL_DAY = sql<string>`strftime('%Y-%m-%d', ${outsideMoves.date} / 1000, 'unixepoch', 'localtime')`;
 
 const MOVE_COLUMNS = {
     currency: accounts.currency,
@@ -188,48 +207,64 @@ export function settledOutsidePaymentQuery(
     db: SpendDb,
     accountId: string,
     now: Date,
-    pending: PendingDeletes = NO_PENDING_DELETES
+    pending: PendingDeletes = NO_PENDING_DELETES,
+    zone = DEVICE_ZONE
 ) {
+    const plotDay = plotDaySql(db, outsidePayments, zone, now);
     return db
-        .select({ ...OUTSIDE_COLUMNS, plotDay: OUTSIDE_LOCAL_DAY })
+        .select({ ...OUTSIDE_COLUMNS, plotDay })
         .from(outsidePayments)
         .innerJoin(installmentPlans, eq(installmentPlans.id, outsidePayments.planId))
         .innerJoin(accounts, eq(accounts.id, installmentPlans.accountId))
         .where(and(settledOutside(now, pending), eq(installmentPlans.accountId, accountId)))
-        .groupBy(accounts.currency, OUTSIDE_UTC_DAY, OUTSIDE_LOCAL_DAY);
+        .groupBy(accounts.currency, OUTSIDE_UTC_DAY, plotDay);
 }
 
-export function settledOutsidePaymentsQuery(db: SpendDb, now: Date, pending: PendingDeletes = NO_PENDING_DELETES) {
+export function settledOutsidePaymentsQuery(
+    db: SpendDb,
+    now: Date,
+    pending: PendingDeletes = NO_PENDING_DELETES,
+    zone = DEVICE_ZONE
+) {
+    const plotDay = plotDaySql(db, outsidePayments, zone, now);
     return db
-        .select({ accountId: installmentPlans.accountId, ...OUTSIDE_COLUMNS, plotDay: OUTSIDE_LOCAL_DAY })
+        .select({ accountId: installmentPlans.accountId, ...OUTSIDE_COLUMNS, plotDay })
         .from(outsidePayments)
         .innerJoin(installmentPlans, eq(installmentPlans.id, outsidePayments.planId))
         .innerJoin(accounts, eq(accounts.id, installmentPlans.accountId))
         .where(settledOutside(now, pending))
-        .groupBy(installmentPlans.accountId, accounts.currency, OUTSIDE_UTC_DAY, OUTSIDE_LOCAL_DAY);
+        .groupBy(installmentPlans.accountId, accounts.currency, OUTSIDE_UTC_DAY, plotDay);
 }
 
 export function settledOutsideMoveQuery(
     db: SpendDb,
     accountId: string,
     now: Date,
-    pending: PendingDeletes = NO_PENDING_DELETES
+    pending: PendingDeletes = NO_PENDING_DELETES,
+    zone = DEVICE_ZONE
 ) {
+    const plotDay = plotDaySql(db, outsideMoves, zone, now);
     return db
-        .select({ ...MOVE_COLUMNS, plotDay: MOVE_LOCAL_DAY })
+        .select({ ...MOVE_COLUMNS, plotDay })
         .from(outsideMoves)
         .innerJoin(accounts, eq(accounts.id, outsideMoves.accountId))
         .where(and(settledMoves(now, pending), eq(outsideMoves.accountId, accountId)))
-        .groupBy(accounts.currency, MOVE_UTC_DAY, MOVE_LOCAL_DAY);
+        .groupBy(accounts.currency, MOVE_UTC_DAY, plotDay);
 }
 
-export function settledOutsideMovesQuery(db: SpendDb, now: Date, pending: PendingDeletes = NO_PENDING_DELETES) {
+export function settledOutsideMovesQuery(
+    db: SpendDb,
+    now: Date,
+    pending: PendingDeletes = NO_PENDING_DELETES,
+    zone = DEVICE_ZONE
+) {
+    const plotDay = plotDaySql(db, outsideMoves, zone, now);
     return db
-        .select({ accountId: outsideMoves.accountId, ...MOVE_COLUMNS, plotDay: MOVE_LOCAL_DAY })
+        .select({ accountId: outsideMoves.accountId, ...MOVE_COLUMNS, plotDay })
         .from(outsideMoves)
         .innerJoin(accounts, eq(accounts.id, outsideMoves.accountId))
         .where(settledMoves(now, pending))
-        .groupBy(outsideMoves.accountId, accounts.currency, MOVE_UTC_DAY, MOVE_LOCAL_DAY);
+        .groupBy(outsideMoves.accountId, accounts.currency, MOVE_UTC_DAY, plotDay);
 }
 
 /** The transfer legs `settledTransfer*Query` group by day, one transfer at a time. */

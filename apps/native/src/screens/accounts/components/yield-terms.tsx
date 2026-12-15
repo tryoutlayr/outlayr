@@ -5,7 +5,9 @@ import { View } from "react-native";
 import { AmountsHiddenContext } from "@/components/amount-text";
 import { Text } from "@/components/text";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
+import { useDatabase } from "@/contexts/local-data-context";
 import type { Account } from "@/data/accounts-core";
+import { useLedgerZone } from "@/data/ledger-zone";
 import { formatFeeRate } from "@/domain/card-fee";
 import { formatTermsDate } from "@/domain/dates";
 import { daysBetween, localDayKey, startOfLocalDay } from "@/domain/local-day";
@@ -14,28 +16,30 @@ import { useLanguage, useTranslation } from "@/i18n/context";
 
 /** Display only: maturity is a projection of the yield, never a posted entry. */
 export function YieldTerms({ account, balance, nowMs }: { account: Account; balance: number; nowMs: number }) {
+    const zone = useLedgerZone(useDatabase());
     const t = useTranslation();
     const { language } = useLanguage();
     const { showCents } = useDisplaySettings().state;
     const hidden = use(AmountsHiddenContext);
     const rate = account.interestRate;
     const maturity = account.maturityDate;
-    const todayKey = localDayKey(nowMs);
-    const maturityKey = maturity === null ? null : localDayKey(maturity.getTime());
+    const todayKey = localDayKey(nowMs, zone);
+    const maturityKey = maturity === null ? null : localDayKey(maturity.getTime(), zone);
     const matured = maturityKey !== null && maturityKey < todayKey;
     const parts = [
         rate === null || rate <= 0 ? null : t("debts.interest.perYear", { rate: formatFeeRate(rate, language) }),
         maturity === null
             ? null
             : t(matured ? "accounts.yield.matured" : "accounts.yield.matures", {
-                  date: formatTermsDate(maturity, numberLocale(language).tag),
+                  date: formatTermsDate(maturity, numberLocale(language).tag, zone),
               }),
     ].filter((part) => part !== null);
     if (parts.length === 0) {
         return null;
     }
 
-    const days = maturity === null ? 0 : daysBetween(startOfLocalDay(nowMs), startOfLocalDay(maturity.getTime()));
+    const days =
+        maturity === null ? 0 : daysBetween(startOfLocalDay(nowMs, zone), startOfLocalDay(maturity.getTime(), zone));
     const money = (amount: number) =>
         hidden ? maskedAmount(account.currency) : formatAmount(amount, account.currency, showCents, language);
 

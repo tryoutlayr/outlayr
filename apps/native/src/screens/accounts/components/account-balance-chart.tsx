@@ -5,6 +5,8 @@ import { useReducedMotion } from "react-native-reanimated";
 
 import { MonoLabel } from "@/components/mono-label";
 import { useSetting } from "@/contexts/display-settings-context";
+import { useDatabase } from "@/contexts/local-data-context";
+import { useLedgerZone } from "@/data/ledger-zone";
 import { useNow } from "@/data/use-now";
 import { accountBalanceSeries } from "@/domain/account-balance-series";
 import { formatSignedAmount } from "@/domain/account-display";
@@ -34,6 +36,7 @@ interface AccountBalanceChartProps {
 }
 
 export function AccountBalanceChart({ account, cells, now, projection, rates, showCents }: AccountBalanceChartProps) {
+    const zone = useLedgerZone(useDatabase());
     const clock = useNow();
     const colors = useColors();
     const t = useTranslation();
@@ -41,7 +44,7 @@ export function AccountBalanceChart({ account, cells, now, projection, rates, sh
     const reduceMotion = useReducedMotion();
     const animated = useSetting("animatedCharts") && !reduceMotion;
     const at = now ?? new Date(clock);
-    const history = accountBalanceSeries(account, cells, rates, at).map(({ date, exact, value }) => ({
+    const history = accountBalanceSeries(account, cells, rates, at, zone).map(({ date, exact, value }) => ({
         date,
         exact: exact ? 1 : 0,
         value,
@@ -51,7 +54,7 @@ export function AccountBalanceChart({ account, cells, now, projection, rates, sh
         return null;
     }
     const forecast =
-        projection === undefined ? [] : projectedBalanceSeries(latest, projection.rate, projection.maturity, at);
+        projection === undefined ? [] : projectedBalanceSeries(latest, projection.rate, projection.maturity, at, zone);
     if (history.length + forecast.length < 2) {
         return null;
     }

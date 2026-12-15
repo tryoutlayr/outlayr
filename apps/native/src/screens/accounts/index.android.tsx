@@ -21,6 +21,7 @@ import { cn } from "@/components/tw";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
 import { useAccountBalance } from "@/data/accounts";
 import type { Account } from "@/data/accounts-core";
+import { useLedgerZone } from "@/data/ledger-zone";
 import { useNow } from "@/data/use-now";
 import type { Database } from "@/db/client";
 import { formatSignedAmount } from "@/domain/account-display";
@@ -235,7 +236,7 @@ function AccountRow({ account, colors, db, onDelete, onEdit, onOpen }: AccountRo
     const currency = isMultiCurrency(balance.composition, account.currency)
         ? t("accounts.multiCurrency")
         : account.currency;
-    const checked = listCheckedWording(t, account.checkedAt, nowMs);
+    const checked = listCheckedWording(t, account.checkedAt, nowMs, useLedgerZone(db));
     const subtitle = checked === null ? currency : `${currency} · ${checked.text}`;
     const subtitleTone = checked?.stale ? "text-m3-error" : "text-m3-on-surface-variant";
     const amount = formatSignedAmount(balance.total, account.currency, showCents, language);

@@ -1,6 +1,7 @@
 import { addDays, startOfDay } from "@outlayr/money/calendar";
 import { occurrenceId } from "@outlayr/money/occurrence";
 import { anchorDayOf, nextLanding, RECURRING_TYPE } from "@outlayr/money/recurrence";
+import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import { and, eq, gt, isNotNull, isNull, notExists, or } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -18,6 +19,7 @@ import {
 import type { ArmedReminder, ReminderCandidate } from "@/domain/subscription-reminder";
 
 import { Meta } from "./app-meta-core";
+import { ledgerZoneOf } from "./ledger-zone";
 
 const SubscriptionRemindersRead = Schema.Literals(["rows"]);
 
@@ -78,6 +80,7 @@ export const reminderCandidates = Effect.fn("SubscriptionReminders.reminderCandi
         [Meta.get(db, "installmentReminders"), Meta.get(db, "paymentAlerts"), Meta.get(db, "subscriptionReminders")],
         { concurrency: "unbounded" }
     );
+    const zone = yield* ledgerZoneOf(db);
     const alertsOn = paymentAlertsOn({ installmentReminders, paymentAlerts, subscriptionReminders });
     const rows = yield* query("rows", () =>
         db
@@ -97,7 +100,7 @@ export const reminderCandidates = Effect.fn("SubscriptionReminders.reminderCandi
                                   isNull(transactions.transferId),
                                   isNull(transactions.feeForId),
                                   isNull(transactions.installmentId),
-                                  gt(transactions.day, startOfDay(now)),
+                                  gt(transactions.day, zonedCalendar(zone).startOfDay(now)),
                                   notExists(
                                       db
                                           .select({ id: installmentPlans.id })

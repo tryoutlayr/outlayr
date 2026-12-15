@@ -9,6 +9,7 @@ import { Text } from "@/components/text";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
 import type { Account } from "@/data/accounts-core";
+import { useLedgerZone } from "@/data/ledger-zone";
 import { formatSignedAmount } from "@/domain/account-display";
 import { checkedAge } from "@/domain/balance-check";
 import type { BankBalanceGap } from "@/domain/bank-balance";
@@ -45,8 +46,9 @@ export function CheckBalanceCard({ account, nowMs, onCheck, bank = null, gap = n
     const colors = useColors();
     const { language } = useLanguage();
     const { showCents, use24Hour } = useDisplaySettings().state;
+    const zone = useLedgerZone(useDatabase());
     const { checkedAt, currency } = account;
-    const { state } = checkedAge(checkedAt, nowMs);
+    const { state } = checkedAge(checkedAt, nowMs, zone);
     let tone = colors.income;
     if (state === "never") {
         tone = colors.muted;
@@ -69,9 +71,9 @@ export function CheckBalanceCard({ account, nowMs, onCheck, bank = null, gap = n
     if (bank !== null && gap !== null) {
         const liability = toAccountKind(account.kind) === "liability";
         const when =
-            checkedAge(new Date(bank.asOf), nowMs).state === "today"
-                ? formatTime(new Date(bank.asOf), use24Hour, language)
-                : formatSentenceDate(new Date(bank.asOf), language);
+            checkedAge(new Date(bank.asOf), nowMs, zone).state === "today"
+                ? formatTime(new Date(bank.asOf), use24Hour, language, zone)
+                : formatSentenceDate(new Date(bank.asOf), language, zone);
         const figure = formatSignedAmount(gap.bankAmount, currency, showCents, language);
         const difference = formatAmount(Math.abs(gap.difference), currency, showCents, language);
         const more = liability ? gap.difference < 0 : gap.difference > 0;
@@ -102,13 +104,13 @@ export function CheckBalanceCard({ account, nowMs, onCheck, bank = null, gap = n
         );
     }
 
-    const title = cardCheckedTitle(t, checkedAt, nowMs);
+    const title = cardCheckedTitle(t, checkedAt, nowMs, zone);
     let matched: string | null = null;
     if (checkedAt !== null) {
         matched =
             state === "today"
-                ? t("accounts.check.matched", { time: formatTime(checkedAt, use24Hour, language) })
-                : t("accounts.check.matchedOn", { date: formatSentenceDate(checkedAt, language) });
+                ? t("accounts.check.matched", { time: formatTime(checkedAt, use24Hour, language, zone) })
+                : t("accounts.check.matchedOn", { date: formatSentenceDate(checkedAt, language, zone) });
     }
 
     return (

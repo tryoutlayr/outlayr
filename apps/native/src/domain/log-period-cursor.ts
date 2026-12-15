@@ -1,4 +1,4 @@
-import { addDays, addMonths, firstOfMonth, startOfDay, startOfWeek } from "@outlayr/money/calendar";
+import { DEVICE_ZONE, zonedCalendar } from "@outlayr/money/zoned-calendar";
 
 import type { Language } from "@/i18n/languages";
 import { runtimeLanguage } from "@/i18n/runtime";
@@ -8,7 +8,8 @@ import { dayOfMonth, monthAbbrevTitle } from "./dates";
 export type CursorUnit = "day" | "week" | "month";
 
 // The Log matches a day exactly and longer units on their first instant, so an unnormalized cursor finds nothing.
-export function cursorStart(unit: CursorUnit, date: Date, firstWeekday = 1): Date {
+export function cursorStart(unit: CursorUnit, date: Date, firstWeekday = 1, zone = DEVICE_ZONE): Date {
+    const { startOfDay, startOfWeek, firstOfMonth } = zonedCalendar(zone);
     switch (unit) {
         case "day": {
             return startOfDay(date);
@@ -26,8 +27,12 @@ export function cursorStart(unit: CursorUnit, date: Date, firstWeekday = 1): Dat
     }
 }
 
-export function cursorEnd(unit: CursorUnit, date: Date, firstWeekday = 1): Date {
-    const start = cursorStart(unit, date, firstWeekday);
+export function cursorEnd(unit: CursorUnit, date: Date, firstWeekday = 1, zone = DEVICE_ZONE): Date {
+    if (zone.timeZone !== null) {
+        return stepCursor(unit, date, 1, firstWeekday, zone);
+    }
+    const { addDays, addMonths } = zonedCalendar(zone);
+    const start = cursorStart(unit, date, firstWeekday, zone);
     switch (unit) {
         case "day": {
             return addDays(start, 1);
@@ -45,34 +50,37 @@ export function cursorEnd(unit: CursorUnit, date: Date, firstWeekday = 1): Date 
     }
 }
 
-export function stepCursor(unit: CursorUnit, date: Date, count: number, firstWeekday = 1): Date {
-    const start = cursorStart(unit, date, firstWeekday);
+export function stepCursor(unit: CursorUnit, date: Date, count: number, firstWeekday = 1, zone = DEVICE_ZONE): Date {
+    const start = cursorStart(unit, date, firstWeekday, zone);
+    const { addMonths, addDays } = zonedCalendar(zone);
     const moved = unit === "month" ? addMonths(start, count) : addDays(start, count * (unit === "week" ? 7 : 1));
-    return cursorStart(unit, moved, firstWeekday);
+    return cursorStart(unit, moved, firstWeekday, zone);
 }
 
-export function canStepForward(unit: CursorUnit, date: Date, now: Date, firstWeekday = 1): boolean {
-    return stepCursor(unit, date, 1, firstWeekday).getTime() <= now.getTime();
+export function canStepForward(unit: CursorUnit, date: Date, now: Date, firstWeekday = 1, zone = DEVICE_ZONE): boolean {
+    return stepCursor(unit, date, 1, firstWeekday, zone).getTime() <= now.getTime();
 }
 
 export function cursorLabel(
     unit: CursorUnit,
     date: Date,
     firstWeekday = 1,
-    language: Language = runtimeLanguage()
+    language: Language = runtimeLanguage(),
+    zone = DEVICE_ZONE
 ): string {
-    const start = cursorStart(unit, date, firstWeekday);
-    const month = monthAbbrevTitle(start, language);
+    const start = cursorStart(unit, date, firstWeekday, zone);
+    const { addDays, parts } = zonedCalendar(zone);
+    const month = monthAbbrevTitle(start, language, zone);
     switch (unit) {
         case "day": {
-            return `${dayOfMonth(start, language)} ${month} ${start.getFullYear()}`;
+            return `${dayOfMonth(start, language, zone)} ${month} ${parts(start.getTime()).year}`;
         }
         case "month": {
-            return `${month} ${start.getFullYear()}`;
+            return `${month} ${parts(start.getTime()).year}`;
         }
         case "week": {
             const end = addDays(start, 6);
-            return `${dayOfMonth(start, language)} ${month} – ${dayOfMonth(end, language)} ${monthAbbrevTitle(end, language)}`;
+            return `${dayOfMonth(start, language, zone)} ${month} – ${dayOfMonth(end, language, zone)} ${monthAbbrevTitle(end, language, zone)}`;
         }
         default: {
             const unhandled: never = unit;

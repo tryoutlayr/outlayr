@@ -1,3 +1,4 @@
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import { and, gt, isNull, min } from "drizzle-orm";
 import * as Atom from "effect/reactivity/Atom";
 
@@ -35,8 +36,10 @@ export function nextBoundedDateAfter(db: Database, afterMs: number): number | nu
 }
 
 export const clockWakeAtom = Atom.family((db: Database) =>
-    Atom.make((get) => {
-        get.addFinalizer(bindNextRowSource((afterMs) => nextBoundedDateAfter(db, afterMs)));
-        return null;
-    }).pipe(Atom.withLabel("clock-wake:next-row"))
+    Atom.family((zone: LedgerZone) =>
+        Atom.make((get) => {
+            get.addFinalizer(bindNextRowSource((afterMs) => nextBoundedDateAfter(db, afterMs), zone));
+            return null;
+        }).pipe(Atom.withLabel("clock-wake:next-row"))
+    )
 );
