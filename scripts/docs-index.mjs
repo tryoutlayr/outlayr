@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, globSync, readFileSync } from "node:fs";
+import { existsSync, globSync, lstatSync, readFileSync } from "node:fs";
 import { posix } from "node:path";
 
 const index = readFileSync("docs/README.md", "utf-8");
@@ -78,6 +78,8 @@ const resolves = (doc, token) =>
     known.has(token) ||
     known.has(posix.normalize(posix.join(posix.dirname(doc), token))) ||
     knownPaths.some((path) => path.endsWith(`/${token}`));
+// Expo Router groups like `(tabs)` are folder names; other parentheses mean code.
+const isCode = (raw) => /^[/@~]|:\/\/|[<>$*{}()=|,?'"]/u.test(raw.replaceAll(/(?<=^|\/)\([\w-]+\)(?=\/|$)/gu, "group"));
 const unresolved = docsWithPaths.flatMap((doc) => {
     let fenced = false;
     return readFileSync(doc, "utf-8")
@@ -93,7 +95,7 @@ const unresolved = docsWithPaths.flatMap((doc) => {
                       raw: match[1],
                   }));
         })
-        .filter(({ raw }) => !/^[/@~]|:\/\/|[<>$*{}()=|,?'"]/u.test(raw))
+        .filter(({ raw }) => !isCode(raw))
         .map(({ at, raw }) => {
             const token = raw.replace(/(?::\d+)+$|#.*$/u, "").replace(/\/$/u, "");
             // `./` and `../` always mean a path, from the doc's folder.
@@ -105,17 +107,31 @@ const unresolved = docsWithPaths.flatMap((doc) => {
             relative ? token !== "." && !known.has(token) : isPath(token) && !resolves(doc, token)
         );
 });
-// Generated and local-only paths (node_modules, .convex, credentials) are fine to name.
+// Generated and local-only paths (node_modules, .convex, credentials) are fine to name. Each folder on the way down
+// is asked too, stopping at a symlink: git refuses a path beyond one.
+const ancestors = (token) => {
+    const segments = token.split("/");
+    const paths = [];
+    for (let end = 1; end <= segments.length; end += 1) {
+        const path = segments.slice(0, end).join("/");
+        if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink()) {
+            paths.push(path);
+            break;
+        }
+        paths.push(path, `${path}/`);
+    }
+    return paths;
+};
+const absent = unresolved
+    .filter(({ token }) => !existsSync(token))
+    .map((entry) => {
+        const token = posix.normalize(entry.token);
+        return { ...entry, paths: token === ".." || token.startsWith("../") ? [] : ancestors(token) };
+    });
 let ignored = new Set();
 try {
     ignored = new Set(
-        git(
-            ["check-ignore", "--no-index", "--stdin"],
-            unresolved
-                .filter(({ token }) => token !== ".." && !token.startsWith("../"))
-                .flatMap(({ token }) => [token, `${token}/`])
-                .join("\n")
-        ).split("\n")
+        git(["check-ignore", "--no-index", "--stdin"], absent.flatMap(({ paths }) => paths).join("\n")).split("\n")
     );
 } catch (error) {
     // check-ignore exits 1 when nothing is ignored.
@@ -123,8 +139,8 @@ try {
         throw error;
     }
 }
-const stale = unresolved
-    .filter(({ token }) => !ignored.has(token) && !ignored.has(`${token}/`))
+const stale = absent
+    .filter(({ paths }) => !paths.some((path) => ignored.has(path)))
     .map(({ at, token }) => `${at} ${token}`);
 if (stale.length > 0) {
     console.error(

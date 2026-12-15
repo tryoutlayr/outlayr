@@ -48,7 +48,7 @@ route while the selected tab stays put:
 </NativeTabs.Trigger>
 ```
 
-It needs a route to hang on, `src/app/(tabs)/add.tsx`, whose screen renders nothing.
+It needs a route to hang on: a new `add.tsx` in `src/app/(tabs)/` whose screen renders nothing.
 
 **Hold.** A native tab item has no long-press hook. A React Native view cannot sit over the
 tab bar to catch one either: the tab bar is drawn above each tab's content.

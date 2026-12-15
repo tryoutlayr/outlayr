@@ -740,15 +740,45 @@ const lockedRules = {
 };
 
 const DATA_ERRORS = new Set(["Error", "TaggedError"]);
-const isDataError = (node) =>
-    node?.type === "MemberExpression" && isIdentifier(node.object, "Data") && DATA_ERRORS.has(node.property.name);
+const importedName = (specifier) => specifier.imported?.name ?? specifier.imported?.value;
 
 const preferSchemaTaggedError = {
     create(context) {
+        // The import an identifier binds to, null for a local binding, undefined for a global.
+        const importOf = (identifier) => {
+            for (let scope = context.sourceCode.getScope(identifier); scope !== null; scope = scope.upper) {
+                const variable = scope.set.get(identifier.name);
+                if (variable !== undefined && variable.defs.length > 0) {
+                    const def = variable.defs.find(({ type }) => type === "ImportBinding");
+                    return def === undefined ? null : { source: def.parent.source.value, specifier: def.node };
+                }
+            }
+            return undefined;
+        };
+        const isDataNamespace = (node) => {
+            const binding = node?.type === "Identifier" ? importOf(node) : null;
+            return (
+                (binding?.source === "effect/Data" && binding.specifier.type === "ImportNamespaceSpecifier") ||
+                (binding?.source === "effect" &&
+                    binding.specifier.type === "ImportSpecifier" &&
+                    importedName(binding.specifier) === "Data")
+            );
+        };
+        const isDataError = (node) => {
+            if (node?.type === "MemberExpression") {
+                return !node.computed && isDataNamespace(node.object) && DATA_ERRORS.has(node.property.name);
+            }
+            const binding = node?.type === "Identifier" ? importOf(node) : null;
+            return (
+                binding?.source === "effect/Data" &&
+                binding.specifier.type === "ImportSpecifier" &&
+                DATA_ERRORS.has(importedName(binding.specifier))
+            );
+        };
         const check = (node) => {
             const base = node.superClass;
             if (
-                isIdentifier(base, "Error") ||
+                (isIdentifier(base, "Error") && importOf(base) === undefined) ||
                 isDataError(base) ||
                 (base?.type === "CallExpression" && isDataError(base.callee))
             ) {

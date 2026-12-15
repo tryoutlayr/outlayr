@@ -64,4 +64,22 @@ export class FeedError extends Schema.TaggedError<FeedError>()("FeedError", {}) 
             reported("Data.Error"),
         ]);
     });
+
+    it("follows renamed imports of Data and its errors, not a local Data", () => {
+        const source = `import { Data as D } from "effect";
+import { Error as DataError, TaggedError as Tagged } from "effect/Data";
+export class RateError extends Tagged("RateError") {}
+export class StaleError extends DataError {}
+export class FeedError extends D.TaggedError("FeedError") {}
+export const local = () => {
+    const Data = { TaggedError: (tag: string) => class { readonly tag = tag; } };
+    return class extends Data.TaggedError("Local") {};
+};
+`;
+        expect(messages(errors(source))).toStrictEqual([
+            reported('Tagged("RateError")'),
+            reported("DataError"),
+            reported('D.TaggedError("FeedError")'),
+        ]);
+    });
 });
