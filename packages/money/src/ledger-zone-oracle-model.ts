@@ -146,3 +146,34 @@ export function storedOffset(day: number, hint?: number) {
     }
     return new Date(day - 10 * HOUR - 1).setUTCHours(24, 0, 0, 0) - day;
 }
+
+export interface WallTime {
+    wallMs: number;
+    zone: string;
+}
+
+export function wallInstants({ wallMs, zone }: WallTime) {
+    const offset = intlOffset(zone);
+    const before = offset(wallMs - DAY);
+    const after = offset(wallMs + DAY);
+    const candidates = [...new Set([before, after])];
+    const matches = (wall: number) => candidates.map((o) => wall - o).filter((t) => t + offset(t) === wall);
+    const exact = matches(wallMs);
+    const jump = after - before;
+    return {
+        count: exact.length,
+        allowed: exact.length ? exact : [...matches(wallMs - jump), ...matches(wallMs + jump)],
+    };
+}
+
+export interface Clock extends Moment {
+    offsetMs: number;
+}
+
+export function clockReadings({ instant, offsetMs, zone }: Clock) {
+    return {
+        day: iso(instant + offsetMs),
+        midnight: new Date(instant).setUTCHours(0, 0, 0, 0),
+        device: instant < 0 ? null : intlOffset(zone)(instant),
+    };
+}

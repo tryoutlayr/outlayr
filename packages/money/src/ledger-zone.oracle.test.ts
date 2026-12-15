@@ -1,16 +1,21 @@
 // Ledger filing and payday windows start at the first instant of a local date, even across clock changes.
 // Intl's GMT labels supply offsets. Generated step functions expose the exact millisecond of each change.
-// The sampled zones and dates, transition spacing and stored-day ambiguity are bounded separately below.
-import { differs, oracleProperty, pass } from "@tanstack/oracles";
+// Cache eviction preserves answers. Wall times allow either side of a fold or gap within the limits below.
+import { differs, oracleProperty, pass, violation } from "@tanstack/oracles";
 import type { Observation } from "@tanstack/oracles";
 import fc from "fast-check";
+import { vi } from "vite-plus/test";
 
 import {
+    deviceOffset,
     fallbackZone,
     filedOn,
+    fromWall,
+    isoDay,
     ledgerZoneName,
     monthWindow,
     offsetTransitions,
+    utcDayStart,
     utcOffsetOf,
     zoneCalendar,
     zoneOffsets,
@@ -19,15 +24,17 @@ import {
     DAY,
     EARLIEST,
     HOUR,
+    clockReadings,
     filing,
     intlChanges,
     intlOffset,
     offsetOrNull,
     selection,
     storedOffset,
+    wallInstants,
     windowOf,
 } from "./ledger-zone-oracle-model";
-import type { Change, Moment, WindowHistory } from "./ledger-zone-oracle-model";
+import type { Change, Clock, Moment, WallTime, WindowHistory } from "./ledger-zone-oracle-model";
 
 const decision = "Decision by Daniel Esteves (GitHub danestves), 2026-12-15: ";
 const zones = [
@@ -672,6 +679,266 @@ oracleProperty<Stored, ReturnType<typeof stored>, StoredDays>({
                     checkpoint: "return",
                     value: { ...(entry?.value as ReturnType<typeof stored>), offset: utcOffsetOf(day) },
                 },
+            ],
+        },
+    ],
+});
+
+const caches = [
+    { kind: "fixed", capacity: 256 },
+    { kind: "zone", capacity: 64 },
+    { kind: "day", capacity: 8192 },
+] as const;
+type Cache = (typeof caches)[number];
+const epoch = Date.UTC(2000, 0, 1);
+const steadyZone = "Asia/Kolkata";
+
+function cacheZone(index: number) {
+    const value = moreZones[index];
+    if (!value) {
+        throw new Error(`Missing zone at index ${index}`);
+    }
+    return value;
+}
+
+function expectedCache({ kind, capacity }: Cache) {
+    const offset = (index: number) => {
+        if (kind === "fixed") {
+            return index * 60_000;
+        }
+        return kind === "day" ? intlOffset(steadyZone)(epoch + index * DAY) : intlOffset(cacheZone(index))(epoch);
+    };
+    const first = offset(0);
+    const last = offset(capacity - 1);
+    const next = offset(capacity);
+    return {
+        cold: { offset: first, reused: false },
+        full: { offset: first, reused: true },
+        overflow: { offset: next, reused: false },
+        last: { offset: last, reused: false },
+        first: { offset: first, reused: false },
+        refill: { offset: next, reused: true },
+    };
+}
+
+function sampleCache(capacity: number, read: (index: number) => { offset: number | undefined; reused: boolean }) {
+    const cold = read(0);
+    for (let i = 1; i < capacity; i += 1) {
+        read(i);
+    }
+    const full = read(0);
+    const overflow = read(capacity);
+    const last = read(capacity - 1);
+    read(capacity + 1);
+    return { cold, full, overflow, last, first: read(0), refill: read(capacity) };
+}
+
+function probeCache({ kind, capacity }: Cache, ledger: typeof import("./ledger-zone")) {
+    if (kind === "day") {
+        const read = ledger.zoneOffsets(steadyZone);
+        using parts = vi.spyOn(Intl.DateTimeFormat.prototype, "formatToParts");
+        return sampleCache(capacity, (i) => {
+            const before = parts.mock.calls.length;
+            const offset = read?.(epoch + i * DAY);
+            return { offset, reused: parts.mock.calls.length === before };
+        });
+    }
+    const previous = new Map<number, ReturnType<typeof zoneOffsets>>();
+    return sampleCache(capacity, (i) => {
+        const fn = kind === "fixed" ? ledger.fixedOffset(i * 60_000) : ledger.zoneOffsets(cacheZone(i));
+        const reused = previous.get(i) === fn;
+        previous.set(i, fn);
+        return { offset: fn?.(epoch), reused };
+    });
+}
+
+oracleProperty<Cache, ReturnType<typeof expectedCache>>({
+    id: "ledger-zone.cache-bounds",
+    owns: ["src/ledger-zone.ts#fixedOffset", "src/ledger-zone.ts#zoneOffsets"],
+    law: {
+        authority: `${decision}The caches hold at most 256 fixed offsets, 64 zones and 8192 days per zone, clearing on overflow without changing answers.`,
+        statement:
+            "At capacity a repeated offset or zone reuses its function and a steady day needs no Intl read. The next distinct key clears all prior entries and starts a new cache with equally accurate answers.",
+        limits: "One fill and refill per cache from an empty module, using distinct minute offsets, Intl names and steady Kolkata days from 2000.",
+    },
+    histories: { enumerated: caches, states: caches.map(({ kind }) => kind) },
+    label: ({ kind }) => kind,
+    model: expectedCache,
+    reached: ({ kind }) => [kind],
+    driver: async (plan, observe) => {
+        vi.resetModules();
+        const ledger = await import("./ledger-zone");
+        record(observe, () => probeCache(plan, ledger));
+    },
+    check: exact("D1"),
+    calibrations: [
+        {
+            name: "retain the last entry across overflow",
+            law: "D1",
+            history: { enumerated: 0 },
+            corrupt: ([entry]) => {
+                const result = entry?.value as ReturnType<typeof expectedCache>;
+                return [{ checkpoint: "return", value: { ...result, last: { ...result.last, reused: true } } }];
+            },
+        },
+    ],
+});
+
+const wallZones = fc.constantFrom(
+    "America/New_York",
+    "America/Santiago",
+    "Australia/Lord_Howe",
+    "Pacific/Apia",
+    "Pacific/Kiritimati",
+    "Asia/Amman",
+    "Europe/London",
+    "America/Caracas",
+    "Asia/Kolkata",
+    "Pacific/Chatham",
+    "America/St_Johns",
+    "Antarctica/Troll",
+    "Africa/Casablanca",
+    "Asia/Tehran"
+);
+const wallCases = [
+    { zone: "America/New_York", start: "2024-03-10T02:00Z", length: HOUR, state: "skipped" },
+    { zone: "America/New_York", start: "2024-11-03T01:00Z", length: HOUR, state: "repeated" },
+    { zone: "Australia/Lord_Howe", start: "2020-10-04T02:00Z", length: HOUR / 2, state: "skipped" },
+    { zone: "Australia/Lord_Howe", start: "2020-04-05T01:30Z", length: HOUR / 2, state: "repeated" },
+    { zone: "Pacific/Apia", start: "2011-12-30T00:00Z", length: DAY, state: "skipped" },
+];
+
+oracleProperty<WallTime, ReturnType<typeof wallInstants>>({
+    id: "ledger-zone.from-wall",
+    owns: ["src/ledger-zone.ts#fromWall", "src/ledger-zone.ts#zoneOffsets"],
+    law: {
+        authority: `${decision}A unique wall time maps to its instant, a repeated one to either instant, and a skipped one to a clock reading off by exactly the jump.`,
+        statement:
+            "For every wall time, fromWall returns an instant showing that time whenever possible, allowing either occurrence in a fold and either direction by exactly the jump in a gap.",
+        limits: "Integer wall milliseconds in 14 IANA zones in 1990–2030, with at most one change within a day either side of the wall time.",
+    },
+    histories: {
+        ...campaign,
+        arbitrary: fc.record({
+            wallMs: fc.integer({ min: Date.UTC(1990, 0, 1), max: Date.UTC(2031, 0, 1) - 1 }),
+            zone: wallZones,
+        }),
+        states: ["unique", "repeated", "skipped"],
+        constructed: wallCases.flatMap(({ zone: timeZone, start, length, state }) => [
+            {
+                name: `${timeZone} ${state}`,
+                enters: [state],
+                build: ({ wallMs }: WallTime) => ({ zone: timeZone, wallMs: Date.parse(start) + (wallMs % length) }),
+            },
+            ...[-1, 0, length - 1, length].map((delta) => ({
+                name: `${timeZone} ${state} plus ${delta}`,
+                enters: [delta < 0 || delta === length ? "unique" : state],
+                build: () => ({ zone: timeZone, wallMs: Date.parse(start) + delta }),
+            })),
+        ]),
+    },
+    model: wallInstants,
+    reached: (_plan, _trace, { count }) => {
+        if (count === 0) {
+            return ["skipped"];
+        }
+        return [count === 1 ? "unique" : "repeated"];
+    },
+    driver: ({ wallMs, zone: timeZone }, observe) => record(observe, () => fromWall(wallMs, offsets(timeZone))),
+    check: (_plan, [entry], { allowed }) =>
+        entry?.checkpoint === "return" && typeof entry.value === "number" && allowed.includes(entry.value)
+            ? pass
+            : violation("return", "instant outside the allowed wall readings", "D2", {
+                  actual: entry,
+                  expected: allowed,
+              }),
+    calibrations: [
+        {
+            name: "assume every gap lasts an hour",
+            law: "D2",
+            history: { constructed: "Australia/Lord_Howe skipped" },
+            driver: ({ wallMs }, observe) => observe("return", wallMs - 10.5 * HOUR + HOUR / 2),
+        },
+    ],
+});
+
+oracleProperty<Clock, ReturnType<typeof clockReadings>>({
+    id: "ledger-zone.clock-readings",
+    owns: ["src/ledger-zone.ts#isoDay", "src/ledger-zone.ts#utcDayStart", "src/ledger-zone.ts#deviceOffset"],
+    law: {
+        authority: `${decision}isoDay shows the offset clock's YYYY-MM-DD, utcDayStart gives the UTC midnight at or before the instant even before 1970, and deviceOffset gives the device's east-positive offset in milliseconds.`,
+        statement:
+            "For every instant and offset the wall date follows the shifted clock, UTC midnight never rounds forward, and the device offset follows its zone at that instant.",
+        limits: "Integer milliseconds in 1900–2039 with shifts up to a day either way. Device offsets use the sampled zones from 1970 onward to exclude sub-minute local mean time.",
+    },
+    histories: {
+        ...campaign,
+        arbitrary: fc.record({ instant, zone, offsetMs: fc.integer({ min: -DAY, max: DAY }) }),
+        states: ["pre-epoch", "midnight", "previous-date", "next-date", "west", "east", "device-change"],
+        constructed: [
+            {
+                name: "last millisecond before the epoch",
+                enters: ["pre-epoch", "next-date"],
+                build: (base) => ({ ...base, instant: -1, offsetMs: 1 }),
+            },
+            {
+                name: "midnight west of UTC",
+                enters: ["midnight", "previous-date", "west"],
+                build: () => ({ instant: 0, offsetMs: -1, zone: "America/Caracas" }),
+            },
+            {
+                name: "Lord Howe after the fold",
+                enters: ["east", "device-change"],
+                build: (base) => ({ ...base, instant: lordHowe, zone: "Australia/Lord_Howe" }),
+            },
+            {
+                name: "Lord Howe before the fold",
+                enters: ["east"],
+                build: (base) => ({ ...base, instant: lordHowe - 1, zone: "Australia/Lord_Howe" }),
+            },
+        ],
+    },
+    model: clockReadings,
+    reached: ({ instant: t, zone: timeZone }, _trace, { day, midnight, device }) => {
+        const utc = new Date(t).toISOString().slice(0, 10);
+        return [
+            ...(t < 0 ? ["pre-epoch"] : []),
+            ...(t === midnight ? ["midnight"] : []),
+            ...(day < utc ? ["previous-date"] : []),
+            ...(day > utc ? ["next-date"] : []),
+            ...(device !== null && device < 0 ? ["west"] : []),
+            ...(device !== null && device > 0 ? ["east"] : []),
+            ...(t > 0 && device !== intlOffset(timeZone)(t - 1) ? ["device-change"] : []),
+        ];
+    },
+    driver: ({ instant: t, offsetMs, zone: timeZone }, observe) => {
+        const before = process.env.TZ;
+        process.env.TZ = timeZone;
+        try {
+            record(observe, () => {
+                const device = t < 0 ? null : deviceOffset(t);
+                return {
+                    day: isoDay(t, offsetMs),
+                    midnight: utcDayStart(t),
+                    device: device === 0 ? 0 : device,
+                };
+            });
+        } finally {
+            if (before === undefined) {
+                delete process.env.TZ;
+            } else {
+                process.env.TZ = before;
+            }
+        }
+    },
+    check: exact("D3"),
+    calibrations: [
+        {
+            name: "round a negative instant toward the epoch",
+            law: "D3",
+            history: { constructed: "last millisecond before the epoch" },
+            corrupt: ([entry]) => [
+                { checkpoint: "return", value: { ...(entry?.value as ReturnType<typeof clockReadings>), midnight: 0 } },
             ],
         },
     ],
