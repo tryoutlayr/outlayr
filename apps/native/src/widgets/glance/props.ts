@@ -238,17 +238,17 @@ export function androidWidgetProps(figures: AndroidWidgetFigures): AndroidWidget
     const copyIn = (language: Language) => copies.get(language) ?? copy(language);
 
     return {
-        Entries: envelope((language) => copyIn(language).entries, zone.timeZone),
+        Entries: envelope((language) => copyIn(language).entries),
         Overview: envelope((language) => {
             const { actions, balance, budget: budgetCopy, spent, todayLabel } = copyIn(language);
             return { ...balance, actions, budget: budgetCopy, today: { label: todayLabel, spent } };
-        }, zone.timeZone),
+        }),
         QuickAdd: envelope((language) => copyIn(language).quickAdd),
         Today: envelope((language) => {
             const { actions, count, spent, spentLabel } = copyIn(language);
             return { actions, count, label: spentLabel, spent };
-        }, zone.timeZone),
-        Trends: envelope((language) => copyIn(language).trends, zone.timeZone),
+        }),
+        Trends: envelope((language) => copyIn(language).trends),
         Wallet: envelope((language) => {
             const { actions, balance } = copyIn(language);
             return { ...balance, actions };

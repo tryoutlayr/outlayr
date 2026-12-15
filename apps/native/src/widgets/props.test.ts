@@ -7,6 +7,7 @@ import type { SpendDb } from "@/data/budget-spent";
 import { budgets, categories, mainBudget, transactionSplits, transactions } from "@/db/schema";
 import { testSpendDb } from "@/db/test-database";
 
+import { PLACEHOLDERS } from "./placeholders";
 import { buildWidgetProps as buildProps } from "./props";
 
 const buildWidgetProps = (db: SpendDb, now: Date) => Effect.runPromise(buildProps(db, now));
@@ -449,5 +450,36 @@ describe("the watch's last 7 days", () => {
         expect(week.days.map((day) => day.value)).toStrictEqual([5, 0, 0, 0, 0, 20, 10]);
         expect(week.days.map((day) => day.label)).toStrictEqual(["W", "T", "F", "S", "S", "M", "T"]);
         expect(week.average).toBe("$5");
+    });
+});
+
+// UserDefaults refuses NSNull, so a single null in a widget snapshot crashes the iOS app at launch.
+function nullPaths(value: unknown, path: string): string[] {
+    if (value === null) {
+        return [path];
+    }
+    if (typeof value !== "object") {
+        return [];
+    }
+    return Object.entries(value).flatMap(([key, child]) => nullPaths(child, `${path}.${key}`));
+}
+
+describe("what the iOS widget store receives", () => {
+    it("holds no null in the placeholders or a published snapshot", async () => {
+        const db = makeDb();
+        await db.insert(transactions).values({
+            amount: 18.5,
+            currency: null,
+            date: NOW,
+            day: NOW,
+            id: "t1",
+            income: false,
+            month: NOW,
+            note: "Coffee",
+            updatedAt: NOW,
+        });
+        const { Budget, Insights, Ledger, Log } = await buildWidgetProps(db, NOW);
+
+        expect(nullPaths({ Budget, Insights, Ledger, Log, PLACEHOLDERS }, "props")).toStrictEqual([]);
     });
 });

@@ -38,7 +38,6 @@ import { NO_BUDGET } from "./placeholders";
 /** The home screen's appearance is only known inside the layout, so it gets both sides. */
 interface WidgetSnapshot {
     chrome: typeof WIDGET_PALETTE;
-    timeZone: string | null;
 }
 
 /** What a large widget holds at the Log's row rhythm; medium takes the first 3. */
@@ -323,7 +322,6 @@ export const buildWidgetProps = Effect.fn("Widgets.buildProps")(function* buildW
         currency,
         Insights: {
             chrome: WIDGET_PALETTE,
-            timeZone: zone.timeZone,
             defaultPeriod: period,
             windows: {
                 month: buildInsights(contributions, categoriesById, "month", now, calendar, money),
@@ -333,7 +331,6 @@ export const buildWidgetProps = Effect.fn("Widgets.buildProps")(function* buildW
         },
         Ledger: {
             chrome: WIDGET_PALETTE,
-            timeZone: zone.timeZone,
             entries: watchEntries.map(({ amount, color, day, emoji, id, income, note }) => ({
                 amount,
                 color,
@@ -348,7 +345,6 @@ export const buildWidgetProps = Effect.fn("Widgets.buildProps")(function* buildW
         },
         Log: {
             chrome: WIDGET_PALETTE,
-            timeZone: zone.timeZone,
             todayCount: countExpenses(wholeContributions, today, now),
             todayLabel: translateNow("common.today").toUpperCase(),
             todaySpent: money(sumExpenses(wholeContributions, today, now)),
@@ -484,7 +480,6 @@ function buildBudget(
 
     return {
         chrome: WIDGET_PALETTE,
-        timeZone: zone.timeZone,
         views: { auto: overall.present ? overall : worst, overall, worst },
     };
 

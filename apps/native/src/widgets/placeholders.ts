@@ -45,12 +45,10 @@ const numbered = (count: number) => Array.from({ length: count }, (_, index) => 
 export const PLACEHOLDERS = {
     Budget: {
         chrome: WIDGET_PALETTE,
-        timeZone: null,
         views: { auto: NO_BUDGET, overall: NO_BUDGET, worst: NO_BUDGET },
     },
     Insights: {
         chrome: WIDGET_PALETTE,
-        timeZone: null,
         defaultPeriod: "week",
         windows: {
             month: quietWindow("THIS MONTH", numbered(30)),
@@ -60,7 +58,6 @@ export const PLACEHOLDERS = {
     },
     Ledger: {
         chrome: WIDGET_PALETTE,
-        timeZone: null,
         entries: [],
         headers: {
             month: quietHeader("MONTH"),
@@ -72,7 +69,6 @@ export const PLACEHOLDERS = {
     },
     Log: {
         chrome: WIDGET_PALETTE,
-        timeZone: null,
         todayCount: 0,
         todayLabel: "TODAY",
         todaySpent: ZERO,

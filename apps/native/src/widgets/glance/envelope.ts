@@ -15,7 +15,6 @@ export interface WidgetEnvelope<Copy> {
     locales: Record<Language, Copy>;
     nightColors: Record<string, string>;
     palette: WidgetPalette;
-    timeZone: string | null;
 }
 
 interface BalanceCopy {
@@ -123,10 +122,7 @@ export const NIGHT_COLORS = Object.fromEntries(
     Object.entries(WIDGET_PALETTE.light).map(([role, color]) => [color, darkByRole.get(role) ?? color])
 );
 
-export function envelope<Copy>(
-    copy: (language: Language) => Copy,
-    timeZone: string | null = null
-): WidgetEnvelope<Copy> {
+export function envelope<Copy>(copy: (language: Language) => Copy): WidgetEnvelope<Copy> {
     return {
         locales: {
             en: copy("en"),
@@ -139,6 +135,5 @@ export function envelope<Copy>(
         },
         nightColors: NIGHT_COLORS,
         palette: WIDGET_PALETTE.light,
-        timeZone,
     };
 }
