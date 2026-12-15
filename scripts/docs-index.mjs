@@ -60,6 +60,7 @@ const tracked = git(["ls-files", "--cached", "--others", "--exclude-standard"])
 const known = new Set(
     tracked.flatMap((file) => file.split("/").map((_, end, parts) => parts.slice(0, end + 1).join("/")))
 );
+const knownPaths = [...known];
 const topLevel = new Set(tracked.map((file) => file.split("/")[0]));
 const folderNames = new Set(tracked.flatMap((file) => file.split("/").slice(0, -1)));
 const vendoredSkills = new Set(Object.keys(JSON.parse(readFileSync("skills-lock.json", "utf-8")).skills));
@@ -76,7 +77,7 @@ const isPath = (token) => {
 const resolves = (doc, token) =>
     known.has(token) ||
     known.has(posix.normalize(posix.join(posix.dirname(doc), token))) ||
-    [...known].some((path) => path.endsWith(`/${token}`));
+    knownPaths.some((path) => path.endsWith(`/${token}`));
 const unresolved = docsWithPaths.flatMap((doc) => {
     let fenced = false;
     return readFileSync(doc, "utf-8")
@@ -96,11 +97,13 @@ const unresolved = docsWithPaths.flatMap((doc) => {
         .map(({ at, raw }) => {
             const token = raw.replace(/(?::\d+)+$|#.*$/u, "").replace(/\/$/u, "");
             // `./` and `../` always mean a path, from the doc's folder.
-            return /^\.\.?\//u.test(token)
+            return /^\.\.?(?:\/|$)/u.test(token)
                 ? { at, relative: true, token: posix.normalize(posix.join(posix.dirname(doc), token)) }
                 : { at, relative: false, token };
         })
-        .filter(({ relative, token }) => (relative || isPath(token)) && !resolves(doc, token));
+        .filter(({ relative, token }) =>
+            relative ? token !== "." && !known.has(token) : isPath(token) && !resolves(doc, token)
+        );
 });
 // Generated and local-only paths (node_modules, .convex, credentials) are fine to name.
 let ignored = new Set();
@@ -109,7 +112,7 @@ try {
         git(
             ["check-ignore", "--no-index", "--stdin"],
             unresolved
-                .filter(({ token }) => !token.startsWith("../"))
+                .filter(({ token }) => token !== ".." && !token.startsWith("../"))
                 .flatMap(({ token }) => [token, `${token}/`])
                 .join("\n")
         ).split("\n")
