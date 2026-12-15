@@ -24,13 +24,14 @@ export function TextField({ className, ...input }: InputProps) {
     );
 }
 
-export function PasswordField({ label, ...input }: InputProps & { label: string }) {
+export function PasswordField({ label, labelled, ...input }: InputProps & { label: string; labelled?: boolean }) {
     const t = useTranslation();
     const [revealed, setRevealed] = useState(false);
     const colors = useColors();
     return (
         <TextField
             accessibilityLabel={label}
+            label={labelled ? label : undefined}
             endContent={
                 <Pressable
                     accessibilityLabel={t(revealed ? "auth.email.hidePassword" : "auth.email.showPassword")}

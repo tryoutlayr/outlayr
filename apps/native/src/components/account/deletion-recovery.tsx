@@ -93,11 +93,8 @@ function Action({
             }
             disabled={disabled}
             fullWidth
-            labelClassName={
-                danger
-                    ? "font-sans-semibold text-background text-callout"
-                    : "font-sans-semibold text-accent-foreground text-callout"
-            }
+            // tailwind-merge treats a `text-*` size token as a color, so a size here would drop the color.
+            labelClassName={danger ? "font-sans-semibold text-background" : "font-sans-semibold text-accent-foreground"}
             onPress={onPress}
             size="lg"
         >
@@ -329,6 +326,7 @@ function SignIn({
                 <PasswordField
                     autoComplete="current-password"
                     editable={!busy}
+                    labelled
                     label={t("auth.email.password")}
                     onChangeText={setPassword}
                     onSubmitEditing={submit}
