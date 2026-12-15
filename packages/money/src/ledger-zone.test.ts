@@ -1,7 +1,18 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { CALENDAR_DAY_VECTORS } from "./calendar-vectors";
-import { filedOn, fixedOffset, isoDay, monthWindow, utcOffsetOf, zoneCalendar, zoneOffsets } from "./ledger-zone";
+import {
+    DAY_MS,
+    filedOn,
+    firstOffsetChange,
+    fixedOffset,
+    isoDay,
+    monthWindow,
+    offsetTransitions,
+    utcOffsetOf,
+    zoneCalendar,
+    zoneOffsets,
+} from "./ledger-zone";
 
 const HOUR = 3_600_000;
 const at = (iso: string) => Date.parse(iso);
@@ -173,4 +184,27 @@ describe("monthWindow", () => {
             to: "2026-11-30",
         });
     });
+});
+
+describe("offsetTransitions", () => {
+    it.each(["Europe/Madrid", "Pacific/Apia", "Australia/Lord_Howe", "America/Caracas"])(
+        "finds the same cuts in %s as one scan over the whole span, across year ends",
+        (name) => {
+            const offsetAt = zoneOffsets(name);
+            expect.assert(offsetAt);
+            const start = Date.UTC(2009, 5, 15, 7);
+            const end = Date.UTC(2024, 2, 31, 1, 30);
+            const expected: { at: number; before: number }[] = [];
+            let before = offsetAt(start);
+            for (let day = start; day < end; day += DAY_MS) {
+                const right = Math.min(day + DAY_MS, end);
+                if (offsetAt(right) !== before) {
+                    expected.push({ at: firstOffsetChange(day, right, before, offsetAt), before });
+                    before = offsetAt(right);
+                }
+            }
+            expect(offsetTransitions(offsetAt, start, end)).toStrictEqual(expected);
+            expect(offsetTransitions(offsetAt, start, end)).toStrictEqual(expected);
+        }
+    );
 });

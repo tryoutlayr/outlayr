@@ -16,18 +16,48 @@ export function firstOffsetChange(from: number, to: number, offset: number, offs
     return high;
 }
 
+interface OffsetChange {
+    at: number;
+    before: number;
+}
+
+// Rows older than this read the 1900 offset; scanning back to a mistyped year 1 would stall every read.
+const EARLIEST_SCAN = Date.UTC(1900, 0, 1);
+const scannedYears = new WeakMap<OffsetAt, Map<number, OffsetChange[]>>();
+
 // A daily sample brackets a change. Find its first millisecond so a row right on the cut uses the new offset.
-export function offsetTransitions(offsetAt: OffsetAt, start: number, end: number) {
-    const changes: { at: number; before: number }[] = [];
-    let before = offsetAt(start);
-    for (let day = start; day < end; day += DAY_MS) {
+function yearChanges(offsetAt: OffsetAt, year: number) {
+    let years = scannedYears.get(offsetAt);
+    if (years === undefined) {
+        years = new Map();
+        scannedYears.set(offsetAt, years);
+    }
+    const kept = years.get(year);
+    if (kept !== undefined) {
+        return kept;
+    }
+    const end = Date.UTC(year + 1, 0, 1);
+    const changes: OffsetChange[] = [];
+    let before = offsetAt(Date.UTC(year, 0, 1));
+    for (let day = Date.UTC(year, 0, 1); day < end; day += DAY_MS) {
         const right = Math.min(day + DAY_MS, end);
         const after = offsetAt(right);
-        if (before === after) {
-            continue;
+        if (before !== after) {
+            changes.push({ at: firstOffsetChange(day, right, before, offsetAt), before });
+            before = after;
         }
-        changes.push({ at: firstOffsetChange(day, right, before, offsetAt), before });
-        before = after;
+    }
+    years.set(year, changes);
+    return changes;
+}
+
+// Every account read asks for these, so each zone scans a year once.
+export function offsetTransitions(offsetAt: OffsetAt, start: number, end: number): OffsetChange[] {
+    const from = Math.max(start, EARLIEST_SCAN);
+    const changes: OffsetChange[] = [];
+    const lastYear = from < end ? new Date(end).getUTCFullYear() : -Infinity;
+    for (let year = new Date(from).getUTCFullYear(); year <= lastYear; year += 1) {
+        changes.push(...yearChanges(offsetAt, year).filter(({ at }) => at > from && at <= end));
     }
     return changes;
 }
