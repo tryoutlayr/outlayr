@@ -9,8 +9,10 @@ import { useQuery } from "@tanstack/react-query";
 import { useMatch, useNavigate } from "@tanstack/react-router";
 import { useToast } from "panelui-web/toast";
 import { useState } from "react";
+import type { ReactElement } from "react";
 import { useIntlayer } from "react-intlayer";
 
+import { Button } from "@/components/ui/button";
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -25,12 +27,12 @@ import { openPaywall } from "@/lib/paywall-trigger";
 import { activeProfileOf, profileLook, profilesOf, profilesQuery } from "@/lib/profile-registry";
 import { joinedLook, joinedProfileOf, useJoinedProfiles, useProfileSharingEnabled } from "@/lib/profile-sharing";
 import { switchToProfile } from "@/lib/profile-switch";
-import { cn } from "@/lib/utils";
 
 import { ProfileEditor } from "./editor";
 import { PERSONAL_LOOK, ProfileTile } from "./tile";
 
-export function ProfileSwitcher({ className }: { className?: string }) {
+/** `render` swaps the default ghost button, as the sidebar does with its own menu button. */
+export function ProfileSwitcher({ render }: { render?: ReactElement }) {
     const copy = useIntlayer("profiles");
     const shareCopy = useIntlayer("profile-sharing");
     const loaded = useMatch({ from: "/_account/_app", select: (match) => match.loaderData, shouldThrow: false });
@@ -77,11 +79,9 @@ export function ProfileSwitcher({ className }: { className?: string }) {
             <DropdownMenu>
                 <DropdownMenuTrigger
                     aria-label={`${copy.a11ySwitch.value}: ${name}`}
-                    className={cn(
-                        "hover:bg-app-hover data-popup-open:bg-app-hover focus-visible:ring-ring text-app-ink rounded-app-sm flex h-8 min-w-0 items-center gap-2 px-2 text-start transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset",
-                        className
-                    )}
-                    type="button"
+                    render={
+                        render ?? <Button className="text-app-ink min-w-0 shrink justify-start gap-2 px-2 text-start" />
+                    }
                 >
                     <HugeiconsIcon className="shrink-0 opacity-65" icon={Home01Icon} size={16} strokeWidth={1.6} />
                     <span className="text-app-label min-w-0 flex-1 truncate font-[550] tracking-[-0.01em]">{name}</span>

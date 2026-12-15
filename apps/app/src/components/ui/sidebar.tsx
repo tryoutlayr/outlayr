@@ -208,7 +208,12 @@ function SidebarTrigger({
     children,
     ...props
 }: React.ComponentProps<typeof Button> & { label?: string }) {
-    const { isMobile, openMobile, state, toggleSidebar } = useSidebar();
+    // Onboarding's bare shell renders page headers with no sidebar to open.
+    const sidebar = useSidebarOptional();
+    if (!sidebar) {
+        return null;
+    }
+    const { isMobile, openMobile, state, toggleSidebar } = sidebar;
     const expanded = isMobile ? openMobile : state === "expanded";
 
     return (

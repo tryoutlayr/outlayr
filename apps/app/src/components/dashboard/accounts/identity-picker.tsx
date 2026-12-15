@@ -222,7 +222,7 @@ export function IdentityPicker({
             <PopoverContent
                 align="start"
                 anchor={() => trigger.current?.closest("[role=dialog]") ?? null}
-                className="w-64 p-3.5"
+                className="w-64 p-3.5 transition-none"
                 side="left"
                 sideOffset={16}
             >

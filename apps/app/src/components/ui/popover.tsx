@@ -3,6 +3,8 @@ import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import { OverlayHotkeys } from "@/components/ui/overlay-hotkeys";
 import { cn } from "@/lib/utils";
 
+import { POPUP_MOTION } from "./popup-motion";
+
 function Popover({ ...props }: PopoverPrimitive.Root.Props) {
     return <PopoverPrimitive.Root data-slot="popover" {...props} />;
 }
@@ -36,6 +38,7 @@ function PopoverContent({
                     data-slot="popover-content"
                     className={cn(
                         "app-shell ph-no-capture bg-app-float text-app-ink border-app-strong rounded-app-lg text-app-body z-50 flex max-h-(--available-height) w-72 origin-(--transform-origin) flex-col gap-2.5 border p-2.5 shadow-(--shadow-app-popover) outline-hidden",
+                        POPUP_MOTION,
                         className
                     )}
                     {...props}

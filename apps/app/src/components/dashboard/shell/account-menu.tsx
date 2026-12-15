@@ -25,14 +25,16 @@ import { Button } from "@/components/ui/button";
 import {
     DropdownMenu,
     DropdownMenuContent,
+    DropdownMenuGroup,
     DropdownMenuItem,
+    DropdownMenuLabel,
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { IconButton } from "@/components/ui/icon-button";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
 import { SheetContent } from "@/components/ui/sheet-content";
-import { useSidebar } from "@/components/ui/sidebar";
+import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "@/components/ui/sidebar";
 import { Switch } from "@/components/ui/switch";
 import { limitsQuery, useProfile } from "@/lib/account-state";
 import { authClient } from "@/lib/auth-client";
@@ -64,6 +66,11 @@ const LINKS = [
     { icon: Settings02Icon, key: "settings", to: "/settings" },
     { icon: Download04Icon, key: "exportData", to: "/settings/data" },
     { icon: UserAdd01Icon, key: "invite", to: "/settings/invite" },
+] as const;
+
+const MENU_GROUPS = [
+    { key: "data", links: LINKS.slice(0, 3) },
+    { key: "invite", links: LINKS.slice(3) },
 ] as const;
 
 const SHEET_ROW =
@@ -241,9 +248,9 @@ function usePlanName() {
     return pro ? account.plan : account.freePlan;
 }
 
-export function UserMenu({ collapsed }: { collapsed: boolean }) {
+export function UserMenu() {
     const plan = usePlanName();
-    const { name } = useIdentity();
+    const { email, name } = useIdentity();
     const { account } = useIntlayer("dashboard");
     const { notifications } = useIntlayer("dashboard-shell");
     const { isMobile } = useSidebar();
@@ -253,17 +260,23 @@ export function UserMenu({ collapsed }: { collapsed: boolean }) {
         panel.unread > 0
             ? `${account.label.value}, ${notifications.unread({ count: panel.unread }).value}`
             : account.label.value;
-    const trigger = collapsed
-        ? "hover:bg-sidebar-accent data-popup-open:bg-sidebar-accent focus-visible:ring-sidebar-ring flex h-14 w-full shrink-0 items-center justify-center rounded-app-sm px-1 text-left outline-none transition-colors focus-visible:ring-2"
-        : "hover:bg-sidebar-accent data-popup-open:bg-sidebar-accent focus-visible:ring-sidebar-ring flex h-14 w-full shrink-0 items-center gap-2.5 rounded-app-sm px-1.5 text-left outline-none transition-colors focus-visible:ring-2";
     return (
         <>
-            <DropdownMenu>
-                <DropdownMenuTrigger aria-label={label} className={trigger} ref={card} type="button">
-                    <CardAvatar name={name} size={32} />
-                    {collapsed ? null : (
-                        <>
-                            <span className="min-w-0 flex-1">
+            <SidebarMenu>
+                <SidebarMenuItem>
+                    <DropdownMenu>
+                        <DropdownMenuTrigger
+                            aria-label={label}
+                            ref={card}
+                            render={
+                                <SidebarMenuButton
+                                    className="data-popup-open:bg-sidebar-accent data-popup-open:text-sidebar-accent-foreground gap-2.5 px-1.5"
+                                    size="lg"
+                                />
+                            }
+                        >
+                            <CardAvatar name={name} size={32} />
+                            <span className="grid min-w-0 flex-1 leading-tight group-data-[collapsible=icon]:hidden">
                                 <b className="text-sidebar-foreground text-app-label flex min-h-[18px] items-center gap-1.5 font-[550]">
                                     <VerifiedName name={name} />
                                 </b>
@@ -271,49 +284,68 @@ export function UserMenu({ collapsed }: { collapsed: boolean }) {
                                     {plan}
                                 </small>
                             </span>
+                            {/* Stays mounted when folded: the menu button hides its last span,
+                                which would otherwise be the avatar. */}
                             <HugeiconsIcon
-                                className="text-sidebar-foreground/50 ms-auto shrink-0"
+                                className="text-sidebar-foreground/50 ms-auto size-4! group-data-[collapsible=icon]:hidden"
                                 icon={UnfoldMoreIcon}
-                                size={15}
                                 strokeWidth={1.6}
                             />
-                        </>
-                    )}
-                </DropdownMenuTrigger>
-                <DropdownMenuContent
-                    align="end"
-                    className="w-72"
-                    side={isMobile ? "top" : "right"}
-                    sideOffset={isMobile ? 6 : 25}
-                >
-                    <DropdownMenuItem onClick={panel.open}>
-                        <HugeiconsIcon icon={Notification03Icon} strokeWidth={2} />
-                        {notifications.title}
-                        <span className="ml-auto">
-                            <UnreadChip count={panel.unread} />
-                        </span>
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DarkModeItem />
-                    {LINKS.map((link) => (
-                        <Fragment key={link.key}>
-                            {link.key === "connections" || link.key === "invite" ? <DropdownMenuSeparator /> : null}
-                            <DropdownMenuItem render={<Link to={link.to} />}>
-                                <HugeiconsIcon icon={link.icon} strokeWidth={2} />
-                                {account[link.key]}
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent
+                            align="end"
+                            className="w-72"
+                            side={isMobile ? "top" : "right"}
+                            sideOffset={isMobile ? 6 : 25}
+                        >
+                            <DropdownMenuGroup>
+                                <DropdownMenuLabel className="flex items-center gap-2.5 px-1.5 py-1.5 font-normal">
+                                    <CardAvatar name={name} size={32} />
+                                    <span className="grid min-w-0 flex-1 leading-tight">
+                                        <b className="text-app-ink text-app-label flex items-center gap-1.5 font-[550]">
+                                            <VerifiedName name={name} />
+                                        </b>
+                                        <small className="text-app-muted text-app-caption truncate">{email}</small>
+                                    </span>
+                                </DropdownMenuLabel>
+                            </DropdownMenuGroup>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuGroup>
+                                <DropdownMenuItem onClick={panel.open}>
+                                    <HugeiconsIcon icon={Notification03Icon} strokeWidth={2} />
+                                    {notifications.title}
+                                    <span className="ml-auto">
+                                        <UnreadChip count={panel.unread} />
+                                    </span>
+                                </DropdownMenuItem>
+                                <DarkModeItem />
+                            </DropdownMenuGroup>
+                            {MENU_GROUPS.map((group) => (
+                                <Fragment key={group.key}>
+                                    <DropdownMenuSeparator />
+                                    <DropdownMenuGroup>
+                                        {group.links.map((link) => (
+                                            <DropdownMenuItem key={link.key} render={<Link to={link.to} />}>
+                                                <HugeiconsIcon icon={link.icon} strokeWidth={2} />
+                                                {account[link.key]}
+                                            </DropdownMenuItem>
+                                        ))}
+                                    </DropdownMenuGroup>
+                                </Fragment>
+                            ))}
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem onClick={signOut}>
+                                <HugeiconsIcon icon={Logout03Icon} strokeWidth={2} />
+                                {account.signOut}
                             </DropdownMenuItem>
-                        </Fragment>
-                    ))}
-                    <DropdownMenuItem onClick={signOut}>
-                        <HugeiconsIcon icon={Logout03Icon} strokeWidth={2} />
-                        {account.signOut}
-                    </DropdownMenuItem>
-                    <div className="text-app-label text-app-muted px-2 pt-1.5 pb-1">
-                        {plan ? <>{plan} · </> : null}
-                        <SiteLink to="/terms">{account.terms}</SiteLink>
-                    </div>
-                </DropdownMenuContent>
-            </DropdownMenu>
+                            <div className="text-app-label text-app-muted px-2 pt-1.5 pb-1">
+                                {plan ? <>{plan} · </> : null}
+                                <SiteLink to="/terms">{account.terms}</SiteLink>
+                            </div>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                </SidebarMenuItem>
+            </SidebarMenu>
             <NoticesPanel anchor={card} panel={panel} side={isMobile ? "top" : "right"} />
         </>
     );

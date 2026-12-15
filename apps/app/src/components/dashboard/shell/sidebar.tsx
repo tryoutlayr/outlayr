@@ -137,20 +137,24 @@ function TransactionsDestination() {
 function Search({ onOpen }: { onOpen: () => void }) {
     const { nav } = useIntlayer("dashboard");
     return (
-        <button
-            className="app-search border-sidebar-border text-sidebar-foreground/65 hover:border-sidebar-foreground/25 hover:text-sidebar-foreground rounded-app-sm text-app-label focus-visible:ring-sidebar-ring mx-3 mb-2 flex h-9 shrink-0 items-center gap-2.5 border px-2.5 transition-colors outline-none focus-visible:ring-2"
-            onClick={() => {
-                onOpen();
-                setPaletteOpen(true);
-            }}
-            type="button"
-        >
-            <HugeiconsIcon className="shrink-0" icon={Search01Icon} size={16} strokeWidth={1.6} />
-            <span className="flex-1 text-left">{nav.search.value}</span>
-            <Kbd className="border-sidebar-border text-sidebar-foreground/60 bg-transparent pointer-coarse:hidden">
-                ⌘K
-            </Kbd>
-        </button>
+        <SidebarMenu className="px-3 pb-2">
+            <SidebarMenuItem>
+                <SidebarMenuButton
+                    className="app-search text-sidebar-foreground/65 hover:text-sidebar-foreground h-9 px-2.5"
+                    onClick={() => {
+                        onOpen();
+                        setPaletteOpen(true);
+                    }}
+                    variant="outline"
+                >
+                    <HugeiconsIcon icon={Search01Icon} size={16} strokeWidth={1.6} />
+                    <span className="flex-1">{nav.search.value}</span>
+                    <Kbd className="border-sidebar-border text-sidebar-foreground/60 bg-transparent pointer-coarse:hidden">
+                        ⌘K
+                    </Kbd>
+                </SidebarMenuButton>
+            </SidebarMenuItem>
+        </SidebarMenu>
     );
 }
 
@@ -241,9 +245,15 @@ export function Sidebar() {
             </SidebarHeader>
             {isMobile ? (
                 <>
-                    <div className="px-4 pt-1 pb-2">
-                        <ProfileSwitcher className="text-sidebar-foreground w-full" />
-                    </div>
+                    <SidebarMenu className="px-4 pt-1 pb-2">
+                        <SidebarMenuItem>
+                            <ProfileSwitcher
+                                render={
+                                    <SidebarMenuButton className="data-popup-open:bg-sidebar-accent data-popup-open:text-sidebar-accent-foreground gap-2 px-2" />
+                                }
+                            />
+                        </SidebarMenuItem>
+                    </SidebarMenu>
                     <Search onOpen={close} />
                 </>
             ) : null}
@@ -274,7 +284,7 @@ export function Sidebar() {
                 </NavGroup>
             </SidebarContent>
             <SidebarFooter className="border-sidebar-border border-t p-2 group-data-[collapsible=icon]:border-t-0">
-                <UserMenu collapsed={collapsed} />
+                <UserMenu />
             </SidebarFooter>
         </NavSidebar>
     );

@@ -3,7 +3,7 @@ import { useIntlayer } from "react-intlayer";
 
 import { DashboardContext } from "@/components/dashboard/shell/dashboard";
 import { useSample } from "@/components/dashboard/shell/sampled";
-import { SidebarTrigger, useSidebarOptional } from "@/components/ui/sidebar";
+import { SidebarTrigger } from "@/components/ui/sidebar";
 import { LedgerSettingsContext } from "@/lib/ledger-settings";
 
 import { COMPACT, PANEL } from "./card-frame";
@@ -39,8 +39,6 @@ export function HomePending() {
     const { loadingLabel } = useIntlayer("dashboard");
     const copy = useIntlayer("dashboard-home");
     const { nav } = useIntlayer("dashboard");
-    // Onboarding can show this in the bare shell, which has no sidebar to open.
-    const sidebar = useSidebarOptional();
     const sample = useSample();
     const { incomeTracking } = useContext(LedgerSettingsContext);
     const metrics = incomeTracking
@@ -55,9 +53,7 @@ export function HomePending() {
             >
                 <div className="app-period-title flex min-h-10 flex-wrap items-center gap-2.5">
                     <div className="me-auto flex items-center gap-1">
-                        {sidebar ? (
-                            <SidebarTrigger className="size-app-control-lg -ms-2 lg:hidden" label={nav.open.value} />
-                        ) : null}
+                        <SidebarTrigger className="size-app-control-lg -ms-2 lg:hidden" label={nav.open.value} />
                         <Block className="h-6 w-36" />
                     </div>
                     <div className="order-last flex w-full gap-2 @4xl:order-0 @4xl:w-auto">

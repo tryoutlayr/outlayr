@@ -20,6 +20,7 @@ import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { ProfileSwitcher } from "@/components/dashboard/profile/switcher";
+import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { SidebarInset, SidebarProvider, SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -91,17 +92,17 @@ function WorkspaceBar() {
                     <span className="truncate">{title}</span>
                 </div>
             </div>
-            <button
-                className="border-app-edge bg-background hover:border-app-strong hover:text-app-ink focus-visible:ring-ring rounded-app-sm text-app-label text-muted-foreground flex h-9 w-full min-w-0 items-center gap-2 border px-3 transition-colors outline-none focus-visible:ring-2"
+            <Button
+                className="text-muted-foreground hover:text-app-ink w-full min-w-0 justify-start gap-2 font-normal"
                 onClick={() => setPaletteOpen(true)}
-                type="button"
+                variant="outline"
             >
                 <HugeiconsIcon className="shrink-0" icon={Search01Icon} size={16} strokeWidth={1.6} />
                 <span className="flex-1 truncate text-left">{nav.search.value}</span>
                 <Kbd className="text-muted-foreground border-0 bg-transparent px-0 pointer-coarse:hidden">⌘K</Kbd>
-            </button>
+            </Button>
             <div className="flex min-w-0 items-center justify-end gap-2">
-                <ProfileSwitcher className="min-w-0" />
+                <ProfileSwitcher />
                 <span aria-hidden="true" className="bg-app-edge mx-1 h-4 w-px shrink-0" />
                 <NotificationsBell />
             </div>
