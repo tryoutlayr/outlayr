@@ -18,10 +18,36 @@ export default defineConfig((ctx) => ({
             override_requested_reviewers_only: isGated(ctx),
         },
         path_filters: ["!**/_generated/**", "!apps/native/src/screens/settings/licenses.json"],
+        // Entries other than the three doc pointers come from repeated declines (docs/operations/review-themes.md).
         path_instructions: [
+            {
+                path: "**",
+                instructions:
+                    "Raise an inline finding only for a problem this diff introduces or makes reachable. Mention a problem that is unchanged from the base branch once in the summary instead.",
+            },
             {
                 path: "{apps,packages}/**/*.{ts,tsx}",
                 instructions: "Hold changed Effect code to the rules in docs/internals/effect-services.md.",
+            },
+            {
+                path: "apps/app/src/{server.ts,routes/**/*.ts}",
+                instructions:
+                    "Server handlers here are plain async functions. The `apps/site` edge rule in docs/internals/effect-services.md does not apply to apps/app.",
+            },
+            {
+                path: "{apps/site/content/legal/**,packages/backend/confect/legal.ts}",
+                instructions:
+                    "Policy changes take effect when they deploy (AGENTS.md, Documentation). Do not ask to delay a feature until a notice email is sent, to notify people again, or to gate on acknowledgment.",
+            },
+            {
+                path: "apps/native/src/**/*.tsx",
+                instructions:
+                    "NumberFlow and entry motion are for money that changes while the user watches: heroes, scrubbed charts, ring centres (outlayr-craft rule 4). Do not request them for captions, secondary lines or values that change on another screen.",
+            },
+            {
+                path: "apps/native/src/**/*.{ts,tsx}",
+                instructions:
+                    "One local SQLite write fails only when the device database is broken. Do not request recovery UI, rollback or retry for one unless the failure loses data without telling the user.",
             },
             {
                 path: "packages/backend/confect/**/*.ts",
