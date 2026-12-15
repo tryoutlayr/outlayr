@@ -1372,6 +1372,7 @@ describe("finishing a deletion its phone abandoned", () => {
         }
         await expect(jobFor(t, resumeSecret)).resolves.toMatchObject({ phase });
         await signIn(t, owner.userId);
+        await linkAppleAccount(t, owner.userId);
         await expireBy(t, resumeSecret, 49 * HOUR);
         await t.finishAllScheduledFunctions(vi.runAllTimers);
         const erasedBefore = postHogErasures(fetchMock);
@@ -1405,20 +1406,29 @@ describe("finishing a deletion its phone abandoned", () => {
 
         await runFinisher(t);
 
+        const { _id: jobId } = await jobFor(t, resumeSecret);
+        await t.action(internal.accountDeletion.finishJob, { jobId });
+
         await expect(jobFor(t, resumeSecret)).resolves.toMatchObject({ phase: "billingErased" });
         await expect(authRows(t, "user", owner.userId)).resolves.toHaveLength(1);
     });
 
-    it("alerts once, without the user's id, for a job that still can't finish", async () => {
+    it("alerts once, without the user's id, for a job that still can't finish, retrying a send that failed", async () => {
         vi.useFakeTimers();
         vi.stubEnv("POSTHOG_PROJECT_TOKEN", "phc_test");
-        const fetchMock = vi.fn(async (input: URL, _init?: RequestInit) =>
-            String(input).includes("/i/v0/e/") ? Response.json({}, { status: 200 }) : Response.json({}, { status: 500 })
-        );
+        let captures = 0;
+        const fetchMock = vi.fn(async (input: URL, _init?: RequestInit) => {
+            if (!String(input).includes("/i/v0/e/")) {
+                return Response.json({}, { status: 500 });
+            }
+            captures += 1;
+            return Response.json({}, { status: captures === 1 ? 503 : 200 });
+        });
         vi.stubGlobal("fetch", fetchMock);
         const { resumeSecret, t } = await purgedJob();
         await expireBy(t, resumeSecret, 49 * HOUR);
 
+        await runFinisher(t);
         await runFinisher(t);
         await runFinisher(t);
 
@@ -1427,17 +1437,17 @@ describe("finishing a deletion its phone abandoned", () => {
             .map(([, init]) => JSON.parse(String(init?.body)))
             .filter(({ event }) => event === "account_deletion_stuck")
             .map(({ distinct_id, properties }) => ({ distinct_id, properties }));
-        expect(alerts).toStrictEqual([
-            {
-                distinct_id: "outlayr-backend",
-                properties: { $process_person_profile: false, phase: "purged", provider: "appleServerRevoked" },
-            },
-        ]);
+        const alert = {
+            distinct_id: "outlayr-backend",
+            properties: { $process_person_profile: false, phase: "purged", provider: "appleServerRevoked" },
+        };
+        // The first send answered 503, so the next run sends it again; once delivered, no more.
+        expect(alerts).toStrictEqual([alert, alert]);
         await expect(jobFor(t, resumeSecret)).resolves.toMatchObject({ phase: "purged" });
     });
 
-    it("lets only one of the phone and the finisher erase billing when both reach it", async () => {
-        vi.useFakeTimers();
+    /** Holds every PostHog erasure until released, counting how many are in flight at once. */
+    function gatePostHogErasures() {
         let release = () => {};
         const gate = new Promise<void>((resolve) => {
             release = resolve;
@@ -1446,23 +1456,33 @@ describe("finishing a deletion its phone abandoned", () => {
         const hit = new Promise<void>((resolve) => {
             reached = resolve;
         });
-        let erasures = 0;
+        const counts = { erasures: 0, inFlight: 0, mostInFlight: 0 };
         vi.stubGlobal("fetch", async (input: URL) => {
             if (String(input).includes("/persons/bulk_delete/")) {
-                erasures += 1;
+                counts.erasures += 1;
+                counts.inFlight += 1;
+                counts.mostInFlight = Math.max(counts.mostInFlight, counts.inFlight);
                 reached();
                 await gate;
+                counts.inFlight -= 1;
             }
             return Response.json({ deletion_errors: [] });
         });
-        const { owner, resumeSecret, t } = await purgedJob();
+        return { counts, hit, release };
+    }
+
+    it("lets only one of the phone and the finisher erase billing when both reach it", async () => {
+        vi.useFakeTimers();
+        const { counts, hit, release } = gatePostHogErasures();
+        const { resumeSecret, t } = await purgedJob();
+        await expireBy(t, resumeSecret, 49 * HOUR);
         const { _id: jobId } = await jobFor(t, resumeSecret);
 
         const phone = t.action(api.accountDeletion.eraseBilling, { resumeSecret });
         await hit;
         const timers = vi.getTimerCount();
-        const finisher = t.action(internal.accountDeletion.finishJob, { jobId, userId: owner.userId });
-        // The finisher found the phone's claim and is waiting it out.
+        const finisher = t.action(internal.accountDeletion.finishJob, { jobId });
+        // Its only new timer is the wait on the phone's claim.
         await vi.waitFor(() => expect(vi.getTimerCount()).toBeGreaterThan(timers));
         release();
         await expect(phone).resolves.toMatchObject({ phase: "billingErased" });
@@ -1470,6 +1490,38 @@ describe("finishing a deletion its phone abandoned", () => {
         await finisher;
 
         await expect(jobFor(t, resumeSecret)).resolves.toMatchObject({ phase: "complete" });
-        expect(erasures).toBe(1);
+        expect(counts.erasures).toBe(1);
+    });
+
+    it("never erases one account's billing from two of its jobs at once", async () => {
+        vi.useFakeTimers();
+        const { counts, hit, release } = gatePostHogErasures();
+        const t = convexTest(schema, modules);
+        mcpTest.register(t);
+        rateLimiterTest.register(t);
+        revenuecatTest.register(t);
+        const owner = await seedAuthUser(t);
+        const client = authenticatedAs(t, owner);
+        // Two phones that each prepared before either confirmed hold separate jobs.
+        const first = await client.mutation(api.accountDeletion.prepare, {});
+        const second = await client.mutation(api.accountDeletion.prepare, {});
+        for (const { resumeSecret } of [first, second]) {
+            await t.mutation(api.accountDeletion.recordAppleRevocation, { resumeSecret });
+            await expect(t.mutation(api.accountDeletion.advance, { resumeSecret })).resolves.toMatchObject({
+                phase: "purged",
+            });
+        }
+
+        const firstRun = t.action(api.accountDeletion.eraseBilling, { resumeSecret: first.resumeSecret });
+        await hit;
+        const timers = vi.getTimerCount();
+        const secondRun = t.action(api.accountDeletion.eraseBilling, { resumeSecret: second.resumeSecret });
+        await vi.waitFor(() => expect(vi.getTimerCount()).toBeGreaterThan(timers));
+        release();
+        await expect(firstRun).resolves.toMatchObject({ phase: "billingErased" });
+        vi.advanceTimersByTime(2000);
+        await expect(secondRun).resolves.toMatchObject({ phase: "billingErased" });
+
+        expect(counts.mostInFlight).toBe(1);
     });
 });

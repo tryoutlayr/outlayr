@@ -71,7 +71,13 @@ export default GroupSpec.make()
         FunctionSpec.publicMutation({ name: "recordCredentialOnly", args: ResumeArgs, returns: () => DeletionStatus })
     )
     .addFunction(FunctionSpec.publicMutation({ name: "advance", args: ResumeArgs, returns: () => DeletionStatus }))
-    .addFunction(FunctionSpec.internalMutation({ name: "advanceById", args: JobArgs, returns: () => DeletionStatus }))
+    .addFunction(
+        FunctionSpec.internalMutation({
+            name: "advanceById",
+            args: JobArgs,
+            returns: () => Schema.NullOr(DeletionStatus),
+        })
+    )
     .addFunction(
         FunctionSpec.internalMutation({
             name: "claimBilling",
@@ -82,6 +88,7 @@ export default GroupSpec.make()
                 Schema.Union([
                     Schema.Struct({ kind: Schema.Literal("done"), status: DeletionStatus }),
                     Schema.Struct({ kind: Schema.Literal("busy") }),
+                    Schema.Struct({ kind: Schema.Literal("leave") }),
                     Schema.Struct({
                         claimedUntil: Schema.Number,
                         jobId: Id("accountDeletionJobs"),
@@ -128,21 +135,29 @@ export default GroupSpec.make()
     .addFunction(
         FunctionSpec.internalAction({
             name: "finishJob",
-            args: () => ({ jobId: Id("accountDeletionJobs"), userId: Schema.String }),
+            args: JobArgs,
             returns: () => Schema.Null,
         })
     )
     .addFunction(
         FunctionSpec.internalMutation({
-            name: "markStuck",
+            name: "beginFinish",
             args: JobArgs,
             returns: () =>
                 Schema.NullOr(
                     Schema.Struct({
-                        firstTime: Schema.Boolean,
+                        alerted: Schema.Boolean,
+                        interrupted: Schema.Boolean,
                         phase: accountDeletionJobs.Fields.fields.phase,
                         provider: Schema.String,
                     })
                 ),
+        })
+    )
+    .addFunction(
+        FunctionSpec.internalMutation({
+            name: "settleFinish",
+            args: () => ({ alerted: Schema.Boolean, jobId: Id("accountDeletionJobs") }),
+            returns: () => Schema.Null,
         })
     );

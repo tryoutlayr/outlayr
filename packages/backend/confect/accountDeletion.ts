@@ -12,7 +12,7 @@ import { sha256Hex } from "./lib/sha256Hex";
 export const DELETE_JOB_TTL_MS = 24 * 60 * 60 * 1000;
 /** The server only finishes a job this long after its TTL, so it never races a phone still stepping through it. */
 export const ABANDONED_GRACE_MS = 24 * 60 * 60 * 1000;
-export const FINISH_BATCH = 10;
+export const FINISH_BATCH = 25;
 export const UPSTREAM_ERASE_SECRETS = [
     "REVENUECAT_SECRET_KEY",
     "POSTHOG_PERSONAL_API_KEY",

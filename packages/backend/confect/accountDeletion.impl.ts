@@ -535,6 +535,7 @@ const revokeAccess = Effect.fn("AccountDeletion.revokeAccess")(function* revokeA
 });
 
 type DeletionJobDoc = typeof accountDeletionJobsTable.Doc.Type;
+type DeletionStatus = ReturnType<typeof publicStatus>;
 
 const advanceJob = Effect.fn("AccountDeletion.advanceJob")(function* advanceJob(job: DeletionJobDoc) {
     const ctx = yield* MutationCtx;
@@ -626,6 +627,16 @@ const advance = FunctionImpl.make(
     )
 );
 
+/** Checked in every by-id step, not only when queued: a guest's retry can renew `expiresAt` meanwhile. */
+const finishable = (job: DeletionJobDoc, now: number) =>
+    job.phase !== "prepared" &&
+    job.phase !== "complete" &&
+    job.provider !== null &&
+    job.userId !== null &&
+    job.expiresAt < now - ABANDONED_GRACE_MS &&
+    // `cleanupExpired` hands these accounts back instead: nothing upstream was revoked for them.
+    !(job.phase === "providersRevoked" && (job.provider === "googleLocalReceipt" || job.provider === "credentialOnly"));
+
 const advanceById = FunctionImpl.make(
     spec,
     "advanceById",
@@ -635,7 +646,22 @@ const advanceById = FunctionImpl.make(
             if (!job) {
                 return yield* new DeletionRefused({ reason: "notFound" });
             }
-            return yield* advanceJob(job);
+            if (job.phase === "complete") {
+                return publicStatus(job);
+            }
+            if (!finishable(job, yield* Clock.currentTimeMillis)) {
+                return null;
+            }
+            const status = yield* advanceJob(job);
+            if (status.phase === "complete" && job.userId !== null) {
+                // In the same transaction as completion, so a run that dies right after cannot lose it. The account sat
+                // with live sessions past its TTL, so erase its upstream copies once more now that it is gone.
+                yield* (yield* Scheduler).runAfter(Duration.zero, refs.internal.accountDeletion.eraseLateWrites, {
+                    attempt: 1,
+                    userId: job.userId,
+                });
+            }
+            return status;
         },
         refusedAsConvexError,
         Effect.orDie
@@ -656,6 +682,10 @@ const claimBilling = FunctionImpl.make(
             if (!job) {
                 return yield* new DeletionRefused({ reason: "notFound" });
             }
+            const now = yield* Clock.currentTimeMillis;
+            if ("jobId" in target && job.phase !== "complete" && !finishable(job, now)) {
+                return { kind: "leave" as const };
+            }
             yield* requireUnexpiredDeletionJob(job);
             if (job.phase === "providersRevoked" || job.phase === "purging" || job.phase === "prepared") {
                 return yield* new DeletionRefused({ reason: "purgeRequired" });
@@ -667,8 +697,16 @@ const claimBilling = FunctionImpl.make(
             if (!userId) {
                 return yield* new DeletionRefused({ reason: "missingUserLinkage" });
             }
-            const now = yield* Clock.currentTimeMillis;
-            if (job.billingClaimedUntil !== undefined && job.billingClaimedUntil > now) {
+            // Two phones can each confirm their own job for one account, so the claim covers the user, not the job.
+            const siblings = yield* (yield* DatabaseReader)
+                .table(accountDeletionJobsTable)
+                .index("by_userId", (q) => q.eq("userId", userId))
+                .take(DELETION_JOBS_PER_USER);
+            if (
+                siblings.some(
+                    ({ billingClaimedUntil }) => billingClaimedUntil !== undefined && billingClaimedUntil > now
+                )
+            ) {
                 return { kind: "busy" as const };
             }
             const claimedUntil = now + BILLING_CLAIM_MS;
@@ -766,6 +804,9 @@ const eraseBillingFor = Effect.fn("AccountDeletion.eraseBillingFor")(function* e
     const { runMutation } = yield* MutationRunner;
     for (let round = 0; round < BILLING_WAIT_ROUNDS; round += 1) {
         const claim = yield* runMutation(refs.internal.accountDeletion.claimBilling, { target });
+        if (claim.kind === "leave") {
+            return null;
+        }
         if (claim.kind === "done") {
             return claim.status;
         }
@@ -790,7 +831,8 @@ const eraseBilling = FunctionImpl.make(
     spec,
     "eraseBilling",
     Effect.fn("AccountDeletion.eraseBilling")(function* eraseBilling({ resumeSecret }) {
-        return yield* eraseBillingFor({ resumeSecret });
+        const status = yield* eraseBillingFor({ resumeSecret });
+        return status ?? (yield* Effect.die(new Error("A phone's own job is never left to the finisher")));
     }, Effect.orDie)
 );
 
@@ -904,27 +946,26 @@ const finishAbandoned = FunctionImpl.make(
     Effect.fn("AccountDeletion.finishAbandoned")(function* finishAbandoned() {
         const reader = yield* DatabaseReader;
         const scheduler = yield* Scheduler;
-        const cutoff = (yield* Clock.currentTimeMillis) - ABANDONED_GRACE_MS;
+        const now = yield* Clock.currentTimeMillis;
         const batches = yield* Effect.all(
             ABANDONED_PHASES.map((phase) =>
                 reader
                     .table(accountDeletionJobsTable)
-                    .index("by_phase_and_expiresAt", (q) => q.eq("phase", phase).lt("expiresAt", cutoff))
-                    .take(FINISH_BATCH)
+                    .index("by_phase_and_expiresAt", (q) =>
+                        q.eq("phase", phase).lt("expiresAt", now - ABANDONED_GRACE_MS)
+                    )
+                    .take(CLEANUP_BATCH)
             ),
             { concurrency: "unbounded" }
         );
-        for (const job of batches.flat()) {
-            // `cleanupExpired` hands these accounts back instead: nothing upstream was revoked for them.
-            const reclaimed =
-                job.phase === "providersRevoked" &&
-                (job.provider === "googleLocalReceipt" || job.provider === "credentialOnly");
-            if (job.userId !== null && job.provider !== null && !reclaimed) {
-                yield* scheduler.runAfter(Duration.zero, refs.internal.accountDeletion.finishJob, {
-                    jobId: job._id,
-                    userId: job.userId,
-                });
-            }
+        // Jobs already reported go last, so a handful that keep failing cannot starve newer ones.
+        const due = batches
+            .flat()
+            .filter((job) => finishable(job, now))
+            .sort((a, b) => Number(a.stuckAlertedAt !== undefined) - Number(b.stuckAlertedAt !== undefined))
+            .slice(0, FINISH_BATCH);
+        for (const job of due) {
+            yield* scheduler.runAfter(Duration.zero, refs.internal.accountDeletion.finishJob, { jobId: job._id });
         }
         return null;
     }, Effect.orDie)
@@ -933,57 +974,96 @@ const finishAbandoned = FunctionImpl.make(
 const finishJob = FunctionImpl.make(
     spec,
     "finishJob",
-    Effect.fn("AccountDeletion.finishJob")(function* finishJob({ jobId, userId }) {
+    Effect.fn("AccountDeletion.finishJob")(function* finishJob({ jobId }) {
         const { runMutation } = yield* MutationRunner;
+        const run = yield* runMutation(refs.internal.accountDeletion.beginFinish, { jobId });
+        if (run === null) {
+            return null;
+        }
+        let { alerted } = run;
+        const report = Effect.fn("AccountDeletion.reportStuck")(function* reportStuck(cause: unknown) {
+            yield* Console.error("[accountDeletion] abandoned deletion did not finish", run.phase, cause);
+            if (alerted) {
+                return;
+            }
+            // Recorded only once delivered, so a failed send is tried again on the next run.
+            alerted = yield* captureBackendAlert("account_deletion_stuck", {
+                phase: run.phase,
+                provider: run.provider,
+            });
+            if (alerted) {
+                yield* runMutation(refs.internal.accountDeletion.settleFinish, { alerted: true, jobId });
+            }
+        });
+        // The previous run never settled: it hit the action time limit, or its alert never went out.
+        if (run.interrupted) {
+            yield* report("previous run did not settle");
+        }
         const drive = Effect.gen(function* drive() {
             let phase: DeletionJob["phase"] = "providersRevoked";
             for (let step = 0; step < MAX_FINISH_STEPS && phase !== "complete"; step += 1) {
-                if (phase === "purged") {
-                    ({ phase } = yield* eraseBillingFor({ jobId }));
-                    // Still `purged` means a phone held the claim the whole wait; tomorrow's run tries again.
-                    if (phase === "purged") {
-                        break;
-                    }
-                } else {
-                    ({ phase } = yield* runMutation(refs.internal.accountDeletion.advanceById, { jobId }));
+                const status: DeletionStatus | null =
+                    phase === "purged"
+                        ? yield* eraseBillingFor({ jobId })
+                        : yield* runMutation(refs.internal.accountDeletion.advanceById, { jobId });
+                // Null means the job is no longer abandoned; still `purged` means a phone held the claim all along.
+                if (status === null || (phase === "purged" && status.phase === "purged")) {
+                    return "yielded" as const;
                 }
+                ({ phase } = status);
             }
             return phase;
         });
         const finished = yield* Effect.exit(drive);
         if (Exit.isSuccess(finished) && finished.value === "complete") {
-            // The account sat with live sessions past its TTL, so erase upstream copies once more after it is gone.
-            yield* (yield* Scheduler).runAfter(Duration.zero, refs.internal.accountDeletion.eraseLateWrites, {
-                attempt: 1,
-                userId,
-            });
             return null;
         }
-        const stuck = yield* runMutation(refs.internal.accountDeletion.markStuck, { jobId });
-        yield* Console.error("[accountDeletion] abandoned deletion did not finish", stuck ?? {}, finished);
-        if (stuck?.firstTime) {
-            yield* captureBackendAlert("account_deletion_stuck", { phase: stuck.phase, provider: stuck.provider });
+        if (Exit.isSuccess(finished) && finished.value === "yielded") {
+            yield* runMutation(refs.internal.accountDeletion.settleFinish, { alerted: false, jobId });
+            return null;
         }
+        yield* report(finished);
         return null;
     }, Effect.orDie)
 );
 
-const markStuck = FunctionImpl.make(
+const beginFinish = FunctionImpl.make(
     spec,
-    "markStuck",
-    Effect.fn("AccountDeletion.markStuck")(function* markStuck({ jobId }) {
+    "beginFinish",
+    Effect.fn("AccountDeletion.beginFinish")(function* beginFinish({ jobId }) {
         const writer = yield* DatabaseWriter;
         const job = yield* jobById(jobId);
-        if (!job || job.phase === "complete") {
+        const now = yield* Clock.currentTimeMillis;
+        if (!job || !finishable(job, now)) {
             return null;
         }
-        const firstTime = job.stuckAlertedAt === undefined;
-        if (firstTime) {
+        yield* writer.table(accountDeletionJobsTable).patch(job._id, { finishStartedAt: now });
+        return {
+            alerted: job.stuckAlertedAt !== undefined,
+            interrupted: job.finishStartedAt !== undefined,
+            phase: job.phase,
+            provider: job.provider ?? "none",
+        };
+    }, Effect.orDie)
+);
+
+const settleFinish = FunctionImpl.make(
+    spec,
+    "settleFinish",
+    Effect.fn("AccountDeletion.settleFinish")(function* settleFinish({ alerted, jobId }) {
+        const writer = yield* DatabaseWriter;
+        const job = yield* jobById(jobId);
+        if (job) {
             yield* writer
                 .table(accountDeletionJobsTable)
-                .patch(job._id, { stuckAlertedAt: yield* Clock.currentTimeMillis });
+                .patch(
+                    job._id,
+                    alerted
+                        ? { finishStartedAt: undefined, stuckAlertedAt: yield* Clock.currentTimeMillis }
+                        : { finishStartedAt: undefined }
+                );
         }
-        return { firstTime, phase: job.phase, provider: job.provider ?? "none" };
+        return null;
     }, Effect.orDie)
 );
 
@@ -1006,6 +1086,6 @@ export default GroupImpl.make(spec).pipe(
     Layer.provide(resumeUserId),
     Layer.provide(revokeProviderToken),
     Layer.provide(cleanupExpired),
-    Layer.provide([finishAbandoned, finishJob, markStuck]),
+    Layer.provide([finishAbandoned, finishJob, beginFinish, settleFinish]),
     GroupImpl.finalize
 );

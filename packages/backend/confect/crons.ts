@@ -20,7 +20,7 @@ export default CronJobs.make()
     .add(
         CronJob.make(
             "finish abandoned deletion jobs",
-            Duration.hours(24),
+            Duration.hours(1),
             refs.internal.accountDeletion.finishAbandoned,
             {}
         )

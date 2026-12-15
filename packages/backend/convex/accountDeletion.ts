@@ -2,6 +2,7 @@ import registeredFunctions from "../confect/_generated/registeredFunctions/accou
 
 export const advance = registeredFunctions.advance;
 export const advanceById = registeredFunctions.advanceById;
+export const beginFinish = registeredFunctions.beginFinish;
 export const billingPassed = registeredFunctions.billingPassed;
 export const claimBilling = registeredFunctions.claimBilling;
 export const cleanupExpired = registeredFunctions.cleanupExpired;
@@ -11,7 +12,6 @@ export const finishAbandoned = registeredFunctions.finishAbandoned;
 export const finishJob = registeredFunctions.finishJob;
 export const isDeleting = registeredFunctions.isDeleting;
 export const isLive = registeredFunctions.isLive;
-export const markStuck = registeredFunctions.markStuck;
 export const onCreate = registeredFunctions.onCreate;
 export const poll = registeredFunctions.poll;
 export const prepare = registeredFunctions.prepare;
@@ -22,5 +22,6 @@ export const recordCredentialOnly = registeredFunctions.recordCredentialOnly;
 export const releaseBillingClaim = registeredFunctions.releaseBillingClaim;
 export const resumeUserId = registeredFunctions.resumeUserId;
 export const revokeProviderToken = registeredFunctions.revokeProviderToken;
+export const settleFinish = registeredFunctions.settleFinish;
 export const startForGuest = registeredFunctions.startForGuest;
 export const submitGoogleLocalReceipt = registeredFunctions.submitGoogleLocalReceipt;

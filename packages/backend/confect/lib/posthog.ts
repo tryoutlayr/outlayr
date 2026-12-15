@@ -39,13 +39,18 @@ export const captureBackendAlert = (event: string, properties: BackendAlertPrope
         { distinct_id: BACKEND_DISTINCT_ID, event, properties: { $process_person_profile: false, ...properties } },
         POSTHOG_TIMEOUT
     ).pipe(
-        Effect.flatMap((response) =>
-            Option.isSome(response) && (response.value.status < 200 || response.value.status >= 300)
-                ? Console.error(`[posthog] ${event} failed with HTTP ${response.value.status}`)
-                : Effect.void
+        Effect.flatMap(
+            Option.match({
+                onNone: () => Console.error(`[posthog] ${event} not sent: no capture token`).pipe(Effect.as(false)),
+                onSome: (response) =>
+                    response.status >= 200 && response.status < 300
+                        ? Effect.succeed(true)
+                        : Console.error(`[posthog] ${event} failed with HTTP ${response.status}`).pipe(
+                              Effect.as(false)
+                          ),
+            })
         ),
-        Effect.tapError((error) => Console.error(`[posthog] ${event} failed`, error)),
-        Effect.ignore,
+        Effect.catchCause((cause) => Console.error(`[posthog] ${event} failed`, cause).pipe(Effect.as(false))),
         Effect.provide(outboundHttp)
     );
 
