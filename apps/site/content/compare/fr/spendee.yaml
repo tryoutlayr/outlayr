@@ -22,10 +22,10 @@ fit:
         - "{{syncAccounts}}"
 moving:
     - label: Export
-      source: https://help.spendee.com/article/137-export-transactions
+      source: https://www.spendee.com/help/export-data/
       text: Dans l'application mobile, ouvrez More, puis Export, choisissez les portefeuilles et la période, et choisissez CSV. L'export n'est pas encore dans l'application Web de Spendee.
     - label: Le fichier
-      source: https://help.spendee.com/article/137-export-transactions
+      source: https://www.spendee.com/help/export-data/
       text: CSV ou XLS. L'offre gratuite exporte les 365 derniers jours ; Plus et Premium n'ont pas de limite de date.
     - label: Dans Outlayr
       text: Choisissez CSV, car Outlayr ne lit pas les fichiers XLS, puis importez-le dans Réglages, sous Importer des données, en fichier CSV. Spendee ne publie pas ses colonnes ; vérifiez donc qu'Outlayr a bien choisi la date, le montant et la catégorie avant d'importer.

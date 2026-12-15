@@ -158,7 +158,7 @@ apps:
             source: https://www.spendee.com/pricing
             text: Registros a mano, respaldo y sincronización, una billetera de efectivo, un presupuesto total y exportación a CSV de los últimos 30, 90 o 365 días
           - label: Monedas
-            source: https://help.spendee.com/article/231-how-to-setchange-the-currency-and-exchange-rate
+            source: https://www.spendee.com/help/currency-exchange-rate/
             text: Una moneda por billetera, con tu propia tasa de cambio por movimiento
           - label: Efectivo
             source: https://www.spendee.com/pricing
@@ -170,7 +170,7 @@ apps:
             source: https://www.spendee.com/
             text: iPhone, iPad, Android, web
           - label: Ten en cuenta
-            source: https://help.spendee.com/article/231-how-to-setchange-the-currency-and-exchange-rate
+            source: https://www.spendee.com/help/currency-exchange-rate/
             text: La moneda de una billetera no se puede cambiar cuando ya tiene movimientos
       name: Spendee
       slug: spendee

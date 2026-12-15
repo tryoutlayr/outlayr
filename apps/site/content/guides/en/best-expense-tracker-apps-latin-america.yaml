@@ -158,7 +158,7 @@ apps:
             source: https://www.spendee.com/pricing
             text: Manual entries, backup and sync, one cash wallet, a total budget, and a CSV export of the last 30, 90, or 365 days
           - label: Currencies
-            source: https://help.spendee.com/article/231-how-to-setchange-the-currency-and-exchange-rate
+            source: https://www.spendee.com/help/currency-exchange-rate/
             text: A currency per wallet, with your own exchange rate per transaction
           - label: Cash
             source: https://www.spendee.com/pricing
@@ -170,7 +170,7 @@ apps:
             source: https://www.spendee.com/
             text: iPhone, iPad, Android, web
           - label: Watch out for
-            source: https://help.spendee.com/article/231-how-to-setchange-the-currency-and-exchange-rate
+            source: https://www.spendee.com/help/currency-exchange-rate/
             text: A wallet's currency cannot change once it has transactions
       name: Spendee
       slug: spendee

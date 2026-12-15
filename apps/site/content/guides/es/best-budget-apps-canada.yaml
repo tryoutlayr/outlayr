@@ -129,19 +129,19 @@ apps:
             source: https://www.spendee.com/pricing
             text: "{{spendee.facts.1.text}}"
           - label: Cómo registras
-            source: https://help.spendee.com/article/209-data-import
+            source: https://www.spendee.com/help/import-transactions/
             text: "{{spendee.facts.2.text}}"
           - label: Monedas
-            source: https://help.spendee.com/article/231-how-to-setchange-the-currency-and-exchange-rate
+            source: https://www.spendee.com/help/currency-exchange-rate/
             text: "{{spendee.facts.3.text}}"
           - label: Funciona en
             source: https://www.spendee.com/pricing
             text: "{{spendee.facts.4.text}}"
           - label: Ten en cuenta
-            source: https://help.spendee.com/article/137-export-transactions
+            source: https://www.spendee.com/help/export-data/
             text: "{{spendee.facts.5.text}}"
           - label: En Canadá
-            source: https://help.spendee.com/article/231-how-to-setchange-the-currency-and-exchange-rate
+            source: https://www.spendee.com/help/currency-exchange-rate/
             text: Una billetera puede estar en CAD. La sincronización bancaria es de Premium, así que revisa antes que tu banco esté en su lista
       name: Spendee
       slug: spendee

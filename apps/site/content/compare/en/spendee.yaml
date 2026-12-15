@@ -22,10 +22,10 @@ fit:
         - "{{syncAccounts}}"
 moving:
     - label: Export
-      source: https://help.spendee.com/article/137-export-transactions
+      source: https://www.spendee.com/help/export-data/
       text: In the phone app, open More, then Export, pick the wallets and the time period, and choose CSV. Export isn't in Spendee's web app yet.
     - label: The file
-      source: https://help.spendee.com/article/137-export-transactions
+      source: https://www.spendee.com/help/export-data/
       text: CSV or XLS. The free plan exports the last 365 days; Plus and Premium have no date limit.
     - label: Into Outlayr
       text: Choose CSV, since Outlayr doesn't read XLS files, then import it in Settings, under Import data, as a CSV file. Spendee doesn't list its columns, so check that Outlayr picked the date, the amount, and the category before you import.

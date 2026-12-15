@@ -129,19 +129,19 @@ apps:
             source: https://www.spendee.com/pricing
             text: Offre Basic gratuite avec 1 portefeuille d'espèces et 1 budget. Plus à 1,99 $ US par mois ou 14,99 $ US par an, Premium à 5,99 $ US par mois ou 35,99 $ US par an, après un essai de 7 jours. Les prix varient selon le pays
           - label: Saisie des opérations
-            source: https://help.spendee.com/article/209-data-import
+            source: https://www.spendee.com/help/import-transactions/
             text: À la main, synchronisation bancaire dans Premium, ou fichiers CSV et XLS sur le Web, dans des portefeuilles d'espèces
           - label: Devises
-            source: https://help.spendee.com/article/231-how-to-setchange-the-currency-and-exchange-rate
+            source: https://www.spendee.com/help/currency-exchange-rate/
             text: Une devise par portefeuille, avec votre propre taux de change par opération. La devise d'un portefeuille est verrouillée dès qu'il contient des opérations
           - label: Fonctionne sur
             source: https://www.spendee.com/pricing
             text: iPhone, Android, Web. Pour l'instant, les budgets sont seulement sur le téléphone
           - label: Points d'attention
-            source: https://help.spendee.com/article/137-export-transactions
+            source: https://www.spendee.com/help/export-data/
             text: L'offre gratuite n'exporte que les 365 derniers jours, et l'export ne fonctionne que sur le téléphone
           - label: Au Canada
-            source: https://help.spendee.com/article/231-how-to-setchange-the-currency-and-exchange-rate
+            source: https://www.spendee.com/help/currency-exchange-rate/
             text: Un portefeuille peut être en CAD. La synchronisation bancaire fait partie de Premium, alors vérifiez d'abord que votre banque est sur sa liste
       name: Spendee
       slug: spendee

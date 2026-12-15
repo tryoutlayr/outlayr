@@ -137,16 +137,16 @@ apps:
             source: https://www.spendee.com/pricing
             text: "{{spendee.facts.1.text}}"
           - label: Adding entries
-            source: https://help.spendee.com/article/209-data-import
+            source: https://www.spendee.com/help/import-transactions/
             text: "{{spendee.facts.2.text}}"
           - label: Currencies
-            source: https://help.spendee.com/article/231-how-to-setchange-the-currency-and-exchange-rate
+            source: https://www.spendee.com/help/currency-exchange-rate/
             text: "{{spendee.facts.3.text}}"
           - label: Runs on
             source: https://www.spendee.com/pricing
             text: "{{spendee.facts.4.text}}"
           - label: Watch out for
-            source: https://help.spendee.com/article/137-export-transactions
+            source: https://www.spendee.com/help/export-data/
             text: "{{spendee.facts.5.text}}"
       name: Spendee
       slug: spendee
