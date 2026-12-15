@@ -3,6 +3,7 @@ import type { OffsetAt } from "@outlayr/money/ledger-zone";
 import { namedZone } from "@outlayr/money/zoned-calendar";
 import { drizzle } from "drizzle-orm/expo-sqlite";
 import { migrate } from "drizzle-orm/expo-sqlite/migrator";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import { useLocalSearchParams } from "expo-router";
 import { deleteDatabaseSync, openDatabaseSync } from "expo-sqlite";
@@ -24,10 +25,9 @@ const DEFAULT_COUNT = 50_000;
 const SEED_BATCH = 2000;
 
 const seed = Effect.fn("RefileBenchmark.seed")(function* seed(db: Database, count: number, offsetAt: OffsetAt) {
-    const end = new Date();
-    const start = new Date(end);
-    start.setUTCFullYear(end.getUTCFullYear() - 5);
-    const span = end.getTime() - start.getTime();
+    const end = yield* DateTime.now;
+    const start = DateTime.toDate(DateTime.subtract(end, { years: 5 }));
+    const span = DateTime.toEpochMillis(end) - start.getTime();
     db.insert(accounts)
         .values(
             ["a", "b"].map((id) => ({
