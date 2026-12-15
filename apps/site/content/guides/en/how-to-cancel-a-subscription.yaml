@@ -1,7 +1,7 @@
 title: How do I cancel a subscription?
-lead: "Cancel it with whoever bills you: in Subscriptions in your Apple settings for App Store charges, in Subscriptions in Google Play for Google Play charges, or in your account settings on the service's website if you pay it there."
+lead: "To cancel a subscription, or unsubscribe, cancel it with whoever bills you: in Subscriptions in your Apple settings for App Store charges, in Subscriptions in Google Play for Google Play charges, or in your account settings on the service's website if you pay it there. Deleting the app doesn't cancel it."
 meta:
-    description: How to cancel a subscription on iPhone, iPad, Mac, Android, or the web, step by step, and how to tell who bills you.
+    description: How to cancel or unsubscribe from a subscription on iPhone, Android, or the web, how to tell who bills you, and how to block the charge on your card.
     title: How to Cancel a Subscription on iPhone, Android, or the Web
 facts:
     - label: Where
@@ -17,6 +17,8 @@ facts:
       source: https://support.apple.com/en-us/118428
       text: Apple says to cancel at least 24 hours before the trial ends
 faq:
+    - answer: Cancel with whoever bills you first. If charges continue, tell the company you revoke permission for automatic payments, then ask your bank or card issuer to block them. Blocking a payment doesn't cancel a contract, so you may still owe what it says.
+      question: How do I block a subscription from charging my card?
     - answer: No. Deleting an app does not cancel its subscription on iPhone, iPad, Mac, or Android. Apple and Google both say so. Cancel it in Subscriptions, or on the service's website if you pay it there.
       question: Does deleting the app cancel the subscription?
     - answer: Look at who bills you. A receipt from Apple or a charge from apple.com/bill means Apple. A charge that starts with GOOGLE* means Google; if it's also in your Google Play order history, it's Google Play. If not, check your other Google accounts first; if the receipt names another Google service, such as YouTube, cancel it there. Anything else is most likely billed by the service itself, so cancel on its website.
@@ -51,6 +53,16 @@ more:
           - "If you don't see the option, it's billed elsewhere. Apple suggests searching your email for a receipt from Apple and checking which Apple Account it names: a family member's subscription can only be canceled by them. Google says a missing subscription may be on another Google Account. With no receipt from either, the service bills you directly."
       id: elsewhere
       title: If you don't see the option
+    - body:
+          - 1. Cancel the subscription first, with whoever bills you, and keep the confirmation email or a screenshot.
+          - 2. If it still charges you, contact the company and say you are taking back permission for automatic payments. Follow up in writing.
+          - 3. Tell your bank or credit union that you revoked that permission, and ask how it blocks future charges. Some ask for a stop payment order, which usually costs a fee. For a credit card, ask the card issuer how it blocks a merchant.
+          - 4. Watch your statements. In the US, the CFPB says that after you tell your bank and the company, more payments that company takes from your account are errors, and you can ask your bank for a refund.
+          - Blocking the payment does not cancel a contract. You may still owe what the contract says, so cancel with the company too.
+      id: block-card
+      sources:
+          - https://www.consumerfinance.gov/ask-cfpb/how-do-i-stop-automatic-payments-from-my-bank-account-en-2023/
+      title: How to block a subscription from charging your card
     - body:
           - Apple charges show as apple.com/bill, and can be for apps, subscriptions, music, movies, and more. Sign in at reportaproblem.apple.com to see what each one was for.
           - Google Play charges show as GOOGLE* followed by the app's name, its developer's name, or the kind of content, such as GOOGLE*Books. Google says a charge in any other format did not come from Google Play.

@@ -258,19 +258,35 @@
       ],
       "faq": [
         {
-          "answer": "Utilisez le calculateur une fois pour chaque partie du voyage, avec seulement les personnes présentes, puis additionnez ce que chacun doit.",
-          "question": "Et si quelqu'un n'a fait qu'une partie du voyage ?"
+          "answer": "Saisissez ce que chaque personne a payé et le calculateur fait le reste. Par exemple, Ana a payé $90 pour les courses, Luis $30 pour l'essence et Marta n'a rien payé. Le total est de $120, soit $40 par personne : Marta verse $40 à Ana et Luis verse $10 à Ana.",
+          "question": "Comment répartir les factures entre 3 personnes ?"
         },
         {
-          "answer": "Convertissez d'abord chaque montant dans une seule devise, au taux convenu entre vous, puis saisissez-les ici.",
-          "question": "Certains ont payé dans une autre devise. Que faire ?"
+          "answer": "Divisez le revenu de chaque personne par le total de vos revenus pour obtenir sa part. Par exemple, avec des salaires nets de $4,000 et $2,000 par mois, les parts sont de 67% et 33%. Un loyer de $1,500 se répartit donc en $1,000 et $500. Ce calculateur répartit les montants à parts égales, alors faites d'abord ce calcul.",
+          "question": "Comment répartir les factures en fonction des revenus ?"
         },
         {
-          "answer": "Oui. Chaque personne a son propre compte dans Outlayr : ce que vous avez prêté ou emprunté, vendu à crédit ou ce que vous devez pour un travail ou un achat apparaît comme un solde jusqu'à ce qu'il soit réglé. Ajoutez un plan de remboursement avec une date, et Outlayr indique ce qu'il faut verser par mois et si vous êtes en avance ou en retard. La formule gratuite inclut 4 comptes et personnes et 2 plans de remboursement.",
-          "question": "Outlayr peut-il suivre qui me doit de l'argent ?"
+          "answer": "Les couples choisissent généralement l'une de ces trois méthodes : partager chaque facture à parts égales, la répartir proportionnellement aux revenus ou tout payer à partir d'un compte joint. Choisissez celle qui vous semble équitable à tous les deux, notez-la et revoyez-la lorsque les revenus de l'un ou de l'autre changent.",
+          "question": "Comment partager les factures avec mon conjoint ou mon partenaire ?"
         },
         {
-          "answer": "Non. Les calculs se font dans votre navigateur, et rien de ce que vous saisissez n'est enregistré ni envoyé.",
+          "answer": "Ajoutez les taxes et le pourboire à la facture avant de la partager. Par exemple, un dîner à $80 avec 8% de taxes et un pourboire de 20% calculé sur les $80 revient à $102.40, soit environ $34.13 par personne pour trois personnes. Si une seule personne a tout payé, saisissez $102.40 pour elle et $0 pour les autres.",
+          "question": "Comment partager une facture en incluant le pourboire et les taxes ?"
+        },
+        {
+          "answer": "Utilisez le calculateur pour chaque partie du voyage, en ne comptant que les personnes présentes, puis additionnez les montants dus par chacun.",
+          "question": "Et si quelqu'un nous a rejoints pour une partie du voyage seulement ?"
+        },
+        {
+          "answer": "Convertissez d'abord tous les montants dans une seule devise, au taux convenu entre vous, puis saisissez-les ici.",
+          "question": "Certains d'entre nous ont payé dans une autre devise. Que faire ?"
+        },
+        {
+          "answer": "Oui. Chaque personne dispose de son propre compte dans Outlayr. L'argent que vous avez prêté ou emprunté, les montants de vos ventes à crédit et les sommes que vous devez pour un travail ou un achat apparaissent sous forme de solde jusqu'au remboursement. Ajoutez un plan de remboursement avec une date et Outlayr indique le montant à rembourser chaque mois et si vous êtes en avance ou en retard. La formule gratuite permet de gérer 4 comptes et personnes, et 2 plans de remboursement.",
+          "question": "Outlayr peut-il m'aider à savoir qui me doit de l'argent ?"
+        },
+        {
+          "answer": "Non. Les calculs se font dans votre navigateur, et rien de ce que vous saisissez n'est enregistré ni envoyé où que ce soit.",
           "question": "Ce que je saisis est-il enregistré ?"
         }
       ],
@@ -280,7 +296,7 @@
       },
       "lead": "Pour diviser l'addition d'un dîner ou partager les dépenses d'un voyage ou d'une colocation : indiquez ce que chacun a payé et voyez qui rembourse qui pour être quittes.",
       "meta": {
-        "description": "Pour partager l'addition d'un dîner, d'un voyage ou d'une colocation : indiquez ce que chacun a payé et voyez qui rembourse qui.",
+        "description": "Pour partager l'addition d'un dîner, d'un voyage ou d'une colocation : indiquez ce que chacun a payé et voyez qui rembourse qui. Découvrez aussi comment répartir les dépenses selon les revenus, avec votre conjoint ou en incluant le pourboire et les taxes.",
         "title": "Partager les dépenses : qui doit combien à qui · Outlayr"
       },
       "method": [

@@ -1,7 +1,7 @@
 title: How do I cancel an App Store subscription on iPhone, iPad, or Mac?
-lead: On iPhone or iPad, open Settings, tap your name, tap Subscriptions, pick the subscription, and tap Cancel Subscription. On a Mac, do the same from your name in the App Store.
+lead: To cancel or unsubscribe on iPhone or iPad, open Settings, tap your name, tap Subscriptions, pick the subscription, and tap Cancel Subscription. On a Mac, do the same from your name in the App Store.
 meta:
-    description: How to cancel an App Store subscription on iPhone, iPad, Mac, Windows, or the web, step by step from Apple's help page.
+    description: How to cancel or unsubscribe from an App Store subscription on iPhone, iPad, Mac, Windows, or the web, step by step from Apple's help page.
     title: How to Cancel an App Store Subscription on iPhone, iPad, or Mac
 facts:
     - label: Where
@@ -20,6 +20,10 @@ facts:
       source: https://support.apple.com/en-us/120164
       text: apple.com/bill
 faq:
+    - answer: Unsubscribing is canceling. Open Settings, tap your name, tap Subscriptions, pick the app, and tap Cancel Subscription. Deleting the app does not unsubscribe you.
+      question: How do I unsubscribe from apps on iPhone?
+    - answer: It means Apple bills you, not the service, so the service can't cancel it. Cancel in Settings, your name, Subscriptions on iPhone or iPad, or at account.apple.com from any browser.
+      question: What does "you have an existing subscription through the App Store" mean?
     - answer: No. Apple says deleting an app does not cancel its in-app subscriptions. Cancel it in Subscriptions first.
       question: Does deleting an app cancel its App Store subscription?
     - answer: Then it is already canceled. Apple says that if there is no Cancel button, or you see an expiration message in red, the subscription has been canceled.
@@ -61,6 +65,11 @@ more:
           - "If you don't see the option, it's billed elsewhere. Search your email for a receipt from Apple and check which Apple Account it names: a family member's subscription can only be canceled by them, and another of your accounts needs you to sign in to it. With no Apple receipt, another company bills you, such as Google Play or the service's own website."
       id: elsewhere
       title: If you don't see the option
+    - body:
+          - 'Some services show this message when you try to cancel or change your plan on their website, or in their app on another device: "You have an existing subscription through the App Store, please manage it in the app." It means Apple bills you, not the service, so the service cannot cancel or change it for you.'
+          - "Cancel it with Apple: on iPhone or iPad, open Settings, tap your name, then Subscriptions. From a computer or an Android phone, go to account.apple.com. To pay the service directly instead, cancel with Apple first, then subscribe on its website once the Apple subscription ends."
+      id: existing-subscription
+      title: '"You have an existing subscription through the App Store"'
     - body:
           - Apple charges show as apple.com/bill, and can be for apps, subscriptions, music, movies, and more. Sign in at reportaproblem.apple.com to see what each one was for.
       id: statement

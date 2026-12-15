@@ -258,19 +258,35 @@
       ],
       "faq": [
         {
-          "answer": "Use a calculadora uma vez para cada parte da viagem, só com quem estava lá, e depois some o que cada pessoa deve.",
-          "question": "E se alguém só participou de parte da viagem?"
+          "answer": "Informe quanto cada pessoa pagou e a calculadora faz o resto. Por exemplo, Ana pagou $90 em compras de supermercado, Luis pagou $30 em gasolina e Marta não pagou nada. O total é $120, então a parte de cada um é $40: Marta paga $40 para Ana e Luis paga $10 para Ana.",
+          "question": "Como dividir contas entre 3 pessoas?"
         },
         {
-          "answer": "Converta primeiro cada valor para uma única moeda, com a cotação que vocês combinarem, e depois informe os valores aqui.",
+          "answer": "Divida a receita de cada pessoa pela receita total de vocês para calcular a proporção de cada um. Por exemplo, com salários líquidos de $4,000 e $2,000 por mês, as proporções são 67% e 33%, então um aluguel de $1,500 fica dividido em $1,000 e $500. Esta calculadora divide os valores igualmente, então faça essa conta primeiro.",
+          "question": "Como faço para dividir as contas com base na receita?"
+        },
+        {
+          "answer": "Casais costumam escolher uma de três formas: dividir cada conta igualmente, dividir proporcionalmente à receita ou pagar tudo com uma conta conjunta. Escolham a opção que os dois consideram justa, anotem e reavaliem quando a receita de um dos dois mudar.",
+          "question": "Como devo dividir as contas com meu cônjuge ou parceiro?"
+        },
+        {
+          "answer": "Adicione o imposto e a gorjeta à conta antes de dividir. Por exemplo, um jantar de $80 com 8% de imposto e uma gorjeta de 20% sobre os $80 fica em $102.40, cerca de $34.13 para cada uma de três pessoas. Se uma pessoa pagou tudo, informe $102.40 para ela e $0 para as outras.",
+          "question": "Como divido uma conta com gorjeta e imposto?"
+        },
+        {
+          "answer": "Use a calculadora uma vez para cada etapa da viagem, incluindo apenas as pessoas que estavam presentes, e depois some o que cada pessoa deve.",
+          "question": "E se alguém participou de apenas parte da viagem?"
+        },
+        {
+          "answer": "Primeiro, converta todos os valores para uma única moeda, usando a taxa de câmbio que vocês combinarem, e depois informe os valores aqui.",
           "question": "Alguns de nós pagaram em outra moeda. O que eu faço?"
         },
         {
-          "answer": "Sim. Cada pessoa tem sua própria conta no Outlayr, então o que você emprestou, pegou emprestado, vendeu fiado ou deve por um serviço ou uma compra aparece como saldo até ser pago. Adicione um plano de quitação com data e o Outlayr mostra quanto isso exige por mês e se você está adiantado ou atrasado. O plano grátis inclui 4 contas e pessoas e 2 planos de quitação.",
-          "question": "O Outlayr pode controlar quem me deve?"
+          "answer": "Sim. Cada pessoa tem sua própria conta no Outlayr. Assim, os valores que você emprestou ou pegou emprestado, tem a receber por vendas a prazo ou deve por um serviço ou compra aparecem como saldo até serem quitados. Adicione um plano de quitação com uma data e o Outlayr mostra quanto é preciso pagar por mês e se você está adiantado ou atrasado. O plano grátis permite cadastrar 4 contas e pessoas e 2 planos de quitação.",
+          "question": "O Outlayr pode me ajudar a controlar quem me deve?"
         },
         {
-          "answer": "Não. As contas são feitas no seu navegador, e nada do que você digita é salvo ou enviado.",
+          "answer": "Não. Os cálculos são feitos no seu navegador, e nada do que você digita é armazenado ou enviado para lugar algum.",
           "question": "O que eu digito fica salvo?"
         }
       ],
@@ -280,7 +296,7 @@
       },
       "lead": "Para dividir a conta de um jantar, de uma viagem ou de uma casa compartilhada: informe quanto cada pessoa pagou e veja quem paga quem para ficar tudo certo.",
       "meta": {
-        "description": "Para dividir a conta de um jantar, viagem ou casa compartilhada: informe quanto cada um pagou e veja quem paga quem.",
+        "description": "Para dividir a conta de um jantar, viagem ou casa compartilhada: informe quanto cada um pagou e veja quem paga quem. Veja também como dividir de acordo com a receita, com seu cônjuge ou incluindo gorjeta e impostos.",
         "title": "Dividir conta: calculadora de quem deve a quem · Outlayr"
       },
       "method": [

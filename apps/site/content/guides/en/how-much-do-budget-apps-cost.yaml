@@ -1,8 +1,8 @@
 title: How much do budget apps cost in 2026?
-lead: "In the US, the cheapest yearly plan of each budget app here costs $27.99 to $109, and 5 of the 10 also have a free plan. Outlayr is ours: free, or $29.99 a year for Pro, and linking a bank is optional with Pro + Banking."
+lead: "Budgeting app pricing in the US runs from free to $109 a year: the cheapest yearly plan of each app here costs $27.99 to $109, and 5 of the 10 also have a free plan. That is the software cost of personal budget apps; budgeting software for businesses is priced differently and isn't covered here. Outlayr is ours: it is free to start, and Pro and Pro + Banking are optional paid plans."
 meta:
-    description: "Current US prices for 10 budget apps: free plan, monthly, yearly, and bank link, each linked to its source. Outlayr is ours."
-    title: How Much Do Budget Apps Cost? (2026 Prices)
+    description: "Budgeting software cost in 2026: US pricing for 10 personal budget apps, from free plans to $109 a year, each price linked to its source. Outlayr is ours."
+    title: "How Much Do Budget Apps Cost? Budgeting App Pricing 2026"
 apps:
     - facts:
           - label: Best for
@@ -183,10 +183,10 @@ apps:
             text: Yes, one cash wallet and one budget
           - label: Monthly
             source: https://www.spendee.com/pricing
-            text: Plus $3.99, Premium $7.99
+            text: Plus $2.49, Premium $5.99
           - label: Yearly
             source: https://www.spendee.com/pricing
-            text: Plus $27.99, Premium $44.99
+            text: Plus $27.99, Premium $35.99
           - label: Bank link
             source: https://www.spendee.com/help/connect-bank-account/
             text: Optional, on Premium
@@ -224,6 +224,10 @@ columns:
     - Yearly
     - Bank link
 faq:
+    - answer: Yes, with limits. Outlayr, EveryDollar, Goodbudget, Rocket Money, and Spendee have free plans, and each caps something, such as accounts, history, or bank links. Open source apps like Actual Budget are also free if you run them yourself.
+      question: Is there a 100% free budgeting app?
+    - answer: It depends on what you need. If you log spending yourself, a free plan costs nothing. Among paid plans here, Spendee Plus at $27.99 a year and Outlayr Pro are the cheapest yearly options. Paying yearly usually costs less than paying monthly.
+      question: What is the most cost-effective budgeting app?
     - answer: "In the US, the cheapest yearly plan of each app here costs $27.99 to $109, and 5 of the 10 also have a free plan: Outlayr, EveryDollar, Goodbudget, Rocket Money, and Spendee. YNAB, Monarch, Copilot Money, PocketGuard, and Lunch Money are paid after a trial."
       question: How much does a budget app cost?
     - answer: Yes, at every app here that lists both, though Lunch Money lets you choose to pay more. YNAB is $14.99 a month or $109 a year, EveryDollar $17.99 or $79.99, Goodbudget $10 or $80, and Outlayr $4.99 or $29.99. Pay monthly only if you aren't sure you'll keep the app.
@@ -242,6 +246,11 @@ more:
           - "Turn each plan into a yearly cost: a monthly price counts 12 times, so $14.99 a month is $179.88 a year. Add the other subscriptions you pay for to see what one more app adds. The subscription cost calculator linked below does the math, and nothing you type leaves your browser."
       id: yearly-cost
       title: How to work out what an app costs you in a year
+    - body:
+          - "Searches for budgeting software cost or budgeting platform pricing also bring up tools for companies, which plan budgets across teams and are often priced per user or by quote. This page covers apps for personal and household budgets, priced per person or household."
+          - If you run a small business, a personal app can still track what you spend, but it won't replace accounting software.
+      id: business-software
+      title: Personal budget apps vs. business budgeting software
 picked:
     - These are 10 widely used budget and expense apps with a published US price. Outlayr is ours, so it comes first; the rest are in alphabetical order, not ranked.
     - Every price was read on the app's own pricing page, help center, or US App Store listing on the date below the table, and links to the page it came from. Where an app shows no price for a plan, the table says so. Prices change, so check the app before you pay.

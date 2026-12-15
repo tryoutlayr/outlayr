@@ -258,6 +258,22 @@
       ],
       "faq": [
         {
+          "answer": "Enter what each person paid and the calculator does the rest. For example, Ana paid $90 for groceries, Luis $30 for gas, and Marta nothing. The total is $120, so each share is $40: Marta pays Ana $40, and Luis pays Ana $10.",
+          "question": "How do I split bills between 3 people?"
+        },
+        {
+          "answer": "Divide each person's income by your combined income to get their share. For example, with take-home pay of $4,000 and $2,000 a month, the shares are 67% and 33%, so a $1,500 rent is $1,000 and $500. This calculator splits equally, so do this math first.",
+          "question": "How do I split bills based on income?"
+        },
+        {
+          "answer": "Couples usually pick one of three ways: split each bill equally, split it in proportion to income, or pay everything from a joint account. Pick the one you both find fair, write it down, and look at it again when either income changes.",
+          "question": "How should I split bills with my spouse or partner?"
+        },
+        {
+          "answer": "Add tax and tip to the bill before you divide. For example, an $80 dinner with 8% tax and a 20% tip on the $80 comes to $102.40, about $34.13 each for three people. If one person paid it all, enter $102.40 for them and $0 for the others.",
+          "question": "How do I split a bill with tip and tax?"
+        },
+        {
           "answer": "Run the calculator once for each part of the trip, with only the people who were there, then add up what each person owes.",
           "question": "What if someone joined for only part of the trip?"
         },
@@ -280,7 +296,7 @@
       },
       "lead": "Enter what each person paid for a trip, a dinner, or a shared house, and see who pays whom to even it out.",
       "meta": {
-        "description": "Enter what each person paid for a trip, a dinner, or a shared house, and see who pays whom to even it out.",
+        "description": "Enter what each person paid for a trip, a dinner, or a shared house, and see who pays whom. Plus how to split by income, with a spouse, or with tip and tax.",
         "title": "Split Bill Calculator: Split Expenses and See Who Owes Whom"
       },
       "method": [

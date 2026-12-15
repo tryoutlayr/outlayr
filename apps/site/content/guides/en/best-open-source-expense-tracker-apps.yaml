@@ -1,8 +1,8 @@
 title: The best open source expense trackers, by what you need
 lead: "Four open source expense trackers whose current code anyone can read, each best for a different need: Actual Budget, Firefly III, Flow, and Outlayr. Cashew is here too, because its public repository is GPL-3.0, but the code of its current app is no longer public. Outlayr is ours; the others are not."
 meta:
-    description: Actual Budget, Firefly III, Flow, and Outlayr compared on license, latest release, and platforms, and why Cashew is no longer open source. Outlayr is ours.
-    title: Best Open Source Expense Tracker Apps (2026) · Outlayr
+    description: "Open source expense tracking and budgeting software compared: Actual Budget, Firefly III, Flow, and Outlayr on license, release, and platforms. Outlayr is ours."
+    title: Best Open Source Expense Tracker Apps and Budgeting Software
 apps:
     - facts:
           - label: Price
@@ -175,6 +175,14 @@ faq:
       question: Is Outlayr open source?
     - answer: "{{costFaq.answer}}"
       question: How much does Outlayr cost?
+    - answer: All four are free to start. Actual Budget and Firefly III are free to host yourself, with paid hosting as an option. Flow is free with optional donations. Outlayr is free, with optional paid plans. Cashew is free too, but the code of its current app isn't public.
+      question: Which open source expense tracker is free?
+more:
+    - body:
+          - "Open source expense tracking apps record what you spend. Budgeting software adds a plan for the money: Actual Budget uses envelope budgeting, and Outlayr sets a limit per category or per month and shows where your pace ends."
+          - Expense management usually means business software for receipts, approvals, and employee reimbursements. None of the apps here are built for that. Firefly III comes closest to a finance system you control, since it runs on your own server.
+      id: tracking-budgeting-management
+      title: Expense tracking, budgeting software, or expense management?
 picked:
     - Four apps here publish the code of their current version under an open source license, and each one fits a different need, from a phone app that works offline to a server you run yourself. Cashew's rows explain why it is the exception. They are in alphabetical order, not ranked.
     - On the date below the table, we read each app's license, latest release, and commit history on GitHub, compared the version in the code with the App Store where an app is sold there, and read its docs and site. Each row links to the page it came from, so you can repeat the check. These are the facts as each app publishes them, not results of our own testing.
