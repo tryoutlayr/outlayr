@@ -510,6 +510,7 @@ const logEntry = FunctionImpl.make(
                 onceRecurring: row.onceRecurring,
                 paidVia: null,
                 receipt: null,
+                occurrencePeriod: null,
                 recurringAnchorDay: row.recurringAnchorDay,
                 recurringCoefficient: row.recurringCoefficient,
                 recurringEndDate: row.recurringEndDate === null ? null : row.recurringEndDate.getTime(),

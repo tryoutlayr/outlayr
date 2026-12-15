@@ -1824,6 +1824,7 @@ const fileNewEntry = Effect.fn("Banking.fileNewEntry")(function* fileNewEntry(
         onceRecurring: written.onceRecurring,
         paidVia: null,
         receipt: null,
+        occurrencePeriod: null,
         recurringAnchorDay: written.recurringAnchorDay,
         recurringCoefficient: written.recurringCoefficient,
         recurringEndDate: null,
