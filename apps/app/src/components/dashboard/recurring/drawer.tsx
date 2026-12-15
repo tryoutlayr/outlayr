@@ -19,7 +19,7 @@ import { Glyph } from "../accounts/glyph";
 import { catalogOf } from "../home/catalog";
 import { useWide } from "../insights/use-wide";
 import { HeldBadge, nextDayOf } from "./all";
-import { PanelBar, useDockedKeys } from "./dock";
+import { PanelBar, DockedKeys } from "./dock";
 import type { ScheduleActions } from "./menu";
 import { ScheduleMenu } from "./menu";
 import {
@@ -286,7 +286,6 @@ export function SchedulePanel({
 }) {
     const wide = useWide();
     const surface = useRef<HTMLDivElement>(null);
-    useDockedKeys({ active: schedule !== null, onClose, onStep, surface });
     // The sheet slides out after the schedule clears, and it should carry the schedule with it.
     const [shown, setShown] = useState(schedule);
     if (schedule && schedule !== shown) {
@@ -306,6 +305,7 @@ export function SchedulePanel({
                 showGrabber={false}
                 size={wide ? "auto" : "full"}
             >
+                <DockedKeys active={schedule !== null} onClose={onClose} onStep={onStep} surface={surface} />
                 {shown ? (
                     <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col" data-recurring-sheet ref={surface}>
                         <PanelBar

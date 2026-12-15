@@ -22,7 +22,7 @@ import type { Candidate, HistoryEntry } from "@/lib/recurring";
 import { Glyph } from "../accounts/glyph";
 import { catalogOf } from "../home/catalog";
 import { useWide } from "../insights/use-wide";
-import { PanelBar, useDockedKeys } from "./dock";
+import { PanelBar, DockedKeys } from "./dock";
 import type { ScheduleActions } from "./menu";
 import {
     CandidateTile,
@@ -351,7 +351,6 @@ export function CandidatePanel({
 }) {
     const wide = useWide();
     const surface = useRef<HTMLDivElement>(null);
-    useDockedKeys({ active: candidate !== null, onClose, onStep, surface });
     // The sheet slides out after the pick clears, and it should carry the candidate with it.
     const [shown, setShown] = useState(candidate);
     if (candidate && candidate !== shown) {
@@ -370,6 +369,7 @@ export function CandidatePanel({
                 showGrabber={false}
                 size={wide ? "auto" : "full"}
             >
+                <DockedKeys active={candidate !== null} onClose={onClose} onStep={onStep} surface={surface} />
                 {shown ? (
                     <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col" ref={surface}>
                         <PanelBar

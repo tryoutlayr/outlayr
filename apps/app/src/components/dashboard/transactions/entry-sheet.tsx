@@ -636,7 +636,7 @@ function useSheetKeys(
             { callback: onClose, hotkey: "Escape" },
             { callback: onDelete, hotkey: "Delete" },
             { callback: onDelete, hotkey: "Backspace" },
-            { callback: () => onCategory?.(), hotkey: "C", options: { enabled: onCategory !== undefined } },
+            { callback: () => onCategory?.(), hotkey: "C", options: { enabled: active && onCategory !== undefined } },
             { callback: () => onStep(1), hotkey: "J" },
             { callback: () => onStep(-1), hotkey: "K" },
         ],

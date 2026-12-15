@@ -4,6 +4,8 @@ import type { ComponentProps, ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
+import { OverlayHotkeys } from "./overlay-hotkeys";
+
 /** Portaled outside the shell, so it carries the shell's tokens itself. The canvas opens menus `instant`. */
 const MENU =
     "app-shell app-menu ph-no-capture transition-none bg-app-float border-app-strong rounded-app-lg shadow-(--shadow-app-popover) w-62 max-w-[calc(100vw-1rem)] text-app-body text-app-ink";
@@ -66,7 +68,7 @@ export function MenuContent({
                             <Menu.Separator />
                         </>
                     ) : null}
-                    {children}
+                    <OverlayHotkeys>{children}</OverlayHotkeys>
                 </BaseMenu.Popup>
             </BaseMenu.Positioner>
         </BaseMenu.Portal>

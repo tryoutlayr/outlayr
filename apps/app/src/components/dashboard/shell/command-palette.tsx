@@ -22,6 +22,7 @@ import { catalogOf } from "@/components/dashboard/home/catalog";
 import { categoryTone, titled, useDateFormat } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { AccountTile, MerchantTile } from "@/components/ledger/tiles";
+import { OverlayHotkeys } from "@/components/ui/overlay-hotkeys";
 import { openAccounts } from "@/lib/dashboard-series-ledger";
 import type { Ledger, LedgerRow } from "@/lib/dashboard-series-ledger";
 import { useDisplayFormat } from "@/lib/ledger-settings";
@@ -139,6 +140,12 @@ function paletteSearch(ledger: Ledger, needle: string, locale: string) {
     return found;
 }
 
+/** Inside the palette's hotkey scope, which pauses the page's keys while it is open. */
+function CloseKey({ onClose }: { onClose: () => void }) {
+    useHotkey("Mod+K", onClose);
+    return null;
+}
+
 export function CommandPalette() {
     const open = usePaletteOpen();
     const [search, setSearch] = useState("");
@@ -178,7 +185,6 @@ export function CommandPalette() {
         setPaletteOpen(false);
         setSearch("");
     };
-    useHotkey("Mod+K", close, { conflictBehavior: "allow", enabled: open });
     const seeAll = () => {
         close();
         void navigate({ search: (prev) => ({ accounts: prev.accounts, q: query.trim() }), to: "/transactions" });
@@ -207,224 +213,241 @@ export function CommandPalette() {
             }}
             open={open}
         >
-            <Command
-                filter={false}
-                variant="compact"
-                label={copy.label.value}
-                onSearchChange={setSearch}
-                search={search}
-            >
-                <Command.Input placeholder={copy.placeholder.value}>
-                    <Command.Keys className="pointer-coarse:hidden" keys={["esc"]} />
-                </Command.Input>
-                <Command.List key={found === null ? "idle" : "results"}>
-                    {found === null ? (
-                        <>
-                            <Command.Group heading={copy.actions}>
-                                {action(Add01Icon, add.entry.value, () => addEntry())}
-                                {action(ArrowDataTransferHorizontalIcon, copy.addTransfer.value, () => {
-                                    close();
-                                    flows.open({ kind: "transfer" });
-                                })}
-                                {go(Upload04Icon, nav.import.value, "/import")}
-                            </Command.Group>
-                            <Command.Group heading={copy.goTo}>
-                                {go(TransactionHistoryIcon, nav.transactions.value, "/transactions")}
-                                {go(PieChartIcon, nav.budgets.value, "/budgets")}
-                                {go(Settings02Icon, account.settings.value, "/settings")}
-                            </Command.Group>
-                        </>
-                    ) : (
-                        <>
-                            {found.entries.length > 0 ? (
-                                <Command.Group heading={copy.entries}>
-                                    {found.entries.map(({ details, name, row }) => (
-                                        <Command.Item
-                                            {...rise(`entry-${row.id}`)}
-                                            icon={
-                                                <MerchantTile
-                                                    imageUrl={photoSrc(catalogOf(ledger).transaction(row.id)?.imageKey)}
-                                                    name={name}
-                                                    size="md"
-                                                />
-                                            }
-                                            key={row.id}
-                                            onSelect={() => {
-                                                close();
-                                                void navigate({
-                                                    search: (prev) => ({ accounts: prev.accounts, entry: row.id }),
-                                                    to: "/transactions",
-                                                    viewTransition: viewTransition("push-left"),
-                                                });
-                                            }}
-                                            subtitle={
-                                                <>
-                                                    {details === "" ? (
-                                                        <Marked
-                                                            needle={needle}
-                                                            text={ledger.categories.get(row.topId)?.name ?? ""}
-                                                        />
-                                                    ) : (
-                                                        <>
-                                                            {copy.note} <Marked needle={needle} text={details} />
-                                                        </>
-                                                    )}
-                                                    {accountName(row.accountId) === ""
-                                                        ? null
-                                                        : ` · ${accountName(row.accountId)}`}
-                                                    {` · ${date.day(row.day)}`}
-                                                </>
-                                            }
-                                            value={`entry-${row.id}`}
-                                            kind={
-                                                <Figures>
-                                                    <span className={row.income ? "text-app-income" : "text-app-spend"}>
-                                                        {money(row.income ? row.amount : -row.amount, ledger.currency)}
-                                                    </span>
-                                                </Figures>
-                                            }
-                                        >
-                                            <Marked needle={needle} text={name} />
-                                        </Command.Item>
-                                    ))}
+            <OverlayHotkeys>
+                <CloseKey onClose={close} />
+                <Command
+                    filter={false}
+                    variant="compact"
+                    label={copy.label.value}
+                    onSearchChange={setSearch}
+                    search={search}
+                >
+                    <Command.Input placeholder={copy.placeholder.value}>
+                        <Command.Keys className="pointer-coarse:hidden" keys={["esc"]} />
+                    </Command.Input>
+                    <Command.List key={found === null ? "idle" : "results"}>
+                        {found === null ? (
+                            <>
+                                <Command.Group heading={copy.actions}>
+                                    {action(Add01Icon, add.entry.value, () => addEntry())}
+                                    {action(ArrowDataTransferHorizontalIcon, copy.addTransfer.value, () => {
+                                        close();
+                                        flows.open({ kind: "transfer" });
+                                    })}
+                                    {go(Upload04Icon, nav.import.value, "/import")}
                                 </Command.Group>
-                            ) : null}
-                            {found.merchants.length > 0 ? (
-                                <Command.Group heading={copy.merchants}>
-                                    {found.merchants.map((merchant) => (
-                                        <Command.Item
-                                            {...rise(`merchant-${merchant.name}`)}
-                                            icon={itemIcon(Store01Icon)}
-                                            key={merchant.name}
-                                            onSelect={() => {
-                                                close();
-                                                void navigate({
-                                                    search: (prev) => ({ accounts: prev.accounts, q: merchant.name }),
-                                                    to: "/transactions",
-                                                });
-                                            }}
-                                            value={`merchant-${merchant.name}`}
-                                            kind={
-                                                <Figures>
-                                                    <span>
-                                                        {merchant.count === 1
-                                                            ? copy.entryOne
-                                                            : copy.entryCount({ count: merchant.count })}
-                                                    </span>
-                                                </Figures>
-                                            }
-                                        >
-                                            <Marked needle={needle} text={merchant.name} />
-                                        </Command.Item>
-                                    ))}
+                                <Command.Group heading={copy.goTo}>
+                                    {go(TransactionHistoryIcon, nav.transactions.value, "/transactions")}
+                                    {go(PieChartIcon, nav.budgets.value, "/budgets")}
+                                    {go(Settings02Icon, account.settings.value, "/settings")}
                                 </Command.Group>
-                            ) : null}
-                            {found.categories.length > 0 ? (
-                                <Command.Group heading={copy.categories}>
-                                    {found.categories.map((category) => (
-                                        <Command.Item
-                                            {...rise(`category-${category.id}`)}
-                                            icon={
-                                                <span className="flex size-6 items-center justify-center">
-                                                    <span
-                                                        className="size-2 rounded-full bg-(--pu-color)"
-                                                        style={categoryTone(category.color)}
-                                                    />
-                                                </span>
-                                            }
-                                            key={category.id}
-                                            onSelect={() => {
-                                                close();
-                                                void navigate({
-                                                    search: (prev) => ({
-                                                        accounts: prev.accounts,
-                                                        category: category.id,
-                                                    }),
-                                                    to: "/transactions",
-                                                });
-                                            }}
-                                            value={`category-${category.id}`}
-                                            kind={
-                                                <Figures>
-                                                    <span>
-                                                        {category.count === 1
-                                                            ? copy.entryOne
-                                                            : copy.entryCount({ count: category.count })}
-                                                    </span>
-                                                </Figures>
-                                            }
-                                        >
-                                            <Marked needle={needle} text={category.name} />
-                                        </Command.Item>
-                                    ))}
-                                </Command.Group>
-                            ) : null}
-                            {found.accounts.length > 0 ? (
-                                <Command.Group heading={nav.accounts}>
-                                    {found.accounts.map((row) => {
-                                        const books = ledger.books.accounts.find((each) => each.localId === row.id);
-                                        return (
+                            </>
+                        ) : (
+                            <>
+                                {found.entries.length > 0 ? (
+                                    <Command.Group heading={copy.entries}>
+                                        {found.entries.map(({ details, name, row }) => (
                                             <Command.Item
-                                                {...rise(`account-${row.id}`)}
+                                                {...rise(`entry-${row.id}`)}
                                                 icon={
-                                                    books ? (
-                                                        <AccountTile account={accountLook(books)} size="md" />
-                                                    ) : null
+                                                    <MerchantTile
+                                                        imageUrl={photoSrc(
+                                                            catalogOf(ledger).transaction(row.id)?.imageKey
+                                                        )}
+                                                        name={name}
+                                                        size="md"
+                                                    />
                                                 }
                                                 key={row.id}
                                                 onSelect={() => {
                                                     close();
                                                     void navigate({
-                                                        params: { accountId: row.id },
-                                                        to: "/accounts/$accountId",
+                                                        search: (prev) => ({ accounts: prev.accounts, entry: row.id }),
+                                                        to: "/transactions",
                                                         viewTransition: viewTransition("push-left"),
                                                     });
                                                 }}
-                                                value={`account-${row.id}`}
+                                                subtitle={
+                                                    <>
+                                                        {details === "" ? (
+                                                            <Marked
+                                                                needle={needle}
+                                                                text={ledger.categories.get(row.topId)?.name ?? ""}
+                                                            />
+                                                        ) : (
+                                                            <>
+                                                                {copy.note} <Marked needle={needle} text={details} />
+                                                            </>
+                                                        )}
+                                                        {accountName(row.accountId) === ""
+                                                            ? null
+                                                            : ` · ${accountName(row.accountId)}`}
+                                                        {` · ${date.day(row.day)}`}
+                                                    </>
+                                                }
+                                                value={`entry-${row.id}`}
+                                                kind={
+                                                    <Figures>
+                                                        <span
+                                                            className={
+                                                                row.income ? "text-app-income" : "text-app-spend"
+                                                            }
+                                                        >
+                                                            {money(
+                                                                row.income ? row.amount : -row.amount,
+                                                                ledger.currency
+                                                            )}
+                                                        </span>
+                                                    </Figures>
+                                                }
                                             >
-                                                <Marked needle={needle} text={row.name} />
+                                                <Marked needle={needle} text={name} />
                                             </Command.Item>
-                                        );
-                                    })}
-                                </Command.Group>
-                            ) : null}
-                            <Command.Empty className="flex flex-col items-center gap-1 py-10">
-                                <span className="bg-app-fill text-muted-foreground rounded-app-md mb-2 flex size-10 items-center justify-center">
-                                    <HugeiconsIcon icon={Search01Icon} size={18} strokeWidth={1.5} />
+                                        ))}
+                                    </Command.Group>
+                                ) : null}
+                                {found.merchants.length > 0 ? (
+                                    <Command.Group heading={copy.merchants}>
+                                        {found.merchants.map((merchant) => (
+                                            <Command.Item
+                                                {...rise(`merchant-${merchant.name}`)}
+                                                icon={itemIcon(Store01Icon)}
+                                                key={merchant.name}
+                                                onSelect={() => {
+                                                    close();
+                                                    void navigate({
+                                                        search: (prev) => ({
+                                                            accounts: prev.accounts,
+                                                            q: merchant.name,
+                                                        }),
+                                                        to: "/transactions",
+                                                    });
+                                                }}
+                                                value={`merchant-${merchant.name}`}
+                                                kind={
+                                                    <Figures>
+                                                        <span>
+                                                            {merchant.count === 1
+                                                                ? copy.entryOne
+                                                                : copy.entryCount({ count: merchant.count })}
+                                                        </span>
+                                                    </Figures>
+                                                }
+                                            >
+                                                <Marked needle={needle} text={merchant.name} />
+                                            </Command.Item>
+                                        ))}
+                                    </Command.Group>
+                                ) : null}
+                                {found.categories.length > 0 ? (
+                                    <Command.Group heading={copy.categories}>
+                                        {found.categories.map((category) => (
+                                            <Command.Item
+                                                {...rise(`category-${category.id}`)}
+                                                icon={
+                                                    <span className="flex size-6 items-center justify-center">
+                                                        <span
+                                                            className="size-2 rounded-full bg-(--pu-color)"
+                                                            style={categoryTone(category.color)}
+                                                        />
+                                                    </span>
+                                                }
+                                                key={category.id}
+                                                onSelect={() => {
+                                                    close();
+                                                    void navigate({
+                                                        search: (prev) => ({
+                                                            accounts: prev.accounts,
+                                                            category: category.id,
+                                                        }),
+                                                        to: "/transactions",
+                                                    });
+                                                }}
+                                                value={`category-${category.id}`}
+                                                kind={
+                                                    <Figures>
+                                                        <span>
+                                                            {category.count === 1
+                                                                ? copy.entryOne
+                                                                : copy.entryCount({ count: category.count })}
+                                                        </span>
+                                                    </Figures>
+                                                }
+                                            >
+                                                <Marked needle={needle} text={category.name} />
+                                            </Command.Item>
+                                        ))}
+                                    </Command.Group>
+                                ) : null}
+                                {found.accounts.length > 0 ? (
+                                    <Command.Group heading={nav.accounts}>
+                                        {found.accounts.map((row) => {
+                                            const books = ledger.books.accounts.find((each) => each.localId === row.id);
+                                            return (
+                                                <Command.Item
+                                                    {...rise(`account-${row.id}`)}
+                                                    icon={
+                                                        books ? (
+                                                            <AccountTile account={accountLook(books)} size="md" />
+                                                        ) : null
+                                                    }
+                                                    key={row.id}
+                                                    onSelect={() => {
+                                                        close();
+                                                        void navigate({
+                                                            params: { accountId: row.id },
+                                                            to: "/accounts/$accountId",
+                                                            viewTransition: viewTransition("push-left"),
+                                                        });
+                                                    }}
+                                                    value={`account-${row.id}`}
+                                                >
+                                                    <Marked needle={needle} text={row.name} />
+                                                </Command.Item>
+                                            );
+                                        })}
+                                    </Command.Group>
+                                ) : null}
+                                <Command.Empty className="flex flex-col items-center gap-1 py-10">
+                                    <span className="bg-app-fill text-muted-foreground rounded-app-md mb-2 flex size-10 items-center justify-center">
+                                        <HugeiconsIcon icon={Search01Icon} size={18} strokeWidth={1.5} />
+                                    </span>
+                                    <span className="text-app-label text-foreground font-semibold">
+                                        {copy.noMatches}
+                                    </span>
+                                    <span className="text-app-caption text-muted-foreground">
+                                        {copy.noEntry({ query: query.trim() })}
+                                    </span>
+                                    <Button className="mt-3" onClick={() => addEntry(query.trim())} variant="outline">
+                                        <HugeiconsIcon icon={Add01Icon} strokeWidth={1.5} />
+                                        {copy.addAs({ query: query.trim() })}
+                                    </Button>
+                                </Command.Empty>
+                            </>
+                        )}
+                    </Command.List>
+                    <Command.Footer
+                        lead={
+                            <span className="flex items-center gap-3 pointer-coarse:hidden">
+                                <span className="flex items-center gap-1.5">
+                                    <Command.Keys keys={["↑", "↓"]} />
+                                    {copy.move}
                                 </span>
-                                <span className="text-app-label text-foreground font-semibold">{copy.noMatches}</span>
-                                <span className="text-app-caption text-muted-foreground">
-                                    {copy.noEntry({ query: query.trim() })}
+                                <span className="flex items-center gap-1.5">
+                                    <Command.Keys keys={["↵"]} />
+                                    {copy.open}
                                 </span>
-                                <Button className="mt-3" onClick={() => addEntry(query.trim())} variant="outline">
-                                    <HugeiconsIcon icon={Add01Icon} strokeWidth={1.5} />
-                                    {copy.addAs({ query: query.trim() })}
-                                </Button>
-                            </Command.Empty>
-                        </>
-                    )}
-                </Command.List>
-                <Command.Footer
-                    lead={
-                        <span className="flex items-center gap-3 pointer-coarse:hidden">
-                            <span className="flex items-center gap-1.5">
-                                <Command.Keys keys={["↑", "↓"]} />
-                                {copy.move}
                             </span>
-                            <span className="flex items-center gap-1.5">
-                                <Command.Keys keys={["↵"]} />
-                                {copy.open}
-                            </span>
-                        </span>
-                    }
-                >
-                    {count > 0 ? (
-                        <Command.FooterAction className="text-muted-foreground font-normal" onClick={seeAll}>
-                            {copy.seeAllIn({ count })}
-                        </Command.FooterAction>
-                    ) : null}
-                </Command.Footer>
-            </Command>
+                        }
+                    >
+                        {count > 0 ? (
+                            <Command.FooterAction className="text-muted-foreground font-normal" onClick={seeAll}>
+                                {copy.seeAllIn({ count })}
+                            </Command.FooterAction>
+                        ) : null}
+                    </Command.Footer>
+                </Command>
+            </OverlayHotkeys>
         </Command.Dialog>
     );
 }

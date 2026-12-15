@@ -432,7 +432,7 @@ function LostProfile({ profileId }: { profileId: string | null }) {
 /** The palette is off the first paint, so the key that opens it lives here; the open palette closes itself. */
 function PaletteHotkey() {
     const open = usePaletteOpen();
-    useHotkey("Mod+K", () => setPaletteOpen(true), { conflictBehavior: "allow", enabled: !open });
+    useHotkey("Mod+K", () => setPaletteOpen(true), { enabled: !open });
     return null;
 }
 

@@ -21,18 +21,15 @@ export function useDockOpening(id: string | null) {
     return dock.animate;
 }
 
-/** The panel is no dialog, so it only takes keys while focus is inside it, on a row that opens it, or on the body. */
-export function useDockedKeys({
-    active,
-    onClose,
-    onStep,
-    surface,
-}: {
+interface DockedKeysProps {
     active: boolean;
     onClose: () => void;
     onStep: ((by: 1 | -1) => void) | null;
     surface: RefObject<HTMLElement | null>;
-}) {
+}
+
+/** The panel is no dialog, so it only takes keys while focus is inside it, on a row that opens it, or on the body. */
+export function useDockedKeys({ active, onClose, onStep, surface }: DockedKeysProps) {
     const ours = ({ target }: KeyboardEvent) =>
         target === document.body ||
         target === document.documentElement ||
@@ -48,11 +45,17 @@ export function useDockedKeys({
     useHotkeys(
         [
             { callback: when(onClose), hotkey: "Escape" },
-            { callback: when(() => onStep?.(1)), hotkey: "J", options: { enabled: onStep !== null } },
-            { callback: when(() => onStep?.(-1)), hotkey: "K", options: { enabled: onStep !== null } },
+            { callback: when(() => onStep?.(1)), hotkey: "J", options: { enabled: active && onStep !== null } },
+            { callback: when(() => onStep?.(-1)), hotkey: "K", options: { enabled: active && onStep !== null } },
         ],
         { enabled: active, ignoreDefaultPrevented: true }
     );
+}
+
+/** For a panel that is always a sheet: mounted inside its content, the keys join the sheet's hotkey scope. */
+export function DockedKeys(props: DockedKeysProps) {
+    useDockedKeys(props);
+    return null;
 }
 
 export function PanelBar({

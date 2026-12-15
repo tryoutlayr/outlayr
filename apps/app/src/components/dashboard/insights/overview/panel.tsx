@@ -1,6 +1,7 @@
 import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
 import ArrowUp01Icon from "@hugeicons/core-free-icons/ArrowUp01Icon";
 import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
+import { useHotkeys } from "@tanstack/react-hotkeys";
 import { Link } from "@tanstack/react-router";
 import { Button } from "panelui-web/button";
 import { Sheet } from "panelui-web/sheet";
@@ -533,6 +534,19 @@ interface FindingPanelProps {
 }
 
 /** The finding in full: beside the list where there is room, over it where there is not. */
+/** Rendered inside the panel, so in the sheet the keys join the sheet's hotkey scope. */
+function FindingKeys({ onClose, onStep }: { onClose: () => void; onStep: (by: 1 | -1) => void }) {
+    useHotkeys(
+        [
+            { callback: onClose, hotkey: "Escape", options: { ignoreInputs: true } },
+            { callback: () => onStep(1), hotkey: "J" },
+            { callback: () => onStep(-1), hotkey: "K" },
+        ],
+        { ignoreDefaultPrevented: true }
+    );
+    return null;
+}
+
 export function FindingPanel({ budgets, docked, finding, findings, onClose, onStep, step, usual }: FindingPanelProps) {
     if (finding === null) {
         return null;
@@ -574,6 +588,7 @@ function Panel({
     if (docked) {
         return (
             <PanelAside animate from="90rem">
+                <FindingKeys onClose={onClose} onStep={onStep} />
                 <PanelBar at={at} onClose={onClose} onStep={onStep} total={total} />
                 <div className="min-h-0 flex-1 [scrollbar-width:none] overflow-y-auto px-4 [&::-webkit-scrollbar]:hidden">
                     {body}
@@ -585,6 +600,7 @@ function Panel({
         <Sheet onOpenChange={(open) => (open ? undefined : onClose())} open side={wide ? "right" : "bottom"}>
             <SheetContent className="max-w-full p-0" showGrabber={false}>
                 <Sheet.Header className="sr-only" title={title} />
+                <FindingKeys onClose={onClose} onStep={onStep} />
                 <PanelBar at={at} onClose={onClose} onStep={onStep} total={total} />
                 <Sheet.Body className="min-h-0 flex-1 px-4 pt-0">{body}</Sheet.Body>
             </SheetContent>
