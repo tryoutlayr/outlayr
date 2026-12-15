@@ -82,7 +82,7 @@ function applied(ledger: ReturnType<typeof ledgerWith>, rows: readonly CommitRow
             row.localId,
             existing
                 ? { ...existing, ...envelope(row.localId), ...row.fields, deletedAt: row.deletedAt }
-                : transactionRow({ ...envelope(row.localId), ...row.fields })
+                : transactionRow({ ...envelope(row.localId), ...row.fields, deletedAt: row.deletedAt })
         );
     }
     return ledgerWith(

@@ -361,7 +361,7 @@ describe("debt schedule", () => {
                 dateCreated: 0,
                 name: "Debt plan",
                 sortOrder: 0,
-                startAmount: line.startAmount === null ? 0 : -(line.startAmount ?? amount),
+                startAmount: line.startAmount === null ? undefined : -(line.startAmount ?? amount),
                 targetAmount: 0,
                 targetAmountUsd: 0,
                 targetDate: null,

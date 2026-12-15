@@ -100,6 +100,13 @@ export const sync = Effect.fn("Reminders.sync")(function* sync(load) {
         ]);
     });
 
+    it("reports a runner inside an Effect.fn arrow body", () => {
+        const source = `import * as Effect from "effect/Effect";
+export const read = Effect.fn("Storage.read")((key) => Effect.sync(() => Effect.runSync(Effect.succeed(key))));
+`;
+        expect(run(source)).toHaveLength(1);
+    });
+
     it("reports a runner inside Effect.gen", () => {
         const source = `import * as Effect from "effect/Effect";
 export const load = Effect.gen(function* () {
@@ -128,9 +135,12 @@ describe("no-parallel-literal-union", () => {
         const source = `import * as Schema from "effect/Schema";
 export const Scope = Schema.Literals(["all", "entries"]);
 export type EraseScope = "entries" | "all";
+export const Kind = Schema.Literals(["in", "out"] as const);
+export type Direction = "out" | "in";
 `;
         expect(messages(parallel(source))).toStrictEqual([
             '`EraseScope` repeats the members of `Schema.Literals(["all", "entries"])`, so the two can drift apart. Derive it with `typeof X.Type` from that schema.',
+            '`Direction` repeats the members of `Schema.Literals(["in", "out"] as const)`, so the two can drift apart. Derive it with `typeof X.Type` from that schema.',
         ]);
     });
 

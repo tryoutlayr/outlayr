@@ -387,7 +387,8 @@ const noTestTimeoutOrRetry = {
 
 // The `*With` runners are left out: built from `yield* Effect.context()`, they keep the caller's services.
 const EFFECT_RUNNERS = new Set(["runCallback", "runFork", "runPromise", "runPromiseExit", "runSync", "runSyncExit"]);
-const EFFECT_BODIES = new Set(["fn", "fnUntraced", "gen"]);
+const EFFECT_FNS = new Set(["fn", "fnUntraced"]);
+const EFFECT_GEN = new Set(["gen"]);
 
 const isEffectMember = (node, names) =>
     node?.type === "MemberExpression" &&
@@ -396,11 +397,15 @@ const isEffectMember = (node, names) =>
     names.has(node.property.name);
 
 const isEffectBody = (node) => {
-    if (!(isFunction(node) && node.generator) || node.parent?.type !== "CallExpression") {
+    if (!isFunction(node) || node.parent?.type !== "CallExpression") {
         return false;
     }
     const { callee } = node.parent;
-    return isEffectMember(callee.type === "CallExpression" ? callee.callee : callee, EFFECT_BODIES);
+    // Effect.fn takes a plain function too; Effect.gen only a generator.
+    return (
+        isEffectMember(callee.type === "CallExpression" ? callee.callee : callee, EFFECT_FNS) ||
+        (node.generator && isEffectMember(callee, EFFECT_GEN))
+    );
 };
 
 const noEffectRunInEffect = {
@@ -438,7 +443,8 @@ const noParallelLiteralUnion = {
         const unions = [];
         return {
             CallExpression(node) {
-                const [members] = node.arguments;
+                const [argument] = node.arguments;
+                const members = argument?.type === "TSAsExpression" ? argument.expression : argument;
                 if (
                     node.callee.type === "MemberExpression" &&
                     isIdentifier(node.callee.object, "Schema") &&
