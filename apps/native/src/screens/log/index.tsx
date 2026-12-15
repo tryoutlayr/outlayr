@@ -97,6 +97,7 @@ import { LogInsights } from "./components/log-insights";
 import { LogNoResults } from "./components/log-no-results";
 import { LogPanes } from "./components/log-panes";
 import { LogPaymentFailed } from "./components/log-payment-failed";
+import { LogShortcut } from "./components/log-research";
 import { LogReview } from "./components/log-review";
 import { LogListRow, LogSelectedIdContext } from "./components/log-selection";
 import { LogShelf } from "./components/log-shelf";
@@ -750,6 +751,15 @@ export function Log() {
             }}
             contentContainerStyle={{ flexGrow: 1, paddingBottom: bottomPadding, paddingHorizontal: 20 }}
             ListHeaderComponent={listHeader}
+            ListFooterComponent={
+                listFilter === "all" &&
+                visibleRows.length === 1 &&
+                visibleTail.length === 0 &&
+                waiting === 0 &&
+                !suggestId ? (
+                    <LogShortcut db={db} />
+                ) : null
+            }
             renderSectionHeader={({ section }) => (
                 <DaySectionHeader
                     section={section}

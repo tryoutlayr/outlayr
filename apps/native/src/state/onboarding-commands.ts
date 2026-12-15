@@ -15,6 +15,7 @@ import { fetchMerchantImage } from "@/lib/logo-fetch";
 import { trackOnboarding } from "@/lib/onboarding-events";
 import { persistLogo } from "@/lib/persist-logo";
 import { posthog } from "@/lib/posthog";
+import { rememberAttempt, prepareShortcut } from "@/lib/research";
 import { appRuntime } from "@/lib/runtime";
 
 import { createRuntimeCommand } from "./atom-command";
@@ -31,7 +32,9 @@ const recordFirstEntrySaved = Effect.fn("Onboarding.recordFirstEntrySaved")(func
         Meta.set(db, "secondEntryNudgeSavedAt", now.getTime()),
         Meta.set(db, "secondEntryNudgeArmedAt", 0),
     ]).pipe(Effect.catchCause((cause) => Effect.logError("Marking the second-entry nudge failed", cause)));
+    rememberAttempt("entry");
     if (source === "onboarding") {
+        prepareShortcut();
         posthog?.capture("onboarding_first_entry", { outcome: "saved", method });
     }
 });

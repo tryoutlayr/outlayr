@@ -56,6 +56,7 @@ test("keeps a cold link for a consenting device without turning on crash reports
     expect(sent).toStrictEqual([{ event: "Application Updated", properties: {} }]);
     client.flushLaunchLink();
     client.startPostHog(false, true);
+    expect(client.researchClient()).toBeNull();
     client.posthog?.capture("Application Opened");
     expect(sent).toStrictEqual([
         { event: "Application Updated", properties: {} },

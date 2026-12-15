@@ -1,4 +1,5 @@
 import { posthog } from "@/lib/posthog";
+import { rememberAttempt } from "@/lib/research";
 
 export type AutologTrigger = "notification_access" | "bank_texts" | "wallet_shortcut" | "bank_shortcut";
 
@@ -15,6 +16,8 @@ export const setupStarted = (trigger: AutologTrigger): boolean => started.has(tr
 export function trackAutologSetup(event: AutologSetup): void {
     if (event.outcome === "started") {
         started.add(event.trigger);
+    } else {
+        rememberAttempt("automatic");
     }
     posthog?.capture("autolog_setup", event);
 }

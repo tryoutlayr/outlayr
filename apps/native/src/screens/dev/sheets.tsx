@@ -18,6 +18,7 @@ import { FREE_FILLED_PER_MONTH } from "@/domain/pro-limits";
 import { useOnMount } from "@/lib/lifecycle";
 import { PRO_STATUS_STATES, ProStatusFixture } from "@/screens/dev/pro-status-fixture";
 import { ReceiptReviewFixture } from "@/screens/dev/receipt-review-fixture";
+import { ResearchFixture } from "@/screens/dev/research-fixture";
 import { heldCapturesFixture, TERMS_NOTICE_FIXTURE, UPDATE_FIXTURE } from "@/screens/dev/sheets-fixtures";
 import { VoiceAccountFixture } from "@/screens/dev/voice-account-fixture";
 import { FirstWeekCard } from "@/screens/log/components/log-first-week";
@@ -40,6 +41,11 @@ const SHEETS = [
     "free-sync",
     "voice-account",
     "first-week",
+    "research-shortcut",
+    "research-entry",
+    "research-entry-sheet",
+    "research-automatic",
+    "research-automatic-sheet",
 ] as const;
 const isSheet = Schema.is(Schema.Literals(SHEETS));
 const isProStatusState = Schema.is(Schema.Literals(PRO_STATUS_STATES));
@@ -99,6 +105,11 @@ export function DevSheets() {
                 </ScrollView>
             ) : null}
             {sheet === "voice-account" ? <VoiceAccountFixture onDone={close} spoken={state ?? "Zelle"} /> : null}
+            {sheet === "research-shortcut" ? <ResearchFixture kind="shortcut" /> : null}
+            {sheet === "research-entry" ? <ResearchFixture kind="entry" /> : null}
+            {sheet === "research-entry-sheet" ? <ResearchFixture kind="entry" startOpen /> : null}
+            {sheet === "research-automatic" ? <ResearchFixture kind="automatic" /> : null}
+            {sheet === "research-automatic-sheet" ? <ResearchFixture kind="automatic" startOpen /> : null}
         </View>
     );
 }

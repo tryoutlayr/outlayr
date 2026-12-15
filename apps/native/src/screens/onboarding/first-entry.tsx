@@ -28,6 +28,7 @@ import { useLanguage, useTranslation } from "@/i18n/context";
 import { authClient } from "@/lib/auth-client";
 import { useOnChange, useWhen } from "@/lib/lifecycle";
 import { posthog } from "@/lib/posthog";
+import { rememberAttempt } from "@/lib/research";
 import { useColors } from "@/theme/use-colors";
 
 import type { FirstEntrySeed } from "./first-entry-seed";
@@ -39,6 +40,9 @@ import { ScanSignInSheet } from "./scan-sign-in-sheet";
 type Door = "auto" | "scan" | "type";
 
 function captureDoor(door: Door) {
+    if (door !== "auto") {
+        rememberAttempt("entry");
+    }
     posthog?.capture("onboarding_first_line", { door });
 }
 

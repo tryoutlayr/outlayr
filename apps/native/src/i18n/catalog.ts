@@ -31,6 +31,7 @@ type PolicyNotice = typeof import("@/content/policy-notice.content").default;
 type Pro = typeof import("@/content/pro.content").default;
 type Profiles = typeof import("@/content/profiles.content").default;
 type Receipt = typeof import("@/content/receipt.content").default;
+type Research = typeof import("@/content/research.content").default;
 type Referrals = typeof import("@/content/referrals.content").default;
 type Search = typeof import("@/content/search.content").default;
 type Settings = typeof import("@/content/settings.content").default;
@@ -77,6 +78,7 @@ export const DICTIONARY_KEYS = [
     "pro",
     "profiles",
     "receipt",
+    "research",
     "referrals",
     "search",
     "settings",
@@ -123,6 +125,7 @@ type Content =
     | Pro["content"]
     | Profiles["content"]
     | Receipt["content"]
+    | Research["content"]
     | Referrals["content"]
     | Search["content"]
     | Settings["content"]

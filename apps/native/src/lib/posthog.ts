@@ -35,6 +35,10 @@ let allowAnalytics = false;
 let allowCrashes = false;
 let launchTarget: string | undefined;
 
+export function researchClient() {
+    return allowAnalytics && posthog && !posthog.optedOut ? posthog : null;
+}
+
 export function captureAppLink(target: string, initial: boolean) {
     if (posthog === null && initial) {
         launchTarget = target;

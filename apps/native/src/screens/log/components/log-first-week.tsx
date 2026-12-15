@@ -28,6 +28,8 @@ import { dismissFirstWeekCommand } from "@/state/first-week-commands";
 import { useAtomAction } from "@/state/use-atom-action";
 import { useColors } from "@/theme/use-colors";
 
+import { LogSurvey } from "./log-research";
+
 /** A free owner's own first days, from day 7 to 14; it yields to the auto-log nudge and is closed for good. */
 export function LogFirstWeek({ db }: { db: Database }) {
     const router = useRouter();
@@ -53,7 +55,7 @@ export function LogFirstWeek({ db }: { db: Database }) {
     });
 
     if (week === null) {
-        return null;
+        return nudgeDue ? null : <LogSurvey db={db} />;
     }
     return (
         <FirstWeekCard

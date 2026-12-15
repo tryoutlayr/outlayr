@@ -4,6 +4,7 @@ import * as Schema from "effect/Schema";
 import type { Database } from "@/db/client";
 import { transaction } from "@/db/transaction";
 import { trackOnboarding } from "@/lib/onboarding-events";
+import { enrollShortcut } from "@/lib/research";
 
 import { Meta } from "./app-meta-core";
 
@@ -25,6 +26,9 @@ export const finishOnboarding = Effect.fn("Onboarding.finishOnboarding")(functio
     const already = yield* Meta.get(db, "onboardingComplete");
     yield* Meta.set(db, "onboardingComplete", true);
     if (!already) {
+        if (via === "flow" && (yield* Meta.get(db, "shareAnalytics").pipe(Effect.orElseSucceed(() => false)))) {
+            enrollShortcut();
+        }
         // `(tabs)` mounts under the onboarding stack, so its $screen can't mark the end of the funnel.
         yield* Effect.sync(() => trackOnboarding("onboarding_completed", { via }));
     }
