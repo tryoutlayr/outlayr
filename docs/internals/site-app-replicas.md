@@ -10,7 +10,7 @@ The marketing site (`apps/site`) draws app screens as DOM, not screenshots. The 
 - **Icons.** Hugeicons, imported by path. Category tiles use `@hugeicons-pro/core-solid-rounded`, as native does. Native stroke-rounded pro icons map to the free set's icons of the same name. Tab bar and toolbar symbols are the native SVGs in `apps/native/assets`, drawn as CSS masks. `app-theme.css` defines each one once as `--symbol-<name>`, so a page does not repeat its SVG at every use.
 - **Logos.** `public/media/logos/<domain>.webp` is the tile the app would store for that merchant or account. The simulator references show larger marks on white, because the screenshot seed flattens a logo instead of plating it.
 - **Ori.** `app-ui/ori/voice-{light,dark}.webp` are the native sprite sheets (`apps/native/assets/images/ori`) with every cell the site never shows left transparent, which halves their weight. The grid and cell size are unchanged. A replica that shows a new cell draws nothing until that cell is copied in from the native sheet.
-- **Strings.** The `native` block of `apps/site/src/content/app-ui.content.ts` copies native keys and their translations. The label a replica announces is site copy, not native copy: it lands in the `labels` block.
+- **Strings.** The `native` block of `apps/site/src/content/app-ui.ts` copies native keys in English; `gt` translates them into `apps/site/src/i18n/<locale>/appUi.json` with the rest of the site's copy. The label a replica announces is site copy, not native copy: it lands in the `labels` block.
 - **Data.** `ledger.ts` is the screenshot seed. Figures come from `@outlayr/money` and the native domain functions themselves.
 
 ## Text on the iOS grid
@@ -25,7 +25,7 @@ The typing film draws each part once and fades in only what a beat changes, over
 
 ## Adding a screen or a fragment
 
-Port the native component with the same structure, and copy each native key it shows into the `native` block; the drift test confirms the copy matches. Viewer files (`*.viewer.tsx`) are never imported by the site.
+Port the native component with the same structure, and copy each native key it shows into the `native` block, word for word. Viewer files (`*.viewer.tsx`) are never imported by the site.
 
 ## On a page
 

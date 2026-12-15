@@ -97,12 +97,6 @@
       "skillPath": "skills/react-native-best-practices/SKILL.md",
       "computedHash": "0bb7d3af521e5a3f75b54b8768db6bb24861c9062823585c1daa580e471d1a81"
     },
-    "ultracite": {
-      "source": "haydenbleasel/ultracite",
-      "sourceType": "github",
-      "skillPath": "skills/ultracite/SKILL.md",
-      "computedHash": "766088d57ab81b713d5997575c9f15cfc01817b1c850e94d8dca31c5e21c5a85"
-    },
     "uniwind": {
       "source": "uni-stack/uniwind",
       "sourceType": "github",

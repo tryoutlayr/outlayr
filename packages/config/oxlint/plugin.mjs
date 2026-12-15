@@ -739,6 +739,32 @@ const lockedRules = {
     },
 };
 
+const DATA_ERRORS = new Set(["Error", "TaggedError"]);
+
+const preferSchemaTaggedError = {
+    create(context) {
+        const check = (node) => {
+            const base = node.superClass;
+            const dataError =
+                base?.type === "CallExpression" &&
+                base.callee.type === "MemberExpression" &&
+                isIdentifier(base.callee.object, "Data") &&
+                DATA_ERRORS.has(base.callee.property.name);
+            if (dataError || isIdentifier(base, "Error")) {
+                context.report({ data: { base: context.sourceCode.getText(base) }, messageId: "schema", node: base });
+            }
+        };
+        return { ClassDeclaration: check, ClassExpression: check };
+    },
+    meta: {
+        docs: { description: "Declare errors with Schema.TaggedError." },
+        messages: {
+            schema: 'Extend `Schema.TaggedError<X>()("X", {...})`, not `{{base}}`: it stays `instanceof Error`, carries a `_tag` for `Effect.catchTags`, and can be a typed error on a Confect function.',
+        },
+        type: "problem",
+    },
+};
+
 export default {
     meta: { name: "outlayr" },
     rules: {
@@ -764,6 +790,7 @@ export default {
         "no-test-timeout-or-retry": noTestTimeoutOrRetry,
         "prefer-catch-tags": preferCatchTags,
         "prefer-effect-fn": preferEffectFn,
+        "prefer-schema-tagged-error": preferSchemaTaggedError,
         "require-suppression-reason": requireSuppressionReason,
         "swiftui-list-grounds": swiftuiListGrounds,
         "widget-module-scope": widgetModuleScope,

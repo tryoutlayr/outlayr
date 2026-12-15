@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
+import * as Schema from "effect/Schema";
 
 import type { SpendDb } from "@/data/budget-spent";
 
@@ -75,9 +76,7 @@ async function runTransaction(db: Database, task: () => Promise<void>): Promise<
     }
 }
 
-class BodyFailedError extends Error {
-    override name = "BodyFailedError";
-}
+class BodyFailedError extends Schema.TaggedError<BodyFailedError>()("BodyFailedError", {}) {}
 
 export const transaction = <A, E, R, E2>(
     db: Database,

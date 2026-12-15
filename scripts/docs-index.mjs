@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, globSync, readFileSync } from "node:fs";
+import { posix } from "node:path";
 
 const index = readFileSync("docs/README.md", "utf-8");
 const missing = globSync("docs/{internals,operations}/**/*.md").filter(
@@ -45,6 +46,83 @@ const dangling = grep.split("\n").flatMap((line) =>
 if (dangling.length > 0) {
     console.error(
         `These cite a docs section that does not exist; point at the code or fix the number:\n${dangling.join("\n")}`
+    );
+    process.exitCode = 1;
+}
+
+// A backticked token with a slash is a repo path when it starts at a top-level entry, or names a file under a folder
+// the repo has. Bare filenames, rule ids and server paths are names, not paths. A path resolves from the root, the
+// doc's folder, or as the tail of a repo path.
+const git = (args, input) => execFileSync("git", args, { encoding: "utf-8", input });
+const tracked = git(["ls-files", "--cached", "--others", "--exclude-standard"])
+    .split("\n")
+    .filter((file) => file !== "" && existsSync(file));
+const known = new Set(
+    tracked.flatMap((file) => file.split("/").map((_, end, parts) => parts.slice(0, end + 1).join("/")))
+);
+const topLevel = new Set(tracked.map((file) => file.split("/")[0]));
+const folderNames = new Set(tracked.flatMap((file) => file.split("/").slice(0, -1)));
+const vendoredSkills = new Set(Object.keys(JSON.parse(readFileSync("skills-lock.json", "utf-8")).skills));
+const docsWithPaths = tracked.filter(
+    (file) =>
+        /(?:^|\/)AGENTS\.md$/u.test(file) ||
+        /^docs\/(?:internals|operations)\/.+\.md$/u.test(file) ||
+        (/^\.agents\/skills\/.+\.md$/u.test(file) && !vendoredSkills.has(file.split("/")[2]))
+);
+const isPath = (token) => {
+    const segments = token.replace(/\/$/u, "").split("/");
+    return topLevel.has(segments[0]) || (folderNames.has(segments[0]) && /\.[a-z][\w-]*$/iu.test(segments.at(-1)));
+};
+const resolves = (doc, token) =>
+    known.has(token) ||
+    known.has(posix.normalize(posix.join(posix.dirname(doc), token))) ||
+    [...known].some((path) => path.endsWith(`/${token}`));
+const unresolved = docsWithPaths.flatMap((doc) => {
+    let fenced = false;
+    return readFileSync(doc, "utf-8")
+        .split("\n")
+        .flatMap((line, lineIndex) => {
+            if (/^\s*```/u.test(line)) {
+                fenced = !fenced;
+            }
+            return fenced
+                ? []
+                : [...line.matchAll(/`([^`\s]*\/[^`\s]*)`/gu)].map((match) => ({
+                      at: `${doc}:${lineIndex + 1}`,
+                      raw: match[1],
+                  }));
+        })
+        .filter(({ raw }) => !/^[/@~]|:\/\/|[<>$*{}()=|,?'"]/u.test(raw))
+        .map(({ at, raw }) => ({
+            at,
+            token: raw
+                .replace(/^\.\//u, "")
+                .replace(/(?::\d+)+$|#.*$/u, "")
+                .replace(/\/$/u, ""),
+        }))
+        .filter(({ token }) => isPath(token) && !resolves(doc, token));
+});
+// Generated and local-only paths (node_modules, .convex, credentials) are fine to name.
+let ignored = new Set();
+try {
+    ignored = new Set(
+        git(
+            ["check-ignore", "--no-index", "--stdin"],
+            unresolved.flatMap(({ token }) => [token, `${token}/`]).join("\n")
+        ).split("\n")
+    );
+} catch (error) {
+    // check-ignore exits 1 when nothing is ignored.
+    if (error.status !== 1) {
+        throw error;
+    }
+}
+const stale = unresolved
+    .filter(({ token }) => !ignored.has(token) && !ignored.has(`${token}/`))
+    .map(({ at, token }) => `${at} ${token}`);
+if (stale.length > 0) {
+    console.error(
+        `These backticked paths do not exist; point at the current file or drop the path:\n${stale.join("\n")}`
     );
     process.exitCode = 1;
 }

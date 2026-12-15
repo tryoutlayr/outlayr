@@ -16,11 +16,10 @@ Publish Terms and Privacy changes with the feature, including new subprocessors.
 
 ## Comments
 
-Say why: a constraint, a platform or library quirk, a race, or an invariant another file relies on. One line, three at most. Don't restate names, narrate steps, or record history; that goes in the commit message.
+Say why: a constraint, a platform or library quirk, a race, or an invariant another file relies on.
 
 ## Effect (v4)
 
-- Errors are `Schema.TaggedError` classes, so they stay `instanceof Error` and can be typed errors on Confect functions.
 - Domain enums are `Schema.Literals([...])`; derive the type with `typeof X.Type`, never a parallel union.
 - Run an effect only at an edge (a Convex handler, an event handler, a service start), never inside another effect.
 

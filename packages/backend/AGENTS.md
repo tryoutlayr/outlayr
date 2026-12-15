@@ -1,3 +1,5 @@
+The backend is Confect: read `docs/internals/confect.md` first. Open `convex/_generated/ai/guidelines.md` only for raw Convex APIs. The Convex CLI rewrites the block below, so its "always read" and `npx` install line don't apply; the Convex skills are already in `.agents/skills`.
+
 <!-- convex-ai-start -->
 
 This project uses [Convex](https://convex.dev) as its backend.

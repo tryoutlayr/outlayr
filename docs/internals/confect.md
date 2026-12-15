@@ -6,7 +6,7 @@ Hand-written backend source lives in `packages/backend/confect/`; Convex deploys
 
 - **A nested `NullOr` inside a union compiles to a nested union.** Convex then sees a different validator. Write `Schema.Union([A, B, Schema.Null])` flat (`confect/tables/accountDeletionJobs.ts`).
 - **`compileSchema` reverses object keys.** Validators built from Effect structs (`confect/sync.ts`) validate the same values but print in reverse order. It also only types against a concrete struct, so call it per struct rather than through a generic helper.
-- **`confect/auth.ts` is a reserved slot.** Codegen would emit `convex/auth.config.ts` from it, so the Better Auth module is `confect/lib/betterAuth.ts`. `http.ts` and `crons.ts` are reserved the same way.
+- **`auth.ts` is a reserved name in `confect/`.** Codegen would emit `convex/auth.config.ts` from it, so the Better Auth module is `confect/lib/betterAuth.ts`. `http.ts` and `crons.ts` are reserved the same way.
 - **`convex codegen` needs a deployment.** `confect codegen` runs offline, which is why `check-types` works on a clean checkout. Regenerating `convex/_generated/` needs a dev or local deployment; its output does not depend on which one.
 - **`skipLibCheck` hides a stale `convex/_generated/api.d.ts`.** An import of a removed module there type-checks fine. Regenerate it whenever a module is added or removed under `convex/`.
 - **The sync, ledgerCells and limits groups opt into experimental V8 context reuse.** Module state can survive a call and serve another person. Keep identity, database handles, session checks, entitlements and ledger results inside the current invocation. Check imported modules for mutable state when extending these groups.
