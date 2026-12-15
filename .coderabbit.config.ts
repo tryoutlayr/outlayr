@@ -42,12 +42,7 @@ export default defineConfig((ctx) => ({
             {
                 path: "apps/native/src/**/*.tsx",
                 instructions:
-                    "NumberFlow and entry motion are for money that changes while the user watches: heroes, scrubbed charts, ring centres (outlayr-craft rule 4). Do not request them for captions, secondary lines or values that change on another screen.",
-            },
-            {
-                path: "apps/native/src/**/*.{ts,tsx}",
-                instructions:
-                    "One local SQLite write fails only when the device database is broken. Do not request recovery UI, rollback or retry for one unless the failure loses data without telling the user.",
+                    "outlayr-craft rule 4 puts NumberFlow on money that changes while the user watches: heroes, scrubbed charts, ring centres. Do not request NumberFlow for captions, secondary lines or totals that change on another screen.",
             },
             {
                 path: "packages/backend/confect/**/*.ts",

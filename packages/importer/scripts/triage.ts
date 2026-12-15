@@ -1,8 +1,8 @@
 // Turns a failing export into an anonymized fixture and prints how it parses (docs/operations/importer-triage.md).
-// New export:  vpx packages/importer/scripts/triage.ts <export> [--source rial|tu-caja] [--name <slug>]
+// New export:  vpx packages/importer/scripts/triage.ts <export> [--source rial|tu-caja] [--name <slug>] [--force]
 // After a fix: vpx packages/importer/scripts/triage.ts <fixture> [--accept]
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
@@ -16,7 +16,7 @@ import {
     summarizeReading,
     summaryText,
 } from "../src/sources/fixture-summary";
-import type { FixtureSource } from "../src/sources/fixture-summary";
+import type { FixtureSource, SummaryLine } from "../src/sources/fixture-summary";
 import { anonymizeCsv, anonymizeXlsx, survivingWords } from "./anonymize";
 import type { Anonymized } from "./anonymize";
 
@@ -29,11 +29,16 @@ const PREVIEW_LINES = 40;
 
 const { positionals, values } = parseArgs({
     allowPositionals: true,
-    options: { accept: { type: "boolean" }, name: { type: "string" }, source: { type: "string" } },
+    options: {
+        accept: { type: "boolean" },
+        force: { type: "boolean" },
+        name: { type: "string" },
+        source: { type: "string" },
+    },
 });
 const [input] = positionals;
 if (input === undefined || !existsSync(input)) {
-    console.error("Usage: triage.ts <export or fixture> [--source rial|tu-caja] [--name <slug>] [--accept]");
+    console.error("Usage: triage.ts <export or fixture> [--source rial|tu-caja] [--name <slug>] [--force] [--accept]");
     process.exit(1);
 }
 const path = resolve(input);
@@ -80,7 +85,10 @@ if (dirname(path) === FIXTURES) {
         execFileSync("git", ["diff", ...labels, "--", recordedPath, scratch], { stdio: "pipe" });
         console.log(`${basename(path)} parses as recorded:\n\n${head(now)}`);
     } catch (error) {
-        const diff = error instanceof Error && "stdout" in error ? String(error.stdout) : "";
+        const output = error instanceof Error && "stdout" in error ? String(error.stdout) : "";
+        const diff = output
+            .replaceAll(recordedPath.replace(/^\//u, ""), basename(recordedPath))
+            .replaceAll(scratch.replace(/^\//u, ""), basename(scratch));
         console.log(`Before (recorded) and after (this checkout) for ${basename(path)}:\n\n${diff}`);
         console.log("Run again with --accept to record the new output.");
     } finally {
@@ -90,11 +98,16 @@ if (dirname(path) === FIXTURES) {
 }
 
 const anonymized = ANONYMIZERS[source](bytes);
-const original = summarizeReading(read(bytes));
+if (!anonymized.ok) {
+    console.error(`Cannot anonymize ${basename(path)}: ${anonymized.reason}. Nothing was written.`);
+    process.exit(1);
+}
+const comparable = (lines: readonly SummaryLine[]) => lines.filter((line) => line.comparable).map((line) => line.text);
+const before = comparable(summarizeReading(read(bytes)));
 const fixture = summarizeReading(read(anonymized.bytes));
-const comparableLines = (lines: typeof original) => lines.filter((line) => line.comparable).map((line) => line.text);
-const drift = comparableLines(original).filter((line, index) => line !== comparableLines(fixture)[index]).length;
-const lineCount = Math.max(comparableLines(original).length, comparableLines(fixture).length);
+const after = comparable(fixture);
+const lineCount = Math.max(before.length, after.length);
+const drift = Array.from({ length: lineCount }, (_, index) => before[index] !== after[index]).filter(Boolean).length;
 
 const fixtureText =
     source === "tu-caja"
@@ -102,10 +115,16 @@ const fixtureText =
               .map((part) => strFromU8(part))
               .join("\n")
         : strFromU8(anonymized.bytes);
-const surviving = survivingWords(anonymized, fixtureText);
+const surviving = survivingWords(anonymized.replaced, fixtureText);
 if (surviving.length > 0) {
     // Printing them would put the private text in the transcript.
     console.error(`${surviving.length} replaced words still appear in the fixture. Nothing was written.`);
+    process.exit(1);
+}
+if (drift > 0 && values.force !== true) {
+    console.error(
+        `Shape check: ${drift} of ${lineCount} lines of days, kinds, currencies and links read differently from the original, so the fixture may not reproduce the bug. Nothing was written; --force writes it anyway.`
+    );
     process.exit(1);
 }
 
@@ -115,18 +134,16 @@ if (existsSync(target)) {
     console.error(`${relative(process.cwd(), target)} exists. Pass another --name.`);
     process.exit(1);
 }
+mkdirSync(FIXTURES, { recursive: true });
 writeFileSync(target, anonymized.bytes);
 writeFileSync(target.replace(/\.[^.]+$/u, ".parse.txt"), summaryText(fixture));
 
 console.log(`Wrote ${relative(process.cwd(), target)} and its .parse.txt (${source}).`);
 console.log(
-    drift === 0 && comparableLines(original).length === comparableLines(fixture).length
-        ? `Shape check: the fixture parses like the original, ${lineCount} lines of days, kinds, currencies and links.`
-        : `Shape check: ${drift + Math.abs(comparableLines(original).length - comparableLines(fixture).length)} of ${lineCount} lines differ from the original. The fixture may not reproduce the bug.`
+    drift === 0
+        ? `Shape check: the fixture parses like the original, ${lineCount} lines of days, kinds, currencies, notes and links.`
+        : `Shape check: ${drift} of ${lineCount} lines differ from the original (written with --force).`
 );
-if (anonymized.review.length > 0) {
-    console.log(`Copied as is, read before committing: ${anonymized.review.join(", ")}`);
-}
 console.log(
-    `Categories, types and dates are kept as written; read them below before committing.\n\n${head(summaryText(fixture))}`
+    `Categories, types, days and rates are kept as written; read them below before committing.\n\n${head(summaryText(fixture))}`
 );

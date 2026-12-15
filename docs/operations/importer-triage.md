@@ -22,9 +22,14 @@ With the failing export on disk, from the repo root:
 vpx packages/importer/scripts/triage.ts <export> --name <slug>
 ```
 
-It reads Rial CSV and Tu Caja XLSX; the source comes from the file, or `--source rial|tu-caja`. It writes `packages/importer/src/sources/fixtures/<source>-<slug>.<ext>` and a `.parse.txt` with one line per account, category, entry and transfer as the parser reads them today. Account names become `Cuenta N` (keeping a currency word the reader uses), note words become `notaN` unless a category or type uses them, and every amount is scaled by one random factor, so equal amounts stay equal and Bs = USD × rate still holds. Categories, types, days and rates are kept, since parsers key on them. Read the printed lines before committing.
+It reads Rial CSV and Tu Caja XLSX; the source comes from the file, or `--source rial|tu-caja`. It writes `packages/importer/src/sources/fixtures/<source>-<slug>.<ext>` and a `.parse.txt` with one line per account, category, entry and transfer as the parser reads them today. Account names become `Cuenta N` (keeping a currency word the reader uses), note words become `notaN` unless a category or type uses them, numbers in notes are scrambled, and every amount is scaled by one random factor, so equal amounts stay equal and Bs = USD × rate still holds. Categories, types, days and rates are kept, since parsers key on them. Formulas, sheet names and document properties are dropped. Read the printed lines before committing.
 
-It refuses to write when a replaced word survives, and the shape check says whether the fixture parses like the original: same days, kinds, currencies, accounts and categories. A mismatch means the anonymized file may not reproduce the bug.
+It writes nothing when:
+
+- the first row names no account and amount column, so it cannot tell what to replace,
+- a workbook has a second sheet, comments, links or any part it does not rewrite,
+- a replaced word still appears in the fixture,
+- the fixture reads differently from the original in its days, kinds, currencies, notes, currency guesses, accounts or categories, so it may not reproduce the bug. `--force` writes it anyway.
 
 Fix the parser, then:
 

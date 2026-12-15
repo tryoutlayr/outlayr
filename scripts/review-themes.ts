@@ -13,6 +13,10 @@ const { values } = parseArgs({
     },
 });
 const limit = Number(values.limit);
+if (!Number.isInteger(limit) || limit < 1) {
+    console.error(`--limit takes a positive whole number of comments, not ${values.limit}`);
+    process.exit(1);
+}
 const repo =
     values.repo ??
     execFileSync("gh", ["repo", "view", "--json", "nameWithOwner", "-q", ".nameWithOwner"]).toString().trim();
@@ -76,7 +80,7 @@ const withoutDetails = (text: string) => {
     return text
         .split("\n")
         .filter((line) => {
-            const opens = line.match(/<details>/gu)?.length ?? 0;
+            const opens = line.match(/<details\b/gu)?.length ?? 0;
             const closes = line.match(/<\/details>/gu)?.length ?? 0;
             const outside = depth === 0 && opens === 0;
             depth = Math.max(0, depth + opens - closes);
@@ -88,11 +92,12 @@ const withoutDetails = (text: string) => {
 const isSeverity = (value: string | undefined): value is Severity => SEVERITIES.some((severity) => severity === value);
 
 const toFindings = (comment: ReviewComment): Finding[] => {
-    const headers = [...comment.body.matchAll(HEADER)];
+    const body = withoutDetails(comment.body);
+    const headers = [...body.matchAll(HEADER)];
     return headers.flatMap((header, index) => {
         const start = (header.index ?? 0) + header[0].length;
-        const segment = comment.body.slice(start, headers[index + 1]?.index ?? comment.body.length);
-        const title = /^\*\*(?!<)(.+?)\*\*\s*$/mu.exec(withoutDetails(segment))?.[1];
+        const segment = body.slice(start, headers[index + 1]?.index ?? body.length);
+        const title = /^\*\*(?!<)(.+?)\*\*\s*$/mu.exec(segment)?.[1];
         const [, severity, category = "", effort = ""] = header;
         if (!isSeverity(severity) || title === undefined) {
             return [];
@@ -106,7 +111,9 @@ type Outcome = (typeof OUTCOMES)[number];
 
 // Agent replies open with one of a few verbs or name the fixing commit; matched on the start of the reply.
 // CodeRabbit appends a check mark when it sees a fix land.
-const FIXED = /^(?:fixed|done in|partly fixed|partly taken)\b|\b(?:fixed|pushed|landed) in [\da-f]{7,}/iu;
+const FIXED = /^(?:fixed|done in)\b|\b(?:fixed|pushed|landed) in [\da-f]{7,}/iu;
+// "Partly fixed" answers a comment carrying several findings differently for each, so it counts as neither.
+const PARTLY = /^partly\b/iu;
 const DECLINED =
     /^(?:declin|dismiss|keeping|not changing|leaving|not fixing|not adding|no change|out of scope|skipping|this mirrors|this is on purpose|stopping here)/iu;
 const reasonOf = (body: string) => body.replaceAll(/^> .*\n/gmu, "").trim();
@@ -118,6 +125,9 @@ const declineReasonOf = (replies: readonly ReviewComment[]) => {
 
 const outcomeOf = (root: ReviewComment, replies: readonly ReviewComment[]): Outcome => {
     const answers = replies.map((reply) => reasonOf(reply.body));
+    if (answers.some((answer) => PARTLY.test(answer))) {
+        return "other";
+    }
     if (answers.some((answer) => FIXED.test(answer))) {
         return "fixed";
     }
@@ -225,7 +235,7 @@ const themeOf = (finding: Finding) =>
 
 const comments = fetchComments();
 const repliesByRoot = Map.groupBy(
-    comments.filter((comment) => comment.inReplyTo !== null && !comment.user.startsWith("coderabbitai")),
+    comments.filter((comment) => comment.inReplyTo !== null && !comment.user.endsWith("[bot]")),
     (comment) => comment.inReplyTo ?? 0
 );
 const rows = comments
@@ -251,12 +261,17 @@ if (values.dump !== undefined) {
 }
 
 const RECURRING = 3;
+const SETTLED_REASONS = new Set(["already on main", "owner decision or by design", "repo rule says otherwise"]);
 const ranked = [...Map.groupBy(rows, (row) => row.theme)]
     .map(([name, themed]) => {
         const count = (...outcomes: Outcome[]) => themed.filter((row) => outcomes.includes(row.outcome)).length;
         const fixed = count("fixed");
         const declined = count("declined");
-        const next = [fixed >= RECURRING ? "propose a check" : "", declined >= RECURRING ? "reviewer instruction" : ""];
+        // Only a repo rule, an owner call or a pre-existing problem justifies telling the reviewer to stop.
+        const settled = [...Map.groupBy(themed, (row) => (row.outcome === "declined" ? row.declineReason : ""))]
+            .filter(([reason, group]) => SETTLED_REASONS.has(reason) && group.length >= RECURRING)
+            .map(([reason]) => `reviewer instruction (${reason})`);
+        const next = [fixed >= RECURRING ? "propose a check" : "", ...settled];
         const latest = themed[0]?.finding;
         return {
             cells: [

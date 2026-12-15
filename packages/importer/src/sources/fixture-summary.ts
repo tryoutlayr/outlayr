@@ -4,7 +4,9 @@ import { readTuCajaExport } from "./tu-caja";
 
 export const FIXTURE_FALLBACK_CURRENCY = "USD";
 
-type Reading = { ok: true; snapshot: ImportSnapshot } | { ok: false; error: string };
+type Reading =
+    | { ok: true; snapshot: ImportSnapshot; currencyGuesses?: Record<string, string | null> }
+    | { ok: false; error: string };
 
 // The apps read Rial as text and Tu Caja as bytes; the fixtures go through the same entry points.
 export const FIXTURE_SOURCES = {
@@ -20,7 +22,7 @@ export const FIXTURE_SOURCES = {
         read: (bytes: Uint8Array): Reading => {
             const reading = readTuCajaExport(bytes, FIXTURE_FALLBACK_CURRENCY);
             return reading.ok
-                ? { ok: true, snapshot: reading.reading.snapshot }
+                ? { currencyGuesses: reading.reading.currencyGuesses, ok: true, snapshot: reading.reading.snapshot }
                 : { error: reading.error.kind, ok: false };
         },
     },
@@ -57,7 +59,7 @@ export function summarizeReading(reading: Reading): SummaryLine[] {
     if (!reading.ok) {
         return [{ comparable: true, text: `error: ${reading.error}` }];
     }
-    const { snapshot } = reading;
+    const { currencyGuesses, snapshot } = reading;
     const accountAt = new Map(snapshot.accounts.map((account, index) => [account.uid, index + 1]));
     const categoryAt = new Map(snapshot.categories.map((category, index) => [category.uid, index + 1]));
     return [
@@ -67,7 +69,7 @@ export function summarizeReading(reading: Reading): SummaryLine[] {
         },
         ...snapshot.accounts.flatMap((account, index) =>
             pair(
-                `account a${index + 1}: ${account.currency}${account.hidden ? " hidden" : ""}${account.removed ? " removed" : ""}`,
+                `account a${index + 1}: ${account.currency}${account.hidden ? " hidden" : ""}${account.removed ? " removed" : ""}${currencyGuesses === undefined ? "" : ` guess ${currencyGuesses[account.uid] ?? "-"}`}`,
                 `${account.title} stored ${account.storedBalance ?? "-"} opening ${account.openingBalance ?? "-"} ${account.openingDay ?? ""}`.trimEnd()
             )
         ),
@@ -77,7 +79,7 @@ export function summarizeReading(reading: Reading): SummaryLine[] {
         })),
         ...snapshot.entries.flatMap((entry) =>
             pair(
-                `entry ${entry.day} ${entry.income ? "income" : "expense"} ${entry.currency} ${ref(accountAt, entry.accountUid, "a")} ${ref(categoryAt, entry.categoryUid, "c")}`,
+                `entry ${entry.day} ${entry.income ? "income" : "expense"} ${entry.currency} ${ref(accountAt, entry.accountUid, "a")} ${ref(categoryAt, entry.categoryUid, "c")}${entry.note === "" ? "" : " note"}`,
                 `${signed(entry.income, entry.amount, entry.currency)} account ${entry.accountAmount ?? "-"} default ${entry.defaultAmount ?? "-"} ${JSON.stringify(entry.note)}`
             )
         ),
