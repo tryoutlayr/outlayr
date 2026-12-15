@@ -57,6 +57,17 @@ const git = (args, input) => execFileSync("git", args, { encoding: "utf-8", inpu
 const tracked = git(["ls-files", "--cached", "--others", "--exclude-standard"])
     .split("\n")
     .filter((file) => file !== "" && existsSync(file));
+
+// `npx convex ai-files install/update` writes this block back; it tells agents to read the raw Convex guidelines first.
+const convexBlock = tracked.filter(
+    (file) => /(?:^|\/)AGENTS\.md$/u.test(file) && readFileSync(file, "utf-8").includes("<!-- convex-ai-start -->")
+);
+if (convexBlock.length > 0) {
+    console.error(
+        `Delete the Convex AI block; packages/backend/AGENTS.md points at Confect and the guidelines:\n${convexBlock.join("\n")}`
+    );
+    process.exitCode = 1;
+}
 const known = new Set(
     tracked.flatMap((file) => file.split("/").map((_, end, parts) => parts.slice(0, end + 1).join("/")))
 );
