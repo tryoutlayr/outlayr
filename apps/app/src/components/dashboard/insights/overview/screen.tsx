@@ -2,7 +2,7 @@ import ArrowDownLeft01Icon from "@hugeicons/core-free-icons/ArrowDownLeft01Icon"
 import Calendar01Icon from "@hugeicons/core-free-icons/Calendar01Icon";
 import PiggyBankIcon from "@hugeicons/core-free-icons/PiggyBankIcon";
 import Wallet01Icon from "@hugeicons/core-free-icons/Wallet01Icon";
-import { useEventListener } from "@outlayr/shared/lifecycle";
+import { useHotkeys } from "@tanstack/react-hotkeys";
 import { AreaChart } from "panelui-web/area-chart";
 import { useContext, useState } from "react";
 import { useIntlayer } from "react-intlayer";
@@ -135,36 +135,13 @@ function useMeasures(model: OverviewModel, ledger: Ledger): Measure[] {
 const clamp = (value: number, low: number, high: number) => Math.min(Math.max(value, low), high);
 
 function useFindingKeys(active: boolean, onClose: () => void, onStep: (by: 1 | -1) => void) {
-    useEventListener(
-        (listener) => {
-            document.addEventListener("keydown", listener);
-            return () => document.removeEventListener("keydown", listener);
-        },
-        (event: KeyboardEvent) => {
-            if (
-                !active ||
-                event.defaultPrevented ||
-                event.isComposing ||
-                event.metaKey ||
-                event.ctrlKey ||
-                event.altKey
-            ) {
-                return;
-            }
-            if (
-                event.target instanceof Element &&
-                event.target.closest("input, textarea, select, [contenteditable=true]")
-            ) {
-                return;
-            }
-            if (event.key === "Escape") {
-                event.preventDefault();
-                onClose();
-            } else if (event.key === "j" || event.key === "k") {
-                event.preventDefault();
-                onStep(event.key === "j" ? 1 : -1);
-            }
-        }
+    useHotkeys(
+        [
+            { callback: onClose, hotkey: "Escape", options: { ignoreInputs: true } },
+            { callback: () => onStep(1), hotkey: "J" },
+            { callback: () => onStep(-1), hotkey: "K" },
+        ],
+        { enabled: active, ignoreDefaultPrevented: true }
     );
 }
 

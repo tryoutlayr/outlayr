@@ -2,6 +2,7 @@ import { api } from "@outlayr/backend/convex/_generated/api";
 import { ledgerGlance } from "@outlayr/money/ledger-view";
 import type { LedgerOpening } from "@outlayr/money/ledger-view";
 import { useEventListener, useMirror, useOnMount, useTimers } from "@outlayr/shared/lifecycle";
+import { useHotkey } from "@tanstack/react-hotkeys";
 import { useQuery } from "@tanstack/react-query";
 import {
     Navigate,
@@ -31,7 +32,7 @@ import { dashboardSearch, searchPatch } from "@/components/dashboard/shell/filte
 import type { DashboardSearch, FilterPatch } from "@/components/dashboard/shell/filters";
 import { NoticesProvider } from "@/components/dashboard/shell/notifications";
 import { PageBar } from "@/components/dashboard/shell/page-bar";
-import { paletteListening, setPaletteOpen } from "@/components/dashboard/shell/palette-open";
+import { setPaletteOpen, usePaletteOpen } from "@/components/dashboard/shell/palette-open";
 import { DashboardShell } from "@/components/dashboard/shell/shell";
 import { StatusBarsProvider, SyncCard, leaveSession } from "@/components/dashboard/shell/status";
 import { Brand } from "@/components/logo-mark";
@@ -428,22 +429,10 @@ function LostProfile({ profileId }: { profileId: string | null }) {
     return null;
 }
 
-/** The palette is off the first paint, so mod+k pressed before it mounts opens it from here. */
-function EarlyPaletteHotkey() {
-    useOnMount(() => {
-        const open = (event: KeyboardEvent) => {
-            // Same match as PanelUI's mod+k: the platform's mod key, without shift or alt.
-            const apple = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
-            const mod = apple ? event.metaKey : event.ctrlKey;
-            if (paletteListening() || !mod || event.shiftKey || event.altKey || event.code !== "KeyK") {
-                return;
-            }
-            event.preventDefault();
-            setPaletteOpen(true);
-        };
-        window.addEventListener("keydown", open);
-        return () => window.removeEventListener("keydown", open);
-    });
+/** The palette is off the first paint, so the key that opens it lives here; the open palette closes itself. */
+function PaletteHotkey() {
+    const open = usePaletteOpen();
+    useHotkey("Mod+K", () => setPaletteOpen(true), { conflictBehavior: "allow", enabled: !open });
     return null;
 }
 
@@ -573,7 +562,7 @@ function LiveDashboard({ bare, books, children }: { bare: boolean; books: Ledger
                                     />
                                 ) : null}
                                 {content}
-                                <EarlyPaletteHotkey />
+                                <PaletteHotkey />
                                 <LimitPaywallHost />
                                 <Suspense fallback={null}>
                                     <CommandPalette />

@@ -1,7 +1,8 @@
 import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
 import ArrowUp01Icon from "@hugeicons/core-free-icons/ArrowUp01Icon";
 import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
-import { useEventListener, useOnChange } from "@outlayr/shared/lifecycle";
+import { useOnChange } from "@outlayr/shared/lifecycle";
+import { useHotkeys } from "@tanstack/react-hotkeys";
 import { useBlocker } from "@tanstack/react-router";
 import { Button } from "panelui-web/button";
 import { useRef, useState } from "react";
@@ -25,9 +26,6 @@ import type { ReviewEditor } from "./entry-form";
 import { ReviewEvidence } from "./review-evidence";
 import { ReviewList } from "./review-list";
 import type { LedgerList } from "./use-ledger-list";
-
-const TYPING =
-    "input, textarea, select, [contenteditable=true], [role=listbox], [role=menu], [role=dialog], [role=alertdialog]";
 
 const nextAfter = (rows: readonly FoldedRow[], skipped: ReadonlySet<string>, id: string) => {
     const at = rows.findIndex((row) => row.id === id);
@@ -152,50 +150,27 @@ function useReviewQueue({ activeId, dirty, onDirtyChange, onExit, onReview, onSe
         }
     };
 
-    useEventListener(
-        (listener) => {
-            document.addEventListener("keydown", listener);
-            return () => document.removeEventListener("keydown", listener);
-        },
-        (event: KeyboardEvent) => {
-            // Esc in the editor's own field leaves the desk, as it closes the entry sheet's fields.
-            const fieldEscape =
-                event.key === "Escape" &&
-                event.target instanceof Element &&
-                event.target.matches("input, textarea, select") &&
-                event.target.closest("[data-review-desk]") !== null;
-            if (
-                event.defaultPrevented ||
-                event.isComposing ||
-                event.metaKey ||
-                event.ctrlKey ||
-                event.altKey ||
-                (!fieldEscape && event.target instanceof Element && event.target.closest(TYPING))
-            ) {
-                return;
-            }
-            if (event.key === "Escape") {
-                event.preventDefault();
-                leave();
-                return;
-            }
-            if (active === undefined || skipped.size === rows.length) {
-                return;
-            }
-            if (event.key === "j") {
-                const id = nextOf(rows, skipped, active.id);
-                if (id !== undefined) {
-                    event.preventDefault();
-                    goTo(id);
-                }
-            } else if (event.key === "k") {
-                const id = before(rows, skipped, active.id);
-                if (id !== undefined) {
-                    event.preventDefault();
-                    goTo(id);
-                }
-            }
+    const stepping = active !== undefined && skipped.size !== rows.length;
+    const stepTo = (id: string | undefined) => {
+        if (id !== undefined) {
+            goTo(id);
         }
+    };
+    useHotkeys(
+        [
+            { callback: leave, hotkey: "Escape" },
+            {
+                callback: () => stepTo(active && nextOf(rows, skipped, active.id)),
+                hotkey: "J",
+                options: { enabled: stepping },
+            },
+            {
+                callback: () => stepTo(active && before(rows, skipped, active.id)),
+                hotkey: "K",
+                options: { enabled: stepping },
+            },
+        ],
+        { ignoreDefaultPrevented: true }
     );
 
     return {

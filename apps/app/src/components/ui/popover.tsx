@@ -3,6 +3,8 @@ import type { ComponentProps } from "react";
 
 import { cn } from "@/lib/utils";
 
+import { OverlayHotkeys } from "./overlay-hotkeys";
+
 export { Popover } from "@base-ui/react/popover";
 
 type PopoverContentProps = Pick<
@@ -40,7 +42,7 @@ export function PopoverContent({
                     data-slot="popover"
                     finalFocus={finalFocus}
                 >
-                    {children}
+                    <OverlayHotkeys>{children}</OverlayHotkeys>
                 </Popover.Popup>
             </Popover.Positioner>
         </Popover.Portal>

@@ -3,6 +3,7 @@ import type { ComponentProps } from "react";
 
 import { cn } from "@/lib/utils";
 
+import { OverlayHotkeys } from "./overlay-hotkeys";
 import "./close-press";
 
 type ContentProps = ComponentProps<typeof AlertDialog.Content>;
@@ -13,6 +14,10 @@ interface CloseFocus {
 }
 
 /** Portaled outside the shell, so it carries the shell's tokens itself. */
-export function AlertDialogContent({ className, ...props }: ContentProps & CloseFocus) {
-    return <AlertDialog.Content className={cn("app-shell ph-no-capture", className)} {...props} />;
+export function AlertDialogContent({ children, className, ...props }: ContentProps & CloseFocus) {
+    return (
+        <AlertDialog.Content className={cn("app-shell ph-no-capture", className)} {...props}>
+            <OverlayHotkeys>{children}</OverlayHotkeys>
+        </AlertDialog.Content>
+    );
 }

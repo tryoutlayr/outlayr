@@ -1,7 +1,7 @@
 import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
 import ArrowUp01Icon from "@hugeicons/core-free-icons/ArrowUp01Icon";
 import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
-import { useEventListener } from "@outlayr/shared/lifecycle";
+import { useHotkeys } from "@tanstack/react-hotkeys";
 import { Button } from "panelui-web/button";
 import { Sheet } from "panelui-web/sheet";
 import { useState } from "react";
@@ -21,11 +21,6 @@ export function useDockOpening(id: string | null) {
     return dock.animate;
 }
 
-const IME_KEY_CODE = 229;
-
-// Keys typed into these belong to the control, not to the panel around it.
-const CONTROL_TARGETS = "input, textarea, select, [contenteditable=true], [role=listbox], [role=menu]";
-
 /** The panel is no dialog, so it only takes keys while focus is inside it, on a row that opens it, or on the body. */
 export function useDockedKeys({
     active,
@@ -38,48 +33,25 @@ export function useDockedKeys({
     onStep: ((by: 1 | -1) => void) | null;
     surface: RefObject<HTMLElement | null>;
 }) {
-    useEventListener(
-        (listener) => {
-            document.addEventListener("keydown", listener);
-            return () => document.removeEventListener("keydown", listener);
-        },
-        (event: KeyboardEvent) => {
-            if (
-                !active ||
-                event.defaultPrevented ||
-                event.isComposing ||
-                event.keyCode === IME_KEY_CODE ||
-                event.metaKey ||
-                event.ctrlKey ||
-                event.altKey
-            ) {
-                return;
-            }
-            const { target } = event;
-            const inPanel = target instanceof Node && surface.current?.contains(target) === true;
-            const onBody = target === document.body || target === document.documentElement || target === document;
-            const onOpener = target instanceof Element && target.closest("[data-recurring-opener]") !== null;
-            const onSheet = target instanceof Element && target === surface.current?.closest("[role=dialog]");
-            if (!(inPanel || onBody || onOpener || onSheet)) {
-                return;
-            }
-            if (target instanceof Element) {
-                if (target.closest(CONTROL_TARGETS) !== null) {
-                    return;
-                }
-                // A dialog on top owns the keys; the sheet's own dialog also holds this panel.
-                const dialog = target.closest("[role=dialog], [role=alertdialog]");
-                if (dialog !== null && !(surface.current !== null && dialog.contains(surface.current))) {
-                    return;
-                }
-            }
-            if (event.key === "Escape") {
-                event.preventDefault();
-                onClose();
-            } else if (onStep !== null && (event.key === "j" || event.key === "k")) {
-                onStep(event.key === "j" ? 1 : -1);
-            }
+    const ours = ({ target }: KeyboardEvent) =>
+        target === document.body ||
+        target === document.documentElement ||
+        (target instanceof Node && surface.current?.contains(target) === true) ||
+        (target instanceof Element &&
+            (target.closest("[data-recurring-opener]") !== null ||
+                target === surface.current?.closest("[role=dialog]")));
+    const when = (run: () => void) => (event: KeyboardEvent) => {
+        if (ours(event)) {
+            run();
         }
+    };
+    useHotkeys(
+        [
+            { callback: when(onClose), hotkey: "Escape" },
+            { callback: when(() => onStep?.(1)), hotkey: "J", options: { enabled: onStep !== null } },
+            { callback: when(() => onStep?.(-1)), hotkey: "K", options: { enabled: onStep !== null } },
+        ],
+        { enabled: active, ignoreDefaultPrevented: true }
     );
 }
 

@@ -1,7 +1,8 @@
 // Adapted from PanelUI NavRail (MIT), web-v0.18.0
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
-import { useEventListener, useLatest, useWhen } from "@outlayr/shared/lifecycle";
+import { useLatest, useWhen } from "@outlayr/shared/lifecycle";
+import { useHotkey } from "@tanstack/react-hotkeys";
 import { Sheet } from "panelui-web/sheet";
 import { createContext, isValidElement, useContext, useId, useState } from "react";
 import type {
@@ -119,8 +120,6 @@ export interface SidebarProviderProps extends Omit<ComponentProps<"div">, "class
     onCollapsedChange?: (collapsed: boolean) => void;
     /** The fold the first frame paints, read from a cookie on the server. Default open. */
     defaultCollapsed?: boolean;
-    /** The key that folds the rail from anywhere on the page. `false` turns it off. Default `'b'`. */
-    shortcutKey?: string | false;
     /** The viewport width in rem below which the rail is a drawer. Default `48`. */
     mobileBreakpoint?: number;
     className?: string;
@@ -134,7 +133,6 @@ function SidebarProvider({
     collapsed: collapsedProp,
     onCollapsedChange,
     defaultCollapsed = false,
-    shortcutKey = "b",
     mobileBreakpoint = 48,
     className,
     children,
@@ -165,41 +163,8 @@ function SidebarProvider({
         }
     };
 
-    // The shortcut belongs to the shell, not to focus: it works from anywhere on the page, but not from
-    // inside a field where the letter is being typed.
-    const shortcut = shortcutKey === false ? null : shortcutKey.toLowerCase();
-    useEventListener(
-        (listener) => {
-            if (shortcut === null) {
-                return () => undefined;
-            }
-            window.addEventListener("keydown", listener);
-            return () => window.removeEventListener("keydown", listener);
-        },
-        (event: globalThis.KeyboardEvent) => {
-            if (shortcut === null || event.defaultPrevented) {
-                return;
-            }
-            if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) {
-                return;
-            }
-            if (event.key.toLowerCase() !== shortcut) {
-                return;
-            }
-            const { target } = event;
-            if (target instanceof HTMLElement) {
-                if (target.isContentEditable) {
-                    return;
-                }
-                if (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT") {
-                    return;
-                }
-            }
-            event.preventDefault();
-            toggle();
-        },
-        [shortcut]
-    );
+    // Works from anywhere on the page, but not from inside a field where the letter is being typed.
+    useHotkey("Mod+B", toggle, { ignoreDefaultPrevented: true, ignoreInputs: true });
 
     const value: SidebarState = { collapsed, mobile, mobileOpen, setCollapsed, setMobileOpen, toggle };
 

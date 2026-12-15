@@ -9,6 +9,7 @@ import Upload04Icon from "@hugeicons/core-free-icons/Upload04Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import type { IconSvgElement } from "@hugeicons/react";
 import { accountLook } from "@outlayr/money/ledger-log";
+import { useHotkey } from "@tanstack/react-hotkeys";
 import { useNavigate } from "@tanstack/react-router";
 import { Button } from "panelui-web/button";
 import { Command } from "panelui-web/command";
@@ -27,7 +28,7 @@ import { useDisplayFormat } from "@/lib/ledger-settings";
 import { viewTransition } from "@/lib/motion";
 import { photoSrc } from "@/lib/photo-src";
 
-import { setPaletteOpen, usePaletteListening, usePaletteOpen } from "./palette-open";
+import { setPaletteOpen, usePaletteOpen } from "./palette-open";
 
 const ROW = "h-[2.375rem] gap-3 px-3 text-sm [&>span[aria-hidden]]:size-6";
 const ENTRY_LIMIT = 5;
@@ -140,7 +141,6 @@ function paletteSearch(ledger: Ledger, needle: string, locale: string) {
 
 export function CommandPalette() {
     const open = usePaletteOpen();
-    usePaletteListening();
     const [search, setSearch] = useState("");
     const [firstRows, setFirstRows] = useState<string[] | null>(null);
     const query = useDeferredValue(search);
@@ -178,6 +178,7 @@ export function CommandPalette() {
         setPaletteOpen(false);
         setSearch("");
     };
+    useHotkey("Mod+K", close, { conflictBehavior: "allow", enabled: open });
     const seeAll = () => {
         close();
         void navigate({ search: (prev) => ({ accounts: prev.accounts, q: query.trim() }), to: "/transactions" });
@@ -194,7 +195,7 @@ export function CommandPalette() {
     return (
         <Command.Dialog
             className="app-shell ph-no-capture app-palette max-w-[40rem] transition-none"
-            hotkey="mod+k"
+            hotkey={null}
             label={copy.label.value}
             onOpenChange={(next) => {
                 if (!next) {

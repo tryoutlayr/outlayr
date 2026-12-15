@@ -5,6 +5,7 @@ import { useIntlayer } from "react-intlayer";
 import { useWide } from "@/components/dashboard/insights/use-wide";
 import { cn } from "@/lib/utils";
 
+import { OverlayHotkeys } from "./overlay-hotkeys";
 import "./close-press";
 
 type ContentProps = ComponentProps<typeof Sheet.Content>;
@@ -74,7 +75,7 @@ export function SheetContent({
         >
             {corner ? <Sheet.Close aria-label={close.value} className="absolute end-4 top-4 z-10" /> : null}
             {header}
-            {children}
+            {inline ? children : <OverlayHotkeys>{children}</OverlayHotkeys>}
         </Sheet.Content>
     );
 }

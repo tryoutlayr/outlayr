@@ -11,7 +11,8 @@ import Store01Icon from "@hugeicons/core-free-icons/Store01Icon";
 import TickDouble02Icon from "@hugeicons/core-free-icons/TickDouble02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { accountLook } from "@outlayr/money/ledger-log";
-import { useEventListener, useOnMount, useTimers } from "@outlayr/shared/lifecycle";
+import { useOnMount, useTimers } from "@outlayr/shared/lifecycle";
+import { useHotkeys } from "@tanstack/react-hotkeys";
 import { Link } from "@tanstack/react-router";
 import { Button } from "panelui-web/button";
 import { Menu } from "panelui-web/menu";
@@ -43,15 +44,11 @@ import { EntryRecord } from "./entry-record";
 import { installmentTags, tally, transferMoves } from "./model";
 import { useRowWrites } from "./row-actions";
 import { RuleDialog } from "./rule-dialog";
-import { IME_KEY_CODE } from "./tag-picker";
 import { TransferEditor } from "./transfer-editor";
 import { TransferImpact } from "./transfer-impact";
 import { useWeekday } from "./use-day-title";
 
 const ISO_CURRENCY = /^[A-Z]{3,4}$/u;
-const HUSHED_TARGETS =
-    "input, textarea, select, [contenteditable=true], [role=listbox], [role=menu], [data-slot=popover]";
-
 function Line({ children, label, onPress }: { children: ReactNode; label: ReactNode; onPress?: () => void }) {
     return (
         <SheetRow
@@ -287,7 +284,6 @@ export function EntrySheet({
     const { detail } = useIntlayer("dashboard-transactions");
     const { ledger } = useDashboard();
     const { open } = useAccountFlows();
-    const surface = useRef<HTMLDivElement | null>(null);
     // The sheet slides out after row clears, and it should carry the entry with it.
     const [shown, setShown] = useState(row);
     const [doomed, setDoomed] = useState<FoldedRow | null>(null);
@@ -334,7 +330,6 @@ export function EntrySheet({
     const body = shown ? (
         <EntryBody
             active={row !== null}
-            confirming={doomed !== null}
             key={shown.id}
             onClose={closeToOpener}
             author={author}
@@ -345,7 +340,6 @@ export function EntrySheet({
             row={shown}
             start={start}
             step={step}
-            surface={surface}
         />
     ) : null;
     const panel = (
@@ -354,12 +348,7 @@ export function EntrySheet({
             open={row !== null}
             side={wide ? "right" : "bottom"}
         >
-            <SheetContent
-                ref={surface}
-                className="flex min-h-0 flex-col"
-                showClose={false}
-                size={wide ? "auto" : "full"}
-            >
+            <SheetContent className="flex min-h-0 flex-col" showClose={false} size={wide ? "auto" : "full"}>
                 <PanelBar
                     more={more}
                     onClose={closeToOpener}
@@ -640,53 +629,18 @@ function useSheetKeys(
     onDelete: () => void,
     onStep: (by: 1 | -1) => void,
     onCategory: (() => void) | undefined,
-    surface: RefObject<HTMLElement | null>,
-    active: boolean,
-    confirming: boolean
+    active: boolean
 ) {
-    useEventListener(
-        (listener) => {
-            document.addEventListener("keydown", listener);
-            return () => document.removeEventListener("keydown", listener);
-        },
-        (event: KeyboardEvent) => {
-            const fieldEscape =
-                event.key === "Escape" &&
-                event.target instanceof Element &&
-                event.target.matches("input, textarea, select") &&
-                surface.current?.contains(event.target) === true;
-            if (
-                !active ||
-                confirming ||
-                event.defaultPrevented ||
-                event.isComposing ||
-                event.keyCode === IME_KEY_CODE ||
-                event.metaKey ||
-                event.ctrlKey ||
-                event.altKey ||
-                (!fieldEscape && event.target instanceof Element && event.target.closest(HUSHED_TARGETS))
-            ) {
-                return;
-            }
-            if (event.target instanceof Element) {
-                // A confirm or picker on top owns the keys; the sheet's own dialog also holds this panel.
-                const dialog = event.target.closest("[role=dialog], [role=alertdialog]");
-                if (dialog !== null && !(surface.current !== null && dialog.contains(surface.current))) {
-                    return;
-                }
-            }
-            if (event.key === "Escape") {
-                event.preventDefault();
-                onClose();
-            } else if (event.key === "Delete" || event.key === "Backspace") {
-                onDelete();
-            } else if (event.key === "c" && onCategory) {
-                event.preventDefault();
-                onCategory();
-            } else if (event.key === "j" || event.key === "k") {
-                onStep(event.key === "j" ? 1 : -1);
-            }
-        }
+    useHotkeys(
+        [
+            { callback: onClose, hotkey: "Escape" },
+            { callback: onDelete, hotkey: "Delete" },
+            { callback: onDelete, hotkey: "Backspace" },
+            { callback: () => onCategory?.(), hotkey: "C", options: { enabled: onCategory !== undefined } },
+            { callback: () => onStep(1), hotkey: "J" },
+            { callback: () => onStep(-1), hotkey: "K" },
+        ],
+        { enabled: active, ignoreDefaultPrevented: true }
     );
 }
 
@@ -716,7 +670,6 @@ function OpenPicker({ trigger }: { trigger: RefObject<HTMLButtonElement | null> 
 
 function EntryBody({
     active,
-    confirming,
     onClose,
     author,
     onDelete,
@@ -726,12 +679,9 @@ function EntryBody({
     row,
     start,
     step,
-    surface,
 }: Omit<EntrySheetProps, "position" | "row"> & {
     active: boolean;
-    confirming: boolean;
     row: FoldedRow;
-    surface: RefObject<HTMLElement | null>;
 }) {
     const { ledger } = useDashboard();
     const { open } = useAccountFlows();
@@ -751,7 +701,7 @@ function EntryBody({
             setEditing("category");
         }
     };
-    useSheetKeys(onClose, remove, onStep, doc ? openCategory : undefined, surface, active, confirming);
+    useSheetKeys(onClose, remove, onStep, doc ? openCategory : undefined, active);
     const done = (
         <Actions
             primary={

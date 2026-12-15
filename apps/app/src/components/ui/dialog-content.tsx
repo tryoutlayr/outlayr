@@ -4,6 +4,7 @@ import type { ComponentProps } from "react";
 
 import { cn } from "@/lib/utils";
 
+import { OverlayHotkeys } from "./overlay-hotkeys";
 import "./close-press";
 
 type ContentProps = ComponentProps<typeof Dialog.Content>;
@@ -14,7 +15,13 @@ interface CloseFocus {
 }
 
 /** Portaled outside the shell, so it carries the shell's tokens itself. */
-export function DialogContent({ className, finalFocus, onFocusCapture, ...props }: ContentProps & CloseFocus) {
+export function DialogContent({
+    children,
+    className,
+    finalFocus,
+    onFocusCapture,
+    ...props
+}: ContentProps & CloseFocus) {
     const popupRef = useRef<HTMLDivElement | null>(null);
     // Keyed by popup, not cleared on unmount: StrictMode's extra ref cleanup would drop it.
     const [opener, setOpener] = useState<{ popup: HTMLElement; from: HTMLElement } | null>(null);
@@ -55,6 +62,8 @@ export function DialogContent({ className, finalFocus, onFocusCapture, ...props 
             }}
             ref={trackPopup}
             {...props}
-        />
+        >
+            <OverlayHotkeys>{children}</OverlayHotkeys>
+        </Dialog.Content>
     );
 }

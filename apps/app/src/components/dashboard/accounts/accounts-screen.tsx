@@ -5,7 +5,7 @@ import CalendarCheckIn01Icon from "@hugeicons/core-free-icons/CalendarCheckIn01I
 import CreditCardIcon from "@hugeicons/core-free-icons/CreditCardIcon";
 import Upload04Icon from "@hugeicons/core-free-icons/Upload04Icon";
 import Wallet05Icon from "@hugeicons/core-free-icons/Wallet05Icon";
-import { useEventListener } from "@outlayr/shared/lifecycle";
+import { useHotkeys } from "@tanstack/react-hotkeys";
 import { Link } from "@tanstack/react-router";
 import { Button } from "panelui-web/button";
 import { Frame } from "panelui-web/frame";
@@ -30,7 +30,6 @@ import { useViewport } from "@/lib/viewport";
 import { useDocked } from "../insights/use-wide";
 import { PanelAside } from "../panel-aside";
 import { RollingMoney } from "../transactions/rolling-money";
-import { IME_KEY_CODE } from "../transactions/tag-picker";
 import { AccountDock } from "./account-dock";
 import { AccountsTable, ArchivedCard, RelatedPanels } from "./accounts-table";
 import { Card, ICON_TILE, ROW, Section } from "./accounts-ui";
@@ -56,8 +55,6 @@ import { WorthChart } from "./worth-chart";
 const UPCOMING_DAYS = 30;
 const UPCOMING_ROWS = 5;
 const LIST_CHART = 4.2;
-const TYPING =
-    "input, textarea, select, [contenteditable=true], [role=listbox], [role=menu], [role=dialog], [role=alertdialog]";
 
 function useAccountsModel(): AccountsModel {
     const { ledger, overview, accountWorth } = useDashboard();
@@ -336,28 +333,12 @@ export function AccountsScreen({
         setStep({ dir: by === 1 ? "next" : "prev", id: next.id });
         onSearch({ account: next.id }, { replace: true });
     };
-    useEventListener(
-        (listener) => {
-            document.addEventListener("keydown", listener);
-            return () => document.removeEventListener("keydown", listener);
-        },
-        (event: KeyboardEvent) => {
-            if (
-                !docked ||
-                event.isComposing ||
-                event.keyCode === IME_KEY_CODE ||
-                event.metaKey ||
-                event.ctrlKey ||
-                event.altKey ||
-                (event.target instanceof Element && event.target.closest(TYPING))
-            ) {
-                return;
-            }
-            if (event.key === "j" || event.key === "k") {
-                event.preventDefault();
-                go(event.key === "j" ? 1 : -1);
-            }
-        }
+    useHotkeys(
+        [
+            { callback: () => go(1), hotkey: "J" },
+            { callback: () => go(-1), hotkey: "K" },
+        ],
+        { enabled: docked }
     );
 
     return (

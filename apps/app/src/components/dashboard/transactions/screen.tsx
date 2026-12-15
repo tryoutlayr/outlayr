@@ -6,7 +6,8 @@ import CoinsDollarIcon from "@hugeicons/core-free-icons/CoinsDollarIcon";
 import Invoice01Icon from "@hugeicons/core-free-icons/Invoice01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { placed } from "@outlayr/money/ledger-log";
-import { useEventListener, useOnChange } from "@outlayr/shared/lifecycle";
+import { useOnChange } from "@outlayr/shared/lifecycle";
+import { useHotkeys } from "@tanstack/react-hotkeys";
 import { useMatch } from "@tanstack/react-router";
 import { Button } from "panelui-web/button";
 import { Chip } from "panelui-web/chip";
@@ -65,8 +66,6 @@ import type { ViewDialog } from "./view-dialogs";
 import { ViewTabs, useTabNames } from "./view-tabs";
 
 const PAGE_SIZE = 15;
-const TYPING =
-    "input, textarea, select, [contenteditable=true], [role=listbox], [role=menu], [role=dialog], [role=alertdialog]";
 const NO_ROWS: readonly FoldedRow[] = [];
 
 const CLEARED: SearchPatch = {
@@ -499,29 +498,14 @@ function Keys({
     open: boolean;
     searchField: RefObject<HTMLInputElement | null>;
 }) {
-    useEventListener(
-        (listener) => {
-            document.addEventListener("keydown", listener);
-            return () => document.removeEventListener("keydown", listener);
-        },
-        (event: KeyboardEvent) => {
-            if (
-                event.metaKey ||
-                event.ctrlKey ||
-                event.altKey ||
-                (event.target instanceof Element && event.target.closest(TYPING))
-            ) {
-                return;
-            }
-            if (event.key === "/" && !open) {
-                event.preventDefault();
-                searchField.current?.focus();
-            } else if ((event.key === "j" || event.key === "k") && !open) {
-                onStep(event.key === "j" ? 1 : -1);
-            } else if (event.key === "Escape" && !open) {
-                onClear();
-            }
-        }
+    useHotkeys(
+        [
+            { callback: () => searchField.current?.focus(), hotkey: "/" },
+            { callback: () => onStep(1), hotkey: "J" },
+            { callback: () => onStep(-1), hotkey: "K" },
+            { callback: onClear, hotkey: "Escape", options: { ignoreInputs: true } },
+        ],
+        { enabled: !open }
     );
     return null;
 }
