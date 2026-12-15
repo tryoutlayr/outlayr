@@ -269,7 +269,10 @@ function landing(h: History, trace: readonly Observation[]) {
             preset: key.startsWith("preset:") ? key.split(":")[2] : undefined,
         };
     });
-    return { categories: sorted(categories), entries: sorted(h.sources.map((s) => [s.uid, keyOf(s)])) };
+    return {
+        categories: sorted(categories),
+        entries: sorted(h.sources.map((s) => ({ note: s.uid, categoryKey: keyOf(s) }))),
+    };
 }
 
 function nameClaims(h: History) {
@@ -546,6 +549,7 @@ describe("import category plan", () => {
         },
         owns: [
             "src/plan.ts#planCategories",
+            "src/plan.ts#planPlainEntries",
             "src/plan.ts#categoryChoiceKey",
             "src/plan.ts#parentOf",
             "src/plan.ts#ensureExisting",
@@ -596,7 +600,7 @@ describe("import category plan", () => {
                     preset: identity,
                 })
             );
-            const entries = plan.entries.map(({ note, categoryKey }) => [note, categoryKey]);
+            const entries = plan.entries.map(({ note, categoryKey }) => ({ note, categoryKey }));
             return (
                 differs("written", "landing", { categories: sorted(categories), entries: sorted(entries) }, expected) ??
                 pass
@@ -795,7 +799,7 @@ describe("import category plan", () => {
             authority: `${decision}Parents come before their children in the plan.`,
             limits: "Existing parent ids already exist in the ledger. No order is imposed on independent categories.",
         },
-        owns: ["src/plan.ts#orderCategories"],
+        owns: ["src/plan.ts#buildImportPlan"],
         histories: { enumerated: landings, states: ["parent first", "child first", "preset parent"] },
         model: (h: History) =>
             h.sources.flatMap((s) => {
@@ -848,7 +852,7 @@ describe("import category plan", () => {
             }Reuse planned or existing Other for expenses and Other income for income, creating one only when needed.`,
             limits: "Ordinary entries with missing, skipped or new categories. English fallback names.",
         },
-        owns: ["src/plan.ts#applyUncategorized", "src/plan.ts#otherKey"],
+        owns: ["src/plan.ts#buildImportPlan"],
         histories: {
             enumerated: uncategorized,
             states: [
@@ -928,7 +932,7 @@ describe("import category plan", () => {
             }Combine brought limits by category, omitting skipped categories and destinations with budgets.`,
             limits: "Expense limits in USD, including absent limits and exact quarter-dollar amounts. No currency conversion.",
         },
-        owns: ["src/plan.ts#planBudgets", "src/plan.ts#categoryChoiceKey"],
+        owns: ["src/plan.ts#buildImportPlan"],
         histories: { enumerated: limits, states: ["combined", "protected", "skipped", "declined", "absent", "child"] },
         reached: (h) => {
             const states = [];

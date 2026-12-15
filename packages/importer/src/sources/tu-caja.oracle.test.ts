@@ -12,6 +12,7 @@ import type { TuCajaReading } from "./tu-caja";
 type DayKind = "iso" | "dmy" | "serial" | "compact" | "badCal" | "blank";
 
 interface RowSpec {
+    invalidAmount?: Cell;
     state: number;
     tipo: number;
     whole: number;
@@ -153,7 +154,7 @@ function sheetOf(spec: Spec): Uint8Array {
         const title = ACCOUNTS[row.account] ?? "Efectivo";
         rows.push([
             "nota",
-            groupedText(row),
+            row.invalidAmount ?? groupedText(row),
             dayCell(row),
             "Varios",
             tipoWord(row),
@@ -197,7 +198,7 @@ function modelOf(spec: Spec): ModelRow[] {
             cents,
             day,
             income: row.tipo !== 0 && row.tipo % 2 === 0,
-            readable: row.state !== 0 && row.tipo !== 0 && cents !== 0 && day != null,
+            readable: row.invalidAmount == null && row.state !== 0 && row.tipo !== 0 && cents !== 0 && day != null,
             row: index,
             title: ACCOUNTS[row.account] ?? "Efectivo",
         };
@@ -265,10 +266,12 @@ const rowFields = {
     year: fc.integer({ min: 2020, max: 2030 }),
 };
 
-const specArbitrary = fc.record({ rows: fc.array(fc.record(rowFields), { maxLength: 8 }) });
-const rowWithUnreadableDay = fc.record({
-    ...rowFields,
-    dayKind: fc.oneof(rowFields.dayKind, fc.constant("blank" as const)),
+const specArbitrary: fc.Arbitrary<Spec> = fc.record({ rows: fc.array(fc.record(rowFields), { maxLength: 8 }) });
+const readableOrBlankDay = { ...rowFields, dayKind: fc.oneof(rowFields.dayKind, fc.constant("blank" as const)) };
+const rowWithUnreadableDay = fc.record(readableOrBlankDay);
+const rowWithUnreadableCells = fc.record({
+    ...readableOrBlankDay,
+    invalidAmount: fc.constantFrom("", "  ", "invalid", "N/A", Number.NaN),
 });
 
 const goodRow = (overrides: Partial<RowSpec> = {}): RowSpec => ({ ...ANCHOR, whole: 10, ...overrides });
@@ -418,6 +421,15 @@ function drive(spec: Spec, observe: (checkpoint: string, value: unknown) => void
     }
     if (spec.rows.some((row) => row.dayKind === "blank")) {
         observe("reach", "blank day");
+    }
+    if (spec.rows.some((row) => typeof row.invalidAmount === "string" && row.invalidAmount.trim() === "")) {
+        observe("reach", "blank amount");
+    }
+    if (spec.rows.some((row) => typeof row.invalidAmount === "string" && row.invalidAmount.trim())) {
+        observe("reach", "invalid amount");
+    }
+    if (spec.rows.some((row) => typeof row.invalidAmount === "number")) {
+        observe("reach", "nonfinite amount");
     }
     if (spec.rows.some((row) => row.dayKind === "compact")) {
         observe("reach", "compact day");
@@ -613,9 +625,9 @@ type DetailPlan = ReturnType<typeof resolveDetails>;
 
 function driveDetails(project: (reading: TuCajaReading) => unknown) {
     return ({ rows, fallback }: DetailPlan, observe: (checkpoint: string, value: unknown) => void) => {
-        const cells = rows.map((row) => [
+        const cells = rows.map((row, index) => [
             row.name,
-            10,
+            10 + index,
             row.day,
             row.category,
             row.income ? "Ingreso" : "Gasto",
@@ -739,7 +751,383 @@ function timestamps({ snapshot }: TuCajaReading) {
     return snapshot.entries.map(({ createdAt, note }) => ({ createdAt, note }));
 }
 
+const decision = "Decision by Daniel Esteves (GitHub danestves), 2026-12-15: ";
+type Column = (typeof HEADER)[number];
+const required = ["Monto", "Fecha", "Tipo", "Cuenta", "Categoría"] as const;
+const leftmostValues = {
+    Monto: 75,
+    Fecha: "2024-02-29",
+    Tipo: "Gasto",
+    Cuenta: "Banco",
+    Categoría: "Viaje",
+    Nombre: "Taxi",
+    Estado: "completed",
+};
+const duplicateValues = {
+    Monto: 10,
+    Fecha: "2025-04-01",
+    Tipo: "Ingreso",
+    Cuenta: "Caja",
+    Categoría: "Ventas",
+    Nombre: "Pago",
+    Estado: "pendiente",
+};
+const folded = {
+    Monto: "  ¡MÓnTo!",
+    Fecha: "(FéchA)",
+    Tipo: "¿TíPo?",
+    Cuenta: "CUÉNTA:",
+    Categoría: "CATEGORIA.",
+    Nombre: "NÓMBRE",
+    Estado: "ESTÁDO",
+};
+interface Workbook {
+    format: "text" | "zip" | "truncated" | "oversized" | "xlsx";
+    columns: readonly Column[];
+    duplicate?: Column;
+}
+const workbooks: Workbook[] = [
+    { format: "text", columns: [] },
+    { format: "zip", columns: [] },
+    { format: "truncated", columns: HEADER },
+    { format: "oversized", columns: HEADER },
+    { format: "xlsx", columns: [] },
+    { format: "xlsx", columns: required },
+    ...required.map((missing) => ({ format: "xlsx" as const, columns: HEADER.filter((c) => c !== missing) })),
+    ...HEADER.map((duplicate) => ({ format: "xlsx" as const, columns: HEADER.toReversed(), duplicate })),
+];
+
+function workbookBytes({ format, columns, duplicate }: Workbook) {
+    if (format === "text") {
+        return strToU8("Monto,Fecha,Tipo,Cuenta,Categoría");
+    }
+    if (format === "zip") {
+        return zipSync({ "other.txt": strToU8("not a workbook") });
+    }
+    const titles = columns.map((c) => folded[c]);
+    const values = columns.map((c) => leftmostValues[c]);
+    if (duplicate) {
+        titles.push(duplicate);
+        values.push(duplicateValues[duplicate]);
+    }
+    const bytes = xlsx(columns.length ? [titles, values] : []);
+    if (format === "truncated") {
+        return bytes.slice(0, bytes.length / 2);
+    }
+    if (format === "oversized") {
+        // Declare an oversized ZIP member without allocating the expanded workbook.
+        const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+        const directory = view.getUint32(bytes.length - 6, true);
+        view.setUint32(directory + 24, 51 * 1024 * 1024, true);
+    }
+    return bytes;
+}
+
+function workbookModel({ format, columns }: Workbook) {
+    if (format === "truncated" || format === "oversized") {
+        return { ok: false, error: { kind: "damaged" } };
+    }
+    if (format !== "xlsx" || required.some((c) => !columns.includes(c))) {
+        return { ok: false, error: { kind: "notExport" } };
+    }
+    return {
+        ok: true,
+        entries: [
+            {
+                amount: leftmostValues.Monto,
+                day: leftmostValues.Fecha,
+                income: leftmostValues.Tipo === "Ingreso",
+                account: leftmostValues.Cuenta,
+                category: leftmostValues.Categoría,
+                note: columns.includes("Nombre") ? leftmostValues.Nombre : "",
+            },
+        ],
+    };
+}
+
+function readWorkbook(h: Workbook, observe: (checkpoint: string, value: unknown) => void) {
+    const bytes = workbookBytes(h);
+    try {
+        const result = readTuCajaExport(bytes, "USD");
+        if (!result.ok) {
+            observe("workbook", result);
+            return;
+        }
+        const { entries, accounts, categories } = result.reading.snapshot;
+        observe("workbook", {
+            ok: result.ok,
+            entries: entries.map(({ amount, day, income, accountUid, categoryUid, note }) => ({
+                amount,
+                day,
+                income,
+                note,
+                account: accounts.find((a) => a.uid === accountUid)?.title,
+                category: categories.find((c) => c.uid === categoryUid)?.title,
+            })),
+        });
+    } catch (error) {
+        observe("error", String(error));
+    }
+}
+
+const lastDay = 2_958_465;
+const serialStates = ["first", "zero", "before leap", "fake leap", "after leap", "last", "past end", "fraction"];
+const serialEdges = [-1, 0, 0.9, 1, 1.75, 59.99, 60, 60.5, 61, 61.75, lastDay, lastDay + 0.75, lastDay + 1];
+function serialModel(serials: number[]) {
+    const entries = serials.flatMap((serial, row) => {
+        const n = Math.trunc(serial);
+        if (n < 1 || n === 60 || n > lastDay) {
+            return [];
+        }
+        const epoch = n < 60 ? Date.UTC(1900, 0, n) : Date.UTC(1900, 2, n - 60);
+        return [{ row, day: new Date(epoch).toISOString().slice(0, 10) }];
+    });
+    return { entries, unread: serials.length - entries.length };
+}
+
+function metadataModel(plan: DetailPlan) {
+    const accounts = [...new Set(plan.read.map((r) => r.account.trim()).filter(Boolean))];
+    const categories = categoriesOf(plan).links.filter(
+        (link, i, links) =>
+            link && links.findIndex((other) => other?.title === link.title && other.income === link.income) === i
+    );
+    return {
+        accounts: accounts.map((title, position) => ({
+            title,
+            position,
+            hidden: false,
+            removed: false,
+            mmColor: null,
+            mmIcon: null,
+            storedBalance: null,
+        })),
+        categories: categories.map((link, position) => ({
+            ...link,
+            position,
+            removed: false,
+            limit: null,
+            mmColor: null,
+            mmIcon: null,
+            parentUid: null,
+        })),
+        entries: plan.rows.flatMap((row, index) =>
+            row.pending ? [] : [{ amount: 10 + index, accountAmount: 10 + index, defaultAmount: null }]
+        ),
+        transfers: [],
+        reminderCount: 0,
+        removedEntryCount: 0,
+        version: 1,
+    };
+}
+
+function metadata({ snapshot }: TuCajaReading) {
+    const { accounts, categories, entries, transfers, reminderCount, removedEntryCount, version } = snapshot;
+    return {
+        accounts: accounts
+            .map(({ title, position, hidden, removed, mmColor, mmIcon, storedBalance }) => ({
+                title,
+                position,
+                hidden,
+                removed,
+                mmColor,
+                mmIcon,
+                storedBalance,
+            }))
+            .sort((a, b) => a.position - b.position),
+        categories: categories
+            .map(({ title, income, position, removed, limit, mmColor, mmIcon, parentUid }) => ({
+                title,
+                income,
+                position,
+                removed,
+                limit,
+                mmColor,
+                mmIcon,
+                parentUid,
+            }))
+            .sort((a, b) => a.position - b.position),
+        entries: entries.map(({ amount, accountAmount, defaultAmount }) => ({ amount, accountAmount, defaultAmount })),
+        transfers,
+        reminderCount,
+        removedEntryCount,
+        version,
+    };
+}
+
 describe("tu caja export oracle", () => {
+    oracleProperty({
+        id: "tu-caja-workbook",
+        law: {
+            authority: `${decision}Non-workbooks, empty sheets and missing required headers give notExport, damaged or oversized workbooks give damaged and each folded header uses its leftmost column.`,
+            statement:
+                "For every export require Monto, Fecha, Tipo, Cuenta and Categoría folded across case, accents and punctuation, read the leftmost duplicate, return notExport for non-XLSX files, empty sheets or missing headers and damaged for corrupt or oversized XLSX.",
+            limits: "Text and unrelated ZIP inputs, a truncated archive, an oversized declared member, inline Spanish headers with surrounding punctuation and at most one duplicate.",
+        },
+        owns: ["src/sources/tu-caja.ts#readTuCajaExport"],
+        histories: {
+            enumerated: workbooks,
+            states: ["text", "zip", "truncated", "oversized", "empty", "required only", "duplicate", "missing"],
+        },
+        label: ({ format, columns, duplicate }) =>
+            duplicate ? `duplicate ${duplicate}` : `${format} ${columns.join(",")}`,
+        reached: ({ format, columns, duplicate }) => {
+            if (format !== "xlsx") {
+                return [format];
+            }
+            if (!columns.length) {
+                return ["empty"];
+            }
+            if (duplicate) {
+                return ["duplicate"];
+            }
+            return [required.every((c) => columns.includes(c)) ? "required only" : "missing"];
+        },
+        driver: readWorkbook,
+        model: workbookModel,
+        check: (_, trace, expected) => differs("workbook", "workbook", trace[0]?.value, expected) ?? pass,
+        calibrations: [
+            {
+                history: { enumerated: "duplicate Monto" },
+                law: "workbook",
+                name: "last amount wins",
+                corrupt: (trace) =>
+                    trace.map((item) => {
+                        const actual = item.value as ReturnType<typeof workbookModel>;
+                        return {
+                            ...item,
+                            value: {
+                                ...actual,
+                                entries: actual.entries?.map((row) => ({ ...row, amount: duplicateValues.Monto })),
+                            },
+                        };
+                    }),
+            },
+        ],
+    });
+
+    oracleProperty({
+        id: "tu-caja-excel-serials",
+        law: {
+            authority: `${decision}Ignore fractional time, count from 1900-01-01 at 1 and 1900-03-01 at 61, and leave serial days at or below zero, 60 or past 2958465 unread.`,
+            statement:
+                "For every Excel date the integer day names its Gregorian day, omitting the fictitious leap day at 60 and rejecting days outside 1 through 2958465, regardless of fractional time.",
+            limits: "Numeric cells in the 1900 system, including boundaries and sampled fractions. No 1904 workbooks.",
+        },
+        owns: ["src/sources/tu-caja.ts#readTuCajaExport"],
+        histories: {
+            arbitrary: fc.array(
+                fc.oneof(
+                    fc.constantFrom(...serialEdges),
+                    fc.integer({ min: -1, max: lastDay + 1 }),
+                    fc.double({ min: 1, max: lastDay + 1, noNaN: true })
+                ),
+                { maxLength: 20 }
+            ),
+            states: serialStates,
+            constructed: [
+                {
+                    name: "both epochs and the last day",
+                    build: (base: number[]) => [...serialEdges, ...base].slice(0, 20),
+                    enters: serialStates,
+                },
+            ],
+            fixedSeeds: [1],
+            runs: 80,
+        },
+        model: serialModel,
+        reached: (serials) => [
+            ...(serials.includes(1) ? ["first"] : []),
+            ...(serials.includes(0) ? ["zero"] : []),
+            ...(serials.some((n) => Math.floor(n) === 59) ? ["before leap"] : []),
+            ...(serials.includes(60) ? ["fake leap"] : []),
+            ...(serials.includes(61) ? ["after leap"] : []),
+            ...(serials.includes(lastDay) ? ["last"] : []),
+            ...(serials.includes(lastDay + 1) ? ["past end"] : []),
+            ...(serials.some((n) => !Number.isInteger(n)) ? ["fraction"] : []),
+        ],
+        driver: (serials, observe) => {
+            observeSheet(xlsx([HEADER, ...serials.map((n) => ["", 1, n, "", "Gasto", "", ""])]), observe);
+        },
+        check: (_, trace, expected) => {
+            const reading = readingOf(trace);
+            if (!reading) {
+                return violation("reading", String(trace[0]?.value), "Excel serials");
+            }
+            return (
+                differs(
+                    "reading",
+                    "Excel serials",
+                    { entries: reading.entries.map(({ row, day }) => ({ row, day })), unread: reading.unread },
+                    expected
+                ) ?? pass
+            );
+        },
+        calibrations: [
+            {
+                history: { constructed: "both epochs and the last day" },
+                law: "Excel serials",
+                name: "discard the last real day",
+                corrupt: corruptReading((reading) => ({
+                    ...reading,
+                    entries: reading.entries.filter((e) => e.day !== "9999-12-31"),
+                })),
+            },
+        ],
+    });
+
+    oracleProperty({
+        id: "tu-caja-metadata",
+        law: {
+            authority: `${decision}Accounts and categories are live and unstyled in first-appearance order across sides, accounts are visible with no stored balance, categories have no limit or parent, and version 1 contains only entries with account amount equal to amount and null default amount, without reminders or removals.`,
+            statement:
+                "Every account and category gets its first read position and null style without removal, accounts are visible with null balance, categories have null limit and parent, each entry repeats its amount in accountAmount with null defaultAmount and version 1 has no transfers, reminders or removed entries.",
+            limits: "The first worksheet with completed and pending rows, numeric amounts and Spanish titles. Uids and physical array ordering of accounts and categories are free.",
+        },
+        owns: ["src/sources/tu-caja.ts#readTuCajaExport"],
+        histories: {
+            ...detailHistories,
+            states: ["both sides", "repeat", "pending", "blank"],
+            constructed: [
+                {
+                    name: "unread and repeated titles across sides",
+                    build: startingWith(
+                        { account: "Zelle", category: "Salario", pending: true },
+                        {},
+                        { account: " Banesco ", category: " comida " },
+                        { income: true, account: "Zelle" },
+                        { category: "Salario" },
+                        { category: "", account: "" }
+                    ),
+                    enters: ["both sides", "repeat", "pending", "blank"],
+                },
+            ],
+        },
+        resolve: resolveDetails,
+        reached: ({ read, rows }) => [
+            ...(new Set(read.map((r) => r.income)).size === 2 ? ["both sides"] : []),
+            ...(new Set(read.map((r) => r.account.trim())).size < read.length ? ["repeat"] : []),
+            ...(rows.length === read.length ? [] : ["pending"]),
+            ...(read.some((r) => !r.account.trim() && !r.category.trim()) ? ["blank"] : []),
+        ],
+        model: metadataModel,
+        driver: driveDetails(metadata),
+        check: checkDetails("metadata"),
+        calibrations: [
+            {
+                history: { constructed: "unread and repeated titles across sides" },
+                law: "metadata",
+                name: "restart positions on the income side",
+                driver: driveDetails((reading) => {
+                    const result = metadata(reading);
+                    return {
+                        ...result,
+                        categories: result.categories.map((c) => (c.income ? { ...c, position: 0 } : c)),
+                    };
+                }),
+            },
+        ],
+    });
+
     oracleProperty({
         calibrations: [
             {
@@ -780,10 +1168,24 @@ describe("tu caja export oracle", () => {
         },
         histories: {
             ...histories,
-            arbitrary: fc.record({ rows: fc.array(rowWithUnreadableDay, { maxLength: 8 }) }),
-            states: [...STATES, "blank day"],
+            arbitrary: fc.record({
+                rows: fc.array(fc.oneof(rowWithUnreadableDay, rowWithUnreadableCells), { maxLength: 8 }),
+            }),
+            states: [...STATES, "blank day", "blank amount", "invalid amount", "nonfinite amount"],
             constructed: [
                 ...CONSTRUCTED,
+                {
+                    build: (): Spec => ({
+                        rows: [
+                            goodRow({ invalidAmount: "  " }),
+                            goodRow({ invalidAmount: "N/A" }),
+                            goodRow({ invalidAmount: Number.NaN }),
+                            goodRow(),
+                        ],
+                    }),
+                    enters: ["blank amount", "invalid amount", "nonfinite amount"],
+                    name: "blank, nonnumeric and nonfinite amounts leave three rows unread",
+                },
                 {
                     build: (): Spec => ({ rows: [goodRow({ dayKind: "blank" }), goodRow()] }),
                     enters: ["blank day"],
@@ -795,7 +1197,7 @@ describe("tu caja export oracle", () => {
         law: {
             authority:
                 "packages/importer/src/types.ts unreadRowCount 'Rows of a source export that could not be read'; packages/importer/src/sources/tu-caja.test.ts:136 (4 unread of 5 rows)",
-            limits: "Which rows are readable is the model's own reading of the sheet: pending state, unknown type, a zero amount, an invalid or unreadable day. Blank rows, other sheets and non-Spanish headers are outside.",
+            limits: "Which rows are readable is the model's own reading of the sheet: pending state, unknown type, a zero, blank, nonnumeric or nonfinite amount, an invalid or unreadable day. Blank rows, other sheets and non-Spanish headers are outside.",
             statement:
                 "For every sheet, each data row is either an entry, kept in sheet order, or counted once in unreadRowCount, so entries plus unread rows equal the data rows.",
         },
@@ -872,7 +1274,7 @@ describe("tu caja export oracle", () => {
         law: {
             authority:
                 "packages/importer/src/types.ts SourceEntry.day 'Local calendar day, YYYY-MM-DD' and unreadRowCount; packages/importer/src/sources/tu-caja.test.ts:158 (an Excel serial date reads as its calendar day)",
-            limits: "ISO, d/m/yyyy and Excel serial dates between 2020 and 2030 are generated, plus an invalid calendar day and a compact 20261203 number. Date-times and month-first text are outside.",
+            limits: "ISO and d/m/yyyy text span 2020 to 2030, with invalid calendar and compact dates. The Excel serial property spans 1900 through 9999 including fractions. Text date-times and month-first text are outside.",
             statement:
                 "For every sheet, a row that is read carries the calendar day its date cell names, and a date cell that names no calendar day leaves the row unread instead of inventing a day.",
         },
@@ -1250,11 +1652,14 @@ describe("tu caja export oracle", () => {
             }
             const entries = reading.value as ReturnType<typeof timestamps>;
             const times = new Map(entries.map(({ note, createdAt }) => [note, createdAt]));
+            if (times.size !== rows.length || entries.length !== rows.length) {
+                return violation("same-day order", "Missing or duplicate timestamped row", "newest first");
+            }
             const previous = new Map<string, number>();
             for (const { day, name } of rows) {
                 const time = times.get(name);
                 const above = previous.get(day);
-                if (time === undefined) {
+                if (time === undefined || !Number.isFinite(time)) {
                     return violation("same-day order", `Missing timestamp for ${name}`, "newest first");
                 }
                 if (above !== undefined && !(time < above)) {
