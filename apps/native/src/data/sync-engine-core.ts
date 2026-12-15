@@ -1,11 +1,5 @@
 import type { LedgerCalendar } from "@outlayr/money/calendar";
-import {
-    occurrenceFeeId,
-    occurrenceId,
-    occurrenceRule,
-    occurrenceSlot,
-    readOccurrencePeriod,
-} from "@outlayr/money/occurrence";
+import { occurrenceId, occurrenceRule, occurrenceSlot, readOccurrencePeriod } from "@outlayr/money/occurrence";
 import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import {
     and,
@@ -52,7 +46,7 @@ import { chunkRows } from "@/lib/chunk";
 import type { CloudError } from "@/lib/cloud-error";
 
 import { Meta } from "./app-meta-core";
-import { tombstone } from "./deletion-plan";
+import { restoreEntry, tombstone } from "./deletion-plan";
 import { ledgerZoneOf } from "./ledger-zone";
 import { legacyOccurrenceOwner, oneOff } from "./occurrence-guard";
 import { needsUpload } from "./photo-sync-core";
@@ -1051,15 +1045,21 @@ const reconcileDuplicates = Effect.fn("SyncCore.reconcileDuplicates")(function* 
                 db.select().from(transactions).where(eq(transactions.feeForId, id))
             );
             if (duplicate) {
-                const editedFee = fees.some(
-                    (fee) =>
+                let editedFee = false;
+                for (const fee of fees) {
+                    // A fee without a period was added by hand or released its slot when edited, so it is the user's.
+                    if (
                         fee.deletedAt === null &&
                         (fee.restoredAt !== null ||
                             corrected.has(fee.id) ||
-                            // An edited generated fee may already have released its slot on an earlier page.
-                            (fee.occurrencePeriod === null && fee.id === occurrenceFeeId(id)) ||
-                            changedSinceGeneration(fee.occurrencePeriod, fee.updatedAt.getTime(), fee.date.getTime()))
-                );
+                            fee.occurrencePeriod === null ||
+                            changedSinceGeneration(fee.occurrencePeriod, fee.updatedAt.getTime(), fee.date.getTime()) ||
+                            (yield* hasExtras(db, fee.id)))
+                    ) {
+                        editedFee = true;
+                        break;
+                    }
+                }
                 if (!editedFee && !(yield* hasExtras(db, id))) {
                     // Mark child fees as synthetic too, so a late offline edit can recover the pair.
                     yield* query("write", () =>
@@ -1085,6 +1085,12 @@ const reconcileDuplicates = Effect.fn("SyncCore.reconcileDuplicates")(function* 
             for (const taken of [parent, ...fees]) {
                 if (taken.deletedAt !== null && taken.occurrencePeriod === `duplicate/${taken.id}`) {
                     const stamp = restoreStamp(taken, now);
+                    if (taken === parent) {
+                        // The synthetic delete cascaded like a user delete, so its loans and plans come back with it.
+                        yield* restoreEntry(db, taken.id, { deletedAt: taken.deletedAt, now, restoredAt: stamp }).pipe(
+                            Effect.mapError(failedAt("write"))
+                        );
+                    }
                     yield* query("write", () =>
                         db
                             .update(transactions)

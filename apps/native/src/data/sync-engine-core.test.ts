@@ -794,6 +794,61 @@ describe("cross-zone occurrences", () => {
         await expect(deletedTransactionsQuery(left)).resolves.toStrictEqual([]);
     });
 
+    it("keeps a duplicate whose fee was added by hand", async () => {
+        const { left, right, server, charge } = await pair();
+        await addTransaction(right, "by-hand", {
+            amount: 3,
+            feeForId: "z",
+            date: charge.date,
+            updatedAt: charge.updatedAt,
+        });
+        for (const db of [left, right]) {
+            await Effect.runPromise(drainOutbox(db, server.pushFn));
+        }
+        for (const db of [left, right, makeDb()]) {
+            await Effect.runPromise(setSyncEnabled(db, true));
+            await Effect.runPromise(pullAndApply(db, server.pullFn));
+            const live = (await db.select().from(transactions)).filter((row) => row.deletedAt === null);
+            expect(live.map((row) => row.id).sort()).toStrictEqual(["a", "by-hand", "z"]);
+        }
+    });
+
+    it("brings back the installments a synthetic deletion took when a late tag keeps the purchase", async () => {
+        const { left, right, server } = await pair();
+        await right.insert(accounts).values({
+            id: "account",
+            name: "card",
+            currency: "USD",
+            dateCreated: AT(1000),
+            initialBalanceDate: AT(1000),
+            updatedAt: AT(1000),
+        });
+        await right.insert(installmentPlans).values({
+            id: "order",
+            accountId: "account",
+            transactionId: "z",
+            dateCreated: AT(1000),
+            updatedAt: AT(1000),
+        });
+        await right.insert(tags).values({ id: "tag", name: "work", updatedAt: AT(1000) });
+        await Effect.runPromise(tagsRepo.setTagsFor(right, "z", ["tag"]));
+        await Effect.runPromise(drainOutbox(right, server.pushFn));
+        const rows = [...server.rows.values()];
+        const links = rows.filter((row) => row.table === "transactionTags");
+        await Effect.runPromise(
+            pullAndApply(
+                left,
+                pages(
+                    rows.filter((row) => row.table !== "transactionTags"),
+                    links
+                )
+            )
+        );
+        const [kept] = await left.select().from(transactions).where(eqId("z"));
+        const [plan] = await left.select().from(installmentPlans);
+        expect([kept?.deletedAt, plan?.deletedAt]).toStrictEqual([null, null]);
+    });
+
     it("settles an offline schedule edit when the synthetic tombstone arrives a page before the winner", async () => {
         const { left, right, server } = await pair();
         await Effect.runPromise(drainOutbox(left, server.pushFn));
