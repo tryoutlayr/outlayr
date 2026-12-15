@@ -1,7 +1,7 @@
 import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { lazy, Suspense, useId } from "react";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { useAccountFlows } from "@/components/dashboard/accounts/flows";
@@ -15,14 +15,15 @@ import { EveryDayTrigger } from "./every-day-trigger";
 import { useCategoryName, useDateFormat, usePaceNames } from "./format";
 import { paceCallouts, spendingPace } from "./pace";
 import type { PaceCallout, PacePoint } from "./pace";
-import type { AnnotationCallout, EndAnnotation } from "./pace-plot";
+import type { AnnotationCallout, EndAnnotation, PacePlot as Plot } from "./pace-plot";
 
 const MAX_TICKS = 5;
 
-const PacePlot = lazy(async () => {
-    const { PacePlot: plot } = await import("./pace-plot");
-    return { default: plot };
-});
+// A failed chunk drops only the plot; the chunk-reload guard still reloads after a stale deploy.
+const noPlot: (props: ComponentProps<typeof Plot>) => null = () => null;
+const PacePlot = lazy(async () => ({
+    default: await import("./pace-plot").then((module) => module.PacePlot).catch(() => noPlot),
+}));
 
 function tickIndexes(length: number) {
     if (length <= 0) {

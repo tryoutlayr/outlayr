@@ -47,7 +47,7 @@ export interface EndAnnotation {
     value: number;
 }
 
-export interface PacePlotProps {
+interface PacePlotProps {
     callouts: readonly AnnotationCallout[];
     compare: boolean;
     config: ChartConfig;
@@ -149,10 +149,14 @@ function PaceXAxis({
 }) {
     // The axis scale depends on its ticks, so reading it here loops; the chart width does not.
     const width = useChartWidth();
-    const band = width ? (width - MARGIN.left - MARGIN.right) / days.length : 0;
+    const plotWidth = width ? width - MARGIN.left - MARGIN.right : 0;
+    // A LineChart's category axis is a point scale: the first and last days sit on the plot edges.
     const xOf = (day: string) => {
         const index = days.indexOf(day);
-        return band > 0 && index !== -1 ? MARGIN.left + (index + 0.5) * band : undefined;
+        if (plotWidth <= 0 || index === -1) {
+            return undefined;
+        }
+        return MARGIN.left + (days.length > 1 ? (index / (days.length - 1)) * plotWidth : plotWidth / 2);
     };
     const labels = fitTicks(ticks, xOf, format);
     return (
@@ -326,10 +330,8 @@ function PaceAnnotations({
                 // Mono width overestimates the sans label, so a centred callout that fits really does.
                 const half = labelWidth(`${truncate(callout.label, MAX_CALLOUT_CHARS)} ${callout.amount}`) / 2;
                 let anchor: "start" | "middle" | "end" = "middle";
-                if (x - half < plotArea.x) {
-                    anchor = "start";
-                } else if (x + half > plotArea.x + plotArea.width) {
-                    anchor = "end";
+                if (x - half < 0 || x + half > width) {
+                    anchor = x + half * 2 <= width ? "start" : "end";
                 }
                 return <CalloutAnnotation anchor={anchor} callout={callout} key={callout.day} x={x} y={y} />;
             })}
