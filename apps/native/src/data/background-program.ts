@@ -53,7 +53,9 @@ export const make = Effect.gen(function* make() {
                 system.run(
                     db,
                     Stream.fromQueue(swept),
-                    dailyReminders.reconcile(db).pipe(Effect.andThen(dueReminders.reconcile(db)))
+                    HOME_ZONE_DAYS
+                        ? dailyReminders.reconcile(db).pipe(Effect.andThen(dueReminders.reconcile(db)))
+                        : Effect.void
                 ),
                 launchAndForegrounds(watchAppState).pipe(
                     Stream.runForEach(() =>

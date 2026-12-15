@@ -29,6 +29,13 @@ import * as RecurrenceSweep from "./recurrence-sweep";
 const flush = () => vi.advanceTimersByTimeAsync(0);
 
 vi.mock("expo-notifications", () => ({}));
+const zoneDays = vi.hoisted(() => ({ on: false }));
+vi.mock("./ledger-zone", async (actual) => ({
+    ...(await actual<typeof import("./ledger-zone")>()),
+    get HOME_ZONE_DAYS() {
+        return zoneDays.on;
+    },
+}));
 vi.mock("expo-localization", () => ({
     getCalendars: () => [{ timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }],
     getLocales: () => [],
@@ -124,9 +131,11 @@ describe("background program", () => {
         registry.dispose();
         vi.useRealTimers();
         vi.unstubAllEnvs();
+        zoneDays.on = false;
     });
 
     it("replaces the queued Caracas reminder with 21:00 in Madrid when the device zone changes", async () => {
+        zoneDays.on = true;
         vi.stubEnv("TZ", "America/Caracas");
         vi.setSystemTime(new Date("2026-12-14T12:00:00Z"));
         await Effect.runPromise(

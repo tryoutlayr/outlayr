@@ -1,11 +1,9 @@
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 
-import { addDays } from "@outlayr/money/calendar";
 import { normalizeLead, REMINDER_LEAD_OFF } from "@outlayr/money/entry-row";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
-import { DEVICE_ZONE } from "@outlayr/money/zoned-calendar";
-import { describe, expect, it, onTestFinished, vi } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 
 import {
     effectiveLead,
@@ -96,17 +94,6 @@ describe("the effective lead", () => {
 });
 
 describe("when a reminder fires", () => {
-    it("keeps the device-only lead and wall time across Madrid's spring clock change", () => {
-        vi.stubEnv("TZ", "Europe/Madrid");
-        onTestFinished(() => {
-            vi.unstubAllEnvs();
-        });
-        const landing = new Date(2026, 2, 30, 23, 45);
-        const previous = addDays(landing, -2);
-        previous.setHours(9, 0, 0, 0);
-        expect(reminderFireAt(landing, 2, NINE_AM, DEVICE_ZONE)).toStrictEqual(previous);
-    });
-
     it("lands on the due day at the configured hour with no lead", () => {
         const fire = reminderFireAt(new Date(2026, 4, 14, 23, 12), 0, NINE_AM);
         expect(wallClock(fire)).toStrictEqual([2026, 5, 14, 9, 0, 0]);

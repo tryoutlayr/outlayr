@@ -204,7 +204,6 @@ export function useNewDebtForm({ onDirtyChange, onDone, personId, pushed, verb: 
     const t = useTranslation();
     const { language } = useLanguage();
     const haptics = useHaptics();
-    const zone = useLedgerZone(db);
     const people = usePeople(db);
     const banks = useBankAccounts(db);
     const globalCurrency = useGlobalCurrency(db);
