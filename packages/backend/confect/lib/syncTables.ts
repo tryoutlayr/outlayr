@@ -57,6 +57,7 @@ export const transactionFields = {
     installmentId: Schema.optional(Schema.NullOr(Schema.String)),
     month: Schema.Number,
     note: Schema.String,
+    occurrencePeriod: Schema.optional(Schema.NullOr(Schema.String)),
     onceRecurring: Schema.Boolean,
     paidVia: Schema.optional(Schema.NullOr(Schema.String)),
     receipt: Schema.optional(Schema.NullOr(Schema.String)),

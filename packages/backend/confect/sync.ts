@@ -156,6 +156,7 @@ const TRANSACTION_VALUATION_FIELDS = new Set(["amountUsd", "exchangeRate", "exch
 const TRANSACTION_STAMPED_FIELDS = new Set(["createdBy"]);
 const TRANSACTION_LEGACY_OPTIONAL_NULLABLE_FIELDS = new Set<keyof typeof transactionFields>([
     "accountId",
+    "occurrencePeriod",
     "recurringAnchorDay",
     "transferId",
     "feeForId",
