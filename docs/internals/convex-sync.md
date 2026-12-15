@@ -309,11 +309,19 @@ constraints (`src/db/schema.ts`, `src/data/budgets-core.ts`) and because tombsto
 through the normal path keeps the tombstone in the same replication stream as everything
 else.
 
-For recurring charges different zones can mint different UTC ids for one step. The
-smallest id keeps the period (fees follow the purchase id). A user deletion keeps
-its slot. The loser releases it and queues a tombstone marked `duplicate/<id>`.
-An edited or restored loser stays live without the period, including an offline edit
-that meets that synthetic tombstone later. An ordinary deletion still follows R1.
+For recurring charges different zones can mint different UTC ids for one step. A
+user deletion keeps the slot. Between two live carriers a change to the generated
+schedule takes priority. Otherwise the smallest id wins. Keeping both charges after
+an edit or restore leaves just one carrier, since a carrier without its period would
+start a second chain. An offline edit that meets a synthetic tombstone keeps its
+original slot until the rival arrives, even across pull pages.
+
+An unedited loser releases the slot and queues a tombstone marked `duplicate/<id>`.
+These stay out of Recently Deleted and the orphaned schedule repair. Tags, splits
+and attachments count as edits even if the purchase stamp never moved. A fee follows
+its purchase and an edited fee protects the pair. The applier checks after the
+outbox clear so a child on a later page still triggers the same deletion plan and
+queues its corrections. An ordinary deletion still follows R1.
 A period-less peer can only match a scheduled monthly or yearly charge when the
 anchor window, rule, price and both ids prove a common parent.
 

@@ -19,7 +19,7 @@ import {
     refreshLogoCandidate,
     rememberLogoCandidates,
 } from "./logo-backfill-state";
-import { legacyOccurrenceOwner } from "./occurrence-guard";
+import { legacyOccurrenceOwner, notDuplicate } from "./occurrence-guard";
 import { localRateLookup } from "./rates";
 
 type TransactionRow = typeof transactions.$inferSelect;
@@ -322,6 +322,7 @@ export const repairOrphanedRecurrence = Effect.fn("RecurrenceBackfill.repairOrph
                 .where(
                     and(
                         isNotNull(transactions.deletedAt),
+                        notDuplicate,
                         eq(transactions.onceRecurring, true),
                         gt(transactions.recurringType, RECURRING_TYPE.none)
                     )

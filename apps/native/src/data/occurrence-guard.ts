@@ -1,10 +1,20 @@
 import { DAY_MS } from "@outlayr/money/ledger-zone";
 import { occurrenceId, readOccurrencePeriod } from "@outlayr/money/occurrence";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
-import { and, eq, gte, isNotNull, isNull, lt, ne } from "drizzle-orm";
+import { and, eq, gte, isNotNull, isNull, lt, ne, sql } from "drizzle-orm";
 
 import type { Database } from "@/db/client";
 import { transactions } from "@/db/schema";
+
+export const notDuplicate = sql`${transactions.occurrencePeriod} IS NOT ('duplicate/' || ${transactions.id})`;
+
+export const oneOff = {
+    onceRecurring: false,
+    recurringAnchorDay: null,
+    recurringCoefficient: 1,
+    recurringEndDate: null,
+    recurringType: RECURRING_TYPE.none,
+};
 
 // The writer's zone was never stored. Only one clamped anchor date can span this instant across UTC-12 to UTC+14.
 const east = 14 * 3_600_000;

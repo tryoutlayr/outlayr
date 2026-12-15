@@ -76,6 +76,26 @@ export function feePeriod(period: string) {
     return period.replace("|", "|fee/");
 }
 
+export function occurrenceRule(
+    source: Pick<
+        OccurrenceSource,
+        "recurringType" | "recurringCoefficient" | "recurringAnchorDay" | "amount" | "currency" | "income"
+    > & { recurringEndDate: number | null }
+) {
+    return uuidV5(
+        JSON.stringify([
+            source.recurringType,
+            source.recurringCoefficient,
+            source.recurringAnchorDay,
+            source.recurringEndDate,
+            source.amount,
+            source.currency,
+            source.income,
+        ]),
+        OCCURRENCE_NAMESPACE
+    );
+}
+
 // Count advances across handovers and different batch sizes. A moved carrier starts a new series even if its
 // anchor stayed the same. Compare with its own generated instant, never a date reconstructed in this device's zone.
 function occurrencePeriod(
@@ -85,23 +105,16 @@ function occurrencePeriod(
     now: Date,
     anchor: number
 ): string | null {
-    const { recurringType: type, recurringCoefficient: every } = source;
+    const type = source.recurringType;
     if (type !== RECURRING_TYPE.weekly && type !== RECURRING_TYPE.monthly && type !== RECURRING_TYPE.yearly) {
         return null;
     }
     const previous = readOccurrencePeriod(source.occurrencePeriod);
-    const rule = uuidV5(
-        JSON.stringify([
-            type,
-            every,
-            anchor,
-            source.recurringEndDate?.getTime(),
-            source.amount,
-            source.currency,
-            source.income,
-        ]),
-        OCCURRENCE_NAMESPACE
-    );
+    const rule = occurrenceRule({
+        ...source,
+        recurringAnchorDay: anchor,
+        recurringEndDate: source.recurringEndDate?.getTime() ?? null,
+    });
     const date = source.date.getTime();
     const continued =
         previous?.rule === rule && previous.date === date && previous.anchor === source.recurringAnchorDay;

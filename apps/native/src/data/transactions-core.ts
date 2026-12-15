@@ -54,6 +54,7 @@ import {
     rememberLogoCandidate,
     rememberLogoDismissal,
 } from "./logo-backfill-state";
+import { notDuplicate } from "./occurrence-guard";
 import { localRateLookup } from "./rates";
 import { insertOccurrences, scheduleSuccessor } from "./recurrence-backfill";
 import { restoreStamp } from "./sync-engine-core";
@@ -181,6 +182,7 @@ export function deletedTransactionsQuery(db: SpendDb) {
             and(
                 isNotNull(transactions.deletedAt),
                 gt(transactions.date, ERASED_DATE),
+                notDuplicate,
                 isNull(transactions.transferId),
                 sql`(${transactions.feeForId} IS NULL OR NOT EXISTS (SELECT 1 FROM ${transactions} AS purchase WHERE purchase.id = ${transactions.feeForId} AND purchase.deletedAt IS NOT NULL))`,
                 sql`(${transactions.installmentId} IS NULL OR NOT EXISTS (SELECT 1 FROM ${installments} WHERE ${installments.id} = ${transactions.installmentId} AND ${installments.deletedAt} = ${transactions.deletedAt}))`,
@@ -536,6 +538,7 @@ export const transactionsRepo = {
                 if (
                     previous == null ||
                     previous.deletedAt == null ||
+                    previous.occurrencePeriod === `duplicate/${id}` ||
                     previous.transferId != null ||
                     onDeletedAccount ||
                     purchase?.deletedAt != null ||

@@ -1,4 +1,4 @@
-import { occurrenceId } from "@outlayr/money/occurrence";
+import { feePeriod, occurrenceFeeId, occurrenceId, occurrenceRow } from "@outlayr/money/occurrence";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import { ConvexError } from "convex/values";
@@ -13,6 +13,7 @@ import {
     budgets,
     categories,
     installmentPlans,
+    installments,
     mainBudget,
     outbox,
     savingsGoals,
@@ -34,10 +35,12 @@ import {
 import { PUSH_BATCH_LIMIT as CONVEX_PUSH_BATCH_LIMIT } from "../../../../packages/backend/confect/sync";
 import { accountsRepo } from "./accounts-core";
 import { Meta } from "./app-meta-core";
+import { attachmentsRepo } from "./attachments-core";
 import { eraseLedger } from "./erase-core";
 import * as Ledger from "./ledger-zone";
-import { backfillRecurring } from "./recurrence-backfill";
+import { backfillAllRecurring, backfillRecurring } from "./recurrence-backfill";
 import { watchLedgerDays } from "./refile-days";
+import { splitsRepo } from "./splits-core";
 import {
     applyPulledRows,
     drainOutbox,
@@ -51,7 +54,8 @@ import {
 import type { PullFn, PulledRow, PushFn, WireRow } from "./sync-engine-core";
 import { getSyncCursor, outboxPendingCount, setSyncCursor, setSyncEnabled } from "./sync-outbox-core";
 import { SYNCED_SPECS, SYNCED_TABLES } from "./sync-tables";
-import { transactionsRepo } from "./transactions-core";
+import { tagsRepo } from "./tags-core";
+import { deletedTransactionsQuery, transactionsRepo } from "./transactions-core";
 
 const makeDb = (): Database => migratedDatabase();
 
@@ -553,6 +557,7 @@ function enableNamedZones() {
 
 describe("cross-zone occurrences", () => {
     it.each([
+        { cadence: "biweekly", type: RECURRING_TYPE.weekly, year: 2025, month: 3 },
         { cadence: "monthly", type: RECURRING_TYPE.monthly, year: 2025, month: 1 },
         { cadence: "yearly", type: RECURRING_TYPE.yearly, year: 2026, month: 0 },
     ])("converges Madrid, Tokyo and the server on the same $cadence charge", async ({ type, year, month }) => {
@@ -571,13 +576,15 @@ describe("cross-zone occurrences", () => {
             const zone = Ledger.resolveLedgerZone(null, name, true);
             reader.mockReturnValue(Effect.succeed(zone));
             const { at } = zonedCalendar(zone);
+            const biweekly = type === RECURRING_TYPE.weekly;
             await addTransaction(db, "carrier", {
-                date: new Date("2025-01-14T20:30:00Z"),
+                date: new Date(biweekly ? "2025-03-25T00:30:00Z" : "2025-01-14T20:30:00Z"),
+                recurringCoefficient: biweekly ? 2 : 1,
                 onceRecurring: true,
                 recurringAnchorDay: 15,
                 recurringType: type,
             });
-            await Effect.runPromise(backfillRecurring(db, "carrier", at(year, month, 15, 23)));
+            await Effect.runPromise(backfillRecurring(db, "carrier", at(year, month, biweekly ? 8 : 15, 23)));
             const charge = (await db.select().from(transactions)).find((row) => row.id !== "carrier");
             if (!charge) {
                 throw new Error("expected a scheduled charge");
@@ -613,6 +620,234 @@ describe("cross-zone occurrences", () => {
             (row) => row.id !== "carrier" && row.deletedAt === null
         );
         expect(live.map((row) => row.id)).toStrictEqual([winner]);
+    });
+
+    async function pair() {
+        const db = makeDb();
+        await addTransaction(db, "root", {
+            date: new Date(2025, 0, 15, 12),
+            onceRecurring: true,
+            recurringAnchorDay: 15,
+            recurringType: RECURRING_TYPE.monthly,
+        });
+        const [source] = await db.select().from(transactions);
+        if (!source) {
+            throw new Error("missing source");
+        }
+        const at = new Date(2025, 1, 15, 12);
+        const charge = occurrenceRow(source, at, true, at, undefined, 1);
+        const server = makeServer();
+        const left = makeDb();
+        const right = makeDb();
+        for (const device of [left, right]) {
+            await Effect.runPromise(setSyncEnabled(device, true));
+        }
+        await left.insert(transactions).values({ ...charge, id: "a" });
+        await right.insert(transactions).values({ ...charge, id: "z" });
+        return { left, right, server, charge };
+    }
+
+    it.each(["note", "schedule", "note after handover"])(
+        "keeps a %s edit without doubling either of the next two cycles",
+        async (edit) => {
+            const { left, right, server, charge } = await pair();
+            const every = edit === "schedule" ? 2 : 1;
+            const expectedCarrier = edit === "schedule" ? "z" : "a";
+            if (edit === "note after handover") {
+                await Effect.runPromise(backfillAllRecurring(left, new Date(2025, 2, 15, 18)));
+            }
+            await right
+                .update(transactions)
+                .set({ note: "mine", recurringCoefficient: every, updatedAt: new Date(2025, 1, 16) })
+                .where(eqId("z"));
+            for (const db of [left, right]) {
+                await Effect.runPromise(drainOutbox(db, server.pushFn));
+            }
+            for (const db of [left, right]) {
+                await Effect.runPromise(pullAndApply(db, server.pullFn));
+                const rows = await db.select().from(transactions);
+                expect(rows.find((row) => row.id === "z")).toMatchObject({ deletedAt: null, note: "mine" });
+                expect(
+                    rows.filter((row) => row.deletedAt === null && row.recurringType > 0).map((row) => row.id)
+                ).toStrictEqual([
+                    edit === "note after handover" ? occurrenceId("a", new Date(2025, 2, 15, 12)) : expectedCarrier,
+                ]);
+                for (const step of [1, 2]) {
+                    await Effect.runPromise(backfillAllRecurring(db, new Date(2025, 1 + every * step, 15, 18)));
+                }
+                const live = (await db.select().from(transactions)).filter(
+                    (row) => row.deletedAt === null && row.date > charge.date
+                );
+                expect(live.map((row) => row.date.getMonth()).sort()).toStrictEqual([1 + every, 1 + every * 2]);
+            }
+        }
+    );
+
+    it.each(["none", "purchase", "fee", "schedule"])(
+        "keeps fees with their purchases after convergence (edited: %s)",
+        async (edit) => {
+            const { left, right, server, charge } = await pair();
+            if (!charge.occurrencePeriod) {
+                throw new Error("missing period");
+            }
+            for (const [db, id] of [
+                [left, "a"],
+                [right, "z"],
+            ] as const) {
+                await addTransaction(db, occurrenceFeeId(id), {
+                    amount: 2,
+                    feeForId: id,
+                    date: charge.date,
+                    updatedAt: charge.updatedAt,
+                    note: "fee",
+                    occurrencePeriod: feePeriod(charge.occurrencePeriod),
+                });
+                if (db === right && edit !== "none") {
+                    await db
+                        .update(transactions)
+                        .set({
+                            note: "mine",
+                            updatedAt: new Date(2025, 1, 16),
+                            ...(edit === "schedule" && { recurringCoefficient: 2 }),
+                        })
+                        .where(eqId(edit === "fee" ? occurrenceFeeId(id) : id));
+                }
+                await Effect.runPromise(drainOutbox(db, server.pushFn));
+            }
+            const incoming = [...server.rows.values()];
+            const feesFirst = pages(
+                incoming.filter((row) => row.fields.feeForId != null),
+                incoming.filter((row) => row.fields.feeForId == null)
+            );
+            await Effect.runPromise(pullAndApply(left, edit === "fee" ? feesFirst : server.pullFn));
+            const ids = edit === "none" ? ["a"] : ["a", "z"];
+            const first = (await left.select().from(transactions)).filter((row) => row.deletedAt === null);
+            expect(first.flatMap((row) => row.feeForId ?? []).sort()).toStrictEqual(ids);
+            await Effect.runPromise(drainOutbox(left, server.pushFn));
+            await Effect.runPromise(pullAndApply(right, server.pullFn));
+            await Effect.runPromise(drainOutbox(right, server.pushFn));
+            for (const db of [left, right, makeDb()]) {
+                await Effect.runPromise(setSyncEnabled(db, true));
+                await Effect.runPromise(pullAndApply(db, server.pullFn));
+                const live = (await db.select().from(transactions)).filter((row) => row.deletedAt === null);
+                expect(
+                    live
+                        .filter((row) => !row.feeForId)
+                        .map((row) => row.id)
+                        .sort()
+                ).toStrictEqual(ids);
+                expect(live.flatMap((row) => row.feeForId ?? []).sort()).toStrictEqual(ids);
+                if (edit !== "none") {
+                    expect(live.find((row) => row.note === "mine")?.id).toBe(
+                        edit === "fee" ? occurrenceFeeId("z") : "z"
+                    );
+                }
+                await expect(deletedTransactionsQuery(db)).resolves.toStrictEqual([]);
+            }
+        }
+    );
+
+    it("cascades a synthetic deletion to a lone fee and installments arriving on later pages", async () => {
+        const { left, right, server, charge } = await pair();
+        if (!charge.occurrencePeriod) {
+            throw new Error("missing period");
+        }
+        await addTransaction(right, "fee", {
+            feeForId: "z",
+            date: charge.date,
+            updatedAt: charge.updatedAt,
+            occurrencePeriod: feePeriod(charge.occurrencePeriod),
+        });
+        await right.insert(accounts).values({
+            id: "account",
+            name: "card",
+            currency: "USD",
+            dateCreated: AT(1000),
+            initialBalanceDate: AT(1000),
+            updatedAt: AT(1000),
+        });
+        await right.insert(installmentPlans).values({
+            id: "order",
+            accountId: "account",
+            transactionId: "z",
+            dateCreated: AT(1000),
+            updatedAt: AT(1000),
+        });
+        await right.insert(installments).values({
+            id: "part",
+            planId: "order",
+            amount: 10,
+            sequence: 1,
+            dueDate: charge.date,
+            updatedAt: AT(1000),
+        });
+        await Effect.runPromise(drainOutbox(right, server.pushFn));
+        await Effect.runPromise(pullAndApply(left, pages(...[...server.rows.values()].map((row) => [row]))));
+        const [loser] = await left.select().from(transactions).where(eqId("z"));
+        expect(loser?.deletedAt).toBeInstanceOf(Date);
+        const [fee] = await left.select().from(transactions).where(eqId("fee"));
+        const [plan] = await left.select().from(installmentPlans);
+        const [part] = await left.select().from(installments);
+        expect([fee?.deletedAt, plan?.deletedAt, part?.deletedAt]).toStrictEqual(
+            Array.from({ length: 3 }, () => loser?.deletedAt)
+        );
+        await expect(deletedTransactionsQuery(left)).resolves.toStrictEqual([]);
+    });
+
+    it("settles an offline schedule edit when the synthetic tombstone arrives a page before the winner", async () => {
+        const { left, right, server } = await pair();
+        await Effect.runPromise(drainOutbox(left, server.pushFn));
+        await Effect.runPromise(drainOutbox(right, server.pushFn));
+        await right
+            .update(transactions)
+            .set({ recurringCoefficient: 2, updatedAt: new Date(2025, 1, 16) })
+            .where(eqId("z"));
+        await Effect.runPromise(pullAndApply(left, server.pullFn));
+        await Effect.runPromise(drainOutbox(left, server.pushFn));
+        const loser = server.rows.get("transactions z");
+        const winner = server.rows.get("transactions a");
+        if (!loser || !winner) {
+            throw new Error("missing charges");
+        }
+        expect(loser.deletedAt).toStrictEqual(expect.any(Number));
+        await Effect.runPromise(pullAndApply(right, pages([loser], [winner])));
+        const carriers = (await right.select().from(transactions)).filter(
+            (row) => row.deletedAt === null && row.recurringType !== 0
+        );
+        expect(carriers.map((row) => [row.id, row.recurringCoefficient])).toStrictEqual([["z", 2]]);
+    });
+
+    it.each(["tag", "split", "attachment"])("preserves a %s added without editing the purchase row", async (kind) => {
+        const { left, right, server } = await pair();
+        if (kind === "tag") {
+            await right.insert(tags).values({ id: "tag", name: "work", updatedAt: AT(1000) });
+            await Effect.runPromise(tagsRepo.setTagsFor(right, "z", ["tag"]));
+        } else if (kind === "split") {
+            await Effect.runPromise(
+                splitsRepo.writeSplit(
+                    right,
+                    "z",
+                    10,
+                    [
+                        { amount: 4, categoryId: null },
+                        { amount: 6, categoryId: null },
+                    ],
+                    2
+                )
+            );
+        } else {
+            await Effect.runPromise(
+                attachmentsRepo.writeFor(right, "z", [{ id: null, imageUri: null, imageKey: "receipt", name: null }])
+            );
+        }
+        for (const db of [left, right]) {
+            await Effect.runPromise(drainOutbox(db, server.pushFn));
+        }
+        for (const db of [left, right]) {
+            await Effect.runPromise(pullAndApply(db, server.pullFn));
+            const [kept] = await db.select().from(transactions).where(eqId("z"));
+            expect(kept).toMatchObject({ deletedAt: null, recurringType: RECURRING_TYPE.none });
+        }
     });
 
     it("keeps an offline edit when a peer already tombstoned the unedited duplicate", async () => {
