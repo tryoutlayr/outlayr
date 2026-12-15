@@ -1,5 +1,6 @@
 import { windowsOver } from "@outlayr/money/budget-typical";
 import type { BudgetWindow } from "@outlayr/money/budget-window";
+import { DEVICE_ZONE } from "@outlayr/money/zoned-calendar";
 import {
     Canvas,
     DashPathEffect,
@@ -20,6 +21,7 @@ import { MonoLabel } from "@/components/mono-label";
 import { SheetDragRegion } from "@/components/sheet-drag-region";
 import { Text } from "@/components/text";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
+import { budgetDay } from "@/domain/budget-burndown";
 import type { Burndown, BurndownPoint } from "@/domain/budget-burndown";
 import { crossingDay } from "@/domain/budget-limit-crossing";
 import { LIMIT_STEP } from "@/domain/budget-limit-step";
@@ -104,8 +106,8 @@ function limitGeometry(burndown: Burndown, width: number, axisTop: number) {
     };
 }
 
-function formatDayMonth(date: Date, language: Language): string {
-    return `${dayOfMonth(date, language)} ${monthAbbrevTitle(date, language)}`;
+function formatDayMonth(date: Date, language: Language, zone = DEVICE_ZONE): string {
+    return `${dayOfMonth(date, language, zone)} ${monthAbbrevTitle(date, language, zone)}`;
 }
 
 export function BudgetLimitPicker({
@@ -120,7 +122,6 @@ export function BudgetLimitPicker({
     nowMs,
     onLimit,
 }: BudgetLimitPickerProps) {
-    const windowStart = budgetWindow.start;
     const { showCents } = useDisplaySettings().state;
     const colors = useColors();
     const haptics = useHaptics();
@@ -210,10 +211,7 @@ export function BudgetLimitPicker({
     const limitLineStart = useDerivedValue(() => vec(geometry.plotLeft, limitY.get()));
     const limitLineEnd = useDerivedValue(() => vec(geometry.plotRight, limitY.get()));
     const crossing = sparse ? null : crossingDay(cumulative, limit);
-    const crossingDate =
-        crossing == null
-            ? null
-            : new Date(windowStart.getFullYear(), windowStart.getMonth(), windowStart.getDate() + crossing - 1);
+    const crossingDate = crossing == null ? null : budgetDay(budgetWindow, crossing);
     const limitLabel = formatAmount(limit, currency, false, language);
     // Only over a sample of three or more that holds some spend; otherwise it is a sample size wearing a verdict.
     const sampled = history ?? [];
@@ -256,11 +254,11 @@ export function BudgetLimitPicker({
         readout =
             early > 0
                 ? t("budgets.picker.ranOutEarly", {
-                      date: formatDayMonth(crossingDate, language),
+                      date: formatDayMonth(crossingDate, language, budgetWindow.zone),
                       days: t("budgets.days", { count: early }),
                   })
                 : t("budgets.picker.ranOutFinal", {
-                      date: formatDayMonth(crossingDate, language),
+                      date: formatDayMonth(crossingDate, language, budgetWindow.zone),
                   });
     } else {
         readout = t("budgets.picker.held", {

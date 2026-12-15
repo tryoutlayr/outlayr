@@ -47,12 +47,8 @@ export function CashFlow() {
     const nowMs = useNow();
     const params = useLocalSearchParams<{ offset?: string }>();
     const period = periodOf(useSetting("insightsTimeFrame"));
-    const calendar = {
-        firstDayOfMonth: useSetting("firstDayOfMonth"),
-        firstWeekday: useSetting("firstWeekday"),
-    };
     const [offset, setOffset] = useState(() => Math.min(0, Number(params.offset) || 0));
-    const result = useInsights(db, nowMs, period, "spent", offset, calendar);
+    const result = useInsights(db, nowMs, period, "spent", offset);
 
     const money = (amount: number, cents = showCents) =>
         hidden ? maskedAmount(currency) : formatAmount(amount, currency, cents, language);

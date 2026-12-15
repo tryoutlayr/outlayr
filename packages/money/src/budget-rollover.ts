@@ -1,6 +1,6 @@
 import { amountToward } from "./budget-spent";
 import type { ExpenseContribution } from "./budget-spent";
-import { previousPeriodStart } from "./budget-window";
+import { budgetWindow, previousPeriodStart } from "./budget-window";
 import type { BudgetWindow } from "./budget-window";
 
 // An anchor can predate the ledger by years, so the walk needs a ceiling; hitting it sets `clamped`.
@@ -28,12 +28,12 @@ export function carryWindows({ anchor, current, type, wall = false }: Omit<Carry
     const windows: BudgetWindow[] = [];
     let end = current.start;
     while (windows.length < MAX_CARRY_PERIODS) {
-        const start = previousPeriodStart(end, type, wall);
+        const start = previousPeriodStart(end, type, current.zone ?? wall);
         // A type whose period cannot step backwards would loop forever.
         if (start.getTime() >= end.getTime() || end.getTime() <= anchor.getTime()) {
             return { clamped: false, windows };
         }
-        windows.push({ end, start });
+        windows.push(budgetWindow(start, end, current.zone));
         end = start;
     }
     return { clamped: true, windows };

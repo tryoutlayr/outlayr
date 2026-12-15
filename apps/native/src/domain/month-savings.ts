@@ -2,10 +2,11 @@ import { categoryBudgetFigures, overallBudgetFigures } from "@outlayr/money/budg
 import type { BudgetFigures, StoredBudget } from "@outlayr/money/budget-figures";
 import type { ExpenseContribution } from "@outlayr/money/budget-spent";
 import { advanceBudgetWindow, BUDGET_TYPE, periodEnd, previousPeriodStart } from "@outlayr/money/budget-window";
-import { addMonths, firstOfMonth } from "@outlayr/money/calendar";
 import { decimalsFor } from "@outlayr/money/currency";
 import { roundMoney } from "@outlayr/money/round";
 import type { RateTable } from "@outlayr/money/valuation";
+import { DEVICE_ZONE, zonedCalendar } from "@outlayr/money/zoned-calendar";
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 
 import type { ProCost } from "./pro-plans";
 
@@ -22,6 +23,7 @@ export interface SavingsBudget extends StoredBudget {
 }
 
 export interface MonthSavingsInput {
+    zone?: LedgerZone;
     budgets: readonly SavingsBudget[];
     categoryNames: ReadonlyMap<string, string>;
     contributions: readonly ExpenseContribution[];
@@ -57,12 +59,18 @@ const NOTHING: MonthSavings = {
     underBudgets: 0,
 };
 
-function closedWindowOffset(budget: SavingsBudget, monthStart: Date, startDate: Date, now: Date): number | null {
-    const monthEndMs = addMonths(monthStart, 1).getTime();
-    let { start } = advanceBudgetWindow(startDate, budget.type, now);
+function closedWindowOffset(
+    budget: SavingsBudget,
+    monthStart: Date,
+    startDate: Date,
+    now: Date,
+    zone = DEVICE_ZONE
+): number | null {
+    const monthEndMs = zonedCalendar(zone).shiftMonthStart(monthStart, 1).getTime();
+    let { start } = advanceBudgetWindow(startDate, budget.type, now, zone);
     let offset = 0;
     while (start.getTime() >= monthEndMs) {
-        const previous = previousPeriodStart(start, budget.type);
+        const previous = previousPeriodStart(start, budget.type, zone);
         if (previous.getTime() >= start.getTime()) {
             return null;
         }
@@ -70,7 +78,7 @@ function closedWindowOffset(budget: SavingsBudget, monthStart: Date, startDate: 
         offset -= 1;
     }
     const startsInMonth = start.getTime() >= monthStart.getTime();
-    return startsInMonth && periodEnd(start, budget.type).getTime() <= now.getTime() ? offset : null;
+    return startsInMonth && periodEnd(start, budget.type, zone).getTime() <= now.getTime() ? offset : null;
 }
 
 function monthFigures(budget: SavingsBudget, input: MonthSavingsInput, monthStart: Date): BudgetFigures | null {
@@ -78,11 +86,17 @@ function monthFigures(budget: SavingsBudget, input: MonthSavingsInput, monthStar
         return null;
     }
     const { contributions, now, valuation } = input;
-    const periodOffset = closedWindowOffset(budget, monthStart, budget.startDate, now);
+    const periodOffset = closedWindowOffset(budget, monthStart, budget.startDate, now, input.zone);
     if (periodOffset === null) {
         return null;
     }
-    const options = { displayCurrency: valuation.displayCurrency, now, periodOffset, rates: valuation.rates };
+    const options = {
+        displayCurrency: valuation.displayCurrency,
+        now,
+        periodOffset,
+        rates: valuation.rates,
+        zone: input.zone,
+    };
     const figures = budget.overall
         ? overallBudgetFigures(budget, contributions, options)
         : categoryBudgetFigures(budget, contributions, options);
@@ -103,11 +117,16 @@ function biggestDrop(
     skipped: ReadonlySet<string>,
     decimals: number
 ): CategoryDrop | null {
-    const monthIndex = monthStart.getFullYear() * 12 + monthStart.getMonth();
+    const { parts } = zonedCalendar(input.zone ?? DEVICE_ZONE);
+    const indexOf = (date: Date) => {
+        const { year, month } = parts(date.getTime());
+        return year * 12 + month;
+    };
+    const monthIndex = indexOf(monthStart);
     const byCategory = new Map<string, number[]>();
     for (const row of input.contributions) {
         const topId = row.parentId ?? row.categoryId;
-        const ago = monthIndex - (row.date.getFullYear() * 12 + row.date.getMonth());
+        const ago = monthIndex - indexOf(row.date);
         if (topId === null || ago < 0 || ago > PRIOR_MONTHS) {
             continue;
         }
@@ -133,8 +152,9 @@ function biggestDrop(
 }
 
 export function monthSavings(input: MonthSavingsInput): MonthSavings {
+    const { firstOfMonth, shiftMonthStart } = zonedCalendar(input.zone ?? DEVICE_ZONE);
     const monthStart = firstOfMonth(input.month);
-    if (addMonths(monthStart, 1).getTime() > input.now.getTime()) {
+    if (shiftMonthStart(monthStart, 1).getTime() > input.now.getTime()) {
         return NOTHING;
     }
 
@@ -171,7 +191,10 @@ export function proRowCost(kept: number, cost: ProCost | null, displayCurrency: 
     return cost !== null && cost.currency === displayCurrency && kept > cost.monthly ? cost.monthly : null;
 }
 
-export const savingsReadStart = (firstMonth: Date): Date => addMonths(firstOfMonth(firstMonth), -PRIOR_MONTHS);
+export function savingsReadStart(firstMonth: Date, zone = DEVICE_ZONE): Date {
+    const { firstOfMonth, shiftMonthStart } = zonedCalendar(zone);
+    return shiftMonthStart(firstOfMonth(firstMonth), -PRIOR_MONTHS);
+}
 
 export interface YearSavings {
     belowAverage: number;
@@ -183,15 +206,16 @@ export interface YearSavings {
 }
 
 export function yearSavings(input: Omit<MonthSavingsInput, "month">): YearSavings {
-    const to = addMonths(firstOfMonth(input.now), -1);
-    const from = addMonths(to, 1 - YEAR_MONTHS);
+    const { firstOfMonth, shiftMonthStart } = zonedCalendar(input.zone ?? DEVICE_ZONE);
+    const to = shiftMonthStart(firstOfMonth(input.now), -1);
+    const from = shiftMonthStart(to, 1 - YEAR_MONTHS);
     const decimals = decimalsFor(input.valuation.displayCurrency);
     let kept = 0;
     let belowAverage = 0;
     let monthsUnder = 0;
     const dropped = new Map<string, { amount: number; name: string }>();
     for (let ago = 0; ago < YEAR_MONTHS; ago += 1) {
-        const month = monthSavings({ ...input, month: addMonths(to, -ago) });
+        const month = monthSavings({ ...input, month: shiftMonthStart(to, -ago) });
         kept += month.underBudgets;
         if (month.budgetsTotal > 0 && month.overNames.length === 0) {
             monthsUnder += 1;

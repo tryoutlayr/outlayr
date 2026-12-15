@@ -2,6 +2,7 @@ import type { BottomSheetModal } from "@expo/ui/community/bottom-sheet";
 import { BUDGET_TYPE } from "@outlayr/money/budget-window";
 import { monthKeyAt, monthKeyParts, shiftMonthKey } from "@outlayr/money/year-plan";
 import type { CategoryMonth, MonthKey, MonthProjection } from "@outlayr/money/year-plan";
+import { DEVICE_ZONE, zonedCalendar } from "@outlayr/money/zoned-calendar";
 import * as Cause from "effect/Cause";
 import { useRef, useState } from "react";
 import { ScrollView, View } from "react-native";
@@ -145,7 +146,7 @@ function MonthPlanView({
         }
     };
 
-    const currentKey = monthKeyAt(now, input.firstDayOfMonth);
+    const currentKey = monthKeyAt(now, input.firstDayOfMonth, input.zone);
     const offset =
         (year - monthKeyParts(currentKey).year) * 12 +
         monthKeyParts(month.key).monthIndex -
@@ -235,7 +236,7 @@ function MonthPlanView({
             props.tone = "income";
             if (arrived) {
                 props.caption = t("budgets.plan.arrived", {
-                    date: `${arrived.getDate()} ${monthAbbrevTitle(arrived, language)}`,
+                    date: `${zonedCalendar(input.zone ?? DEVICE_ZONE).parts(arrived.getTime()).date} ${monthAbbrevTitle(arrived, language, input.zone)}`,
                 });
             }
         } else if (month.status === "closed") {

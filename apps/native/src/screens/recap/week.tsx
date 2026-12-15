@@ -1,4 +1,5 @@
-import { addDays } from "@outlayr/money/calendar";
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
+import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import { useRouter } from "expo-router";
 import { Button } from "panelui-native/components/button";
 import { ScrollView, View } from "react-native";
@@ -13,6 +14,7 @@ import { cn } from "@/components/tw";
 import { useDisplaySettings, useSetting } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useGlobalCurrency } from "@/data/app-meta";
+import { useLedgerZone } from "@/data/ledger-zone";
 import { useNow } from "@/data/use-now";
 import { useWeekRecap } from "@/data/use-week-recap";
 import { formatSentenceDate, weekdayInitial } from "@/domain/dates";
@@ -43,11 +45,13 @@ function DayBars({
     days,
     label,
     start,
+    zone,
 }: {
     daily: readonly number[];
     days: readonly boolean[];
     label: string;
     start: Date;
+    zone: LedgerZone;
 }) {
     const { language } = useLanguage();
     const reduceMotion = useReducedMotion();
@@ -64,7 +68,7 @@ function DayBars({
                             <DayBar animated={animated} height={logged ? height : EMPTY_BAR} logged={logged} />
                         </View>
                         <Text className="text-label text-muted font-mono">
-                            {weekdayInitial(addDays(start, index), language)}
+                            {weekdayInitial(zonedCalendar(zone).addDays(start, index), language, zone)}
                         </Text>
                     </View>
                 );
@@ -75,6 +79,7 @@ function DayBars({
 
 export function WeekRecap({ week: weekKey }: { week: string | undefined }) {
     const db = useDatabase();
+    const zone = useLedgerZone(db);
     const t = useTranslation();
     const router = useRouter();
     const { language } = useLanguage();
@@ -83,15 +88,16 @@ export function WeekRecap({ week: weekKey }: { week: string | undefined }) {
     const currency = useGlobalCurrency(db);
     const firstWeekday = useSetting("firstWeekday");
     const nowMs = useNow();
-    const week = recapWeek(weekKey, new Date(nowMs), firstWeekday);
+    const week = recapWeek(weekKey, new Date(nowMs), firstWeekday, zone);
     const recap = useWeekRecap(db, nowMs, week);
     const quiet = recap.entries === 0;
     const priorLabel = t("insights.weekRecap.priorLabel");
     const change = recap.spentChange;
     // Seeds the latest empty day of this week; a default of today would land outside the week being filled in.
     const gap = recap.days.lastIndexOf(false);
-    const seedDate = addDays(week, gap === -1 ? recap.days.length - 1 : gap);
-    seedDate.setHours(12, 0, 0, 0);
+    const { parts, at } = zonedCalendar(zone);
+    const { year, month, date } = parts(week.getTime());
+    const seedDate = at(year, month, date + (gap === -1 ? recap.days.length - 1 : gap), 12);
     const changeLabel =
         change === null ? t("insights.movers.new") : `${change > 0 ? "+" : ""}${Math.round(change * 100)}%`;
 
@@ -105,7 +111,7 @@ export function WeekRecap({ week: weekKey }: { week: string | undefined }) {
                     showsVerticalScrollIndicator={false}
                 >
                     <MonoLabel>
-                        {t("insights.weekRecap.eyebrow", { date: formatSentenceDate(week, language) })}
+                        {t("insights.weekRecap.eyebrow", { date: formatSentenceDate(week, language, zone) })}
                     </MonoLabel>
                     {quiet ? (
                         <>
@@ -160,6 +166,7 @@ export function WeekRecap({ week: weekKey }: { week: string | undefined }) {
                             days={recap.days}
                             label={t("insights.weekRecap.chartLabel", { logged: recap.daysLogged })}
                             start={week}
+                            zone={zone}
                         />
                     </View>
 

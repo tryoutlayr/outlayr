@@ -2,10 +2,10 @@ import { amountToward } from "@outlayr/money/budget-spent";
 import type { ExpenseContribution } from "@outlayr/money/budget-spent";
 import { EVERY_SCOPE, spendPerWindow } from "@outlayr/money/budget-typical";
 import type { BudgetWindow } from "@outlayr/money/budget-window";
-import { addDays, startOfDay } from "@outlayr/money/calendar";
+import { DEVICE_ZONE, zonedCalendar } from "@outlayr/money/zoned-calendar";
 
 import { leftPerDay } from "./budget-math";
-import { daysBetween } from "./local-day";
+import { daysBetween, startOfLocalDay } from "./local-day";
 
 export const PRIOR_PERIODS = 6;
 export const MIN_PRIOR_PERIODS = 3;
@@ -24,7 +24,7 @@ export interface PeriodProgress {
 
 export function periodProgress(window: BudgetWindow, now: Date, closed: boolean): PeriodProgress {
     const days = Math.max(1, daysBetween(window.start.getTime(), window.end.getTime()));
-    const through = daysBetween(window.start.getTime(), startOfDay(now).getTime()) + 1;
+    const through = daysBetween(window.start.getTime(), startOfLocalDay(now.getTime(), window.zone)) + 1;
     return { closed, days, elapsed: closed ? days : Math.min(days, Math.max(1, through)), window };
 }
 
@@ -81,7 +81,7 @@ export function cumulativeByDay(rows: readonly ExpenseContribution[], progress: 
         if (at < startMs || at >= endMs) {
             continue;
         }
-        const day = Math.min(elapsed - 1, daysBetween(startMs, startOfDay(row.date).getTime()));
+        const day = Math.min(elapsed - 1, daysBetween(startMs, startOfLocalDay(at, window.zone)));
         if (day >= 0) {
             perDay[day] = (perDay[day] ?? 0) + amountToward(row, null);
         }
@@ -138,7 +138,9 @@ function mean(values: readonly number[], count: number): number {
 }
 
 function cutAt(window: BudgetWindow, days: number): BudgetWindow {
-    const cut = addDays(window.start, days);
+    const cut = window.zone
+        ? new Date(zonedCalendar(window.zone).addLocalDays(window.start.getTime(), days))
+        : zonedCalendar(DEVICE_ZONE).addDays(window.start, days);
     return { end: cut.getTime() < window.end.getTime() ? cut : window.end, start: window.start };
 }
 
@@ -147,7 +149,10 @@ function completeHistory(prior: readonly BudgetWindow[], rows: readonly ExpenseC
     for (const row of rows) {
         earliest = Math.min(earliest, row.date.getTime());
     }
-    const floor = startOfDay(new Date(earliest)).getTime();
+    if (!Number.isFinite(earliest)) {
+        return [];
+    }
+    const floor = startOfLocalDay(earliest, prior[0]?.zone);
     return prior.filter((window) => window.start.getTime() >= floor);
 }
 

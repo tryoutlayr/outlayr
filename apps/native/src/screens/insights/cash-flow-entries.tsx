@@ -44,12 +44,9 @@ export function CashFlowEntries() {
     const { categoryId } = params;
     const income = params.income === "true";
     const period = periodOf(useSetting("insightsTimeFrame"));
-    const calendar = {
-        firstDayOfMonth: useSetting("firstDayOfMonth"),
-        firstWeekday: useSetting("firstWeekday"),
-    };
     const [offset, setOffset] = useState(() => Math.min(0, Number(params.offset) || 0));
-    const result = useInsights(db, nowMs, period, "spent", offset, calendar);
+    const result = useInsights(db, nowMs, period, "spent", offset);
+    const { calendar } = result;
     const name = useCategoryMeta(db).get(categoryId)?.name;
     const { pendingId, requestDelete } = useDeferredDelete("row");
     const openRowActions = useTransactionRowActions(nowMs, requestDelete);
@@ -73,7 +70,7 @@ export function CashFlowEntries() {
         nowMs,
         start: result.start,
     }).filter((row) => !goesWithPendingDelete(row, pendingId));
-    const sections = groupByMonth(rows, currency, rates);
+    const sections = groupByMonth(rows, currency, rates, calendar.zone);
     const count = sections.reduce((total, section) => total + section.data.length, 0);
 
     return (
@@ -125,6 +122,7 @@ export function CashFlowEntries() {
                 recycleItems
                 renderItem={({ item }) => (
                     <TransactionRow
+                        zone={calendar.zone}
                         currency={currency}
                         dated
                         menuItems={openRowActions(item, false)}
@@ -134,7 +132,11 @@ export function CashFlowEntries() {
                     />
                 )}
                 renderSectionHeader={({ section }) => (
-                    <DaySectionHeader label={formatMonthHeader(section.day, language)} section={section} />
+                    <DaySectionHeader
+                        zone={calendar.zone}
+                        label={formatMonthHeader(section.day, language, calendar.zone)}
+                        section={section}
+                    />
                 )}
                 sections={sections}
                 stickySectionHeadersEnabled={false}

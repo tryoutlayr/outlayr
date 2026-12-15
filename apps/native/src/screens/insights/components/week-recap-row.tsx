@@ -7,6 +7,7 @@ import { Text } from "@/components/text";
 import { useDisplaySettings, useSetting } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useGlobalCurrency } from "@/data/app-meta";
+import { useLedgerZone } from "@/data/ledger-zone";
 import { useWeekRecap } from "@/data/use-week-recap";
 import { formatSentenceDate } from "@/domain/dates";
 import { formatAmount } from "@/domain/money";
@@ -16,6 +17,7 @@ import { useColors } from "@/theme/use-colors";
 
 export function WeekRecapRow({ nowMs, wide = false }: { nowMs: number; wide?: boolean }) {
     const db = useDatabase();
+    const zone = useLedgerZone(db);
     const t = useTranslation();
     const router = useRouter();
     const colors = useColors();
@@ -23,7 +25,7 @@ export function WeekRecapRow({ nowMs, wide = false }: { nowMs: number; wide?: bo
     const { showCents } = useDisplaySettings().state;
     const code = useGlobalCurrency(db);
     const firstWeekday = useSetting("firstWeekday");
-    const week = previousWeek(new Date(nowMs), firstWeekday);
+    const week = previousWeek(new Date(nowMs), firstWeekday, zone);
     const recap = useWeekRecap(db, nowMs, week);
 
     if (recap.entries === 0) {
@@ -39,7 +41,7 @@ export function WeekRecapRow({ nowMs, wide = false }: { nowMs: number; wide?: bo
                   amount,
                   change: `${change > 0 ? "+" : ""}${Math.round(change * 100)}%`,
               });
-    const title = t("insights.weekRecap.eyebrow", { date: formatSentenceDate(week, language) });
+    const title = t("insights.weekRecap.eyebrow", { date: formatSentenceDate(week, language, zone) });
 
     return (
         <Pressable
@@ -51,7 +53,7 @@ export function WeekRecapRow({ nowMs, wide = false }: { nowMs: number; wide?: bo
                     ? "border-border flex-row items-center gap-3 border-b py-2 active:opacity-60"
                     : "border-border mb-3 flex-row items-center gap-3 border-b pb-3 active:opacity-60"
             }
-            onPress={() => router.push({ params: { week: recapWeekKey(week) }, pathname: "/recap/week" })}
+            onPress={() => router.push({ params: { week: recapWeekKey(week, zone) }, pathname: "/recap/week" })}
         >
             {wide ? (
                 <View className="min-h-6 flex-1 flex-row items-center justify-between gap-3">

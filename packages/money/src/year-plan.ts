@@ -1,7 +1,9 @@
 import { typicalOf } from "./budget-typical";
 import type { BudgetWindow } from "./budget-window";
-import { monthPeriodStart } from "./calendar";
+import { budgetWindow } from "./budget-window";
 import { median } from "./stats";
+import { DEVICE_ZONE, zonedCalendar } from "./zoned-calendar";
+import type { LedgerZone } from "./zoned-calendar";
 
 /**
  * `yyyymm`, a calendar month and never an instant: a plan written in one time zone must stay on the same month
@@ -39,15 +41,18 @@ function anchorDay(firstDayOfMonth: number): number {
 }
 
 /** The budget month that opens in this calendar month, so an anchor on the 15th runs to the 15th of the next. */
-export function monthKeyWindow(key: MonthKey, firstDayOfMonth: number): BudgetWindow {
+export function monthKeyWindow(key: MonthKey, firstDayOfMonth: number, zone = DEVICE_ZONE): BudgetWindow {
     const { monthIndex, year } = monthKeyParts(key);
     const day = anchorDay(firstDayOfMonth);
-    return { end: new Date(year, monthIndex + 1, day), start: new Date(year, monthIndex, day) };
+    const { at } = zonedCalendar(zone);
+    return budgetWindow(at(year, monthIndex, day), at(year, monthIndex + 1, day), zone);
 }
 
-export function monthKeyAt(date: Date, firstDayOfMonth: number): MonthKey {
+export function monthKeyAt(date: Date, firstDayOfMonth: number, zone = DEVICE_ZONE): MonthKey {
+    const { monthPeriodStart, parts } = zonedCalendar(zone);
     const start = monthPeriodStart(date, firstDayOfMonth);
-    return monthKey(start.getFullYear(), start.getMonth());
+    const { year, month } = parts(start.getTime());
+    return monthKey(year, month);
 }
 
 export interface PlanCategory {
@@ -71,6 +76,7 @@ export interface PlanGoal {
 }
 
 export interface YearPlanInput {
+    zone?: LedgerZone;
     budgets: ReadonlyMap<string, number>;
     categories: readonly PlanCategory[];
     firstDayOfMonth: number;
@@ -137,7 +143,7 @@ function typicalByCategory(input: YearPlanInput, currentKey: MonthKey): Map<stri
     const earliest = input.flows.reduce((min, flow) => Math.min(min, flow.date.getTime()), Number.POSITIVE_INFINITY);
     const windows: BudgetWindow[] = [];
     for (let back = 1; back <= TYPICAL_LOOKBACK; back += 1) {
-        const window = monthKeyWindow(shiftMonthKey(currentKey, -back), input.firstDayOfMonth);
+        const window = monthKeyWindow(shiftMonthKey(currentKey, -back), input.firstDayOfMonth, input.zone);
         if (window.end.getTime() <= earliest) {
             break;
         }
@@ -196,7 +202,7 @@ function projectMonth(
     currentKey: MonthKey,
     typical: ReadonlyMap<string, number>
 ): MonthProjection {
-    const window = monthKeyWindow(key, input.firstDayOfMonth);
+    const window = monthKeyWindow(key, input.firstDayOfMonth, input.zone);
     const status = statusOf(window, input.now);
     const actuals = totalsByCategory(input.flows, window);
     const scheduled = status === "closed" ? new Map<string, number>() : totalsByCategory(input.scheduled, window);
@@ -268,7 +274,7 @@ function projectMonth(
 }
 
 export function projectYear(input: YearPlanInput): YearProjection {
-    const currentKey = monthKeyAt(input.now, input.firstDayOfMonth);
+    const currentKey = monthKeyAt(input.now, input.firstDayOfMonth, input.zone);
     const typical = typicalByCategory(input, currentKey);
     const months = yearMonthKeys(input.year).map((key) => projectMonth(input, key, currentKey, typical));
     const totals = { in: 0, out: 0, setAside: 0 };

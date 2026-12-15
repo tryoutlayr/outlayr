@@ -6,8 +6,10 @@ import {
     healSkippedMidnightStart,
     periodEnd,
     previousPeriodStart,
+    shiftWindow,
 } from "./budget-window";
 import { CALENDAR_DAY_VECTORS } from "./calendar-vectors";
+import { DEVICE_ZONE, namedZone } from "./zoned-calendar";
 
 afterEach(() => {
     vi.unstubAllEnvs();
@@ -67,4 +69,36 @@ test("a 01:00 start in a zone whose midnight never skips stays where it is", () 
     vi.stubEnv("TZ", "America/Bogota");
     const start = new Date("2025-06-01T06:00:00.000Z");
     expect(healSkippedMidnightStart(start, BUDGET_TYPE.day, new Date("2025-01-01T15:00:00.000Z"))).toStrictEqual(start);
+});
+
+test("a Madrid day rolls at the new midnight after DST even on a Caracas device", () => {
+    vi.stubEnv("TZ", "America/Caracas");
+    const zone = namedZone("Europe/Madrid");
+    expect.assert(zone);
+    const start = new Date("2026-03-28T23:00Z");
+    const next = new Date("2026-03-29T22:00Z");
+    const current = advanceBudgetWindow(start, BUDGET_TYPE.day, next, zone);
+    expect(current.start).toStrictEqual(next);
+    expect(current.end).toStrictEqual(new Date("2026-03-30T22:00Z"));
+    expect(shiftWindow(current.start, BUDGET_TYPE.day, -1, zone).start).toStrictEqual(start);
+});
+
+test("a Santiago midnight skipped before a trip can still be healed from Madrid", () => {
+    vi.stubEnv("TZ", "Europe/Madrid");
+    const zone = namedZone("America/Santiago");
+    expect.assert(zone);
+    const saved = new Date("2024-12-01T04:00Z");
+    const healed = healSkippedMidnightStart(saved, BUDGET_TYPE.day, CREATED_BEFORE_SKIP, zone);
+    expect(healed).toStrictEqual(new Date("2024-12-01T03:00Z"));
+    expect(healSkippedMidnightStart(saved, BUDGET_TYPE.day, new Date("2024-11-21T12:00Z"), zone)).toStrictEqual(saved);
+    expect(periodEnd(new Date("2024-09-08T04:00Z"), BUDGET_TYPE.day, zone)).toStrictEqual(
+        new Date("2024-09-09T03:00Z")
+    );
+});
+
+test("an explicit device zone keeps the local DST step instead of enabling wall mode", () => {
+    vi.stubEnv("TZ", "Europe/Madrid");
+    const start = new Date(2026, 2, 29);
+    const midnight = new Date(2026, 2, 30);
+    expect(advanceBudgetWindow(start, BUDGET_TYPE.day, midnight, DEVICE_ZONE).start).toStrictEqual(midnight);
 });

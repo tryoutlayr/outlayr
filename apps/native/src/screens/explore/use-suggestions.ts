@@ -1,3 +1,4 @@
+import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import { and, count, countDistinct, eq, gte, isNull, lte } from "drizzle-orm";
 import { Platform } from "react-native";
 
@@ -7,6 +8,7 @@ import { useCategoryBudgetCount } from "@/data/budgets";
 import { DUE_WINDOW_DAYS } from "@/data/debts-due";
 import { useInstallmentPlans } from "@/data/installments";
 import { upcomingInstallments } from "@/data/installments-core";
+import { useLedgerZone } from "@/data/ledger-zone";
 import { useLiveValue } from "@/data/live-query";
 import { useSavingsGoals } from "@/data/savings-goals";
 import { useSubscriptionSuggestions } from "@/data/subscription-suggestions";
@@ -25,7 +27,10 @@ import { rememberSelection, usePins } from "./preferences";
 function useSignals(now: number): Signals {
     const db = useDatabase();
     const today = new Date(now);
-    const start = new Date(today.getFullYear(), today.getMonth() - 5, 1);
+    const zone = useLedgerZone(db);
+    const { at, parts } = zonedCalendar(zone);
+    const { year, month } = parts(now);
+    const start = at(year, month - 5, 1);
     const history = useLiveValue(
         transactions,
         () =>
@@ -43,11 +48,11 @@ function useSignals(now: number): Signals {
                     )
                 ),
         (rows) => rows[0],
-        [now]
+        [now, start.getTime()]
     );
     const installments = useInstallmentPlans(db, now);
-    const due = upcomingInstallments(installments, new Date(addLocalDays(now, DUE_WINDOW_DAYS)));
-    const overdue = due.filter(({ standing }) => standing.row.dueDate.getTime() < startOfLocalDay(now)).length;
+    const due = upcomingInstallments(installments, new Date(addLocalDays(now, DUE_WINDOW_DAYS, zone)));
+    const overdue = due.filter(({ standing }) => standing.row.dueDate.getTime() < startOfLocalDay(now, zone)).length;
     const goals = useSavingsGoals(db, now);
     const active = goals.filter(({ exact, progress }) => exact && !progress.reached);
     const fraction = Math.max(0, ...active.map(({ progress }) => progress.fraction));

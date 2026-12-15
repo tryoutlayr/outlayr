@@ -1,6 +1,7 @@
 import { BUDGET_TYPE } from "@outlayr/money/budget-window";
 import type { BudgetWindow } from "@outlayr/money/budget-window";
-import { addDays, startOfDay } from "@outlayr/money/calendar";
+import { DEVICE_ZONE, zonedCalendar } from "@outlayr/money/zoned-calendar";
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 
 import type { TranslationKey } from "@/i18n/catalog";
 import type { TranslateFn } from "@/i18n/context";
@@ -8,26 +9,27 @@ import type { Language } from "@/i18n/languages";
 import { runtimeLanguage } from "@/i18n/runtime";
 
 import { dayOfMonth, monthAbbrev } from "./dates";
-import { daysBetween } from "./local-day";
+import { daysBetween, startOfLocalDay } from "./local-day";
 
-function dayMonth(date: Date, language: Language): string {
-    return `${dayOfMonth(date, language)} ${monthAbbrev(date, language)}`;
+function dayMonth(date: Date, language: Language, zone: LedgerZone): string {
+    return `${dayOfMonth(date, language, zone)} ${monthAbbrev(date, language, zone)}`;
 }
 
-function twoDigitYear(date: Date): string {
-    return String(date.getFullYear() % 100).padStart(2, "0");
+function twoDigitYear(date: Date, zone: LedgerZone): string {
+    return String(zonedCalendar(zone).parts(date.getTime()).year % 100).padStart(2, "0");
 }
 
 /** Ends are exclusive; the label is not. */
 export function budgetWindowLabel(window: BudgetWindow, type: number, language: Language = runtimeLanguage()): string {
+    const zone = window.zone ?? DEVICE_ZONE;
     if (type === BUDGET_TYPE.day) {
-        return `${dayMonth(window.start, language)} ${window.start.getFullYear()}`;
+        return `${dayMonth(window.start, language, zone)} ${zonedCalendar(zone).parts(window.start.getTime()).year}`;
     }
-    const last = addDays(window.end, -1);
+    const last = zonedCalendar(zone).addDays(window.end, -1);
     if (type === BUDGET_TYPE.year) {
-        return `${dayMonth(window.start, language)} ${twoDigitYear(window.start)} – ${dayMonth(last, language)} ${twoDigitYear(last)}`;
+        return `${dayMonth(window.start, language, zone)} ${twoDigitYear(window.start, zone)} – ${dayMonth(last, language, zone)} ${twoDigitYear(last, zone)}`;
     }
-    return `${dayMonth(window.start, language)} – ${dayMonth(last, language)}`;
+    return `${dayMonth(window.start, language, zone)} – ${dayMonth(last, language, zone)}`;
 }
 
 /**
@@ -118,7 +120,7 @@ export function budgetPace(window: BudgetWindow, now: Date): BudgetPace {
         return { elapsed: 1, remaining: 0 };
     }
     const totalDays = Math.max(1, Math.round(totalMs / DAY_MS));
-    const daysPast = Math.max(0, daysBetween(window.start.getTime(), startOfDay(now).getTime())) + 1;
+    const daysPast = Math.max(0, daysBetween(window.start.getTime(), startOfLocalDay(now.getTime(), window.zone))) + 1;
     return {
         elapsed: clamp01(elapsedMs / totalMs),
         remaining: clamp01((totalDays - daysPast) / totalDays),
@@ -130,7 +132,7 @@ export function budgetPace(window: BudgetWindow, now: Date): BudgetPace {
  * reads an hour short for the first local day after a clock shift.
  */
 export function daysLeftInWindow(window: BudgetWindow, now: Date): number {
-    return Math.max(0, daysBetween(startOfDay(now).getTime(), window.end.getTime()));
+    return Math.max(0, daysBetween(startOfLocalDay(now.getTime(), window.zone), window.end.getTime()));
 }
 
 /** Whole hours remaining in a daily window, rounded up so the last part-hour still counts as one. */

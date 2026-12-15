@@ -1,8 +1,8 @@
 import { amountToward } from "@outlayr/money/budget-spent";
 import type { ExpenseContribution } from "@outlayr/money/budget-spent";
 import type { BudgetWindow } from "@outlayr/money/budget-window";
-import { startOfDay } from "@outlayr/money/calendar";
 import { median } from "@outlayr/money/stats";
+import { DEVICE_ZONE, zonedCalendar } from "@outlayr/money/zoned-calendar";
 
 const DAY_MS = 86_400_000;
 
@@ -32,11 +32,6 @@ export interface BurndownOptions {
     window: BudgetWindow;
 }
 
-/** Rounding absorbs the ±1h of a DST boundary, which `floor(ms / DAY_MS)` would push into the next day. */
-function dayOffset(date: Date, start: Date): number {
-    return Math.round((startOfDay(date).getTime() - startOfDay(start).getTime()) / DAY_MS);
-}
-
 /**
  * A typical purchase times how often purchases happen: a median over the zero-padded calendar is 0 for anyone
  * who shops on fewer than half the days, and the forecast would claim they never spend again.
@@ -49,25 +44,31 @@ function dailyRate(perDay: readonly number[]): number {
     return (median(spendDays) ?? 0) * (spendDays.length / perDay.length);
 }
 
+export function budgetDay(window: BudgetWindow, day: number): Date {
+    const { parts, at } = zonedCalendar(window.zone ?? DEVICE_ZONE);
+    const { year, month, date } = parts(window.start.getTime());
+    return at(year, month, date + day - 1);
+}
+
 export function buildBurndown(rows: readonly ExpenseContribution[], options: BurndownOptions): Burndown {
     const { limit, window, now, categoryId = null } = options;
 
-    const totalDays = Math.max(1, dayOffset(window.end, window.start));
-    const elapsedDays = Math.min(totalDays, Math.max(1, dayOffset(now, window.start) + 1));
+    const { startOfLocalDay } = zonedCalendar(window.zone ?? DEVICE_ZONE);
+    const startMs = window.start.getTime();
+    const firstMs = startOfLocalDay(startMs);
+    // Rounding absorbs the hour gained or lost at a DST boundary.
+    const dayOffset = (date: Date) => Math.round((startOfLocalDay(date.getTime()) - firstMs) / DAY_MS);
+    const totalDays = Math.max(1, dayOffset(window.end));
+    const elapsedDays = Math.min(totalDays, Math.max(1, dayOffset(now) + 1));
 
     const perDay: number[] = Array.from({ length: elapsedDays }, () => 0);
-    const firstMs = startOfDay(window.start).getTime();
-    const endMs = new Date(
-        window.start.getFullYear(),
-        window.start.getMonth(),
-        window.start.getDate() + elapsedDays
-    ).getTime();
+    const endMs = budgetDay(window, elapsedDays + 1).getTime();
     for (const row of rows) {
         const ms = row.date.getTime();
         if (ms < firstMs || ms >= endMs) {
             continue;
         }
-        const day = dayOffset(row.date, window.start);
+        const day = dayOffset(row.date);
         perDay[day] = (perDay[day] ?? 0) + amountToward(row, categoryId);
     }
 
@@ -90,14 +91,7 @@ export function buildBurndown(rows: readonly ExpenseContribution[], options: Bur
     return {
         points,
         projectedBalance,
-        runwayDate:
-            runwayDay === null
-                ? null
-                : new Date(
-                      window.start.getFullYear(),
-                      window.start.getMonth(),
-                      window.start.getDate() + (runwayDay - 1)
-                  ),
+        runwayDate: runwayDay === null ? null : budgetDay(window, runwayDay),
         runwayDay,
         totalDays,
     };

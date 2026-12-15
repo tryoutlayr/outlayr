@@ -1,12 +1,13 @@
-import { addMonths, firstOfMonth } from "@outlayr/money/calendar";
 import { decimalsFor } from "@outlayr/money/currency";
 import { roundMoney } from "@outlayr/money/round";
 import { valuedByPart } from "@outlayr/money/split";
 import type { PartsByEntry } from "@outlayr/money/split";
 import { valueDatedRowsIn } from "@outlayr/money/valuation";
 import type { DatedValuable, RateTable } from "@outlayr/money/valuation";
+import { DEVICE_ZONE, zonedCalendar } from "@outlayr/money/zoned-calendar";
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 
-import { aggregateInsightsWindows, categoryMovers } from "@/domain/insights";
+import { aggregateInsightsWindows, categoryMovers, DEFAULT_INSIGHTS_CALENDAR } from "@/domain/insights";
 import type { CategoryBreakdownEntry, CategoryMeta, CategoryMover, InsightsContribution } from "@/domain/insights";
 import type { Language } from "@/i18n/languages";
 
@@ -22,6 +23,7 @@ export interface RecapRow extends DatedValuable {
 }
 
 export interface RecapInput {
+    zone?: LedgerZone;
     categoriesById: ReadonlyMap<string, CategoryMeta>;
     language?: Language;
     month: Date;
@@ -46,10 +48,20 @@ export interface MonthRecap {
     topCategories: CategoryBreakdownEntry[];
 }
 
-export function monthRecap({ categoriesById, language, month, now, parts, rows, valuation }: RecapInput): MonthRecap {
+export function monthRecap({
+    categoriesById,
+    language,
+    month,
+    now,
+    parts,
+    rows,
+    valuation,
+    zone = DEVICE_ZONE,
+}: RecapInput): MonthRecap {
     const { displayCurrency, rates } = valuation;
+    const { firstOfMonth, shiftMonthStart } = zonedCalendar(zone);
     const start = firstOfMonth(month);
-    const end = addMonths(start, 1);
+    const end = shiftMonthStart(start, 1);
     const startMs = start.getTime();
     const endMs = end.getTime();
     const ref = new Date(Math.min(now.getTime(), endMs - 1));
@@ -75,7 +87,7 @@ export function monthRecap({ categoriesById, language, month, now, parts, rows, 
         "spent",
         ref,
         0,
-        undefined,
+        { ...DEFAULT_INSIGHTS_CALENDAR, zone },
         language
     );
 
@@ -98,7 +110,7 @@ export function monthRecap({ categoriesById, language, month, now, parts, rows, 
     }
 
     const decimals = decimalsFor(displayCurrency);
-    const days = loggedDays(start, loggedAt);
+    const days = loggedDays(start, loggedAt, zone);
     let categoriesTotal = 0;
     for (const entry of aggregate.categories) {
         categoriesTotal += entry.amount;

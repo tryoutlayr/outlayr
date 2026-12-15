@@ -1,7 +1,7 @@
 import { windowEndMs } from "@outlayr/money/budget-window";
 import type { BudgetWindow } from "@outlayr/money/budget-window";
-import { addDays } from "@outlayr/money/calendar";
 import { valueDatedRowsIn } from "@outlayr/money/valuation";
+import { DEVICE_ZONE, zonedCalendar } from "@outlayr/money/zoned-calendar";
 import { useRouter } from "expo-router";
 import type { ReactElement } from "react";
 import { StyleSheet, View } from "react-native";
@@ -75,7 +75,7 @@ function OverLimitCard({
     const labels = card.bars.map((_, index) => {
         const offset = context.offset - (card.bars.length - 1 - index);
         return context.period === "month"
-            ? monthAbbrevTitle(windowStart("month", now, offset, context.calendar), language)
+            ? monthAbbrevTitle(windowStart("month", now, offset, context.calendar), language, context.calendar.zone)
             : windowShortLabel(context.period, offset, now, context.calendar, language);
     });
 
@@ -84,7 +84,7 @@ function OverLimitCard({
         const named = row.note.trim();
         evidence = t(named ? "insights.answers.limit.evidence" : "insights.answers.limit.evidenceUnnamed", {
             amount: money.exact(biggestValue),
-            date: formatSentenceDate(row.date, language),
+            date: formatSentenceDate(row.date, language, context.calendar.zone),
             name: named,
             spent: money.exact(card.spent),
         });
@@ -110,7 +110,9 @@ function VsUsualCard({ card, context, flat, money, name }: CardProps<Extract<Ans
     const { language } = useLanguage();
     const router = useRouter();
     const under = card.spent < card.usual;
-    const usualDate = context.closed ? addDays(context.window.end, -1) : new Date(context.nowMs);
+    const usualDate = context.closed
+        ? zonedCalendar(context.calendar.zone ?? DEVICE_ZONE).addDays(context.window.end, -1)
+        : new Date(context.nowMs);
 
     return (
         <AnswerCard
@@ -134,7 +136,9 @@ function VsUsualCard({ card, context, flat, money, name }: CardProps<Extract<Ans
                 under={under}
                 usual={card.usual}
                 usualAmount={money.rounded(card.usual)}
-                usualLabel={t("insights.answers.usualBy", { date: formatSentenceDate(usualDate, language) })}
+                usualLabel={t("insights.answers.usualBy", {
+                    date: formatSentenceDate(usualDate, language, context.calendar.zone),
+                })}
                 value={card.spent}
                 valueLabel={context.barName}
             />

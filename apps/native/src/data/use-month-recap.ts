@@ -1,6 +1,7 @@
-import { addMonths, firstOfMonth } from "@outlayr/money/calendar";
+import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import { and, gte, isNull, lte } from "drizzle-orm";
 
+import { useLedgerZone } from "@/data/ledger-zone";
 import type { Database } from "@/db/client";
 import { categories, transactions } from "@/db/schema";
 import type { CategoryMeta } from "@/domain/insights";
@@ -14,7 +15,9 @@ import { useValuation } from "./use-valuation";
 
 export function useMonthRecap(db: Database, nowMs: number, month: Date): MonthRecap {
     const { language } = useLanguage();
-    const queryStart = addMonths(firstOfMonth(month), -1);
+    const zone = useLedgerZone(db);
+    const { shiftMonthStart, firstOfMonth } = zonedCalendar(zone);
+    const queryStart = shiftMonthStart(firstOfMonth(month), -1);
 
     const txData = useLiveQuery(
         transactions,
@@ -63,5 +66,5 @@ export function useMonthRecap(db: Database, nowMs: number, month: Date): MonthRe
     }));
     const parts = useParts(db, categoriesById);
 
-    return monthRecap({ categoriesById, language, month, now: new Date(nowMs), parts, rows, valuation });
+    return monthRecap({ categoriesById, language, month, now: new Date(nowMs), parts, rows, valuation, zone });
 }

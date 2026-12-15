@@ -12,6 +12,8 @@ import type { Database } from "@/db/client";
 import { budgets, mainBudget } from "@/db/schema";
 import { newId } from "@/domain/ids";
 
+import { ledgerZoneOf } from "./ledger-zone";
+
 const BudgetsOperation = Schema.Literals([
     "advance-budget-start",
     "advance-main-start",
@@ -121,11 +123,11 @@ const anchorFor = Effect.fn("Budgets.anchorFor")(function* anchorFor(
     if (startDate) {
         return startDate;
     }
-    const [firstWeekday, firstDayOfMonth] = yield* Effect.all(
-        [Meta.get(db, "firstWeekday"), Meta.get(db, "firstDayOfMonth")],
+    const [firstWeekday, firstDayOfMonth, zone] = yield* Effect.all(
+        [Meta.get(db, "firstWeekday"), Meta.get(db, "firstDayOfMonth"), ledgerZoneOf(db)],
         { concurrency: "unbounded" }
     );
-    return startOfPeriod(now, type, { firstDayOfMonth, firstWeekday });
+    return startOfPeriod(now, type, { firstDayOfMonth, firstWeekday }, zone);
 });
 
 // The budget tables' AFTER DELETE triggers drop the outbox entry, so a hard delete never reaches a peer, which pushes
@@ -190,8 +192,9 @@ export const budgetsRepo = {
         id: string,
         start: Date
     ) {
+        const updatedAt = yield* DateTime.nowAsDate;
         yield* query("advance-budget-start", () =>
-            db.update(budgets).set({ startDate: start, updatedAt: new Date() }).where(eq(budgets.id, id))
+            db.update(budgets).set({ startDate: start, updatedAt }).where(eq(budgets.id, id))
         );
     }),
 
@@ -200,8 +203,9 @@ export const budgetsRepo = {
         id: string,
         start: Date
     ) {
+        const updatedAt = yield* DateTime.nowAsDate;
         yield* query("advance-main-start", () =>
-            db.update(mainBudget).set({ startDate: start, updatedAt: new Date() }).where(eq(mainBudget.id, id))
+            db.update(mainBudget).set({ startDate: start, updatedAt }).where(eq(mainBudget.id, id))
         );
     }),
 

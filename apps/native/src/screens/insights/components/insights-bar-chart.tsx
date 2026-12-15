@@ -161,7 +161,7 @@ export function InsightsBarChart({
                                 future={bucket.start.getTime() > nowMs}
                                 key={index}
                                 // The pan is invisible to VoiceOver, so each bar carries its own label and activation.
-                                label={`${bucketDateLabel(period, bucket.start)}, ${formatAmount(Math.abs(bucket.value), code, false, language)}`}
+                                label={`${bucketDateLabel(period, bucket.start, undefined, bucket.zone)}, ${formatAmount(Math.abs(bucket.value), code, false, language)}`}
                                 onActivate={() => onCommit(selectedIndex === index ? null : index)}
                                 plot={plot}
                                 selected={selectedIndex === index}

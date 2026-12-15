@@ -247,7 +247,7 @@ export function InsightsNetChart({
                                         value < 0 ? "insights.net.slotBehind" : "insights.net.slotAhead",
                                         {
                                             amount: formatAmount(Math.abs(value), code, false, language),
-                                            date: bucketDateLabel(period, bucket.start),
+                                            date: bucketDateLabel(period, bucket.start, undefined, bucket.zone),
                                         }
                                     )}
                                     accessibilityRole="button"

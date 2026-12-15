@@ -1,3 +1,4 @@
+import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import * as Cause from "effect/Cause";
 import { useRouter } from "expo-router";
 import { useState } from "react";
@@ -67,13 +68,13 @@ function periodNames(
     period: InsightsPeriod,
     start: Date,
     label: string,
-    firstDayOfMonth: number,
+    calendar: InsightsCalendar,
     closed: boolean,
     language: Language,
     t: TranslateFn
 ): PeriodNames {
-    if (period === "month" && firstDayOfMonth === 1) {
-        const month = monthLongTitle(start, language);
+    if (period === "month" && calendar.firstDayOfMonth === 1) {
+        const month = monthLongTitle(start, language, calendar.zone);
         return { bar: month, name: month };
     }
     if (closed) {
@@ -199,12 +200,10 @@ export function Insights() {
 
     const incomeTracking = useSetting("incomeTracking");
     const period = periodOf(useSetting("insightsTimeFrame"));
-    const firstDayOfMonth = useSetting("firstDayOfMonth");
-    const firstWeekday = useSetting("firstWeekday");
-    const calendar: InsightsCalendar = { firstDayOfMonth, firstWeekday };
 
     const [offset, setOffset] = useState(0);
-    const result = useInsights(db, nowMs, period, "spent", offset, calendar);
+    const result = useInsights(db, nowMs, period, "spent", offset);
+    const { calendar } = result;
     const answered = useInsightsAnswers(db, nowMs, period, offset, calendar);
     const { onScroll, reveal, scrollRef } = useTourScrollReveal();
     const everything = useTourTarget("insights.everything", 22, reveal);
@@ -221,7 +220,7 @@ export function Insights() {
     };
 
     const { answers, progress, limit, stayUnder } = answered;
-    const names = periodNames(period, result.start, result.label, firstDayOfMonth, progress.closed, language, t);
+    const names = periodNames(period, result.start, result.label, calendar, progress.closed, language, t);
     const spent = money.exact(answers.spent);
     const eyebrow = progress.closed
         ? `${names.name} · ${spent}`
@@ -268,12 +267,12 @@ export function Insights() {
             : []),
         {
             id: "plan",
-            label: t("budgets.plan.action.plan", { year: new Date(nowMs).getFullYear() }),
+            label: t("budgets.plan.action.plan", { year: zonedCalendar(calendar.zone).parts(nowMs).year }),
             onPress: () => router.push("/insights/plan"),
         },
     ];
 
-    const showRecap = recapRowVisible(new Date(nowMs));
+    const showRecap = recapRowVisible(new Date(nowMs), calendar.zone);
     const headline = headlineText(answers, period, names.name, money, t);
     let stayUnderLine: StayUnderLine | null = null;
     if (stayUnder?.kind === "perDay") {

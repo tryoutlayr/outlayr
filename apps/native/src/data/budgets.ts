@@ -16,12 +16,15 @@ import { allocationsFor } from "@outlayr/money/split";
 import type { PartsByEntry } from "@outlayr/money/split";
 import { sumValuedIn, valueDatedRowsIn } from "@outlayr/money/valuation";
 import type { DatedValuable, RateTable } from "@outlayr/money/valuation";
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
+import { DEVICE_ZONE } from "@outlayr/money/zoned-calendar";
 import { and, asc, desc, eq, getTableColumns, gte, inArray, isNull, lte, or } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 import * as Atom from "effect/reactivity/Atom";
 import { getCalendars } from "expo-localization";
 import { useMemo } from "react";
 
+import { useLedgerZone } from "@/data/ledger-zone";
 import type { Database } from "@/db/client";
 import { budgets, mainBudget, transactionSplits, transactions, transfers } from "@/db/schema";
 import { buildBurndown } from "@/domain/budget-burndown";
@@ -77,15 +80,18 @@ function pendingAdvances(
     kind: StartAdvance["kind"],
     rows: readonly Pick<Budget, "dateCreated" | "id" | "startDate" | "type">[],
     now: Date,
-    healDrift: boolean
+    healDrift: boolean,
+    zone: LedgerZone
 ): StartAdvance[] {
     const advances: StartAdvance[] = [];
     for (const row of rows) {
         if (!row.startDate) {
             continue;
         }
-        const anchor = healDrift ? healSkippedMidnightStart(row.startDate, row.type, row.dateCreated) : row.startDate;
-        const { start } = advanceBudgetWindow(anchor, row.type, now);
+        const anchor = healDrift
+            ? healSkippedMidnightStart(row.startDate, row.type, row.dateCreated, zone)
+            : row.startDate;
+        const { start } = advanceBudgetWindow(anchor, row.type, now, zone);
         if (start.getTime() !== row.startDate.getTime()) {
             advances.push({ id: row.id, kind, startMs: start.getTime() });
         }
@@ -93,9 +99,10 @@ function pendingAdvances(
     return advances;
 }
 
-// The heal reads this device's clock times, which only mark ledger midnights while the ledger keeps its zone.
-function useHealsDrift(db: Database): boolean {
-    return useMeta(db, "timeZone") === getCalendars()[0]?.timeZone;
+// A named zone can test its own skipped midnights even while this device is abroad.
+function useHealsDrift(db: Database, zone: LedgerZone): boolean {
+    const mirrored = useMeta(zone.timeZone === null ? db : null, "timeZone");
+    return zone.timeZone !== null || mirrored === getCalendars()[0]?.timeZone;
 }
 
 export interface CategoryBudgetView {
@@ -200,15 +207,16 @@ export function useMainBudget(
     const row = data[0] ?? null;
     const { displayCurrency, rates } = useValuation(db);
 
-    const healsDrift = useHealsDrift(db);
-    useAtomMount(startAdvancesAtom(db)(pendingAdvances("main", row ? [row] : [], new Date(nowMs), healsDrift)));
+    const zone = useLedgerZone(db);
+    const healsDrift = useHealsDrift(db, zone);
+    useAtomMount(startAdvancesAtom(db)(pendingAdvances("main", row ? [row] : [], new Date(nowMs), healsDrift, zone)));
 
     if (!row) {
         return null;
     }
     const now = new Date(nowMs);
-    const current = advanceBudgetWindow(row.startDate ?? now, row.type, now);
-    const figures = overallBudgetFigures(row, contributions, { displayCurrency, now, periodOffset, rates });
+    const current = advanceBudgetWindow(row.startDate ?? now, row.type, now, zone);
+    const figures = overallBudgetFigures(row, contributions, { displayCurrency, now, periodOffset, rates, zone });
     return {
         ...figures,
         anchor: row.startDate ?? figures.window.start,
@@ -216,7 +224,7 @@ export function useMainBudget(
         customName: row.name?.trim() ? row.name.trim() : null,
         id: row.id,
         name: row.name?.trim() ? row.name.trim() : translateNow("budgets.scope.everything"),
-        periodsBack: periodsBackTo(current.start, row.type, earliestDate(contributions)),
+        periodsBack: periodsBackTo(current.start, row.type, earliestDate(contributions), zone),
         rollover: row.rollover,
         type: row.type,
     };
@@ -285,12 +293,13 @@ export function usePerCategoryBudgets(
     const categoryMeta = useCategoryMeta(db);
     const { displayCurrency, rates } = useValuation(db);
 
-    const healsDrift = useHealsDrift(db);
-    useAtomMount(startAdvancesAtom(db)(pendingAdvances("budget", rows, new Date(nowMs), healsDrift)));
+    const zone = useLedgerZone(db);
+    const healsDrift = useHealsDrift(db, zone);
+    useAtomMount(startAdvancesAtom(db)(pendingAdvances("budget", rows, new Date(nowMs), healsDrift, zone)));
 
     const now = new Date(nowMs);
     return rows.map((row) => {
-        const figures = categoryBudgetFigures(row, contributions, { displayCurrency, now, rates });
+        const figures = categoryBudgetFigures(row, contributions, { displayCurrency, now, rates, zone });
         const meta = row.categoryId ? categoryMeta.get(row.categoryId) : undefined;
         return {
             ...figures,
@@ -311,21 +320,25 @@ export function usePerCategoryBudgets(
 
 // Moved back to its UTC midnight: valuation converts a currency's rows a UTC day at a time, and a row's value depends
 // on that day's earlier rows.
-export function overBudgetReadStart(rows: readonly Budget[], now: Date): number | null {
+export function overBudgetReadStart(rows: readonly Budget[], now: Date, zone = DEVICE_ZONE): number | null {
     let earliest: number | null = null;
     for (const row of rows) {
         if (!row.categoryId) {
             continue;
         }
-        const from = budgetReadStart(row, now);
+        const from = budgetReadStart(row, now, zone);
         earliest = earliest === null ? from : Math.min(earliest, from);
     }
     return earliest === null ? null : Date.parse(utcDateString(earliest));
 }
 
 /** The current window's start, or the oldest window a rollover carries from. */
-function budgetReadStart(row: Pick<Budget, "dateCreated" | "rollover" | "startDate" | "type">, now: Date): number {
-    const window = advanceBudgetWindow(row.startDate ?? now, row.type, now);
+function budgetReadStart(
+    row: Pick<Budget, "dateCreated" | "rollover" | "startDate" | "type">,
+    now: Date,
+    zone: LedgerZone
+): number {
+    const window = advanceBudgetWindow(row.startDate ?? now, row.type, now, zone);
     const carried = row.rollover
         ? carryWindows({ anchor: row.dateCreated ?? window.start, current: window, type: row.type }).windows.at(-1)
         : undefined;
@@ -338,7 +351,8 @@ export function useCurrentMainBudget(db: Database, nowMs: number, enabled = true
         db.select().from(mainBudget).where(isNull(mainBudget.deletedAt)).limit(1)
     );
     const [row] = rows;
-    const sinceMs = row && enabled ? Date.parse(utcDateString(budgetReadStart(row, new Date(nowMs)))) : nowMs + 1;
+    const zone = useLedgerZone(db);
+    const sinceMs = row && enabled ? Date.parse(utcDateString(budgetReadStart(row, new Date(nowMs), zone))) : nowMs + 1;
     const contributions = useExpenseContributions(db, nowMs, sinceMs);
     return useMainBudget(db, nowMs, contributions);
 }
@@ -348,7 +362,8 @@ export function useOverBudgetCount(db: Database, nowMs: number): number {
     const rows = useLiveQuery(budgets, () =>
         db.select(getTableColumns(budgets)).from(budgets).where(isNull(budgets.deletedAt))
     );
-    const sinceMs = overBudgetReadStart(rows, new Date(nowMs)) ?? nowMs + 1;
+    const zone = useLedgerZone(db);
+    const sinceMs = overBudgetReadStart(rows, new Date(nowMs), zone) ?? nowMs + 1;
     const contributions = useExpenseContributions(db, nowMs, sinceMs);
     const perCategory = usePerCategoryBudgets(db, nowMs, contributions);
     if (seen === null) {
@@ -381,12 +396,11 @@ export function useCategoryBudget(db: Database, id: string, nowMs: number, perio
     const categoryMeta = useCategoryMeta(db);
     const { displayCurrency, rates } = useValuation(db);
 
-    const windows = viewedWindows(row, nowMs, periodOffset);
+    const zone = useLedgerZone(db);
+    const healsDrift = useHealsDrift(db, zone);
+    useAtomMount(startAdvancesAtom(db)(pendingAdvances("budget", row ? [row] : [], new Date(nowMs), healsDrift, zone)));
 
-    const healsDrift = useHealsDrift(db);
-    useAtomMount(startAdvancesAtom(db)(pendingAdvances("budget", row ? [row] : [], new Date(nowMs), healsDrift)));
-
-    const { current, window, windowEnd } = windows;
+    const { current, window, windowEnd } = viewedWindows(row, nowMs, periodOffset, zone);
     const windowTransactions = useBudgetContributions(
         db,
         row?.categoryId ?? null,
@@ -404,6 +418,7 @@ export function useCategoryBudget(db: Database, id: string, nowMs: number, perio
             displayCurrency,
             now: new Date(nowMs),
             periodOffset,
+            zone,
             rates,
             spent: sumValuedIn(windowTransactions, displayCurrency, rates),
         });
@@ -424,15 +439,15 @@ export function useCategoryBudget(db: Database, id: string, nowMs: number, perio
         };
     }
 
-    const periodsBack = current && row ? periodsBackTo(current.start, row.type, earliest) : 0;
+    const periodsBack = current && row ? periodsBackTo(current.start, row.type, earliest, zone) : 0;
 
     return { budget, contributions, periodsBack, transactions: windowTransactions };
 }
 
-function viewedWindows(row: Budget | null, nowMs: number, periodOffset: number) {
+function viewedWindows(row: Budget | null, nowMs: number, periodOffset: number, zone: LedgerZone) {
     const now = new Date(nowMs);
-    const current = row ? advanceBudgetWindow(row.startDate ?? now, row.type, now) : null;
-    const window = current && row ? shiftWindow(current.start, row.type, periodOffset) : null;
+    const current = row ? advanceBudgetWindow(row.startDate ?? now, row.type, now, zone) : null;
+    const window = current && row ? shiftWindow(current.start, row.type, periodOffset, zone) : null;
     return { current, window, windowEnd: window ? windowEndMs(window, nowMs) : nowMs };
 }
 

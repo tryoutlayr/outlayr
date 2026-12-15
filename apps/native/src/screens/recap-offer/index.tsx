@@ -1,5 +1,4 @@
 import { useAtomValue } from "@effect/atom-react/Hooks";
-import { addMonths } from "@outlayr/money/calendar";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useRouter } from "expo-router";
 import { Button } from "panelui-native/components/button";
@@ -15,13 +14,14 @@ import { cn } from "@/components/tw";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useGlobalCurrency, useMeta } from "@/data/app-meta";
+import { useLedgerZone } from "@/data/ledger-zone";
 import { useMonthRecap } from "@/data/use-month-recap";
 import { useNow } from "@/data/use-now";
 import { monthLongTitle } from "@/domain/dates";
 import { formatAmount, maskedAmount } from "@/domain/money";
 import { monthlyRecapOfferMonth, recapOfferMark, recapOfferWorthShowing } from "@/domain/monthly-recap-offer";
 import { paywallHref } from "@/domain/paywall-trigger";
-import { recapMonth } from "@/domain/recap-month";
+import { previousMonth, recapMonth } from "@/domain/recap-month";
 import { useProLocked } from "@/hooks/use-pro-locked";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { useAuthSession } from "@/lib/auth-session";
@@ -37,6 +37,7 @@ const NARROW_FIGURE = 40;
 
 export function RecapOffer({ month: monthKey }: { month: string | undefined }) {
     const db = useDatabase();
+    const zone = useLedgerZone(db);
     const t = useTranslation();
     const router = useRouter();
     const { language } = useLanguage();
@@ -45,7 +46,7 @@ export function RecapOffer({ month: monthKey }: { month: string | undefined }) {
     const currency = useGlobalCurrency(db);
     const nowMs = useNow();
     const { billingId } = useAuthSession();
-    const month = recapMonth(monthKey, new Date(nowMs));
+    const month = recapMonth(monthKey, new Date(nowMs), zone);
     const recap = useMonthRecap(db, nowMs, month);
     const loaded = useAtomValue(paywallPlansAtom({ accountId: billingId, attempt: 0 }));
     const plans = AsyncResult.isSuccess(loaded) ? loaded.value : null;
@@ -56,8 +57,9 @@ export function RecapOffer({ month: monthKey }: { month: string | undefined }) {
     const money = (amount: number) =>
         hideAmounts ? maskedAmount(currency) : formatAmount(Math.abs(amount), currency, showCents, language);
     // A deep link can open any month for anyone, so only the offer the opener would show spends the month.
-    const due = monthlyRecapOfferMonth({ blocked: false, locked, now: new Date(nowMs), seen: 0 });
-    const spends = due !== null && recapOfferMark(due) === recapOfferMark(month) && recapOfferWorthShowing(recap);
+    const due = monthlyRecapOfferMonth({ blocked: false, locked, now: new Date(nowMs), zone, seen: 0 });
+    const spends =
+        due !== null && recapOfferMark(due, zone) === recapOfferMark(month, zone) && recapOfferWorthShowing(recap);
     const change = recap.spentChange;
     const [top] = recap.topCategories;
     const markSeen = useAtomAction(setNumberSettingCommand, {}, SILENT);
@@ -68,7 +70,7 @@ export function RecapOffer({ month: monthKey }: { month: string | undefined }) {
         // The privacy policy lists no ledger detail for these events, so they carry neither counts nor the month.
         posthog?.capture("monthly_recap_viewed");
         if (spends) {
-            markSeen({ db, key: "recapOfferSeen", value: recapOfferMark(month) });
+            markSeen({ db, key: "recapOfferSeen", value: recapOfferMark(month, zone) });
         }
     });
 
@@ -112,7 +114,9 @@ export function RecapOffer({ month: monthKey }: { month: string | undefined }) {
                     contentInsetAdjustmentBehavior="automatic"
                     showsVerticalScrollIndicator={false}
                 >
-                    <MonoLabel>{t("insights.recap.eyebrow", { month: monthLongTitle(month, language) })}</MonoLabel>
+                    <MonoLabel>
+                        {t("insights.recap.eyebrow", { month: monthLongTitle(month, language, zone) })}
+                    </MonoLabel>
                     <Text className="font-sans-semibold text-title text-foreground pt-1">
                         {t("pro.recap.headline", { days: recap.daysLogged, entries: recap.entries })}
                     </Text>
@@ -137,7 +141,7 @@ export function RecapOffer({ month: monthKey }: { month: string | undefined }) {
                                 <View className="flex-1 gap-0.5">
                                     <MonoLabel>
                                         {t("insights.recap.versus", {
-                                            month: monthLongTitle(addMonths(month, -1), language),
+                                            month: monthLongTitle(previousMonth(month, zone), language, zone),
                                         })}
                                     </MonoLabel>
                                     <Text

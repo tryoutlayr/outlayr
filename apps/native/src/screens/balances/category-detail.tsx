@@ -17,6 +17,7 @@ import { useDatabase } from "@/contexts/local-data-context";
 import { useGlobalCurrency } from "@/data/app-meta";
 import { earliestDate, useBudgetContributions, useExpenseContributions, usePerCategoryBudgets } from "@/data/budgets";
 import { useCategoryMeta } from "@/data/categories";
+import { useLedgerZone } from "@/data/ledger-zone";
 import { useNow } from "@/data/use-now";
 import { useValuation } from "@/data/use-valuation";
 import { budgetWindowLabel } from "@/domain/budget-math";
@@ -41,6 +42,7 @@ const FALLBACK_COLOR = "#767676";
 /** What a category took in a month and the months before it, and the way to limit it while no limit covers it. */
 export function CategoryDetail({ categoryId, initialMonthOffset }: { categoryId: string; initialMonthOffset: number }) {
     const db = useDatabase();
+    const zone = useLedgerZone(db);
     const router = useRouter();
     const t = useTranslation();
     const paddingHorizontal = useReadableGutter(20);
@@ -59,8 +61,8 @@ export function CategoryDetail({ categoryId, initialMonthOffset }: { categoryId:
     const limits = useLimitFlow({ allBudgets, contributions, currency, nowMs });
     const [monthOffset, setMonthOffset] = useState(initialMonthOffset);
 
-    const thisMonth = startOfPeriod(new Date(nowMs), BUDGET_TYPE.month, { firstDayOfMonth, firstWeekday });
-    const current = shiftWindow(thisMonth, BUDGET_TYPE.month, monthOffset);
+    const thisMonth = startOfPeriod(new Date(nowMs), BUDGET_TYPE.month, { firstDayOfMonth, firstWeekday }, zone);
+    const current = shiftWindow(thisMonth, BUDGET_TYPE.month, monthOffset, zone);
     const { start } = current;
     const live = monthOffset === 0;
     const windows = [
@@ -81,7 +83,7 @@ export function CategoryDetail({ categoryId, initialMonthOffset }: { categoryId:
 
     const name = meta?.name ?? t("budgets.name.default");
     const period =
-        firstDayOfMonth === 1 ? monthLongTitle(start, language) : budgetWindowLabel(current, BUDGET_TYPE.month);
+        firstDayOfMonth === 1 ? monthLongTitle(start, language, zone) : budgetWindowLabel(current, BUDGET_TYPE.month);
     const percent = everything > 0 ? Math.round((spent / everything) * 100) : 0;
     const bars = windows
         .slice(0, BARS)
@@ -102,7 +104,7 @@ export function CategoryDetail({ categoryId, initialMonthOffset }: { categoryId:
                     <View className="pb-3">
                         <BudgetPeriodStepper
                             label={period}
-                            maxBack={periodsBackTo(thisMonth, BUDGET_TYPE.month, earliestDate(contributions))}
+                            maxBack={periodsBackTo(thisMonth, BUDGET_TYPE.month, earliestDate(contributions), zone)}
                             offset={monthOffset}
                             onStep={setMonthOffset}
                             type={BUDGET_TYPE.month}
@@ -132,7 +134,7 @@ export function CategoryDetail({ categoryId, initialMonthOffset }: { categoryId:
                             accessibilityLabel={bars
                                 .map(
                                     (bar) =>
-                                        `${monthLongTitle(bar.start, language)}: ${formatAmount(bar.amount, currency, false, language)}`
+                                        `${monthLongTitle(bar.start, language, zone)}: ${formatAmount(bar.amount, currency, false, language)}`
                                 )
                                 .join(", ")}
                             accessible
@@ -162,7 +164,7 @@ export function CategoryDetail({ categoryId, initialMonthOffset }: { categoryId:
                                     )}
                                     key={bar.start.getTime()}
                                 >
-                                    {monthAbbrev(bar.start, language)}
+                                    {monthAbbrev(bar.start, language, zone)}
                                 </MonoLabel>
                             ))}
                         </View>
@@ -201,6 +203,7 @@ export function CategoryDetail({ categoryId, initialMonthOffset }: { categoryId:
                         </View>
                         {entries.map((entry) => (
                             <TransactionRow
+                                zone={zone}
                                 currency={currency}
                                 key={entry.id}
                                 onPress={(id) => router.push(`/transactions/${id}`)}

@@ -1,13 +1,14 @@
 import { BUDGET_TYPE } from "@outlayr/money/budget-window";
-import { addDays, startOfDay } from "@outlayr/money/calendar";
 import { isPayoffPlan } from "@outlayr/money/savings-goal";
 import { valuedByPart } from "@outlayr/money/split";
 import { limitIn } from "@outlayr/money/valuation";
 import { monthKey, monthKeyAt, monthKeyWindow, projectYear, shiftMonthKey } from "@outlayr/money/year-plan";
 import type { MonthKey, PlanFlow, YearPlanInput, YearProjection } from "@outlayr/money/year-plan";
+import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import { and, gte, isNotNull, isNull, lte } from "drizzle-orm";
 
 import { useSetting } from "@/contexts/display-settings-context";
+import { useLedgerZone } from "@/data/ledger-zone";
 import type { Database } from "@/db/client";
 import { budgetPlans, budgets, categories, transactions } from "@/db/schema";
 import { occurrencesBetween } from "@/domain/upcoming";
@@ -79,13 +80,15 @@ function monthlyLimit(amount: number, type: number): number {
 export function useYearPlan(db: Database, nowMs: number, year: number): YearPlan {
     const firstDayOfMonth = useSetting("firstDayOfMonth");
     const { displayCurrency, rates } = useValuation(db);
+    const zone = useLedgerZone(db);
+    const { addDays, startOfDay } = zonedCalendar(zone);
     const now = new Date(nowMs);
-    const currentKey = monthKeyAt(now, firstDayOfMonth);
+    const currentKey = monthKeyAt(now, firstDayOfMonth, zone);
     const lookback = Math.min(
-        monthKeyWindow(shiftMonthKey(currentKey, -LOOKBACK_MONTHS), firstDayOfMonth).start.getTime(),
-        monthKeyWindow(monthKey(year, 0), firstDayOfMonth).start.getTime()
+        monthKeyWindow(shiftMonthKey(currentKey, -LOOKBACK_MONTHS), firstDayOfMonth, zone).start.getTime(),
+        monthKeyWindow(monthKey(year, 0), firstDayOfMonth, zone).start.getTime()
     );
-    const yearEnd = monthKeyWindow(monthKey(year, 11), firstDayOfMonth).end;
+    const yearEnd = monthKeyWindow(monthKey(year, 11), firstDayOfMonth, zone).end;
 
     const categoryRows = useLiveQuery(categories, () =>
         db.select().from(categories).where(isNull(categories.deletedAt))
@@ -190,7 +193,7 @@ export function useYearPlan(db: Database, nowMs: number, year: number): YearPlan
         if (row.amount === null || !meta.has(row.categoryId)) {
             continue;
         }
-        const opens = monthKeyWindow(row.month, firstDayOfMonth).start;
+        const opens = monthKeyWindow(row.month, firstDayOfMonth, zone).start;
         const amount = limitIn(
             { amount: row.amount, amountUsd: null, currency: row.currency },
             opens,
@@ -206,7 +209,7 @@ export function useYearPlan(db: Database, nowMs: number, year: number): YearPlan
     }
 
     const budgetsByCategory = new Map<string, number>();
-    const opens = monthKeyWindow(currentKey, firstDayOfMonth).start;
+    const opens = monthKeyWindow(currentKey, firstDayOfMonth, zone).start;
     for (const row of budgetRows) {
         if (row.categoryId !== null && meta.has(row.categoryId)) {
             budgetsByCategory.set(row.categoryId, monthlyLimit(limitIn(row, opens, displayCurrency, rates), row.type));
@@ -234,6 +237,7 @@ export function useYearPlan(db: Database, nowMs: number, year: number): YearPlan
         plans,
         scheduled,
         year,
+        zone,
     };
 
     return { categories: meta, currency: displayCurrency, goals, input, projection: projectYear(input) };

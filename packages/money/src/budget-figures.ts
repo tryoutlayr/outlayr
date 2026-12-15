@@ -5,6 +5,7 @@ import { advanceBudgetWindow, shiftWindow, windowEndMs } from "./budget-window";
 import type { BudgetWindow } from "./budget-window";
 import { limitIn } from "./valuation";
 import type { RateTable } from "./valuation";
+import type { LedgerZone } from "./zoned-calendar";
 
 export interface StoredBudget {
     amount: number;
@@ -27,6 +28,7 @@ export interface BudgetFigures {
 }
 
 export interface FiguresOptions {
+    zone?: LedgerZone;
     displayCurrency: string;
     now: Date;
     periodOffset?: number;
@@ -55,10 +57,10 @@ function figuresOf(
     scope: string | null,
     counted: boolean,
     rows: readonly ExpenseContribution[],
-    { displayCurrency, now, periodOffset = 0, rates, spent: viewedSpent }: FiguresOptions
+    { displayCurrency, now, periodOffset = 0, zone, rates, spent: viewedSpent }: FiguresOptions
 ): BudgetFigures {
-    const current = advanceBudgetWindow(budget.startDate ?? now, budget.type, now);
-    const window = shiftWindow(current.start, budget.type, periodOffset);
+    const current = advanceBudgetWindow(budget.startDate ?? now, budget.type, now, zone);
+    const window = shiftWindow(current.start, budget.type, periodOffset, zone);
     const last = new Date(windowEndMs(window, now.getTime()));
     const limit = limitIn(budget, window.start, displayCurrency, rates);
     let spent = viewedSpent ?? 0;

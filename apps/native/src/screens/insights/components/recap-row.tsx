@@ -1,6 +1,5 @@
 import ArrowRight01Icon from "@hugeicons-pro/core-stroke-rounded/ArrowRight01Icon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
-import { addMonths } from "@outlayr/money/calendar";
 import { useRouter } from "expo-router";
 import { Pressable, View } from "react-native";
 
@@ -8,6 +7,7 @@ import { Text } from "@/components/text";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useGlobalCurrency } from "@/data/app-meta";
+import { useLedgerZone } from "@/data/ledger-zone";
 import { useMonthRecap } from "@/data/use-month-recap";
 import { monthLongTitle } from "@/domain/dates";
 import { formatAmount } from "@/domain/money";
@@ -17,13 +17,14 @@ import { useColors } from "@/theme/use-colors";
 
 export function RecapRow({ nowMs, wide = false }: { nowMs: number; wide?: boolean }) {
     const db = useDatabase();
+    const zone = useLedgerZone(db);
     const t = useTranslation();
     const router = useRouter();
     const colors = useColors();
     const { language } = useLanguage();
     const { showCents } = useDisplaySettings().state;
     const code = useGlobalCurrency(db);
-    const month = previousMonth(new Date(nowMs));
+    const month = previousMonth(new Date(nowMs), zone);
     const recap = useMonthRecap(db, nowMs, month);
 
     if (recap.entries === 0) {
@@ -38,9 +39,9 @@ export function RecapRow({ nowMs, wide = false }: { nowMs: number; wide?: boolea
             : t("insights.recap.rowSummary", {
                   amount,
                   change: `${change > 0 ? "+" : ""}${Math.round(change * 100)}%`,
-                  previous: monthLongTitle(addMonths(month, -1), language),
+                  previous: monthLongTitle(previousMonth(month, zone), language, zone),
               });
-    const title = t("insights.recap.rowTitle", { month: monthLongTitle(month, language) });
+    const title = t("insights.recap.rowTitle", { month: monthLongTitle(month, language, zone) });
 
     return (
         <Pressable
@@ -52,7 +53,7 @@ export function RecapRow({ nowMs, wide = false }: { nowMs: number; wide?: boolea
                     ? "border-border flex-row items-center gap-3 border-b py-2 active:opacity-60"
                     : "border-border mb-3 flex-row items-center gap-3 border-b pb-3 active:opacity-60"
             }
-            onPress={() => router.push({ params: { month: recapMonthKey(month) }, pathname: "/recap" })}
+            onPress={() => router.push({ params: { month: recapMonthKey(month, zone) }, pathname: "/recap" })}
         >
             {wide ? (
                 <View className="min-h-6 flex-1 flex-row items-center justify-between gap-3">

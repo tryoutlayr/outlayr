@@ -8,6 +8,7 @@ import { Text } from "@/components/text";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useGlobalCurrency } from "@/data/app-meta";
+import { useLedgerZone } from "@/data/ledger-zone";
 import { useMonthRecap } from "@/data/use-month-recap";
 import { useNow } from "@/data/use-now";
 import { monthLongTitle } from "@/domain/dates";
@@ -28,13 +29,14 @@ const GUTTER = 20;
 
 export function RecapShare({ month: monthKey }: { month: string | undefined }) {
     const db = useDatabase();
+    const zone = useLedgerZone(db);
     const t = useTranslation();
     const { language } = useLanguage();
     const { width } = useScreenSize();
     const { showCents } = useDisplaySettings().state;
     const code = useGlobalCurrency(db);
     const nowMs = useNow();
-    const month = recapMonth(monthKey, new Date(nowMs));
+    const month = recapMonth(monthKey, new Date(nowMs), zone);
     const recap = useMonthRecap(db, nowMs, month);
     const [showAmounts, setShowAmounts] = useState(false);
     const [sharing, setSharing] = useState(false);
@@ -50,7 +52,7 @@ export function RecapShare({ month: monthKey }: { month: string | undefined }) {
         SILENT
     );
 
-    const card = recapCardInput({ code, language, recap, showAmounts, showCents, t });
+    const card = recapCardInput({ zone, code, language, recap, showAmounts, showCents, t });
     const layout = layoutRecapCard(card);
 
     return (
@@ -76,13 +78,13 @@ export function RecapShare({ month: monthKey }: { month: string | undefined }) {
                     <EditorCta
                         busy={sharing}
                         canSave
-                        label={t("insights.recap.share", { month: monthLongTitle(month, language) })}
+                        label={t("insights.recap.share", { month: monthLongTitle(month, language, zone) })}
                         onPress={() => {
                             setSharing(true);
                             share({
                                 card,
                                 dialogTitle: t("insights.recap.shareTitle"),
-                                fileName: `outlayr-${recapMonthKey(month)}.png`,
+                                fileName: `outlayr-${recapMonthKey(month, zone)}.png`,
                             });
                         }}
                     />

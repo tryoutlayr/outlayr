@@ -7,7 +7,6 @@ import { categories, transactions } from "@/db/schema";
 import {
     aggregateInsightsWindows,
     categoryMovers,
-    DEFAULT_INSIGHTS_CALENDAR,
     elapsedSlots,
     offsetForDate,
     periodTotal,
@@ -29,6 +28,8 @@ import type {
 } from "@/domain/insights";
 import { useLanguage } from "@/i18n/context";
 
+import { useMeta } from "./app-meta";
+import { useLedgerZone } from "./ledger-zone";
 import { useLiveQuery } from "./live-query";
 import { useParts } from "./splits";
 import { useValuation } from "./use-valuation";
@@ -38,6 +39,7 @@ export interface UseInsightsResult {
     atEarliest: boolean;
     breakdown: CategoryBreakdownEntry[];
     buckets: InsightsBucket[];
+    calendar: Required<InsightsCalendar>;
     categoriesById: Map<string, CategoryMeta>;
     end: Date;
     /** One row per entry, whole and valued: counts and category-blind sums read these. */
@@ -66,17 +68,17 @@ export function useInsights(
     nowMs: number,
     period: InsightsPeriod,
     measure: InsightsMeasure,
-    offset = 0,
-    calendar: InsightsCalendar = DEFAULT_INSIGHTS_CALENDAR
+    offset = 0
 ): UseInsightsResult {
-    const { firstWeekday, firstDayOfMonth } = calendar;
+    const calendar = {
+        firstDayOfMonth: useMeta(db, "firstDayOfMonth"),
+        firstWeekday: useMeta(db, "firstWeekday"),
+        zone: useLedgerZone(db),
+    };
     // Passed explicitly: a cached result would freeze a `runtimeLanguage()` default on the previous language.
     const { language } = useLanguage();
 
-    const queryStart = windowStart(period, new Date(nowMs), offset - 1, {
-        firstDayOfMonth,
-        firstWeekday,
-    });
+    const queryStart = windowStart(period, new Date(nowMs), offset - 1, calendar);
 
     const txData = useLiveQuery(
         transactions,
@@ -117,7 +119,6 @@ export function useInsights(
 
     const { displayCurrency, rates } = useValuation(db);
 
-    const cal: InsightsCalendar = { firstDayOfMonth, firstWeekday };
     const categoriesById = new Map<string, CategoryMeta>();
     for (const category of catData) {
         categoriesById.set(category.id, {
@@ -155,18 +156,18 @@ export function useInsights(
     }));
     const now = new Date(nowMs);
     const windowsOf = (from: readonly InsightsContribution[]) =>
-        aggregateInsightsWindows(from, categoriesById, period, measure, now, offset, cal, language);
+        aggregateInsightsWindows(from, categoriesById, period, measure, now, offset, calendar, language);
     // Summing parts drifts by a float: 2.51 + 7.55 is over 10.06, enough to tip an even month into overspent.
     const { buckets, income, priorIncome, priorSpent, spent } = windowsOf(entries);
     const { categories: composition, priorCategories: priorComposition } = windowsOf(rows);
     const total = periodTotal(buckets);
     const net = income - spent;
-    const divisor = elapsedSlots(period, now, offset, cal);
+    const divisor = elapsedSlots(period, now, offset, calendar);
 
     // SQLite returns `min()` as the stored integer (timestamp_ms), or null on an empty table.
     const earliestRaw = earliestData[0]?.earliest ?? null;
     const earliest = earliestRaw == null ? null : new Date(Number(earliestRaw));
-    const minOffset = earliest ? Math.min(0, offsetForDate(period, earliest, now, cal)) : 0;
+    const minOffset = earliest ? Math.min(0, offsetForDate(period, earliest, now, calendar)) : 0;
 
     let compositionTotal = 0;
     for (const item of composition) {
@@ -178,24 +179,25 @@ export function useInsights(
         atEarliest: offset <= minOffset,
         breakdown: withCategoryDeltas(composition, priorComposition),
         buckets,
+        calendar,
         categoriesById,
-        end: windowEnd(period, now, offset, cal),
+        end: windowEnd(period, now, offset, calendar),
         entries,
         hasHistory: earliest != null,
         income,
-        label: windowLabel(period, offset, now, cal, language),
+        label: windowLabel(period, offset, now, calendar, language),
         measureAverage: total / divisor,
         movers: categoryMovers(composition, priorComposition, compositionTotal),
         net,
         netAverage: Math.abs(net) / divisor,
-        nextLabel: windowShortLabel(period, offset + 1, now, cal, language),
-        prevLabel: windowShortLabel(period, offset - 1, now, cal, language),
-        priorLabel: windowLabel(period, offset - 1, now, cal, language),
+        nextLabel: windowShortLabel(period, offset + 1, now, calendar, language),
+        prevLabel: windowShortLabel(period, offset - 1, now, calendar, language),
+        priorLabel: windowLabel(period, offset - 1, now, calendar, language),
         priorMeasure: measure === "income" ? priorIncome : priorSpent,
         priorNet: priorIncome - priorSpent,
         rows,
         spent,
-        start: windowStart(period, now, offset, cal),
+        start: windowStart(period, now, offset, calendar),
         total,
     };
 }

@@ -3,6 +3,7 @@ import { useRouter, useSegments } from "expo-router";
 
 import { useUpdateWaiting } from "@/components/update-sheet";
 import { useMeta } from "@/data/app-meta";
+import { useLedgerZone } from "@/data/ledger-zone";
 import { useMonthRecap } from "@/data/use-month-recap";
 import { useNow } from "@/data/use-now";
 import type { Database } from "@/db/client";
@@ -22,6 +23,7 @@ export function RecapOfferOpener({ db, ready }: { db: Database; ready: boolean }
     const segments = useSegments();
     const updateDue = useUpdateWaiting();
     const locked = useProLocked();
+    const zone = useLedgerZone(db);
     const seen = useMeta(db, "recapOfferSeen");
     const reviewPending = useMeta(db, "reviewPending");
     // The heard-from sheet only opens with analytics on, so without it `heardFromDue` never clears.
@@ -44,7 +46,7 @@ export function RecapOfferOpener({ db, ready }: { db: Database; ready: boolean }
         touring ||
         reviewRequestedThisSession() ||
         noticeDue;
-    const month = monthlyRecapOfferMonth({ blocked, locked, now: new Date(nowMs), seen });
+    const month = monthlyRecapOfferMonth({ blocked, locked, now: new Date(nowMs), zone, seen });
 
     return month === null ? null : <RecapOfferProbe db={db} month={month} nowMs={nowMs} />;
 }
@@ -53,8 +55,9 @@ function RecapOfferProbe({ db, month, nowMs }: { db: Database; month: Date; nowM
     const router = useRouter();
     const recap = useMonthRecap(db, nowMs, month);
     const worthShowing = recapOfferWorthShowing(recap);
-    const mark = recapOfferMark(month);
-    const monthKey = recapMonthKey(month);
+    const zone = useLedgerZone(db);
+    const mark = recapOfferMark(month, zone);
+    const monthKey = recapMonthKey(month, zone);
 
     // The screen writes `recapOfferSeen` once it mounts, so a push UIKit drops leaves the month unspent.
     useMirror([mark, monthKey, router, worthShowing], () => {

@@ -152,7 +152,7 @@ function eyebrowLabel(
         return t(MEASURE_KEY[measure]);
     }
     const prefix = isNet ? `${t("insights.balance")} · ` : "";
-    return `${prefix}${bucketDateLabel(period, scrubBucket.start)}`;
+    return `${prefix}${bucketDateLabel(period, scrubBucket.start, undefined, scrubBucket.zone)}`;
 }
 
 /** Null keeps both directions, which is what the net measure reads. */
@@ -250,17 +250,14 @@ export function InsightsBreakdown() {
     const stored = insightsMeasureFromStored(useSetting("insightsMeasure"));
     const measure = incomeTracking ? stored : "spent";
 
-    const firstWeekday = useSetting("firstWeekday");
-    const firstDayOfMonth = useSetting("firstDayOfMonth");
-    const calendar: InsightsCalendar = { firstDayOfMonth, firstWeekday };
-
     const opened = openedWith(useLocalSearchParams<{ category?: string; offset?: string }>());
     const [offset, setOffset] = useState(opened.offset);
     const [lockedIndex, setLockedIndex] = useState<number | null>(null);
     const [scrubIndex, setScrubIndex] = useState<number | null>(null);
     const [filterId, setFilterId] = useState<string | null>(opened.category);
 
-    const result = useInsights(db, nowMs, period, measure, offset, calendar);
+    const result = useInsights(db, nowMs, period, measure, offset);
+    const { calendar } = result;
 
     // Cleared on change, not in an effect, so no frame pairs the old selection with the new window.
     const windowKey = `${offset}|${period}|${measure}`;
@@ -393,7 +390,7 @@ export function InsightsBreakdown() {
                 showsVerticalScrollIndicator={false}
             >
                 <View>
-                    {recapRowVisible(new Date(nowMs)) ? <RecapRow nowMs={nowMs} /> : null}
+                    {recapRowVisible(new Date(nowMs), calendar.zone) ? <RecapRow nowMs={nowMs} /> : null}
                     <View className="flex-row flex-wrap gap-2">
                         <InsightsWindow
                             atCurrent={result.atCurrent}
@@ -406,7 +403,7 @@ export function InsightsBreakdown() {
                                 accessibilityLabel={t("insights.scope.selectedPeriod")}
                                 clearAccessibilityLabel={t("insights.scope.clearBar")}
                                 onClear={() => setLockedIndex(null)}
-                                title={bucketDateLabel(period, lockedBucket.start)}
+                                title={bucketDateLabel(period, lockedBucket.start, undefined, lockedBucket.zone)}
                             />
                         ) : null}
                         {filteredEntry ? (
@@ -694,7 +691,9 @@ function BreakdownSection({
         return null;
     }
     const title = t(measure === "income" ? "insights.whereItCameFrom" : "insights.whereItWent");
-    const heading = lockedBucket ? `${title} · ${bucketDateLabel(period, lockedBucket.start)}` : title;
+    const heading = lockedBucket
+        ? `${title} · ${bucketDateLabel(period, lockedBucket.start, undefined, lockedBucket.zone)}`
+        : title;
     const compared = entries.some((entry) => entry.delta != null);
 
     return (

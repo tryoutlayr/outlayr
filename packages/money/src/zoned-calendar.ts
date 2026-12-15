@@ -45,6 +45,7 @@ export interface ZonedCalendar {
     readonly startOfYear: typeof local.startOfYear;
     readonly addDays: typeof local.addDays;
     readonly addMonths: typeof local.addMonths;
+    readonly shiftMonthStart: typeof local.addMonths;
     readonly startOfLocalDay: typeof local.startOfLocalDay;
     readonly addLocalDays: typeof local.addLocalDays;
     readonly addLocalMonths: typeof local.addLocalMonths;
@@ -70,6 +71,7 @@ const device: ZonedCalendar = {
     startOfYear: local.startOfYear,
     addDays: local.addDays,
     addMonths: local.addMonths,
+    shiftMonthStart: local.addMonths,
     startOfLocalDay: local.startOfLocalDay,
     addLocalDays: local.addLocalDays,
     addLocalMonths: local.addLocalMonths,
@@ -132,6 +134,8 @@ function namedCalendar(offsetAt: OffsetAt): ZonedCalendar {
         at,
         addLocalDays,
         monthPeriodStart,
+        // A skipped first midnight must not carry 01:00 to the next month.
+        shiftMonthStart: (date, months) => monthPeriodStart(date, 1, months),
         startOfDay: (date) => new Date(addLocalDays(date.getTime(), 0)),
         startOfLocalDay: (ms) => addLocalDays(ms, 0),
         firstOfMonth: (date) => monthPeriodStart(date),

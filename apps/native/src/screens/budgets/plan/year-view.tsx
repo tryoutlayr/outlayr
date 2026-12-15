@@ -1,5 +1,6 @@
 import { isShort, monthDriver } from "@outlayr/money/year-plan";
 import type { MonthProjection } from "@outlayr/money/year-plan";
+import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import { useRouter } from "expo-router";
 import { View } from "react-native";
 
@@ -9,6 +10,7 @@ import { MonoLabel } from "@/components/mono-label";
 import { Text } from "@/components/text";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
 import { useYearPlan } from "@/data/budget-plans";
+import { useLedgerZone } from "@/data/ledger-zone";
 import type { Database } from "@/db/client";
 import { formatAmount } from "@/domain/money";
 import { useLanguage, useTranslation } from "@/i18n/context";
@@ -23,7 +25,7 @@ export function YearView({ db, nowMs }: { db: Database; nowMs: number }) {
     const { language } = useLanguage();
     const router = useRouter();
     const { showCents } = useDisplaySettings().state;
-    const year = new Date(nowMs).getFullYear();
+    const { year } = zonedCalendar(useLedgerZone(db)).parts(nowMs);
     const { categories, currency, projection } = useYearPlan(db, nowMs, year);
     const money = (value: number) => formatAmount(value, currency, false, language);
     const ahead = projection.months.filter((month) => month.status !== "closed");

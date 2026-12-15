@@ -20,6 +20,7 @@ import { useDatabase } from "@/contexts/local-data-context";
 import type { CategoryBudgetView, MainBudgetView } from "@/data/budgets";
 import { compareBudgetSeverity, earliestDate, useBurndown, useBurndowns } from "@/data/budgets";
 import { useCategoryMeta } from "@/data/categories";
+import { useLedgerZone } from "@/data/ledger-zone";
 import { useDeferredDelete } from "@/data/use-deferred-delete";
 import type { Database } from "@/db/client";
 import { unlimitedSpend } from "@/domain/balances";
@@ -94,6 +95,7 @@ export function BalancesCategories({
     toggle,
 }: BalancesCategoriesProps) {
     const db = useDatabase();
+    const zone = useLedgerZone(db);
     const router = useRouter();
     const t = useTranslation();
     const colors = useColors();
@@ -129,8 +131,8 @@ export function BalancesCategories({
         );
     }
 
-    const thisMonth = startOfPeriod(new Date(nowMs), BUDGET_TYPE.month, { firstDayOfMonth, firstWeekday });
-    const month = shiftWindow(thisMonth, BUDGET_TYPE.month, monthOffset);
+    const thisMonth = startOfPeriod(new Date(nowMs), BUDGET_TYPE.month, { firstDayOfMonth, firstWeekday }, zone);
+    const month = shiftWindow(thisMonth, BUDGET_TYPE.month, monthOffset, zone);
     const live = monthOffset === 0;
     const limitedIds = budgets.map((budget) => budget.categoryId).filter((id): id is string => id !== null);
     // A closed month lists every category: a limit's figures belong to its own window, not to that month.
@@ -235,8 +237,8 @@ export function BalancesCategories({
                 <BalancesViewToggle {...toggle} />
                 <View className="pt-3">
                     <BudgetPeriodStepper
-                        label={firstDayOfMonth === 1 ? monthLongTitle(month.start, language) : undefined}
-                        maxBack={periodsBackTo(thisMonth, BUDGET_TYPE.month, since)}
+                        label={firstDayOfMonth === 1 ? monthLongTitle(month.start, language, month.zone) : undefined}
+                        maxBack={periodsBackTo(thisMonth, BUDGET_TYPE.month, since, zone)}
                         offset={monthOffset}
                         onStep={setMonthOffset}
                         type={BUDGET_TYPE.month}
@@ -619,7 +621,7 @@ function PaceHero({ currency, live, month, now, pace }: PaceHeroProps) {
     const t = useTranslation();
     const { language } = useLanguage();
     const { showCents } = useDisplaySettings().state;
-    const monthName = monthLongTitle(month.start, language);
+    const monthName = monthLongTitle(month.start, language, month.zone);
     const money = (amount: number) => formatAmount(amount, currency, showCents, language);
     const off = Math.abs(pace.delta) > pace.typical * PACE_SAME_SHARE;
     let direction: PaceDirection = "even";
@@ -633,7 +635,10 @@ function PaceHero({ currency, live, month, now, pace }: PaceHeroProps) {
         spent: money(pace.spent),
     };
     const days = Math.max(1, daysBetween(month.start.getTime(), month.end.getTime()));
-    const day = Math.min(days, Math.max(1, daysBetween(month.start.getTime(), startOfLocalDay(now.getTime())) + 1));
+    const day = Math.min(
+        days,
+        Math.max(1, daysBetween(month.start.getTime(), startOfLocalDay(now.getTime(), month.zone)) + 1)
+    );
 
     return (
         <View className="pt-3">

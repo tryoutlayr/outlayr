@@ -13,6 +13,7 @@ import { TILE_SIZE } from "@/components/transfer-tile";
 import { cn } from "@/components/tw";
 import { useDatabase } from "@/contexts/local-data-context";
 import { goesWithPendingDelete } from "@/data/card-fees-core";
+import { useLedgerZone } from "@/data/ledger-zone";
 import type { TransactionWithCategory } from "@/data/transactions";
 import { useNow } from "@/data/use-now";
 import { useValuation } from "@/data/use-valuation";
@@ -44,13 +45,14 @@ export function InsightsTransactionList({
     onRequestDelete,
 }: InsightsTransactionListProps) {
     const db = useDatabase();
+    const zone = useLedgerZone(db);
     const { rates } = useValuation(db);
     const nowMs = useNow();
     const openRowActions = useTransactionRowActions(nowMs, onRequestDelete);
     const [showAll, setShowAll] = useState(false);
     const rows = transactions.filter((transaction) => !goesWithPendingDelete(transaction, pendingDeleteId ?? null));
-    const cut = showAll ? rows.length : capAtDayEnd(rows, LIST_CAP);
-    const sections = grouped ? groupByDay(rows.slice(0, cut), currency, rates) : [];
+    const cut = showAll ? rows.length : capAtDayEnd(rows, LIST_CAP, zone);
+    const sections = grouped ? groupByDay(rows.slice(0, cut), currency, rates, zone) : [];
 
     if (rows.length === 0) {
         return <InsightsNoResults />;
@@ -58,6 +60,7 @@ export function InsightsTransactionList({
 
     const row = (transaction: TransactionWithCategory) => (
         <TransactionRow
+            zone={zone}
             currency={currency}
             key={transaction.id}
             menuItems={openRowActions(transaction, false)}
@@ -82,7 +85,7 @@ export function InsightsTransactionList({
         <View>
             {sections.map((section, index) => (
                 <View key={section.day.getTime()}>
-                    <DaySectionHeader first={index === 0} section={section} />
+                    <DaySectionHeader zone={zone} first={index === 0} section={section} />
                     {section.data.map(row)}
                 </View>
             ))}

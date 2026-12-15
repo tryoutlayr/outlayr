@@ -1,19 +1,16 @@
 import { overallBudgetFigures } from "@outlayr/money/budget-figures";
 import type { StoredBudget } from "@outlayr/money/budget-figures";
-import { spentForMain } from "@outlayr/money/budget-spent";
 import { BUDGET_TYPE, startOfPeriod } from "@outlayr/money/budget-window";
-import { addDays } from "@outlayr/money/calendar";
 import { utcDateString } from "@outlayr/money/dates";
 
 import { useSetting } from "@/contexts/display-settings-context";
 import { useGlobalCurrency } from "@/data/app-meta";
 import { useExpenseContributions } from "@/data/budgets";
+import { useLedgerZone } from "@/data/ledger-zone";
 import { useNow } from "@/data/use-now";
 import { useValuation } from "@/data/use-valuation";
 import type { Database } from "@/db/client";
-import { leftPerDay } from "@/domain/budget-math";
-import { daysInMonthPeriod } from "@/domain/daily-allowance";
-import { startOfLocalDay } from "@/domain/local-day";
+import { dailyAllowance } from "@/domain/daily-allowance";
 
 export interface DailySpend {
     perDay: number;
@@ -27,9 +24,9 @@ export function useDailySpend(db: Database, amount: number): DailySpend {
     const nowMs = useNow();
     const firstDayOfMonth = useSetting("firstDayOfMonth");
     const firstWeekday = useSetting("firstWeekday");
+    const zone = useLedgerZone(db);
     const now = new Date(nowMs);
-    const days = daysInMonthPeriod(now, firstDayOfMonth);
-    const periodStart = startOfPeriod(now, BUDGET_TYPE.month, { firstDayOfMonth, firstWeekday });
+    const periodStart = startOfPeriod(now, BUDGET_TYPE.month, { firstDayOfMonth, firstWeekday }, zone);
     const sinceMs = Date.parse(utcDateString(periodStart.getTime()));
     const contributions = useExpenseContributions(db, nowMs, sinceMs);
     const { displayCurrency, rates } = useValuation(db);
@@ -42,12 +39,6 @@ export function useDailySpend(db: Database, amount: number): DailySpend {
         startDate: periodStart,
         type: BUDGET_TYPE.month,
     };
-    const figures = overallBudgetFigures(draft, contributions, { displayCurrency, now, rates });
-    const perDay = figures.leftover < 0 ? 0 : leftPerDay(figures.leftover, figures.window, now);
-
-    return {
-        perDay,
-        periodEnd: addDays(periodStart, days - 1),
-        spentToday: spentForMain(contributions, new Date(startOfLocalDay(nowMs)), now),
-    };
+    const figures = overallBudgetFigures(draft, contributions, { displayCurrency, now, rates, zone });
+    return dailyAllowance(contributions, figures, now, firstDayOfMonth);
 }

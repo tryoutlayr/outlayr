@@ -1,6 +1,6 @@
 import { amountToward } from "./budget-spent";
 import type { ExpenseContribution } from "./budget-spent";
-import { previousPeriodStart } from "./budget-window";
+import { budgetWindow, previousPeriodStart } from "./budget-window";
 import type { BudgetWindow } from "./budget-window";
 import { median } from "./stats";
 
@@ -54,12 +54,12 @@ export function closedWindowsBefore({
     let end = current.start;
 
     while (windows.length < count) {
-        const start = previousPeriodStart(end, type);
+        const start = previousPeriodStart(end, type, current.zone);
         // A type whose period cannot step backwards would loop forever.
         if (start.getTime() >= end.getTime() || end.getTime() <= floor) {
             break;
         }
-        windows.push({ end, start });
+        windows.push(budgetWindow(start, end, current.zone));
         end = start;
     }
     return windows;

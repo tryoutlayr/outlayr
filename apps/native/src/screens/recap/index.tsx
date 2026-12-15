@@ -1,4 +1,3 @@
-import { addMonths } from "@outlayr/money/calendar";
 import { Stack, useRouter } from "expo-router";
 import { Button } from "panelui-native/components/button";
 import { Platform, ScrollView, StyleSheet, View } from "react-native";
@@ -12,11 +11,12 @@ import { cn } from "@/components/tw";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useGlobalCurrency } from "@/data/app-meta";
+import { useLedgerZone } from "@/data/ledger-zone";
 import { useMonthRecap } from "@/data/use-month-recap";
 import { useNow } from "@/data/use-now";
 import { monthLongTitle } from "@/domain/dates";
 import { formatAmount } from "@/domain/money";
-import { recapMonth, recapMonthKey } from "@/domain/recap-month";
+import { previousMonth, recapMonth, recapMonthKey } from "@/domain/recap-month";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { ScreenPane, useScreenSize, useWideScreen } from "@/navigation/screen-frame";
 import { InsightsMovers } from "@/screens/insights/components/insights-movers";
@@ -50,6 +50,7 @@ function DaysGrid({ days, gutter = GUTTER, label }: { days: readonly boolean[]; 
 
 export function Recap({ month: monthKey }: { month: string | undefined }) {
     const db = useDatabase();
+    const zone = useLedgerZone(db);
     const t = useTranslation();
     const router = useRouter();
     const { language } = useLanguage();
@@ -58,9 +59,9 @@ export function Recap({ month: monthKey }: { month: string | undefined }) {
     const currency = useGlobalCurrency(db);
     const nowMs = useNow();
     const wide = useWideScreen();
-    const month = recapMonth(monthKey, new Date(nowMs));
+    const month = recapMonth(monthKey, new Date(nowMs), zone);
     const recap = useMonthRecap(db, nowMs, month);
-    const monthName = monthLongTitle(month, language);
+    const monthName = monthLongTitle(month, language, zone);
     const money = (amount: number) => formatAmount(Math.abs(amount), currency, showCents, language);
 
     if (recap.entries === 0) {
@@ -84,7 +85,7 @@ export function Recap({ month: monthKey }: { month: string | undefined }) {
         logged: recap.daysLogged,
         total: recap.daysInMonth,
     });
-    const openShare = () => router.push({ params: { month: recapMonthKey(month) }, pathname: "/recap/share" });
+    const openShare = () => router.push({ params: { month: recapMonthKey(month, zone) }, pathname: "/recap/share" });
 
     if (wide) {
         // Android's modal keeps an opaque app bar, where a toolbar button would not draw; its row stays in content.
@@ -144,7 +145,7 @@ export function Recap({ month: monthKey }: { month: string | undefined }) {
                                 <View className="flex-1 gap-0.5">
                                     <MonoLabel>
                                         {t("insights.recap.versus", {
-                                            month: monthLongTitle(addMonths(month, -1), language),
+                                            month: monthLongTitle(previousMonth(month, zone), language, zone),
                                         })}
                                     </MonoLabel>
                                     <Text
@@ -174,7 +175,7 @@ export function Recap({ month: monthKey }: { month: string | undefined }) {
                                     code={currency}
                                     measure="spent"
                                     movers={recap.movers}
-                                    priorLabel={monthLongTitle(addMonths(month, -1), language)}
+                                    priorLabel={monthLongTitle(previousMonth(month, zone), language, zone)}
                                 />
                                 <View className="pt-4">
                                     <DaysGrid days={recap.days} gutter={0} label={gridLabel} />
@@ -218,7 +219,9 @@ export function Recap({ month: monthKey }: { month: string | undefined }) {
                     <View className="border-border mt-5 flex-row border-t pt-3">
                         <View className="flex-1 gap-0.5">
                             <MonoLabel>
-                                {t("insights.recap.versus", { month: monthLongTitle(addMonths(month, -1), language) })}
+                                {t("insights.recap.versus", {
+                                    month: monthLongTitle(previousMonth(month, zone), language, zone),
+                                })}
                             </MonoLabel>
                             <Text className={cn("font-sans-semibold text-title tabular-nums", changeTone(change))}>
                                 {changeLabel}
@@ -239,7 +242,7 @@ export function Recap({ month: monthKey }: { month: string | undefined }) {
                             code={currency}
                             measure="spent"
                             movers={recap.movers}
-                            priorLabel={monthLongTitle(addMonths(month, -1), language)}
+                            priorLabel={monthLongTitle(previousMonth(month, zone), language, zone)}
                         />
                     </View>
 

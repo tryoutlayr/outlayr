@@ -3,6 +3,7 @@ import { lastMsBefore, purchasesToward, spentForCategory, spentForMain } from "@
 import { typicalSpend } from "@outlayr/money/budget-typical";
 import { BUDGET_TYPE, periodEnd, startOfPeriod } from "@outlayr/money/budget-window";
 import type { BudgetWindow } from "@outlayr/money/budget-window";
+import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import Animated from "react-native-reanimated";
@@ -15,7 +16,9 @@ import { Sentence } from "@/components/sentence/sentence";
 import { revealEntering } from "@/components/sentence/sentence-motion";
 import { Text } from "@/components/text";
 import { cn } from "@/components/tw";
+import { useDatabase } from "@/contexts/local-data-context";
 import { earliestDate } from "@/data/budgets";
+import { useLedgerZone } from "@/data/ledger-zone";
 import { buildBurndown } from "@/domain/budget-burndown";
 import { suggestedLimit } from "@/domain/budget-limit-step";
 import { budgetPeriodCadence, budgetPeriodName, budgetWindowLabel } from "@/domain/budget-math";
@@ -76,6 +79,7 @@ export function BudgetLimitBody({
 }: BudgetLimitBodyProps) {
     const t = useTranslation();
     const { language } = useLanguage();
+    const zone = useLedgerZone(useDatabase());
     const haptics = useHaptics();
     const money = (value: number) => formatAmount(value, currency, false, language);
     const [type, setType] = useState(target.type);
@@ -83,11 +87,11 @@ export function BudgetLimitBody({
     const [typing, setTyping] = useState(false);
     const minorUnits = minorUnitsFor(currency);
 
-    const periodStart = startOfPeriod(new Date(nowMs), type, calendar);
+    const periodStart = startOfPeriod(new Date(nowMs), type, calendar, zone);
     const window =
         type === target.type && target.window
             ? target.window
-            : { end: periodEnd(periodStart, type), start: periodStart };
+            : { end: periodEnd(periodStart, type, zone), start: periodStart, zone };
 
     const { categoryId } = target;
     const spentIn = categoryId
@@ -135,8 +139,8 @@ export function BudgetLimitBody({
     const periodPhrase = t(budgetPeriodCadence(type));
     // An anchor on the 15th makes "August" a lie about a window that ends in September.
     const windowLabel =
-        type === BUDGET_TYPE.month && window.start.getDate() === 1
-            ? monthLongTitle(window.start, language)
+        type === BUDGET_TYPE.month && zonedCalendar(zone).parts(window.start.getTime()).date === 1
+            ? monthLongTitle(window.start, language, zone)
             : budgetWindowLabel(window, type, language);
 
     return (

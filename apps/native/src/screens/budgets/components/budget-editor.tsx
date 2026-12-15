@@ -9,6 +9,8 @@ import { revealEntering } from "@/components/sentence/sentence-motion";
 import { Text } from "@/components/text";
 import { cn } from "@/components/tw";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
+import { useDatabase } from "@/contexts/local-data-context";
+import { useLedgerZone } from "@/data/ledger-zone";
 import { budgetPeriodName, budgetWindowLabel } from "@/domain/budget-math";
 import { formatAmount } from "@/domain/money";
 import { useLanguage, useTranslation } from "@/i18n/context";
@@ -65,6 +67,7 @@ export function BudgetEditor({
 }: BudgetEditorProps) {
     const t = useTranslation();
     const { language } = useLanguage();
+    const zone = useLedgerZone(useDatabase());
     const haptics = useHaptics();
     const { showCents } = useDisplaySettings().state;
     const [pickingPeriod, setPickingPeriod] = useState(false);
@@ -92,12 +95,12 @@ export function BudgetEditor({
     // Capped at today: the window rolls forward from the anchor, so a future date would ignore spend until then.
     // An older anchor stays selectable so an edit elsewhere does not silently move it.
     const today = new Date(nowMs);
-    const periodStart = startOfPeriod(today, type, calendar);
+    const periodStart = startOfPeriod(today, type, calendar, zone);
     const anchorRange = { end: today, start: startDate.getTime() < periodStart.getTime() ? startDate : periodStart };
 
     const preview = (next: number) => {
-        const start = startOfPeriod(new Date(nowMs), next, calendar);
-        return budgetWindowLabel({ end: periodEnd(start, next), start }, next, language);
+        const start = startOfPeriod(new Date(nowMs), next, calendar, zone);
+        return budgetWindowLabel({ end: periodEnd(start, next, zone), start, zone }, next, language);
     };
 
     return (
@@ -150,7 +153,7 @@ export function BudgetEditor({
                 <EditorRow
                     label={t("budgets.editor.from")}
                     onPress={() => setPickingDate((open) => !open)}
-                    value={budgetWindowLabel({ end: startDate, start: startDate }, BUDGET_TYPE.day, language)}
+                    value={budgetWindowLabel({ end: startDate, start: startDate, zone }, BUDGET_TYPE.day, language)}
                 />
                 {pickingDate ? (
                     <Animated.View className="border-border border-b py-2" entering={revealEntering()}>

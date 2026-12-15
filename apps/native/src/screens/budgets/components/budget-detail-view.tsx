@@ -1,5 +1,6 @@
 import { SectionList } from "@legendapp/list/section-list";
 import type { BudgetWindow } from "@outlayr/money/budget-window";
+import { DEVICE_ZONE, zonedCalendar } from "@outlayr/money/zoned-calendar";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { View } from "react-native";
@@ -21,6 +22,7 @@ import type { TransactionWithCategory } from "@/data/transactions";
 import { useDeferredDelete } from "@/data/use-deferred-delete";
 import { useNow } from "@/data/use-now";
 import { useValuation } from "@/data/use-valuation";
+import { budgetDay } from "@/domain/budget-burndown";
 import type { Burndown } from "@/domain/budget-burndown";
 import { leftPerDay } from "@/domain/budget-math";
 import { monthAbbrev } from "@/domain/dates";
@@ -87,7 +89,7 @@ export function BudgetDetailView({
     const pendingCuotas = usePendingCuotas(db, pendingId);
     const openRowActions = useTransactionRowActions(nowMs, requestDelete);
     const rows = transactions.filter((row) => !goesWithPendingDelete(row, pendingId, pendingCuotas));
-    const sections = groupByDay(rows, currency, rates);
+    const sections = groupByDay(rows, currency, rates, window.zone);
     const note = coverageNote(coverageOf(transactions, displayCurrency, rates), t);
 
     return (
@@ -132,10 +134,11 @@ export function BudgetDetailView({
                     />
                 }
                 renderSectionHeader={({ section }) => (
-                    <DaySectionHeader section={section} first={sections[0] === section} />
+                    <DaySectionHeader zone={window.zone} section={section} first={sections[0] === section} />
                 )}
                 renderItem={({ item }) => (
                     <TransactionRow
+                        zone={window.zone}
                         transaction={item}
                         currency={currency}
                         rates={rates}
@@ -197,10 +200,10 @@ function BudgetSummary({
     } else {
         label = over ? t("budgets.detail.overPeriod", { period }) : t("budgets.detail.leftPeriod", { period });
     }
-    const scrubDate = scrubbed
-        ? new Date(window.start.getFullYear(), window.start.getMonth(), window.start.getDate() + scrubbed.day - 1)
+    const scrubDate = scrubbed ? budgetDay(window, scrubbed.day) : null;
+    const scrubLabel = scrubDate
+        ? `${zonedCalendar(window.zone ?? DEVICE_ZONE).parts(scrubDate.getTime()).date} ${monthAbbrev(scrubDate, language, window.zone)}`
         : null;
-    const scrubLabel = scrubDate ? `${scrubDate.getDate()} ${monthAbbrev(scrubDate, language)}` : null;
     const footnote = scrubLabel ? t("budgets.hero.onDate", { date: scrubLabel, label }) : label;
     const perDay =
         leftPerDayAmount != null && scrubDate ? Math.max(0, leftPerDay(balance, window, scrubDate)) : leftPerDayAmount;

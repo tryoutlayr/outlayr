@@ -1,13 +1,9 @@
-import {
-    addDays,
-    addMonths,
-    DEFAULT_CALENDAR,
-    monthPeriodStart,
-    startOfDay,
-    startOfWeek,
-    startOfYear,
-} from "@outlayr/money/calendar";
+import { budgetWindow } from "@outlayr/money/budget-window";
+import type { BudgetWindow } from "@outlayr/money/budget-window";
+import { DEFAULT_CALENDAR } from "@outlayr/money/calendar";
 import type { CalendarSettings } from "@outlayr/money/calendar";
+import { DEVICE_ZONE, zonedCalendar } from "@outlayr/money/zoned-calendar";
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 
 import type { Language } from "@/i18n/languages";
 import { runtimeLanguage } from "@/i18n/runtime";
@@ -24,7 +20,7 @@ const DAY_MS = 86_400_000;
 
 export { monthPeriodStart } from "@outlayr/money/calendar";
 
-export type InsightsCalendar = CalendarSettings;
+export type InsightsCalendar = CalendarSettings & { zone?: LedgerZone };
 
 export const DEFAULT_INSIGHTS_CALENDAR: InsightsCalendar = DEFAULT_CALENDAR;
 
@@ -47,19 +43,13 @@ export interface CategoryMeta {
     parentId: string | null;
 }
 
-export interface InsightsBucket {
-    /** Exclusive. */
-    end: Date;
-    label: string;
-    start: Date;
+export interface InsightsBucket extends BucketRange {
     /** Signed for `net` (income − expense); a positive magnitude otherwise. */
     value: number;
 }
 
-interface BucketRange {
-    end: Date;
+interface BucketRange extends BudgetWindow {
     label: string;
-    start: Date;
 }
 
 // Calendar-anchored, not trailing: a week from `firstWeekday`, a month from `firstDayOfMonth`, a year from January.
@@ -69,11 +59,16 @@ export function windowStart(
     offset = 0,
     calendar: InsightsCalendar = DEFAULT_INSIGHTS_CALENDAR
 ): Date {
+    const zone = calendar.zone ?? DEVICE_ZONE;
+    const { startOfWeek, startOfDay, startOfYear, monthPeriodStart, addDays, parts, at } = zonedCalendar(zone);
     if (period === "week") {
         return startOfDay(addDays(startOfWeek(now, calendar.firstWeekday), offset * 7));
     }
     if (period === "month") {
         return monthPeriodStart(now, calendar.firstDayOfMonth, offset);
+    }
+    if (zone.timeZone !== null) {
+        return at(parts(now.getTime()).year + offset, 0, 1);
     }
     const start = startOfYear(now);
     start.setFullYear(start.getFullYear() + offset);
@@ -99,14 +94,15 @@ export function bucketRanges(
     language: Language = runtimeLanguage()
 ): BucketRange[] {
     const start = windowStart(period, now, offset, calendar);
+    const zone = calendar.zone ?? DEVICE_ZONE;
+    const { addDays, startOfDay, shiftMonthStart, parts } = zonedCalendar(zone);
     const ranges: BucketRange[] = [];
     if (period === "year") {
         for (let i = 0; i < 12; i += 1) {
-            const slot = addMonths(start, i);
+            const slot = shiftMonthStart(start, i);
             ranges.push({
-                end: addMonths(slot, 1),
-                label: monthAbbrev(slot, language),
-                start: slot,
+                ...budgetWindow(slot, shiftMonthStart(slot, 1), zone),
+                label: monthAbbrev(slot, language, zone),
             });
         }
         return ranges;
@@ -116,9 +112,8 @@ export function bucketRanges(
     for (let i = 0; i < slots; i += 1) {
         const slot = startOfDay(addDays(start, i));
         ranges.push({
-            end: startOfDay(addDays(slot, 1)),
-            label: period === "week" ? weekdayInitial(slot, language) : String(slot.getDate()),
-            start: slot,
+            ...budgetWindow(slot, startOfDay(addDays(slot, 1)), zone),
+            label: period === "week" ? weekdayInitial(slot, language, zone) : String(parts(slot.getTime()).date),
         });
     }
     return ranges;
@@ -535,21 +530,22 @@ export function offsetForDate(
     now: Date,
     calendar: InsightsCalendar = DEFAULT_INSIGHTS_CALENDAR
 ): number {
+    const { startOfWeek, monthPeriodStart, parts } = zonedCalendar(calendar.zone ?? DEVICE_ZONE);
     if (period === "week") {
         const from = startOfWeek(now, calendar.firstWeekday).getTime();
         const to = startOfWeek(target, calendar.firstWeekday).getTime();
         return Math.round((to - from) / (7 * DAY_MS));
     }
     if (period === "month") {
-        const from = monthPeriodStart(now, calendar.firstDayOfMonth);
-        const to = monthPeriodStart(target, calendar.firstDayOfMonth);
-        return (to.getFullYear() - from.getFullYear()) * 12 + (to.getMonth() - from.getMonth());
+        const from = parts(monthPeriodStart(now, calendar.firstDayOfMonth).getTime());
+        const to = parts(monthPeriodStart(target, calendar.firstDayOfMonth).getTime());
+        return (to.year - from.year) * 12 + (to.month - from.month);
     }
-    return target.getFullYear() - now.getFullYear();
+    return parts(target.getTime()).year - parts(now.getTime()).year;
 }
 
-function dayMonth(date: Date, language: Language): string {
-    return `${dayOfMonth(date, language)} ${monthAbbrevTitle(date, language)}`;
+function dayMonth(date: Date, language: Language, zone: LedgerZone): string {
+    return `${dayOfMonth(date, language, zone)} ${monthAbbrevTitle(date, language, zone)}`;
 }
 
 export function windowLabel(
@@ -560,20 +556,24 @@ export function windowLabel(
     language: Language = runtimeLanguage()
 ): string {
     const start = windowStart(period, now, offset, calendar);
+    const zone = calendar.zone ?? DEVICE_ZONE;
+    const { parts } = zonedCalendar(zone);
+    const first = parts(start.getTime());
     if (period === "week") {
+        const { addDays } = zonedCalendar(zone);
         const end = addDays(start, 6);
-        if (start.getMonth() === end.getMonth()) {
-            return `${dayOfMonth(start, language)} - ${dayMonth(end, language)}`;
+        if (first.month === parts(end.getTime()).month) {
+            return `${dayOfMonth(start, language, zone)} - ${dayMonth(end, language, zone)}`;
         }
-        return `${dayMonth(start, language)} - ${dayMonth(end, language)}`;
+        return `${dayMonth(start, language, zone)} - ${dayMonth(end, language, zone)}`;
     }
     if (period === "month") {
         if (calendar.firstDayOfMonth === 1) {
-            return `${monthAbbrevTitle(start, language)} ${start.getFullYear()}`;
+            return `${monthAbbrevTitle(start, language, zone)} ${first.year}`;
         }
-        return `${dayMonth(start, language)} - ${dayMonth(addDays(windowEnd(period, now, offset, calendar), -1), language)}`;
+        return `${dayMonth(start, language, zone)} - ${dayMonth(zonedCalendar(zone).addDays(windowEnd(period, now, offset, calendar), -1), language, zone)}`;
     }
-    return String(start.getFullYear());
+    return String(first.year);
 }
 
 export function windowShortLabel(
@@ -584,18 +584,27 @@ export function windowShortLabel(
     language: Language = runtimeLanguage()
 ): string {
     const start = windowStart(period, now, offset, calendar);
+    const zone = calendar.zone ?? DEVICE_ZONE;
+    const { parts } = zonedCalendar(zone);
+    const first = parts(start.getTime());
     if (period === "week") {
-        return dayMonth(start, language);
+        return dayMonth(start, language, zone);
     }
     if (period === "month") {
-        return `${monthAbbrevTitle(start, language)} ${String(start.getFullYear()).slice(-2)}`;
+        return `${monthAbbrevTitle(start, language, zone)} ${String(first.year).slice(-2)}`;
     }
-    return String(start.getFullYear());
+    return String(first.year);
 }
 
-export function bucketDateLabel(period: InsightsPeriod, date: Date, language: Language = runtimeLanguage()): string {
+export function bucketDateLabel(
+    period: InsightsPeriod,
+    date: Date,
+    language: Language = runtimeLanguage(),
+    zone = DEVICE_ZONE
+): string {
+    const { year } = zonedCalendar(zone).parts(date.getTime());
     if (period === "year") {
-        return `${monthAbbrevTitle(date, language)} ${date.getFullYear()}`;
+        return `${monthAbbrevTitle(date, language, zone)} ${year}`;
     }
-    return `${dayMonth(date, language)} ${date.getFullYear()}`;
+    return `${dayMonth(date, language, zone)} ${year}`;
 }

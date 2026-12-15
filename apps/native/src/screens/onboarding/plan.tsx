@@ -27,6 +27,7 @@ import { FontScaleCapContext, Text } from "@/components/text";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useGlobalCurrency } from "@/data/app-meta";
+import { useLedgerZone } from "@/data/ledger-zone";
 import { formatSentenceDate } from "@/domain/dates";
 import { currencySymbol, symbolPrefix } from "@/domain/money";
 import { numpadToNumber } from "@/domain/numpad";
@@ -112,6 +113,7 @@ export function OnboardingPlan() {
     const amount = (retypedIn ?? typedIn) === currency ? numpadToNumber(rawAmount ?? "") : 0;
     const hasAmount = amount > 0;
     const daily = useDailySpend(db, amount);
+    const zone = useLedgerZone(db);
     const { firstLabel, firstValue, goalValue, monthValue, moneyValue } = useReceiptLines({
         amount,
         typed: numpadToNumber(rawAmount ?? "") > 0,
@@ -285,7 +287,7 @@ export function OnboardingPlan() {
         totalFontSize(hasAmount ? daily.perDay : daily.spentToday) *
         Math.min(1, LARGEST_STANDARD_FONT_SCALE / fontScale);
     const until = t("onboarding.plan.until", {
-        date: formatSentenceDate(daily.periodEnd, language),
+        date: formatSentenceDate(daily.periodEnd, language, zone),
     });
     let total = 0;
     if (revealed) {

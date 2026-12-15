@@ -1,7 +1,8 @@
-import { addDays, startOfDay, startOfWeek } from "@outlayr/money/calendar";
 import { valuedByPart } from "@outlayr/money/split";
 import type { PartsByEntry } from "@outlayr/money/split";
 import type { RateTable } from "@outlayr/money/valuation";
+import { DEVICE_ZONE, zonedCalendar } from "@outlayr/money/zoned-calendar";
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 
 import { aggregateInsightsWindows, categoryMovers, DEFAULT_INSIGHTS_CALENDAR } from "@/domain/insights";
 import type { CategoryMeta, CategoryMover, InsightsContribution } from "@/domain/insights";
@@ -13,6 +14,7 @@ import type { RecapRow } from "./month-recap";
 const WEEK_DAYS = 7;
 
 export interface WeekRecapInput {
+    zone?: LedgerZone;
     categoriesById: ReadonlyMap<string, CategoryMeta>;
     firstWeekday: number;
     language?: Language;
@@ -46,8 +48,10 @@ export function weekRecap({
     rows,
     valuation,
     week,
+    zone = DEVICE_ZONE,
 }: WeekRecapInput): WeekRecap {
     const { displayCurrency, rates } = valuation;
+    const { startOfWeek, addDays, startOfDay } = zonedCalendar(zone);
     const start = startOfWeek(week, firstWeekday);
     // Where midnight is skipped for DST the week starts at 01:00; re-cut neighbours at their own midnight.
     const endMs = startOfDay(addDays(start, WEEK_DAYS)).getTime();
@@ -71,7 +75,7 @@ export function weekRecap({
         "spent",
         ref,
         0,
-        { ...DEFAULT_INSIGHTS_CALENDAR, firstWeekday },
+        { ...DEFAULT_INSIGHTS_CALENDAR, firstWeekday, zone },
         language
     );
 
@@ -88,9 +92,9 @@ export function weekRecap({
         }
     }
 
-    const loggedKeys = new Set(logged.map((ms) => localDayKey(ms)));
+    const loggedKeys = new Set(logged.map((ms) => localDayKey(ms, zone)));
     const days = Array.from({ length: WEEK_DAYS }, (_, offset) =>
-        loggedKeys.has(localDayKey(addLocalDays(startMs, offset)))
+        loggedKeys.has(localDayKey(addLocalDays(startMs, offset, zone), zone))
     );
 
     let categoriesTotal = 0;

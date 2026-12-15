@@ -1,6 +1,7 @@
 import { BottomSheetModal, BottomSheetTextInput, BottomSheetView } from "@expo/ui/community/bottom-sheet";
 import { aboveTypical, editorMonths, overPlan } from "@outlayr/money/year-plan";
 import type { EditorMonth, MonthKey } from "@outlayr/money/year-plan";
+import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import { useState } from "react";
 import type { Ref } from "react";
 import { Keyboard, Pressable, View } from "react-native";
@@ -21,6 +22,7 @@ import { useSheetBottomPadding } from "@/components/use-sheet-insets";
 import { useSetting } from "@/contexts/display-settings-context";
 import { useYearPlan } from "@/data/budget-plans";
 import type { PlanCategoryMeta } from "@/data/budget-plans";
+import { useLedgerZone } from "@/data/ledger-zone";
 import type { Database } from "@/db/client";
 import { currencySymbol, formatAmount, minorUnitsFor, numberLocale } from "@/domain/money";
 import { decimalPadEntry, decimalPadSeed, numpadMode, numpadToNumber } from "@/domain/numpad";
@@ -125,7 +127,7 @@ function PlanEditorBody({
     const money = (value: number) => formatAmount(value, currency, false, language);
     const { categoryId } = target;
     const opened = editorMonths(projection, categoryId);
-    const thisYear = new Date(nowMs).getFullYear();
+    const thisYear = zonedCalendar(useLedgerZone(db)).parts(nowMs).year;
     const typical = projection.typical.get(categoryId) ?? null;
 
     const [values, setValues] = useState(() => new Map(opened.map((month) => [month.key, month.value])));

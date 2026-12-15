@@ -12,6 +12,7 @@ import { cn } from "@/components/tw";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useGlobalCurrency } from "@/data/app-meta";
+import { useLedgerZone } from "@/data/ledger-zone";
 import { useYearSavings } from "@/data/use-month-savings";
 import { useNow } from "@/data/use-now";
 import { formatChargeDate, formatTargetMonth } from "@/domain/dates";
@@ -104,6 +105,7 @@ function YearStat({ detail, divided = false, figure, label, tone = "foreground" 
 
 export function Year({ preview }: { preview: boolean }) {
     const db = useDatabase();
+    const zone = useLedgerZone(db);
     const t = useTranslation();
     const router = useRouter();
     const { language } = useLanguage();
@@ -145,8 +147,8 @@ export function Year({ preview }: { preview: boolean }) {
     const money = (amount: number) => formatAmount(amount, currency, showCents, language);
     const { manageUrl } = annual;
     const range = t("pro.year.range", {
-        from: formatTargetMonth(year.from, language),
-        to: formatTargetMonth(year.to, language),
+        from: formatTargetMonth(year.from, language, zone),
+        to: formatTargetMonth(year.to, language, zone),
     });
     const keptLabel = t("pro.year.keptLabel", { amount: money(year.kept) });
     const proLabel = t("pro.year.proLabel", { price: annual.priceString });

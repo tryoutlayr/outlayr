@@ -1,8 +1,8 @@
-import { BUDGET_TYPE } from "@outlayr/money/budget-window";
+import { BUDGET_TYPE, budgetWindow } from "@outlayr/money/budget-window";
 import type { BudgetWindow } from "@outlayr/money/budget-window";
-import { startOfDay } from "@outlayr/money/calendar";
 import { landingDate } from "@outlayr/money/recurrence";
 import { monthlySubscriptionCost } from "@outlayr/money/subscription-cost";
+import { DEVICE_ZONE, zonedCalendar } from "@outlayr/money/zoned-calendar";
 
 import type { Database } from "@/db/client";
 import { windowEnd, windowStart } from "@/domain/insights";
@@ -44,10 +44,18 @@ export interface InsightsAnswersResult {
     subscriptions: SubscriptionDetail | null;
 }
 
+function periodWindow(period: InsightsPeriod, now: Date, offset: number, calendar: InsightsCalendar) {
+    return budgetWindow(
+        windowStart(period, now, offset, calendar),
+        windowEnd(period, now, offset, calendar),
+        calendar.zone
+    );
+}
+
 function priorWindows(period: InsightsPeriod, now: Date, offset: number, calendar: InsightsCalendar): BudgetWindow[] {
     return Array.from({ length: PRIOR_PERIODS }, (_, index) => {
         const back = offset - 1 - index;
-        return { end: windowEnd(period, now, back, calendar), start: windowStart(period, now, back, calendar) };
+        return periodWindow(period, now, back, calendar);
     });
 }
 
@@ -55,11 +63,17 @@ function opensWith(budget: { type: number; window: BudgetWindow }, period: Insig
     return budget.type === BUDGET_TYPE_OF_PERIOD[period] && budget.window.start.getTime() === window.start.getTime();
 }
 
-function useSubscriptions(db: Database, nowMs: number, enabled: boolean): SubscriptionDetail | null {
+function useSubscriptions(
+    db: Database,
+    nowMs: number,
+    enabled: boolean,
+    zone = DEVICE_ZONE
+): SubscriptionDetail | null {
     const { displayCurrency, rates } = useValuation(db);
     const pending = usePendingDeletes();
     const scheduled = useUpcomingTransactions(db, nowMs, false, enabled);
     const now = new Date(nowMs);
+    const { startOfDay } = zonedCalendar(zone);
     const today = startOfDay(now).getTime();
 
     const items: SubscriptionItem[] = [];
@@ -102,9 +116,9 @@ export function useInsightsAnswers(
     const contributions = useExpenseContributions(db, nowMs);
     const main = useMainBudget(db, nowMs, contributions);
     const budgets = usePerCategoryBudgets(db, nowMs, contributions);
-    const subscriptions = useSubscriptions(db, nowMs, !closed);
+    const subscriptions = useSubscriptions(db, nowMs, !closed, calendar.zone);
 
-    const window = { end: windowEnd(period, now, offset, calendar), start: windowStart(period, now, offset, calendar) };
+    const window = periodWindow(period, now, offset, calendar);
     const progress = periodProgress(window, now, closed);
 
     const limit = !closed && main && opensWith(main, period, window) ? main.amount : null;
