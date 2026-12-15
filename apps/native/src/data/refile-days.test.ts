@@ -140,6 +140,32 @@ describe("re-filing local ledger days", () => {
         ]);
     });
 
+    it("files a transfer on a new UTC day inserted while transactions are being re-filed", async () => {
+        const sqlite = migratedSqlite({ foreignKeys: false });
+        withAsyncTransactions(sqlite);
+        const db = testDatabase(sqlite);
+        const date = new Date("2024-04-01T01:00Z");
+        const { day, month } = zonedCalendar(madrid).calendar(date);
+        await db
+            .insert(transactions)
+            .values({ amount: 1, date, day, id: "first", income: false, month, updatedAt: date });
+
+        const later = new Date("2024-06-01T01:00Z");
+        const original = zonedCalendar(madrid).calendar(later);
+        sqlite.exec(`CREATE TRIGGER add_transfer AFTER UPDATE OF day ON transactions BEGIN
+            INSERT INTO transfers (id, date, day, month, updatedAt, dateCreated,
+                fromAccountId, fromAmount, fromCurrency, toAccountId, toAmount, toCurrency)
+            VALUES ('late', ${later.getTime()}, ${original.day.getTime()}, ${original.month.getTime()},
+                1, 1, 'a', 1, 'USD', 'b', 1, 'USD');
+        END`);
+
+        await Effect.runPromise(refileDays(db, caracas));
+        const target = zonedCalendar(caracas).calendar(later);
+        await expect(db.select({ day: transfers.day, month: transfers.month }).from(transfers)).resolves.toStrictEqual([
+            { day: target.day, month: target.month },
+        ]);
+    });
+
     it("resumes after a failed second batch without rewriting the first or stamping an incomplete ledger", async () => {
         const sqlite = migratedSqlite();
         withAsyncTransactions(sqlite);
