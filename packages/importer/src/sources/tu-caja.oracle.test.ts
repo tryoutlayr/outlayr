@@ -1,13 +1,13 @@
 import { differs, oracleProperty, pass, violation } from "@tanstack/oracles";
-/**
- * Owns what a Tu Caja export becomes: every data row is an entry or a counted unread row, amounts and days read as
- * written, and accounts and directions follow the sheet. Limits are on each property.
- */
+// readTuCajaExport accounts for every row and keeps written amounts, days, directions and newest-first order.
+// It links categories by side and accounts by title, resolves currencies and drops notes that repeat the category.
+// Each law states its limits.
 import * as fc from "fast-check";
 import { strToU8, zipSync } from "fflate";
 import { describe } from "vite-plus/test";
 
 import { readTuCajaExport } from "./tu-caja";
+import type { TuCajaReading } from "./tu-caja";
 
 type DayKind = "iso" | "dmy" | "serial" | "compact" | "badCal" | "blank";
 
@@ -459,6 +459,227 @@ const corruptReading =
                 : observation
         );
 
+interface DetailRow {
+    account: string | string[];
+    category: string;
+    day: string;
+    income: boolean;
+    name: string;
+    pending: boolean;
+}
+
+interface DetailHistory {
+    fallback: string;
+    rows: DetailRow[];
+}
+
+const CURRENCY_TERMS = {
+    COP: ["Bancolombia", "Nequi"],
+    EUR: ["euro"],
+    USD: ["Payoneer", "Zelle", "PayPal", "Zinli", "dólares"],
+    USDC: ["USDC"],
+    USDT: ["Binance", "USDT"],
+    VES: ["Banesco", "Mercantil", "Pago Movil", "Bs"],
+};
+const spanishTitles = fc.constantFrom<string>(
+    "",
+    "   ",
+    "Comida",
+    " comida ",
+    " Cómida ",
+    "COMIDA",
+    "Comidas",
+    "Comida fuera",
+    "Café",
+    "cafe",
+    " Café con leche ",
+    "Comisión",
+    "Alimentación",
+    "Salario",
+    "Transferencia",
+    "Otros Gastos"
+);
+const currencyTerms = Object.values(CURRENCY_TERMS).flat();
+const accountTitles = fc.constantFrom<string>(
+    ...currencyTerms,
+    "",
+    "   ",
+    "Efectivo",
+    "Ahorros ñandú",
+    " Banesco ",
+    "banesco",
+    "Bánesco",
+    "Banesco $",
+    "Efectivo dólares",
+    "Cuenta Bancolombia",
+    "mi PAGO móvil hoy",
+    "Zelle Banesco",
+    "PayPal Zinli",
+    "USDT/USDC",
+    "Eurozona",
+    "MiZelle",
+    "Pago no Movil",
+    "Cuenta Bs 2"
+);
+const MAX_DETAILS = 18;
+const detailHistories = {
+    arbitrary: fc.record({
+        fallback: fc.constantFrom<string>("USD", "VES", "EUR", "COP", "GBP"),
+        rows: fc.array(
+            fc.record({
+                account: fc.oneof(
+                    accountTitles,
+                    fc.array(fc.constantFrom(...currencyTerms), { minLength: 2, maxLength: 3 })
+                ),
+                category: spanishTitles,
+                day: fc.constantFrom<string>("2024-02-29", "2026-12-03", "2026-12-31", "2027-01-01"),
+                income: fc.boolean(),
+                name: spanishTitles,
+                pending: fc.constantFrom(false, false, false, true),
+            }),
+            { maxLength: MAX_DETAILS }
+        ),
+    }),
+    fixedSeeds: [1],
+    runs: 80,
+};
+
+function startingWith(...prefix: Partial<DetailRow>[]) {
+    const rows = prefix.map((row) => ({
+        account: "Banesco",
+        category: "Comida",
+        day: "2026-12-03",
+        income: false,
+        name: "Café",
+        pending: false,
+        ...row,
+    }));
+    return (base: DetailHistory): DetailHistory => ({
+        ...base,
+        rows: [...rows, ...base.rows].slice(0, MAX_DETAILS),
+    });
+}
+
+function resolveDetails(history: DetailHistory) {
+    const rows = history.rows.map((row) => ({
+        ...row,
+        account: Array.isArray(row.account) ? row.account.join("/") : row.account,
+    }));
+    return { fallback: history.fallback, rows, read: rows.filter((row) => !row.pending) };
+}
+
+type DetailPlan = ReturnType<typeof resolveDetails>;
+
+function driveDetails(project: (reading: TuCajaReading) => unknown) {
+    return ({ rows, fallback }: DetailPlan, observe: (checkpoint: string, value: unknown) => void) => {
+        const cells = rows.map((row) => [
+            row.name,
+            10,
+            row.day,
+            row.category,
+            row.income ? "Ingreso" : "Gasto",
+            row.account,
+            row.pending ? "pendiente" : "completed",
+        ]);
+        const bytes = xlsx([HEADER, ...cells]);
+        let value: unknown;
+        try {
+            const result = readTuCajaExport(bytes, fallback);
+            if (!result.ok) {
+                observe("error", result.error.kind);
+                return;
+            }
+            value = project(result.reading);
+        } catch (error) {
+            observe("error", String(error));
+            return;
+        }
+        observe("reading", value);
+    };
+}
+
+function checkDetails(law: string) {
+    return (_: DetailPlan, observations: readonly { checkpoint: string; value: unknown }[], expected: unknown) => {
+        const [reading] = observations;
+        if (reading?.checkpoint !== "reading") {
+            return violation("reading", String(reading?.value), law);
+        }
+        return differs("reading", law, reading.value, expected) ?? pass;
+    };
+}
+
+const spelling = new Intl.Collator("en", { sensitivity: "base" });
+
+function sameTitle(a: string, b: string): boolean {
+    return spelling.compare(a.trim(), b.trim()) === 0;
+}
+
+function categoriesOf({ read }: DetailPlan) {
+    const firstRows = read.map((row) =>
+        row.category.trim() === ""
+            ? null
+            : read.find((other) => other.income === row.income && sameTitle(row.category, other.category))
+    );
+    return {
+        count: new Set(firstRows.filter(Boolean)).size,
+        links: firstRows.map((row) => (row ? { income: row.income, title: row.category.trim() } : null)),
+    };
+}
+
+function categoryLinks({ snapshot }: TuCajaReading) {
+    const categories = new Map(snapshot.categories.map(({ uid, income, title }) => [uid, { income, title }]));
+    return {
+        count: snapshot.categories.length,
+        links: snapshot.entries.map(({ categoryUid }) => (categoryUid === null ? null : categories.get(categoryUid))),
+    };
+}
+
+function currencyMatches(title: string) {
+    const words = title.match(/[\p{L}\p{N}]+/gu) ?? [];
+    return Object.entries(CURRENCY_TERMS).flatMap(([currency, terms]) => {
+        const hits = terms.filter((term) => {
+            const { length } = term.split(" ");
+            return words.some((_, start) => sameTitle(words.slice(start, start + length).join(" "), term));
+        });
+        return hits.length ? [{ currency, hits }] : [];
+    });
+}
+
+function accountsOf({ read, fallback }: DetailPlan) {
+    const titles = read.map((row) => row.account.trim());
+    const accounts = new Set(titles.filter(Boolean));
+    const entries = titles.map((title) => {
+        const matches = currencyMatches(title);
+        const guess = matches.length === 1 ? matches[0]?.currency : null;
+        const currency = guess ?? fallback;
+        return { account: title ? { currency, guess, title } : null, currency };
+    });
+    return { count: accounts.size, defaultCurrency: fallback, entries, guesses: accounts.size };
+}
+
+function accountLinks({ snapshot, currencyGuesses }: TuCajaReading) {
+    const accounts = new Map(
+        snapshot.accounts.map(({ uid, currency, title }) => [uid, { currency, guess: currencyGuesses[uid], title }])
+    );
+    return {
+        count: snapshot.accounts.length,
+        defaultCurrency: snapshot.defaultCurrency,
+        entries: snapshot.entries.map(({ accountUid, currency }) => ({
+            account: accountUid === null ? null : accounts.get(accountUid),
+            currency,
+        })),
+        guesses: Object.keys(currencyGuesses).length,
+    };
+}
+
+function notesOf({ read }: DetailPlan) {
+    return read.map(({ category, name }) => (sameTitle(category, name) ? "" : name.trim()));
+}
+
+function timestamps({ snapshot }: TuCajaReading) {
+    return snapshot.entries.map(({ createdAt, day }) => ({ createdAt, day }));
+}
+
 describe("tu caja export oracle", () => {
     oracleProperty({
         calibrations: [
@@ -675,5 +896,344 @@ describe("tu caja export oracle", () => {
         model: (history: AmountHistory) => history.rows.map(amountCents),
         owns: ["src/sources/tu-caja.ts#readTuCajaExport"],
         resolve: (history) => history,
+    });
+
+    oracleProperty({
+        calibrations: [
+            {
+                driver: driveDetails((reading) => {
+                    const { count, links } = categoryLinks(reading);
+                    return { count, links: links.map((link, index) => (index === 2 ? links[0] : link)) };
+                }),
+                history: { constructed: "spellings on both sides" },
+                law: "categories by side",
+                name: "income linked to the expense category of the same name",
+            },
+        ],
+        check: checkDetails("categories by side"),
+        driver: driveDetails(categoryLinks),
+        histories: {
+            ...detailHistories,
+            states: ["first spelling", "both sides", "distinct titles per side", "blank category"],
+            constructed: [
+                {
+                    build: startingWith(
+                        { category: " Cómida " },
+                        { category: " comida " },
+                        { category: "COMIDA", income: true },
+                        { category: "Comida", income: true },
+                        { category: "Comida" },
+                        { category: "   " },
+                        { category: "Café" },
+                        { category: "Café", income: true },
+                        { category: "Salario" },
+                        { category: "Salario", income: true }
+                    ),
+                    enters: ["first spelling", "both sides", "distinct titles per side", "blank category"],
+                    name: "spellings on both sides",
+                },
+            ],
+        },
+        id: "tu-caja-categories-by-side",
+        law: {
+            authority:
+                "Decision by Daniel Esteves (GitHub danestves), 2026-12-15: Match category titles ignoring case and accents within each side, keeping the first trimmed spelling. A blank title gives no category.",
+            limits: "Completed rows and pending rows with Spanish word titles and outer spaces. Category order, ID format and other metadata are outside.",
+            statement:
+                "For every sheet, readTuCajaExport links each read row to the one category for its title and side, ignoring case and accents and using the first trimmed spelling on that side, or to no category for a blank title.",
+        },
+        model: categoriesOf,
+        owns: ["src/sources/tu-caja.ts#readTuCajaExport"],
+        reached: ({ read }, _, { links }) => {
+            const states = [];
+            if (links.some((link, index) => link && link.title !== read[index]?.category.trim())) {
+                states.push("first spelling");
+            }
+            if (
+                read.some(
+                    (row) =>
+                        row.category.trim() &&
+                        read.some((other) => row.income !== other.income && sameTitle(row.category, other.category))
+                )
+            ) {
+                states.push("both sides");
+            }
+            if (
+                [false, true].every(
+                    (income) =>
+                        new Set(links.filter((link) => link?.income === income).map((link) => link?.title)).size >= 3
+                )
+            ) {
+                states.push("distinct titles per side");
+            }
+            if (links.includes(null)) {
+                states.push("blank category");
+            }
+            return states;
+        },
+        resolve: resolveDetails,
+    });
+
+    oracleProperty({
+        calibrations: [
+            {
+                driver: driveDetails((reading) => {
+                    const linked = accountLinks(reading);
+                    return {
+                        ...linked,
+                        entries: linked.entries.map((entry) => ({
+                            ...entry,
+                            account: entry.account && { ...entry.account, guess: entry.currency },
+                        })),
+                    };
+                }),
+                history: { constructed: "ambiguous and absent currency words" },
+                law: "account currencies",
+                name: "the fallback recorded as a guess",
+            },
+        ],
+        check: checkDetails("account currencies"),
+        driver: driveDetails(accountLinks),
+        histories: {
+            ...detailHistories,
+            states: [
+                "repeat account",
+                "distinct spellings",
+                "single currency",
+                "whole phrase",
+                "agreeing terms",
+                "partial word",
+                "ambiguous",
+                "no match",
+                "no account",
+            ],
+            constructed: [
+                {
+                    build: startingWith(
+                        ...[
+                            "Banesco",
+                            " Banesco ",
+                            "banesco",
+                            "Bánesco",
+                            "mi PAGO móvil hoy",
+                            "PayPal Zinli",
+                            "USDT",
+                            "USDC",
+                            "euro",
+                            "Cuenta Bancolombia",
+                        ].map((account) => ({ account }))
+                    ),
+                    enters: [
+                        "repeat account",
+                        "distinct spellings",
+                        "single currency",
+                        "whole phrase",
+                        "agreeing terms",
+                    ],
+                    name: "account identity and whole words",
+                },
+                {
+                    build: startingWith(
+                        ...[
+                            "Zelle Banesco",
+                            "USDT/USDC",
+                            "Efectivo",
+                            "MiZelle",
+                            "Eurozona",
+                            "Pago no Movil",
+                            "   ",
+                        ].map((account) => ({ account }))
+                    ),
+                    enters: ["ambiguous", "no match", "no account", "partial word"],
+                    name: "ambiguous and absent currency words",
+                },
+            ],
+        },
+        id: "tu-caja-account-currencies",
+        law: {
+            authority:
+                "Decision by Daniel Esteves (GitHub danestves), 2026-12-15: An exact trimmed account title identifies one account. Whole words or phrases ignoring case and accents identify a currency only if they agree. Use a null guess and the import default otherwise. Entries use their account currency or the default without an account.",
+            limits: "Sampled titles include the listed terms, pairs and triples separated by slashes, and nearby nonmatches. Account order, ID format and other metadata are outside.",
+            statement:
+                "For every sheet, readTuCajaExport keeps one account per exact trimmed title, guesses a currency only when whole words or phrases agree ignoring case and accents, uses the import default and a null guess otherwise, and gives each read row its account currency or the default for a blank account.",
+        },
+        model: accountsOf,
+        owns: ["src/sources/tu-caja.ts#readTuCajaExport"],
+        reached: ({ read }) => {
+            const states = [];
+            const titles = read.map((row) => row.account.trim()).filter(Boolean);
+            if (new Set(titles).size < titles.length) {
+                states.push("repeat account");
+            }
+            if (titles.some((title) => titles.some((other) => title !== other && sameTitle(title, other)))) {
+                states.push("distinct spellings");
+            }
+            const matches = titles.map(currencyMatches);
+            if (matches.some((choices) => choices.length === 1)) {
+                states.push("single currency");
+            }
+            if (matches.flat().some(({ hits }) => hits.some((term) => term.includes(" ")))) {
+                states.push("whole phrase");
+            }
+            if (matches.some((choices) => choices.length === 1 && choices.some(({ hits }) => hits.length > 1))) {
+                states.push("agreeing terms");
+            }
+            if (
+                titles.some(
+                    (title, index) => matches[index]?.length === 0 && currencyTerms.some((term) => title.includes(term))
+                )
+            ) {
+                states.push("partial word");
+            }
+            if (matches.some((choices) => choices.length > 1)) {
+                states.push("ambiguous");
+            }
+            if (matches.some((choices) => choices.length === 0)) {
+                states.push("no match");
+            }
+            if (titles.length < read.length) {
+                states.push("no account");
+            }
+            return states;
+        },
+        resolve: resolveDetails,
+    });
+
+    oracleProperty({
+        calibrations: [
+            {
+                driver: driveDetails(({ snapshot }) =>
+                    snapshot.entries.map((entry, index) => (index === 0 ? "comida" : entry.note))
+                ),
+                history: { constructed: "repeat and longer note" },
+                law: "notes without category echoes",
+                name: "keep the repeated category as a note",
+            },
+        ],
+        check: checkDetails("notes without category echoes"),
+        driver: driveDetails(({ snapshot }) => snapshot.entries.map((entry) => entry.note)),
+        histories: {
+            ...detailHistories,
+            states: ["repeated category", "longer note", "blank note", "note without category"],
+            constructed: [
+                {
+                    build: startingWith(
+                        { category: " Cómida ", name: " comida " },
+                        { category: "Café", name: " Café con leche " },
+                        { category: "Café", name: "Café" },
+                        { category: "Comida", name: "COMIDA" },
+                        { category: "Comida", name: "Comidas" },
+                        { name: "   " },
+                        { category: "", name: "Café" }
+                    ),
+                    enters: ["repeated category", "longer note", "blank note", "note without category"],
+                    name: "repeat and longer note",
+                },
+            ],
+        },
+        id: "tu-caja-notes",
+        law: {
+            authority:
+                "Decision by Daniel Esteves (GitHub danestves), 2026-12-15: Trim Nombre and suppress it only when it repeats the category ignoring case and accents.",
+            limits: "Nombre and Categoría are text cells with Spanish words, single spaces between words and optional outer spaces.",
+            statement:
+                "For every read row, readTuCajaExport keeps the trimmed Nombre as the note unless it repeats the category ignoring case and accents, in which case the note is empty.",
+        },
+        model: notesOf,
+        owns: ["src/sources/tu-caja.ts#readTuCajaExport"],
+        reached: ({ read }) => {
+            const states = [];
+            if (read.some(({ category, name }) => name.trim() && sameTitle(category, name))) {
+                states.push("repeated category");
+            }
+            if (read.some(({ category, name }) => category.trim() && name.trim().startsWith(`${category.trim()} `))) {
+                states.push("longer note");
+            }
+            if (read.some(({ name }) => !name.trim())) {
+                states.push("blank note");
+            }
+            if (read.some(({ category, name }) => !category.trim() && name.trim())) {
+                states.push("note without category");
+            }
+            return states;
+        },
+        resolve: resolveDetails,
+    });
+
+    oracleProperty({
+        calibrations: [
+            {
+                driver: driveDetails((reading) =>
+                    timestamps(reading).map(({ day }) => ({ day, createdAt: Date.parse(day) }))
+                ),
+                history: { constructed: "same day across a pending row and another day" },
+                law: "newest first",
+                name: "tie all entries on the same day",
+            },
+            {
+                driver: driveDetails((reading) =>
+                    timestamps(reading).map(({ day, createdAt }) => ({ day, createdAt: createdAt - DAY_MS }))
+                ),
+                history: { constructed: "same day across a pending row and another day" },
+                law: "newest first",
+                name: "preserve order one UTC day early",
+            },
+        ],
+        check: (_, observations, days) => {
+            const [reading] = observations;
+            if (reading?.checkpoint !== "reading") {
+                return violation("reading", String(reading?.value), "newest first");
+            }
+            const entries = reading.value as ReturnType<typeof timestamps>;
+            const actual = entries.map(({ createdAt, day }, index) => ({
+                day,
+                onDay: createdAt >= Date.parse(day) && createdAt < Date.parse(day) + DAY_MS,
+                earlier: entries.slice(0, index).every((prior) => prior.day !== day || prior.createdAt > createdAt),
+            }));
+            return (
+                differs(
+                    "UTC day and same-day order",
+                    "newest first",
+                    actual,
+                    days.map((day) => ({ day, onDay: true, earlier: true }))
+                ) ?? pass
+            );
+        },
+        driver: driveDetails(timestamps),
+        histories: {
+            ...detailHistories,
+            states: ["adjacent same day", "separated same day", "multiple days"],
+            constructed: [
+                {
+                    build: startingWith({}, {}, { pending: true }, { day: "2024-02-29" }, {}),
+                    enters: ["adjacent same day", "separated same day", "multiple days"],
+                    name: "same day across a pending row and another day",
+                },
+            ],
+        },
+        id: "tu-caja-newest-first",
+        law: {
+            authority:
+                "Decision by Daniel Esteves (GitHub danestves), 2026-12-15: Tu Caja lists newest first. A lower read row on the same day has an earlier createdAt, and every createdAt is on its entry's UTC day.",
+            limits: "Short sheets of ISO days with completed and pending rows. Exact times and gaps between them are free.",
+            statement:
+                "For every sheet, readTuCajaExport assigns each read row a createdAt on its UTC day, strictly earlier than all rows above it read for that day.",
+        },
+        model: ({ read }: DetailPlan) => read.map(({ day }) => day),
+        owns: ["src/sources/tu-caja.ts#readTuCajaExport"],
+        reached: (_, __, days) => {
+            const states = [];
+            if (days.some((day, index) => day === days[index - 1])) {
+                states.push("adjacent same day");
+            }
+            if (days.some((day, index) => days[index - 1] !== day && days.indexOf(day) < index)) {
+                states.push("separated same day");
+            }
+            if (new Set(days).size > 1) {
+                states.push("multiple days");
+            }
+            return states;
+        },
+        resolve: resolveDetails,
     });
 });
