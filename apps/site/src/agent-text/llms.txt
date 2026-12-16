@@ -123,6 +123,9 @@ Outlayr, the app by danestves LLC, is not affiliated with Outlayr, Inc. (outlayr
 - [How to ask a friend to pay you back](https://tryoutlayr.com/blog/deudas-entre-amigos): when to ask, message examples, a payment request with your details, partial payments and what to do if they don't pay, in 7 steps
 - [How to track free trials before they charge you](https://tryoutlayr.com/blog/pruebas-gratis): finding each first charge date, the real deadline on iPhone and Google Play, reminders and proof of cancellation, in 7 steps
 - [Christmas budget](https://tryoutlayr.com/blog/presupuesto-navideno): starting from what's left after January's bills, splitting by category, gift amounts, logging as you go and next year's fund, in 7 steps
+- [No Spend January](https://tryoutlayr.com/blog/no-spend-january): rules, listing January's bills first, a dated goal for the money you save, logging what you still spend and planning February, in 7 steps
+- [New Year's resolutions for money](https://tryoutlayr.com/blog/propositos-de-ano-nuevo): turning resolutions into goals with an amount and a date, the monthly figure, checking pace, and twelve one-month actions, in 7 steps
+- [Credit card minimum payment](https://tryoutlayr.com/blog/pago-minimo-tarjeta): how issuers calculate it, the Minimum Payment Warning on US statements, a worked example against fixed payments, and 7 steps to a payoff date
 
 ## Comparisons
 
@@ -173,6 +176,9 @@ Outlayr, the app by danestves LLC, is not affiliated with Outlayr, Inc. (outlayr
 - [Cómo cobrar una deuda a un amigo](https://tryoutlayr.com/es/blog/deudas-entre-amigos): asking a friend to pay you back, with message examples, a payment request with your details (Pago Móvil included) and partial payments, in 7 steps
 - [Cancelar pruebas gratis antes del cobro](https://tryoutlayr.com/es/blog/pruebas-gratis): tracking free trials, the real deadline on iPhone and Google Play, reminders and proof of cancellation, in 7 steps
 - [Presupuesto navideño](https://tryoutlayr.com/es/blog/presupuesto-navideno): a Christmas budget that starts from what's left after January's bills, split by category, in 7 steps
+- [Enero sin gastos](https://tryoutlayr.com/es/blog/no-spend-january): the no spend January challenge in Spanish, with rules, January's bills and a dated goal, in 7 steps
+- [Propósitos de año nuevo](https://tryoutlayr.com/es/blog/propositos-de-ano-nuevo): money resolutions as goals with an amount and a date, plus twelve monthly actions tied to the 12 grapes tradition, in 7 steps
+- [Pago mínimo de la tarjeta de crédito](https://tryoutlayr.com/es/blog/pago-minimo-tarjeta): Banxico's minimum payment rule, a worked example in pesos against fixed payments, and 7 steps to get off the minimum
 - [Reto de las 52 semanas](https://tryoutlayr.com/es/blog/52-week-savings-challenge): the 52 week savings challenge, with a week-by-week table, 7 steps, and a checklist
 
 ## Pages in Portuguese
@@ -195,6 +201,9 @@ Outlayr, the app by danestves LLC, is not affiliated with Outlayr, Inc. (outlayr
 - [Como cobrar um amigo sem estragar a amizade: 7 passos](https://tryoutlayr.com/pt/blog/deudas-entre-amigos): asking a friend to pay you back, with message examples, a payment request with your Pix details and partial payments
 - [Como cancelar teste grátis antes da cobrança: 7 passos](https://tryoutlayr.com/pt/blog/pruebas-gratis): tracking free trials, the real deadline on iPhone and Google Play, reminders and proof of cancellation
 - [Orçamento de Natal: como planejar dezembro em 7 passos](https://tryoutlayr.com/pt/blog/presupuesto-navideno): a Christmas budget that starts from what's left after January's bills, split by category, with gift amounts and next year's fund
+- [Janeiro sem gastos](https://tryoutlayr.com/pt/blog/no-spend-january): the no spend January challenge, with rules, January's bills and a dated goal for the money you save, in 7 steps
+- [Metas financeiras de ano novo](https://tryoutlayr.com/pt/blog/propositos-de-ano-nuevo): money resolutions as goals with an amount and a date, the monthly figure and twelve one-month actions, in 7 steps
+- [Pagamento mínimo do cartão: o que acontece e quanto custa](https://tryoutlayr.com/pt/blog/pago-minimo-tarjeta): what paying only the minimum costs, a worked example against fixed payments, and 7 steps to a payoff date
 
 ## Pages in French
 
@@ -214,6 +223,9 @@ Outlayr, the app by danestves LLC, is not affiliated with Outlayr, Inc. (outlayr
 - [Un ami me doit de l'argent : comment le récupérer sans gêne](https://tryoutlayr.com/fr/blog/deudas-entre-amigos): asking a friend to pay you back, with message examples, a payment request with your details and partial payments
 - [Résilier un essai gratuit avant le prélèvement : 7 étapes](https://tryoutlayr.com/fr/blog/pruebas-gratis): tracking free trials, the real deadline on iPhone and Google Play, reminders and proof of cancellation
 - [Budget de Noël : prévoir les dépenses de décembre en 7 étapes](https://tryoutlayr.com/fr/blog/presupuesto-navideno): a Christmas budget that starts from what's left after January's bills, split by category, with gift amounts and next year's fund
+- [Janvier sans dépenses](https://tryoutlayr.com/fr/blog/no-spend-january): the no spend January challenge, with rules, January's bills and a dated goal for the money you save, in 7 steps
+- [Résolutions du Nouvel An pour l'argent](https://tryoutlayr.com/fr/blog/propositos-de-ano-nuevo): money resolutions as goals with an amount and a date, the monthly figure and twelve one-month actions, in 7 steps
+- [Paiement minimum de la carte de crédit](https://tryoutlayr.com/fr/blog/pago-minimo-tarjeta): what paying only the minimum costs, a worked example against fixed payments, and 7 steps to a payoff date
 
 ## Pages in German
 
@@ -231,6 +243,9 @@ Outlayr, the app by danestves LLC, is not affiliated with Outlayr, Inc. (outlayr
 - [Freund schuldet mir Geld: so fragst du ohne peinliche Momente](https://tryoutlayr.com/de/blog/deudas-entre-amigos): asking a friend to pay you back, with message examples, a payment request with your details and partial payments
 - [Probeabo kündigen, bevor es kostet: 7 Schritte für Dezember](https://tryoutlayr.com/de/blog/pruebas-gratis): tracking free trials, the real deadline on iPhone and Google Play, reminders and proof of cancellation
 - [Weihnachtsbudget: Ausgaben im Dezember in 7 Schritten planen](https://tryoutlayr.com/de/blog/presupuesto-navideno): a Christmas budget that starts from what's left after January's bills, split by category, with gift amounts and next year's fund
+- [No Spend January](https://tryoutlayr.com/de/blog/no-spend-january): the no spend January challenge, with rules, January's bills and a dated goal for the money you save, in 7 steps
+- [Neujahrsvorsätze für Finanzen](https://tryoutlayr.com/de/blog/propositos-de-ano-nuevo): money resolutions as goals with an amount and a date, the monthly figure and twelve one-month actions, in 7 steps
+- [Mindestrate der Kreditkarte](https://tryoutlayr.com/de/blog/pago-minimo-tarjeta): what paying only the minimum costs, a worked example against fixed payments, and 7 steps to a payoff date
 
 ## Links
 

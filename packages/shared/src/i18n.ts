@@ -176,6 +176,9 @@ const GASTOS_HORMIGA_POST = "/blog/gastos-hormiga";
 const DEUDAS_ENTRE_AMIGOS_POST = "/blog/deudas-entre-amigos";
 const PRUEBAS_GRATIS_POST = "/blog/pruebas-gratis";
 const PRESUPUESTO_NAVIDENO_POST = "/blog/presupuesto-navideno";
+const NO_SPEND_JANUARY_POST = "/blog/no-spend-january";
+const PROPOSITOS_DE_ANO_NUEVO_POST = "/blog/propositos-de-ano-nuevo";
+const PAGO_MINIMO_TARJETA_POST = "/blog/pago-minimo-tarjeta";
 const BLOG_PATHS = [
     "/blog",
     STUDENT_BUDGET_POST,
@@ -183,6 +186,9 @@ const BLOG_PATHS = [
     DEUDAS_ENTRE_AMIGOS_POST,
     PRUEBAS_GRATIS_POST,
     PRESUPUESTO_NAVIDENO_POST,
+    NO_SPEND_JANUARY_POST,
+    PROPOSITOS_DE_ANO_NUEVO_POST,
+    PAGO_MINIMO_TARJETA_POST,
 ];
 
 // Posts written for one language's readers, with no other version for hreflang to point at.
