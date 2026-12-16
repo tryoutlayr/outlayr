@@ -42,6 +42,41 @@
 @source "../node_modules/panelui-web/dist/components/toolbar/index.js";
 
 @layer base {
+    /* Charts lay out in SVG user units, which stay px, so their labels keep the px type scale.
+       Text elsewhere scales with the reader's browser font size. Mirrors the rem tokens at 16px. */
+    svg {
+        --text-app-micro: 11px;
+        --text-app-micro--line-height: 16px;
+        --text-app-caption: 12px;
+        --text-app-caption--line-height: 16px;
+        --text-app-label: 13px;
+        --text-app-label--line-height: 18px;
+        --text-app-body: 14px;
+        --text-app-body--line-height: 20px;
+        --text-app-title: 16px;
+        --text-app-title--line-height: 22px;
+        --text-app-heading: 24px;
+        --text-app-heading--line-height: 30px;
+        --text-app-figure: 27px;
+        --text-app-figure--line-height: 34px;
+        --text-app-hero: 22px;
+        --text-app-hero--line-height: 28px;
+        --text-app-hero-lg: 24px;
+        --text-app-hero-lg--line-height: 30px;
+        --text-app-field: 16px;
+        --text-app-field--line-height: 24px;
+        --text-app-compact: 19px;
+        --text-app-compact--line-height: 24px;
+        --text-app-brand: 21px;
+        --text-app-brand--line-height: 26px;
+        --text-app-display: 32px;
+        --text-app-display--line-height: 38px;
+        --text-app-statement: 72px;
+        --text-app-statement--line-height: 76px;
+        --text-app-statement-sm: 52px;
+        --text-app-statement-sm--line-height: 56px;
+    }
+
     html {
         color-scheme: light;
         background-color: var(--color-background);
@@ -704,7 +739,7 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
     height: 40px;
     padding: 0 8px;
     border-radius: 8px;
-    font-size: 14px;
+    font-size: 0.875rem;
     text-align: left;
     outline: none;
 }

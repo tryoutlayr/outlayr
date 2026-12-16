@@ -82,27 +82,28 @@
     --font-app-sans: "Geist Variable", Geist, "Geist Fallback", "Geist Fallback Roboto", sans-serif;
     --font-app-mono: "Geist Mono Variable", "Geist Mono", "Geist Mono Fallback", monospace;
 
-    --text-app-micro: 11px;
-    --text-app-micro--line-height: 16px;
-    --text-app-caption: 12px;
-    --text-app-caption--line-height: 16px;
-    --text-app-label: 13px;
-    --text-app-label--line-height: 18px;
-    --text-app-body: 14px;
-    --text-app-body--line-height: 20px;
-    --text-app-title: 15px;
-    --text-app-title--line-height: 20px;
-    --text-app-heading: 18px;
-    --text-app-heading--line-height: 24px;
-    --text-app-figure: 24px;
-    --text-app-figure--line-height: 32px;
+    /* rem, not px: a reader who raises the browser font size gets bigger text. 1rem is 16px by default. */
+    --text-app-micro: 0.6875rem;
+    --text-app-micro--line-height: 1rem;
+    --text-app-caption: 0.75rem;
+    --text-app-caption--line-height: 1rem;
+    --text-app-label: 0.8125rem;
+    --text-app-label--line-height: 1.125rem;
+    --text-app-body: 0.875rem;
+    --text-app-body--line-height: 1.25rem;
+    --text-app-title: 0.9375rem;
+    --text-app-title--line-height: 1.25rem;
+    --text-app-heading: 1.125rem;
+    --text-app-heading--line-height: 1.5rem;
+    --text-app-figure: 1.5rem;
+    --text-app-figure--line-height: 2rem;
     --text-app-figure--letter-spacing: -0.04em;
-    --text-app-hero: 22px;
-    --text-app-hero--line-height: 28px;
-    --text-app-hero-lg: 24px;
-    --text-app-hero-lg--line-height: 30px;
-    --text-app-field: 16px;
-    --text-app-field--line-height: 24px;
+    --text-app-hero: 1.375rem;
+    --text-app-hero--line-height: 1.75rem;
+    --text-app-hero-lg: 1.5rem;
+    --text-app-hero-lg--line-height: 1.875rem;
+    --text-app-field: 1rem;
+    --text-app-field--line-height: 1.5rem;
 
     --radius-app-xs: 6px;
     --radius-app-sm: 8px;
