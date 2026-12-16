@@ -17,6 +17,7 @@ import { encodePromptData, LANGUAGE_PATTERN, promptCategories } from "./lib/ledg
 import type { CategoryBranch } from "./lib/ledgerPrompt";
 import { fixedBurst } from "./lib/limits";
 import { isMerchantDomain, MAX_DOMAIN_LENGTH, MAX_TAG_LENGTH, MAX_TAGS, PICTOGRAPHIC } from "./lib/sanitizeLimits";
+import { tagLanguage } from "./merchantKnowledge";
 
 export const MAX_NAME_LENGTH = 64;
 const MAX_KNOWN_CATEGORY_NAMES = 60;
@@ -372,6 +373,36 @@ export interface GroundedScheduleArgs {
 export type GroundedScheduleCtx =
     | Pick<MutationCtx, "runQuery" | "runMutation" | "scheduler" | "meta">
     | Pick<ActionCtx, "runQuery" | "runMutation" | "runAction" | "scheduler" | "meta">;
+
+/**
+ * The model's tags for a shared hit whose own are in another language, saved onto that row so the next reader in this
+ * language gets it whole. The hit keeps its trusted category and domain either way; a failed call leaves it untagged.
+ */
+export const tagsForHit = Effect.fn("Enrichment.tagsForHit")(function* tagsForHit(
+    ctx: Pick<ActionCtx, "runMutation">,
+    hit: { readonly key: string; readonly merchantName?: string | undefined },
+    model: TextModel,
+    args: RunSuggestArgs
+): Effect.fn.Return<readonly string[]> {
+    const language = tagLanguage(args.locale);
+    // The row's merchant, not the descriptor: a hit can come through an alias key. No category tree either, since
+    // these tags are shared and the person's own category names stay out of the prompt.
+    const answer = yield* runSuggest(model, { ...args, categoryTree: [], name: hit.merchantName ?? args.name }).pipe(
+        Effect.catchTags({ ModelCallError: () => Effect.succeed(null) })
+    );
+    // An empty answer would mark the row filled for this language and drop tags another language can use.
+    if (answer === null || language === undefined || answer.tags.length === 0) {
+        return [];
+    }
+    yield* Effect.promise(() =>
+        ctx.runMutation(internal.merchantKnowledge.recordTags, {
+            key: hit.key,
+            tagLanguage: language,
+            tags: [...answer.tags],
+        })
+    );
+    return answer.tags;
+});
 
 export function needsGroundedLookup(result: Pick<Suggestion, "categoryName" | "domain">): boolean {
     return result.categoryName === null || result.domain === null;

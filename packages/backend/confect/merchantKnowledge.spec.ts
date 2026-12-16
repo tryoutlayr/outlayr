@@ -43,6 +43,13 @@ export default GroupSpec.make()
     )
     .addFunction(
         FunctionSpec.internalMutation({
+            name: "recordTags",
+            args: () => ({ key: Schema.String, tagLanguage: Schema.String, tags: Schema.Array(Schema.String) }),
+            returns: () => Schema.Null,
+        })
+    )
+    .addFunction(
+        FunctionSpec.internalMutation({
             name: "purge",
             args: () => ({ key: Schema.String }),
             returns: () => Schema.Null,

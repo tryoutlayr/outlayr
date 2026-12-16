@@ -15,13 +15,13 @@ import { internalAction, internalMutation } from "../convex/_generated/server";
 import type { ActionCtx, MutationCtx } from "../convex/_generated/server";
 import type { EnrichmentJobsDoc } from "./_generated/docs";
 import type { Id } from "./_generated/id";
-import { applyToTree, BACKGROUND_REQUEST_TIMEOUT_MS, rateLimiter, runSuggest } from "./enrichment";
+import { applyToTree, BACKGROUND_REQUEST_TIMEOUT_MS, rateLimiter, runSuggest, tagsForHit } from "./enrichment";
 import { groundedAnswer, groundedCharge } from "./groundedLookup";
 import { traceModel } from "./lib/aiTracing";
 import type { EnrichmentResult } from "./lib/enrichmentResult";
 import { CANONICAL_CATEGORIES, isKnowledgeKey } from "./lib/merchantTrust";
 import { runEdge, runTransactionEdge } from "./lib/runEdge";
-import { tagLanguage } from "./merchantKnowledge";
+import { tagLanguage, tagsMissing } from "./merchantKnowledge";
 
 export const MAX_ACK_IDS = 100;
 export const MAX_RESULTS = 50;
@@ -93,8 +93,33 @@ export const resolveJob = Effect.fn("EnrichmentQueue.resolveJob")(function* reso
             now,
         })
     );
+    const resolve =
+        deps.fast ??
+        ((chosen: Route) =>
+            Effect.map(
+                resolveTextModel(chosen),
+                Option.map((model) => traceModel(ctx, model, { distinctId }))
+            ));
+    const suggestArgs = {
+        categoryTree: row.categoryTree,
+        currency: row.currency,
+        income: row.income,
+        locale: row.locale,
+        name: row.name,
+        regionCode: row.regionCode,
+        timeoutMs: BACKGROUND_REQUEST_TIMEOUT_MS,
+    };
     if (cached !== null && (!row.grounded || (cached.source === "web" && cached.merchantName !== undefined))) {
-        return applyToTree(row.categoryTree, cached);
+        const answer = applyToTree(row.categoryTree, cached);
+        if (!tagsMissing(cached, row.locale)) {
+            return answer;
+        }
+        const model = yield* resolve(route({ feature: "background_suggest" }));
+        if (Option.isNone(model)) {
+            return answer;
+        }
+        const tags = yield* tagsForHit(ctx, cached, model.value, suggestArgs);
+        return { ...answer, tags: [...tags] };
     }
     // Spent when `suggest` or an earlier job (a retry included) already searched this merchant today.
     const perKey = row.grounded ? yield* Effect.promise(() => rateLimiter.limit(ctx, "groundedPerKey", { key })) : null;
@@ -120,28 +145,13 @@ export const resolveJob = Effect.fn("EnrichmentQueue.resolveJob")(function* reso
         }
     }
     const request = { budget: yield* budgetState(ctx), feature: "background_suggest" } as const;
-    const resolve =
-        deps.fast ??
-        ((chosen: Route) =>
-            Effect.map(
-                resolveTextModel(chosen),
-                Option.map((model) => traceModel(ctx, model, { distinctId }))
-            ));
     const suggest = Effect.fn("EnrichmentQueue.suggest")(function* suggest(chosen: Route) {
         const resolved = yield* resolve(chosen);
         if (Option.isNone(resolved)) {
             return null;
         }
         const model = resolved.value;
-        const { grounding: _grounding, ...answer } = yield* runSuggest(model, {
-            categoryTree: row.categoryTree,
-            currency: row.currency,
-            income: row.income,
-            locale: row.locale,
-            name: row.name,
-            regionCode: row.regionCode,
-            timeoutMs: BACKGROUND_REQUEST_TIMEOUT_MS,
-        });
+        const { grounding: _grounding, ...answer } = yield* runSuggest(model, suggestArgs);
         return { answer, modelId: model.modelId };
     });
     const firstTry = yield* suggest(route(request));

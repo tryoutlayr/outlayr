@@ -5,7 +5,7 @@ import { FunctionImpl, GroupImpl } from "./_generated/server";
 import { DatabaseReader, DatabaseWriter } from "./_generated/services";
 import merchantKnowledgeTable from "./_generated/tables/merchantKnowledge";
 import { MODEL_TTL_MS, WEB_TTL_MS } from "./lib/merchantTrust";
-import { expiresAt, MAX_KEYS, sourceOf } from "./merchantKnowledge";
+import { expiresAt, MAX_KEYS, sourceOf, tagsFit } from "./merchantKnowledge";
 import spec from "./merchantKnowledge.spec";
 
 const findByKey = Effect.fn("MerchantKnowledge.findByKey")(function* findByKey(key: string) {
@@ -35,7 +35,8 @@ const findKnowledge = Effect.fn("MerchantKnowledge.findKnowledge")(function* fin
                 parentCategoryName: row.parentCategoryName,
                 resolvedAt: row.resolvedAt,
                 source: sourceOf(row),
-                tags: row.tagLanguage === language ? row.tags : [],
+                tagLanguage: row.tagLanguage,
+                tags: tagsFit(row, language) ? row.tags : [],
             };
         }
     }
@@ -88,6 +89,23 @@ const record = FunctionImpl.make(
     }, Effect.orDie)
 );
 
+// Tags only: the category, domain and expiry the row was trusted for stay as they were.
+const recordTags = FunctionImpl.make(
+    spec,
+    "recordTags",
+    Effect.fn("MerchantKnowledge.recordTags")(function* recordTags(args) {
+        const writer = yield* DatabaseWriter;
+        const existing = yield* findByKey(args.key);
+        // Another reader in this language may have filled it since this one looked.
+        if (existing !== null && !tagsFit(existing, args.tagLanguage)) {
+            yield* writer
+                .table(merchantKnowledgeTable)
+                .patch(existing._id, { tagLanguage: args.tagLanguage, tags: [...args.tags] });
+        }
+        return null;
+    }, Effect.orDie)
+);
+
 const purge = FunctionImpl.make(
     spec,
     "purge",
@@ -105,6 +123,7 @@ export default GroupImpl.make(spec).pipe(
     Layer.provide(lookup),
     Layer.provide(lookupMany),
     Layer.provide(record),
+    Layer.provide(recordTags),
     Layer.provide(purge),
     GroupImpl.finalize
 );

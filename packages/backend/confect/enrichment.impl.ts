@@ -26,6 +26,7 @@ import {
     sanitizeLocale,
     sanitizeMerchantName,
     sanitizeRegionCode,
+    tagsForHit,
 } from "./enrichment";
 import spec from "./enrichment.spec";
 import type { Suggestion } from "./enrichment.spec";
@@ -33,7 +34,7 @@ import { openAiGateFor, withinLimit } from "./lib/aiGate";
 import { liveIdentity, optionalBillingId, optionalUserId } from "./lib/auth";
 import { logoExists } from "./lib/merchantLogo";
 import { CANONICAL_CATEGORIES, isKnowledgeKey } from "./lib/merchantTrust";
-import { tagLanguage } from "./merchantKnowledge";
+import { tagLanguage, tagsMissing } from "./merchantKnowledge";
 import { isPro } from "./revenuecat";
 
 const USER_SUBMITTED_MODEL_ID = "user";
@@ -144,6 +145,29 @@ const suggest = FunctionImpl.make(
                 const merchantName = renameFor(names, trimmedName, suggestion.merchantName);
                 return merchantName === null ? suggestion : { ...suggestion, merchantName };
             };
+            const ctx = yield* ActionCtx;
+            const gate = () =>
+                openAiGateFor(ctx, identity, {
+                    admit: Effect.fn("Enrichment.suggestRungs")(function* suggestRungs(caller: UserIdentity) {
+                        yield* withinLimit(() =>
+                            rateLimiter.limit(ctx, args.background ? "enrichmentBackground" : "enrichmentPerUser", {
+                                key: caller.tokenIdentifier,
+                            })
+                        );
+                        yield* withinLimit(() => rateLimiter.limit(ctx, "enrichmentGlobal"));
+                    }),
+                    args,
+                    route: route({ feature: "category_suggest" }),
+                });
+            const suggestArgs = {
+                categoryTree: args.categoryTree,
+                currency,
+                income: args.income,
+                locale,
+                name: trimmedName,
+                regionCode,
+            };
+
             // Tier 1.5 spends no rate limit and runs before the API key check, so a hit works without the key.
             const cached = yield* runQuery(refs.internal.merchantKnowledge.lookup, {
                 keys: knowledgeKeys(trimmedName, currency),
@@ -151,29 +175,22 @@ const suggest = FunctionImpl.make(
                 now: yield* Clock.currentTimeMillis,
             });
             if (cached !== null) {
-                return named({
-                    ...applyToTree(args.categoryTree, cached),
-                    grounding: false,
-                });
+                const hit = named({ ...applyToTree(args.categoryTree, cached), grounding: false });
+                if (args.knowledgeOnly === true || !tagsMissing(cached, locale)) {
+                    return hit;
+                }
+                return yield* gate().pipe(
+                    Effect.flatMap(({ model }) => tagsForHit(ctx, cached, model, suggestArgs)),
+                    Effect.map((tags) => ({ ...hit, tags: [...tags] })),
+                    Effect.catchTags({ AiRefused: () => Effect.succeed(hit) })
+                );
             }
 
             if (args.knowledgeOnly === true) {
                 return named(EMPTY);
             }
 
-            const ctx = yield* ActionCtx;
-            const { distinctId, model } = yield* openAiGateFor(ctx, identity, {
-                admit: Effect.fn("Enrichment.suggestRungs")(function* suggestRungs(caller: UserIdentity) {
-                    yield* withinLimit(() =>
-                        rateLimiter.limit(ctx, args.background ? "enrichmentBackground" : "enrichmentPerUser", {
-                            key: caller.tokenIdentifier,
-                        })
-                    );
-                    yield* withinLimit(() => rateLimiter.limit(ctx, "enrichmentGlobal"));
-                }),
-                args,
-                route: route({ feature: "category_suggest" }),
-            });
+            const { distinctId, model } = yield* gate();
 
             const scheduleGrounded = args.groundedLookup
                 ? isPro(ctx, identity.subject).pipe(
@@ -193,14 +210,7 @@ const suggest = FunctionImpl.make(
                   )
                 : Effect.succeed(false);
 
-            const result = yield* runSuggest(model, {
-                categoryTree: args.categoryTree,
-                currency,
-                income: args.income,
-                locale,
-                name: trimmedName,
-                regionCode,
-            }).pipe(
+            const result = yield* runSuggest(model, suggestArgs).pipe(
                 Effect.catchTags({
                     ModelCallError: ({ reason }) =>
                         Console.warn("[enrichment] model call failed", reason).pipe(Effect.as(null)),

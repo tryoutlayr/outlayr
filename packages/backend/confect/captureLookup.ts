@@ -11,12 +11,12 @@ import { internal } from "../convex/_generated/api";
 import type { ActionCtx } from "../convex/_generated/server";
 import type { EnrichmentJobsDoc } from "./_generated/docs";
 import { CaptureRequest } from "./captureLookup.spec";
-import { applyToTree, runSuggest } from "./enrichment";
+import { applyToTree, runSuggest, tagsForHit } from "./enrichment";
 import { share } from "./enrichmentQueue";
 import { traceModel } from "./lib/aiTracing";
 import type { EnrichmentResult } from "./lib/enrichmentResult";
 import { sha256Hex } from "./lib/sha256Hex";
-import { tagLanguage } from "./merchantKnowledge";
+import { tagLanguage, tagsMissing } from "./merchantKnowledge";
 
 // Under the intent's 5s request timeout: a Wallet automation waits on this before its push goes out.
 export const CAPTURE_TIMEOUT_MS = 3000;
@@ -54,23 +54,29 @@ export const quickAnswer = Effect.fn("CaptureLookup.quickAnswer")(function* quic
             now,
         })
     );
+    const suggestArgs = {
+        categoryTree: row.categoryTree,
+        currency: row.currency,
+        income: row.income,
+        locale: row.locale,
+        name: row.name,
+        regionCode: row.regionCode,
+        timeoutMs: CAPTURE_TIMEOUT_MS,
+    };
     if (cached !== null && (!row.grounded || (cached.source === "web" && cached.merchantName !== undefined))) {
-        const hit: QuickAnswer = { answer: applyToTree(row.categoryTree, cached), final: true };
+        const answer = applyToTree(row.categoryTree, cached);
+        const model = tagsMissing(cached, row.locale) ? (fast ?? (yield* fastModel(ctx, row))) : null;
+        const tags = model === null ? answer.tags : yield* tagsForHit(ctx, cached, model, suggestArgs);
+        const hit: QuickAnswer = { answer: { ...answer, tags: [...tags] }, final: true };
         return hit;
     }
     const model = fast ?? (yield* fastModel(ctx, row));
     const suggested =
         model === null
             ? null
-            : yield* runSuggest(model, {
-                  categoryTree: row.categoryTree,
-                  currency: row.currency,
-                  income: row.income,
-                  locale: row.locale,
-                  name: row.name,
-                  regionCode: row.regionCode,
-                  timeoutMs: CAPTURE_TIMEOUT_MS,
-              }).pipe(Effect.catchTags({ ModelCallError: () => Effect.succeed(null) }));
+            : yield* runSuggest(model, suggestArgs).pipe(
+                  Effect.catchTags({ ModelCallError: () => Effect.succeed(null) })
+              );
     if (suggested === null || model === null) {
         const missed: QuickAnswer = {
             answer: cached === null ? null : applyToTree(row.categoryTree, cached),

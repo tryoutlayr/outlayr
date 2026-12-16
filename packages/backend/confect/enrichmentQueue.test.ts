@@ -150,6 +150,35 @@ describe(resolveJob, () => {
         });
     });
 
+    it("tags a known merchant whose row predates tag languages, and keeps the tags for the next job", async () => {
+        const t = setup();
+        await t.run((ctx) =>
+            ctx.db.insert("merchantKnowledge", {
+                categoryName: "Travel",
+                domain: "care4bag.gr",
+                emoji: null,
+                key: "care4bag ae|eur",
+                merchantName: "Care4Bag",
+                modelId: "test",
+                parentCategoryName: null,
+                resolvedAt: Date.now(),
+                tags: ["luggage"],
+            })
+        );
+        const fast = fastModel({ categoryName: "Shopping", domain: null, isNewCategory: true, tags: ["equipaje"] });
+
+        const first = await t.action((ctx) =>
+            Effect.runPromise(resolveJob(ctx, queuedRow({ locale: "es-VE" }), { fast }))
+        );
+        const silent = tiered(fails("no model call expected")).fast;
+        const second = await t.action((ctx) =>
+            Effect.runPromise(resolveJob(ctx, queuedRow({ locale: "es-ES" }), { fast: silent }))
+        );
+
+        expect(first).toMatchObject({ categoryName: "Travel", domain: "care4bag.gr", tags: ["equipaje"] });
+        expect(second).toMatchObject({ categoryName: "Travel", tags: ["equipaje"] });
+    });
+
     it("searches the web for a merchant once a day, leaving later jobs to the fast model", async () => {
         const t = setup();
         const grounding = fakeModel([fails("no publishable answer")], {
