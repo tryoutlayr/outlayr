@@ -16,12 +16,26 @@ function assetUrl(url: URL): URL | undefined {
     return url;
 }
 
+// Workers Cache stores a response without Cache-Control for hours, so the site's own responses opt in explicitly.
+function sharedOnlyByChoice(response: Response): Response {
+    if (response.headers.has("cache-control") || response.headers.has("cloudflare-cdn-cache-control")) {
+        return response;
+    }
+    const result = new Response(response.body, response);
+    result.headers.set("cache-control", "private, no-store");
+    return result;
+}
+
 export default class SiteWorker extends EmDashWorker {
     override async fetch(request: Request): Promise<Response> {
         const url = new URL(request.url);
         if (isEmDash(url.pathname) || url.pathname === "/_image") {
             return super.fetch(request);
         }
+        return sharedOnlyByChoice(await this.site(request, url));
+    }
+
+    private async site(request: Request, url: URL): Promise<Response> {
         // Astro strips a trailing slash before middleware, losing the single-hop redirect and POST status.
         if (url.pathname.endsWith("/") && url.pathname !== "/") {
             const redirect = canonicalRedirect(request);

@@ -27,6 +27,7 @@ export default defineConfig(({ mode }) => ({
             notFoundHandling: "none",
             runWorkerFirst: ["/", ...pages, ...locales],
         },
+        cache: { enabled: true },
         triggers: [triggers.scheduled({ schedule: "* * * * *" })],
         env: {
             ASSETS: bindings.assets(),
