@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 
 import type { AstroIntegration } from "astro";
 
-import { FILE_CACHE, RSS_HEADERS, SECURITY_HEADERS } from "../src/server/headers";
+import { FILE_CACHE, SECURITY_HEADERS } from "../src/server/headers";
 
 // Google cuts snippets by width, not count; these limits keep most results whole.
 const TITLE_MAX = 65;
@@ -49,8 +49,6 @@ export function buildOutput(): AstroIntegration {
                 const rules = [
                     rule("/*", SECURITY_HEADERS),
                     ...FILE_CACHE.map(([prefix, value]) => rule(`${prefix}*`, { "cache-control": value })),
-                    rule("/blog/rss.xml", RSS_HEADERS),
-                    rule("/:locale/blog/rss.xml", RSS_HEADERS),
                 ];
                 await checkSnippets(client);
                 await writeFile(path.join(client, "_headers"), `${rules.join("\n")}\n`);

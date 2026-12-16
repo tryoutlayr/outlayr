@@ -7,8 +7,8 @@ A fresh local database has the schema from `apps/site/seed/seed.json` and no con
 ```sh
 vp exec emdash login --url https://tryoutlayr.com
 vp exec emdash site export --url https://tryoutlayr.com --output /tmp/outlayr.emdash
-vp exec emdash login --url http://localhost:4321
-vp exec emdash site import /tmp/outlayr.emdash --url http://localhost:4321 --analyze
+vp exec emdash login --url http://localhost:3001
+vp exec emdash site import /tmp/outlayr.emdash --url http://localhost:3001 --analyze
 ```
 
-`--analyze` prints a plan digest. Apply it with `vp exec emdash site import /tmp/outlayr.emdash --url http://localhost:4321 --plan <digest> --confirm`. The import only writes into an empty site.
+`--analyze` prints a plan digest. Apply it with `vp exec emdash site import /tmp/outlayr.emdash --url http://localhost:3001 --plan <digest> --confirm`. The import only writes into an empty site.
