@@ -305,8 +305,8 @@ const plan = FunctionImpl.make(
         },
         Effect.provide(outboundHttp),
         Effect.catchTags({
-            StripeError: (error) =>
-                providerFailure(error, Effect.logWarning("[billing] plan failed", error).pipe(Effect.as(null))),
+            // The plan is prefetched on every server render, so an outage falls back instead of throwing.
+            StripeError: (error) => Effect.logWarning("[billing] plan failed", error).pipe(Effect.as(null)),
         }),
         Effect.orDie
     )
