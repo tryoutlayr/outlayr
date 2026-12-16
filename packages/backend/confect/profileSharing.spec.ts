@@ -66,7 +66,7 @@ export default GroupSpec.make()
     .addFunction(
         FunctionSpec.publicMutation({
             name: "claim",
-            args: () => ({ code: Schema.String }),
+            args: () => ({ code: Schema.String, recoveryErrors: Schema.optional(Schema.Boolean) }),
             returns: () => Schema.Struct({ profileId: Schema.NullOr(Schema.String), status: ClaimStatus }),
         })
     )

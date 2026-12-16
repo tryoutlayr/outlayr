@@ -17,6 +17,7 @@ import * as Schema from "effect/Schema";
 import { components, internal } from "../convex/_generated/api";
 import type { Campaign } from "./checkout";
 import { bankingEntitlement, proAccounts, revenueCatSecretKey } from "./lib/config";
+import { providerFailure, recoveryError } from "./lib/convexError";
 import { afterUpstreamWrite, unsettled } from "./lib/lateWrites";
 
 const REVENUECAT_TIMEOUT = Duration.seconds(10);
@@ -254,7 +255,10 @@ const subscriberUnread = (error: HttpClientError | Cause.TimeoutError) =>
     Console.warn("[revenuecat] subscriber read failed", error).pipe(Effect.as(null));
 
 // A thrown fetch or decode means the store did not answer, like a non-2xx; only those two are caught here.
-export const storeSubscriber = Effect.fn("RevenueCat.storeSubscriber")(function* storeSubscriber(appUserId: string) {
+export const storeSubscriber = Effect.fn("RevenueCat.storeSubscriber")(function* storeSubscriber(
+    appUserId: string,
+    recoveryErrors = false
+) {
     const secretKey = yield* revenueCatSecretKey;
     if (Option.isNone(secretKey)) {
         return null;
@@ -273,11 +277,15 @@ export const storeSubscriber = Effect.fn("RevenueCat.storeSubscriber")(function*
         Effect.timeout(REVENUECAT_TIMEOUT),
         // RevenueCat's GET creates a missing customer, so it counts as a write, and a stalled body counts as failed.
         afterUpstreamWrite(appUserId, unsettled),
-        Effect.map(({ subscriber }) => subscriber),
+        Effect.flatMap(({ status, subscriber }) =>
+            recoveryErrors
+                ? providerFailure({ reason: "status", status }, Effect.succeed(subscriber))
+                : Effect.succeed(subscriber)
+        ),
         Effect.catchTags({
-            HttpClientError: subscriberUnread,
-            SchemaError: () => Effect.succeed(null),
-            TimeoutError: subscriberUnread,
+            HttpClientError: recoveryErrors ? () => recoveryError("UNAVAILABLE") : subscriberUnread,
+            SchemaError: () => (recoveryErrors ? recoveryError("UNAVAILABLE") : Effect.succeed(null)),
+            TimeoutError: recoveryErrors ? () => recoveryError("UNAVAILABLE") : subscriberUnread,
         })
     );
 });

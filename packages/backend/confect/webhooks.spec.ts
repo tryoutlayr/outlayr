@@ -8,6 +8,7 @@ import { LastDelivery } from "./tables/webhookEndpoints";
 export const MIN_SECRET_LENGTH = 32;
 export const MAX_SECRET_LENGTH = 128;
 export const MAX_ENDPOINTS = 5;
+export const TEST_COOLDOWN_MS = 60_000;
 export const MAX_INBOX = 200;
 export const MAX_FAILURES = 20;
 
@@ -17,6 +18,7 @@ export const EndpointView = Schema.Struct({
     disabledAt: Schema.optional(Schema.Number),
     failures: Schema.Number,
     lastDelivery: Schema.optional(LastDelivery),
+    testedAt: Schema.optional(Schema.Number),
     url: Schema.String,
 });
 
@@ -116,7 +118,7 @@ export default GroupSpec.make()
     )
     .addFunction(
         FunctionSpec.publicMutation({
-            args: () => ({ endpointId: Id("webhookEndpoints") }),
+            args: () => ({ endpointId: Id("webhookEndpoints"), recoveryErrors: Schema.optional(Schema.Boolean) }),
             name: "testEndpoint",
             returns: () => Schema.Boolean,
         })

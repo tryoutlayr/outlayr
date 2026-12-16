@@ -6,9 +6,6 @@ import type { IconSvgElement } from "@hugeicons/react";
 import { api } from "@outlayr/backend/convex/_generated/api";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMatch, useNavigate } from "@tanstack/react-router";
-import { ConvexError } from "convex/values";
-import * as Option from "effect/Option";
-import * as Schema from "effect/Schema";
 import { Button } from "panelui-web/button";
 import { Dialog } from "panelui-web/dialog";
 import { useState } from "react";
@@ -23,6 +20,7 @@ import { LoadError, StaleLine, useKeptFailure } from "@/components/ui/load-error
 import { RadioGroup } from "@/components/ui/radio";
 import { authClient } from "@/lib/auth-client";
 import { convexClient } from "@/lib/convex";
+import { errorCode } from "@/lib/error-ref";
 import { csvFromArchive, csvFromNotionTables, isZip } from "@/lib/import-archive";
 import { viewTransition } from "@/lib/motion";
 
@@ -40,8 +38,6 @@ interface NotionFailure {
     message: string;
 }
 
-const decodeRefusal = Schema.decodeUnknownOption(Schema.Struct({ code: Schema.String }));
-
 export function useNotionAllowed() {
     const profileId = useMatch({
         from: "/_account/_app",
@@ -52,8 +48,7 @@ export function useNotionAllowed() {
 }
 
 function troubleOf(error: Error): NotionTrouble {
-    const refusal = error instanceof ConvexError ? Option.getOrNull(decodeRefusal(error.data)) : null;
-    const code = refusal?.code ?? null;
+    const code = errorCode(error);
     if (code === "NOTION_RATE_LIMITED") {
         return "rateLimited";
     }

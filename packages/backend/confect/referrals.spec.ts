@@ -47,7 +47,7 @@ export default GroupSpec.make()
     .addFunction(
         FunctionSpec.publicAction({
             name: "redeem",
-            args: () => ({ code: Schema.String }),
+            args: () => ({ code: Schema.String, recoveryErrors: Schema.optional(Schema.Boolean) }),
             returns: () => RedeemStatus,
         })
     )

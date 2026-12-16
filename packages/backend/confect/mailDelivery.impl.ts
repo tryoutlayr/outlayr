@@ -10,6 +10,7 @@ import * as Layer from "effect/Layer";
 import refs from "./_generated/refs";
 import { FunctionImpl, GroupImpl } from "./_generated/server";
 import { QueryRunner } from "./_generated/services";
+import { providerFailure } from "./lib/convexError";
 import { deliverEmail } from "./lib/deliverEmail";
 import { EmailError, SUPPORT_EMAIL } from "./lib/email";
 import { emailSetup } from "./lib/emailSetup";
@@ -107,7 +108,8 @@ const deliver = FunctionImpl.make(
             return yield* deliverEmail(setup, email.to, email, emailId).pipe(
                 Effect.as(null),
                 Effect.catchTags({
-                    EmailError: (error) => (error.permanent ? Effect.succeed(error.message) : Effect.fail(error)),
+                    EmailError: (error) =>
+                        error.permanent ? Effect.succeed(error.message) : providerFailure(error, Effect.fail(error)),
                 })
             );
         },

@@ -37,7 +37,7 @@ export function byInstitution(accounts: readonly LinkedBankAccount[]): Instituti
 export type BankLinkOutcome =
     | { kind: "linked"; added: readonly LinkedBankAccount["id"][]; repaired: boolean }
     | { kind: "canceled" }
-    | { kind: "failed" }
+    | { kind: "failed"; error?: Error }
     | { kind: "plan" }
     | { kind: "unavailable" }
     | { kind: "retired" };
@@ -88,7 +88,7 @@ async function attemptLink(
     language: string
 ): Promise<BankLinkOutcome> {
     try {
-        const request = { institution, language, platform: "web" as const, repair };
+        const request = { institution, language, platform: "web" as const, recoveryErrors: true, repair };
         const started = await convexClient().action(api.banking.startLink, request);
         if (started.kind === "redirect") {
             return { kind: "failed" };
@@ -105,6 +105,7 @@ async function attemptLink(
                 return await convexClient().action(api.banking.finishLink, {
                     completion: link.publicToken,
                     provider: started.provider,
+                    recoveryErrors: true,
                     repair,
                     sessionId: started.id,
                 });
@@ -117,6 +118,7 @@ async function attemptLink(
                 return await convexClient().action(api.banking.finishLink, {
                     completion: null,
                     provider: started.provider,
+                    recoveryErrors: true,
                     repair,
                     sessionId: sheet.sessionId,
                 });
@@ -129,6 +131,6 @@ async function attemptLink(
         }
     } catch (error) {
         console.warn("[outlayr] Linking a bank failed", error);
-        return { kind: "failed" };
+        return { kind: "failed", error: error instanceof Error ? error : undefined };
     }
 }

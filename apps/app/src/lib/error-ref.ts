@@ -1,3 +1,21 @@
+import { ConvexError } from "convex/values";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
+
+const decodeRefusal = Schema.decodeUnknownOption(
+    Schema.Struct({ code: Schema.String, retryAfter: Schema.optional(Schema.Unknown) })
+);
+
+const isFiniteDelay = Schema.is(Schema.Finite);
+
+function refusalOf(error: Error) {
+    return error instanceof ConvexError ? Option.getOrNull(decodeRefusal(error.data)) : null;
+}
+
+export function errorCode(error: Error) {
+    return refusalOf(error)?.code ?? null;
+}
+
 const HASH_SEED = 5381;
 const HASH_FACTOR = 33;
 const HASH_SPACE = 2 ** 32;
@@ -32,7 +50,26 @@ export function shieldError(cause: unknown): Error {
 
 export type Failure = "offline" | "timeout" | "server";
 
-export function failureOf(error: Error): Failure {
+export type FailureDetails = { kind: Failure } | { kind: "rateLimited" | "unavailable"; retryAfter?: number };
+
+// Existing load errors use the short form as a translation key.
+export function failureOf(error: Error): Failure;
+export function failureOf(error: Error, format: "details"): FailureDetails;
+export function failureOf(error: Error, format?: "details"): Failure | FailureDetails {
+    const refusal = refusalOf(error);
+    if (refusal?.code === "RATE_LIMITED" || refusal?.code === "UNAVAILABLE") {
+        if (!format) {
+            return "server";
+        }
+        const kind = refusal.code === "RATE_LIMITED" ? "rateLimited" : "unavailable";
+        const { retryAfter } = refusal;
+        return isFiniteDelay(retryAfter) && retryAfter >= 0 ? { kind, retryAfter } : { kind };
+    }
+    const kind = genericFailure(error);
+    return format ? { kind } : kind;
+}
+
+function genericFailure(error: Error): Failure {
     // Node has a navigator without onLine.
     if (typeof navigator !== "undefined" && navigator.onLine === false) {
         return "offline";

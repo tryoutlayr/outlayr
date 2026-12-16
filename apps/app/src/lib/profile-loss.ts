@@ -1,17 +1,9 @@
-import { ConvexError } from "convex/values";
-import * as Option from "effect/Option";
-import * as Schema from "effect/Schema";
-
-const Refusal = Schema.Struct({ code: Schema.String });
-const decodeRefusal = Schema.decodeUnknownOption(Refusal);
+import { errorCode } from "./error-ref";
 
 export type ProfileLossCode = "NOT_PROFILE_MEMBER" | "PROFILE_DELETED";
 
 export function profileLossCode(error: Error): ProfileLossCode | null {
-    if (!(error instanceof ConvexError)) {
-        return null;
-    }
-    const code = Option.getOrNull(decodeRefusal(error.data))?.code;
+    const code = errorCode(error);
     return code === "NOT_PROFILE_MEMBER" || code === "PROFILE_DELETED" ? code : null;
 }
 

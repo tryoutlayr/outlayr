@@ -15,6 +15,7 @@ import { SessionEmail } from "@/components/brand-page";
 import { PERSONAL_LOOK, ProfileTile } from "@/components/dashboard/profile/tile";
 import { signOut } from "@/components/dashboard/shell/account-menu";
 import { convexClient } from "@/lib/convex";
+import { errorCode } from "@/lib/error-ref";
 import { readProfileInvite } from "@/lib/profile-invite";
 import type { ProfileInvite } from "@/lib/profile-invite";
 import type { ProfileLook } from "@/lib/profile-registry";
@@ -23,7 +24,7 @@ import type { ClaimStatus } from "@/lib/profile-sharing";
 import { switchToProfile } from "@/lib/profile-switch";
 import { settleJob } from "@/lib/settle";
 
-type JoinKind = "expired" | "full" | "generic" | "invalid" | "lapsed" | "own";
+type JoinKind = "expired" | "full" | "generic" | "invalid" | "lapsed" | "own" | "rateLimited";
 
 const kindOfStatus = (status: ClaimStatus): JoinKind => {
     switch (status) {
@@ -39,6 +40,9 @@ const kindOfStatus = (status: ClaimStatus): JoinKind => {
         }
         case "own": {
             return "own";
+        }
+        case "rateLimited": {
+            return "rateLimited";
         }
         case "ownerLapsed": {
             return "lapsed";
@@ -156,14 +160,20 @@ function JoinSheet({ code, invite }: { code: string; invite: NonNullable<Profile
         setBusy(true);
         return settleJob(
             async () => {
-                const result = await convexClient().mutation(api.profileSharing.claim, { code });
+                const result = await convexClient().mutation(api.profileSharing.claim, { code, recoveryErrors: true });
                 if (result.status === "joined" && result.profileId !== null) {
                     await switchToProfile(result.profileId, "/");
                     return;
                 }
                 setRefusal(kindOfStatus(result.status));
             },
-            { done: () => setBusy(false), failed: () => setRefusal("generic") }
+            {
+                done: () => setBusy(false),
+                failed: (error) =>
+                    setRefusal(
+                        error instanceof Error && errorCode(error) === "RATE_LIMITED" ? "rateLimited" : "generic"
+                    ),
+            }
         );
     };
 
@@ -296,6 +306,7 @@ function JoinError({
     ownerName: string | null;
 }) {
     const copy = useIntlayer("profile-sharing");
+    const { failures } = useIntlayer("sign-in");
     const text = errorCopy(copy, kind, name, ownerName);
     const profile = look ?? PERSONAL_LOOK;
     return (
@@ -309,7 +320,9 @@ function JoinError({
                     <ProfileTile look={profile} size="2xl" />
                 </span>
                 <h1 className="text-app-figure pt-5 font-semibold tracking-tight">{text.title}</h1>
-                <p className="text-muted-foreground text-app-body pt-2">{text.body}</p>
+                <p className="text-muted-foreground text-app-body pt-2">
+                    {kind === "rateLimited" ? failures.rateLimited : text.body}
+                </p>
                 <Button className="mt-6 w-full" onClick={() => window.location.assign("/")} size="lg">
                     {copy.error.close}
                 </Button>

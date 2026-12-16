@@ -1,5 +1,7 @@
+import { decodeCheckoutFailure } from "@outlayr/backend/confect/checkout";
 import type { CheckoutOptions } from "@outlayr/backend/confect/checkout";
 import type { OfferId } from "@outlayr/money/pro-catalog";
+import { ConvexError } from "convex/values";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
@@ -21,5 +23,10 @@ export async function startCheckout(offer: OfferId, token: string | null, option
         headers: { Authorization: `Bearer ${token ?? ""}`, "Content-Type": "application/json" },
         method: "POST",
     });
-    return Option.getOrElse(decodeAnswer(await response.json()), () => ({ kind: "unavailable" as const }));
+    const body: unknown = await response.json();
+    const failure = Option.getOrNull(decodeCheckoutFailure(body));
+    if (failure !== null) {
+        throw new ConvexError(failure);
+    }
+    return Option.getOrElse(decodeAnswer(body), () => ({ kind: "unavailable" as const }));
 }

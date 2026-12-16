@@ -29,7 +29,7 @@ import referralRewardsTable from "./_generated/tables/referralRewards";
 import referralsTable from "./_generated/tables/referrals";
 import { isGuest, optionalUserId, requireUserId } from "./lib/auth";
 import { authUserById } from "./lib/authUser";
-import { dieAsConvexError } from "./lib/convexError";
+import { dieAsConvexError, recoveryError } from "./lib/convexError";
 import { outboundHttp } from "./lib/http";
 import { liveUser } from "./lib/syncGuards";
 import {
@@ -330,13 +330,16 @@ const redeem = FunctionImpl.make(
         }
         const allowed = yield* Effect.promise(() => referralLimiter.limit(ctx, "referralRedeem", { key: userId }));
         if (!allowed.ok) {
+            if (args.recoveryErrors) {
+                return yield* recoveryError("RATE_LIMITED", allowed.retryAfter);
+            }
             return "rateLimited" as const;
         }
         const code = normalizeReferralCode(args.code);
         if (code === null) {
             return "invalid" as const;
         }
-        const subscriber = yield* storeSubscriber(userId).pipe(Effect.provide(outboundHttp));
+        const subscriber = yield* storeSubscriber(userId, args.recoveryErrors).pipe(Effect.provide(outboundHttp));
         if (subscriber === null) {
             return "unavailable" as const;
         }

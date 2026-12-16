@@ -12,6 +12,7 @@ import { ActionCtx, MutationRunner, QueryRunner } from "./_generated/services";
 import spec from "./billing.spec";
 import { sessionUser } from "./lib/authUser";
 import { revenueCatSecretKey, siteUrl } from "./lib/config";
+import { providerFailure, recoveryError } from "./lib/convexError";
 import { outboundHttp } from "./lib/http";
 import { afterUpstreamWrite } from "./lib/lateWrites";
 import { zoneOffset } from "./mcpLedger.impl";
@@ -45,13 +46,19 @@ const billingUser = Effect.fn("Billing.user")(function* billingUser() {
 
 const withinLimit = Effect.fn("Billing.withinLimit")(function* withinLimit(userId: string) {
     const ctx = yield* ActionCtx;
-    const { ok } = yield* Effect.promise(() => syncLimiter.limit(ctx, "billing", { key: userId }));
-    return ok;
+    return yield* Effect.promise(() => syncLimiter.limit(ctx, "billing", { key: userId }));
+});
+
+const requireCapacity = Effect.fn("Billing.requireCapacity")(function* requireCapacity(userId: string) {
+    const limit = yield* withinLimit(userId);
+    if (!limit.ok) {
+        return yield* recoveryError("RATE_LIMITED", limit.retryAfter);
+    }
 });
 
 const mirrorFromStore = Effect.fn("Billing.mirrorFromStore")(function* mirrorFromStore(userId: string) {
     const { runMutation } = yield* MutationRunner;
-    const subscriber = yield* storeSubscriber(userId);
+    const subscriber = yield* storeSubscriber(userId, true);
     if (subscriber === null) {
         return false;
     }
@@ -61,8 +68,11 @@ const mirrorFromStore = Effect.fn("Billing.mirrorFromStore")(function* mirrorFro
     });
 });
 
-const readProSubscriber = Effect.fn("Billing.readProSubscriber")(function* readProSubscriber(userId: string) {
-    const subscriber = yield* storeSubscriber(userId);
+const readProSubscriber = Effect.fn("Billing.readProSubscriber")(function* readProSubscriber(
+    userId: string,
+    recoveryErrors = true
+) {
+    const subscriber = yield* storeSubscriber(userId, recoveryErrors);
     return subscriber === null ? null : Option.getOrNull(decodeProSubscriber(subscriber));
 });
 
@@ -110,9 +120,7 @@ const createCheckout = FunctionImpl.make(
             if (user === null) {
                 return { kind: "signedOut" as const };
             }
-            if (!(yield* withinLimit(user.id))) {
-                return { kind: "unavailable" as const };
-            }
+            yield* requireCapacity(user.id);
             const subscriber = yield* readProSubscriber(user.id);
             if (subscriber === null) {
                 return { kind: "unavailable" as const };
@@ -150,7 +158,12 @@ const createCheckout = FunctionImpl.make(
         Effect.catchTags({
             ConfigError: () => Effect.succeed({ kind: "unavailable" as const }),
             StripeError: (error) =>
-                Effect.logWarning("[billing] checkout failed", error).pipe(Effect.as({ kind: "unavailable" as const })),
+                providerFailure(
+                    error,
+                    Effect.logWarning("[billing] checkout failed", error).pipe(
+                        Effect.as({ kind: "unavailable" as const })
+                    )
+                ),
         }),
         Effect.orDie
     )
@@ -162,9 +175,10 @@ const confirmCheckout = FunctionImpl.make(
     Effect.fn("Billing.confirmCheckout")(
         function* confirmCheckout({ sessionId }) {
             const user = yield* billingUser();
-            if (user === null || !(yield* withinLimit(user.id))) {
+            if (user === null) {
                 return "unconfirmed" as const;
             }
+            yield* requireCapacity(user.id);
             if (!(yield* paidSession(sessionId, user.id))) {
                 return (yield* mirrorFromStore(user.id)) ? ("unlocked" as const) : ("unpaid" as const);
             }
@@ -174,7 +188,10 @@ const confirmCheckout = FunctionImpl.make(
         Effect.provide(outboundHttp),
         Effect.catchTags({
             StripeError: (error) =>
-                Effect.logWarning("[billing] confirm failed", error).pipe(Effect.as("unconfirmed" as const)),
+                providerFailure(
+                    error,
+                    Effect.logWarning("[billing] confirm failed", error).pipe(Effect.as("unconfirmed" as const))
+                ),
         }),
         Effect.orDie
     )
@@ -186,9 +203,10 @@ const restore = FunctionImpl.make(
     Effect.fn("Billing.restore")(
         function* restore() {
             const user = yield* billingUser();
-            if (user === null || !(yield* withinLimit(user.id))) {
+            if (user === null) {
                 return "failed" as const;
             }
+            yield* requireCapacity(user.id);
             const customerId = yield* findCustomer(user.id);
             for (const sessionId of customerId === null ? [] : yield* paidSessionIds(customerId)) {
                 yield* postReceipt(user.id, sessionId);
@@ -198,7 +216,10 @@ const restore = FunctionImpl.make(
         Effect.provide(outboundHttp),
         Effect.catchTags({
             StripeError: (error) =>
-                Effect.logWarning("[billing] restore failed", error).pipe(Effect.as("failed" as const)),
+                providerFailure(
+                    error,
+                    Effect.logWarning("[billing] restore failed", error).pipe(Effect.as("failed" as const))
+                ),
         }),
         Effect.orDie
     )
@@ -210,9 +231,10 @@ const openPortal = FunctionImpl.make(
     Effect.fn("Billing.openPortal")(
         function* openPortal({ country, flow }) {
             const user = yield* billingUser();
-            if (user === null || !(yield* withinLimit(user.id))) {
+            if (user === null) {
                 return null;
             }
+            yield* requireCapacity(user.id);
             const customerId = yield* findCustomer(user.id);
             return customerId === null
                 ? null
@@ -225,7 +247,8 @@ const openPortal = FunctionImpl.make(
         Effect.provide(outboundHttp),
         Effect.catchTags({
             ConfigError: () => Effect.succeed(null),
-            StripeError: (error) => Effect.logWarning("[billing] portal failed", error).pipe(Effect.as(null)),
+            StripeError: (error) =>
+                providerFailure(error, Effect.logWarning("[billing] portal failed", error).pipe(Effect.as(null))),
         }),
         Effect.orDie
     )
@@ -250,12 +273,12 @@ const plan = FunctionImpl.make(
                 ({ store }) => store === "stripe"
             );
             const customerId = isStripe ? yield* findCustomer(user.id) : null;
-            if (customerId !== null && (yield* withinLimit(user.id))) {
+            if (customerId !== null && (yield* withinLimit(user.id)).ok) {
                 for (const sessionId of yield* paidSessionIds(customerId)) {
                     yield* postReceipt(user.id, sessionId);
                 }
             }
-            const subscriber = customerId === null ? stored : ((yield* readProSubscriber(user.id)) ?? stored);
+            const subscriber = customerId === null ? stored : ((yield* readProSubscriber(user.id, false)) ?? stored);
             const now = yield* Clock.currentTimeMillis;
             const term = proTermOf(subscriber, now);
             const catalog = yield* priced(term);
@@ -282,7 +305,8 @@ const plan = FunctionImpl.make(
         },
         Effect.provide(outboundHttp),
         Effect.catchTags({
-            StripeError: (error) => Effect.logWarning("[billing] plan failed", error).pipe(Effect.as(null)),
+            StripeError: (error) =>
+                providerFailure(error, Effect.logWarning("[billing] plan failed", error).pipe(Effect.as(null))),
         }),
         Effect.orDie
     )

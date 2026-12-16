@@ -4,6 +4,7 @@ import { OfferId } from "@outlayr/money/pro-catalog";
 import { RevenueCat } from "convex-revenuecat";
 import { getFunctionAddress, httpRouter } from "convex/server";
 import type { PublicHttpAction } from "convex/server";
+import { ConvexError } from "convex/values";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
@@ -12,7 +13,7 @@ import * as Schema from "effect/Schema";
 
 import { receiveBankEvent } from "../confect/banking";
 import { captureEnrich } from "../confect/captureLookup";
-import { CampaignTags, CheckoutTrigger } from "../confect/checkout";
+import { CampaignTags, CheckoutTrigger, decodeCheckoutFailure } from "../confect/checkout";
 import { errorRelay } from "../confect/errorRelay";
 import { subscribe, unsubscribe } from "../confect/hookSubscriptions";
 import { authUserById } from "../confect/lib/authUser";
@@ -256,14 +257,22 @@ http.route({
         }
         const country = request.headers.get("cf-ipcountry");
         const { from, offer, returnTo, ...campaign } = body.value;
-        const result = await ctx.runAction(internal.billing.createCheckout, {
-            ...campaign,
-            country,
-            from: isTrigger(from) ? from : undefined,
-            offer,
-            returnTo,
-        });
-        return Response.json(result, { headers });
+        try {
+            const result = await ctx.runAction(internal.billing.createCheckout, {
+                ...campaign,
+                country,
+                from: isTrigger(from) ? from : undefined,
+                offer,
+                returnTo,
+            });
+            return Response.json(result, { headers });
+        } catch (error) {
+            const failure = error instanceof ConvexError ? Option.getOrNull(decodeCheckoutFailure(error.data)) : null;
+            if (failure === null) {
+                throw error;
+            }
+            return Response.json({ kind: "unavailable", ...failure }, { headers });
+        }
     }),
     method: "POST",
     path: "/billing/checkout",

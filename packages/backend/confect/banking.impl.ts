@@ -3,6 +3,7 @@ import type { Document, QueryInitializer } from "@confect/server";
 import type { PatchValue } from "@confect/server/DatabaseWriter";
 import { Workpool } from "@convex-dev/workpool";
 import type {
+    BankingError,
     BankingProviderName,
     BankAccount,
     BankAccountStatus,
@@ -74,7 +75,7 @@ import { optionalUserId, requireUserId } from "./lib/auth";
 import { authUserById, sessionUser } from "./lib/authUser";
 import { scheduleBudgetAlertCheck } from "./lib/budgetAlerts";
 import { convexSiteUrl, revenueCatSecretKey } from "./lib/config";
-import { dieAsConvexError } from "./lib/convexError";
+import { dieAsConvexError, providerFailure } from "./lib/convexError";
 import { outboundHttp } from "./lib/http";
 import { scheduleCellRefresh } from "./lib/ledgerCells";
 import { stateOf } from "./lib/mailState";
@@ -574,11 +575,16 @@ const searchInstitutions = FunctionImpl.make(
     )
 );
 
+const linkFailure = (recoveryErrors: boolean | undefined) => (error: BankingError) => {
+    const failure = Effect.fail(error);
+    return recoveryErrors ? providerFailure(error, failure) : failure;
+};
+
 const startLink = FunctionImpl.make(
     spec,
     "startLink",
     Effect.fn("Banking.startLink")(
-        function* startLink({ institution: institutionId, language, platform, repair }) {
+        function* startLink({ institution: institutionId, language, platform, recoveryErrors, repair }) {
             const { runMutation } = yield* MutationRunner;
             const { runQuery } = yield* QueryRunner;
             const user = yield* bankingUser();
@@ -617,7 +623,9 @@ const startLink = FunctionImpl.make(
             if (existing.kind === "holder") {
                 ({ holder } = existing);
             } else {
-                const created = yield* match.client.createHolder({ email: user.email, id: user.id });
+                const created = yield* match.client
+                    .createHolder({ email: user.email, id: user.id })
+                    .pipe(Effect.catchTags({ BankingError: linkFailure(recoveryErrors) }));
                 const saved = yield* runMutation(refs.internal.banking.saveHolder, {
                     holder: created,
                     provider: match.name,
@@ -641,14 +649,16 @@ const startLink = FunctionImpl.make(
             }
             const repairRef =
                 repaired !== null && repaired.provider === match.name ? yield* accountRef(repaired) : null;
-            const session = yield* match.client.startLink({
-                balances: true,
-                holder,
-                institution: institution.institution,
-                language: language ?? "en",
-                platform: platform ?? "web",
-                repair: repairRef,
-            });
+            const session = yield* match.client
+                .startLink({
+                    balances: true,
+                    holder,
+                    institution: institution.institution,
+                    language: language ?? "en",
+                    platform: platform ?? "web",
+                    repair: repairRef,
+                })
+                .pipe(Effect.catchTags({ BankingError: linkFailure(recoveryErrors) }));
             // Decide the intent now: a webhook can reactivate the account before finishLink reads it,
             // which would hide a reconnect.
             if (intent !== null && repair !== null) {
@@ -679,7 +689,7 @@ const finishLink = FunctionImpl.make(
     spec,
     "finishLink",
     Effect.fn("Banking.finishLink")(
-        function* finishLink({ completion, provider, repair, sessionId }) {
+        function* finishLink({ completion, provider, recoveryErrors, repair, sessionId }) {
             const { runMutation } = yield* MutationRunner;
             const { runQuery } = yield* QueryRunner;
             const user = yield* bankingUser();
@@ -713,12 +723,14 @@ const finishLink = FunctionImpl.make(
                 return { kind: "failed" as const };
             }
             const repairRef = target === null ? null : yield* accountRef(target);
-            const linked = yield* match.client.finishLink({
-                completion,
-                holder: existing.holder,
-                repair: repairRef,
-                sessionId,
-            });
+            const linked = yield* match.client
+                .finishLink({
+                    completion,
+                    holder: existing.holder,
+                    repair: repairRef,
+                    sessionId,
+                })
+                .pipe(Effect.catchTags({ BankingError: linkFailure(recoveryErrors) }));
             const { accounts, grant } = linked;
             const [first] = accounts;
             const saved = yield* runMutation(refs.internal.banking.saveAccounts, {
@@ -783,7 +795,7 @@ const unlink = FunctionImpl.make(
     spec,
     "unlink",
     Effect.fn("Banking.unlink")(
-        function* unlink({ id }) {
+        function* unlink({ id, recoveryErrors }) {
             const { runMutation } = yield* MutationRunner;
             const { runQuery } = yield* QueryRunner;
             const user = yield* bankingUser();
@@ -805,6 +817,7 @@ const unlink = FunctionImpl.make(
                 return true;
             }
             const disconnected = yield* match.client.disconnect(yield* accountRef(target)).pipe(
+                Effect.catchTags({ BankingError: linkFailure(recoveryErrors) }),
                 Effect.as(true),
                 Effect.catchTags({
                     BankingError: (error) =>

@@ -15,7 +15,7 @@ import syncStateTable from "./_generated/tables/syncState";
 import { optionalUserId, requireUserId } from "./lib/auth";
 import { authUserById } from "./lib/authUser";
 import { profileSharingEnabled } from "./lib/config";
-import { dieAsConvexError } from "./lib/convexError";
+import { dieAsConvexError, recoveryError } from "./lib/convexError";
 import { activeMembers, currentLook, joinedProfiles, membership, sharingOwner } from "./lib/profileLedger";
 import { refuseWhileDeleting } from "./lib/syncGuards";
 import { inviteState, PROFILE_INVITE_TTL_MS, PROFILE_MEMBER_LIMIT, profileInviteLimiter } from "./profileSharing";
@@ -175,9 +175,12 @@ const claim = FunctionImpl.make(
             const code = normalizeReferralCode(args.code);
             const row = code === null ? null : yield* inviteByCode(code);
             if (row === null) {
-                const { ok } = yield* Effect.promise(() =>
+                const { ok, retryAfter } = yield* Effect.promise(() =>
                     profileInviteLimiter.limit(ctx, "profileInviteClaim", { key: memberId })
                 );
+                if (!ok && args.recoveryErrors) {
+                    return yield* recoveryError("RATE_LIMITED", retryAfter);
+                }
                 return ok ? refused("invalid") : { profileId: null, status: "rateLimited" as const };
             }
             const joined = { profileId: row.profileId, status: "joined" as const };

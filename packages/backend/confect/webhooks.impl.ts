@@ -25,13 +25,20 @@ import webhookEndpointsTable from "./_generated/tables/webhookEndpoints";
 import webhookEventsTable from "./_generated/tables/webhookEvents";
 import webhookTokensTable from "./_generated/tables/webhookTokens";
 import { requireUserId } from "./lib/auth";
-import { dieAsConvexError } from "./lib/convexError";
+import { dieAsConvexError, recoveryError } from "./lib/convexError";
 import { sha256Hex } from "./lib/sha256Hex";
 import { refuseWhileDeleting } from "./lib/syncGuards";
 import { isoAt, queueEvent, wakePump } from "./lib/webhookEvents";
 import { endpointUrl, signatureHeader } from "./lib/webhooks";
 import { isPro, requirePro } from "./revenuecat";
-import spec, { MAX_ENDPOINTS, MAX_FAILURES, MAX_INBOX, MAX_SECRET_LENGTH, MIN_SECRET_LENGTH } from "./webhooks.spec";
+import spec, {
+    MAX_ENDPOINTS,
+    MAX_FAILURES,
+    MAX_INBOX,
+    MAX_SECRET_LENGTH,
+    MIN_SECRET_LENGTH,
+    TEST_COOLDOWN_MS,
+} from "./webhooks.spec";
 
 const HINT_LENGTH = 4;
 const DELIVERY_TIMEOUT_MS = 10_000;
@@ -39,7 +46,6 @@ const RETRY_DELAYS_MS = [60_000, 300_000, 1_800_000, 7_200_000, 21_600_000];
 const PUMP_BATCH = 50;
 // Longer than any delivery can run, so a claim only lapses when its action died without settling.
 const CLAIM_MS = 300_000;
-const TEST_COOLDOWN_MS = 60_000;
 const TOKEN_FORMAT = /^[A-Za-z0-9_-]{32,128}$/;
 
 const refusals = {
@@ -126,12 +132,13 @@ const webhookStatus = FunctionImpl.make(
             const [token] = yield* userTokens(userId);
             const endpoints = yield* userEndpoints(userId);
             return {
-                endpoints: endpoints.map(({ _id, createdAt, disabledAt, failures, lastDelivery, url }) => ({
+                endpoints: endpoints.map(({ _id, createdAt, disabledAt, failures, lastDelivery, testedAt, url }) => ({
                     _id,
                     createdAt,
                     disabledAt,
                     failures,
                     lastDelivery,
+                    testedAt,
                     url,
                 })),
                 inbound:
@@ -322,7 +329,7 @@ const testEndpoint = FunctionImpl.make(
     spec,
     "testEndpoint",
     Effect.fn("Webhooks.testEndpoint")(
-        function* testEndpoint({ endpointId }) {
+        function* testEndpoint({ endpointId, recoveryErrors }) {
             const userId = yield* proUser();
             const endpoint = yield* ownEndpoint(userId, endpointId);
             if (endpoint === null) {
@@ -330,6 +337,9 @@ const testEndpoint = FunctionImpl.make(
             }
             const now = yield* Clock.currentTimeMillis;
             if (endpoint.testedAt !== undefined && now - endpoint.testedAt < TEST_COOLDOWN_MS) {
+                if (recoveryErrors) {
+                    return yield* recoveryError("RATE_LIMITED", endpoint.testedAt + TEST_COOLDOWN_MS - now);
+                }
                 return false;
             }
             const live = { ...endpoint, disabledAt: undefined, failures: 0, testedAt: now };

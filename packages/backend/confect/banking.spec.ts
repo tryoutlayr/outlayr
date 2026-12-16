@@ -228,6 +228,7 @@ export default GroupSpec.make()
                 institution: Id("bankInstitutions"),
                 language: Schema.optional(Schema.String),
                 platform: Schema.optional(LinkPlatform),
+                recoveryErrors: Schema.optional(Schema.Boolean),
                 repair: Schema.NullOr(Id("bankAccounts")),
             }),
             name: "startLink",
@@ -239,6 +240,7 @@ export default GroupSpec.make()
             args: () => ({
                 completion: Schema.NullOr(Schema.String),
                 provider: BankingProviderName,
+                recoveryErrors: Schema.optional(Schema.Boolean),
                 repair: Schema.NullOr(Id("bankAccounts")),
                 sessionId: Schema.String,
             }),
@@ -259,7 +261,13 @@ export default GroupSpec.make()
             returns: () => Schema.Array(InstitutionView),
         })
     )
-    .addFunction(FunctionSpec.publicAction({ args: () => AccountRef, name: "unlink", returns: () => Schema.Boolean }))
+    .addFunction(
+        FunctionSpec.publicAction({
+            args: () => ({ ...AccountRef, recoveryErrors: Schema.optional(Schema.Boolean) }),
+            name: "unlink",
+            returns: () => Schema.Boolean,
+        })
+    )
     .addFunction(
         FunctionSpec.publicMutation({
             args: () => ({ ...AccountRef, accountId: Schema.NullOr(Schema.String) }),
