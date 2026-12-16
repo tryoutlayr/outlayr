@@ -26,9 +26,7 @@ function TravelZoneLine({ actionLabel, city, onAction, onDismiss }: TravelZoneLi
     const colors = useColors();
     return (
         <View className="border-border flex-row items-center justify-between gap-3 border-b py-2.5">
-            <Text className="text-body text-foreground flex-1" numberOfLines={1}>
-                {t("log.travel.days", { city })}
-            </Text>
+            <Text className="text-body text-foreground flex-1">{t("log.travel.days", { city })}</Text>
             <View className="flex-row items-center gap-2">
                 <Pressable accessibilityRole="button" className="active:opacity-60" hitSlop={8} onPress={onAction}>
                     <Text className="text-body text-danger font-sans-semibold">{actionLabel}</Text>
