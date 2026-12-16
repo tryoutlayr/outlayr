@@ -243,7 +243,7 @@ function DetailBody({
     const paymentSheetRef = useRef<BottomSheetModal>(null);
     const [balanceSignIn, setBalanceSignIn] = useState<LinkedBankAccount | null>(null);
     const moveRows = useOutsideMoveRows(db, account, t("debts.field.outside"));
-    const pendingPurchase = usePendingPurchaseRows(db, useDeferredDelete("purchase").pendingId);
+    const pendingPurchase = usePendingPurchaseRows(db);
     const bankOverview = useBankOverview();
     const cardPayments = useCardPayments(!person && bankEntryShown(bankOverview, BANKING_READY), nowMs);
     const payment = paymentSuggestionFor(cardPayments, account.id);

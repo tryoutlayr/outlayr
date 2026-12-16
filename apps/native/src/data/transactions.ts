@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useState } from "react";
 
 import type { Database } from "@/db/client";
 import { transactions, transfers } from "@/db/schema";
@@ -8,6 +8,7 @@ import { growing } from "@/domain/growing";
 import { addLocalDays } from "@/domain/local-day";
 
 import { useCategoryMeta } from "./categories";
+import type { CategoryMetaRow } from "./categories";
 import { useLedgerZone } from "./ledger-zone";
 import { NO_READ, NO_ROWS, useLiveQuery, useLiveRead, useLiveValue } from "./live-query";
 import { sameRows } from "./same-rows";
@@ -54,32 +55,42 @@ type LogRow = {
 
 export type TransactionWithCategory = LogRow & CategoryDisplay;
 
+function decorator<Row extends { categoryId: string | null }>(meta: Map<string, CategoryMetaRow>) {
+    return growing(
+        (page: readonly Row[]) =>
+            page.map((row) => {
+                const found = row.categoryId ? meta.get(row.categoryId) : undefined;
+                return {
+                    ...row,
+                    categoryColor: found?.color ?? null,
+                    categoryEmoji: found?.emoji ?? null,
+                    categoryIcon: found?.icon ?? null,
+                    categoryName: found?.name ?? null,
+                };
+            }),
+        (held, added) => [...held, ...added]
+    );
+}
+
+// `growing` keeps state between calls, so it lives in state until `meta` changes: decorated rows keep their identity
+// through a page grow. Built in render, the compiler would count each call as a mutation and rebuild it with `rows`.
+function useDecorator<Row extends { categoryId: string | null }>(meta: Map<string, CategoryMetaRow>) {
+    const [held, setHeld] = useState(() => ({ decorate: decorator<Row>(meta), meta }));
+    if (held.meta === meta) {
+        return held.decorate;
+    }
+    const next = { decorate: decorator<Row>(meta), meta };
+    setHeld(next);
+    return next.decorate;
+}
+
 export function useDecoratedRows<Row extends { categoryId: string | null }>(
     db: Database,
     rows: readonly Row[]
 ): (Row & CategoryDisplay)[] {
     const meta = useCategoryMeta(db);
-    // `growing` keeps state between calls, so the compiler counts each call as a mutation and would rebuild it with
-    // `rows`; it must live as long as `meta` to keep decorated row objects through a page grow.
-    const decorate = useMemo(
-        () =>
-            growing(
-                (page: readonly Row[]) =>
-                    page.map((row) => {
-                        const found = row.categoryId ? meta.get(row.categoryId) : undefined;
-                        return {
-                            ...row,
-                            categoryColor: found?.color ?? null,
-                            categoryEmoji: found?.emoji ?? null,
-                            categoryIcon: found?.icon ?? null,
-                            categoryName: found?.name ?? null,
-                        };
-                    }),
-                (held, added) => [...held, ...added]
-            ),
-        [meta]
-    );
-    return useMemo(() => decorate(rows), [decorate, rows]);
+    const decorate = useDecorator<Row>(meta);
+    return decorate(rows);
 }
 
 export function useArrivedSince(db: Database, sinceMs: number | null, limit: number): TransactionWithCategory[] {

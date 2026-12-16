@@ -27,7 +27,7 @@ import type { PendingDeleteRow } from "@/data/card-fees-core";
 import { useCategoryMeta } from "@/data/categories";
 import { useLogOverviewIn } from "@/data/debts";
 import { useFavouriteCurrencies } from "@/data/favourite-currencies";
-import { usePendingCuotas, usePendingPurchaseRows } from "@/data/installment-reads";
+import { usePendingPurchaseRows, usePendingRowDelete } from "@/data/installment-reads";
 import { useLedgerZone } from "@/data/ledger-zone";
 import { useFilteredTransactions, useUpcomingTransactions } from "@/data/log-filtered";
 import {
@@ -511,10 +511,9 @@ export function Log() {
         produced: insights.perCurrency.map((figures) => figures.currencyCode),
     });
     const sparkline = useSparkline(db, nowMs, logViewLineGraph, headMeasure, period, currency, rates, zone);
-    const pendingPurchase = usePendingPurchaseRows(db, useDeferredDelete("purchase").pendingId);
+    const pendingPurchase = usePendingPurchaseRows(db);
     const transferIds = new Set(transferRows.map((transfer) => transfer.id));
-    const { pendingId, requestDelete } = useDeferredDelete("row");
-    const pendingCuotas = usePendingCuotas(db, pendingId);
+    const { pendingCuotas, pendingId, requestDelete } = usePendingRowDelete(db);
     const openRowActions = useTransactionRowActions(nowMs, requestDelete);
     const cardOptions = { currency, showCents, swapTimeLabel, use24Hour, zone };
     const isPending = (row: PendingDeleteRow) =>

@@ -3,7 +3,6 @@ import type { MarketRateType } from "@outlayr/money/rates";
 import { buildRateTable } from "@outlayr/money/valuation";
 import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
-import { useMemo } from "react";
 
 import type { Database } from "@/db/client";
 import { exchangeRates, installmentPlans, installments, outsidePayments } from "@/db/schema";
@@ -15,6 +14,8 @@ import { purchaseGoneIds } from "./deletion-plan";
 import { useLedgerZone } from "./ledger-zone";
 import { useLiveQuery } from "./live-query";
 import { useTransferRates } from "./transfer-rates";
+import { useDeferredDelete } from "./use-deferred-delete";
+import type { DeferredDelete } from "./use-deferred-delete";
 
 const OFFICIAL: readonly MarketRateType[] = ["official"];
 
@@ -52,31 +53,33 @@ export function planIdForPurchase(db: Database, transactionId: string): string |
 
 const NO_CUOTAS: ReadonlySet<string> = new Set();
 
-// Both run a SQL query during render. The memo ties it to the pending id, so it runs once per pending delete
-// whether or not the caller's compiled cache holds.
-export function usePendingPurchaseRows(db: Database, planId: string | null): ReadonlySet<string> {
-    return useMemo(() => (planId === null ? NO_CUOTAS : purchaseGoneIds(db, planId)), [db, planId]);
+function pendingCuotasOf(db: Database, purchaseId: string): ReadonlySet<string> {
+    const rows = db
+        .select({ id: installments.id })
+        .from(installments)
+        .innerJoin(installmentPlans, eq(installmentPlans.id, installments.planId))
+        .where(
+            and(
+                eq(installmentPlans.transactionId, purchaseId),
+                isNull(installmentPlans.deletedAt),
+                isNull(installments.deletedAt)
+            )
+        )
+        .all();
+    return rows.length === 0 ? NO_CUOTAS : new Set(rows.map((row) => row.id));
 }
 
-export function usePendingCuotas(db: Database, purchaseId: string | null): ReadonlySet<string> {
-    return useMemo(() => {
-        if (purchaseId === null) {
-            return NO_CUOTAS;
-        }
-        const rows = db
-            .select({ id: installments.id })
-            .from(installments)
-            .innerJoin(installmentPlans, eq(installmentPlans.id, installments.planId))
-            .where(
-                and(
-                    eq(installmentPlans.transactionId, purchaseId),
-                    isNull(installmentPlans.deletedAt),
-                    isNull(installments.deletedAt)
-                )
-            )
-            .all();
-        return rows.length === 0 ? NO_CUOTAS : new Set(rows.map((row) => row.id));
-    }, [db, purchaseId]);
+// Reading the pending id here lets the compiler cache each query on it: one read per pending delete, and a write
+// during the undo window leaves what it hides alone.
+export function usePendingPurchaseRows(db: Database): ReadonlySet<string> {
+    const { pendingId } = useDeferredDelete("purchase");
+    return pendingId === null ? NO_CUOTAS : purchaseGoneIds(db, pendingId);
+}
+
+export function usePendingRowDelete(db: Database): DeferredDelete & { pendingCuotas: ReadonlySet<string> } {
+    const { pendingId, requestDelete } = useDeferredDelete("row");
+    const pendingCuotas = pendingId === null ? NO_CUOTAS : pendingCuotasOf(db, pendingId);
+    return { pendingCuotas, pendingId, requestDelete };
 }
 
 function accountOutsidePaymentsQuery(db: Database, accountId: string) {

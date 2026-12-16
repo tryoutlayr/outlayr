@@ -41,7 +41,6 @@ Overrides live in `vite.config.ts`; these are the ones whose reason is not visib
 - `apps/native/src/domain/**` is the pure layer. Its `no-restricted-imports` block restates `NATIVE_RESTRICTED_IMPORTS` because an override replaces the options. A domain file that needs a platform value takes it as an argument.
 - The hugeicons barrels are banned because Metro does not tree-shake. Import an icon by path.
 - `components/import-sheet/**` is one `BottomSheetModal`, never a route: only `import-sheet.tsx` may import the router, and step content sits on the root's paper, so `outlayr/no-sheet-repaint` bans background classes there.
-- `MANUAL_MEMO_FILES` ratchets `outlayr/no-manual-memo`. Drop a file once its memoization is gone, never add one. oxlint keeps a JS plugin rule's options in an override, which this relies on.
 - `lib/app-icon.android.ts` and `navigation/stack-chrome.ts` keep a `use*` name without hooks because they are platform siblings of a hook that does call them.
 - `complexity` is 35 because oxlint counts cyclomatic complexity, not Biome's cognitive. The `TransactionForm` suppressions are known debt.
 - `anti-slop` goes last in `extends` because it turns off two core rules that fight it. The tests scope drops seven of its rules: a test declares its own doubles, so the cast and the `unknown` argument are the fixture. `no-chained-type-assertions` stays on: build a row with a typed builder (`apps/app/src/lib/test-ledger.ts`), not `as unknown as`.
