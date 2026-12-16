@@ -124,7 +124,7 @@ export function SidebarAccounts() {
                                         }
                                     >
                                         <AccountTile account={account.look} size="sm" />
-                                        <span className="text-sidebar-foreground text-app-label min-w-0 flex-1 truncate font-normal">
+                                        <span className="text-sidebar-foreground text-app-body min-w-0 flex-1 truncate font-normal">
                                             {account.name}
                                         </span>
                                         <span className="dash-figure text-sidebar-foreground/75 text-app-caption ms-auto shrink-0 text-right whitespace-nowrap">

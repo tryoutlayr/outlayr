@@ -85,7 +85,7 @@ function Destination({
                 render={<Link to={to} />}
                 tooltip={showTooltip ? label : undefined}
             >
-                <HugeiconsIcon icon={icon} size={18} strokeWidth={1.6} />
+                <HugeiconsIcon icon={icon} size={20} strokeWidth={1.6} />
                 <span>{label}</span>
             </SidebarMenuButton>
             {badge ? <SidebarMenuBadge key={badge}>{badge}</SidebarMenuBadge> : null}
@@ -111,7 +111,7 @@ function TransactionsDestination() {
                 render={<Link to="/transactions" />}
                 tooltip={showTooltip ? nav.transactions.value : undefined}
             >
-                <HugeiconsIcon icon={TransactionHistoryIcon} size={18} strokeWidth={1.6} />
+                <HugeiconsIcon icon={TransactionHistoryIcon} size={20} strokeWidth={1.6} />
                 <span>{nav.transactions.value}</span>
             </SidebarMenuButton>
             {toReview ? (
