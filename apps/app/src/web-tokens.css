@@ -47,6 +47,10 @@
     --color-app-on-tint: #fff;
     --color-app-scrim: rgb(35 30 24);
     --opacity-app-sheet-dim: 0.2;
+    /* Rows that recede beside an open entry: ink and muted text stay above 4.5:1 on the page. */
+    --color-app-recede: #62615c;
+    --color-app-recede-muted: #6e6c68;
+    --opacity-app-quiet: 0.6;
     --color-app-shadow-far: rgb(33 26 15 / 16%);
     --color-app-shadow-near: rgb(33 26 15 / 9%);
 }
@@ -57,6 +61,9 @@
     --color-tint: var(--color-app-tint);
     --color-app-scrim: rgb(6 5 4);
     --opacity-app-sheet-dim: 0.53;
+    --color-app-recede: #949392;
+    --color-app-recede-muted: #898886;
+    --opacity-app-quiet: 0.5;
     --color-app-shadow-far: rgb(0 0 0 / 50%);
     --color-app-shadow-near: rgb(0 0 0 / 34%);
 }

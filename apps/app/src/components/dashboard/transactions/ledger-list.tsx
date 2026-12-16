@@ -98,7 +98,12 @@ function CategoryMeta({
     return (
         <>
             {missing ? null : (
-                <span aria-hidden className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: color }} />
+                <span
+                    aria-hidden
+                    className="size-1.5 shrink-0 rounded-full"
+                    data-mark
+                    style={{ backgroundColor: color }}
+                />
             )}
             <span className={cn("min-w-0 truncate", missing ? "text-app-warn" : "text-app-ink")}>{categoryLabel}</span>
             {account === "" ? null : (
@@ -170,12 +175,15 @@ function LedgerRow({
             data-state={stateOf(picked, selected)}
         >
             {planned ? (
-                <span className="relative z-1 flex size-6 shrink-0 items-center justify-center">{mark}</span>
+                <span className="relative z-1 flex size-6 shrink-0 items-center justify-center" data-mark>
+                    {mark}
+                </span>
             ) : (
                 <button
                     aria-label={bulk.selectEntry({ name }).value}
                     aria-pressed={picked}
                     className="rounded-app-xs relative z-1 flex size-6 shrink-0 items-center justify-center outline-none"
+                    data-mark
                     onClick={(event) => {
                         event.stopPropagation();
                         onPick(row.id);
@@ -217,7 +225,7 @@ function LedgerRow({
                     <span className="text-app-label text-muted-foreground flex min-w-0 items-center gap-1.5 overflow-hidden whitespace-nowrap">
                         {transfer ? (
                             <>
-                                <span aria-hidden className="bg-app-income size-1.5 shrink-0 rounded-full" />
+                                <span aria-hidden className="bg-app-income size-1.5 shrink-0 rounded-full" data-mark />
                                 <span className="text-app-ink shrink-0">{kind.transfer}</span>
                                 {fee !== null && fee > 0 ? (
                                     <>
@@ -256,6 +264,8 @@ function LedgerRow({
 }
 
 interface LedgerListProps {
+    /** The selected entry's detail sits beside the list, so the other rows recede. */
+    besideDetail: boolean;
     empty: EmptyContent;
     grouped: boolean;
     hideReview?: boolean;
@@ -282,6 +292,7 @@ interface LedgerListProps {
 }
 
 export function LedgerList({
+    besideDetail,
     empty,
     grouped,
     hideReview = false,
@@ -368,7 +379,12 @@ export function LedgerList({
         );
     };
     return (
-        <div aria-label={label} className="flex min-w-0 flex-1 flex-col" ref={root}>
+        <div
+            aria-label={label}
+            className="flex min-w-0 flex-1 flex-col"
+            data-quiet={besideDetail && selected !== null && !picking ? "" : undefined}
+            ref={root}
+        >
             {rows.length === 0 && upcoming.length === 0 ? <TxEmpty {...empty} /> : null}
             {transfers || upcoming.length === 0 ? null : (
                 <button
@@ -403,7 +419,7 @@ export function LedgerList({
                           className={cn("min-w-0", index > 0 && "border-border mt-1.5 border-t pt-1.5")}
                           key={`${run.day}-${index}`}
                       >
-                          <div className="text-app-label flex h-10 items-center justify-between gap-3 font-mono tabular-nums">
+                          <div className="app-tx-day text-app-label flex h-10 items-center justify-between gap-3 font-mono tabular-nums">
                               <span className="text-app-ink font-medium">{date.day(run.day)}</span>
                               <span className={run.net > 0 ? "text-app-income" : "text-app-ink"}>
                                   {money(run.net, ledger.currency, "always")}

@@ -1362,6 +1362,7 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
         return (
             <>
                 <LedgerList
+                    besideDetail={docked && !drafting}
                     empty={emptyContent}
                     grouped={queuing ? false : grouped}
                     hideReview={queuing}
