@@ -1,3 +1,6 @@
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import { varlockVitePlugin } from "@varlock/vite-integration";
@@ -7,6 +10,14 @@ import { intlayer } from "vite-intlayer";
 import { defineConfig } from "vite-plus";
 
 import { REACT_COMPILER } from "./react-compiler";
+
+// Pro icons are licensed, so source builds without a token keep the free set.
+const webIconsPro = fileURLToPath(
+    new URL("../../packages/web-icons-pro/node_modules/@hugeicons-pro/core-solid-rounded/package.json", import.meta.url)
+);
+const navIconsAlias = existsSync(webIconsPro)
+    ? { "#nav-icons": fileURLToPath(new URL("../../packages/web-icons-pro/src/index.ts", import.meta.url)) }
+    : undefined;
 
 const SECURITY_HEADERS = {
     // A signed-in page carries the visitor's whole ledger in its HTML, so no cache may keep one.
@@ -108,6 +119,7 @@ export default defineConfig({
         viteReact({ compiler: REACT_COMPILER }),
     ],
     resolve: {
+        alias: navIconsAlias,
         tsconfigPaths: true,
     },
     server: {

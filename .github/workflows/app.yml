@@ -69,6 +69,8 @@ jobs:
                       VITE_PUBLIC_POSTHOG_PROJECT_TOKEN=${{ vars.EXPO_PUBLIC_POSTHOG_PROJECT_TOKEN }}
                       VITE_PUBLIC_POSTHOG_REGION=${{ vars.EXPO_PUBLIC_POSTHOG_REGION || 'us' }}
                       VITE_STRIPE_PUBLISHABLE_KEY=${{ vars.STRIPE_PUBLISHABLE_KEY }}
+                  secrets: |
+                      hugeicons_token=${{ secrets.HUGEICONS_PRO_TOKEN }}
 
             - name: Deploy on Coolify
               env:

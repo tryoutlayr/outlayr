@@ -2,6 +2,9 @@
     "name": "@outlayr/app",
     "private": true,
     "type": "module",
+    "imports": {
+        "#nav-icons": "./src/components/dashboard/shell/nav-icons.ts"
+    },
     "scripts": {
         "boot-check": "vpx scripts/verify-built-boot.ts",
         "build": "vp build",

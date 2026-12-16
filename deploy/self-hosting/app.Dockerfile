@@ -9,7 +9,18 @@ WORKDIR /outlayr
 COPY . .
 # The root prepare script runs `vp config`, which needs a git repository.
 RUN git init --quiet
-RUN CI=1 pnpm install --frozen-lockfile --trust-lockfile --filter @outlayr/app...
+# Only the hosted image mounts the Hugeicons secret; token-less source builds keep the free icons.
+RUN --mount=type=secret,id=hugeicons_token,required=false \
+    if [ -s /run/secrets/hugeicons_token ]; then \
+        npmrc="$(mktemp)" \
+        && trap 'rm -f "$npmrc"' EXIT \
+        && printf '//npm.hugeicons.com/:_authToken=' > "$npmrc" \
+        && cat /run/secrets/hugeicons_token >> "$npmrc" \
+        && printf '\n' >> "$npmrc" \
+        && CI=1 NPM_CONFIG_USERCONFIG="$npmrc" pnpm install --frozen-lockfile --trust-lockfile --filter @outlayr/app... --filter @outlayr/web-icons-pro; \
+    else \
+        CI=1 pnpm install --frozen-lockfile --trust-lockfile --filter @outlayr/app...; \
+    fi
 
 ARG VITE_PUBLIC_POSTHOG_PROJECT_TOKEN=
 ARG VITE_PUBLIC_POSTHOG_REGION=us

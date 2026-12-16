@@ -1,17 +1,6 @@
-import Analytics01Icon from "@hugeicons/core-free-icons/Analytics01Icon";
 import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
-import BankIcon from "@hugeicons/core-free-icons/BankIcon";
-import CalendarCheckIn01Icon from "@hugeicons/core-free-icons/CalendarCheckIn01Icon";
 import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
-import DashboardSquare01Icon from "@hugeicons/core-free-icons/DashboardSquare01Icon";
-import Flag02Icon from "@hugeicons/core-free-icons/Flag02Icon";
-import HandCoinsIcon from "@hugeicons/core-free-icons/HandCoinsIcon";
-import MagicWand01Icon from "@hugeicons/core-free-icons/MagicWand01Icon";
-import PieChartIcon from "@hugeicons/core-free-icons/PieChartIcon";
-import RepeatIcon from "@hugeicons/core-free-icons/RepeatIcon";
 import Search01Icon from "@hugeicons/core-free-icons/Search01Icon";
-import TransactionHistoryIcon from "@hugeicons/core-free-icons/TransactionHistoryIcon";
-import Upload04Icon from "@hugeicons/core-free-icons/Upload04Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import type { IconSvgElement } from "@hugeicons/react";
 import { useWhen } from "@outlayr/shared/lifecycle";
@@ -20,6 +9,31 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
+import {
+    ACTIVE_ICON_STROKE,
+    AccountsActiveIcon,
+    AccountsIcon,
+    BudgetsActiveIcon,
+    BudgetsIcon,
+    DashboardActiveIcon,
+    DashboardIcon,
+    DebtsActiveIcon,
+    DebtsIcon,
+    GoalsActiveIcon,
+    GoalsIcon,
+    ImportActiveIcon,
+    ImportIcon,
+    InsightsActiveIcon,
+    InsightsIcon,
+    InstallmentsActiveIcon,
+    InstallmentsIcon,
+    RecurringActiveIcon,
+    RecurringIcon,
+    RulesActiveIcon,
+    RulesIcon,
+    TransactionsActiveIcon,
+    TransactionsIcon,
+} from "#nav-icons";
 import { ProfileSwitcher } from "@/components/dashboard/profile/switcher";
 import { LogoMark } from "@/components/logo-mark";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -62,11 +76,13 @@ type Path =
     | "/transactions";
 
 function Destination({
+    activeIcon,
     badge = null,
     icon,
     label,
     to,
 }: {
+    activeIcon: IconSvgElement;
     badge?: string | null;
     icon: IconSvgElement;
     label: string;
@@ -85,7 +101,11 @@ function Destination({
                 render={<Link to={to} />}
                 tooltip={showTooltip ? label : undefined}
             >
-                <HugeiconsIcon icon={icon} size={20} strokeWidth={1.6} />
+                <HugeiconsIcon
+                    icon={active ? activeIcon : icon}
+                    size={20}
+                    strokeWidth={active ? ACTIVE_ICON_STROKE : 1.6}
+                />
                 <span>{label}</span>
             </SidebarMenuButton>
             {badge ? <SidebarMenuBadge key={badge}>{badge}</SidebarMenuBadge> : null}
@@ -111,7 +131,11 @@ function TransactionsDestination() {
                 render={<Link to="/transactions" />}
                 tooltip={showTooltip ? nav.transactions.value : undefined}
             >
-                <HugeiconsIcon icon={TransactionHistoryIcon} size={20} strokeWidth={1.6} />
+                <HugeiconsIcon
+                    icon={active ? TransactionsActiveIcon : TransactionsIcon}
+                    size={20}
+                    strokeWidth={active ? ACTIVE_ICON_STROKE : 1.6}
+                />
                 <span>{nav.transactions.value}</span>
             </SidebarMenuButton>
             {toReview ? (
@@ -261,26 +285,57 @@ export function Sidebar() {
                 <SidebarAccounts />
                 <SidebarSeparator className="mx-3 my-1" />
                 <NavGroup label={overview.value}>
-                    <Destination icon={DashboardSquare01Icon} label={nav.dashboard.value} to="/" />
+                    <Destination
+                        activeIcon={DashboardActiveIcon}
+                        icon={DashboardIcon}
+                        label={nav.dashboard.value}
+                        to="/"
+                    />
                     <TransactionsDestination />
-                    <Destination icon={BankIcon} label={nav.accounts.value} to="/accounts" />
-                    <Destination icon={Analytics01Icon} label={nav.insights.value} to="/insights" />
+                    <Destination
+                        activeIcon={AccountsActiveIcon}
+                        icon={AccountsIcon}
+                        label={nav.accounts.value}
+                        to="/accounts"
+                    />
+                    <Destination
+                        activeIcon={InsightsActiveIcon}
+                        icon={InsightsIcon}
+                        label={nav.insights.value}
+                        to="/insights"
+                    />
                 </NavGroup>
                 <NavGroup label={nav.plan.value}>
-                    <Destination icon={PieChartIcon} label={nav.budgets.value} to="/budgets" />
-                    <Destination icon={Flag02Icon} label={nav.goals.value} to="/goals" />
+                    <Destination
+                        activeIcon={BudgetsActiveIcon}
+                        icon={BudgetsIcon}
+                        label={nav.budgets.value}
+                        to="/budgets"
+                    />
+                    <Destination activeIcon={GoalsActiveIcon} icon={GoalsIcon} label={nav.goals.value} to="/goals" />
                     <Destination
                         badge={due > 0 ? nav.due({ count: String(due) }).value : null}
-                        icon={RepeatIcon}
+                        activeIcon={RecurringActiveIcon}
+                        icon={RecurringIcon}
                         label={nav.recurring.value}
                         to="/recurring"
                     />
-                    <Destination icon={HandCoinsIcon} label={nav.debts.value} to="/debts" />
-                    <Destination icon={CalendarCheckIn01Icon} label={nav.installments.value} to="/installments" />
+                    <Destination activeIcon={DebtsActiveIcon} icon={DebtsIcon} label={nav.debts.value} to="/debts" />
+                    <Destination
+                        activeIcon={InstallmentsActiveIcon}
+                        icon={InstallmentsIcon}
+                        label={nav.installments.value}
+                        to="/installments"
+                    />
                 </NavGroup>
                 <NavGroup label={nav.tools.value} separator={false}>
-                    <Destination icon={Upload04Icon} label={nav.import.value} to="/import" />
-                    <Destination icon={MagicWand01Icon} label={nav.rules.value} to="/rules" />
+                    <Destination
+                        activeIcon={ImportActiveIcon}
+                        icon={ImportIcon}
+                        label={nav.import.value}
+                        to="/import"
+                    />
+                    <Destination activeIcon={RulesActiveIcon} icon={RulesIcon} label={nav.rules.value} to="/rules" />
                 </NavGroup>
             </SidebarContent>
             <SidebarFooter className="border-sidebar-border border-t p-2 group-data-[collapsible=icon]:border-t-0">
