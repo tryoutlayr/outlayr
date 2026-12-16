@@ -16,6 +16,8 @@ describe("installCampaign", () => {
     it("sends nothing for a referrer without tags or with a broken one", () => {
         expect(installCampaign("")).toBeNull();
         expect(installCampaign("gclid=abc")).toBeNull();
+        expect(installCampaign("utm_source=google-play&utm_medium=organic")).toBeNull();
+        expect(installCampaign("utm_source=(not%20set)&utm_medium=(not%20set)")).toBeNull();
         expect(installCampaign("utm_source=%E0%A4%A")).toBeNull();
         expect(installCampaign(`utm_source=${"x".repeat(101)}`)).toBeNull();
     });

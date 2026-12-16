@@ -17,8 +17,9 @@ export const sendInstallCampaign: typeof iosSendInstallCampaign = (client) => {
             return;
         }
         const campaign = installCampaign(yield* Effect.tryPromise(() => getInstallReferrerAsync()));
+        // A bare $set event: setPersonProperties would also cache the tags for every feature flag request.
         if (campaign !== null) {
-            client.setPersonProperties(undefined, campaign, false);
+            client.capture("$set", { $set_once: campaign }, { options: { process_person_profile: true } });
         }
         yield* Effect.tryPromise(() => AsyncStorage.setItem(SENT_KEY, "1"));
     });
