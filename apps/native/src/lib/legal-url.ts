@@ -10,6 +10,7 @@ const SITE_LANGUAGE = {
     "pt-PT": "pt",
 } as const satisfies Record<Language, string>;
 
+// Heading ids on the privacy page, which is edited in EmDash. Renaming a heading there breaks these links.
 export const PRIVACY_SECTIONS = {
     ai: {
         en: "suggestions-voice-and-receipts",
