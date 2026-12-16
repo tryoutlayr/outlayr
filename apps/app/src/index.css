@@ -39,6 +39,13 @@
 @source "../node_modules/panelui-web/dist/components/tabs/index.js";
 @source "../node_modules/panelui-web/dist/components/textarea/index.js";
 @source "../node_modules/panelui-web/dist/components/toast/index.js";
+/* A group-has rule makes Chrome restyle the whole page on any DOM change, 20ms a frame while a toast types its
+   title. The app renders none of these parts, and TextField drops its help line itself when an error shows. */
+@source not inline("group-data-[variant=banner]/alert:group-has-[[data-slot=alert-description]]/alert:flex-none");
+@source not inline("group-has-[[data-slot=command-footer]]/command:pb-20");
+@source not inline("group-has-[[data-slot=command-footer]]/command:[mask-image:linear-gradient(to_bottom,black_calc(100%-6rem),transparent_calc(100%-1.5rem))]");
+@source not inline("group-has-[[data-slot=field-error]]/field:hidden");
+@source not inline("group-has-[[aria-invalid=true]]/label:text-destructive");
 
 @layer base {
     /* Charts lay out in SVG user units, which stay px, so their labels keep the px type scale.
@@ -1097,11 +1104,6 @@ html:active-view-transition-type(dissolve)::view-transition-new(app-content) {
     animation: app-grow-in var(--duration-app-dissolve) var(--ease-app-dissolve) calc(var(--i, 0) * 40ms) both;
 }
 
-body:has(.app-shell[data-static-charts])
-    :is(.app-home-figure-in, .app-home-chart-in, .app-home-row-in, .app-home-meter [data-slot="progress-indicator"]) {
-    animation: none;
-}
-
 @media (prefers-reduced-motion: reduce) {
     .app-home-figure-in,
     .app-home-chart-in,
@@ -1177,21 +1179,6 @@ body:has(.app-shell[data-static-charts])
 
 .app-column-grow[data-down] {
     transform-origin: 50% 0;
-}
-
-/* Charts in portaled sheets share the ledger preference, even outside the shell. */
-body:has(.app-shell[data-static-charts])
-    :is(
-        .app-chart-in,
-        .app-spark-in,
-        .app-column-grow,
-        .app-bar-scale-in,
-        .app-bar-grow-in,
-        .app-segment-in,
-        .app-days-in > button,
-        .app-days-in > span > span
-    ) {
-    animation: none;
 }
 
 .app-rule-in {

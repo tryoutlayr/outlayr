@@ -1,7 +1,7 @@
 import PlusSignIcon from "@hugeicons/core-free-icons/PlusSignIcon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Link } from "@tanstack/react-router";
-import { useContext } from "react";
+import { useContext, useDeferredValue } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { useOpenFlow } from "@/components/dashboard/accounts/flows";
@@ -66,7 +66,8 @@ export function SidebarAccounts() {
     const numberLocale = useNumberLocale();
     const { isMobile, setOpenMobile, state } = useSidebar();
     const close = () => setOpenMobile(false);
-    const ledger = dashboard?.ledger;
+    // Balances recount on every write; the rail can show them a frame after the click.
+    const ledger = useDeferredValue(dashboard?.ledger);
     if (!ledger || (state === "collapsed" && !isMobile)) {
         return null;
     }

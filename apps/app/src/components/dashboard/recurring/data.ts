@@ -26,8 +26,10 @@ export interface RecurringData {
     model: RecurringModel;
 }
 
-export function useSeedName() {
-    const { categories } = useDashboard().ledger;
+/** Pass the ledger a deferred reader holds, or its names change a render before its model does. */
+export function useSeedName(ledger?: Ledger) {
+    const current = useDashboard().ledger;
+    const { categories } = ledger ?? current;
     const { uncategorized } = useIntlayer("dashboard-home");
     const { locale } = useLocale();
     const fallback = uncategorized.value;

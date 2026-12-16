@@ -110,10 +110,26 @@ function WorkspaceBar() {
     );
 }
 
+// A sheet of its own reaches charts in portaled sheets too. The body:has() rule it replaces made Chrome restyle the
+// whole page on every DOM change, about 20ms a frame while a toast types its title.
+const STATIC_CHARTS = `:root :is(${[
+    ".app-home-figure-in",
+    ".app-home-chart-in",
+    ".app-home-row-in",
+    '.app-home-meter [data-slot="progress-indicator"]',
+    ".app-chart-in",
+    ".app-spark-in",
+    ".app-column-grow",
+    ".app-bar-scale-in",
+    ".app-bar-grow-in",
+    ".app-segment-in",
+    ".app-days-in > button",
+    ".app-days-in > span > span",
+].join(",")}){animation:none}`;
+
 /** `bare` drops the sidebar and the scroll pane: onboarding owns the whole window. */
 export function DashboardShell({ bare = false, children }: { bare?: boolean; children: ReactNode }) {
     const settings = useLedgerSettings();
-    const staticCharts = !settings.animatedCharts || undefined;
     const { skip } = useIntlayer("dashboard-shell");
     const roomy = useDocked();
     const [unfolded, setUnfolded] = useState(false);
@@ -129,7 +145,8 @@ export function DashboardShell({ bare = false, children }: { bare?: boolean; chi
             <TooltipProvider>
                 <LedgerSettingsContext value={settings}>
                     <style>{accentCss(settings.accent)}</style>
-                    <div className="app-shell ph-no-capture min-h-dvh text-sm" data-static-charts={staticCharts}>
+                    {settings.animatedCharts ? null : <style>{STATIC_CHARTS}</style>}
+                    <div className="app-shell ph-no-capture min-h-dvh text-sm">
                         <StatusBars placement="bare" />
                         <FlowRoot>{children}</FlowRoot>
                     </div>
@@ -141,11 +158,11 @@ export function DashboardShell({ bare = false, children }: { bare?: boolean; chi
         <TooltipProvider>
             <LedgerSettingsContext value={settings}>
                 <style>{accentCss(settings.accent)}</style>
+                {settings.animatedCharts ? null : <style>{STATIC_CHARTS}</style>}
                 {/* Below 1280px the rail folds to icons so tables keep their columns.
                     Unfolding there lasts the visit and leaves the saved wide-screen choice alone. */}
                 <SidebarProvider
                     className="app-shell ph-no-capture bg-app-page h-dvh min-h-0"
-                    data-static-charts={staticCharts}
                     onOpenChange={(next) => {
                         if (roomy) {
                             setCollapsed(!next);

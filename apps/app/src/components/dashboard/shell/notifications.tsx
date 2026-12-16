@@ -3,7 +3,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Link } from "@tanstack/react-router";
 import { Button } from "panelui-web/button";
 import { useToast } from "panelui-web/toast";
-import { createContext, useContext } from "react";
+import { createContext, useContext, useDeferredValue } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
@@ -29,10 +29,11 @@ const NoticesContext = createContext<Notices>({ feed: null, markSeen: () => unde
 export const useNotices = () => useContext(NoticesContext);
 
 export function NoticesProvider({ children }: { children: ReactNode }) {
-    const { ledger } = useDashboard();
+    // Every write re-runs the recurring model, 20 to 60ms, so the badge catches up after the click paints.
+    const ledger = useDeferredValue(useDashboard().ledger);
     const rawBook = useMetaValue(RECURRING_KEY);
     const rawSeen = useMetaValue(SEEN_KEY);
-    const nameOf = useSeedName();
+    const nameOf = useSeedName(ledger);
     const db = useLedgerDb();
     const toast = useToast();
     const failed = useIntlayer("dashboard-shell").notifications.seenFailed.value;

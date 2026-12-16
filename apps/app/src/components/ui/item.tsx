@@ -72,21 +72,18 @@ function Item({
     });
 }
 
-const itemMediaVariants = cva(
-    "flex shrink-0 items-center justify-center gap-2 group-has-data-[slot=item-description]/item:translate-y-0.5 group-has-data-[slot=item-description]/item:self-start [&_svg]:pointer-events-none",
-    {
-        variants: {
-            variant: {
-                default: "bg-transparent",
-                icon: "[&_svg:not([class*='size-'])]:size-4",
-                image: "size-10 overflow-hidden rounded-sm group-data-[size=sm]/item:size-8 group-data-[size=xs]/item:size-6 [&_img]:size-full [&_img]:object-cover",
-            },
+const itemMediaVariants = cva("flex shrink-0 items-center justify-center gap-2 [&_svg]:pointer-events-none", {
+    variants: {
+        variant: {
+            default: "bg-transparent",
+            icon: "[&_svg:not([class*='size-'])]:size-4",
+            image: "size-10 overflow-hidden rounded-sm group-data-[size=sm]/item:size-8 group-data-[size=xs]/item:size-6 [&_img]:size-full [&_img]:object-cover",
         },
-        defaultVariants: {
-            variant: "default",
-        },
-    }
-);
+    },
+    defaultVariants: {
+        variant: "default",
+    },
+});
 
 function ItemMedia({
     className,
@@ -129,19 +126,6 @@ function ItemTitle({ className, ...props }: React.ComponentProps<"div">) {
     );
 }
 
-function ItemDescription({ className, ...props }: React.ComponentProps<"p">) {
-    return (
-        <p
-            data-slot="item-description"
-            className={cn(
-                "text-muted-foreground [&>a:hover]:text-primary line-clamp-2 text-left text-sm leading-normal font-normal group-data-[size=xs]/item:text-xs [&>a]:underline [&>a]:underline-offset-4",
-                className
-            )}
-            {...props}
-        />
-    );
-}
-
 function ItemActions({ className, ...props }: React.ComponentProps<"div">) {
     return <div data-slot="item-actions" className={cn("flex items-center gap-2", className)} {...props} />;
 }
@@ -166,15 +150,4 @@ function ItemFooter({ className, ...props }: React.ComponentProps<"div">) {
     );
 }
 
-export {
-    Item,
-    ItemMedia,
-    ItemContent,
-    ItemActions,
-    ItemGroup,
-    ItemSeparator,
-    ItemTitle,
-    ItemDescription,
-    ItemHeader,
-    ItemFooter,
-};
+export { Item, ItemMedia, ItemContent, ItemActions, ItemGroup, ItemSeparator, ItemTitle, ItemHeader, ItemFooter };

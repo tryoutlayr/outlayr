@@ -16,7 +16,7 @@ export function TextField({ description, error, invalid, label, ...input }: Text
         <Field invalid={invalid ?? Boolean(error)}>
             <Field.Label>{label}</Field.Label>
             <Input {...input} />
-            {description ? <Field.Description>{description}</Field.Description> : null}
+            {description && !error ? <Field.Description>{description}</Field.Description> : null}
             {error ? <Field.Error match>{error}</Field.Error> : null}
         </Field>
     );
