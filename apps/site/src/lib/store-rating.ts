@@ -1,4 +1,3 @@
-import { waitUntil } from "cloudflare:workers";
 import * as Schema from "effect/Schema";
 
 const LOOKUP_URL = "https://itunes.apple.com/lookup?id=6801652978&country=us";
@@ -60,10 +59,10 @@ function refresh(): Promise<StoreRating | null> {
 }
 
 /** The last rating read, while a stale one refreshes behind the page. */
-export function getStoreRating(): StoreRating | null {
+export function getStoreRating(context: Pick<ExecutionContext, "waitUntil">): StoreRating | null {
     if (!cached || cached.expires <= Date.now()) {
         // Workers cancel unawaited work once the response is sent.
-        waitUntil(refresh());
+        context.waitUntil(refresh());
     }
     return cached?.value ?? null;
 }
