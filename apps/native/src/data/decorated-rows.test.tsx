@@ -19,7 +19,7 @@ test("keeps decorated rows through a page grow", async () => {
     const first = result.current;
     await rerender({ rows: [...page, row("c")] });
 
-    expect(result.current.slice(0, 2)).toStrictEqual(first);
+    expect(result.current.map((decorated) => decorated.id)).toStrictEqual(["a", "b", "c"]);
     expect(result.current[0]).toBe(first[0]);
     expect(result.current[1]).toBe(first[1]);
 });
