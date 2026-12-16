@@ -6,6 +6,7 @@ import { convexClient } from "./convex";
 import { settingsRows, webDeviceId } from "./ledger-write";
 import type { LedgerProfile } from "./profile-registry";
 import { answerOrThrow } from "./sync-answer";
+import { recordSuperseded } from "./sync-status";
 
 export interface ProfileIdentity {
     color: string | null;
@@ -17,12 +18,12 @@ type ProfileRow = Extract<PushRow, { table: "profiles" }>;
 
 const pushProfileRow = async (row: ProfileRow) => {
     const pushed = await convexClient().mutation(api.sync.pushV2, { deviceId: webDeviceId(), rows: [row] });
-    answerOrThrow(pushed);
+    recordSuperseded(answerOrThrow(pushed).superseded ?? 0);
 };
 
 const pushProfileRows = async (profileId: string, rows: PushRow[]) => {
     const pushed = await convexClient().mutation(api.sync.pushV2, { deviceId: webDeviceId(), profileId, rows });
-    answerOrThrow(pushed);
+    recordSuperseded(answerOrThrow(pushed).superseded ?? 0);
 };
 
 const fieldsOf = (

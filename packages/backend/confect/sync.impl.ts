@@ -356,19 +356,19 @@ function pushVerdict(
     row: PushRow,
     existing: SyncedDoc | null,
     candidate: Parameters<typeof incomingWins>[0]
-): "accept" | "skip" | { winner: SyncedDoc } {
+): "accept" | "skip" | { winner: SyncedDoc; newer: boolean } {
     if (existing === null) {
         return "accept";
     }
     const policyTieDecision = transactionPolicyTieDecision(row, existing);
     if (policyTieDecision !== null) {
-        return policyTieDecision === "incoming" ? "accept" : { winner: existing };
+        return policyTieDecision === "incoming" ? "accept" : { winner: existing, newer: false };
     }
     const stored = versioned(existing);
     if (incomingWins(candidate, stored)) {
         return "accept";
     }
-    return compareVersions(stored, candidate) > 0 ? { winner: existing } : "skip";
+    return compareVersions(stored, candidate) > 0 ? { winner: existing, newer: true } : "skip";
 }
 
 const reEmitWinner = Effect.fn("Sync.reEmitWinner")(function* reEmitWinner(
@@ -403,6 +403,7 @@ const pushFor = Effect.fn("Sync.pushFor")(function* pushFor(ctx: ConvexMutationC
     let { nextSeq } = counter;
     let accepted = 0;
     let skipped = 0;
+    let superseded = 0;
     let loggedEntry = false;
     let budgetTouched = false;
     const filed = new Map<string, FiledEntry>();
@@ -447,11 +448,16 @@ const pushFor = Effect.fn("Sync.pushFor")(function* pushFor(ctx: ConvexMutationC
         };
         const verdict = pushVerdict(row, existing, candidate);
         if (verdict !== "accept") {
-            const key = `${row.table}:${row.localId}`;
-            if (verdict !== "skip" && !reEmittedWinners.has(key)) {
-                movedCells.push(...(yield* reEmitWinner(row.table, verdict.winner, nextSeq)));
-                nextSeq += 1;
-                reEmittedWinners.add(key);
+            if (verdict !== "skip") {
+                if (verdict.newer) {
+                    superseded += 1;
+                }
+                const key = `${row.table}:${row.localId}`;
+                if (!reEmittedWinners.has(key)) {
+                    movedCells.push(...(yield* reEmitWinner(row.table, verdict.winner, nextSeq)));
+                    nextSeq += 1;
+                    reEmittedWinners.add(key);
+                }
             }
             skipped += 1;
             continue;
@@ -505,7 +511,7 @@ const pushFor = Effect.fn("Sync.pushFor")(function* pushFor(ctx: ConvexMutationC
         yield* scheduleBudgetAlertCheck(userId);
     }
 
-    return { accepted, nextSeq, skipped };
+    return { accepted, nextSeq, skipped, superseded };
 });
 
 // The device branches on the code and the limit, never on the prose.

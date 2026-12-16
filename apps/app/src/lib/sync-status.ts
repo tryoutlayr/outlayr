@@ -5,13 +5,20 @@ type ConnectionState = ReturnType<ConvexReactClient["connectionState"]>;
 export type SyncStatus = "failed" | "syncing" | "upToDate";
 
 export interface SyncSnapshot {
+    lastSuperseded: number;
     lastSyncedAt: number | null;
     peak: number;
     status: SyncStatus;
     waiting: number;
 }
 
-export const INITIAL_SYNC: SyncSnapshot = { lastSyncedAt: null, peak: 0, status: "syncing", waiting: 0 };
+export const INITIAL_SYNC: SyncSnapshot = {
+    lastSuperseded: 0,
+    lastSyncedAt: null,
+    peak: 0,
+    status: "syncing",
+    waiting: 0,
+};
 
 function statusOf(state: ConnectionState): SyncStatus {
     if (!state.isWebSocketConnected) {
@@ -25,6 +32,7 @@ export function advanceSync(previous: SyncSnapshot, state: ConnectionState, now:
     const waiting = state.inflightMutations;
     const stillSynced = status === "upToDate" || previous.status === "upToDate";
     return {
+        lastSuperseded: previous.lastSuperseded,
         lastSyncedAt: stillSynced ? now : previous.lastSyncedAt,
         peak: status === "upToDate" ? 0 : Math.max(previous.peak, waiting),
         status,
@@ -42,14 +50,22 @@ export function subscribeSync(listener: () => void) {
     return () => listeners.delete(listener);
 }
 
-const update = (state: ConnectionState) => {
-    snapshot = advanceSync(snapshot, state, Date.now());
+function publish(next: SyncSnapshot) {
+    snapshot = next;
     for (const listener of listeners) {
         listener();
     }
-};
+}
+
+export function recordSuperseded(lastSuperseded: number) {
+    if (snapshot.lastSuperseded !== lastSuperseded) {
+        publish({ ...snapshot, lastSuperseded });
+    }
+}
 
 export function watchSync(client: ConvexReactClient) {
+    const update = (state: ConnectionState) => publish(advanceSync(snapshot, state, Date.now()));
+    snapshot = INITIAL_SYNC;
     update(client.connectionState());
     return client.subscribeToConnectionState(update);
 }

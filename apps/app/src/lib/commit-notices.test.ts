@@ -15,7 +15,7 @@ type Push = LedgerPusher["mutation"];
 
 const rows = seededCategories((name) => name, 1).map((row) => categoryPush(row));
 const copy = { failed: "Could not delete", text: "Deleted" };
-const answered = { accepted: 1, nextSeq: 1, skipped: 0 };
+const answered = { accepted: 1, nextSeq: 1, skipped: 0, superseded: 0 };
 const unanswered: Push = () => Promise.race([]);
 const refused: Push = () => Promise.reject(new Error("refused"));
 const limitRefused: Push = () => Promise.reject(new ConvexError({ code: "FREE_LIMIT_REACHED", limit: "accounts" }));

@@ -5,7 +5,12 @@ import exchangeRates from "./_generated/tables/exchangeRates";
 import { HomeHistory } from "./lib/openingCell";
 import { OpeningCell, ProfileId, PulledRow, PushRow, SyncedTableName } from "./sync";
 
-const PushResult = Schema.Struct({ accepted: Schema.Number, nextSeq: Schema.Number, skipped: Schema.Number });
+const PushResult = Schema.Struct({
+    accepted: Schema.Number,
+    nextSeq: Schema.Number,
+    skipped: Schema.Number,
+    superseded: Schema.Number,
+});
 
 const PullSinceResult = Schema.Struct({
     cursor: Schema.Number,

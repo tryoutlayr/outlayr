@@ -107,7 +107,7 @@ export function fakeConvex({ pageSize = DEFAULT_PAGE, push, refusal, rows = [] }
             }
         }
         publish();
-        return Promise.resolve({ accepted, nextSeq, skipped: sent.length - accepted });
+        return Promise.resolve({ accepted, nextSeq, skipped: sent.length - accepted, superseded: 0 });
     };
 
     const watchQuery: ConvexReactClient["watchQuery"] = (query, ...[args]) => {

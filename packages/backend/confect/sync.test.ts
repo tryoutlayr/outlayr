@@ -613,7 +613,7 @@ describe("push sequencing", () => {
             transactionRow("t2", 102),
         ]);
 
-        expect(result).toStrictEqual({ accepted: 3, nextSeq: 4, skipped: 0 });
+        expect(result).toStrictEqual({ accepted: 3, nextSeq: 4, skipped: 0, superseded: 0 });
         const states = await t.run((ctx) => ctx.db.query("syncState").collect());
         expect(states).toHaveLength(1);
         expect(states[0].nextSeq).toBe(4);
@@ -626,7 +626,25 @@ describe("push sequencing", () => {
         await pushAs(t, owner, DEVICE_A, [transactionRow("t1", 100)]);
         const replay = await pushAs(t, owner, DEVICE_A, [transactionRow("t1", 100)]);
 
-        expect(replay).toStrictEqual({ accepted: 0, nextSeq: 2, skipped: 1 });
+        expect(replay).toStrictEqual({ accepted: 0, nextSeq: 2, skipped: 1, superseded: 0 });
+    });
+
+    it("counts each older edit, excluding replays and edits that win in the same push", async () => {
+        const t = harness();
+        const owner = await seedProUser(t);
+        await pushAs(t, owner, DEVICE_A, [transactionRow("old", 200), transactionRow("new", 200)]);
+
+        const result = await authenticatedAs(t, owner).mutation(api.sync.pushV2, {
+            deviceId: DEVICE_A,
+            rows: [
+                transactionRow("old", 100),
+                transactionRow("old", 150),
+                transactionRow("new", 300),
+                transactionRow("new", 300),
+            ],
+        });
+
+        expect(result).toMatchObject({ accepted: 1, skipped: 3, superseded: 2 });
     });
 
     it("upserts by localId rather than inserting a second copy", async () => {
@@ -1221,7 +1239,7 @@ describe("signed-out answers", () => {
             deviceId: DEVICE_A,
             rows: [transactionRow("t2", 200)],
         });
-        expect(pushed).toStrictEqual({ accepted: 1, nextSeq: 3, skipped: 0 });
+        expect(pushed).toStrictEqual({ accepted: 1, nextSeq: 3, skipped: 0, superseded: 0 });
         await expect(authenticatedAs(t, owner).query(api.sync.pullSinceV2, { cursor: 1 })).resolves.toMatchObject({
             rows: [{ localId: "t2" }],
         });

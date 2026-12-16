@@ -19,7 +19,7 @@ it("pushes a setting as the appMeta row native writes", async () => {
     const pushes: unknown[] = [];
     const db = ledgerWith((_, args) => {
         pushes.push(args.rows);
-        return Promise.resolve({ accepted: 1, nextSeq: 2, skipped: 0 });
+        return Promise.resolve({ accepted: 1, nextSeq: 2, skipped: 0, superseded: 0 });
     });
     await preloadLedger(db);
 
@@ -53,7 +53,7 @@ it("pushes several settings as one commit", async () => {
     const pushes: unknown[] = [];
     const db = ledgerWith((_, args) => {
         pushes.push(args.rows);
-        return Promise.resolve({ accepted: args.rows.length, nextSeq: 2, skipped: 0 });
+        return Promise.resolve({ accepted: args.rows.length, nextSeq: 2, skipped: 0, superseded: 0 });
     });
     await preloadLedger(db);
 
@@ -70,7 +70,7 @@ const pushesTo = (rows: PulledRow[]) => {
             fakeConvex({
                 push: (_, args) => {
                     pushes.push(args.rows);
-                    return Promise.resolve({ accepted: args.rows.length, nextSeq: 2, skipped: 0 });
+                    return Promise.resolve({ accepted: args.rows.length, nextSeq: 2, skipped: 0, superseded: 0 });
                 },
                 rows,
             })

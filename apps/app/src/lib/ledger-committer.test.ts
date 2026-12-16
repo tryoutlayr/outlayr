@@ -8,11 +8,12 @@ import { ledgerCommitter } from "./ledger-committer";
 import { ledgerBooks, preloadLedger } from "./ledger-db";
 import { settingsRows } from "./ledger-write";
 import type { LedgerPusher } from "./ledger-write";
+import { readSync } from "./sync-status";
 import { fakeConvex } from "./test-convex";
 import { forgetLedger, stopUnsentWrites } from "./unsent";
 
 const HOLD_MS = 60_000;
-const answered = { accepted: 1, nextSeq: 1, skipped: 0 };
+const answered = { accepted: 1, nextSeq: 1, skipped: 0, superseded: 0 };
 const PROFILE_WORK = "0b8f3c3e-6a51-4c4e-9f3b-2a7d5e1c9a10";
 
 const entry = (localId: string): PushRow => ({
@@ -227,6 +228,24 @@ describe("ledger committer", () => {
         expect(outcome.status).toBe("failed");
         expect(shown(db)).toStrictEqual([]);
         expect(committer.getSnapshot()).toStrictEqual({ failed: 1, held: 0, sending: 0 });
+    });
+
+    it("keeps superseded edits from earlier batches and clears them on the next clean commit", async () => {
+        const db = await openTab((_, { rows }) => {
+            const lost = rows.filter((row) => row.localId.startsWith("older")).length;
+            return Promise.resolve({ accepted: rows.length - lost, nextSeq: 1, skipped: lost, superseded: lost });
+        });
+        const committer = ledgerCommitter(db, "owner");
+        const rows = [
+            entry("older-a"),
+            ...Array.from({ length: 100 }, (_, index) => entry(`row-${index}`)),
+            entry("older-b"),
+        ];
+
+        expect(await committer.commit(rows).settled).toMatchObject({ status: "saved", superseded: 2 });
+        expect(readSync().lastSuperseded).toBe(2);
+        await committer.commit([entry("clean")]).settled;
+        expect(readSync().lastSuperseded).toBe(0);
     });
 
     it("reports a failed commit only once the batches the server took are in the ledger", async () => {

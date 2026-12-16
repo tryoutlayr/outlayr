@@ -43,7 +43,7 @@ type ShownTable = keyof typeof COLLECTED;
 export type CommitRow = Extract<PushRow, { table: ShownTable }>;
 
 export type CommitOutcome =
-    | { status: "saved" }
+    | { status: "saved"; superseded?: number }
     | { status: "undone" }
     | { error: Error; retry: () => Promise<CommitOutcome>; status: "failed" };
 
@@ -208,11 +208,13 @@ function createCommitter(db: DbClient, userId: string | undefined): LedgerCommit
         let outcome: Promise<CommitOutcome> | undefined;
         let timer: ReturnType<typeof setTimeout> | undefined;
 
+        let superseded = 0;
         const send = async () => {
             let pushedSeq = 0;
             try {
-                await pushRows(db, rows, (_count, seq) => {
+                await pushRows(db, rows, (_count, seq, lost) => {
                     pushedSeq = seq;
+                    superseded = lost;
                 });
             } catch (error) {
                 // Batches the server accepted before the failure must be in the ledger before the optimistic rows
@@ -271,7 +273,7 @@ function createCommitter(db: DbClient, userId: string | undefined): LedgerCommit
                 await transaction.commit();
                 await sent;
                 move("sending", null);
-                return { status: "saved" };
+                return superseded > 0 ? { status: "saved", superseded } : { status: "saved" };
             } catch (error) {
                 move("sending", "failed");
                 return failure(error instanceof Error ? error : new Error(String(error)));
