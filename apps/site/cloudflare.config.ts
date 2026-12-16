@@ -35,7 +35,7 @@ export default defineConfig(({ mode }) => ({
             MEDIA: bindings.r2({ name: "outlayr-site-media" }),
             IMAGES: bindings.images(),
             EMDASH_SITE_URL: bindings.text(
-                mode === "development" ? "" : (process.env.EMDASH_SITE_URL ?? "https://next.tryoutlayr.com")
+                mode === "development" ? "" : (process.env.EMDASH_SITE_URL ?? "https://tryoutlayr.com")
             ),
             SITE_REVISION: bindings.text(process.env.SITE_REVISION ?? ""),
         },

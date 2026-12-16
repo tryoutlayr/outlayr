@@ -33,11 +33,6 @@ const CAD_AMOUNTS = new Set([
     "0.00",
 ]);
 
-const CONTENT_FILES = {
-    ...import.meta.glob<string>("./content/*.content.ts", { eager: true, import: "default", query: "?raw" }),
-    ...import.meta.glob<string>("../content/**/*.mdx", { eager: true, import: "default", query: "?raw" }),
-};
-
 // A catalog price change would leave these files quoting the old one.
 test.each([
     ["llms.txt", llms],
@@ -85,8 +80,7 @@ test.each([
 );
 
 test("every Canadian price is a catalog amount and no CA$ spelling ships", () => {
-    expect(Object.keys(CONTENT_FILES).length).toBeGreaterThan(0);
-    const files = { "about.md": about, "llms.txt": llms, "pricing.md": pricing, ...CONTENT_FILES };
+    const files = { "about.md": about, "llms.txt": llms, "pricing.md": pricing };
     for (const [name, text] of Object.entries(files)) {
         for (const [, amount = ""] of text.matchAll(CAD_PRICE)) {
             expect([...CAD_AMOUNTS], name).toContain(amount.replace(",", "."));

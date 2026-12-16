@@ -536,7 +536,7 @@ oracleProperty<History, Expected, Plan>({
     id: "budget-standing/carry-over",
     law: {
         authority:
-            "packages/money/src/budget-rollover.ts:11 (signed: negative is an overspend still being paid off, both directions carry) and :6 (the walk has a ceiling of MAX_CARRY_PERIODS); apps/site/content/guides/en/income-and-expense-tracker.mdx:69 (what you don't spend moves into the next period, while an overspend comes off it)",
+            "packages/money/src/budget-rollover.ts:11 (signed: negative is an overspend still being paid off, both directions carry) and :6 (the walk has a ceiling of MAX_CARRY_PERIODS); the income-and-expense-tracker guide (what you don't spend moves into the next period, while an overspend comes off it)",
         limits: `${LIMITS} Beyond MAX_CARRY_PERIODS closed windows the oldest are dropped, which the source states and the app never says.`,
         statement:
             "For every rollover budget, `carryOver` is the sum over the closed windows (newest first, at most MAX_CARRY_PERIODS, each ending after the creation instant) of the limit minus what was spent in that whole window, and it is 0 when the budget does not roll over.",

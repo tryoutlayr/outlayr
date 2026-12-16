@@ -6,7 +6,6 @@ on:
             - main
         paths:
             - .github/workflows/site.yml
-            - deploy/site/**
             - apps/site/**
             - apps/native/**
             - packages/**
@@ -32,41 +31,13 @@ jobs:
         runs-on: ubuntu-26.04
         timeout-minutes: 30
         environment: production
-        permissions:
-            contents: read
-            packages: write
-        env:
-            IMAGE: ghcr.io/${{ github.repository_owner }}/outlayr-site
         steps:
             - uses: actions/checkout@v7
 
-            - uses: docker/setup-buildx-action@v4
-
-            - uses: docker/login-action@v4
+            - uses: ./.github/actions/setup-native
               with:
-                  registry: ghcr.io
-                  username: ${{ github.actor }}
-                  password: ${{ secrets.GITHUB_TOKEN }}
-
-            - uses: docker/build-push-action@v7
-              with:
-                  context: .
-                  file: deploy/site/Dockerfile
-                  platforms: linux/amd64
-                  push: true
-                  tags: |
-                      ${{ env.IMAGE }}:latest
-                      ${{ env.IMAGE }}:sha-${{ github.sha }}
-                  labels: |
-                      org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-                      org.opencontainers.image.revision=${{ github.sha }}
-                  build-args: |
-                      SITE_REVISION=${{ github.sha }}
-                      VITE_CONVEX_URL=${{ vars.EXPO_PUBLIC_CONVEX_URL }}
-                      VITE_PUBLIC_POSTHOG_PROJECT_TOKEN=${{ vars.EXPO_PUBLIC_POSTHOG_PROJECT_TOKEN }}
-                      VITE_PUBLIC_POSTHOG_REGION=${{ vars.EXPO_PUBLIC_POSTHOG_REGION || 'us' }}
-                  secrets: |
-                      hugeicons=${{ secrets.HUGEICONS_PRO_TOKEN }}
+                  hugeicons-token: ${{ secrets.HUGEICONS_PRO_TOKEN }}
+                  minimum-release-age: ${{ vars.PNPM_MINIMUM_RELEASE_AGE }}
 
             # Read before the deploy so the IndexNow step can tell which pages changed.
             # It only warns: a site that is down still needs the deploy that may fix it.
@@ -76,14 +47,16 @@ jobs:
                     "https://tryoutlayr.com/sitemap.xml?before=${{ github.sha }}" > "$RUNNER_TEMP/old.xml" \
                     || echo "::warning::Could not read the live sitemap, so IndexNow will be skipped"
 
-            - name: Deploy on Coolify
+            - name: Deploy the Worker
+              working-directory: apps/site
               env:
-                  COOLIFY_TOKEN: ${{ secrets.COOLIFY_DEPLOY_TOKEN }}
-                  APP: ${{ vars.COOLIFY_SITE_UUID }}
-              run: |
-                  curl --fail-with-body --silent --show-error --request POST \
-                    --header "Authorization: Bearer $COOLIFY_TOKEN" \
-                    "https://hephaestus.sh/api/v1/deploy?uuid=$APP&force=false"
+                  CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+                  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+                  SITE_REVISION: ${{ github.sha }}
+                  VITE_CONVEX_URL: ${{ vars.EXPO_PUBLIC_CONVEX_URL }}
+                  VITE_PUBLIC_POSTHOG_PROJECT_TOKEN: ${{ vars.EXPO_PUBLIC_POSTHOG_PROJECT_TOKEN }}
+                  VITE_PUBLIC_POSTHOG_REGION: ${{ vars.EXPO_PUBLIC_POSTHOG_REGION || 'us' }}
+              run: vp run deploy
 
             # The deploy has already gone out, so a failed ping must not mark it red.
             - name: Ping IndexNow with changed pages
@@ -95,12 +68,12 @@ jobs:
               run: |
                   grep --quiet '<loc>' "$RUNNER_TEMP/old.xml" || { echo "::warning::No saved sitemap to compare, so IndexNow was not pinged"; exit 0; }
                   live() { curl --silent --max-time 10 https://tryoutlayr.com/health | jq --exit-status --arg sha "$SHA" '.revision == $sha' > /dev/null; }
-                  # Old and new containers both answer during the swap, so one hit on the new revision isn't enough.
+                  # A new Worker version takes a few seconds to reach every location.
                   streak=0
-                  for _ in $(seq 90); do
+                  for _ in $(seq 30); do
                     if live; then streak=$((streak + 1)); else streak=0; fi
                     [ "$streak" -ge 3 ] && break
-                    sleep 10
+                    sleep 5
                   done
                   [ "$streak" -ge 3 ] || { echo "::error::The site never steadily served $SHA, so IndexNow was not pinged"; exit 1; }
                   curl --fail --silent --show-error "https://tryoutlayr.com/sitemap.xml?after=$SHA" > "$RUNNER_TEMP/new.xml"

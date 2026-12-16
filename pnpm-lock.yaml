@@ -937,12 +937,6 @@ importers:
       gt:
         specifier: 3.0.0-samsara.16
         version: 3.0.0-samsara.16(@babel/core@7.29.7(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
-      kysely:
-        specifier: 0.29.4
-        version: 0.29.4
-      kysely-d1:
-        specifier: 0.4.0
-        version: 0.4.0(kysely@0.29.4)
       schema-dts:
         specifier: ^2.1.0
         version: 2.1.0
@@ -955,12 +949,6 @@ importers:
       vite-plus:
         specifier: 'catalog:'
         version: 1.8.0(@astrojs/compiler-rs@0.5.3)(@edge-runtime/vm@5.0.0)(@opentelemetry/api@1.9.1)(@types/node@26.6.5)(@vitest/ui@5.1.1)(@volar/typescript@2.4.33(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(jsdom@31.0.1(@noble/hashes@2.5.0))(terser@5.51.4)(tsx@4.23.15)(typescript@6.0.3)(yaml@2.9.1)
-      wrangler:
-        specifier: ^4.173.1
-        version: 4.173.1(@types/node@26.6.5)(vitest@5.1.1)
-      yaml:
-        specifier: 2.9.1
-        version: 2.9.1
 
   apps/voice-relay:
     devDependencies:
@@ -17873,7 +17861,8 @@ snapshots:
       - '@types/react'
       - date-fns
 
-  '@cloudflare/kv-asset-handler@0.5.1': {}
+  '@cloudflare/kv-asset-handler@0.5.1':
+    optional: true
 
   '@cloudflare/runtime-types@1.0.3(@types/node@26.6.5)':
     dependencies:
@@ -17935,6 +17924,7 @@ snapshots:
       undici: 8.13.1
     optionalDependencies:
       vitest: 5.1.1(@edge-runtime/vm@5.0.0)(@opentelemetry/api@1.9.1)(@types/node@26.6.5)(@vitest/browser-preview@5.1.1)(@vitest/ui@5.1.1)(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.6.5)(@volar/typescript@2.4.33(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(typescript@6.0.3)(yaml@2.9.1))(jsdom@31.0.1(@noble/hashes@2.5.0))
+    optional: true
 
   '@codemirror/autocomplete@6.20.4':
     dependencies:
@@ -24542,10 +24532,12 @@ snapshots:
     dependencies:
       '@types/node': 26.6.5
       form-data: 4.0.6
+    optional: true
 
   '@types/node@18.19.130':
     dependencies:
       undici-types: 5.26.5
+    optional: true
 
   '@types/node@20.19.43':
     dependencies:
@@ -24608,6 +24600,7 @@ snapshots:
   '@types/yargs@17.0.24':
     dependencies:
       '@types/yargs-parser': 21.0.3
+    optional: true
 
   '@types/yargs@17.0.35':
     dependencies:
@@ -25062,6 +25055,7 @@ snapshots:
   agentkeepalive@4.6.0:
     dependencies:
       humanize-ms: 1.2.1
+    optional: true
 
   ajv-draft-04@1.0.0(ajv@8.20.0):
     optionalDependencies:
@@ -25845,7 +25839,8 @@ snapshots:
       ansi-styles: 4.3.0
       supports-color: 7.2.0
 
-  chalk@5.3.0: {}
+  chalk@5.3.0:
+    optional: true
 
   chalk@5.6.2: {}
 
@@ -25935,6 +25930,7 @@ snapshots:
       node-fetch: 2.7.0
     transitivePeerDependencies:
       - encoding
+    optional: true
 
   clsx@2.1.1: {}
 
@@ -26492,7 +26488,8 @@ snapshots:
     dependencies:
       dequal: 2.0.3
 
-  devtools-protocol@0.0.1182435: {}
+  devtools-protocol@0.0.1182435:
+    optional: true
 
   diff@9.0.0: {}
 
@@ -26551,7 +26548,8 @@ snapshots:
     dependencies:
       type-fest: 5.8.0
 
-  dotenv@16.3.1: {}
+  dotenv@16.3.1:
+    optional: true
 
   dotenv@16.6.1: {}
 
@@ -28176,7 +28174,8 @@ snapshots:
 
   foreach@2.0.6: {}
 
-  form-data-encoder@1.7.2: {}
+  form-data-encoder@1.7.2:
+    optional: true
 
   form-data@4.0.6:
     dependencies:
@@ -28192,6 +28191,7 @@ snapshots:
     dependencies:
       node-domexception: 1.0.0
       web-streams-polyfill: 4.0.0-beta.3
+    optional: true
 
   formdata-polyfill@4.0.10:
     dependencies:
@@ -28551,6 +28551,7 @@ snapshots:
   humanize-ms@1.2.1:
     dependencies:
       ms: 2.1.3
+    optional: true
 
   hyphenate-style-name@1.1.0:
     optional: true
@@ -31109,7 +31110,8 @@ snapshots:
       lru-cache: 11.5.3(patch_hash=e8e3c1f1fe60a81e844dadb33f38e643021f6b544737936de71c1a8ad3d36347)
       minipass: 7.1.3
 
-  path-to-regexp@6.3.0: {}
+  path-to-regexp@6.3.0:
+    optional: true
 
   path-to-regexp@8.4.2: {}
 
@@ -33440,7 +33442,8 @@ snapshots:
 
   uncrypto@0.1.3: {}
 
-  undici-types@5.26.5: {}
+  undici-types@5.26.5:
+    optional: true
 
   undici-types@6.21.0:
     optional: true
@@ -33972,7 +33975,8 @@ snapshots:
 
   web-streams-polyfill@3.3.3: {}
 
-  web-streams-polyfill@4.0.0-beta.3: {}
+  web-streams-polyfill@4.0.0-beta.3:
+    optional: true
 
   web-tree-sitter@0.26.13: {}
 
@@ -34147,6 +34151,7 @@ snapshots:
       - kerberos
       - utf-8-validate
       - vitest
+    optional: true
 
   wrap-ansi@10.0.0:
     dependencies:

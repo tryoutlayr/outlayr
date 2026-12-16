@@ -198,7 +198,7 @@ const LOCAL_POSTS = {
     ],
 } as const satisfies Partial<Record<SiteLocale, readonly string[]>>;
 
-// Guides written for one market, served only in that market's language. apps/site/content/guides holds their text.
+// Guides written for one market, served only in that market's language. EmDash holds their text.
 export const LOCAL_GUIDES = {
     en: ["/guides/free-open-source-ynab-alternatives", "/guides/income-and-expense-tracker"],
     es: [

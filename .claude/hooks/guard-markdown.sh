@@ -10,7 +10,7 @@ case "$relative" in
 esac
 [ -e "$path" ] && exit 0
 case "$relative" in
-    AGENTS.md | */AGENTS.md | CLAUDE.md | */CLAUDE.md | docs/internals/* | docs/operations/* | apps/site/content/* | .agents/skills/* | */.claude/skills/* | .claude/skills/*) exit 0 ;;
+    AGENTS.md | */AGENTS.md | CLAUDE.md | */CLAUDE.md | docs/internals/* | docs/operations/* | .agents/skills/* | */.claude/skills/* | .claude/skills/*) exit 0 ;;
 esac
 echo "New markdown goes in docs/internals (decisions, traps) or docs/operations (runbooks), listed in docs/README.md. Plans, mocks and proof belong in the PR, not the repo." >&2
 exit 2

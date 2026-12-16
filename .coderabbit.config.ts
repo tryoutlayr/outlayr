@@ -35,7 +35,7 @@ export default defineConfig((ctx) => ({
                     "Server handlers here are plain async functions. The `apps/site` edge rule in docs/internals/effect-services.md does not apply to apps/app.",
             },
             {
-                path: "{apps/site/content/legal/**,packages/backend/confect/legal.ts}",
+                path: "packages/backend/confect/legal.ts",
                 instructions:
                     "Policy changes take effect when they deploy (AGENTS.md, Documentation). Do not ask to delay a feature until a notice email is sent, to notify people again, or to gate on acknowledgment.",
             },
