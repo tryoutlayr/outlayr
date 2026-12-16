@@ -893,7 +893,11 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
         }
         if (focusRequest.to === "pane") {
             handPaneFocus();
-            document.querySelector<HTMLElement>("[data-entry-pane][tabindex]")?.focus({ preventScroll: true });
+            // Transfer and read-only bodies have no focusable pane; under a sheet, the sheet itself holds focus.
+            const pane =
+                document.querySelector<HTMLElement>("[data-entry-pane][tabindex]") ??
+                document.querySelector<HTMLElement>("[data-entry-sheet]");
+            pane?.focus({ preventScroll: true });
             return undefined;
         }
         const target = [...(surface.current?.querySelectorAll<HTMLElement>("[data-entry-opener]") ?? [])].find(
@@ -1032,7 +1036,8 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
         }
         setStepDir(by === 1 ? "next" : "prev");
         setFocusedId(next.id);
-        setFocusRequest({ id: next.id, to: "row" });
+        // Under a sheet the list is out of focus reach; a focused row there would take Space and Tab.
+        setFocusRequest({ id: next.id, to: docked ? "row" : "pane" });
         setSearch({ entry: next.id }, { replace: true });
     };
     const openRow = (row: FoldedRow) => {

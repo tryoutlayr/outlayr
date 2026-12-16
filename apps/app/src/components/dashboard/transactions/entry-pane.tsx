@@ -130,7 +130,19 @@ export function EntryPane(props: EntryPaneProps) {
                 </Suspense>
             );
         }
-        return <TransferPane author={props.author} onEdit={props.onEditAllFields} row={row} step={props.step} />;
+        return (
+            <TransferPane
+                active={props.active}
+                author={props.author}
+                keys={props.keys}
+                onClose={props.onClose}
+                onDelete={props.onDelete}
+                onEdit={props.onEditAllFields}
+                onStep={props.onStep}
+                row={row}
+                step={props.step}
+            />
+        );
     }
     const doc = editableDoc(ledger.books, row.id);
     if (!doc) {
@@ -990,16 +1002,27 @@ function SplitSummary({
 }
 
 function TransferPane({
+    active,
     author,
+    keys,
+    onClose,
+    onDelete,
     onEdit,
+    onStep,
     row,
     step,
 }: {
+    active: boolean;
     author?: string | null;
+    keys: "inline" | "sheet";
+    onClose: () => void;
+    onDelete: () => void;
     onEdit: () => void;
+    onStep: (by: 1 | -1) => void;
     row: Extract<FoldedRow, { fromId: string }>;
     step?: "next" | "prev";
 }) {
+    usePaneKeys({ active, mode: keys, onCategory: undefined, onClose, onDelete, onStep });
     const { ledger } = useDashboard();
     const tagBooks = useTagBooks();
     const catalog = catalogOf(ledger);
@@ -1028,6 +1051,7 @@ function TransferPane({
                 </span>
             }
             step={step}
+            tabIndex={-1}
         >
             <div className="flex items-start gap-3">
                 <TransferTile from={fromLook} to={toLook} />

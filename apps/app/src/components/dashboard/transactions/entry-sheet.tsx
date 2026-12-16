@@ -576,17 +576,11 @@ export function EntrySheet({
     if (row && row !== shown) {
         setShown(row);
     }
-    const closeToOpener = () => {
-        const id = row?.id ?? shown?.id;
-        onClose();
-        const opener =
-            id === undefined
-                ? undefined
-                : [...document.querySelectorAll<HTMLElement>("[data-entry-opener]")].find(
-                      (each) => each.dataset.entryOpener === id
-                  );
-        opener?.focus();
-    };
+    // J and K can step past the row that opened the sheet, so closing focuses the row of the entry last shown.
+    const openerFocus = () =>
+        [...document.querySelectorAll<HTMLElement>("[data-entry-opener]")].find(
+            (each) => each.dataset.entryOpener === shown?.id
+        ) ?? null;
     const open = openProp ?? row !== null;
     const deskPane = deskBody && canDeskPane(ledger, shown);
     const moreRow = queue ? row : (row ?? null);
@@ -623,7 +617,7 @@ export function EntrySheet({
                     editingAll={allFieldsFor === row.id}
                     key={row.id}
                     keys="sheet"
-                    onClose={closeToOpener}
+                    onClose={onClose}
                     onDelete={() => setDoomed(row)}
                     onEditAllDone={() => setAllFieldsFor(null)}
                     onEditAllFields={() => setAllFieldsFor(row.id)}
@@ -640,7 +634,7 @@ export function EntrySheet({
                 <EntryBody
                     active
                     key={row.id}
-                    onClose={closeToOpener}
+                    onClose={onClose}
                     author={author}
                     onDelete={setDoomed}
                     onEditMerchant={onEditMerchant}
@@ -660,7 +654,7 @@ export function EntrySheet({
                 editingAll={allFieldsFor === shown.id}
                 key={shown.id}
                 keys="sheet"
-                onClose={closeToOpener}
+                onClose={onClose}
                 onDelete={() => setDoomed(shown)}
                 onEditAllDone={() => setAllFieldsFor(null)}
                 onEditAllFields={() => setAllFieldsFor(shown.id)}
@@ -676,7 +670,7 @@ export function EntrySheet({
             <EntryBody
                 active={row !== null}
                 key={shown.id}
-                onClose={closeToOpener}
+                onClose={onClose}
                 author={author}
                 onDelete={setDoomed}
                 onEditMerchant={onEditMerchant}
@@ -690,10 +684,16 @@ export function EntrySheet({
     }
     const panel = (
         <Sheet onOpenChange={(isOpen) => (isOpen ? undefined : onClose())} open={open} side={wide ? "right" : "bottom"}>
-            <SheetContent className="flex min-h-0 flex-col" showClose={false} size={wide ? "auto" : "full"}>
+            <SheetContent
+                className="flex min-h-0 flex-col"
+                data-entry-sheet
+                finalFocus={openerFocus}
+                showClose={false}
+                size={wide ? "auto" : "full"}
+            >
                 <PanelBar
                     more={more}
-                    onClose={closeToOpener}
+                    onClose={onClose}
                     onStep={onStep}
                     position={position}
                     queue={queue}
