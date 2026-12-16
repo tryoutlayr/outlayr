@@ -1,19 +1,16 @@
 import File01Icon from "@hugeicons/core-free-icons/File01Icon";
 import ImageAdd01Icon from "@hugeicons/core-free-icons/ImageAdd01Icon";
-import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useEventListener, useOnMount } from "@outlayr/shared/lifecycle";
-import { Alert } from "panelui-web/alert";
-import { Button } from "panelui-web/button";
-import { Dialog } from "panelui-web/dialog";
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
-import { FlowDialog } from "@/components/dashboard/accounts/fields";
 import type { AccountFlow } from "@/components/dashboard/accounts/flows";
 import { AiConsentActions, AiConsentPrompt } from "@/components/dashboard/ai-consent-prompt";
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
+import { Button } from "@/components/ui/button";
+import { DialogFrame } from "@/components/ui/dialog";
 import { allowAi, hasAiConsent } from "@/lib/ai-consent";
 import { openPaywall } from "@/lib/paywall-trigger";
 import { isReceiptFile, receiptImage, scanReceipt, scannedEntry } from "@/lib/receipt-scan";
@@ -40,50 +37,20 @@ const fileIn = (items: Iterable<{ getAsFile?: () => File | null }> | FileList | 
 
 function FileBox({ file }: { file: File }) {
     return (
-        <div className="text-app-body flex min-h-14 items-center justify-center gap-2 border px-4">
-            <HugeiconsIcon className="text-muted-foreground flex-none" icon={File01Icon} size={18} />
-            <span className="truncate">{file.name}</span>
+        <div className="text-app-body flex min-h-12 items-center gap-2.5 border-y py-2">
+            <HugeiconsIcon className="text-muted-foreground flex-none" icon={File01Icon} size={16} />
+            <span className="min-w-0 flex-1 truncate">{file.name}</span>
         </div>
     );
 }
 
-/** Where the scan is, as words that change in place. Nothing loops while the provider reads. */
-function Steps({ phase }: { phase: "preparing" | "reading" }) {
-    const { preparing, reading } = useIntlayer("dashboard-receipt");
-    const steps = [
-        { done: phase === "reading", key: "preparing", label: preparing },
-        { done: false, key: "reading", label: reading },
-    ] as const;
-    return (
-        <ol aria-live="polite" className="text-app-label flex flex-col gap-1.5">
-            {steps.map((step) => {
-                const current = step.key === phase;
-                return (
-                    <li
-                        className={`flex items-center gap-2 ${current || step.done ? "" : "text-muted-foreground"}`}
-                        key={step.key}
-                    >
-                        <span aria-hidden className="flex size-4 items-center justify-center">
-                            {step.done ? (
-                                <HugeiconsIcon className="text-app-tint" icon={Tick02Icon} size={16} />
-                            ) : (
-                                <i className={`size-1.5 rounded-full ${current ? "bg-foreground" : "bg-border"}`} />
-                            )}
-                        </span>
-                        {step.label}
-                    </li>
-                );
-            })}
-        </ol>
-    );
-}
-
 function DropZone({ onChoose, onFile }: { onChoose: () => void; onFile: (file: File) => void }) {
-    const { choose, drop, intro, limit } = useIntlayer("dashboard-receipt");
+    const { drop, limit } = useIntlayer("dashboard-receipt");
     const [over, setOver] = useState(false);
     return (
-        <div
-            className={`rounded-app-lg flex h-[220px] flex-col items-center justify-center border border-dashed px-4 text-center transition-colors ${over ? "border-app-tint bg-app-tint/5" : "bg-app-fill border-app-ghost"}`}
+        <button
+            className={`rounded-app-lg flex h-[180px] w-full flex-col items-center justify-center border border-dashed px-4 text-center transition-colors ${over ? "border-app-tint bg-app-tint/5" : "bg-app-fill border-app-ghost hover:border-app-edge"}`}
+            onClick={onChoose}
             onDragLeave={() => setOver(false)}
             onDragOver={(event) => {
                 event.preventDefault();
@@ -97,32 +64,33 @@ function DropZone({ onChoose, onFile }: { onChoose: () => void; onFile: (file: F
                     onFile(file);
                 }
             }}
+            type="button"
         >
-            <HugeiconsIcon className="text-muted-foreground" icon={ImageAdd01Icon} size={24} />
-            <p className="text-app-body mt-2.5 font-medium">{intro}</p>
-            <p className="text-app-caption text-muted-foreground mt-1">
-                {drop} · {limit}
-            </p>
-            <Button className="mt-4" onClick={onChoose} size="sm" variant="outline">
-                {choose}
-            </Button>
-        </div>
+            <HugeiconsIcon className="text-muted-foreground" icon={ImageAdd01Icon} size={22} />
+            <span className="text-app-body mt-2.5 font-medium">{drop}</span>
+            <span className="text-app-caption text-muted-foreground mt-1">{limit}</span>
+        </button>
     );
 }
 
 export function ReceiptDialog({
     flow,
     onClose,
+    onExited,
     onSwitch,
+    open = true,
 }: {
     flow: Extract<AccountFlow, { kind: "receipt" }>;
     onClose: () => void;
+    onExited?: () => void;
     onSwitch: (flow: AccountFlow) => void;
+    open?: boolean;
 }) {
     const committer = useLedgerCommitter();
     const { locale } = useLocale();
     const words = useIntlayer("dashboard-receipt");
     const { action } = useIntlayer("dashboard-voice");
+    const { title: consentTitle } = useIntlayer("ai-consent");
     const { cancel } = useIntlayer("dashboard-accounts").flows;
     const input = useRef<HTMLInputElement>(null);
     const latest = useRef(0);
@@ -223,11 +191,18 @@ export function ReceiptDialog({
         setPhase({ kind: "pick" });
     };
 
+    let title: ReactNode = words.title;
     let body: ReactNode = null;
     let footer: ReactNode = null;
     if (phase.kind === "consent") {
+        title = consentTitle;
         body = (
-            <AiConsentPrompt feature={words.consent.feature} fine={words.consent.fine} sends={words.consent.sends} />
+            <AiConsentPrompt
+                feature={words.consent.feature}
+                fine={words.consent.fine}
+                sends={words.consent.sends}
+                showTitle={false}
+            />
         );
         footer = (
             <AiConsentActions
@@ -253,11 +228,11 @@ export function ReceiptDialog({
         );
         footer = (
             <>
-                <Button onClick={onClose} variant="secondary">
-                    {cancel}
-                </Button>
-                <Button onClick={byHand} variant="secondary">
+                <Button onClick={byHand} type="button" variant="secondary">
                     {words.byHand}
+                </Button>
+                <Button onClick={choose} type="button">
+                    {words.choose}
                 </Button>
             </>
         );
@@ -265,28 +240,34 @@ export function ReceiptDialog({
         body = (
             <div className="flex flex-col gap-3">
                 <FileBox file={phase.file} />
-                <Steps phase={phase.kind} />
+                <p aria-live="polite" className="text-app-label text-muted-foreground">
+                    {phase.kind === "preparing" ? words.preparing : words.reading}
+                </p>
             </div>
         );
         footer = (
-            <Button onClick={stop} variant="secondary">
-                {cancel}
-            </Button>
+            <>
+                <Button onClick={stop} type="button" variant="secondary">
+                    {cancel}
+                </Button>
+                <Button onClick={byHand} type="button">
+                    {words.byHand}
+                </Button>
+            </>
         );
     } else {
         const { file, reason } = phase;
         body = (
             <div className="flex flex-col gap-3">
                 {file ? <FileBox file={file} /> : null}
-                <Alert tone="destructive" variant="plain">
-                    <Alert.Icon />
-                    <Alert.Title>{failures[reason]}</Alert.Title>
-                </Alert>
+                <p className="text-app-warn text-app-label" role="alert">
+                    {failures[reason]}
+                </p>
             </div>
         );
         footer = (
             <>
-                <Button className="sm:me-auto" onClick={byHand} variant="secondary">
+                <Button onClick={byHand} type="button" variant="secondary">
                     {words.byHand}
                 </Button>
                 {reason === "notEntitled" ? (
@@ -295,30 +276,42 @@ export function ReceiptDialog({
                             onClose();
                             openPaywall("captures");
                         }}
-                        variant="outline"
+                        type="button"
+                        variant="secondary"
                     >
                         {action.plan}
                     </Button>
                 ) : null}
-                <Button onClick={choose} variant={file && SECOND_TRY.has(reason) ? "secondary" : "default"}>
-                    {words.chooseAnother}
-                </Button>
                 {file && SECOND_TRY.has(reason) ? (
                     <Button
                         onClick={() => {
                             void read(file);
                         }}
+                        type="button"
                     >
                         {words.retry}
                     </Button>
                 ) : null}
+                <Button
+                    onClick={choose}
+                    type="button"
+                    variant={file && SECOND_TRY.has(reason) ? "secondary" : "default"}
+                >
+                    {words.chooseAnother}
+                </Button>
             </>
         );
     }
 
     return (
-        <FlowDialog label={words.title}>
-            <Dialog.Body>
+        <DialogFrame
+            footer={footer}
+            onOpenChange={(next) => (next ? null : onClose())}
+            onOpenChangeComplete={(next) => (next ? null : onExited?.())}
+            open={open}
+            title={title}
+        >
+            <div className="flex flex-col gap-3">
                 {body}
                 <input
                     accept="image/*,application/pdf"
@@ -333,8 +326,7 @@ export function ReceiptDialog({
                     ref={input}
                     type="file"
                 />
-            </Dialog.Body>
-            <Dialog.Footer>{footer}</Dialog.Footer>
-        </FlowDialog>
+            </div>
+        </DialogFrame>
     );
 }

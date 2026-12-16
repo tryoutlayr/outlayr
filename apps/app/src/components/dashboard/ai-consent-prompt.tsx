@@ -5,11 +5,21 @@ import { useIntlayer } from "react-intlayer";
 import { SiteLink } from "@/components/site-link";
 
 /** What one AI feature sends and keeps, asked before anything leaves the browser. */
-export function AiConsentPrompt({ feature, fine, sends }: { feature: ReactNode; fine: ReactNode; sends: ReactNode }) {
+export function AiConsentPrompt({
+    feature,
+    fine,
+    sends,
+    showTitle = true,
+}: {
+    feature: ReactNode;
+    fine: ReactNode;
+    sends: ReactNode;
+    showTitle?: boolean;
+}) {
     const { privacy, privacyHash, title } = useIntlayer("ai-consent");
     return (
         <div className="text-app-label flex flex-col gap-3">
-            <h3 className="text-app-title font-semibold">{title}</h3>
+            {showTitle ? <h3 className="text-app-title font-semibold">{title}</h3> : null}
             <div className="border-y py-2.5">
                 <p className="font-medium">{feature}</p>
                 <p className="text-muted-foreground">{sends}</p>

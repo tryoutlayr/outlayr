@@ -1,4 +1,5 @@
 import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
+import ArrowLeft01Icon from "@hugeicons/core-free-icons/ArrowLeft01Icon";
 import ArrowUp01Icon from "@hugeicons/core-free-icons/ArrowUp01Icon";
 import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
 import Copy01Icon from "@hugeicons/core-free-icons/Copy01Icon";
@@ -11,7 +12,7 @@ import Store01Icon from "@hugeicons/core-free-icons/Store01Icon";
 import TickDouble02Icon from "@hugeicons/core-free-icons/TickDouble02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { accountLook } from "@outlayr/money/ledger-log";
-import { useOnMount, useTimers } from "@outlayr/shared/lifecycle";
+import { useOnChange, useOnMount, useTimers } from "@outlayr/shared/lifecycle";
 import { useHotkeys } from "@tanstack/react-hotkeys";
 import { Link } from "@tanstack/react-router";
 import { Button } from "panelui-web/button";
@@ -24,8 +25,10 @@ import { useIntlayer } from "react-intlayer";
 import { useAccountFlows } from "@/components/dashboard/accounts/flows";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { AccountTile, FeeTile, MerchantTile } from "@/components/ledger/tiles";
+import { Button as AppButton } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { IconButton } from "@/components/ui/icon-button";
+import { Kbd as KeyCap } from "@/components/ui/kbd";
 import { MenuContent } from "@/components/ui/menu-content";
 import { SheetContent } from "@/components/ui/sheet-content";
 import { SheetRow } from "@/components/ui/sheet-row";
@@ -35,18 +38,24 @@ import { useDisplayFormat } from "@/lib/ledger-settings";
 import { photoSrc } from "@/lib/photo-src";
 
 import { catalogOf } from "../home/catalog";
-import { timeOfDay, useCategoryName, useDateFormat } from "../home/format";
+import { timeOfDay, useCategoryName } from "../home/format";
 import { figureOf } from "../home/rows";
 import type { FoldedRow } from "../home/rows";
 import { useWide } from "../insights/use-wide";
-import { EntryEditor, useRepeatNames } from "./entry-form";
+import { EntryEditor } from "./entry-editor-lazy";
+import { useRepeatNames } from "./entry-form-parts";
+import { EntryPane } from "./entry-pane";
 import { EntryRecord } from "./entry-record";
 import { installmentTags, tally, transferMoves } from "./model";
+import { QueueBarTitle, QueueDone } from "./review-queue";
+import type { QueueChromeProps } from "./review-queue";
 import { useRowWrites } from "./row-actions";
-import { RuleDialog } from "./rule-dialog";
-import { TransferEditor } from "./transfer-editor";
+import { RuleDialog } from "./rule-dialog-lazy";
+import { TransferEditor } from "./transfer-editor-lazy";
 import { TransferImpact } from "./transfer-impact";
+import { TxEmpty } from "./tx-empty";
 import { useWeekday } from "./use-day-title";
+import { useHandler } from "./use-handler";
 
 const ISO_CURRENCY = /^[A-Z]{3,4}$/u;
 function Line({ children, label, onPress }: { children: ReactNode; label: ReactNode; onPress?: () => void }) {
@@ -84,15 +93,41 @@ function PanelBar({
     onClose,
     onStep,
     position,
+    queue,
     title,
 }: {
     more: ReactNode;
     onClose: () => void;
     onStep: (by: 1 | -1) => void;
     position?: ReactNode;
+    queue?: QueueChromeProps;
     title: ReactNode;
 }) {
     const { detail } = useIntlayer("dashboard-transactions");
+    if (queue) {
+        return (
+            <div className="flex min-h-[54px] shrink-0 items-center gap-1.5 border-b px-2 sm:gap-2 sm:px-4">
+                <IconButton
+                    className="max-sm:-ms-1"
+                    icon={ArrowLeft01Icon}
+                    label={detail.hints.close.value}
+                    onClick={onClose}
+                    size="sm"
+                />
+                <Sheet.Title className="text-app-label flex min-w-0 flex-1 items-center font-normal">
+                    <QueueBarTitle label={queue.label} position={queue.position} total={queue.total} />
+                </Sheet.Title>
+                {more}
+                <IconButton
+                    className="ms-1 max-sm:hidden"
+                    icon={Cancel01Icon}
+                    label={detail.hints.close.value}
+                    onClick={onClose}
+                    size="sm"
+                />
+            </div>
+        );
+    }
     return (
         <div className="flex min-h-[62px] shrink-0 items-center gap-0 border-b px-2 sm:gap-2 sm:px-5">
             <Sheet.Title className="text-app-body max-sm:text-app-label min-w-0 flex-1 py-2 font-medium tracking-tight wrap-anywhere">
@@ -185,11 +220,12 @@ interface MoreMenuProps {
     row: FoldedRow;
     onClose: () => void;
     onDelete: () => void;
+    onEditAllFields?: () => void;
     onEditMerchant?: () => void;
     onLogAgain?: () => void;
 }
 
-function MoreMenu({ row, onClose, onDelete, onEditMerchant, onLogAgain }: MoreMenuProps) {
+function MoreMenu({ row, onClose, onDelete, onEditAllFields, onEditMerchant, onLogAgain }: MoreMenuProps) {
     const { id } = row;
     const { ledger } = useDashboard();
     const { review } = useIntlayer("dashboard-ledger");
@@ -239,6 +275,12 @@ function MoreMenu({ row, onClose, onDelete, onEditMerchant, onLogAgain }: MoreMe
                             {merchant.edit}
                         </Menu.Item>
                     ) : null}
+                    {onEditAllFields ? (
+                        <Menu.Item onClick={onEditAllFields}>
+                            <HugeiconsIcon icon={PencilEdit02Icon} size={15} />
+                            {detail.allFields}
+                        </Menu.Item>
+                    ) : null}
                     <Menu.Separator />
                     <Menu.Item onClick={onDelete} variant="destructive">
                         <HugeiconsIcon icon={Delete02Icon} size={15} />
@@ -251,14 +293,250 @@ function MoreMenu({ row, onClose, onDelete, onEditMerchant, onLogAgain }: MoreMe
     );
 }
 
+function EntryMore({
+    row,
+    onClose,
+    onDelete,
+    onEditAllFields,
+    onEditMerchant,
+}: {
+    row: FoldedRow;
+    onClose: () => void;
+    onDelete: () => void;
+    onEditAllFields?: () => void;
+    onEditMerchant?: (id: string) => void;
+}) {
+    const { ledger } = useDashboard();
+    const { open } = useAccountFlows();
+    if ("fromId" in row) {
+        return <MoreMenu row={row} onClose={onClose} onDelete={onDelete} onEditAllFields={onEditAllFields} />;
+    }
+    const doc = editableDoc(ledger.books, row.id);
+    const logAgain = doc
+        ? () => {
+              onClose();
+              open({ from: row.id, kind: "entry" });
+          }
+        : undefined;
+    const editMerchant = row.feeFor === null && onEditMerchant ? () => onEditMerchant(row.id) : undefined;
+    return (
+        <MoreMenu
+            row={row}
+            onClose={onClose}
+            onDelete={onDelete}
+            onEditAllFields={onEditAllFields}
+            onEditMerchant={editMerchant}
+            onLogAgain={logAgain}
+        />
+    );
+}
+
+function DetailBar({
+    more,
+    onActions,
+    onStep,
+    position,
+    queue,
+}: {
+    more: ReactNode;
+    onActions?: () => void;
+    onStep: (by: 1 | -1) => void;
+    position?: ReactNode;
+    queue?: QueueChromeProps;
+}) {
+    const { detail } = useIntlayer("dashboard-transactions");
+    const { selection } = useIntlayer("dashboard-ledger");
+    return (
+        <div className="flex min-h-[54px] shrink-0 items-center gap-2 border-b">
+            <span className="text-muted-foreground text-app-caption min-w-0 flex-1 truncate font-mono tabular-nums">
+                {queue ? (
+                    <QueueBarTitle label={queue.label} position={queue.position} total={queue.total} />
+                ) : (
+                    (position ?? detail.entryDetails)
+                )}
+            </span>
+            <div className="flex shrink-0 items-center gap-0.5">
+                {onActions ? (
+                    <AppButton
+                        className="text-app-label h-8 gap-1.5 px-2 font-normal"
+                        onClick={onActions}
+                        type="button"
+                        variant="ghost"
+                    >
+                        <span>{selection.actions}</span>
+                        <KeyCap>⌘K</KeyCap>
+                    </AppButton>
+                ) : null}
+                <AppButton
+                    aria-label={detail.previous.value}
+                    className="text-app-label h-8 gap-1.5 px-2 font-normal"
+                    onClick={() => onStep(-1)}
+                    type="button"
+                    variant="ghost"
+                >
+                    <KeyCap>K</KeyCap>
+                    <span>{detail.previousShort}</span>
+                </AppButton>
+                <AppButton
+                    aria-label={detail.next.value}
+                    className="text-app-label h-8 gap-1.5 px-2 font-normal"
+                    onClick={() => onStep(1)}
+                    type="button"
+                    variant="ghost"
+                >
+                    <KeyCap>J</KeyCap>
+                    <span>{detail.nextShort}</span>
+                </AppButton>
+                {more}
+            </div>
+        </div>
+    );
+}
+
+const canDeskPane = (ledger: Ledger, row: FoldedRow | null) =>
+    row !== null &&
+    ("fromId" in row
+        ? ledger.books.transfers.some((each) => each.localId === row.id && each.deletedAt === null)
+        : editableDoc(ledger.books, row.id) !== undefined);
+
+interface EntryDetailProps {
+    author?: string | null;
+    categoryRequest?: number;
+    editAllRequest?: number;
+    onActions?: () => void;
+    onClose: () => void;
+    onDelete: (row: FoldedRow) => void;
+    onEditMerchant?: (id: string) => void;
+    onStep: (by: 1 | -1) => void;
+    position?: ReactNode;
+    queue?: QueueChromeProps;
+    revision?: number;
+    row: FoldedRow | null;
+    step?: "next" | "prev";
+}
+
+/** The entry beside the list on desktop: the same read view and editors, docked instead of in a sheet. */
+export function EntryDetail({
+    author,
+    categoryRequest,
+    editAllRequest,
+    onActions,
+    onClose,
+    onDelete,
+    onEditMerchant,
+    onStep,
+    position,
+    queue,
+    revision,
+    row,
+    step,
+}: EntryDetailProps) {
+    const { ledger } = useDashboard();
+    const { detail } = useIntlayer("dashboard-transactions");
+    const [doomed, setDoomed] = useState<FoldedRow | null>(null);
+    const [allFieldsFor, setAllFieldsFor] = useState<string | null>(null);
+    useOnChange([row?.id], () => {
+        setAllFieldsFor(null);
+        return undefined;
+    });
+    useOnChange([editAllRequest], () => {
+        if (row && canDeskPane(ledger, row)) {
+            setAllFieldsFor(row.id);
+        }
+        return undefined;
+    });
+    const canEditAll = canDeskPane(ledger, row);
+    let content: ReactNode;
+    if (row && canEditAll) {
+        content = (
+            <EntryPane
+                active
+                author={author}
+                categoryRequest={categoryRequest}
+                editingAll={allFieldsFor === row.id}
+                key={row.id}
+                keys="inline"
+                onClose={onClose}
+                onDelete={() => setDoomed(row)}
+                onEditAllDone={() => setAllFieldsFor(null)}
+                onEditAllFields={() => setAllFieldsFor(row.id)}
+                onEditMerchant={onEditMerchant}
+                queue={queue}
+                onStep={onStep}
+                revision={revision}
+                row={row}
+                step={step}
+            />
+        );
+    } else if (row) {
+        content = (
+            <EntryBody
+                active
+                author={author}
+                key={row.id}
+                keys="inline"
+                onClose={onClose}
+                onDelete={setDoomed}
+                onEditMerchant={onEditMerchant}
+                onStep={onStep}
+                revision={revision}
+                row={row}
+                step={step}
+            />
+        );
+    } else {
+        content = (
+            <div className="grid min-h-0 flex-1 place-items-center">
+                <TxEmpty body={detail.noSelection.line} title={detail.noSelection.title} />
+            </div>
+        );
+    }
+    return (
+        <div className="app-tx-detail flex min-h-0 flex-1 flex-col">
+            <DetailBar
+                more={
+                    row ? (
+                        <EntryMore
+                            onClose={onClose}
+                            onDelete={() => setDoomed(row)}
+                            onEditAllFields={canEditAll ? () => setAllFieldsFor(row.id) : undefined}
+                            onEditMerchant={onEditMerchant}
+                            row={row}
+                        />
+                    ) : null
+                }
+                onStep={onStep}
+                onActions={onActions}
+                position={position}
+                queue={queue}
+            />
+            {content}
+            <DeleteDialog
+                onClose={() => setDoomed(null)}
+                onDelete={() => {
+                    const target = doomed;
+                    setDoomed(null);
+                    if (target) {
+                        onDelete(target);
+                    }
+                }}
+                row={doomed}
+            />
+        </div>
+    );
+}
+
 export type EntryStart = "account" | "category" | "edit";
 
 interface EntrySheetProps {
     author?: string | null;
+    body?: "desk";
     onClose: () => void;
     onDelete: (row: FoldedRow) => void;
     onEditMerchant?: (id: string) => void;
+    open?: boolean;
     position?: ReactNode;
+    queue?: QueueChromeProps;
     /** Bumped when something outside the editor rewrote the entry, so the editor drops what it read before. */
     revision?: number;
     onStep: (by: 1 | -1) => void;
@@ -270,20 +548,28 @@ interface EntrySheetProps {
 /** One entry or transfer, floating over the list: read first, then edit in place. */
 export function EntrySheet({
     author,
+    body: bodyMode,
     onClose,
     onDelete,
     onEditMerchant,
+    open: openProp,
     onStep,
     position,
+    queue,
     revision,
     row,
     start,
     step,
 }: EntrySheetProps) {
     const wide = useWide();
-    const { detail } = useIntlayer("dashboard-transactions");
     const { ledger } = useDashboard();
-    const { open } = useAccountFlows();
+    const { detail } = useIntlayer("dashboard-transactions");
+    const [allFieldsFor, setAllFieldsFor] = useState<string | null>(null);
+    useOnChange([row?.id], () => {
+        setAllFieldsFor(null);
+        return undefined;
+    });
+    const deskBody = bodyMode === "desk";
     // The sheet slides out after row clears, and it should carry the entry with it.
     const [shown, setShown] = useState(row);
     const [doomed, setDoomed] = useState<FoldedRow | null>(null);
@@ -301,59 +587,116 @@ export function EntrySheet({
                   );
         opener?.focus();
     };
-    const more = (() => {
-        if (!row) {
-            return null;
-        }
-        const remove = () => setDoomed(row);
-        if ("fromId" in row) {
-            return <MoreMenu row={row} onClose={onClose} onDelete={remove} />;
-        }
-        const doc = editableDoc(ledger.books, row.id);
-        const logAgain = doc
-            ? () => {
-                  onClose();
-                  open({ from: row.id, kind: "entry" });
-              }
-            : undefined;
-        const editMerchant = row.feeFor === null && onEditMerchant ? () => onEditMerchant(row.id) : undefined;
-        return (
-            <MoreMenu
-                row={row}
-                onClose={onClose}
-                onDelete={remove}
-                onEditMerchant={editMerchant}
-                onLogAgain={logAgain}
-            />
-        );
-    })();
-    const body = shown ? (
-        <EntryBody
-            active={row !== null}
-            key={shown.id}
-            onClose={closeToOpener}
-            author={author}
-            onDelete={setDoomed}
+    const open = openProp ?? row !== null;
+    const deskPane = deskBody && canDeskPane(ledger, shown);
+    const moreRow = queue ? row : (row ?? null);
+    const more = moreRow ? (
+        <EntryMore
+            onClose={onClose}
+            onDelete={() => setDoomed(moreRow)}
+            onEditAllFields={deskPane ? () => setAllFieldsFor(moreRow.id) : undefined}
             onEditMerchant={onEditMerchant}
-            onStep={onStep}
-            revision={revision}
-            row={shown}
-            start={start}
-            step={step}
+            row={moreRow}
         />
     ) : null;
+    let body: ReactNode = null;
+    if (queue) {
+        if (queue.done) {
+            body = (
+                <div
+                    className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto py-6"
+                    data-motion="dissolve"
+                >
+                    <QueueDone
+                        empty={queue.empty}
+                        onExit={queue.onExit}
+                        onReviewSkipped={queue.onReviewSkipped}
+                        skipped={queue.skippedCount}
+                    />
+                </div>
+            );
+        } else if (row && canDeskPane(ledger, row)) {
+            body = (
+                <EntryPane
+                    active
+                    author={author}
+                    editingAll={allFieldsFor === row.id}
+                    key={row.id}
+                    keys="sheet"
+                    onClose={closeToOpener}
+                    onDelete={() => setDoomed(row)}
+                    onEditAllDone={() => setAllFieldsFor(null)}
+                    onEditAllFields={() => setAllFieldsFor(row.id)}
+                    onEditMerchant={onEditMerchant}
+                    onStep={onStep}
+                    queue={queue}
+                    revision={revision}
+                    row={row}
+                    step={step}
+                />
+            );
+        } else if (row) {
+            body = (
+                <EntryBody
+                    active
+                    key={row.id}
+                    onClose={closeToOpener}
+                    author={author}
+                    onDelete={setDoomed}
+                    onEditMerchant={onEditMerchant}
+                    onStep={onStep}
+                    revision={revision}
+                    row={row}
+                    start={start}
+                    step={step}
+                />
+            );
+        }
+    } else if (shown && deskPane) {
+        body = (
+            <EntryPane
+                active={row !== null}
+                author={author}
+                editingAll={allFieldsFor === shown.id}
+                key={shown.id}
+                keys="sheet"
+                onClose={closeToOpener}
+                onDelete={() => setDoomed(shown)}
+                onEditAllDone={() => setAllFieldsFor(null)}
+                onEditAllFields={() => setAllFieldsFor(shown.id)}
+                onEditMerchant={onEditMerchant}
+                onStep={onStep}
+                revision={revision}
+                row={shown}
+                step={step}
+            />
+        );
+    } else if (shown) {
+        body = (
+            <EntryBody
+                active={row !== null}
+                key={shown.id}
+                onClose={closeToOpener}
+                author={author}
+                onDelete={setDoomed}
+                onEditMerchant={onEditMerchant}
+                onStep={onStep}
+                revision={revision}
+                row={shown}
+                start={start}
+                step={step}
+            />
+        );
+    }
     const panel = (
-        <Sheet
-            onOpenChange={(isOpen) => (isOpen ? undefined : onClose())}
-            open={row !== null}
-            side={wide ? "right" : "bottom"}
-        >
+        <Sheet onOpenChange={(isOpen) => (isOpen ? undefined : onClose())} open={open} side={wide ? "right" : "bottom"}>
             <SheetContent className="flex min-h-0 flex-col" showClose={false} size={wide ? "auto" : "full"}>
                 <PanelBar
                     more={more}
                     onClose={closeToOpener}
                     onStep={onStep}
                     position={position}
+                    queue={queue}
                     title={shown && "fromId" in shown ? detail.transferDetails : detail.entryDetails}
                 />
                 {body}
@@ -387,8 +730,8 @@ function DeleteDialog({
 }) {
     const { ledger } = useDashboard();
     const { confirm: copy } = useIntlayer("dashboard-shell");
+    const { bulk } = useIntlayer("dashboard-ledger");
     const categoryName = useCategoryName();
-    const date = useDateFormat();
     const { money } = useDisplayFormat();
     const [shown, setShown] = useState(row);
     if (row && row !== shown) {
@@ -401,21 +744,11 @@ function DeleteDialog({
         const { amount } = figureOf(ledger, shown);
         if ("fromId" in shown) {
             const name = `${ledger.accounts.get(shown.fromId)?.name ?? ""} → ${ledger.accounts.get(shown.toId)?.name ?? ""}`;
-            return `${copy.summary({ amount: money(amount, ledger.currency), date: date.day(shown.day), name }).value} ${copy.transfer.value}`;
+            return `${name}, ${money(amount, ledger.currency)}. ${bulk.deleteBody.value}`;
         }
         const category = ledger.categories.get(shown.topId);
         const name = shown.note.trim() || (category ? categoryName(category) : "");
-        const summary = copy.summary({
-            amount: money(shown.income ? amount : -amount, ledger.currency, "always"),
-            date: date.day(shown.day),
-            name,
-        }).value;
-        const account = shown.accountId === null ? undefined : ledger.accounts.get(shown.accountId)?.name;
-        if (account === undefined || shown.at > ledger.now) {
-            return summary;
-        }
-        const balance = shown.income ? copy.balanceDown({ account }) : copy.balanceUp({ account });
-        return `${summary} ${balance.value}`;
+        return `${name}, ${money(amount, ledger.currency)}. ${bulk.deleteBody.value}`;
     };
     return (
         <ConfirmDialog
@@ -430,7 +763,6 @@ function DeleteDialog({
         />
     );
 }
-
 /** The live plan an entry belongs to, as one of its charges or as the purchase it pays off. */
 function planOf(ledger: Ledger, rowId: string, installmentId: string | null | undefined) {
     const charged = installmentId
@@ -629,16 +961,31 @@ function useSheetKeys(
     onDelete: () => void,
     onStep: (by: 1 | -1) => void,
     onCategory: (() => void) | undefined,
-    active: boolean
+    active: boolean,
+    mode: "sheet" | "inline" = "sheet"
 ) {
+    const sheet = mode === "sheet";
+    const close = useHandler(onClose);
+    const remove = useHandler(onDelete);
+    const next = useHandler(() => onStep(1));
+    const previous = useHandler(() => onStep(-1));
+    const category = useHandler(() => onCategory?.());
     useHotkeys(
         [
-            { callback: onClose, hotkey: "Escape" },
-            { callback: onDelete, hotkey: "Delete" },
-            { callback: onDelete, hotkey: "Backspace" },
-            { callback: () => onCategory?.(), hotkey: "C", options: { enabled: active && onCategory !== undefined } },
-            { callback: () => onStep(1), hotkey: "J" },
-            { callback: () => onStep(-1), hotkey: "K" },
+            ...(sheet
+                ? [
+                      { callback: close, hotkey: "Escape" as const },
+                      { callback: next, hotkey: "J" as const },
+                      { callback: previous, hotkey: "K" as const },
+                  ]
+                : []),
+            { callback: remove, hotkey: "Delete" as const },
+            { callback: remove, hotkey: "Backspace" as const },
+            {
+                callback: category,
+                hotkey: "C" as const,
+                options: { enabled: active && onCategory !== undefined },
+            },
         ],
         { enabled: active, ignoreDefaultPrevented: true }
     );
@@ -679,8 +1026,10 @@ function EntryBody({
     row,
     start,
     step,
+    keys = "sheet",
 }: Omit<EntrySheetProps, "position" | "row"> & {
     active: boolean;
+    keys?: "sheet" | "inline";
     row: FoldedRow;
 }) {
     const { ledger } = useDashboard();
@@ -701,7 +1050,7 @@ function EntryBody({
             setEditing("category");
         }
     };
-    useSheetKeys(onClose, remove, onStep, doc ? openCategory : undefined, active);
+    useSheetKeys(onClose, remove, onStep, doc ? openCategory : undefined, active, keys);
     const done = (
         <Actions
             primary={

@@ -1,8 +1,9 @@
-import { AlertDialog } from "panelui-web/alert-dialog";
 import type { AlertDialogTone } from "panelui-web/alert-dialog";
+import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 
-import { AlertDialogContent } from "./alert-dialog-content";
+import { Button } from "./button";
+import { DialogFrame } from "./dialog";
 
 interface ConfirmDialogProps {
     action: ReactNode;
@@ -10,7 +11,8 @@ interface ConfirmDialogProps {
     body: ReactNode;
     bodyClassName?: string;
     cancel: ReactNode;
-    onAction: () => void;
+    /** A returned promise keeps the dialog open and busy until it settles, and open after a rejection. */
+    onAction: (() => void) | (() => Promise<void>);
     onOpenChange: (open: boolean) => void;
     open: boolean;
     title: ReactNode;
@@ -31,18 +33,56 @@ export function ConfirmDialog({
     titleClassName,
     tone,
 }: ConfirmDialogProps) {
+    const cancelButton = useRef<HTMLButtonElement>(null);
+    const [busy, setBusy] = useState(false);
+    const act = () => {
+        const result = onAction();
+        if (!(result instanceof Promise)) {
+            onOpenChange(false);
+            return;
+        }
+        setBusy(true);
+        result
+            .then(() => {
+                setBusy(false);
+                onOpenChange(false);
+            })
+            .catch(() => setBusy(false));
+    };
     return (
-        <AlertDialog onOpenChange={onOpenChange} open={open}>
-            <AlertDialogContent tone={tone}>
-                <AlertDialog.Title className={titleClassName}>{title}</AlertDialog.Title>
-                <AlertDialog.Description className={bodyClassName}>{body}</AlertDialog.Description>
-                <AlertDialog.Footer>
-                    <AlertDialog.Cancel>{cancel}</AlertDialog.Cancel>
-                    <AlertDialog.Action className={actionClassName} onClick={onAction}>
+        <DialogFrame
+            description={body}
+            descriptionClassName={bodyClassName}
+            footer={
+                <>
+                    <Button
+                        disabled={busy}
+                        onClick={() => onOpenChange(false)}
+                        ref={cancelButton}
+                        type="button"
+                        variant="secondary"
+                    >
+                        {cancel}
+                    </Button>
+                    <Button
+                        aria-busy={busy || undefined}
+                        className={actionClassName}
+                        disabled={busy}
+                        onClick={act}
+                        type="button"
+                        variant={tone === "destructive" ? "destructive" : "default"}
+                    >
                         {action}
-                    </AlertDialog.Action>
-                </AlertDialog.Footer>
-            </AlertDialogContent>
-        </AlertDialog>
+                    </Button>
+                </>
+            }
+            initialFocus={cancelButton}
+            onOpenChange={(next) => (busy ? undefined : onOpenChange(next))}
+            open={open}
+            role="alertdialog"
+            showCloseButton={false}
+            title={title}
+            titleClassName={titleClassName}
+        />
     );
 }

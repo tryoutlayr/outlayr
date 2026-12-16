@@ -1,10 +1,6 @@
 import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { accountLook } from "@outlayr/money/ledger-log";
-import { Button } from "panelui-web/button";
-import { Dialog } from "panelui-web/dialog";
-import { Menu } from "panelui-web/menu";
-import { Select } from "panelui-web/select";
 import { useId, useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
@@ -13,11 +9,17 @@ import { useLedgerDb } from "@/components/dashboard/accounts/flows";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
 import { AccountTile, MerchantTile } from "@/components/ledger/tiles";
+import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { DialogContent } from "@/components/ui/dialog-content";
-import { MenuContent } from "@/components/ui/menu-content";
-import { SelectContent } from "@/components/ui/select-content";
-import { TextField } from "@/components/ui/text-field";
+import { DialogFrame } from "@/components/ui/dialog";
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
+import { Pick } from "@/components/ui/pick";
 import { recordBooks, tagBooks as tagBooksOf } from "@/lib/ledger-db";
 import { photoSrc } from "@/lib/photo-src";
 import { ruleFromPicks, selectionSeedOf } from "@/lib/rule-from-selection";
@@ -28,14 +30,14 @@ import { removed, ruleProblems, runOf, saved } from "@/lib/rules";
 import type { FoldedRow } from "../home/rows";
 import { useRulesData, useRuleWrites } from "../rules/data";
 import { useCategoryLook } from "../rules/parts";
-import { merchantOf, SUB_OPTION, useCategoryOptions } from "./entry-form";
+import { merchantOf, useCategoryOptions } from "./entry-form-parts";
 import { entryNotices } from "./use-delete";
 
-const ROW = "border-app-rule flex min-h-11 flex-wrap items-center gap-2 border-b py-2";
-const LABEL = "text-muted-foreground text-app-label w-18 shrink-0";
+const ROW = "border-app-rule flex min-h-11 flex-wrap items-center gap-2 border-b py-2 last:border-b-0";
+const LABEL = "text-muted-foreground text-app-label w-20 shrink-0";
 const CHIP =
     "border-app-rule rounded-app-sm text-app-label inline-flex min-h-app-control-sm max-w-full wrap-anywhere items-center gap-1.5 border px-2.5 font-medium";
-const SECTION = "text-app-body font-medium";
+const SECTION = "text-app-label text-muted-foreground";
 const TEXT_OPS = ["is", "contains", "startsWith"] as const satisfies readonly TextSeed["op"][];
 
 interface TextPick extends TextSeed {
@@ -58,17 +60,19 @@ function Row({
     const id = useId();
     return (
         <div className={ROW}>
-            <Checkbox
-                aria-labelledby={id}
-                checked={checked}
-                disabled={disabled}
-                onCheckedChange={onChecked}
-                size="sm"
-            />
+            {onChecked ? (
+                <Checkbox
+                    aria-labelledby={id}
+                    checked={checked}
+                    disabled={disabled}
+                    onCheckedChange={(next) => onChecked(next)}
+                    size="sm"
+                />
+            ) : null}
             <span className={LABEL} id={id}>
                 {label}
             </span>
-            <div className="flex min-w-0 flex-1 basis-32 flex-wrap items-center gap-2">{children}</div>
+            <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2">{children}</div>
         </div>
     );
 }
@@ -88,33 +92,25 @@ function TextRow({
     const options = TEXT_OPS.map((op) => ({ label: ops[op].value, value: op }));
     return (
         <Row checked={pick.checked} label={label} onChecked={(checked) => onChange({ ...pick, checked })}>
-            <Select
-                items={options}
-                onValueChange={(next) => {
-                    const op = TEXT_OPS.find((each) => each === next);
-                    if (op) {
-                        onChange({ ...pick, op });
-                    }
-                }}
-                value={pick.op}
-            >
-                <Select.Trigger aria-label={label} className="w-auto" size="sm">
-                    <Select.Value />
-                </Select.Trigger>
-                <SelectContent>
-                    {options.map((option) => (
-                        <Select.Item key={option.value} value={option.value}>
-                            {option.label}
-                        </Select.Item>
-                    ))}
-                </SelectContent>
-            </Select>
-            <span className={`${CHIP} min-w-0`}>
-                {pick.op === "is" && pick.field === "merchant" ? (
-                    <MerchantTile imageUrl={imageUrl} name={pick.value} size="sm" />
-                ) : null}
-                <span className="wrap-anywhere">{pick.value}</span>
-            </span>
+            <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
+                <Pick
+                    className="w-auto"
+                    onPick={(next) => {
+                        const op = TEXT_OPS.find((each) => each === next);
+                        if (op) {
+                            onChange({ ...pick, op });
+                        }
+                    }}
+                    options={options}
+                    value={pick.op}
+                />
+                <span className={`${CHIP} min-w-0`}>
+                    {pick.op === "is" && pick.field === "merchant" ? (
+                        <MerchantTile imageUrl={imageUrl} name={pick.value} size="sm" />
+                    ) : null}
+                    <span className="wrap-anywhere">{pick.value}</span>
+                </span>
+            </div>
         </Row>
     );
 }
@@ -122,10 +118,12 @@ function TextRow({
 interface RuleFormProps {
     onCreated: () => void;
     onDone: () => void;
+    onOpenChange: (open: boolean) => void;
+    open: boolean;
     picked: readonly FoldedRow[];
 }
 
-function RuleForm({ onCreated, onDone, picked }: RuleFormProps) {
+function RuleForm({ onCreated, onDone, onOpenChange, open, picked }: RuleFormProps) {
     const formId = useId();
     const words = useIntlayer("dashboard-transactions");
     const { ops } = useIntlayer("dashboard-rules");
@@ -252,24 +250,51 @@ function RuleForm({ onCreated, onDone, picked }: RuleFormProps) {
         return covered === 1 ? copy.fromOne : copy.from({ count: String(covered) });
     };
     return (
-        <form
-            id={formId}
-            onSubmit={(event) => {
-                event.preventDefault();
-                create();
+        <DialogFrame
+            description={from()}
+            footer={
+                <>
+                    <Button onClick={onDone} type="button" variant="secondary">
+                        {copy.cancel}
+                    </Button>
+                    <Button form={formId} type="submit">
+                        {copy.create}
+                    </Button>
+                </>
+            }
+            onOpenChange={(next) => {
+                if (!next) {
+                    onOpenChange(false);
+                }
             }}
+            open={open}
+            title={copy.create}
         >
-            <Dialog.Header description={from()} title={copy.create.value} />
-            <Dialog.Body className="flex flex-col gap-4">
-                <TextField
-                    autoFocus
-                    error={tried && problems.name !== null ? copy.nameRequired : null}
-                    label={copy.name}
-                    maxLength={60}
-                    onChange={(event) => setName(event.target.value)}
-                    value={name}
-                />
-                <div>
+            <form
+                className="flex flex-col gap-4"
+                id={formId}
+                noValidate
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    create();
+                }}
+            >
+                <label className="flex flex-col gap-1.5">
+                    <span className="text-app-label text-muted-foreground">{copy.name}</span>
+                    <Input
+                        aria-invalid={tried && problems.name !== null ? true : undefined}
+                        autoFocus
+                        maxLength={60}
+                        onChange={(event) => setName(event.target.value)}
+                        value={name}
+                    />
+                    {tried && problems.name !== null ? (
+                        <span className="text-app-warn text-app-label" role="alert">
+                            {copy.nameRequired}
+                        </span>
+                    ) : null}
+                </label>
+                <section className="flex flex-col">
                     <p className={SECTION}>{copy.when}</p>
                     {merchant ? (
                         <TextRow
@@ -296,8 +321,8 @@ function RuleForm({ onCreated, onDone, picked }: RuleFormProps) {
                             <span className="text-muted-foreground text-app-label">{copy.accountNote}</span>
                         </Row>
                     ) : null}
-                </div>
-                <div>
+                </section>
+                <section className="flex flex-col">
                     <p className={SECTION}>{copy.outcome}</p>
                     <Row
                         checked={categoryOn}
@@ -305,37 +330,16 @@ function RuleForm({ onCreated, onDone, picked }: RuleFormProps) {
                         label={copy.category.value}
                         onChecked={setCategoryOn}
                     >
-                        <Select
-                            items={categories.map((option) => ({ label: option.label, value: option.value }))}
-                            onValueChange={(next) => {
-                                if (next !== null) {
-                                    setCategoryId(next);
-                                    setCategoryOn(true);
-                                }
+                        <Pick
+                            className="w-auto max-w-full"
+                            onPick={(next) => {
+                                setCategoryId(next);
+                                setCategoryOn(true);
                             }}
+                            options={categories}
+                            placeholder={copy.category.value}
                             value={categoryId}
-                        >
-                            <Select.Trigger
-                                aria-label={copy.category.value}
-                                className="h-auto min-h-8 max-w-full wrap-anywhere whitespace-normal"
-                                size="sm"
-                            >
-                                {categories.find((option) => option.value === categoryId)?.icon}
-                                <Select.Value placeholder={copy.category.value} />
-                            </Select.Trigger>
-                            <SelectContent className="max-h-80">
-                                {categories.map((option) => (
-                                    <Select.Item
-                                        className={option.parent ? SUB_OPTION : undefined}
-                                        icon={option.icon}
-                                        key={option.value}
-                                        value={option.value}
-                                    >
-                                        {option.label}
-                                    </Select.Item>
-                                ))}
-                            </SelectContent>
-                        </Select>
+                        />
                     </Row>
                     {tags.map((tag) => (
                         <Row
@@ -356,26 +360,31 @@ function RuleForm({ onCreated, onDone, picked }: RuleFormProps) {
                     ))}
                     {spare.length > 0 ? (
                         <div className={ROW}>
-                            <Menu>
-                                <Menu.Trigger render={<Button size="sm" type="button" variant="outline" />}>
-                                    <HugeiconsIcon icon={Add01Icon} size={14} strokeWidth={2} />
-                                    {copy.addTag}
-                                </Menu.Trigger>
-                                <MenuContent className="max-h-80 overflow-y-auto">
-                                    {spare.map(([tagId, tagName]) => (
-                                        <Menu.Item
-                                            key={tagId}
-                                            onClick={() => setTags((current) => [...current, { checked: true, tagId }])}
-                                        >
-                                            <span className="text-muted-foreground font-mono">#</span>
-                                            {tagName}
-                                        </Menu.Item>
-                                    ))}
-                                </MenuContent>
-                            </Menu>
+                            <span className={LABEL} />
+                            <div className="flex min-w-0 flex-1 justify-end">
+                                <DropdownMenu>
+                                    <DropdownMenuTrigger render={<Button size="sm" type="button" variant="outline" />}>
+                                        <HugeiconsIcon icon={Add01Icon} size={14} strokeWidth={2} />
+                                        {copy.addTag}
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="end" className="max-h-80" sideOffset={6}>
+                                        {spare.map(([tagId, tagName]) => (
+                                            <DropdownMenuItem
+                                                key={tagId}
+                                                onClick={() =>
+                                                    setTags((current) => [...current, { checked: true, tagId }])
+                                                }
+                                            >
+                                                <span className="text-muted-foreground font-mono">#</span>
+                                                {tagName}
+                                            </DropdownMenuItem>
+                                        ))}
+                                    </DropdownMenuContent>
+                                </DropdownMenu>
+                            </div>
                         </div>
                     ) : null}
-                </div>
+                </section>
                 {changes.length > 0 ? (
                     <label className="text-app-body flex items-center gap-2.5">
                         <Checkbox checked={past} onCheckedChange={setPast} size="sm" />
@@ -388,35 +397,39 @@ function RuleForm({ onCreated, onDone, picked }: RuleFormProps) {
                 >
                     {summary()}
                 </p>
-            </Dialog.Body>
-            <Dialog.Footer>
-                <Button onClick={onDone} type="button" variant="secondary">
-                    {copy.cancel}
-                </Button>
-                <Button form={formId} type="submit">
-                    {copy.create}
-                </Button>
-            </Dialog.Footer>
-        </form>
+            </form>
+        </DialogFrame>
     );
 }
 
-export function RuleDialog({
-    onCreated,
-    onOpenChange,
-    open,
-    picked,
-}: {
+export interface RuleDialogProps {
     onCreated: () => void;
     onOpenChange: (open: boolean) => void;
     open: boolean;
     picked: readonly FoldedRow[];
-}) {
+}
+
+export function RuleDialog({ onCreated, onOpenChange, open, picked }: RuleDialogProps) {
+    const [seenOpen, setSeenOpen] = useState(open);
+    const [round, setRound] = useState(0);
+    if (open && !seenOpen) {
+        setSeenOpen(true);
+        setRound((count) => count + 1);
+    }
+    if (!open && seenOpen) {
+        setSeenOpen(false);
+    }
+    if (!open && round === 0) {
+        return null;
+    }
     return (
-        <Dialog onOpenChange={onOpenChange} open={open}>
-            <DialogContent>
-                {open ? <RuleForm onCreated={onCreated} onDone={() => onOpenChange(false)} picked={picked} /> : null}
-            </DialogContent>
-        </Dialog>
+        <RuleForm
+            key={round}
+            onCreated={onCreated}
+            onDone={() => onOpenChange(false)}
+            onOpenChange={onOpenChange}
+            open={open}
+            picked={picked}
+        />
     );
 }

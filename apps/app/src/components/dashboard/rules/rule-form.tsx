@@ -13,7 +13,7 @@ import { TAG_NAME_LIMIT } from "@/lib/rule-writes";
 import type { Rule, ruleProblems } from "@/lib/rules";
 
 import { Glyph } from "../accounts/glyph";
-import { Pick, useCategoryNoun, useCategoryOptions } from "../transactions/entry-form";
+import { Pick, useCategoryNoun, useCategoryOptions } from "../transactions/entry-form-parts";
 import { FIELDS, blankAction, blankCondition, fieldChanged, opsOf } from "./draft";
 import type { Draft, DraftAction, DraftCondition } from "./draft";
 import { FIGURE, NOTE } from "./parts";

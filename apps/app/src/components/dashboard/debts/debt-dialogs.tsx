@@ -21,7 +21,7 @@ import { useDateFormat } from "@/components/dashboard/home/format";
 import { CapStatus } from "@/components/dashboard/paywall/cap-copy";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
-import { focusAmount, SUB_OPTION, useCategoryOptions } from "@/components/dashboard/transactions/entry-form";
+import { focusAmount, SUB_OPTION, useCategoryOptions } from "@/components/dashboard/transactions/entry-form-parts";
 import { useAmountDraft } from "@/components/ui/amount-draft";
 import { MoneyField } from "@/components/ui/money-field";
 import { SelectContent } from "@/components/ui/select-content";

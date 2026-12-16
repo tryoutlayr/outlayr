@@ -13,7 +13,7 @@ import { appliedRun, categoryKinds, liveTags, ruleEntries } from "@/lib/rule-wri
 import { RULES_KEY, conflictsOf, ruleBookOf, statsOf, suggestionsOf } from "@/lib/rules";
 import type { CategoryKinds, Change, Conflict, RuleBook, RuleEntry, RuleStat, Suggestion } from "@/lib/rules";
 
-import { merchantOf } from "../transactions/entry-form";
+import { merchantOf } from "../transactions/entry-form-parts";
 
 export const ruleToasts = createToaster();
 

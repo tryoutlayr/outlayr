@@ -44,7 +44,74 @@ export interface MoneyFieldProps extends Omit<ComponentProps<"div">, "defaultVal
     replaceKey?: number;
     value?: MoneyFieldValue;
     defaultValue?: MoneyFieldValue;
+    /** The entry pane's editor: a large amount with the currency as a trailing pill. */
+    variant?: "default" | "popover";
 }
+
+function CurrencyControl({
+    code,
+    codes,
+    disabled,
+    labelId,
+    onPick,
+    options,
+    popover,
+}: {
+    code: string;
+    codes: readonly string[];
+    disabled: boolean | undefined;
+    labelId: string | undefined;
+    onPick: (value: string) => void;
+    options: ReturnType<typeof currencyOptionsFor>;
+    popover: boolean;
+}) {
+    if (codes.length > 1) {
+        return (
+            <Pick
+                align={popover ? "end" : "start"}
+                className={
+                    popover
+                        ? "text-app-ink bg-app-fill data-popup-open:bg-app-fill data-popup-open:text-app-ink hover:bg-app-fill text-app-body ms-0 me-0 h-9 min-w-0 shrink-0 gap-1.5 rounded-full border-0 px-3 py-0 font-semibold shadow-none"
+                        : "w-auto max-w-full"
+                }
+                countUnit="currency"
+                disabled={disabled}
+                fallbackLabel={code}
+                labelledBy={labelId}
+                onPick={onPick}
+                options={options}
+                quiet
+                value={code}
+            />
+        );
+    }
+    return (
+        <span
+            className={
+                popover
+                    ? "bg-app-fill text-app-ink text-app-body inline-flex h-9 shrink-0 items-center rounded-full px-3 py-0 font-mono font-semibold"
+                    : "text-app-body text-app-muted font-mono"
+            }
+        >
+            {code}
+        </span>
+    );
+}
+
+const fieldClass = (popover: boolean, className: string | undefined) =>
+    cn(
+        popover
+            ? "rounded-app-2xl bg-app-group has-[input:focus-visible]:border-app-tint has-[input:focus-visible]:ring-app-tint/22 flex w-full flex-col gap-1.5 border border-transparent px-5 pt-3.5 pb-4 has-[input:focus-visible]:ring-3"
+            : "rounded-app-lg bg-card has-[input:focus-visible]:ring-ring/30 flex w-full max-w-sm flex-col gap-1 border px-3.5 py-2.5 has-[input:focus-visible]:ring-3",
+        className
+    );
+const labelClass = (popover: boolean) => (popover ? "text-app-body text-app-muted" : "text-app-label text-app-muted");
+const rowClass = (popover: boolean) => (popover ? "flex items-center gap-3" : "flex items-end justify-between gap-3");
+const amountClass = (popover: boolean) =>
+    cn(
+        "dash-figure rounded-app-sm aria-invalid:text-app-warn min-w-0 flex-1 bg-transparent outline-none",
+        popover ? "text-app-display text-start font-medium tracking-tight" : "text-app-figure text-right font-semibold"
+    );
 
 export function MoneyField({
     className,
@@ -64,6 +131,7 @@ export function MoneyField({
     ref,
     replaceKey = 0,
     value,
+    variant = "default",
     ...props
 }: MoneyFieldProps) {
     const { form } = useIntlayer("dashboard-transactions");
@@ -131,6 +199,7 @@ export function MoneyField({
     if (code === "") {
         return null;
     }
+    const popover = variant === "popover";
     const options = currencyOptionsFor(codes, uiLocale);
     const commit = (next: MoneyFieldValue) => {
         committed.current = next;
@@ -199,42 +268,31 @@ export function MoneyField({
         commit({ amount: amount === null ? null : roundMoney(amount, decimalsFor(next)), code: next });
     };
     return (
-        <div
-            className={cn(
-                "rounded-app-lg bg-card has-[input:focus-visible]:ring-ring/30 flex w-full max-w-sm flex-col gap-1 border px-3.5 py-2.5 has-[input:focus-visible]:ring-3",
-                className
-            )}
-            ref={ref}
-            {...props}
-        >
+        <div className={fieldClass(popover, className)} ref={ref} {...props}>
             {label === undefined ? null : (
-                <label className="text-app-label text-app-muted" htmlFor={inputId} id={labelId}>
+                <label className={labelClass(popover)} htmlFor={inputId} id={labelId}>
                     {label}
                 </label>
             )}
-            <div className="flex items-end justify-between gap-3">
-                {codes.length > 1 ? (
-                    <Pick
-                        align="start"
-                        className="w-auto max-w-full"
-                        countUnit="currency"
+            <div className={rowClass(popover)}>
+                {popover ? null : (
+                    <CurrencyControl
+                        code={code}
+                        codes={codes}
                         disabled={disabled}
-                        fallbackLabel={code}
-                        labelledBy={label === undefined ? undefined : labelId}
+                        labelId={label === undefined ? undefined : labelId}
                         onPick={pick}
                         options={options}
-                        quiet
-                        value={code}
+                        popover={false}
                     />
-                ) : (
-                    <span className="text-app-body text-app-muted font-mono">{code}</span>
                 )}
                 <input
                     aria-describedby={inputDescription}
                     aria-invalid={warned || invalid || undefined}
                     aria-label={label === undefined ? amountIn(currencyDisplayFor(code).name) : undefined}
                     autoComplete="off"
-                    className="dash-figure text-app-figure rounded-app-sm aria-invalid:text-app-warn min-w-0 flex-1 bg-transparent text-right font-semibold outline-none"
+                    className={amountClass(popover)}
+                    data-slot="money-input"
                     disabled={disabled}
                     id={inputId}
                     inputMode="decimal"
@@ -247,8 +305,19 @@ export function MoneyField({
                     spellCheck={false}
                     value={shown}
                 />
+                {popover ? (
+                    <CurrencyControl
+                        code={code}
+                        codes={codes}
+                        disabled={disabled}
+                        labelId={label === undefined ? undefined : labelId}
+                        onPick={pick}
+                        options={options}
+                        popover
+                    />
+                ) : null}
             </div>
-            {detail ? <span className="text-app-caption text-app-muted">{detail}</span> : null}
+            {detail && !popover ? <span className="text-app-caption text-app-muted">{detail}</span> : null}
             {warned && !invalid ? (
                 <span className="text-app-warn text-app-label" id={warnId} role="alert">
                     {form.amountRequired}

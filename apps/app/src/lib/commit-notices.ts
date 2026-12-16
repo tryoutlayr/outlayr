@@ -17,6 +17,7 @@ export interface NoticeHost {
 }
 
 export interface CommitCopy {
+    detail?: string;
     failed?: string;
     saved?: string;
 }
@@ -36,7 +37,11 @@ export const refusedByLimit = (outcome: CommitOutcome) =>
 export function noticedCommits(committer: Pick<LedgerCommitter, "commit">, host: NoticeHost) {
     const commit = async (rows: readonly PushRow[], copy: CommitCopy = {}) => {
         const { settled } = committer.commit(rows);
-        const dismiss = copy.saved === undefined ? undefined : host.show({ text: copy.saved });
+        const savedNotice: Notice = { text: copy.saved ?? "" };
+        if (copy.detail !== undefined) {
+            savedNotice.detail = copy.detail;
+        }
+        const dismiss = copy.saved === undefined ? undefined : host.show(savedNotice);
         const outcome = await settled;
         if (outcome.status === "failed") {
             dismiss?.();

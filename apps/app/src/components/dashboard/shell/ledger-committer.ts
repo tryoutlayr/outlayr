@@ -1,5 +1,6 @@
 import { useMatch } from "@tanstack/react-router";
 import type { createToaster } from "panelui-web/toast";
+import { createElement } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { UNDO_HOLD_MS, useAccountFlows, useLedgerDb } from "@/components/dashboard/accounts/flows";
@@ -31,7 +32,7 @@ const toastHost = ({ holdMs, toasts, tone }: ToastSurface, undo: string): Notice
             },
             description: detail,
             timeout: onUndo ? holdMs : undefined,
-            title: text,
+            title: createElement("span", null, text),
             type: failed ? "destructive" : tone,
         });
         return () => toasts.close(id);

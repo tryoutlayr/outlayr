@@ -1,22 +1,12 @@
-import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
-import ArrowLeft01Icon from "@hugeicons/core-free-icons/ArrowLeft01Icon";
-import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
-import Calendar03Icon from "@hugeicons/core-free-icons/Calendar03Icon";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Button } from "panelui-web/button";
-import { Chip } from "panelui-web/chip";
 import { useIntlayer } from "react-intlayer";
 
-import { useWide } from "@/components/dashboard/insights/use-wide";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import type { Dashboard } from "@/components/dashboard/shell/dashboard";
 import type { FilterPatch } from "@/components/dashboard/shell/filters";
-import { PeriodPopup } from "@/components/dashboard/shell/period-popup";
-import { CHIP } from "@/components/dashboard/shell/top-bar";
-import { customKeyOf, isCustomKey, periodOf, presetKeyOf, shiftPeriodKey } from "@/lib/dashboard-series-period";
+import { customKeyOf, isCustomKey, periodOf, presetKeyOf } from "@/lib/dashboard-series-period";
 import type { RangeChoice } from "@/lib/dashboard-series-period";
 
-import { usePeriodTitle, useRangeTitle } from "../home/format";
+import { useDateFormat, usePeriodTitle, useRangeTitle } from "../home/format";
 import { rangeOf } from "./model";
 import { pageQueryOf } from "./search";
 import type { PageQuery, PageSearch, SearchPatch } from "./search";
@@ -52,17 +42,13 @@ function patchOf({ period, range }: FilterPatch, dashboard: Dashboard): SearchPa
     return { ...cleared, from: days.from, to: days.to };
 }
 
-interface PeriodChipProps {
-    search: PageSearch;
-    setSearch: (patch: SearchPatch) => void;
-}
-
 /** The page's period as the chip names it, with the range and preset behind the name. */
 export function usePeriodChoice(search: PageSearch) {
     const dashboard = useDashboard();
     const { filters, ledger } = dashboard;
     const { filters: copy } = useIntlayer("dashboard");
     const { filters: words } = useIntlayer("dashboard-ledger");
+    const date = useDateFormat();
     const monthTitle = usePeriodTitle(ledger.firstDayOfMonth, filters.currentKey);
     const rangeTitle = useRangeTitle();
     const query = pageQueryOf(search);
@@ -91,15 +77,21 @@ export function usePeriodChoice(search: PageSearch) {
             }
         }
     };
-    return { choice, label: label(), query, range };
+    const short = () => {
+        if (choice !== null) {
+            return label();
+        }
+        const { key } = filters.period;
+        return `${date.monthShort(key)} ${key.slice(0, 4)}`;
+    };
+    return { choice, label: label(), query, range, short: short() };
 }
 
-export function PeriodChip({ search, setSearch }: PeriodChipProps) {
+/** The transactions page reads its own query, so the shared picker writes through these params instead. */
+export function usePeriodScope(search: PageSearch, setSearch: (patch: SearchPatch) => void) {
     const dashboard = useDashboard();
     const { filters, ledger } = dashboard;
-    const { choice, label, range } = usePeriodChoice(search);
-    const { next, previous } = useIntlayer("dashboard-insights-bar");
-    const wide = useWide();
+    const { choice, label, query, range, short } = usePeriodChoice(search);
     const days = range ?? { from: ledger.today, to: ledger.today };
     const scoped: Dashboard = {
         ...dashboard,
@@ -110,42 +102,5 @@ export function PeriodChip({ search, setSearch }: PeriodChipProps) {
         },
         setFilters: (patch) => setSearch(patchOf(patch, dashboard)),
     };
-    const trigger = <Chip className={`${CHIP} shrink-0`} data-pressed="" pressed size="lg" />;
-    const face = (
-        <>
-            <HugeiconsIcon icon={Calendar03Icon} strokeWidth={1.5} />
-            {label}
-            <HugeiconsIcon className="-me-1" icon={ArrowDown01Icon} strokeWidth={2} />
-        </>
-    );
-    const picker = (
-        <PeriodPopup align="start" render={trigger} scoped={scoped}>
-            {face}
-        </PeriodPopup>
-    );
-    if (!wide || !range || (choice !== null && choice !== "quarter" && choice !== "year")) {
-        return picker;
-    }
-    const step = { month: 1, quarter: 3, year: 12 }[choice ?? "month"];
-    const move = (months: number) => {
-        const period = shiftPeriodKey(filters.period.key, months);
-        setSearch({ period: period >= filters.currentKey ? null : period });
-    };
-    return (
-        <div className="flex items-center gap-1">
-            <Button aria-label={previous.value} onClick={() => move(-step)} size="icon-sm" variant="ghost">
-                <HugeiconsIcon icon={ArrowLeft01Icon} size={16} />
-            </Button>
-            {picker}
-            <Button
-                aria-label={next.value}
-                disabled={range.to >= ledger.today}
-                onClick={() => move(step)}
-                size="icon-sm"
-                variant="ghost"
-            >
-                <HugeiconsIcon icon={ArrowRight01Icon} size={16} />
-            </Button>
-        </div>
-    );
+    return { choice, label, query, range, scoped, short };
 }

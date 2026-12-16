@@ -41,7 +41,7 @@ import {
 } from "@/lib/transfer-writes";
 import type { TransferDoc, TransferProblem, TransferValues } from "@/lib/transfer-writes";
 
-import { DateRow, NoteSlot, QUIET_INPUT, Slot } from "./entry-form";
+import { DateRow, NoteSlot, QUIET_INPUT, Slot } from "./entry-form-parts";
 
 const FEE_SIDES = ["source", "destination"] as const satisfies readonly FeeSide[];
 // Native offers EUR (BCV) only for money arriving in bolivars.

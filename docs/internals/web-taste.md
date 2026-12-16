@@ -39,8 +39,8 @@ Every route is one of five shapes. A new screen picks one; it never invents a si
 
 | Template | Shape | Screens |
 | --- | --- | --- |
-| List | Page bar (title, period and filters, one primary), filter row, table in a Frame. A row opens detail. | Transactions, Accounts, Recurring, Debts, Installments, Goals, Rules |
-| Detail | Full page with a back link in the page bar, a KPI band, then panels. An entry or transfer opens in a right sheet over its list instead. | Account, budget category, goal, debt, installment plan, saved report |
+| List | Page bar (title, period and filters, one primary), filter row, table in a Frame. A row opens detail. Transactions is a desk: tabs and period in the page bar, a day-grouped list pane, and detail beside it at xl. Below xl the detail is a sheet, and the unselected phone state is the list. | Transactions, Accounts, Recurring, Debts, Installments, Goals, Rules |
+| Detail | Full page with a back link in the page bar, a KPI band, then panels. Transactions runs detail in the desk pane, review as a queue mode, and add as a draft in the pane. | Account, budget category, goal, debt, installment plan, saved report |
 | Form | Create and edit in a centred dialog, or a right drawer when the form is long. Validation is inline. Destructive confirms are 448 wide, say what is lost, and end with an Undo toast when reversible. | Every create, edit and delete |
 | Settings | Settings nav beside cards of key-value rows. | Settings and its sub pages |
 | Metrics | A headline, then chart panels. Home's headline is a sentence around the hero figure with the filters inline; Insights keeps a KPI band. | Home, Insights |

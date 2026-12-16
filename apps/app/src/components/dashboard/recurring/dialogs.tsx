@@ -23,7 +23,7 @@ import { resumeCharge } from "@/lib/recurring-writes";
 import type { PauseMode, ScheduleDraft } from "@/lib/recurring-writes";
 
 import { amountText, FlowDialog } from "../accounts/fields";
-import { Pick, useCategoryNoun, useCategoryOptions } from "../transactions/entry-form";
+import { Pick, useCategoryNoun, useCategoryOptions } from "../transactions/entry-form-parts";
 import { StateBadge } from "./all";
 import { ScheduleAsk } from "./ask";
 import { CandidateTile, ScheduleTile, useChargeMoney, useDay, useRepeatText } from "./parts";

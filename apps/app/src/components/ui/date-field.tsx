@@ -42,6 +42,8 @@ interface DateFieldBase {
     onInvalid?: (invalid: boolean) => void;
     quiet?: boolean;
     rail?: boolean;
+    showLabel?: boolean;
+    showWord?: boolean;
     time?: number | null;
     trailing?: boolean;
 }
@@ -184,6 +186,42 @@ const presetLabel = (key: DayPreset["key"], lexicon: DayLexicon, locale: string)
     return key === "today" || key === "yesterday" ? titled(word, locale) : word;
 };
 
+const wordOf = (value: string | null, showWord: boolean | undefined, today: string, words: DayLexicon["words"]) => {
+    if (showWord !== true || value === null) {
+        return null;
+    }
+    if (value === today) {
+        return words.presets.today;
+    }
+    return daysBetween(today, value) === -1 ? words.presets.yesterday : null;
+};
+
+function DateFace({
+    display,
+    displayClass,
+    fullDay,
+    showWord,
+    word,
+}: {
+    display: ReactNode;
+    displayClass: string;
+    fullDay: string | null;
+    showWord: boolean | undefined;
+    word: string | null;
+}) {
+    if (showWord !== true || fullDay === null) {
+        return <span className={displayClass}>{display}</span>;
+    }
+    return (
+        <span className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
+            {word === null ? null : (
+                <span className="text-app-body text-app-ink shrink-0 font-medium whitespace-nowrap">{word}</span>
+            )}
+            <span className="text-app-label text-app-muted min-w-0 truncate font-mono tabular-nums">{fullDay}</span>
+        </span>
+    );
+}
+
 export function DateField(props: DateFieldProps) {
     const {
         disabled,
@@ -198,6 +236,8 @@ export function DateField(props: DateFieldProps) {
         onInvalid,
         quiet,
         rail = true,
+        showLabel,
+        showWord,
         time,
         trailing,
     } = props;
@@ -469,7 +509,9 @@ export function DateField(props: DateFieldProps) {
         words,
     });
     const side = sideOf(quiet === true, note, relative);
-    return (
+    const word = wordOf(value, showWord, ledger.today, words);
+    const fullDay = showWord === true && value !== null ? date.full(value) : null;
+    const popover = (
         <Popover.Root onOpenChange={openWith} open={open}>
             <div className="relative flex min-w-0">
                 <Popover.Trigger
@@ -481,7 +523,7 @@ export function DateField(props: DateFieldProps) {
                     ref={trigger}
                     type="button"
                 >
-                    {labelText === undefined || labelledBy !== undefined ? null : (
+                    {labelText === undefined || labelledBy !== undefined || showLabel === true ? null : (
                         <span className="sr-only" id={labelId}>
                             {labelText}
                         </span>
@@ -489,8 +531,19 @@ export function DateField(props: DateFieldProps) {
                     {quiet || trailing ? null : (
                         <HugeiconsIcon className="text-app-muted flex-none" icon={Calendar03Icon} size={16} />
                     )}
-                    <span className={displayClass} id={valueId}>
-                        {display}
+                    <span
+                        className={
+                            showWord === true ? "flex min-w-0 flex-1 items-center gap-2 overflow-hidden" : displayClass
+                        }
+                        id={valueId}
+                    >
+                        <DateFace
+                            display={display}
+                            displayClass={displayClass}
+                            fullDay={fullDay}
+                            showWord={showWord}
+                            word={word}
+                        />
                     </span>
                     {quiet || !trailing ? null : (
                         <HugeiconsIcon className="text-app-muted ms-auto flex-none" icon={Calendar03Icon} size={16} />
@@ -631,4 +684,15 @@ export function DateField(props: DateFieldProps) {
             </Popover.Portal>
         </Popover.Root>
     );
+    if (showLabel === true && labelText !== undefined) {
+        return (
+            <div className="flex min-w-0 flex-col gap-2">
+                <span className="text-app-body text-app-ink font-medium" id={labelId}>
+                    {labelText}
+                </span>
+                {popover}
+            </div>
+        );
+    }
+    return popover;
 }

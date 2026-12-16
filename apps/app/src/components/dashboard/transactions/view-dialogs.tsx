@@ -1,13 +1,12 @@
-import { Button } from "panelui-web/button";
-import { Dialog } from "panelui-web/dialog";
-import { Field } from "panelui-web/field";
+import { useOnChange } from "@outlayr/shared/lifecycle";
 import { useId, useState } from "react";
 import { useIntlayer } from "react-intlayer";
 
+import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { DialogContent } from "@/components/ui/dialog-content";
+import { DialogFrame } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { TextField } from "@/components/ui/text-field";
 
 import { nameTaken, viewName } from "./saved-views";
 import type { SavedView } from "./saved-views";
@@ -20,6 +19,7 @@ export type ViewDialog =
 interface NameFormProps {
     filters: readonly string[] | null;
     initial: string;
+    open: boolean;
     onCancel: () => void;
     onSubmit: (name: string, keepSort: boolean) => void;
     except: string | null;
@@ -28,67 +28,96 @@ interface NameFormProps {
     views: readonly SavedView[];
 }
 
-function NameForm({ except, filters, initial, onCancel, onSubmit, submit, title, views }: NameFormProps) {
+function NameForm({ except, filters, initial, onCancel, onSubmit, open, submit, title, views }: NameFormProps) {
     const { views: words } = useIntlayer("dashboard-ledger");
     const [name, setName] = useState(initial);
     const [keepSort, setKeepSort] = useState(true);
     const [tried, setTried] = useState(false);
+    useOnChange([open], ([next]) => {
+        if (next) {
+            setName(initial);
+            setKeepSort(true);
+            setTried(false);
+        }
+        return undefined;
+    });
     const formId = useId();
     const empty = viewName(name) === "";
     const taken = !empty && nameTaken(views, name, except);
-    const errorOf = () => {
-        if (taken) {
-            return words.taken;
+    let error: string | null = null;
+    if (taken) {
+        error = words.taken.value;
+    } else if (tried && empty) {
+        error = words.nameRequired.value;
+    }
+    const commit = () => {
+        setTried(true);
+        if (!empty && !taken) {
+            onSubmit(name, keepSort);
         }
-        return tried && empty ? words.nameRequired : null;
     };
     return (
-        <form
-            id={formId}
-            onSubmit={(event) => {
-                event.preventDefault();
-                setTried(true);
-                if (!empty && !taken) {
-                    onSubmit(name, keepSort);
-                }
-            }}
+        <DialogFrame
+            footer={
+                <>
+                    <Button onClick={onCancel} type="button" variant="secondary">
+                        {words.cancel}
+                    </Button>
+                    <Button disabled={taken} form={formId} type="submit">
+                        {submit}
+                    </Button>
+                </>
+            }
+            onOpenChange={(next) => (next ? null : onCancel())}
+            open={open}
+            title={title}
         >
-            <Dialog.Header title={title} />
-            <Dialog.Body className="flex flex-col gap-4">
-                <TextField
-                    autoFocus
-                    error={errorOf()}
-                    label={words.name}
-                    maxLength={40}
-                    onChange={(event) => setName(event.target.value)}
-                    value={name}
-                />
+            <form
+                className="flex flex-col gap-4"
+                id={formId}
+                noValidate
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    commit();
+                }}
+            >
+                <label className="flex flex-col gap-1.5">
+                    <span className="text-app-label text-muted-foreground">{words.name}</span>
+                    <Input
+                        autoFocus
+                        aria-invalid={error ? true : undefined}
+                        maxLength={40}
+                        onChange={(event) => setName(event.target.value)}
+                        value={name}
+                    />
+                    {error ? (
+                        <span className="text-app-warn text-app-label" role="alert">
+                            {error}
+                        </span>
+                    ) : null}
+                </label>
                 {filters === null ? null : (
                     <>
-                        <Field>
-                            <Field.Label>{words.filters}</Field.Label>
+                        <div className="border-border flex min-h-10 items-center justify-between gap-3 border-t pt-3">
+                            <span className="text-app-label text-muted-foreground shrink-0">{words.filters}</span>
                             {filters.length === 0 ? (
-                                <p className="text-muted-foreground text-app-label">{words.noFilters}</p>
+                                <span className="text-muted-foreground text-app-label min-w-0 text-end">
+                                    {words.noFilters}
+                                </span>
                             ) : (
-                                <p className="text-app-body wrap-anywhere">{filters.join(", ")}</p>
+                                <span className="text-app-body min-w-0 text-end wrap-anywhere">
+                                    {filters.join(", ")}
+                                </span>
                             )}
-                        </Field>
-                        <label className="text-app-body flex min-h-11 items-center justify-between gap-3 border-t pt-3">
-                            {words.keepSort}
+                        </div>
+                        <label className="border-border flex min-h-11 items-center justify-between gap-3 border-t pt-3">
+                            <span className="text-app-body">{words.keepSort}</span>
                             <Switch checked={keepSort} onCheckedChange={setKeepSort} />
                         </label>
                     </>
                 )}
-            </Dialog.Body>
-            <Dialog.Footer>
-                <Button onClick={onCancel} type="button" variant="outline">
-                    {words.cancel}
-                </Button>
-                <Button disabled={taken} form={formId} type="submit">
-                    {submit}
-                </Button>
-            </Dialog.Footer>
-        </form>
+            </form>
+        </DialogFrame>
     );
 }
 
@@ -105,48 +134,53 @@ interface ViewDialogsProps {
 export function ViewDialogs({ dialog, entries, onClose, onDelete, onRename, onSave, views }: ViewDialogsProps) {
     const { views: words } = useIntlayer("dashboard-ledger");
     const naming = dialog?.kind === "save" || dialog?.kind === "rename";
+    const deleteOpen = dialog?.kind === "delete";
+    const [shown, setShown] = useState<ViewDialog | null>(dialog);
+    const [started, setStarted] = useState(dialog !== null);
+    if (dialog !== null && dialog !== shown) {
+        setShown(dialog);
+    }
+    if (dialog !== null && !started) {
+        setStarted(true);
+    }
+    if (!started || shown === null) {
+        return null;
+    }
+    const namingDialog = shown.kind === "save" || shown.kind === "rename" ? shown : null;
+    const deleteDialog = shown.kind === "delete" ? shown : null;
     return (
         <>
-            <Dialog onOpenChange={(open) => (open ? null : onClose())} open={naming}>
-                <DialogContent size="sm">
-                    {dialog?.kind === "save" ? (
-                        <NameForm
-                            except={null}
-                            filters={dialog.filters}
-                            initial=""
-                            onCancel={onClose}
-                            onSubmit={onSave}
-                            submit={words.save.value}
-                            title={words.save.value}
-                            views={views}
-                        />
-                    ) : null}
-                    {dialog?.kind === "rename" ? (
-                        <NameForm
-                            except={dialog.view.id}
-                            filters={null}
-                            initial={dialog.view.name}
-                            onCancel={onClose}
-                            onSubmit={(name) => onRename(dialog.view, name)}
-                            submit={words.saveName.value}
-                            title={words.renameTitle.value}
-                            views={views}
-                        />
-                    ) : null}
-                </DialogContent>
-            </Dialog>
+            {namingDialog ? (
+                <NameForm
+                    except={namingDialog.kind === "rename" ? namingDialog.view.id : null}
+                    filters={namingDialog.kind === "save" ? namingDialog.filters : null}
+                    initial={namingDialog.kind === "rename" ? namingDialog.view.name : ""}
+                    onCancel={onClose}
+                    onSubmit={(name, keepSort) => {
+                        if (namingDialog.kind === "rename") {
+                            onRename(namingDialog.view, name);
+                        } else {
+                            onSave(name, keepSort);
+                        }
+                    }}
+                    open={naming}
+                    submit={namingDialog.kind === "rename" ? words.saveName.value : words.save.value}
+                    title={namingDialog.kind === "rename" ? words.renameTitle.value : words.save.value}
+                    views={views}
+                />
+            ) : null}
             <ConfirmDialog
                 action={words.delete}
-                body={dialog?.kind === "delete" ? words.deleteBody({ count: String(entries(dialog.view)) }) : null}
+                body={deleteDialog ? words.deleteBody({ count: String(entries(deleteDialog.view)) }) : null}
                 cancel={words.cancel}
                 onAction={() => {
-                    if (dialog?.kind === "delete") {
-                        onDelete(dialog.view);
+                    if (deleteDialog) {
+                        onDelete(deleteDialog.view);
                     }
                 }}
                 onOpenChange={(open) => (open ? null : onClose())}
-                open={dialog?.kind === "delete"}
-                title={dialog?.kind === "delete" ? words.deleteTitle({ name: dialog.view.name }) : null}
+                open={deleteOpen}
+                title={deleteDialog ? words.deleteTitle({ name: deleteDialog.view.name }) : null}
                 tone="destructive"
             />
         </>

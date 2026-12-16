@@ -43,6 +43,7 @@ import { useDisplayFormat } from "@/lib/ledger-settings";
 import { viewTransition } from "@/lib/motion";
 import { photoSrc } from "@/lib/photo-src";
 
+import { usePaletteClaim } from "./palette-claim";
 import { setPaletteOpen, usePaletteOpen } from "./palette-open";
 
 const ROW = "min-h-9 gap-2.5 px-2 py-1.5";
@@ -193,6 +194,7 @@ function CloseKey({ onClose }: { onClose: () => void }) {
 
 export function CommandPalette() {
     const open = usePaletteOpen();
+    const claim = usePaletteClaim();
     const [search, setSearch] = useState("");
     const [firstRows, setFirstRows] = useState<string[] | null>(null);
     const query = useDeferredValue(search);
@@ -280,6 +282,33 @@ export function CommandPalette() {
                 <CommandList key={found === null ? "idle" : "results"}>
                     {found === null ? (
                         <>
+                            {claim.entry ? (
+                                <CommandGroup heading={claim.entry.title}>
+                                    {claim.entry.actions.map((entryAction) => (
+                                        <CommandItem
+                                            className={
+                                                entryAction.destructive
+                                                    ? "text-app-spend data-[selected=true]:text-app-spend"
+                                                    : undefined
+                                            }
+                                            key={entryAction.key}
+                                            onSelect={() => {
+                                                close();
+                                                entryAction.onSelect();
+                                            }}
+                                            value={`entry-action-${entryAction.key}`}
+                                        >
+                                            <HugeiconsIcon
+                                                className="shrink-0"
+                                                icon={entryAction.icon}
+                                                size={18}
+                                                strokeWidth={1.6}
+                                            />
+                                            <span className="min-w-0 flex-1 truncate">{entryAction.label}</span>
+                                        </CommandItem>
+                                    ))}
+                                </CommandGroup>
+                            ) : null}
                             <CommandGroup heading={copy.actions}>
                                 {action(Add01Icon, add.entry.value, () => addEntry(), {
                                     shortcut: "↵",

@@ -128,6 +128,9 @@ function ShowToast({ onDone, toast }: { onDone: () => void; toast: Notice }) {
     return null;
 }
 
+const framed = (flow: AccountFlow | null): flow is Extract<AccountFlow, { kind: "receipt" | "transfer" }> =>
+    flow?.kind === "receipt" || flow?.kind === "transfer";
+
 /** Holds the dialog that is open and the toast after it. A new toast first settles the one it replaces. */
 export function AccountFlowsProvider({ children }: { children: ReactNode }) {
     const [{ flow, open }, setFlow, reopen] = useContext(OpenFlowContext);
@@ -154,6 +157,11 @@ export function AccountFlowsProvider({ children }: { children: ReactNode }) {
             }
         };
     };
+    // Framed dialogs own their popup: each open gets a fresh instance, mounted only until its close motion ends.
+    const [framedFlow, setFramedFlow] = useState<{ flow: AccountFlow; key: number } | null>(null);
+    if (open && framed(flow) && framedFlow?.flow !== flow) {
+        setFramedFlow({ flow, key: (framedFlow?.key ?? 0) + 1 });
+    }
     const targetGone =
         (flow?.kind === "archive" ||
             flow?.kind === "check" ||
@@ -176,20 +184,32 @@ export function AccountFlowsProvider({ children }: { children: ReactNode }) {
         <FlowsContext value={flows}>
             {children}
             {/* Around the dialog, not inside: a first open waits for the form's chunk, never an empty frame. */}
+            {framedFlow ? (
+                <Suspense fallback={null}>
+                    <FlowDialogs
+                        flow={framedFlow.flow}
+                        key={framedFlow.key}
+                        onClose={() => setFlow(null)}
+                        onExited={() => setFramedFlow(null)}
+                        onSwitch={setFlow}
+                        open={open && !targetGone && flow === framedFlow.flow}
+                    />
+                </Suspense>
+            ) : null}
             <Suspense fallback={null}>
-                <Dialog onOpenChange={(next) => next || setFlow(null)} open={open && !targetGone}>
+                <Dialog onOpenChange={(next) => next || setFlow(null)} open={open && !targetGone && !framed(flow)}>
                     <DialogContent
                         className="min-w-0 transition-none max-sm:max-w-[calc(100dvw-1rem)]! [&_[data-slot=dialog-body]>div>div]:w-full! [&_[data-slot=dialog-body]>div>div]:min-w-0! max-sm:[&_[data-slot=dialog-footer]]:flex-wrap"
-                        size={
-                            flow?.kind === "entry" ||
-                            flow?.kind === "purchase" ||
-                            flow?.kind === "receipt" ||
-                            (flow?.kind === "transfer" && flow.kinds)
-                                ? "lg"
-                                : "md"
-                        }
+                        size={flow?.kind === "entry" || flow?.kind === "purchase" ? "lg" : "md"}
                     >
-                        {flow ? <FlowDialogs flow={flow} onClose={() => setFlow(null)} onSwitch={setFlow} /> : null}
+                        {flow && !framed(flow) ? (
+                            <FlowDialogs
+                                flow={flow}
+                                onClose={() => setFlow(null)}
+                                onSwitch={setFlow}
+                                open={open && !targetGone}
+                            />
+                        ) : null}
                     </DialogContent>
                 </Dialog>
             </Suspense>

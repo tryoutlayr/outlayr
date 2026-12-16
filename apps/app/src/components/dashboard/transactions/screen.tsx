@@ -6,64 +6,75 @@ import CoinsDollarIcon from "@hugeicons/core-free-icons/CoinsDollarIcon";
 import Invoice01Icon from "@hugeicons/core-free-icons/Invoice01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { placed } from "@outlayr/money/ledger-log";
-import { useOnChange } from "@outlayr/shared/lifecycle";
+import { isoDay } from "@outlayr/money/ledger-zone";
+import { useLayoutMirror, useOnChange, useOnMount, useTimers } from "@outlayr/shared/lifecycle";
 import { useHotkeys } from "@tanstack/react-hotkeys";
 import { useMatch } from "@tanstack/react-router";
 import { Button } from "panelui-web/button";
-import { Chip } from "panelui-web/chip";
 import { useRef, useState } from "react";
-import type { ReactNode, RefObject } from "react";
+import type { ComponentProps, ReactNode, RefObject } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
 import { useAccountFlows } from "@/components/dashboard/accounts/flows";
 import { download } from "@/components/dashboard/download";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
-import { useRowsEnter } from "@/components/dashboard/use-rows-enter";
+import { setPaletteOpen } from "@/components/dashboard/shell/palette-open";
+import { StatusBars } from "@/components/dashboard/shell/status-bars";
+import { Button as AppButton } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { IconButton } from "@/components/ui/icon-button";
+import { Kbd } from "@/components/ui/kbd";
 import type { Ledger } from "@/lib/dashboard-series-ledger";
+import { periodOf } from "@/lib/dashboard-series-period";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { photoSrc } from "@/lib/photo-src";
 import { authorBucket, FORMER_AUTHORS } from "@/lib/profile-authors";
 import { useProfileMembers } from "@/lib/profile-sharing";
 
-import type { EmptyContent } from "../home/empty";
+import { useDateFormat, usePeriodTitle } from "../home/format";
 import { figureOf } from "../home/rows";
 import type { FoldedRow } from "../home/rows";
-import { BulkBar } from "./bulk-bar";
+import { useDocked } from "../insights/use-wide";
+import { BatchBar } from "./batch-bar";
+import { BulkActions } from "./bulk-actions-lazy";
 import { useLayout } from "./columns";
-import { EntrySheet } from "./entry-sheet";
-import { ExportDialog } from "./export-dialog";
+import { emptyOf } from "./empty-state";
+import { EntryDraftPane, EntryDraftSheet } from "./entry-draft-lazy";
+import { handPaneFocus } from "./entry-pane-shell";
+import { EntryDetail, EntrySheet } from "./entry-sheet";
 import type { ExportOptions } from "./export-dialog";
-import { FilterRow, useAmountLabel } from "./filter-row";
+import { ExportDialog } from "./export-dialog-lazy";
+import { FilterPanel, useAmountLabel } from "./filter-row";
 import type { PickOption } from "./filter-row";
-import { useInlineWrites } from "./inline-edit";
-import type { Editing, InlineField } from "./inline-edit";
-import { LedgerTable } from "./ledger-table";
-import { MerchantDialog } from "./merchant-dialog";
+import { LedgerList } from "./ledger-list";
+import { ListToolbar } from "./list-toolbar";
+import { MerchantDialog } from "./merchant-dialog-lazy";
 import { MerchantGroups, useMerchantView } from "./merchant-groups";
 import type { MerchantView } from "./merchant-groups";
 import { csvOf, exportLines, inTab, pageOf, queryRows, rowOf, tabCounts, tally } from "./model";
 import { NO_TAG } from "./options";
 import type { Sort, Tab } from "./options";
-import { TransactionsBar } from "./page-bar";
+import { TransactionsHeader } from "./page-bar";
 import { usePeriodChoice } from "./period-chip";
-import { ReviewDesk } from "./review-desk";
+import { QueueBarTitle, QueueDone, QueueKeys, useReviewQueue } from "./review-queue";
+import type { QueueChromeProps, ReviewQueue } from "./review-queue";
 import { RollingMoney } from "./rolling-money";
 import { useRowWrites } from "./row-actions";
+import { RuleDialog } from "./rule-dialog-lazy";
 import { appliedPatch, useSavedViews, viewParams } from "./saved-views";
 import type { SavedView } from "./saved-views";
 import { merchantParam, pageQueryOf, patched } from "./search";
 import type { PageQuery, PageSearch, SearchPatch } from "./search";
+import { SelectionScope } from "./selection-scope";
 import { deleteToasts, useDeleteEntries } from "./use-delete";
 import { useEntryAuthors } from "./use-entry-authors";
 import type { EntryAuthors } from "./use-entry-authors";
 import { useHandler } from "./use-handler";
 import { useLedgerList } from "./use-ledger-list";
-import type { LedgerList, ListParams } from "./use-ledger-list";
-import { ViewDialogs } from "./view-dialogs";
+import type { LedgerList as LedgerListModel, ListParams } from "./use-ledger-list";
+import { useScreenPalette } from "./use-screen-palette";
 import type { ViewDialog } from "./view-dialogs";
-import { ViewTabs, useTabNames } from "./view-tabs";
+import { ViewDialogs } from "./view-dialogs-lazy";
+import { useTabNames } from "./view-tabs";
 
 const PAGE_SIZE = 15;
 const NO_ROWS: readonly FoldedRow[] = [];
@@ -99,15 +110,85 @@ function browseOrder(
     return expanded ? [...upcoming, ...rows] : rows;
 }
 
-const groupsByDay = (sort: Sort, transfers: boolean) => !transfers && (sort === "newest" || sort === "oldest");
+const groupsByDay = (sort: Sort) => sort === "newest" || sort === "oldest";
 
 const contentKeyOf = (byMerchant: boolean, viewId: string | null, tab: Tab) =>
     byMerchant ? "merchant" : (viewId ?? tab);
 
+function panelOf(byMerchant: boolean, docked: boolean, selected: FoldedRow | null) {
+    const fullWidth = byMerchant;
+    const inlineDetail = docked && !fullWidth;
+    return { fullWidth, sheetRow: selected !== null && !inlineDetail ? selected : null };
+}
+
+const authorOf = (authors: EntryAuthors, selected: FoldedRow | null) =>
+    selected && authors.shared ? authors.labelOf(authors.authorOf(selected)) : null;
+
 const isFresh = (ledger: Ledger) =>
     ledger.rows.length === 0 && ledger.transfers.length === 0 && ledger.upcoming.length === 0;
 
-const narrowedBy = (appliedCount: number, q: string) => appliedCount > 0 || q.trim() !== "";
+function latestActivityDay(ledger: Ledger) {
+    let latest: string | null = null;
+    for (const row of ledger.rows) {
+        if (row.at <= ledger.now && (latest === null || row.day > latest)) {
+            latest = row.day;
+        }
+    }
+    for (const row of ledger.transfers) {
+        if (row.at <= ledger.now && (latest === null || row.day > latest)) {
+            latest = row.day;
+        }
+    }
+    return latest;
+}
+
+const FILTER_PATCH: SearchPatch = {
+    accounts: null,
+    batch: null,
+    by: null,
+    category: null,
+    max: null,
+    merchant: null,
+    min: null,
+    tags: null,
+};
+
+const filteredView = (appliedCount: number, query: PageQuery) => appliedCount > 0 || query.batch !== undefined;
+
+const missingBatch = (query: PageQuery, list: LedgerListModel) =>
+    query.batch !== undefined && !list.batchOf(query.batch);
+
+const reviewAcrossDates = (ledger: Ledger, list: LedgerListModel) => (ledger.opening === null ? list.review.size : 0);
+
+function latestMonthOf(
+    latestDay: string | null,
+    ledger: Ledger,
+    title: (period: ReturnType<typeof periodOf>) => string
+) {
+    if (latestDay === null) {
+        return null;
+    }
+    return title(periodOf(latestDay.slice(0, 7), ledger.firstDayOfMonth));
+}
+
+function backToMonthOf(latestDay: string | null, currentKey: string): SearchPatch | null {
+    if (latestDay === null) {
+        return null;
+    }
+    const key = latestDay.slice(0, 7);
+    return { from: null, period: key === currentKey ? null : key, span: null, to: null };
+}
+
+const paneHolds = (element: Element | null) => element?.closest("[data-entry-pane]") != null;
+
+function reviewSelectorOf(docked: boolean, focus: (id: string) => void, select: (id: string) => void) {
+    return (id: string) => {
+        if (docked) {
+            focus(id);
+        }
+        select(id);
+    };
+}
 
 const listParamsOf = (query: PageQuery, accounts: readonly string[], categories: readonly string[]): ListParams => ({
     accounts,
@@ -123,13 +204,9 @@ const listParamsOf = (query: PageQuery, accounts: readonly string[], categories:
     tags: query.tags,
 });
 
-const pinnedRows = (pinned: { ids: readonly string[] } | null, rows: readonly FoldedRow[]) => {
-    if (pinned === null) {
-        return null;
-    }
-    const byId = new Map(rows.map((row) => [row.id, row]));
-    return pinned.ids.flatMap((id) => byId.get(id) ?? []);
-};
+/** Queues list only their own entries, so the "outside this view" row has nothing to point at there. */
+const outsideOf = (selected: FoldedRow | null, index: number, queuing: boolean): selected is FoldedRow =>
+    selected !== null && index < 0 && !queuing;
 
 /** A link from home can name an entry outside these filters; it still opens. */
 const selectedOf = (
@@ -173,7 +250,7 @@ const byAuthor = (rows: readonly FoldedRow[], query: PageQuery, authors: EntryAu
     });
 };
 
-const upcomingRowsOf = (query: PageQuery, params: ListParams, list: LedgerList, authors: EntryAuthors) => {
+const upcomingRowsOf = (query: PageQuery, params: ListParams, list: LedgerListModel, authors: EntryAuthors) => {
     if (query.batch !== undefined) {
         return [];
     }
@@ -185,7 +262,7 @@ const upcomingRowsOf = (query: PageQuery, params: ListParams, list: LedgerList, 
     return matched.filter((row) => inTab(tab, row, list.review));
 };
 
-const tagOptionsOf = (rows: readonly FoldedRow[], list: LedgerList, noTag: string): PickOption[] => {
+const tagOptionsOf = (rows: readonly FoldedRow[], list: LedgerListModel, noTag: string): PickOption[] => {
     const uses = new Map<string, number>();
     let untagged = 0;
     for (const row of rows) {
@@ -205,7 +282,7 @@ const tagOptionsOf = (rows: readonly FoldedRow[], list: LedgerList, noTag: strin
 function otherMerchantRows(
     query: PageQuery,
     params: ListParams,
-    list: LedgerList,
+    list: LedgerListModel,
     authors: EntryAuthors,
     byMerchant: boolean
 ) {
@@ -214,7 +291,7 @@ function otherMerchantRows(
     return byMerchant ? rows : [...rows, ...upcomingRowsOf(query, scope, list, authors)];
 }
 
-const merchantOptionsOf = (rows: readonly FoldedRow[], list: LedgerList): PickOption[] => {
+const merchantOptionsOf = (rows: readonly FoldedRow[], list: LedgerListModel): PickOption[] => {
     const seen = new Map<string, PickOption>();
     for (const row of rows) {
         if (!("fromId" in row) && row.feeFor === null && row.note.trim()) {
@@ -252,7 +329,7 @@ const personOptionsOf = (
     }));
 };
 
-const viewCountsOf = (views: readonly SavedView[], list: LedgerList, authors: EntryAuthors) =>
+const viewCountsOf = (views: readonly SavedView[], list: LedgerListModel, authors: EntryAuthors) =>
     new Map(
         views.map((each) => {
             const scoped = pageQueryOf(patched({}, appliedPatch(each)));
@@ -264,11 +341,132 @@ const viewCountsOf = (views: readonly SavedView[], list: LedgerList, authors: En
         })
     );
 
+function queueStateOf(tab: Tab) {
+    const reviewing = tab === "review";
+    const uncategorizing = tab === "uncategorized";
+    return {
+        kind: reviewing ? ("review" as const) : ("uncategorized" as const),
+        queuing: reviewing || uncategorizing,
+        reviewing,
+    };
+}
+
+function queueLabelOf(reviewing: boolean, reviewLabel: string, uncategorizedLabel: string) {
+    return reviewing ? reviewLabel : uncategorizedLabel;
+}
+
+function queueChromeOf(
+    queuing: boolean,
+    queue: ReviewQueue,
+    kind: "review" | "uncategorized",
+    label: string,
+    onExit: () => void
+): QueueChromeProps | undefined {
+    if (!queuing) {
+        return undefined;
+    }
+    return {
+        busy: queue.busy,
+        done: queue.done,
+        empty: queue.empty,
+        kind,
+        label,
+        onCategorize: queue.categorize,
+        onCategoryCreated: queue.categoryCreated,
+        onExit,
+        onPrimary: queue.review,
+        onReviewSkipped: queue.reviewSkipped,
+        onSkip: queue.skip,
+        position: queue.done ? queue.total : queue.position,
+        skippedCount: queue.skippedCount,
+        total: queue.total,
+    };
+}
+
+/** Keyed per tab and view. Rows rise in only after the swap's dissolve: a swapped list may still be filling. */
+function RowsSurface({ children, className }: { children: ReactNode; className: string }) {
+    const [settled, setSettled] = useState(false);
+    const timers = useTimers();
+    useOnMount(() => {
+        // The first paint skips the dissolve, so animationend may never come; settle once it would have ended.
+        timers.after(300, () => setSettled(true));
+    });
+    return (
+        <div
+            className={className}
+            data-motion="dissolve"
+            data-rows-enter={settled ? "" : undefined}
+            onAnimationEnd={(event) => {
+                if (event.target === event.currentTarget) {
+                    setSettled(true);
+                }
+            }}
+        >
+            {children}
+        </div>
+    );
+}
+
+function queueDoneOf(queuing: boolean, queue: ReviewQueue, label: string, onExit: () => void) {
+    if (!queuing || !queue.done) {
+        return null;
+    }
+    return (
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col" data-motion="dissolve">
+            <div className="flex min-h-[54px] shrink-0 items-center gap-2 border-b">
+                <QueueBarTitle label={label} position={queue.total} total={queue.total} />
+            </div>
+            <div className="grid min-h-0 flex-1 place-items-center overflow-y-auto py-6">
+                <QueueDone
+                    empty={queue.empty}
+                    onExit={onExit}
+                    onReviewSkipped={queue.reviewSkipped}
+                    skipped={queue.skippedCount}
+                />
+            </div>
+        </div>
+    );
+}
+
+function pickSelectedRow(
+    queuing: boolean,
+    docked: boolean,
+    hasEntry: boolean,
+    active: FoldedRow | undefined,
+    plain: FoldedRow | null
+): FoldedRow | null {
+    if (!queuing) {
+        return plain;
+    }
+    return docked || hasEntry ? (active ?? null) : null;
+}
+
+function detailStepOf(queuing: boolean, queue: ReviewQueue, step: (by: 1 | -1) => void) {
+    return (by: 1 | -1) => {
+        if (!queuing) {
+            step(by);
+            return;
+        }
+        if (by === 1) {
+            queue.next();
+        } else {
+            queue.previous();
+        }
+    };
+}
+
+function queueSheetOf(queuing: boolean, docked: boolean, hasEntry: boolean, active: FoldedRow | undefined) {
+    if (!queuing || docked || !hasEntry) {
+        return { open: undefined, row: null };
+    }
+    return { open: true, row: active ?? null };
+}
+
 interface AppliedInput {
     amountLabel: (query: PageQuery) => string;
     authors: EntryAuthors;
     filters: { accounts: readonly string[]; categories: readonly string[] };
-    list: LedgerList;
+    list: LedgerListModel;
     query: PageQuery;
     sharing: ReturnType<typeof useIntlayer<"profile-sharing">>;
     words: ReturnType<typeof useIntlayer<"dashboard-ledger">>;
@@ -276,13 +474,6 @@ interface AppliedInput {
 
 const appliedOf = ({ amountLabel, authors, filters, list, query, sharing, words }: AppliedInput) => {
     const chips: { key: string; label: string; patch: SearchPatch }[] = [];
-    if (query.batch !== undefined) {
-        chips.push({
-            key: "batch",
-            label: list.batchOf(query.batch)?.name || words.page.import.value,
-            patch: { batch: null },
-        });
-    }
     for (const id of filters.accounts) {
         const rest = filters.accounts.filter((each) => each !== id);
         chips.push({ key: `a${id}`, label: list.names.account(id), patch: { accounts: rest.join(",") || null } });
@@ -320,105 +511,6 @@ const appliedOf = ({ amountLabel, authors, filters, list, query, sharing, words 
     }
     return chips;
 };
-
-interface EmptyInput {
-    actions: ReturnType<typeof useIntlayer<"dashboard-transaction-actions">>;
-    add: ReturnType<typeof useIntlayer<"dashboard">>["add"];
-    allReview: () => void;
-    fresh: boolean;
-    legacy: ReturnType<typeof useIntlayer<"dashboard-transactions">>;
-    list: LedgerList;
-    narrowedByFilter: boolean;
-    onAdd: () => void;
-    onAll: () => void;
-    onAllDates: () => void;
-    query: PageQuery;
-    reviewing: boolean;
-    setSearch: (patch: SearchPatch) => void;
-    transfers: boolean;
-    words: ReturnType<typeof useIntlayer<"dashboard-ledger">>;
-}
-
-/** What the table shows when it has no row for this tab, its filters, or an import that no longer exists. */
-function emptyOf({
-    actions,
-    add,
-    allReview,
-    fresh,
-    legacy,
-    list,
-    narrowedByFilter,
-    onAdd,
-    onAll,
-    onAllDates,
-    query,
-    reviewing,
-    setSearch,
-    transfers,
-    words,
-}: EmptyInput): EmptyContent {
-    if (query.batch !== undefined && !list.batchOf(query.batch)) {
-        return {
-            action: (
-                <Button onClick={() => setSearch({ ...CLEARED, type: null })} size="sm">
-                    {words.tabs.all}
-                </Button>
-            ),
-            body: actions.batchMissing,
-            title: words.empty.noResults,
-        };
-    }
-    if (fresh && !narrowedByFilter) {
-        return {
-            action: <Button onClick={onAdd}>{transfers ? words.page.newTransfer : add.entry}</Button>,
-            body: legacy.empty.line,
-            title: legacy.empty.title,
-        };
-    }
-    if (reviewing) {
-        const scoped = narrowedByFilter || query.span !== "all";
-        return {
-            action: (
-                <div className="flex flex-wrap justify-center gap-2">
-                    <Button onClick={onAll} size="sm" variant="outline">
-                        {words.tabs.all}
-                    </Button>
-                    {scoped ? (
-                        <Button onClick={allReview} size="sm">
-                            {actions.allReview}
-                        </Button>
-                    ) : null}
-                </div>
-            ),
-            body: scoped ? words.empty.noResultsLine : words.empty.reviewLine,
-            title: scoped ? words.empty.noResults : words.empty.reviewTitle,
-        };
-    }
-    const recover = () => {
-        if (narrowedByFilter) {
-            setSearch({ ...CLEARED, type: null });
-        } else if (query.span === "all") {
-            onAll();
-        } else {
-            onAllDates();
-        }
-    };
-    const action = () => {
-        if (narrowedByFilter) {
-            return words.empty.clearAll;
-        }
-        return query.span === "all" ? words.tabs.all : words.filters.allTime;
-    };
-    return {
-        action: (
-            <Button onClick={recover} size="sm" variant="outline">
-                {action()}
-            </Button>
-        ),
-        body: words.empty.noResultsLine,
-        title: words.empty.noResults,
-    };
-}
 
 interface SplitsInput {
     authors: EntryAuthors;
@@ -468,12 +560,127 @@ const splitsOf = ({ authors, formerMembers, ledger, rows, transfers, unknown, yo
     return former ? [...people, { id: FORMER_AUTHORS, label: formerMembers, total: former.total }] : people;
 };
 
+function AppliedFilters({
+    chips,
+    clearLabel,
+    onClearAll,
+    onRemove,
+}: {
+    chips: readonly { key: string; label: string; patch: SearchPatch }[];
+    clearLabel: string;
+    onClearAll: () => void;
+    onRemove: (patch: SearchPatch) => void;
+}) {
+    if (chips.length === 0) {
+        return null;
+    }
+    return (
+        <div className="flex flex-wrap items-center gap-x-1 gap-y-1">
+            {chips.map((chip) => (
+                <button
+                    aria-label={`${chip.label} ×`}
+                    className="text-app-label text-app-ink border-app-rule bg-app-input hover:bg-app-hover focus-visible:ring-app-tint inline-flex h-7 max-w-full items-center gap-1.5 rounded-full border px-2.5 font-medium whitespace-nowrap outline-none focus-visible:ring-2"
+                    key={chip.key}
+                    onClick={() => onRemove(chip.patch)}
+                    type="button"
+                >
+                    <span className="min-w-0 truncate">{chip.label}</span>
+                    <HugeiconsIcon
+                        aria-hidden
+                        className="text-muted-foreground shrink-0"
+                        icon={Cancel01Icon}
+                        size={12}
+                        strokeWidth={2}
+                    />
+                </button>
+            ))}
+            <Button
+                className="text-app-tint text-app-label h-7 px-1.5 font-medium hover:bg-transparent"
+                onClick={onClearAll}
+                size="sm"
+                variant="ghost"
+            >
+                {clearLabel}
+            </Button>
+        </div>
+    );
+}
+
+function OutsideNotice({
+    index,
+    label,
+    onShow,
+    queuing,
+    row,
+}: {
+    index: number;
+    label: ReactNode;
+    onShow: (row: FoldedRow) => void;
+    queuing: boolean;
+    row: FoldedRow | null;
+}) {
+    const { showDay } = useIntlayer("dashboard-transaction-actions");
+    if (!outsideOf(row, index, queuing)) {
+        return null;
+    }
+    return (
+        <div className="text-app-label flex items-center justify-between gap-2 border-t py-1">
+            {label}
+            <Button onClick={() => onShow(row)} size="sm" variant="ghost">
+                {showDay}
+            </Button>
+        </div>
+    );
+}
+
+function BatchHeader({
+    accountName,
+    batchId,
+    batchOf,
+    fallbackName,
+    offsetAt,
+    onClear,
+}: {
+    accountName: (id: string) => string;
+    batchId: string | undefined;
+    batchOf: (id: string) =>
+        | {
+              accountIds: readonly string[];
+              at: number;
+              entryIds: readonly string[];
+              name: string;
+              transferIds: readonly string[];
+          }
+        | undefined;
+    fallbackName: string;
+    offsetAt: (at: number) => number;
+    onClear: () => void;
+}) {
+    const date = useDateFormat();
+    const batch = batchId === undefined ? null : (batchOf(batchId) ?? null);
+    if (batch === null) {
+        return null;
+    }
+    return (
+        <BatchBar
+            accounts={batch.accountIds
+                .map(accountName)
+                .filter((name) => name !== "")
+                .join(", ")}
+            count={batch.entryIds.length + batch.transferIds.length}
+            date={date.full(isoDay(batch.at, offsetAt(batch.at)))}
+            name={batch.name || fallbackName}
+            onClear={onClear}
+        />
+    );
+}
+
 function Figure({ children, label, tone = "" }: { children: ReactNode; label: ReactNode; tone?: string }) {
     return (
         <span className="inline-flex max-w-full flex-wrap items-baseline gap-x-2 wrap-anywhere">
             <span className="text-muted-foreground text-app-label">{label}</span>
             <span
-                className={`text-app-title max-w-full overflow-x-auto font-mono font-medium whitespace-nowrap tabular-nums ${tone}`}
+                className={`text-app-label max-w-full overflow-x-auto font-mono font-medium whitespace-nowrap tabular-nums ${tone}`}
             >
                 {children}
             </span>
@@ -481,31 +688,97 @@ function Figure({ children, label, tone = "" }: { children: ReactNode; label: Re
     );
 }
 
+type DetailProps = ComponentProps<typeof EntryDetail>;
+type SheetProps = ComponentProps<typeof EntrySheet>;
+
+function DeskDock({
+    drafting,
+    draftIncome,
+    onCloseDraft,
+    onCreatedDraft,
+    ...detail
+}: DetailProps & {
+    drafting: boolean;
+    draftIncome: boolean;
+    onCloseDraft: () => void;
+    onCreatedDraft: (id: string) => void;
+}) {
+    return (
+        <aside className="hidden min-h-0 min-w-0 flex-col overflow-hidden xl:flex xl:ps-6">
+            {drafting ? (
+                <EntryDraftPane initialIncome={draftIncome} onClose={onCloseDraft} onCreated={onCreatedDraft} />
+            ) : (
+                <EntryDetail {...detail} />
+            )}
+        </aside>
+    );
+}
+
+function DeskSheet({
+    docked,
+    drafting,
+    draftIncome,
+    onCloseDraft,
+    onCreatedDraft,
+    ...sheet
+}: SheetProps & {
+    docked: boolean;
+    drafting: boolean;
+    draftIncome: boolean;
+    onCloseDraft: () => void;
+    onCreatedDraft: (id: string) => void;
+}) {
+    if (drafting && !docked) {
+        return <EntryDraftSheet initialIncome={draftIncome} onClose={onCloseDraft} onCreated={onCreatedDraft} />;
+    }
+    return <EntrySheet {...sheet} />;
+}
+
 interface TransactionsScreenProps {
     search: PageSearch;
     setSearch: (patch: SearchPatch, options?: { replace?: boolean }) => void;
 }
 
-/** The page's keys live here so the screen itself holds no hook after its rows. */
-function Keys({
-    onClear,
-    onStep,
-    open,
-    searchField,
-}: {
+interface KeysProps {
     onClear: () => void;
+    onOpen: () => void;
+    onPick: () => void;
     onStep: (by: 1 | -1) => void;
-    open: boolean;
     searchField: RefObject<HTMLInputElement | null>;
-}) {
+    surface: RefObject<HTMLElement | null>;
+}
+
+const PREVENT_DEFAULT = { preventDefault: true } as const;
+const LIST_KEY_OPTIONS = { ignoreDefaultPrevented: true, ignoreInputs: true } as const;
+
+/** List and detail keys only act while focus is in this screen or on the page body; overlays pause them. */
+function Keys({ onClear, onOpen, onPick, onStep, searchField, surface }: KeysProps) {
+    const when = useHandler((event: KeyboardEvent, run: () => void) => {
+        const { target } = event;
+        if (
+            target === document.body ||
+            target === document.documentElement ||
+            (target instanceof Node && surface.current?.contains(target) === true)
+        ) {
+            run();
+        }
+    });
+    const slash = useHandler((event: KeyboardEvent) => when(event, () => searchField.current?.focus()));
+    const next = useHandler((event: KeyboardEvent) => when(event, () => onStep(1)));
+    const previous = useHandler((event: KeyboardEvent) => when(event, () => onStep(-1)));
+    const open = useHandler((event: KeyboardEvent) => when(event, onOpen));
+    const pick = useHandler((event: KeyboardEvent) => when(event, onPick));
+    const clear = useHandler((event: KeyboardEvent) => when(event, onClear));
     useHotkeys(
         [
-            { callback: () => searchField.current?.focus(), hotkey: "/" },
-            { callback: () => onStep(1), hotkey: "J" },
-            { callback: () => onStep(-1), hotkey: "K" },
-            { callback: onClear, hotkey: "Escape", options: { ignoreInputs: true } },
+            { callback: slash, hotkey: "/", options: PREVENT_DEFAULT },
+            { callback: next, hotkey: "J" },
+            { callback: previous, hotkey: "K" },
+            { callback: open, hotkey: "Enter" },
+            { callback: pick, hotkey: "Space", options: PREVENT_DEFAULT },
+            { callback: clear, hotkey: "Escape" },
         ],
-        { enabled: !open }
+        LIST_KEY_OPTIONS
     );
     return null;
 }
@@ -523,13 +796,18 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
     const words = useIntlayer("dashboard-ledger");
     const actions = useIntlayer("dashboard-transaction-actions");
     const legacy = useIntlayer("dashboard-transactions");
+    const reviewDesk = useIntlayer("dashboard-review-desk");
     const sharing = useIntlayer("profile-sharing");
     const { add } = useIntlayer("dashboard");
     const { open } = useAccountFlows();
     const { locale } = useLocale();
+    const date = useDateFormat();
+    const periodTitle = usePeriodTitle(ledger.firstDayOfMonth, filters.currentKey);
     const { money } = useDisplayFormat();
     const amountLabel = useAmountLabel();
+    const docked = useDocked();
     const searchField = useRef<HTMLInputElement>(null);
+    const surface = useRef<HTMLElement>(null);
     const loaded = useMatch({ from: "/_account/_app", select: (match) => match.loaderData, shouldThrow: false });
     const saved = useSavedViews();
     const list = useLedgerList(loaded?.userId, search.batch, saved.views);
@@ -537,37 +815,63 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
     const authors = useEntryAuthors(list, members, loaded?.userId ?? null);
     const layout = useLayout();
     const writes = useRowWrites();
-    const inline = useInlineWrites();
     const tabNames = useTabNames();
     const deleteEntries = useDeleteEntries();
     const period = usePeriodChoice(search);
-    const rowsEnter = useRowsEnter();
+    const { query } = period;
+    const transfers = query.tab === "transfers";
     const [merchantFor, setMerchantFor] = useState<string | null>(null);
     const [merchantSaves, setMerchantSaves] = useState(0);
-    // Nothing is paged or pinned until the reader asks; a mismatch with the current filters is page one.
+    // Nothing is paged until the reader asks; a mismatch with the current filters is page one.
     const [paging, setPaging] = useState<{ key: string | null; page: number }>({ key: null, page: 0 });
-    const [pinned, setPinned] = useState<{ ids: readonly string[]; key: string } | null>(null);
-    const [editingAt, setEditing] = useState<(Editing & { pin?: true }) | null>(null);
+    const [focusedId, setFocusedId] = useState<string | null>(null);
+    const [focusRequest, setFocusRequest] = useState<{ id: string; to: "pane" | "row" } | null>(null);
     const [stepDir, setStepDir] = useState<"next" | "prev" | undefined>(undefined);
-    const [tagFocus, setTagFocus] = useState<string | null>(null);
     const [exporting, setExporting] = useState<"all" | "selected" | null>(null);
     const [upcomingExpanded, setUpcomingExpanded] = useState(false);
     const [reviewDirty, setReviewDirty] = useState(false);
     const [reviewBatch, setReviewBatch] = useState<readonly string[] | null>(null);
     const [pickedIds, setPickedIds] = useState<ReadonlySet<string>>(new Set());
+    const [actionsOpen, setActionsOpen] = useState(false);
+    const [drafting, setDrafting] = useState(false);
+    const [draftIncome, setDraftIncome] = useState(false);
+    const [entryRule, setEntryRule] = useState<FoldedRow | null>(null);
+    const [editAllRequest, setEditAllRequest] = useState(0);
+    const [categoryRequest, setCategoryRequest] = useState(0);
     const [dialog, setDialog] = useState<ViewDialog | null>(null);
+    const actionsAnchor = useRef<HTMLButtonElement>(null);
+    const draftFocus = useRef<HTMLElement | null>(null);
 
-    const endEdit = useHandler(() => setEditing(null));
-    const startEdit = useHandler((field: InlineField, id: string) => setEditing({ field, id, pin: true }));
-    const tagEscape = useHandler((id: string) => {
-        setTagFocus(id);
-        setEditing(null);
+    const closeDraft = useHandler(() => {
+        setDrafting(false);
+        const target = draftFocus.current;
+        draftFocus.current = null;
+        if (target?.isConnected) {
+            target.focus();
+        }
     });
-    const clearTagFocus = useHandler((id: string) => setTagFocus((current) => (current === id ? null : current)));
-    const clearPicked = useHandler(() => setPickedIds(new Set()));
-    const openRow = useHandler((row: FoldedRow) => {
+    const openDraft = useHandler((income: boolean) => {
+        draftFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        setDraftIncome(income);
         setStepDir(undefined);
-        setSearch({ entry: row.id });
+        setDrafting(true);
+    });
+    const openAdd = useHandler(() => {
+        if (transfers) {
+            open({ kind: "transfer" });
+            return;
+        }
+        openDraft(query.tab === "income");
+    });
+    const openDraftIncome = useHandler(() => openDraft(true));
+    const createdDraft = useHandler((id: string) => {
+        setStepDir("next");
+        setFocusedId(id);
+        setSearch({ entry: id }, { replace: true });
+    });
+    const clearPicked = useHandler(() => {
+        setActionsOpen(false);
+        setPickedIds(new Set());
     });
     const pick = useHandler((id: string) =>
         setPickedIds((current) => {
@@ -578,26 +882,49 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
             return next;
         })
     );
-    const removeRow = useHandler((id: string) => deleteEntries([id]));
-    const editMerchant = useHandler((id: string) => setMerchantFor(id));
+    const deleteSelected = useHandler((row: FoldedRow) => {
+        setStepDir(undefined);
+        setSearch({ entry: null });
+        deleteEntries([row.id]);
+    });
+    useLayoutMirror([focusRequest], () => {
+        if (focusRequest === null) {
+            return undefined;
+        }
+        if (focusRequest.to === "pane") {
+            handPaneFocus();
+            document.querySelector<HTMLElement>("[data-entry-pane][tabindex]")?.focus({ preventScroll: true });
+            return undefined;
+        }
+        const target = [...(surface.current?.querySelectorAll<HTMLElement>("[data-entry-opener]") ?? [])].find(
+            (each) => each.dataset.entryOpener === focusRequest.id
+        );
+        target?.focus();
+        return undefined;
+    });
 
-    const { query } = period;
-    const reviewing = query.tab === "review";
+    const { kind: queueKind, queuing, reviewing } = queueStateOf(query.tab);
     const byMerchant = search.group === "merchant" && query.tab === "expenses";
     const filterKey = JSON.stringify([filters.period.key, query, filters.accounts, filters.categories, byMerchant]);
     const [scope, setScope] = useState(filterKey);
     if (scope !== filterKey) {
         setScope(filterKey);
-        setEditing(null);
-        setPinned(null);
-        setTagFocus(null);
         setPickedIds(new Set());
+        setActionsOpen(false);
         setUpcomingExpanded(false);
         setReviewDirty(false);
         setReviewBatch(null);
         setExporting(null);
     }
-    const selectReview = (id: string) => setSearch({ entry: id }, { replace: true });
+    const selectReview = reviewSelectorOf(
+        docked,
+        (id) => {
+            setFocusedId(id);
+            // The pane remounts for the next entry; focus follows it there so Enter keeps reviewing.
+            setFocusRequest({ id, to: paneHolds(document.activeElement) ? "pane" : "row" });
+        },
+        (id) => setSearch({ entry: id }, { replace: true })
+    );
     const resumeReview = useHandler((id: string) => {
         if (reviewing) {
             selectReview(id);
@@ -606,7 +933,7 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
 
     useOnChange([filterKey, pickedIds.size], ([key], [previous, count]) => {
         if (key !== previous && count > 0) {
-            deleteToasts.add({ title: actions.selectChanged.value });
+            deleteToasts.add({ title: <span>{actions.selectChanged.value}</span> });
         }
     });
 
@@ -615,50 +942,76 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
     const queried = list.rows(params);
     const all = byAuthor(queried, query, authors);
     const rows = all.filter((row) => inTab(query.tab, row, list.review));
+    const queue = useReviewQueue({
+        activeId: search.entry,
+        dirty: reviewDirty,
+        kind: queueKind,
+        onCategorize: (row, categoryId) => {
+            if (!("fromId" in row)) {
+                writes.categorize(row, categoryId);
+            }
+        },
+        onDirtyChange: setReviewDirty,
+        onExit: () => onTab("all"),
+        onReview: (id, draft) => writes.reviewed([id], () => resumeReview(id), draft),
+        onSelect: selectReview,
+        onStep: setStepDir,
+        passKey: filterKey,
+        rows,
+    });
+    const queueLabel = queueLabelOf(reviewing, words.review.tag.value, words.tabs.uncategorized.value);
+    const queueChrome = queueChromeOf(queuing, queue, queueKind, queueLabel, () => onTab("all"));
     const merchants = useMerchantView(byMerchant, rows, list, filterKey, search.entry);
     const upcomingRows = byMerchant ? NO_ROWS : upcomingRowsOf(query, params, list, authors);
     const page = pageOf(rows.length, paging.key === filterKey ? paging.page : 0, PAGE_SIZE);
-    // An edit can move a row out of this page under the active sort, so the page keeps its rows until it changes.
-    const pinKey = `${filterKey}#${page.page}#${ledger.rows.length + ledger.transfers.length}`;
-    const holding = pinned?.key === pinKey;
-    const editing = holding ? editingAt : null;
-    const shown = (holding ? pinnedRows(pinned, rows) : null) ?? rows.slice(page.first, page.last);
-    // Pinned here, not in startEdit: a handler closing over `shown` changes on every keystroke,
-    // and every row would re-render with it.
-    if (editingAt?.pin) {
-        setPinned({ ids: shown.map((row) => row.id), key: pinKey });
-        setEditing({ field: editingAt.field, id: editingAt.id });
-    }
-    const pickAll = () => {
-        const ids = shown.map((row) => row.id);
-        const every = ids.every((id) => pickedIds.has(id));
-        setPickedIds((current) => {
-            const next = new Set(current);
-            for (const id of ids) {
-                if (every) {
-                    next.delete(id);
-                } else {
-                    next.add(id);
-                }
-            }
-            return next;
-        });
-    };
+    const shown = rows.slice(page.first, page.last);
     const goTo = (next: number) => {
-        // A pin is for the page being edited; coming back to it later should show the live order.
-        setPinned(null);
         setPaging({ key: filterKey, page: next });
     };
     const visibleUpcoming = upcomingExpanded || upcomingRows.some((row) => row.id === search.entry);
     const browsed = browseOrder(merchants, rows, upcomingRows, visibleUpcoming);
     const selectedIndex = search.entry === undefined ? -1 : browsed.findIndex((row) => row.id === search.entry);
     const position = positionOf(selectedIndex, browsed.length, legacy.detail.position);
-    const selected = reviewing ? null : selectedOf(search.entry, browsed, selectedIndex, ledger, list.text);
-    const step = (by: 1 | -1) => {
-        if (pickedIds.size > 0) {
-            return;
+    const selected = pickSelectedRow(
+        queuing,
+        docked,
+        search.entry !== undefined,
+        queue.active,
+        selectedOf(search.entry, browsed, selectedIndex, ledger, list.text)
+    );
+    const openSelectionActions = useHandler(() => setActionsOpen(true));
+    const openEntryCategory = useHandler(() => setCategoryRequest((request) => request + 1));
+    const reviewEntry = useHandler(() => {
+        if (selected !== null && !("fromId" in selected)) {
+            writes.reviewed([selected.id]);
         }
-        // Nothing open: J starts at the first row the table shows, K at its first overall row.
+    });
+    const ruleEntry = useHandler(() => {
+        if (selected !== null) {
+            setEntryRule(selected);
+        }
+    });
+    const editAllEntry = useHandler(() => setEditAllRequest((request) => request + 1));
+    const removeEntry = useHandler(() => {
+        if (selected !== null) {
+            deleteSelected(selected);
+        }
+    });
+    useScreenPalette({
+        docked,
+        ledger,
+        list,
+        onCategory: openEntryCategory,
+        onDelete: removeEntry,
+        onEditAll: editAllEntry,
+        onOpenSelection: openSelectionActions,
+        onReview: reviewEntry,
+        onRule: ruleEntry,
+        pickedCount: pickedIds.size,
+        selected,
+    });
+    const step = (by: 1 | -1) => {
+        // Nothing open: J starts at the first row the list shows, K at its first overall row.
         let index = selectedIndex + by;
         if (selectedIndex === -1) {
             const firstId = merchants?.shown[0]?.rows[0]?.id ?? shown[0]?.id;
@@ -670,21 +1023,46 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
         if (!next) {
             return;
         }
-        // Stepping onto an entry the table doesn't show moves to its page; a row already on screen stays put.
+        // Stepping onto an entry the list doesn't show moves to its page; a row already on screen stays put.
         const at = rows.findIndex((row) => row.id === next.id);
         // Upcoming entries only render on the first page.
         const onScreen = at === -1 ? page.page === 0 : shown.some((row) => row.id === next.id);
         if (!merchants && !onScreen) {
-            const target = at === -1 ? 0 : Math.floor(at / PAGE_SIZE);
-            if (target === page.page) {
-                // A page held still after an inline edit hides the target; stepping releases it.
-                setPinned(null);
-            } else {
-                goTo(target);
-            }
+            goTo(at === -1 ? 0 : Math.floor(at / PAGE_SIZE));
         }
         setStepDir(by === 1 ? "next" : "prev");
+        setFocusedId(next.id);
+        setFocusRequest({ id: next.id, to: "row" });
         setSearch({ entry: next.id }, { replace: true });
+    };
+    const openRow = (row: FoldedRow) => {
+        setStepDir("next");
+        setFocusedId(row.id);
+        setSearch({ entry: row.id });
+    };
+    const clearKeys = () => {
+        if (pickedIds.size > 0) {
+            clearPicked();
+            return;
+        }
+        if (search.entry !== undefined) {
+            setStepDir(undefined);
+            setSearch({ entry: null });
+        }
+    };
+    const openFocused = () => {
+        const found =
+            (focusedId === null ? undefined : browsed.find((row) => row.id === focusedId)) ??
+            (focusedId === null ? undefined : shown.find((row) => row.id === focusedId));
+        if (found) {
+            openRow(found);
+        }
+    };
+    const pickFocused = () => {
+        const id = focusedId ?? selected?.id ?? null;
+        if (id !== null) {
+            pick(id);
+        }
     };
 
     const filtering = (patch: SearchPatch, options?: { replace?: boolean }) => {
@@ -705,8 +1083,7 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
     };
 
     const view = saved.views.find((each) => each.id === search.view) ?? null;
-    const transfers = query.tab === "transfers";
-    const grouped = groupsByDay(query.sort, transfers);
+    const grouped = groupsByDay(query.sort);
     const counts = tabCounts(all, list.review);
     const viewCounts = viewCountsOf(saved.views, list, authors);
 
@@ -764,7 +1141,7 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
     };
 
     const fresh = isFresh(ledger);
-    const narrowedByFilter = narrowedBy(applied.length, query.q);
+    const latestDay = latestActivityDay(ledger);
     const totals = tally(ledger, rows);
     const splits = splitsOf({
         authors,
@@ -783,6 +1160,32 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
     const moves = rows.flatMap((row) => ("fromId" in row ? [row] : []));
     const moved = moves.reduce((sum, move) => sum + move.amount, 0);
     const fees = moves.reduce((sum, move) => sum + move.fees.reduce((each, fee) => each + fee.amount, 0), 0);
+    const footerZeroes = () => {
+        if (transfers) {
+            return null;
+        }
+        if (query.tab === "expenses") {
+            return <Figure label={words.footer.spent}>{roll(0)}</Figure>;
+        }
+        if (query.tab === "income") {
+            return (
+                <Figure label={words.tabs.income} tone="text-app-income">
+                    {roll(0)}
+                </Figure>
+            );
+        }
+        return (
+            <>
+                <Figure label={words.tabs.income} tone="text-app-income">
+                    {roll(0)}
+                </Figure>
+                <Figure label={words.footer.spent} tone="text-app-spend">
+                    {roll(0)}
+                </Figure>
+                <Figure label={words.footer.net}>{roll(0)}</Figure>
+            </>
+        );
+    };
     const footerFigures = () => {
         if (transfers) {
             const routes = new Map<string, { count: number; from: string; to: string }>();
@@ -825,7 +1228,7 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
         }
         if (query.tab === "income") {
             return (
-                <Figure label={words.footer.in} tone="text-app-income">
+                <Figure label={words.tabs.income} tone="text-app-income">
                     {roll(totals.in, "always")}
                 </Figure>
             );
@@ -837,24 +1240,18 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
         );
         const breakdown = (
             <>
-                <Figure label={words.footer.in} tone="text-app-income">
+                <Figure label={words.tabs.income} tone="text-app-income">
                     {roll(totals.in, "always")}
                 </Figure>
-                <Figure label={words.footer.out} tone="text-app-spend">
+                <Figure label={words.footer.spent} tone="text-app-spend">
                     {roll(-totals.out, "always")}
                 </Figure>
             </>
         );
         return (
             <>
-                <details className="@xl:hidden">
-                    <summary className="cursor-pointer py-1">{net}</summary>
-                    <div className="flex flex-wrap gap-x-4 gap-y-1 py-1">{breakdown}</div>
-                </details>
-                <div className="hidden flex-wrap gap-x-4 gap-y-1 @xl:flex">
-                    {breakdown}
-                    {net}
-                </div>
+                {breakdown}
+                {net}
             </>
         );
     };
@@ -869,7 +1266,7 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
         const value = "text-app-figure @max-sm:text-app-title font-mono font-medium tabular-nums wrap-anywhere";
         // Below 36rem (@xl) the tab menu already shows the transfer count, so the third tile would repeat it.
         return (
-            <div className="grid min-w-0 grid-cols-2 gap-2 @sm:gap-3.5 @[36rem]:grid-cols-3">
+            <div className="grid min-w-0 shrink-0 grid-cols-2 gap-2 @sm:gap-3.5 @[36rem]:grid-cols-3">
                 <div className={cell}>
                     <span className={label}>
                         <HugeiconsIcon
@@ -900,97 +1297,107 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
         );
     };
 
-    const empty = () =>
-        emptyOf({
-            actions,
-            add,
-            allReview,
-            fresh,
-            legacy,
-            list,
-            narrowedByFilter,
-            onAdd: () => open({ kind: transfers ? "transfer" : "entry" }),
-            onAll: exitReview,
-            onAllDates: () => filtering({ from: null, period: null, span: "all", to: null }),
-            query,
-            reviewing,
-            setSearch,
-            transfers,
-            words,
-        });
+    const emptyContent = emptyOf({
+        actions,
+        add,
+        allReview,
+        allReviewCount: reviewAcrossDates(ledger, list),
+        locale,
+        batchMissing: missingBatch(query, list),
+        clearFilters: () => filtering(FILTER_PATCH),
+        dayLabel: date.day,
+        filtered: filteredView(applied.length, query),
+        fresh,
+        latestDay,
+        latestMonthLabel: latestMonthOf(latestDay, ledger, periodTitle),
+        legacy,
+        onAdd: openAdd,
+        onAddIncome: openDraftIncome,
+        onAll: exitReview,
+        onBackToMonth: () => {
+            const patch = backToMonthOf(latestDay, filters.currentKey);
+            if (patch) {
+                filtering(patch);
+            }
+        },
+        onClearSearch: () => filtering({ q: null }),
+        onSearchAll: () => filtering({ from: null, period: null, span: "all", to: null }),
+        periodLabel: period.label,
+        query,
+        reviewDesk,
+        reviewing,
+        transfers,
+        words,
+    });
 
     const picked = rows.filter((row) => pickedIds.has(row.id));
     const exportRows = exporting === "selected" ? picked : rows;
     const exportTotals = exporting === "selected" ? tally(ledger, picked) : totals;
-    const pageAll = shown.length > 0 && shown.every((row) => pickedIds.has(row.id));
-    const picking = {
-        all: pageAll,
-        onPick: pick,
-        onPickAll: pickAll,
-        some: shown.some((row) => pickedIds.has(row.id)),
-    };
     const reviewIds = reviewing ? rows.map((row) => row.id) : [];
     const count = (value: number) => value.toLocaleString(locale);
+    const activeFilters =
+        filters.accounts.length +
+        filters.categories.length +
+        query.tags.length +
+        query.loggedBy.length +
+        query.merchants.length +
+        (query.min === null && query.max === null ? 0 : 1);
 
     const results = () => {
-        if (reviewing && (rows.length > 0 || (!narrowedByFilter && !fresh))) {
-            return (
-                <ReviewDesk
-                    activeId={search.entry}
-                    key={filterKey}
-                    list={list}
-                    onExit={exitReview}
-                    dirty={reviewDirty}
-                    onDirtyChange={setReviewDirty}
-                    onReview={(id, draft) => writes.reviewed([id], () => resumeReview(id), draft)}
-                    onSelect={selectReview}
-                    rows={rows}
-                />
-            );
-        }
         if (merchants && rows.length > 0) {
             return (
                 <MerchantGroups
                     data={merchants}
-                    onDismiss={() => setSearch({ entry: null }, { replace: true })}
                     key={filterKey}
                     list={list}
+                    onDismiss={() => setSearch({ entry: null }, { replace: true })}
                     onOpen={openRow}
                     onShowEntries={(name) => filtering({ group: null, merchant: merchantParam([name]) })}
+                    onToggleMerchant={() => filtering({ group: null })}
                     selected={selected?.id ?? null}
                 />
             );
         }
+        const queueRows = queuing ? queue.displayRows : shown;
         return (
-            <LedgerTable
-                authors={authors}
-                editing={editing}
-                empty={empty()}
-                grouped={grouped}
-                inline={inline}
-                label={words.page.title.value}
-                layout={layout}
-                list={list}
-                listed={rows}
-                onDelete={removeRow}
-                onEditMerchant={editMerchant}
-                onEndEdit={endEdit}
-                onOpen={openRow}
-                onStartEdit={startEdit}
-                onTagEscape={tagEscape}
-                onTagFocus={clearTagFocus}
-                picked={pickedIds}
-                picking={picking}
-                pagination={pagination()}
-                rows={shown}
-                selected={selected?.id ?? null}
-                tagFocus={tagFocus}
-                transfers={transfers}
-                upcoming={page.page === 0 ? upcomingRows : NO_ROWS}
-                upcomingExpanded={visibleUpcoming}
-                onUpcomingChange={setUpcomingExpanded}
-                writes={writes}
-            />
+            <>
+                <LedgerList
+                    empty={emptyContent}
+                    grouped={queuing ? false : grouped}
+                    hideReview={queuing}
+                    label={words.page.title.value}
+                    leavingId={queuing ? queue.leavingId : null}
+                    leavingToken={queue.leavingToken}
+                    listed={queuing ? queue.displayRows : rows}
+                    list={list}
+                    onFocusRow={setFocusedId}
+                    onLeaveEnd={queue.clearLeaving}
+                    onLeaveStart={queue.leaveStarted}
+                    onOpen={openRow}
+                    onPick={pick}
+                    onUpcomingChange={setUpcomingExpanded}
+                    picked={pickedIds}
+                    queue={queuing}
+                    rows={queueRows}
+                    scopeKey={filterKey}
+                    selected={selected?.id ?? null}
+                    transfers={transfers}
+                    upcoming={queuing || page.page !== 0 ? NO_ROWS : upcomingRows}
+                    upcomingExpanded={visibleUpcoming}
+                />
+                {picked.length > 0 ? (
+                    <SelectionScope
+                        count={picked.length}
+                        matchCount={rows.length}
+                        net={cash(totals.in - totals.out, "always")}
+                        onSelectAll={() => setPickedIds(new Set(rows.map((row) => row.id)))}
+                        onSelectPage={() =>
+                            setPickedIds((current) => new Set([...current, ...shown.map((row) => row.id)]))
+                        }
+                        pageCount={shown.length}
+                    />
+                ) : null}
+            </>
         );
     };
     const saveView = () => {
@@ -1001,41 +1408,32 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
         }
         setDialog({ filters: [...new Set([...labels, ...applied.map((chip) => chip.label)])], kind: "save" });
     };
-    const tabs = () => (
-        <ViewTabs
-            counts={counts}
-            onAddView={saveView}
-            onTab={onTab}
-            onView={onView}
-            onViewAction={(each, action) => {
-                if (action === "duplicate") {
-                    void saved.duplicate(each, words.views.copyName({ name: each.name }).value);
-                } else if (action === "left") {
-                    void saved.move(each.id, -1);
-                } else {
-                    setDialog({ kind: action, view: each });
-                }
-            }}
-            tab={query.tab}
-            view={view}
-            viewCounts={viewCounts}
-            views={saved.views}
+    const toolbar = () => (
+        <ListToolbar
+            actionsAnchor={actionsAnchor}
+            activeFilters={activeFilters}
+            byMerchant={merchants}
+            matches={rows.length}
+            onActionsOpenChange={setActionsOpen}
+            onClearPicked={clearPicked}
+            pickedCount={picked.length}
+            query={query}
+            renderFilters={(close) => filtersPanel(close)}
+            searchField={searchField}
+            setSearch={filtering}
         />
     );
-    const filterRow = () => (
-        <FilterRow
+    const filtersPanel = (close: () => void) => (
+        <FilterPanel
             by={query.loggedBy}
-            byMerchant={merchants}
-            layout={layout}
-            matches={rows.length}
+            byMerchant={merchants !== null}
             merchants={merchantOptions}
             onByMerchantChange={(enabled) =>
                 filtering(enabled ? { group: "merchant", type: "expenses" } : { group: null })
             }
-            onSaveView={saveView}
+            onDone={close}
             people={personOptions}
             query={query}
-            searchField={searchField}
             setSearch={filtering}
             tags={tagOptions}
             transfers={transfers}
@@ -1043,144 +1441,99 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
     );
     const notices = () => (
         <>
-            {reviewing && ledger.opening === null && list.review.size > rows.length ? (
+            {reviewing && ledger.opening === null && rows.length > 0 && list.review.size > rows.length ? (
                 <div className="px-0.5">
                     <Button onClick={allReview} size="sm" variant="link">
                         {actions.allReview} <span className="font-mono tabular-nums">{count(list.review.size)}</span>
                     </Button>
                 </div>
             ) : null}
-            {applied.length > 0 ? (
-                <div className="flex flex-wrap items-center gap-1.5">
-                    {applied.map((chip) => (
-                        <Chip
-                            className="h-auto min-h-8 max-w-full py-1 whitespace-normal [&>button]:shrink-0"
-                            key={chip.key}
-                            onRemove={() => filtering(chip.patch)}
-                            removeLabel={chip.label}
-                            size="lg"
-                        >
-                            <span className="min-w-0 wrap-anywhere">{chip.label}</span>
-                        </Chip>
-                    ))}
-                    <Button
-                        onClick={() =>
-                            filtering({
-                                batch: null,
-                                accounts: null,
-                                by: null,
-                                category: null,
-                                max: null,
-                                merchant: null,
-                                min: null,
-                                tags: null,
-                            })
-                        }
-                        size="sm"
-                        variant="ghost"
-                    >
-                        <HugeiconsIcon icon={Cancel01Icon} strokeWidth={2} />
-                        {words.filters.clearAll}
-                    </Button>
-                </div>
-            ) : null}
-            {selected && selectedIndex < 0 ? (
-                <div className="text-app-label flex items-center justify-between gap-2 border-t py-1">
-                    {actions.outside}
-                    <Button
-                        onClick={() =>
-                            setSearch({
-                                ...CLEARED,
-                                entry: selected.id,
-                                from: selected.day,
-                                to: selected.day,
-                                type: null,
-                            })
-                        }
-                        size="sm"
-                        variant="ghost"
-                    >
-                        {actions.showDay}
-                    </Button>
-                </div>
-            ) : null}
-            {picked.length > 0 ? (
-                <BulkBar
-                    list={list}
-                    onClear={clearPicked}
-                    onDelete={() => {
-                        deleteEntries(picked.map((row) => row.id));
-                        clearPicked();
-                    }}
-                    picked={picked}
-                >
-                    {pageAll ? actions.onPage({ count: count(shown.length) }) : null}
-                    {pageAll && picked.length < rows.length ? (
-                        <Button
-                            onClick={() => setPickedIds(new Set(rows.map((row) => row.id)))}
-                            size="sm"
-                            variant="ghost"
-                        >
-                            {actions.selectMatches({ count: count(rows.length) })}
-                        </Button>
-                    ) : null}
-                    <Button className="ms-auto" onClick={() => setExporting("selected")} size="sm" variant="outline">
-                        {words.page.export}
-                    </Button>
-                </BulkBar>
-            ) : null}
+            <AppliedFilters
+                chips={applied}
+                clearLabel={words.filters.clearAll.value}
+                onClearAll={() =>
+                    filtering({
+                        batch: null,
+                        accounts: null,
+                        by: null,
+                        category: null,
+                        max: null,
+                        merchant: null,
+                        min: null,
+                        tags: null,
+                    })
+                }
+                onRemove={(patch) => filtering(patch)}
+            />
+            <OutsideNotice
+                index={selectedIndex}
+                label={actions.outside}
+                onShow={(row) =>
+                    setSearch({
+                        ...CLEARED,
+                        entry: row.id,
+                        from: row.day,
+                        to: row.day,
+                        type: null,
+                    })
+                }
+                queuing={queuing}
+                row={selected}
+            />
         </>
     );
-    const pagination = () => {
-        if (rows.length === 0 || reviewing || byMerchant) {
+    const footer = () => {
+        if (queuing || byMerchant || (rows.length === 0 && transfers)) {
             return null;
         }
         return (
-            <div className="text-app-label flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 border-t px-4 py-1.5">
-                <span className="text-muted-foreground text-app-caption font-mono tabular-nums">
-                    {words.footer.range({
-                        first: count(page.first + 1),
-                        last: count(page.last),
-                        total: count(rows.length),
-                    })}
-                </span>
-                <span className="flex-1" />
-                {page.pages > 1 ? (
-                    <span className="flex items-center gap-2">
-                        <IconButton
-                            disabled={page.page === 0}
-                            icon={ArrowLeft01Icon}
-                            label={words.footer.previous.value}
-                            onClick={() => goTo(page.page - 1)}
-                            size="sm"
-                            variant="ghost"
-                        />
-                        <span className="text-app-label font-mono tabular-nums">
-                            {count(page.page + 1)} / {count(page.pages)}
+            <footer className="text-app-label flex min-h-12 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-t pt-2 pb-1 xl:h-11 xl:min-h-0 xl:py-0">
+                {rows.length > 0 ? (
+                    <>
+                        <div className="flex items-center gap-2">
+                            <span className="text-muted-foreground text-app-caption font-mono tabular-nums">
+                                {words.footer.range({
+                                    first: count(page.first + 1),
+                                    last: count(page.last),
+                                    total: count(rows.length),
+                                })}
+                            </span>
+                            {page.pages > 1 ? (
+                                <span className="flex items-center gap-1">
+                                    <AppButton
+                                        aria-label={words.footer.previous.value}
+                                        className="text-muted-foreground size-7"
+                                        disabled={page.page === 0}
+                                        onClick={() => goTo(page.page - 1)}
+                                        size="icon-sm"
+                                        type="button"
+                                        variant="ghost"
+                                    >
+                                        <HugeiconsIcon icon={ArrowLeft01Icon} size={16} strokeWidth={2} />
+                                    </AppButton>
+                                    <AppButton
+                                        aria-label={words.footer.next.value}
+                                        className="text-muted-foreground size-7"
+                                        disabled={page.page === page.pages - 1}
+                                        onClick={() => goTo(page.page + 1)}
+                                        size="icon-sm"
+                                        type="button"
+                                        variant="ghost"
+                                    >
+                                        <HugeiconsIcon icon={ArrowRight01Icon} size={16} strokeWidth={2} />
+                                    </AppButton>
+                                </span>
+                            ) : null}
+                        </div>
+                        <span aria-hidden className="bg-border mx-1 hidden h-4 w-px sm:block" />
+                        <span className="text-muted-foreground hidden items-center gap-1.5 sm:flex">
+                            {words.columns.select}
+                            <Kbd>Space</Kbd>
                         </span>
-                        <IconButton
-                            disabled={page.page === page.pages - 1}
-                            icon={ArrowRight01Icon}
-                            label={words.footer.next.value}
-                            onClick={() => goTo(page.page + 1)}
-                            size="sm"
-                            variant="ghost"
-                        />
-                    </span>
+                    </>
                 ) : null}
-            </div>
-        );
-    };
-    const totalsRow = () => {
-        if (rows.length === 0 || reviewing || byMerchant) {
-            return null;
-        }
-        return (
-            <div className="text-app-label text-muted-foreground flex flex-wrap items-center gap-x-3.5 gap-y-2 px-3 sm:px-1">
-                <span className="text-app-label">{period.label}</span>
-                <span className="flex-1" />
-                <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2">
-                    {footerFigures()}
+                <div className="ms-auto flex flex-wrap items-center gap-x-4 gap-y-1">
+                    {rows.length === 0 ? footerZeroes() : footerFigures()}
                     {perPerson
                         ? splits.map((split) => (
                               <Figure
@@ -1193,11 +1546,12 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
                           ))
                         : null}
                 </div>
-            </div>
+            </footer>
         );
     };
     const actionDialogs = () => (
         <>
+            {queuing ? queue.confirm : null}
             <ConfirmDialog
                 action={words.review.mark}
                 body={`${actions.allMatches.value} · ${period.label}`}
@@ -1238,89 +1592,207 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
         </>
     );
 
+    const { fullWidth, sheetRow } = panelOf(byMerchant, docked, selected);
+    const queueSheet = queueSheetOf(queuing, docked, search.entry !== undefined, queue.active);
+    const queueSheetOpen = queueSheet.open === true;
+    const queueSheetRow = queueSheet.row;
+    const detailStep = detailStepOf(queuing, queue, step);
+    const queueDoneView = queueDoneOf(queuing, queue, queueLabel, exitReview);
+    const author = authorOf(authors, selected);
+    const closeEntry = () => {
+        setStepDir(undefined);
+        setSearch({ entry: null });
+    };
+
     return (
-        <main className="flex min-h-dvh min-w-0 flex-col px-4 pb-6 sm:px-6">
-            <Keys onClear={clearPicked} onStep={step} open={reviewing || selected !== null} searchField={searchField} />
-            <div className="@container flex min-h-dvh min-w-0 flex-1 flex-col gap-2">
-                <div className="flex min-w-0 flex-1 flex-col gap-3 @xl:gap-[18px]">
-                    <TransactionsBar
-                        search={search}
-                        setSearch={filtering}
-                        reviewing={reviewing}
-                        onExport={() => setExporting("all")}
-                        onMarkAll={!reviewDirty && reviewIds.length > 0 ? () => setReviewBatch(reviewIds) : null}
-                        setup={fresh}
-                        transfers={transfers}
-                    />
-                    {tabs()}
-                    {kpis()}
-                    {filterRow()}
-                    {notices()}
-                    <div
-                        className="@container flex min-w-0 flex-1 flex-col"
-                        {...rowsEnter}
-                        data-motion="dissolve"
-                        key={contentKeyOf(byMerchant, view?.id ?? null, query.tab)}
-                    >
-                        {results()}
+        <main
+            className="@container flex min-h-dvh min-w-0 flex-col px-4 pb-6 sm:px-6 xl:h-full xl:min-h-0 xl:overflow-hidden xl:pb-0"
+            ref={surface}
+        >
+            <QueueKeys enabled={queuing && docked} queue={queue} />
+            {queuing || drafting ? null : (
+                <Keys
+                    onClear={clearKeys}
+                    onOpen={openFocused}
+                    onPick={pickFocused}
+                    onStep={step}
+                    searchField={searchField}
+                    surface={surface}
+                />
+            )}
+            <TransactionsHeader
+                counts={counts}
+                onAdd={openAdd}
+                onAddView={saveView}
+                onExport={() => setExporting("all")}
+                onMarkAll={!reviewDirty && reviewIds.length > 0 ? () => setReviewBatch(reviewIds) : null}
+                onTab={onTab}
+                onView={onView}
+                onViewAction={(each, action) => {
+                    if (action === "duplicate") {
+                        void saved.duplicate(each, words.views.copyName({ name: each.name }).value);
+                    } else if (action === "left") {
+                        void saved.move(each.id, -1);
+                    } else {
+                        setDialog({ kind: action, view: each });
+                    }
+                }}
+                reviewing={reviewing}
+                search={search}
+                setSearch={filtering}
+                setup={fresh}
+                tab={query.tab}
+                transfers={transfers}
+                view={view}
+                viewCounts={viewCounts}
+                views={saved.views}
+            />
+            <StatusBars />
+            {queueDoneView ??
+                (fullWidth ? (
+                    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+                        <BatchHeader
+                            accountName={list.names.account}
+                            batchId={query.batch}
+                            batchOf={list.batchOf}
+                            fallbackName={words.page.import.value}
+                            offsetAt={ledger.offsetAt}
+                            onClear={() => setSearch({ ...CLEARED, type: null })}
+                        />
+                        {toolbar()}
+                        <div className="flex min-w-0 shrink-0 flex-col gap-2 py-2 empty:hidden">{notices()}</div>
+                        <RowsSurface
+                            className="@container flex min-h-0 min-w-0 flex-1 [scrollbar-width:none] flex-col py-2 xl:overflow-y-auto xl:overscroll-contain [&::-webkit-scrollbar]:hidden"
+                            key={contentKeyOf(byMerchant, view?.id ?? null, query.tab)}
+                        >
+                            {results()}
+                        </RowsSurface>
                     </div>
-                    {totalsRow()}
-                </div>
-                <ViewDialogs
-                    dialog={dialog}
-                    entries={(each) => viewCounts.get(each.id) ?? 0}
-                    onClose={() => setDialog(null)}
-                    onDelete={(each) => {
-                        setDialog(null);
-                        void saved.remove(each.id);
-                        if (view?.id === each.id) {
-                            setSearch({ view: null });
+                ) : (
+                    <>
+                        <BatchHeader
+                            accountName={list.names.account}
+                            batchId={query.batch}
+                            batchOf={list.batchOf}
+                            fallbackName={words.page.import.value}
+                            offsetAt={ledger.offsetAt}
+                            onClear={() => setSearch({ ...CLEARED, type: null })}
+                        />
+                        <div className="grid min-h-0 min-w-0 flex-1 grid-cols-1 xl:grid-cols-[400px_minmax(0,1fr)]">
+                            <section className="xl:border-border flex min-h-0 min-w-0 flex-col xl:border-e xl:pe-4">
+                                {toolbar()}
+                                {kpis()}
+                                <div className="flex min-w-0 shrink-0 flex-col gap-2 py-2 empty:hidden">
+                                    {notices()}
+                                </div>
+                                <RowsSurface
+                                    className="@container flex min-h-0 min-w-0 flex-1 [scrollbar-width:none] flex-col pt-1 xl:-mx-[9px] xl:overflow-y-auto xl:overscroll-contain xl:px-[9px] [&::-webkit-scrollbar]:hidden"
+                                    key={contentKeyOf(false, view?.id ?? null, query.tab)}
+                                >
+                                    {results()}
+                                </RowsSurface>
+                            </section>
+                            <DeskDock
+                                author={author}
+                                categoryRequest={categoryRequest}
+                                draftIncome={draftIncome}
+                                drafting={drafting}
+                                editAllRequest={editAllRequest}
+                                onActions={() => setPaletteOpen(true)}
+                                onClose={closeEntry}
+                                onCloseDraft={closeDraft}
+                                onCreatedDraft={createdDraft}
+                                onDelete={deleteSelected}
+                                onEditMerchant={setMerchantFor}
+                                onStep={detailStep}
+                                position={position}
+                                queue={queueChrome}
+                                revision={merchantSaves}
+                                row={docked ? selected : null}
+                                step={stepDir}
+                            />
+                        </div>
+                        {footer()}
+                    </>
+                ))}
+            <ViewDialogs
+                dialog={dialog}
+                entries={(each) => viewCounts.get(each.id) ?? 0}
+                onClose={() => setDialog(null)}
+                onDelete={(each) => {
+                    setDialog(null);
+                    void saved.remove(each.id);
+                    if (view?.id === each.id) {
+                        setSearch({ view: null });
+                    }
+                }}
+                onRename={(each, name) => {
+                    setDialog(null);
+                    void saved.rename(each.id, name);
+                }}
+                onSave={(name, keepSort) => {
+                    setDialog(null);
+                    void saved
+                        .save({
+                            ...(keepSort && { layout: layout.layout }),
+                            name,
+                            params: viewParams({
+                                ...search,
+                                accounts: filters.accounts.join(",") || undefined,
+                                category: filters.categories.join(",") || undefined,
+                            }),
+                            sort: keepSort ? (search.sort ?? null) : null,
+                        })
+                        .then((id) => setSearch({ view: id }));
+                }}
+                views={saved.views}
+            />
+            {actionDialogs()}
+            {picked.length > 0 ? (
+                <BulkActions
+                    anchor={actionsAnchor}
+                    list={list}
+                    onClear={clearPicked}
+                    onExport={() => setExporting("selected")}
+                    onOpenChange={setActionsOpen}
+                    open={actionsOpen}
+                    picked={picked}
+                />
+            ) : null}
+            {entryRule ? (
+                <RuleDialog
+                    onCreated={() => setEntryRule(null)}
+                    onOpenChange={(isOpen) => {
+                        if (!isOpen) {
+                            setEntryRule(null);
                         }
                     }}
-                    onRename={(each, name) => {
-                        setDialog(null);
-                        void saved.rename(each.id, name);
-                    }}
-                    onSave={(name, keepSort) => {
-                        setDialog(null);
-                        void saved
-                            .save({
-                                ...(keepSort && { layout: layout.layout }),
-                                name,
-                                params: viewParams({
-                                    ...search,
-                                    accounts: filters.accounts.join(",") || undefined,
-                                    category: filters.categories.join(",") || undefined,
-                                }),
-                                sort: keepSort ? (search.sort ?? null) : null,
-                            })
-                            .then((id) => setSearch({ view: id }));
-                    }}
-                    views={saved.views}
+                    open
+                    picked={[entryRule]}
                 />
-                {actionDialogs()}
-                <MerchantDialog
-                    entryId={merchantFor}
-                    onClose={() => setMerchantFor(null)}
-                    onSaved={() => setMerchantSaves((saves) => saves + 1)}
-                />
-            </div>
-            <EntrySheet
-                author={selected && authors.shared ? authors.labelOf(authors.authorOf(selected)) : null}
-                onClose={() => {
-                    setStepDir(undefined);
-                    setSearch({ entry: null });
-                }}
-                onDelete={(row) => {
-                    setStepDir(undefined);
-                    setSearch({ entry: null });
-                    deleteEntries([row.id]);
-                }}
+            ) : null}
+            <MerchantDialog
+                entryId={merchantFor}
+                onClose={() => setMerchantFor(null)}
+                onSaved={() => setMerchantSaves((saves) => saves + 1)}
+            />
+            <DeskSheet
+                author={author}
+                body="desk"
+                docked={docked}
+                draftIncome={draftIncome}
+                drafting={drafting}
+                onClose={closeEntry}
+                onCloseDraft={closeDraft}
+                onCreatedDraft={createdDraft}
+                onDelete={deleteSelected}
                 onEditMerchant={setMerchantFor}
-                onStep={step}
+                onStep={detailStep}
+                open={queuing ? queueSheetOpen : undefined}
                 position={position}
+                queue={queueChrome}
                 revision={merchantSaves}
-                row={selected}
+                row={queuing ? queueSheetRow : sheetRow}
                 step={stepDir}
             />
         </main>

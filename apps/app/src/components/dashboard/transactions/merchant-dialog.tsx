@@ -6,11 +6,6 @@ import { AI_CONSENT_VERSION } from "@outlayr/money/contract";
 import { merchantKey } from "@outlayr/money/merchant-key";
 import { MERCHANT_NAMES_KEY, merchantNamesOf, renamedMerchant } from "@outlayr/money/merchant-names";
 import { useRouteContext } from "@tanstack/react-router";
-import { Button } from "panelui-web/button";
-import { Dialog } from "panelui-web/dialog";
-import { Field } from "panelui-web/field";
-import { Input } from "panelui-web/input";
-import { Tabs } from "panelui-web/tabs";
 import { useId, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
@@ -19,10 +14,11 @@ import { useLedgerDb } from "@/components/dashboard/accounts/flows";
 import { logoUrl, useUploadSquare } from "@/components/dashboard/accounts/identity-picker";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
-import { MerchantTile } from "@/components/ledger/tiles";
+import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { DialogContent } from "@/components/ui/dialog-content";
+import { DialogFrame } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { hasAiConsent } from "@/lib/ai-consent";
 import type { Doc } from "@/lib/entry-writes";
 import { ledgerCollections } from "@/lib/ledger-db";
@@ -39,7 +35,6 @@ import { entryNotices } from "./use-delete";
 const LOGO_PREFIX = "merchants/";
 
 type Lookup = { domain: string; state: "checking" | "found" | "missing" } | null;
-type Tab = "logo" | "photo";
 
 const startDomainOf = (imageKey: string | undefined | null) =>
     imageKey?.startsWith(LOGO_PREFIX) ? imageKey.slice(LOGO_PREFIX.length) : null;
@@ -99,31 +94,35 @@ function useShareWebsite() {
     };
 }
 
-function LogoStatus({ domain }: { domain: string | null }) {
+function LogoStatus({ domain, imageUrl }: { domain: string | null; imageUrl: string | undefined }) {
     const copy = useIntlayer("dashboard-merchant");
     if (domain === null) {
         return (
-            <div className="border-border flex items-center gap-3 border-y py-3">
-                <span className="text-muted-foreground flex size-8 shrink-0 items-center justify-center">
-                    <HugeiconsIcon icon={Image01Icon} size={16} strokeWidth={2} />
+            <span className="flex min-w-0 items-center gap-2.5">
+                <span className="text-muted-foreground bg-app-fill rounded-app-sm flex size-8 shrink-0 items-center justify-center">
+                    {imageUrl ? (
+                        <img alt="" className="rounded-app-sm size-full object-cover" loading="lazy" src={imageUrl} />
+                    ) : (
+                        <HugeiconsIcon icon={Image01Icon} size={16} strokeWidth={2} />
+                    )}
                 </span>
                 <span className="min-w-0">
                     <span className="text-app-body block font-medium">{copy.missing}</span>
                     <span className="text-muted-foreground text-app-label block">{copy.missingHint}</span>
                 </span>
-            </div>
+            </span>
         );
     }
     return (
-        <div className="border-border flex items-center gap-3 border-y py-3">
+        <span className="flex min-w-0 items-center gap-2.5">
             <img
                 alt=""
                 className="rounded-app-sm bg-card size-8 shrink-0 object-cover"
                 loading="lazy"
                 src={logoUrl(domain)}
             />
-            <span className="text-app-body min-w-0 font-medium">{copy.found({ domain })}</span>
-        </div>
+            <span className="text-app-body min-w-0 font-medium wrap-anywhere">{copy.found({ domain })}</span>
+        </span>
     );
 }
 
@@ -131,9 +130,10 @@ interface MerchantFormProps {
     doc: Doc;
     onDone: () => void;
     onSaved: () => void;
+    open: boolean;
 }
 
-function MerchantForm({ doc, onDone, onSaved }: MerchantFormProps) {
+function MerchantForm({ doc, onDone, onSaved, open }: MerchantFormProps) {
     const copy = useIntlayer("dashboard-merchant");
     const { ledger } = useDashboard();
     const categoryName = useCategoryName();
@@ -144,7 +144,6 @@ function MerchantForm({ doc, onDone, onSaved }: MerchantFormProps) {
     const fileInput = useRef<HTMLInputElement>(null);
     const [name, setName] = useState(doc.note.trim());
     const [everywhere, setEverywhere] = useState(true);
-    const [tab, setTab] = useState<Tab>(() => (doc.imageKey && !startDomainOf(doc.imageKey) ? "photo" : "logo"));
     const [website, setWebsite] = useState(() => startDomainOf(doc.imageKey) ?? "");
     const [lookup, setLookup] = useState<Lookup>(() => {
         const domain = startDomainOf(doc.imageKey);
@@ -169,12 +168,12 @@ function MerchantForm({ doc, onDone, onSaved }: MerchantFormProps) {
     const foundDomain = lookup?.state === "found" ? lookup.domain : null;
     const newDomain = foundDomain !== null && foundDomain !== startDomain ? foundDomain : null;
     const logoKey = newDomain === null ? undefined : `${LOGO_PREFIX}${newDomain}`;
-    const imageKey = tab === "photo" ? photo?.key : logoKey;
+    const imageKey = photo?.key ?? logoKey;
     const preview = () => {
-        if (tab === "photo" && photo) {
+        if (photo) {
             return photo.preview;
         }
-        return tab === "logo" && foundDomain !== null ? logoUrl(foundDomain) : photoSrc(doc.imageKey);
+        return foundDomain === null ? photoSrc(doc.imageKey) : logoUrl(foundDomain);
     };
     const change: MerchantChange = { everywhere: spreads, name: newName, ...(imageKey && { imageKey }) };
     const renamedCount = spreads ? entries.filter((each) => each.note !== newName).length : 1;
@@ -216,7 +215,8 @@ function MerchantForm({ doc, onDone, onSaved }: MerchantFormProps) {
 
     const save = () => {
         write(doc, change);
-        if (newDomain !== null && tab === "logo") {
+        // Only a found logo is shared with other people's ledgers; a photo of their own stays private.
+        if (newDomain !== null && photo === null) {
             share({
                 categoryName: category?.name ?? null,
                 currency: doc.currency ?? ledger.currency,
@@ -236,120 +236,124 @@ function MerchantForm({ doc, onDone, onSaved }: MerchantFormProps) {
         if (lookup?.state === "missing" && lookup.domain !== "") {
             return { text: copy.noLogoThere, tone: "text-destructive" };
         }
-        return newDomain === null
+        return newDomain === null || photo !== null
             ? null
             : { text: copy.shared({ merchant: newName || shownName }), tone: "text-muted-foreground" };
     };
     const line = lookupLine();
 
     return (
-        <form
-            id={formId}
-            onSubmit={(event) => {
-                event.preventDefault();
-                setTried(true);
-                if (newName === "") {
-                    return;
+        <>
+            <DialogFrame
+                footer={
+                    <>
+                        <Button onClick={onDone} type="button" variant="secondary">
+                            {copy.cancel}
+                        </Button>
+                        <Button form={formId} type="submit">
+                            {copy.save}
+                        </Button>
+                    </>
                 }
-                if (renaming && spreads) {
-                    setConfirming(true);
-                    return;
-                }
-                save();
-            }}
-        >
-            <Dialog.Header title={copy.title} />
-            <Dialog.Body className="flex flex-col gap-4">
-                <div className="flex items-end gap-3">
-                    <MerchantTile imageUrl={preview()} name={newName || shownName} size="xl" />
-                    <Field className="min-w-0 flex-1" invalid={nameMissing}>
-                        <Field.Label>{copy.name}</Field.Label>
+                onOpenChange={(next) => (next ? null : onDone())}
+                open={open}
+                title={copy.edit}
+            >
+                <form
+                    className="flex flex-col gap-4"
+                    id={formId}
+                    noValidate
+                    onSubmit={(event) => {
+                        event.preventDefault();
+                        setTried(true);
+                        if (newName === "") {
+                            return;
+                        }
+                        if (renaming && spreads) {
+                            setConfirming(true);
+                            return;
+                        }
+                        save();
+                    }}
+                >
+                    <label className="flex flex-col gap-1.5">
+                        <span className="text-app-label text-muted-foreground">{copy.name}</span>
                         <Input
                             autoFocus
+                            aria-invalid={nameMissing || undefined}
                             maxLength={64}
                             onChange={(event) => setName(event.target.value)}
                             placeholder={shownName}
                             value={name}
                         />
-                        {nameMissing ? <Field.Error match>{copy.nameRequired}</Field.Error> : null}
-                    </Field>
-                </div>
-                <Tabs
-                    className="gap-3"
-                    onValueChange={(next) => setTab(next === "photo" ? "photo" : "logo")}
-                    value={tab}
-                >
-                    <Tabs.List className="w-full [&>*]:flex-1">
-                        <Tabs.Trigger value="logo">{copy.logo}</Tabs.Trigger>
-                        <Tabs.Trigger value="photo">{copy.photo}</Tabs.Trigger>
-                    </Tabs.List>
-                    <Tabs.Content className="flex flex-col gap-3" value="logo">
-                        <LogoStatus domain={foundDomain} />
-                        <Field>
-                            <Field.Label>{copy.website}</Field.Label>
-                            <Input.Group>
-                                <Input.Addon>
-                                    <HugeiconsIcon icon={Globe02Icon} size={16} strokeWidth={2} />
-                                </Input.Addon>
-                                <Input
-                                    inputMode="url"
-                                    onChange={(event) => setWebsite(event.target.value)}
-                                    onKeyDown={(event) => {
-                                        if (event.key === "Enter") {
-                                            event.preventDefault();
-                                            find();
-                                        }
-                                    }}
-                                    placeholder={copy.websitePlaceholder.value}
-                                    value={website}
-                                />
-                                <Input.Addon align="end">
-                                    <Button
-                                        disabled={website.trim() === "" || lookup?.state === "checking"}
-                                        onClick={find}
-                                        size="sm"
-                                        type="button"
-                                        variant="outline"
-                                    >
-                                        {copy.find}
-                                    </Button>
-                                </Input.Addon>
-                            </Input.Group>
-                        </Field>
-                        {/* Holds its line while empty, so the centred dialog does not jump when a lookup settles. */}
-                        <p aria-live="polite" className={`text-app-label min-h-lh ${line?.tone ?? ""}`}>
-                            {line?.text}
-                        </p>
-                    </Tabs.Content>
-                    <Tabs.Content className="flex flex-col gap-2" value="photo">
-                        <Button onClick={() => fileInput.current?.click()} type="button" variant="outline">
+                        {nameMissing ? (
+                            <span className="text-app-warn text-app-label" role="alert">
+                                {copy.nameRequired}
+                            </span>
+                        ) : null}
+                    </label>
+                    <label className="flex flex-col gap-1.5">
+                        <span className="text-app-label text-muted-foreground">{copy.website}</span>
+                        <div className="relative">
+                            <HugeiconsIcon
+                                aria-hidden
+                                className="text-muted-foreground pointer-events-none absolute start-3 top-1/2 -translate-y-1/2"
+                                icon={Globe02Icon}
+                                size={16}
+                                strokeWidth={2}
+                            />
+                            <Input
+                                className="ps-9"
+                                inputMode="url"
+                                onChange={(event) => setWebsite(event.target.value)}
+                                onKeyDown={(event) => {
+                                    if (event.key === "Enter") {
+                                        event.preventDefault();
+                                        find();
+                                    }
+                                }}
+                                placeholder={copy.websitePlaceholder.value}
+                                value={website}
+                            />
+                        </div>
+                    </label>
+                    <div className="border-border flex min-h-11 items-center justify-between gap-3 border-y py-2">
+                        <LogoStatus domain={foundDomain} imageUrl={preview()} />
+                        <Button
+                            disabled={website.trim() === "" || lookup?.state === "checking"}
+                            onClick={find}
+                            size="sm"
+                            type="button"
+                            variant="outline"
+                        >
+                            {copy.find}
+                        </Button>
+                    </div>
+                    <div className="border-border flex min-h-11 items-center justify-between gap-3 border-b py-2">
+                        <span className="text-app-label text-muted-foreground">{copy.photo}</span>
+                        <Button onClick={() => fileInput.current?.click()} size="sm" type="button" variant="outline">
                             {photo ? copy.photoChosen : copy.choosePhoto}
                         </Button>
                         <Input accept="image/*" hidden onChange={onFile} ref={fileInput} type="file" />
-                        {trouble ? (
-                            <p className="text-destructive text-app-label" role="alert">
-                                {copy.photoTrouble[trouble]}
-                            </p>
-                        ) : null}
-                    </Tabs.Content>
-                </Tabs>
-                {shared ? (
-                    <label className="text-app-body flex items-center gap-2.5">
-                        <Checkbox checked={everywhere} onCheckedChange={setEverywhere} />
-                        {entries.length > 1
-                            ? copy.applies({ count: String(entries.length), merchant: current })
-                            : copy.appliesOne({ merchant: current })}
-                    </label>
-                ) : null}
-            </Dialog.Body>
-            <Dialog.Footer>
-                <Button onClick={onDone} type="button" variant="outline">
-                    {copy.cancel}
-                </Button>
-                <Button form={formId} type="submit">
-                    {copy.save}
-                </Button>
-            </Dialog.Footer>
+                    </div>
+                    <p aria-live="polite" className={`text-app-label min-h-lh ${line?.tone ?? ""}`}>
+                        {line?.text}
+                    </p>
+                    {trouble ? (
+                        <p className="text-destructive text-app-label" role="alert">
+                            {copy.photoTrouble[trouble]}
+                        </p>
+                    ) : null}
+                    {shared ? (
+                        <label className="text-app-body flex items-center gap-2.5">
+                            <Checkbox checked={everywhere} onCheckedChange={setEverywhere} />
+                            {entries.length > 1
+                                ? copy.applies({ count: String(entries.length), merchant: current })
+                                : copy.appliesOne({ merchant: current })}
+                        </label>
+                    ) : null}
+                </form>
+            </DialogFrame>
             <ConfirmDialog
                 action={copy.confirm.action}
                 body={
@@ -363,7 +367,7 @@ function MerchantForm({ doc, onDone, onSaved }: MerchantFormProps) {
                 open={confirming}
                 title={renamedCount > 1 ? copy.confirm.title({ count: String(renamedCount) }) : copy.confirm.titleOne}
             />
-        </form>
+        </>
     );
 }
 
@@ -377,16 +381,26 @@ interface MerchantDialogProps {
 export function MerchantDialog({ entryId, onClose, onSaved }: MerchantDialogProps) {
     const { ledger } = useDashboard();
     // The dialog fades out after the id clears, and it should keep its contents while it does.
-    const [shownId, setShownId] = useState(entryId);
-    if (entryId !== null && entryId !== shownId) {
-        setShownId(entryId);
+    // Each open is a fresh form: a cancelled name or photo must not come back on the next open.
+    const [shown, setShown] = useState({ id: entryId, opens: 0 });
+    const [asked, setAsked] = useState(entryId);
+    if (entryId !== asked) {
+        setAsked(entryId);
+        if (entryId !== null) {
+            setShown({ id: entryId, opens: shown.opens + 1 });
+        }
     }
-    const doc = ledger.books.transactions.find((each) => each.localId === shownId && each.deletedAt === null);
+    const doc = ledger.books.transactions.find((each) => each.localId === shown.id && each.deletedAt === null);
+    if (!doc) {
+        return null;
+    }
     return (
-        <Dialog onOpenChange={(open) => (open ? null : onClose())} open={entryId !== null && doc !== undefined}>
-            <DialogContent size="md">
-                {doc ? <MerchantForm doc={doc} key={doc.localId} onDone={onClose} onSaved={onSaved} /> : null}
-            </DialogContent>
-        </Dialog>
+        <MerchantForm
+            doc={doc}
+            key={`${doc.localId}:${shown.opens}`}
+            onDone={onClose}
+            onSaved={onSaved}
+            open={entryId !== null}
+        />
     );
 }

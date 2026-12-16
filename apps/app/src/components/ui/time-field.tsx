@@ -6,8 +6,8 @@ import KeyboardIcon from "@hugeicons/core-free-icons/KeyboardIcon";
 import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useEventListener, useLatest, useWhen } from "@outlayr/shared/lifecycle";
-import { useRef, useState } from "react";
-import type { KeyboardEvent } from "react";
+import { useId, useRef, useState } from "react";
+import type { KeyboardEvent, MouseEvent, RefObject } from "react";
 import { flushSync } from "react-dom";
 import { useLocale } from "react-intlayer";
 
@@ -15,6 +15,7 @@ import { useDayLexicon, useFieldWords } from "@/components/ui/field-words";
 import { clockOf } from "@/lib/ledger";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { readClockDraft } from "@/lib/typed-day";
+import type { DayLexicon } from "@/lib/typed-day";
 
 const NOW = "now";
 const STEP = 15;
@@ -25,6 +26,7 @@ const BOX =
 interface TimeFieldProps {
     disabled?: boolean;
     error?: string;
+    errorClassName?: string;
     id?: string;
     invalid?: boolean;
     label?: string;
@@ -32,13 +34,130 @@ interface TimeFieldProps {
     now?: () => number | undefined;
     onInvalid?: (invalid: boolean) => void;
     onValue: (minute: number | null) => void;
+    showLabel?: boolean;
     value: number | null;
+    variant?: "default" | "clock";
     zone?: string;
+}
+
+function clockFace(
+    draft: { query: string | null; typing: boolean },
+    query: string,
+    lexicon: DayLexicon,
+    canNow: boolean,
+    value: number | null,
+    nowMinute: number | null
+) {
+    const read = draft.typing ? readClockDraft(query, lexicon, canNow) : null;
+    let minute = value;
+    if (read?.kind === "minute") {
+        const { minute: readMinute } = read;
+        minute = readMinute;
+    } else if (read?.kind === "now") {
+        minute = nowMinute;
+    }
+    if (minute === null) {
+        return { half: "am" as const, hour: "--", minute: "--", selected: null };
+    }
+    const hour24 = Math.floor(minute / 60);
+    return {
+        half: hour24 >= 12 ? ("pm" as const) : ("am" as const),
+        hour: String(hour24 % 12 === 0 ? 12 : hour24 % 12),
+        minute: String(minute % 60).padStart(2, "0"),
+        selected: minute,
+    };
+}
+
+function ClockBox({
+    bad,
+    disabled,
+    face,
+    id,
+    input,
+    label,
+    labelId,
+    labelledBy,
+    onHalf,
+    onInputClick,
+    onKeyDown,
+    placeholder,
+    showLabel,
+    words,
+}: {
+    bad: boolean;
+    disabled: boolean;
+    face: ReturnType<typeof clockFace>;
+    id: string | undefined;
+    input: RefObject<HTMLInputElement | null>;
+    label: string | undefined;
+    labelId: string;
+    labelledBy: string | undefined;
+    onHalf: (half: "am" | "pm") => void;
+    onInputClick: (event: MouseEvent<HTMLInputElement>) => void;
+    onKeyDown: (event: BaseUIEvent<KeyboardEvent<HTMLInputElement>>) => void;
+    placeholder: string;
+    showLabel: boolean | undefined;
+    words: ReturnType<typeof useFieldWords>;
+}) {
+    const halves = ["am", "pm"] as const;
+    return (
+        <div
+            className={`h-app-control rounded-app-sm border-app-rule bg-app-input hover:border-app-strong focus-within:border-app-tint focus-within:ring-app-tint/22 flex w-full min-w-0 items-center gap-1 border px-1 ps-2 shadow-(--shadow-app-panel) transition-none focus-within:ring-3 ${bad ? "border-app-warn ring-app-warn/20 ring-3" : ""} ${disabled ? "pointer-events-none opacity-50" : ""}`}
+        >
+            <div className="relative flex min-w-0 flex-1 items-center">
+                <span
+                    aria-hidden
+                    className="pointer-events-none flex min-w-0 flex-1 items-center gap-0.5 font-mono tabular-nums"
+                >
+                    <span className="text-app-body rounded-app-xs min-w-6 px-0.75 py-0.5 text-center">{face.hour}</span>
+                    <span className="text-muted-foreground">:</span>
+                    <span className="text-app-body rounded-app-xs min-w-6 px-0.75 py-0.5 text-center">
+                        {face.minute}
+                    </span>
+                </span>
+                <Combobox.Input
+                    aria-invalid={bad || undefined}
+                    aria-label={showLabel === true || labelledBy !== undefined ? undefined : label}
+                    aria-labelledby={labelledBy ?? (showLabel === true && label !== undefined ? labelId : undefined)}
+                    autoComplete="off"
+                    className="absolute inset-0 w-full min-w-0 bg-transparent opacity-0 outline-none"
+                    id={id}
+                    onClick={onInputClick}
+                    onKeyDown={onKeyDown}
+                    placeholder={placeholder}
+                    ref={input}
+                    spellCheck={false}
+                />
+            </div>
+            <span className="bg-app-fill rounded-app-xs inline-flex shrink-0 gap-0.5 p-0.5">
+                {halves.map((half) => {
+                    const active = face.selected !== null && face.half === half;
+                    return (
+                        <button
+                            aria-pressed={active}
+                            className={`text-app-label rounded-app-xs inline-flex h-6 items-center justify-center px-1.5 uppercase ${
+                                active
+                                    ? "bg-app-float text-app-ink shadow-(--shadow-app-segment)"
+                                    : "text-muted-foreground hover:text-app-ink"
+                            }`}
+                            key={half}
+                            onClick={() => onHalf(half)}
+                            onMouseDown={(event) => event.preventDefault()}
+                            type="button"
+                        >
+                            {half === "am" ? words.am[0] : words.pm[0]}
+                        </button>
+                    );
+                })}
+            </span>
+        </div>
+    );
 }
 
 export function TimeField({
     disabled = false,
     error,
+    errorClassName,
     id,
     invalid = false,
     label,
@@ -46,13 +165,17 @@ export function TimeField({
     now,
     onInvalid,
     onValue,
+    showLabel,
     value,
+    variant = "default",
     zone,
 }: TimeFieldProps) {
     const { locale } = useLocale();
     const words = useFieldWords();
     const lexicon = useDayLexicon(locale);
     const { clockTime } = useDisplayFormat();
+    const labelId = useId();
+    const clock = variant === "clock";
     const actions = useRef<ComboboxRootActions | null>(null);
     const input = useRef<HTMLInputElement>(null);
     const popup = useRef<HTMLDivElement>(null);
@@ -233,7 +356,20 @@ export function TimeField({
     const bad = invalid || draft.invalid || error !== undefined;
     const message = draft.invalid ? words.clockError : error;
     const zoneLabel = zone?.includes("/") ? (zone.split("/").at(-1)?.replaceAll("_", " ") ?? zone) : zone;
-    return (
+    const face = clockFace(draft, query, lexicon, now !== undefined, value, nowMinute);
+    const setHalf = (half: "am" | "pm") => {
+        const base = face.selected ?? value ?? nowMinute ?? 0;
+        const nextHour = (Math.floor(base / 60) % 12) + (half === "pm" ? 12 : 0);
+        pick(nextHour * 60 + (base % 60));
+    };
+    const inputClick = (event: MouseEvent<HTMLInputElement>) => {
+        if (!selectOnClick.current) {
+            return;
+        }
+        selectOnClick.current = false;
+        event.currentTarget.select();
+    };
+    const field = (
         <div className="min-w-0">
             <Combobox.Root
                 actionsRef={actions}
@@ -266,35 +402,48 @@ export function TimeField({
                 }}
                 value={value === null ? null : clockOf(value)}
             >
-                <div
-                    className={`${BOX} ${bad ? "border-app-warn ring-app-warn/20 ring-3" : ""} ${disabled ? "pointer-events-none opacity-50" : ""}`}
-                >
-                    <HugeiconsIcon className="text-app-muted flex-none" icon={Clock01Icon} size={16} />
-                    <Combobox.Input
-                        aria-invalid={bad || undefined}
-                        aria-label={label}
-                        aria-labelledby={labelledBy}
-                        autoComplete="off"
-                        className="text-app-body text-app-ink w-19 shrink-0 bg-transparent font-mono tabular-nums outline-none"
+                {clock ? (
+                    <ClockBox
+                        bad={bad}
+                        disabled={disabled}
+                        face={face}
                         id={id}
-                        onClick={(event) => {
-                            if (!selectOnClick.current) {
-                                return;
-                            }
-                            selectOnClick.current = false;
-                            event.currentTarget.select();
-                        }}
+                        input={input}
+                        label={label}
+                        labelId={labelId}
+                        labelledBy={labelledBy}
+                        onHalf={setHalf}
+                        onInputClick={inputClick}
                         onKeyDown={onKeyDown}
                         placeholder={words.addTime}
-                        ref={input}
-                        spellCheck={false}
+                        showLabel={showLabel}
+                        words={words}
                     />
-                    {zoneLabel ? (
-                        <span className="text-app-label text-app-muted hidden min-w-0 truncate @min-[11rem]:block">
-                            {zoneLabel}
-                        </span>
-                    ) : null}
-                </div>
+                ) : (
+                    <div
+                        className={`${BOX} ${bad ? "border-app-warn ring-app-warn/20 ring-3" : ""} ${disabled ? "pointer-events-none opacity-50" : ""}`}
+                    >
+                        <HugeiconsIcon className="text-app-muted flex-none" icon={Clock01Icon} size={16} />
+                        <Combobox.Input
+                            aria-invalid={bad || undefined}
+                            aria-label={label}
+                            aria-labelledby={labelledBy}
+                            autoComplete="off"
+                            className="text-app-body text-app-ink w-19 shrink-0 bg-transparent font-mono tabular-nums outline-none"
+                            id={id}
+                            onClick={inputClick}
+                            onKeyDown={onKeyDown}
+                            placeholder={words.addTime}
+                            ref={input}
+                            spellCheck={false}
+                        />
+                        {zoneLabel ? (
+                            <span className="text-app-label text-app-muted hidden min-w-0 truncate @min-[11rem]:block">
+                                {zoneLabel}
+                            </span>
+                        ) : null}
+                    </div>
+                )}
                 <Combobox.Portal>
                     <Combobox.Positioner align="start" className="z-60" sideOffset={4}>
                         <Combobox.Popup
@@ -335,7 +484,24 @@ export function TimeField({
                     </Combobox.Positioner>
                 </Combobox.Portal>
             </Combobox.Root>
-            {message ? <p className="text-app-warn text-app-caption mt-1">{message}</p> : null}
+            {message ? (
+                <p
+                    className={`text-app-warn mt-1 ${errorClassName ?? (clock ? "text-app-label" : "text-app-caption")}`}
+                >
+                    {message}
+                </p>
+            ) : null}
         </div>
     );
+    if (showLabel === true && label !== undefined) {
+        return (
+            <div className="flex min-w-0 flex-col gap-2">
+                <span className="text-app-body text-app-ink font-medium" id={labelId}>
+                    {label}
+                </span>
+                {field}
+            </div>
+        );
+    }
+    return field;
 }

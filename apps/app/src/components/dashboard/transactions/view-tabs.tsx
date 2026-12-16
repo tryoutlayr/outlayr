@@ -7,12 +7,20 @@ import Delete02Icon from "@hugeicons/core-free-icons/Delete02Icon";
 import Edit02Icon from "@hugeicons/core-free-icons/Edit02Icon";
 import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Button } from "panelui-web/button";
-import { Menu } from "panelui-web/menu";
-import { Tabs } from "panelui-web/tabs";
 import { useIntlayer, useLocale } from "react-intlayer";
 
-import { MenuContent } from "@/components/ui/menu-content";
+import { Button } from "@/components/ui/button";
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuGroup,
+    DropdownMenuItem,
+    DropdownMenuLabel,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { cn } from "@/lib/utils";
 
 import { TABS } from "./options";
 import type { Tab } from "./options";
@@ -20,8 +28,16 @@ import type { SavedView } from "./saved-views";
 
 export type ViewAction = "delete" | "duplicate" | "left" | "rename";
 
-const COUNT = "font-mono text-app-caption tabular-nums text-muted-foreground group-data-active/view:text-app-ink";
-const TRIGGER = "group/view h-9 gap-2 px-0 text-app-label font-medium [&:not([data-active])]:text-muted-foreground";
+const COMPACT_TABS: readonly Tab[] = ["all", "expenses", "income"];
+const MORE_TABS: readonly Tab[] = ["transfers", "review", "uncategorized"];
+
+const COUNT = "text-app-caption text-muted-foreground font-mono font-normal tabular-nums";
+const TRIGGER =
+    "text-app-label text-app-muted data-active:text-app-ink after:bg-app-tint hover:text-app-ink h-10 flex-none gap-1.5 rounded-none border-0 bg-transparent px-0 font-medium shadow-none group-data-horizontal/tabs:after:bottom-0 after:h-0.5 xl:h-full";
+const VIEWS_TRIGGER =
+    "text-app-label text-app-muted hover:bg-app-hover hover:text-app-ink data-popup-open:bg-app-hover data-popup-open:text-app-ink rounded-app-sm inline-flex h-9 max-w-40 shrink-0 items-center gap-1 border-0 bg-transparent px-1.5 font-medium outline-none focus-visible:ring-2 focus-visible:ring-app-tint";
+const VIEWS_ROW =
+    "group/dropdown-menu-item data-highlighted:bg-app-highlight data-highlighted:text-app-ink rounded-app-sm text-app-label relative flex min-h-8.5 cursor-default items-center gap-3 px-2 py-1.5 outline-hidden select-none";
 
 interface ViewTabsProps {
     counts: Record<Tab, number>;
@@ -47,6 +63,133 @@ export function useTabNames() {
     } satisfies Record<Tab, string>;
 }
 
+function ViewsDropdown({
+    compact,
+    counts,
+    onAddView,
+    onTab,
+    onView,
+    onViewAction,
+    tab,
+    view,
+    viewCounts,
+    views,
+}: ViewTabsProps & { compact: boolean }) {
+    const { views: copy } = useIntlayer("dashboard-ledger");
+    const names = useTabNames();
+    const { locale } = useLocale();
+    const count = (value: number) => value.toLocaleString(locale);
+    const at = view === null ? -1 : views.findIndex((each) => each.id === view.id);
+    const hiddenTab = compact && view === null && MORE_TABS.includes(tab) ? tab : null;
+    const labelOf = () => {
+        if (view) {
+            return view.name;
+        }
+        if (hiddenTab) {
+            return names[hiddenTab];
+        }
+        return copy.label.value;
+    };
+    const label = labelOf();
+    return (
+        <DropdownMenu>
+            <DropdownMenuTrigger
+                render={
+                    <Button
+                        className={cn(VIEWS_TRIGGER, (view !== null || hiddenTab !== null) && "text-app-ink")}
+                        size="default"
+                        variant="ghost"
+                    />
+                }
+            >
+                <span className="truncate">{label}</span>
+                <HugeiconsIcon
+                    aria-hidden
+                    className="text-muted-foreground shrink-0"
+                    icon={ArrowDown01Icon}
+                    size={13}
+                    strokeWidth={2}
+                />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="max-h-[min(32rem,var(--available-height))] w-64" sideOffset={6}>
+                {compact ? (
+                    <>
+                        {MORE_TABS.map((each) => (
+                            <DropdownMenuItem className={VIEWS_ROW} key={each} onClick={() => onTab(each)}>
+                                {view === null && tab === each ? (
+                                    <HugeiconsIcon className="text-app-tint" icon={Tick02Icon} strokeWidth={2} />
+                                ) : (
+                                    <span className="size-4 shrink-0" />
+                                )}
+                                <span className="truncate">{names[each]}</span>
+                                {counts[each] > 0 ? (
+                                    <span className={cn(COUNT, "ms-auto")}>{count(counts[each])}</span>
+                                ) : null}
+                            </DropdownMenuItem>
+                        ))}
+                        <DropdownMenuSeparator />
+                    </>
+                ) : null}
+                <DropdownMenuItem className={VIEWS_ROW} onClick={onAddView}>
+                    <HugeiconsIcon icon={Add01Icon} strokeWidth={2} />
+                    {copy.save}
+                </DropdownMenuItem>
+                {views.length === 0 ? null : <DropdownMenuSeparator />}
+                {views.map((each) => (
+                    <DropdownMenuItem className={VIEWS_ROW} key={each.id} onClick={() => onView(each)}>
+                        {view?.id === each.id ? (
+                            <HugeiconsIcon className="text-app-tint" icon={Tick02Icon} strokeWidth={2} />
+                        ) : (
+                            <HugeiconsIcon className="text-muted-foreground" icon={Bookmark02Icon} strokeWidth={2} />
+                        )}
+                        <span className="truncate">{each.name}</span>
+                        <span className="text-muted-foreground text-app-caption ms-auto font-mono tabular-nums">
+                            {count(viewCounts.get(each.id) ?? 0)}
+                        </span>
+                    </DropdownMenuItem>
+                ))}
+                {view === null ? null : (
+                    <DropdownMenuGroup>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuLabel className="truncate">{copy.menu({ name: view.name })}</DropdownMenuLabel>
+                        <DropdownMenuItem className={VIEWS_ROW} onClick={() => onViewAction(view, "rename")}>
+                            <HugeiconsIcon icon={Edit02Icon} strokeWidth={2} />
+                            {copy.rename}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem className={VIEWS_ROW} onClick={() => onViewAction(view, "duplicate")}>
+                            <HugeiconsIcon icon={Copy01Icon} strokeWidth={2} />
+                            {copy.duplicate}
+                        </DropdownMenuItem>
+                        {at > 0 ? (
+                            <DropdownMenuItem className={VIEWS_ROW} onClick={() => onViewAction(view, "left")}>
+                                <HugeiconsIcon icon={ArrowLeft01Icon} strokeWidth={2} />
+                                {copy.moveLeft}
+                            </DropdownMenuItem>
+                        ) : null}
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                            className={VIEWS_ROW}
+                            onClick={() => onViewAction(view, "delete")}
+                            variant="destructive"
+                        >
+                            <HugeiconsIcon icon={Delete02Icon} strokeWidth={2} />
+                            {copy.delete}
+                        </DropdownMenuItem>
+                    </DropdownMenuGroup>
+                )}
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+}
+
+function TabCount({ value }: { value: number }) {
+    const { locale } = useLocale();
+    if (value <= 0) {
+        return null;
+    }
+    return <span className={COUNT}>{value.toLocaleString(locale)}</span>;
+}
+
 export function ViewTabs({
     counts,
     onAddView,
@@ -58,123 +201,92 @@ export function ViewTabs({
     viewCounts,
     views,
 }: ViewTabsProps) {
-    const { views: copy } = useIntlayer("dashboard-ledger");
+    const { page, views: copy } = useIntlayer("dashboard-ledger");
     const names = useTabNames();
-    const { locale } = useLocale();
-    const count = (value: number) => value.toLocaleString(locale);
-    const at = view === null ? -1 : views.findIndex((each) => each.id === view.id);
+    const select = (value: string) => {
+        const builtIn = TABS.find((each) => each === value);
+        if (builtIn) {
+            onTab(builtIn);
+        }
+    };
     return (
-        <div className="flex min-w-0 items-end gap-4 border-b pb-px @5xl:gap-6">
-            <div className="min-w-0 @xl:hidden">
-                <Menu>
-                    <Menu.Trigger render={<Button className="h-9 max-w-full px-0" size="sm" variant="ghost" />}>
-                        <span className="text-app-label truncate font-medium">{names[tab]}</span>
-                        <span className="text-muted-foreground text-app-caption font-mono tabular-nums">
-                            {count(counts[tab])}
-                        </span>
-                        <HugeiconsIcon icon={ArrowDown01Icon} strokeWidth={2} />
-                    </Menu.Trigger>
-                    <MenuContent align="start" className="w-60">
+        <div className="flex min-w-0 items-center gap-2 md:flex-1 xl:h-full xl:gap-3">
+            <div className="hidden min-w-0 flex-1 items-center gap-3 md:flex xl:h-full xl:gap-2 xl:max-[90rem]:hidden">
+                <Tabs
+                    className="h-10 min-w-0 flex-1 gap-0 xl:h-full"
+                    onValueChange={select}
+                    value={view === null ? tab : ""}
+                >
+                    <TabsList
+                        aria-label={page.title.value}
+                        className="mx-0 h-10 w-full max-w-full [scrollbar-width:none] flex-nowrap justify-start gap-2 overflow-x-auto rounded-none bg-transparent p-0 shadow-none xl:h-full xl:gap-2 [&_[data-slot=tabs-indicator]]:transition-none [&::-webkit-scrollbar]:hidden"
+                        variant="line"
+                    >
                         {TABS.map((each) => (
-                            <Menu.Item key={each} onClick={() => onTab(each)}>
-                                {names[each]} <span className={`${COUNT} ms-auto`}>{count(counts[each])}</span>
-                            </Menu.Item>
+                            <TabsTrigger className={TRIGGER} key={each} value={each}>
+                                {names[each]}
+                                <TabCount value={counts[each]} />
+                            </TabsTrigger>
                         ))}
-                    </MenuContent>
-                </Menu>
+                    </TabsList>
+                </Tabs>
+                <span aria-hidden className="bg-border h-4 w-px shrink-0" />
+                <ViewsDropdown
+                    compact={false}
+                    counts={counts}
+                    onAddView={onAddView}
+                    onTab={onTab}
+                    onView={onView}
+                    onViewAction={onViewAction}
+                    tab={tab}
+                    view={view}
+                    viewCounts={viewCounts}
+                    views={views}
+                />
+                <Button
+                    aria-label={copy.save.value}
+                    className="text-muted-foreground hover:text-app-ink size-8 shrink-0 px-0"
+                    onClick={onAddView}
+                    size="icon-sm"
+                    type="button"
+                    variant="ghost"
+                >
+                    <HugeiconsIcon aria-hidden icon={Add01Icon} size={15} strokeWidth={2} />
+                </Button>
             </div>
-            <Tabs
-                className="hidden min-w-0 flex-1 self-end @xl:flex"
-                onValueChange={(value: string) => {
-                    const builtIn = TABS.find((each) => each === value);
-                    if (builtIn) {
-                        onTab(builtIn);
-                    }
-                }}
-                value={view === null ? tab : ""}
-                variant="underline"
-            >
-                <Tabs.List className="w-full max-w-full [scrollbar-width:none] flex-nowrap gap-4 overflow-x-auto border-b-0! pe-1 shadow-none! @5xl:gap-6 [&::-webkit-scrollbar]:hidden">
-                    {TABS.map((each) => (
-                        <Tabs.Trigger className={TRIGGER} key={each} value={each}>
-                            {names[each]}
-                            <span className={COUNT}>{count(counts[each])}</span>
-                        </Tabs.Trigger>
-                    ))}
-                </Tabs.List>
-            </Tabs>
-            <Menu>
-                <Menu.Trigger
-                    render={
-                        <Button
-                            className="text-app-label h-9 max-w-40 shrink-0 gap-2 px-0 font-medium"
-                            size="sm"
-                            variant="ghost"
-                        />
-                    }
+            {/* Phones and the narrow desk (xl up to 1440) both lack room for every tab at full size. */}
+            <div className="flex min-w-0 flex-1 items-center gap-2 md:hidden xl:h-full xl:max-[90rem]:flex">
+                <Tabs
+                    className="h-10 min-w-0 flex-1 gap-0 xl:h-full"
+                    onValueChange={select}
+                    value={view === null && COMPACT_TABS.includes(tab) ? tab : ""}
                 >
-                    <HugeiconsIcon icon={Bookmark02Icon} size={15} strokeWidth={2} />
-                    <span className={`truncate ${view === null ? "" : "text-app-ink"}`}>
-                        {view?.name ?? copy.label}
-                    </span>
-                    {view === null ? null : (
-                        <span className="text-muted-foreground text-app-caption font-mono tabular-nums">
-                            {count(viewCounts.get(view.id) ?? 0)}
-                        </span>
-                    )}
-                </Menu.Trigger>
-                <MenuContent
-                    align="end"
-                    className="max-h-[min(32rem,var(--available-height))] w-64 overflow-y-auto"
-                    sideOffset={6}
-                >
-                    <Menu.Item onClick={() => onAddView()}>
-                        <HugeiconsIcon icon={Add01Icon} strokeWidth={2} />
-                        {copy.save}
-                    </Menu.Item>
-                    {views.length === 0 ? null : <Menu.Separator />}
-                    {views.map((each) => (
-                        <Menu.Item key={each.id} onClick={() => onView(each)}>
-                            {view?.id === each.id ? (
-                                <HugeiconsIcon icon={Tick02Icon} strokeWidth={2} />
-                            ) : (
-                                <HugeiconsIcon
-                                    className="text-muted-foreground"
-                                    icon={Bookmark02Icon}
-                                    strokeWidth={2}
-                                />
-                            )}
-                            <span className="truncate">{each.name}</span>
-                            <span className={`${COUNT} ms-auto`}>{count(viewCounts.get(each.id) ?? 0)}</span>
-                        </Menu.Item>
-                    ))}
-                    {view === null ? null : (
-                        <Menu.Group>
-                            <Menu.Separator />
-                            <Menu.GroupLabel className="truncate">{copy.menu({ name: view.name })}</Menu.GroupLabel>
-                            <Menu.Item onClick={() => onViewAction(view, "rename")}>
-                                <HugeiconsIcon icon={Edit02Icon} strokeWidth={2} />
-                                {copy.rename}
-                            </Menu.Item>
-                            <Menu.Item onClick={() => onViewAction(view, "duplicate")}>
-                                <HugeiconsIcon icon={Copy01Icon} strokeWidth={2} />
-                                {copy.duplicate}
-                            </Menu.Item>
-                            {at > 0 ? (
-                                <Menu.Item onClick={() => onViewAction(view, "left")}>
-                                    <HugeiconsIcon icon={ArrowLeft01Icon} strokeWidth={2} />
-                                    {copy.moveLeft}
-                                </Menu.Item>
-                            ) : null}
-                            <Menu.Separator />
-                            <Menu.Item onClick={() => onViewAction(view, "delete")} variant="destructive">
-                                <HugeiconsIcon icon={Delete02Icon} strokeWidth={2} />
-                                {copy.delete}
-                            </Menu.Item>
-                        </Menu.Group>
-                    )}
-                </MenuContent>
-            </Menu>
+                    <TabsList
+                        aria-label={page.title.value}
+                        className="h-10 w-full justify-start gap-4 overflow-visible rounded-none bg-transparent p-0 shadow-none xl:h-full [&_[data-slot=tabs-indicator]]:transition-none"
+                        variant="line"
+                    >
+                        {COMPACT_TABS.map((each) => (
+                            <TabsTrigger className={TRIGGER} key={each} value={each}>
+                                {names[each]}
+                                <TabCount value={counts[each]} />
+                            </TabsTrigger>
+                        ))}
+                    </TabsList>
+                </Tabs>
+                <ViewsDropdown
+                    compact
+                    counts={counts}
+                    onAddView={onAddView}
+                    onTab={onTab}
+                    onView={onView}
+                    onViewAction={onViewAction}
+                    tab={tab}
+                    view={view}
+                    viewCounts={viewCounts}
+                    views={views}
+                />
+            </div>
         </div>
     );
 }

@@ -22,7 +22,7 @@ import type { AccountRow } from "@/components/dashboard/accounts/model";
 import { useDateFormat } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
-import { focusAmount } from "@/components/dashboard/transactions/entry-form";
+import { focusAmount } from "@/components/dashboard/transactions/entry-form-parts";
 import { AccountTile } from "@/components/ledger/tiles";
 import { AlertDialogContent } from "@/components/ui/alert-dialog-content";
 import { anyPendingDraft, useAmountDraft } from "@/components/ui/amount-draft";

@@ -9,12 +9,19 @@ const buttonVariants = cva(
     {
         variants: {
             variant: {
+                default: "bg-primary text-primary-foreground hover:bg-primary/90 shadow-(--shadow-app-tint)",
+                secondary:
+                    "bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklab,var(--color-secondary)_80%,transparent)]",
                 outline:
                     "border-border bg-background hover:bg-muted hover:text-foreground data-popup-open:bg-muted data-popup-open:text-foreground",
                 ghost: "hover:bg-muted hover:text-foreground data-popup-open:bg-muted data-popup-open:text-foreground",
+                destructive: "bg-destructive hover:bg-destructive/90 text-white",
+                link: "text-primary underline-offset-4 hover:underline",
             },
             size: {
                 default: "h-app-control gap-1.5 px-3 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
+                sm: "h-app-control-sm rounded-app-sm text-app-label gap-1 px-3",
+                lg: "h-app-control-lg rounded-app-lg text-app-title gap-2 px-5",
                 icon: "size-9",
                 "icon-sm": "rounded-app-xs size-7",
             },

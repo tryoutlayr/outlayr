@@ -24,7 +24,7 @@ import {
     watchPage,
 } from "./chrome";
 import type { PageWatch, Tab } from "./chrome";
-import { fixtureRows, retrying, seedLedger } from "./fixture-ledger";
+import { fixtureImportScript, fixtureRows, retrying, seedLedger } from "./fixture-ledger";
 
 const APP_DIR = resolvePath(import.meta.dirname, "..");
 const BACKEND_DIR = resolvePath(APP_DIR, "../../packages/backend");
@@ -37,6 +37,10 @@ const CLOUD_KEYS = [
     "CONVEX_SELF_HOSTED_ADMIN_KEY",
 ];
 const SESSION_COOKIE = "better-auth.session_token";
+const userIdOf = (token: string) => {
+    const payload = token.split(".")[1] ?? "";
+    return String((JSON.parse(Buffer.from(payload, "base64url").toString("utf-8")) as { sub?: unknown }).sub ?? "");
+};
 const CONVEX_START_MS = 300_000;
 const HTTP_MS = 30_000;
 const HYDRATE_MS = 60_000;
@@ -418,6 +422,7 @@ try {
     // The fixture's days are UTC days; the page and its server render must agree on which one is today.
     await tab.page("Emulation.setTimezoneOverride", { timezoneId: "UTC" });
     await tab.page("Network.setCookie", { httpOnly: true, name: SESSION_COOKIE, url: origin, value: account.session });
+    await tab.page("Page.addScriptToEvaluateOnNewDocument", { source: fixtureImportScript(userIdOf(account.token)) });
     const convexSockets = new Set<string>();
     tab.listen((event) => {
         if (event.method === "Network.webSocketCreated" && new URL(event.params.url).host === new URL(convexUrl).host) {

@@ -5,6 +5,7 @@ import { Chip } from "panelui-web/chip";
 import { Input } from "panelui-web/input";
 import { Menu } from "panelui-web/menu";
 import { useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
@@ -40,6 +41,9 @@ interface TagPickerProps {
     entryId: string;
     onDismiss?: () => void;
     onEscape?: () => void;
+    showTags?: boolean;
+    trigger?: ReactNode;
+    triggerClassName?: string;
     triggerLabel?: string;
 }
 
@@ -50,6 +54,9 @@ export function TagPicker({
     entryId,
     onDismiss,
     onEscape,
+    showTags = true,
+    trigger,
+    triggerClassName,
     triggerLabel,
 }: TagPickerProps) {
     const committer = useLedgerCommitter(entryNotices);
@@ -123,32 +130,34 @@ export function TagPicker({
         }
     };
     return (
-        <div className="relative z-1 flex min-w-0 flex-wrap items-center gap-1.5" ref={wrapper}>
-            {selected.map((tag) =>
-                editable ? (
-                    <Chip
-                        className="h-auto min-h-6 max-w-full py-0.5 [&>button]:shrink-0"
-                        key={tag.localId}
-                        onRemove={() => {
-                            const buttons = [...(wrapper.current?.querySelectorAll("button") ?? [])];
-                            const focused = document.activeElement;
-                            const at = focused instanceof HTMLButtonElement ? buttons.indexOf(focused) : -1;
-                            toggle(tag);
-                            if (at !== -1) {
-                                buttons[at + 1]?.focus();
-                            }
-                        }}
-                        removeLabel={inline.removeTag({ name: tag.name }).value}
-                        size="sm"
-                    >
-                        <span className="min-w-0 wrap-anywhere whitespace-normal">#{tag.name}</span>
-                    </Chip>
-                ) : (
-                    <span className="text-muted-foreground max-w-full wrap-anywhere" key={tag.localId}>
-                        #{tag.name}
-                    </span>
-                )
-            )}
+        <div className="relative z-1 flex max-w-full flex-wrap items-center gap-1.5" ref={wrapper}>
+            {showTags
+                ? selected.map((tag) =>
+                      editable ? (
+                          <Chip
+                              className="h-auto min-h-6 max-w-full py-0.5 [&>button]:shrink-0"
+                              key={tag.localId}
+                              onRemove={() => {
+                                  const buttons = [...(wrapper.current?.querySelectorAll("button") ?? [])];
+                                  const focused = document.activeElement;
+                                  const at = focused instanceof HTMLButtonElement ? buttons.indexOf(focused) : -1;
+                                  toggle(tag);
+                                  if (at !== -1) {
+                                      buttons[at + 1]?.focus();
+                                  }
+                              }}
+                              removeLabel={inline.removeTag({ name: tag.name }).value}
+                              size="sm"
+                          >
+                              <span className="min-w-0 wrap-anywhere whitespace-normal">#{tag.name}</span>
+                          </Chip>
+                      ) : (
+                          <span className="text-muted-foreground max-w-full wrap-anywhere" key={tag.localId}>
+                              #{tag.name}
+                          </span>
+                      )
+                  )
+                : null}
             {editable ? (
                 <Menu
                     defaultOpen={defaultOpen}
@@ -179,8 +188,11 @@ export function TagPicker({
                         onDismiss?.();
                     }}
                 >
-                    <Menu.Trigger aria-label={triggerLabel ?? bulk.addTag.value} className={ADD}>
-                        <HugeiconsIcon icon={Add01Icon} size={14} strokeWidth={2} />
+                    <Menu.Trigger
+                        aria-label={triggerLabel ?? bulk.addTag.value}
+                        className={trigger === undefined ? ADD : triggerClassName}
+                    >
+                        {trigger ?? <HugeiconsIcon icon={Add01Icon} size={14} strokeWidth={2} />}
                     </Menu.Trigger>
                     <MenuContent
                         align="start"

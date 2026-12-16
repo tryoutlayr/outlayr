@@ -1,147 +1,295 @@
-import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
 import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
-import ArrowUp01Icon from "@hugeicons/core-free-icons/ArrowUp01Icon";
-import Bookmark02Icon from "@hugeicons/core-free-icons/Bookmark02Icon";
-import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
-import Dollar01Icon from "@hugeicons/core-free-icons/Dollar01Icon";
-import DragDropVerticalIcon from "@hugeicons/core-free-icons/DragDropVerticalIcon";
-import FilterHorizontalIcon from "@hugeicons/core-free-icons/FilterHorizontalIcon";
 import HashtagIcon from "@hugeicons/core-free-icons/HashtagIcon";
-import LayoutTable01Icon from "@hugeicons/core-free-icons/LayoutTable01Icon";
 import Search01Icon from "@hugeicons/core-free-icons/Search01Icon";
-import SortByDown01Icon from "@hugeicons/core-free-icons/SortByDown01Icon";
 import Store01Icon from "@hugeicons/core-free-icons/Store01Icon";
+import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import UserMultipleIcon from "@hugeicons/core-free-icons/UserMultipleIcon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import type { IconSvgElement } from "@hugeicons/react";
 import { currencyDisplayFor, decimalsFor } from "@outlayr/money/currency";
 import { Avatar } from "panelui-web/avatar";
 import { Button } from "panelui-web/button";
-import { Chip } from "panelui-web/chip";
-import { Field } from "panelui-web/field";
 import { Input } from "panelui-web/input";
-import { Menu } from "panelui-web/menu";
 import { Tabs } from "panelui-web/tabs";
-import { useRef, useState } from "react";
-import type { ReactNode, RefObject } from "react";
-import { useIntlayer, useLocale } from "react-intlayer";
+import { useState } from "react";
+import type { ReactNode } from "react";
+import { useIntlayer } from "react-intlayer";
 
+import { categoryChoices } from "@/components/dashboard/home/model";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
-import { CHIP } from "@/components/dashboard/shell/top-bar";
+import { toggledAccounts } from "@/components/dashboard/shell/filters";
 import { MerchantTile } from "@/components/ledger/tiles";
-import { MenuContent } from "@/components/ui/menu-content";
+import { Button as QuietButton } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { parseAmount } from "@/lib/account-writes";
+import { openAccounts } from "@/lib/dashboard-series-ledger";
 import { useDisplayFormat } from "@/lib/ledger-settings";
-import { useUrlText } from "@/lib/url-text";
+import { cn } from "@/lib/utils";
 
-import { AccountMenu, CategoryMenu } from "../home/filter-bar";
-import { COLUMNS } from "./columns";
-import type { Column, LayoutControls } from "./columns";
-import type { MerchantView } from "./merchant-groups";
-import { NO_TAG, SORTS } from "./options";
-import type { Sort } from "./options";
+import { NO_TAG } from "./options";
 import { merchantParam } from "./search";
 import type { PageQuery, SearchPatch } from "./search";
 
-const FIGURE = "font-mono tabular-nums text-muted-foreground text-app-label ms-auto ps-3";
-const NO_CHECK = "[&>[data-slot=chip-check]]:hidden";
-const SORT_GROUPS: readonly (readonly Sort[])[] = [
-    ["newest", "oldest"],
-    ["largest", "smallest"],
-    ["merchant", "category"],
-];
+const ROW = "grid min-w-0 grid-cols-[minmax(5.5rem,1fr)_minmax(0,1.6fr)] items-center gap-3 py-1";
+const LABEL = "text-muted-foreground text-app-label";
+const SELECT =
+    "border-app-edge bg-app-input text-app-label text-app-ink focus-visible:ring-app-tint flex h-9 w-full min-w-0 items-center justify-between gap-2 rounded-app-sm border px-2.5 text-start outline-none focus-visible:ring-2";
+const LIST = "dash-menu-list flex max-h-72 flex-col gap-0.5 overflow-y-auto";
+const OPTION =
+    "hover:bg-app-hover focus-visible:bg-app-hover rounded-app-sm text-app-label flex min-h-8 w-full min-w-0 items-center gap-2 px-2 py-1 text-start outline-none";
 
-export interface PickOption {
+function Trigger({ children, className }: { children: ReactNode; className?: string }) {
+    return (
+        <PopoverTrigger className={cn(SELECT, className)} type="button">
+            <span className="min-w-0 flex-1 truncate">{children}</span>
+            <HugeiconsIcon
+                aria-hidden
+                className="text-muted-foreground shrink-0"
+                icon={ArrowDown01Icon}
+                size={13}
+                strokeWidth={2}
+            />
+        </PopoverTrigger>
+    );
+}
+
+function FilterRow({ children, label }: { children: ReactNode; label: string }) {
+    return (
+        <div className={ROW}>
+            <span className={LABEL}>{label}</span>
+            {children}
+        </div>
+    );
+}
+
+interface PickOption {
     count: number;
     id: string;
     imageUrl?: string;
     name: string;
 }
+export type { PickOption };
 
-interface PickMenuProps {
+interface PickRowProps {
     icon: IconSvgElement;
-    label: ReactNode;
+    label: string;
     onChange: (ids: readonly string[]) => void;
     options: readonly PickOption[];
     picked: readonly string[];
+    renderTile?: (option: PickOption) => ReactNode;
     searchLabel: string;
-    renderTile: (option: PickOption) => ReactNode;
+    allLabel: string;
 }
 
-function PickMenu({ icon, label, onChange, options, picked, renderTile, searchLabel }: PickMenuProps) {
-    const { filters: copy } = useIntlayer("dashboard");
+function PickRow({ allLabel, icon, label, onChange, options, picked, renderTile, searchLabel }: PickRowProps) {
     const [needle, setNeedle] = useState("");
     const query = needle.trim().toLocaleLowerCase();
     const shown = options.filter((option) => option.name.toLocaleLowerCase().includes(query));
-    const on = picked.length > 0;
+    const labelOf = () => {
+        if (picked.length === 0) {
+            return allLabel;
+        }
+        if (picked.length === 1) {
+            return options.find((option) => option.id === picked[0])?.name ?? allLabel;
+        }
+        return `${picked.length} · ${label}`;
+    };
+    const toggle = (id: string) => {
+        onChange(picked.includes(id) ? picked.filter((each) => each !== id) : [...picked, id]);
+    };
     return (
-        <Menu onOpenChange={(open) => (open ? null : setNeedle(""))}>
-            <Menu.Trigger
-                render={
-                    <Chip
-                        className={`${CHIP} shrink-0 ${NO_CHECK}`}
-                        data-pressed={on ? "" : undefined}
-                        pressed={on}
-                        size="lg"
-                    />
-                }
-            >
-                <HugeiconsIcon icon={on ? icon : Add01Icon} strokeWidth={1.5} />
-                {label}
-                {on ? <span className="font-mono tabular-nums">{picked.length}</span> : null}
-            </Menu.Trigger>
-            <MenuContent
-                align="start"
-                className="max-h-[min(32rem,var(--available-height))] w-64 overflow-y-auto"
-                sideOffset={8}
-            >
-                <Input.Group className="mb-1.5">
-                    <Input.Addon>
-                        <HugeiconsIcon icon={Search01Icon} size={15} strokeWidth={2} />
-                    </Input.Addon>
-                    <Input
-                        aria-label={searchLabel}
-                        autoFocus
-                        onChange={(event) => setNeedle(event.target.value)}
-                        onKeyDown={(event) => {
-                            if (event.key !== "Escape" && event.key !== "ArrowDown" && event.key !== "ArrowUp") {
-                                event.stopPropagation();
-                            }
-                        }}
-                        placeholder={searchLabel}
-                        value={needle}
-                    />
-                </Input.Group>
-                <div className="max-h-72 overflow-y-auto">
-                    {shown.map((option) => (
-                        <Menu.CheckboxItem
-                            checked={picked.includes(option.id)}
-                            closeOnClick={false}
-                            key={option.id}
-                            onCheckedChange={(checked) =>
-                                onChange(checked ? [...picked, option.id] : picked.filter((each) => each !== option.id))
-                            }
+        <FilterRow label={label}>
+            <Popover onOpenChange={(open) => (open ? null : setNeedle(""))}>
+                <Trigger>{labelOf()}</Trigger>
+                <PopoverContent align="start" className="w-72 p-1.5" sideOffset={6}>
+                    <Input.Group>
+                        <Input.Addon>
+                            <HugeiconsIcon icon={Search01Icon} size={15} strokeWidth={2} />
+                        </Input.Addon>
+                        <Input
+                            aria-label={searchLabel}
+                            onChange={(event) => setNeedle(event.target.value)}
+                            onKeyDown={(event) => {
+                                if (event.key !== "Escape" && event.key !== "ArrowDown" && event.key !== "ArrowUp") {
+                                    event.stopPropagation();
+                                }
+                            }}
+                            placeholder={searchLabel}
+                            value={needle}
+                        />
+                    </Input.Group>
+                    <div className={LIST}>
+                        <button
+                            aria-pressed={picked.length === 0}
+                            className={OPTION}
+                            onClick={() => onChange([])}
+                            type="button"
                         >
-                            {renderTile(option)}
-                            <span className="min-w-0 wrap-anywhere whitespace-normal">{option.name}</span>
-                            <span className={FIGURE}>{option.count}</span>
-                        </Menu.CheckboxItem>
-                    ))}
-                </div>
-                <Menu.Separator />
-                <Menu.Item closeOnClick={false} disabled={!on} onClick={() => onChange([])}>
-                    <HugeiconsIcon icon={Cancel01Icon} strokeWidth={2} />
-                    {copy.clear}
-                </Menu.Item>
-            </MenuContent>
-        </Menu>
+                            <HugeiconsIcon className="text-muted-foreground shrink-0" icon={icon} size={15} />
+                            <span className="min-w-0 flex-1">{allLabel}</span>
+                            {picked.length === 0 ? (
+                                <HugeiconsIcon className="text-app-tint shrink-0" icon={Tick02Icon} size={14} />
+                            ) : null}
+                        </button>
+                        <Separator className="bg-app-rule" />
+                        {shown.map((option) => {
+                            const on = picked.includes(option.id);
+                            return (
+                                <button
+                                    aria-pressed={on}
+                                    className={OPTION}
+                                    key={option.id}
+                                    onClick={() => toggle(option.id)}
+                                    type="button"
+                                >
+                                    {renderTile ? renderTile(option) : null}
+                                    <span className="min-w-0 flex-1 wrap-anywhere">{option.name}</span>
+                                    {on ? (
+                                        <HugeiconsIcon className="text-app-tint shrink-0" icon={Tick02Icon} size={14} />
+                                    ) : null}
+                                </button>
+                            );
+                        })}
+                    </div>
+                </PopoverContent>
+            </Popover>
+        </FilterRow>
+    );
+}
+
+function useAllLabels() {
+    const { filters: copy } = useIntlayer("dashboard-home");
+    return {
+        allAccounts: copy.allAccounts.value,
+        allCategories: copy.allCategories.value,
+        accountsCount: (count: number) => copy.accountsCount({ count }).value,
+        categoriesCount: (count: number) => copy.categoriesCount({ count }).value,
+    };
+}
+
+function AccountRow() {
+    const { filters, ledger, setFilters } = useDashboard();
+    const { filters: copy } = useIntlayer("dashboard");
+    const labels = useAllLabels();
+    const accounts = openAccounts(ledger.books);
+    if (accounts.length < 2) {
+        return null;
+    }
+    const named = filters.accounts.length === 1 ? ledger.accounts.get(filters.accounts[0] ?? "")?.name : undefined;
+    const label =
+        named ?? (filters.accounts.length > 0 ? labels.accountsCount(filters.accounts.length) : labels.allAccounts);
+    return (
+        <FilterRow label={copy.accountsChip.value}>
+            <Popover>
+                <Trigger>{label}</Trigger>
+                <PopoverContent align="start" className="w-72 p-1.5" sideOffset={6}>
+                    <div className={LIST}>
+                        <button
+                            aria-pressed={filters.accounts.length === 0}
+                            className={OPTION}
+                            onClick={() => setFilters({ accounts: [] })}
+                            type="button"
+                        >
+                            <span className="min-w-0 flex-1">{labels.allAccounts}</span>
+                            {filters.accounts.length === 0 ? (
+                                <HugeiconsIcon className="text-app-tint shrink-0" icon={Tick02Icon} size={14} />
+                            ) : null}
+                        </button>
+                        <Separator className="bg-app-rule" />
+                        {accounts.map((account) => {
+                            const on = filters.accounts.includes(account.localId);
+                            return (
+                                <button
+                                    aria-pressed={on}
+                                    className={OPTION}
+                                    key={account.localId}
+                                    onClick={() =>
+                                        setFilters({
+                                            accounts: toggledAccounts(filters.accounts, account.localId),
+                                        })
+                                    }
+                                    type="button"
+                                >
+                                    <span className="min-w-0 flex-1 wrap-anywhere">{account.name}</span>
+                                    {on ? (
+                                        <HugeiconsIcon className="text-app-tint shrink-0" icon={Tick02Icon} size={14} />
+                                    ) : null}
+                                </button>
+                            );
+                        })}
+                    </div>
+                </PopoverContent>
+            </Popover>
+        </FilterRow>
+    );
+}
+
+function CategoryRow() {
+    const { filters, ledger, setFilters } = useDashboard();
+    const { filters: copy } = useIntlayer("dashboard");
+    const labels = useAllLabels();
+    const choices = categoryChoices(ledger, filters.range, { accounts: filters.accounts }, filters.categories);
+    const options = [...choices.recent, ...choices.all];
+    const picked = filters.categories;
+    const named = picked.length === 1 ? ledger.categories.get(picked[0] ?? "")?.name : undefined;
+    const label = named ?? (picked.length > 0 ? labels.categoriesCount(picked.length) : labels.allCategories);
+    const toggle = (id: string) => {
+        setFilters({ categories: picked.includes(id) ? picked.filter((each) => each !== id) : [...picked, id] });
+    };
+    return (
+        <FilterRow label={copy.categoryChip.value}>
+            <Popover>
+                <Trigger>{label}</Trigger>
+                <PopoverContent align="start" className="w-72 p-1.5" sideOffset={6}>
+                    <div className={LIST}>
+                        <button
+                            aria-pressed={picked.length === 0}
+                            className={OPTION}
+                            onClick={() => setFilters({ categories: [] })}
+                            type="button"
+                        >
+                            <span className="min-w-0 flex-1">{labels.allCategories}</span>
+                            {picked.length === 0 ? (
+                                <HugeiconsIcon className="text-app-tint shrink-0" icon={Tick02Icon} size={14} />
+                            ) : null}
+                        </button>
+                        <Separator className="bg-app-rule" />
+                        {options.map((category) => {
+                            const on = picked.includes(category.id);
+                            return (
+                                <button
+                                    aria-pressed={on}
+                                    className={OPTION}
+                                    key={category.id}
+                                    onClick={() => toggle(category.id)}
+                                    type="button"
+                                >
+                                    <span
+                                        aria-hidden
+                                        className="size-2 shrink-0 rounded-full"
+                                        style={{ backgroundColor: category.color }}
+                                    />
+                                    <span className="min-w-0 flex-1 wrap-anywhere">{category.name}</span>
+                                    {on ? (
+                                        <HugeiconsIcon className="text-app-tint shrink-0" icon={Tick02Icon} size={14} />
+                                    ) : null}
+                                </button>
+                            );
+                        })}
+                    </div>
+                </PopoverContent>
+            </Popover>
+        </FilterRow>
     );
 }
 
 type AmountMode = "between" | "over" | "under";
 
-function AmountMenu({ query, setSearch }: { query: PageQuery; setSearch: (patch: SearchPatch) => void }) {
+const modeOf = (value: string): AmountMode => (value === "over" || value === "between" ? value : "under");
+
+function AmountRow({ query, setSearch }: { query: PageQuery; setSearch: (patch: SearchPatch) => void }) {
     const { ledger } = useDashboard();
     const { filters: words } = useIntlayer("dashboard-ledger");
     const { filters: copy } = useIntlayer("dashboard");
@@ -164,8 +312,8 @@ function AmountMenu({ query, setSearch }: { query: PageQuery; setSearch: (patch:
     const crossed = min !== null && max !== null && max <= min;
     const ready = !crossed && (min !== null || max !== null);
     const field = (key: "max" | "min") => (
-        <Field invalid={key === "max" && crossed}>
-            {mode === "between" ? <Field.Label>{words[key]}</Field.Label> : null}
+        <label className="flex min-w-0 flex-col gap-1">
+            {mode === "between" ? <span className={LABEL}>{words[key]}</span> : null}
             <Input.Group>
                 <Input.Addon className="text-muted-foreground font-mono">
                     {currencyDisplayFor(ledger.currency).symbol}
@@ -184,93 +332,198 @@ function AmountMenu({ query, setSearch }: { query: PageQuery; setSearch: (patch:
                     value={key === "min" ? minText : maxText}
                 />
             </Input.Group>
-        </Field>
+        </label>
     );
     return (
-        <Menu
-            onOpenChange={(next) => {
-                setOpen(next);
-                if (next) {
-                    setMode(initialMode());
-                    setMinText(query.min === null ? "" : String(query.min));
-                    setMaxText(query.max === null ? "" : String(query.max));
-                }
-            }}
-            open={open}
-        >
-            <Menu.Trigger
-                render={
-                    <Chip
-                        className={`${CHIP} shrink-0 ${NO_CHECK}`}
-                        data-pressed={on ? "" : undefined}
-                        pressed={on}
-                        size="lg"
-                    />
-                }
+        <FilterRow label={words.amount.value}>
+            <Popover
+                onOpenChange={(next) => {
+                    setOpen(next);
+                    if (next) {
+                        setMode(initialMode());
+                        setMinText(query.min === null ? "" : String(query.min));
+                        setMaxText(query.max === null ? "" : String(query.max));
+                    }
+                }}
+                open={open}
             >
-                <HugeiconsIcon icon={on ? Dollar01Icon : Add01Icon} strokeWidth={1.5} />
-                {on ? amountLabel(query) : words.amount}
-            </Menu.Trigger>
-            <MenuContent align="start" className="w-72" sideOffset={8}>
-                <form
-                    className="flex flex-col gap-3 p-2"
-                    onSubmit={(event) => {
-                        event.preventDefault();
-                        if (ready) {
-                            setSearch({
-                                max: max === null ? null : String(max),
-                                min: min === null ? null : String(min),
-                            });
-                            setOpen(false);
-                        }
-                    }}
-                >
-                    <Tabs onValueChange={(value: string) => setMode(modeOf(value))} value={mode} variant="segmented">
-                        <Tabs.List className="w-full">
-                            <Tabs.Trigger className="flex-1" value="under">
-                                {words.under}
-                            </Tabs.Trigger>
-                            <Tabs.Trigger className="flex-1" value="over">
-                                {words.over}
-                            </Tabs.Trigger>
-                            <Tabs.Trigger className="flex-1" value="between">
-                                {words.between}
-                            </Tabs.Trigger>
-                        </Tabs.List>
-                    </Tabs>
-                    {mode === "between" ? (
-                        <div className="grid grid-cols-2 gap-2">
-                            {field("min")}
-                            {field("max")}
-                        </div>
-                    ) : (
-                        field(mode === "under" ? "max" : "min")
-                    )}
-                    {crossed ? <p className="text-destructive text-app-caption">{words.maxBelowMin}</p> : null}
-                    <div className="flex justify-end gap-2">
-                        {on ? (
-                            <Button
-                                onClick={() => {
-                                    setSearch({ max: null, min: null });
-                                    setOpen(false);
-                                }}
-                                size="sm"
-                                variant="ghost"
-                            >
-                                {copy.clear}
+                <Trigger>{on ? amountLabel(query) : words.amount.value}</Trigger>
+                <PopoverContent align="start" className="w-72" sideOffset={6}>
+                    <form
+                        className="flex flex-col gap-3"
+                        onSubmit={(event) => {
+                            event.preventDefault();
+                            if (ready) {
+                                setSearch({
+                                    max: max === null ? null : String(max),
+                                    min: min === null ? null : String(min),
+                                });
+                                setOpen(false);
+                            }
+                        }}
+                    >
+                        <Tabs
+                            onValueChange={(value: string) => setMode(modeOf(value))}
+                            value={mode}
+                            variant="segmented"
+                        >
+                            <Tabs.List className="w-full">
+                                <Tabs.Trigger className="flex-1" value="under">
+                                    {words.under}
+                                </Tabs.Trigger>
+                                <Tabs.Trigger className="flex-1" value="over">
+                                    {words.over}
+                                </Tabs.Trigger>
+                                <Tabs.Trigger className="flex-1" value="between">
+                                    {words.between}
+                                </Tabs.Trigger>
+                            </Tabs.List>
+                        </Tabs>
+                        {mode === "between" ? (
+                            <div className="grid grid-cols-2 gap-2">
+                                {field("min")}
+                                {field("max")}
+                            </div>
+                        ) : (
+                            field(mode === "under" ? "max" : "min")
+                        )}
+                        {crossed ? <p className="text-destructive text-app-label">{words.maxBelowMin}</p> : null}
+                        <div className="flex justify-end gap-2">
+                            {on ? (
+                                <QuietButton
+                                    onClick={() => {
+                                        setSearch({ max: null, min: null });
+                                        setOpen(false);
+                                    }}
+                                    size="default"
+                                    type="button"
+                                    variant="ghost"
+                                >
+                                    {copy.clear}
+                                </QuietButton>
+                            ) : null}
+                            <Button disabled={!ready} size="sm" type="submit">
+                                {words.apply}
                             </Button>
-                        ) : null}
-                        <Button disabled={!ready} size="sm" type="submit">
-                            {words.apply}
-                        </Button>
-                    </div>
-                </form>
-            </MenuContent>
-        </Menu>
+                        </div>
+                    </form>
+                </PopoverContent>
+            </Popover>
+        </FilterRow>
     );
 }
 
-const modeOf = (value: string): AmountMode => (value === "over" || value === "between" ? value : "under");
+export interface FilterPanelProps {
+    by: readonly string[];
+    byMerchant: boolean;
+    merchants: readonly PickOption[];
+    onByMerchantChange: (enabled: boolean) => void;
+    onDone: () => void;
+    people: readonly PickOption[];
+    query: PageQuery;
+    setSearch: (patch: SearchPatch, options?: { replace?: boolean }) => void;
+    tags: readonly PickOption[];
+    transfers: boolean;
+}
+
+export function FilterPanel({
+    by,
+    byMerchant,
+    merchants,
+    onByMerchantChange,
+    onDone,
+    people,
+    query,
+    setSearch,
+    tags,
+    transfers,
+}: FilterPanelProps) {
+    const { columns, filters: words } = useIntlayer("dashboard-ledger");
+    const { setFilters } = useDashboard();
+    const clearAll = () => {
+        setFilters({ accounts: [], categories: [] });
+        setSearch({
+            batch: null,
+            accounts: null,
+            by: null,
+            category: null,
+            group: null,
+            max: null,
+            merchant: null,
+            min: null,
+            tags: null,
+        });
+    };
+    return (
+        <div className="flex min-w-0 flex-col" id="ledger-filters">
+            <div className="flex flex-col">
+                <AccountRow />
+                {transfers ? null : <CategoryRow />}
+                {transfers ? null : (
+                    <PickRow
+                        allLabel={words.all.value}
+                        icon={Store01Icon}
+                        label={words.merchant.value}
+                        onChange={(ids) => setSearch({ merchant: merchantParam(ids) })}
+                        options={merchants}
+                        picked={query.merchants}
+                        renderTile={(option) => (
+                            <MerchantTile imageUrl={option.imageUrl} name={option.name} size="xs" />
+                        )}
+                        searchLabel={words.searchMerchants.value}
+                    />
+                )}
+                {people.length > 1 ? (
+                    <PickRow
+                        allLabel={words.all.value}
+                        icon={UserMultipleIcon}
+                        label={words.loggedBy.value}
+                        onChange={(ids) => setSearch({ by: ids.length === 0 ? null : ids.join(",") })}
+                        options={people}
+                        picked={by}
+                        renderTile={(option) => <Avatar name={option.name} size="xs" />}
+                        searchLabel={words.searchPeople.value}
+                    />
+                ) : null}
+                {transfers ? null : (
+                    <PickRow
+                        allLabel={words.all.value}
+                        icon={HashtagIcon}
+                        label={words.tag.value}
+                        onChange={(ids) => setSearch({ tags: ids.length === 0 ? null : ids.join(",") })}
+                        options={tags}
+                        picked={query.tags}
+                        renderTile={(option) => (
+                            <span className="text-muted-foreground w-3 shrink-0 font-mono">
+                                {option.id === NO_TAG ? "∅" : "#"}
+                            </span>
+                        )}
+                        searchLabel={words.searchTags.value}
+                    />
+                )}
+                <AmountRow query={query} setSearch={setSearch} />
+                <div className={ROW}>
+                    <span className={LABEL}>{columns.byMerchant.value}</span>
+                    <div className="flex min-h-9 items-center gap-2">
+                        <Switch
+                            aria-label={columns.byMerchant.value}
+                            checked={byMerchant}
+                            onCheckedChange={onByMerchantChange}
+                        />
+                    </div>
+                </div>
+            </div>
+            <div className="mt-2 flex items-center justify-between gap-2 border-t pt-3">
+                <QuietButton onClick={clearAll} size="default" type="button" variant="ghost">
+                    {words.clearAll}
+                </QuietButton>
+                <Button className="max-sm:h-11" onClick={onDone} size="sm">
+                    {words.apply}
+                </Button>
+            </div>
+        </div>
+    );
+}
 
 export function useAmountLabel() {
     const { ledger } = useDashboard();
@@ -285,342 +538,4 @@ export function useAmountLabel() {
         }
         return max === null ? "" : words.amountUnder({ amount: money(max, ledger.currency) }).value;
     };
-}
-
-function MerchantSortItems({ view }: { view: MerchantView }) {
-    const labels = useIntlayer("dashboard-merchant-groups");
-    const { columns } = useIntlayer("dashboard-ledger");
-    const keys = [
-        ["spending", labels.spent],
-        ["frequency", labels.charges],
-        ["latest", labels.latest],
-    ] as const;
-    return (
-        <Menu.Group>
-            <Menu.GroupLabel>{columns.sort}</Menu.GroupLabel>
-            {keys.map(([key, label]) => (
-                <Menu.Item key={key} closeOnClick={false} onClick={() => view.onSort(key)}>
-                    {label}
-                    {view.sort.by === key ? (
-                        <HugeiconsIcon
-                            className="ms-auto"
-                            icon={view.sort.desc ? ArrowDown01Icon : ArrowUp01Icon}
-                            size={14}
-                        />
-                    ) : null}
-                </Menu.Item>
-            ))}
-        </Menu.Group>
-    );
-}
-
-function SortMenu({
-    byMerchant,
-    setSearch,
-    sort,
-}: {
-    byMerchant: MerchantView | null;
-    setSearch: (patch: SearchPatch) => void;
-    sort: Sort;
-}) {
-    const { sort: words, columns } = useIntlayer("dashboard-ledger");
-    return (
-        <Menu>
-            <Menu.Trigger render={<Chip className={`${CHIP} shrink-0 ${NO_CHECK}`} size="lg" />}>
-                <HugeiconsIcon icon={SortByDown01Icon} strokeWidth={1.5} />
-                <span className="@max-lg:sr-only">{byMerchant === null ? words[sort] : columns.sort}</span>
-                <HugeiconsIcon className="-me-1" icon={ArrowDown01Icon} strokeWidth={2} />
-            </Menu.Trigger>
-            <MenuContent align="end" className="w-56" sideOffset={8}>
-                {byMerchant ? (
-                    <MerchantSortItems view={byMerchant} />
-                ) : (
-                    <Menu.Group>
-                        <Menu.GroupLabel>{columns.sort}</Menu.GroupLabel>
-                        <Menu.RadioGroup
-                            onValueChange={(value: string) => {
-                                const next = SORTS.find((each) => each === value);
-                                if (next) {
-                                    setSearch({ sort: next === "newest" ? null : next });
-                                }
-                            }}
-                            value={sort}
-                        >
-                            {SORT_GROUPS.map((group, index) => (
-                                <div key={group[0]}>
-                                    {index > 0 ? <Menu.Separator /> : null}
-                                    {group.map((each) => (
-                                        <Menu.RadioItem closeOnClick key={each} value={each}>
-                                            {words[each]}
-                                        </Menu.RadioItem>
-                                    ))}
-                                </div>
-                            ))}
-                        </Menu.RadioGroup>
-                    </Menu.Group>
-                )}
-            </MenuContent>
-        </Menu>
-    );
-}
-
-function DisplayMenu({
-    byMerchant,
-    layout,
-    onByMerchantChange,
-    showLoggedBy,
-}: {
-    byMerchant: MerchantView | null;
-    layout: LayoutControls;
-    onByMerchantChange: (enabled: boolean) => void;
-    showLoggedBy: boolean;
-}) {
-    const { columns: words } = useIntlayer("dashboard-ledger");
-    return (
-        <Menu>
-            <Menu.Trigger render={<Chip className={`${CHIP} shrink-0 ${NO_CHECK}`} size="lg" />}>
-                <HugeiconsIcon icon={LayoutTable01Icon} strokeWidth={1.5} />
-                <span className="@max-lg:sr-only">{words.display}</span>
-            </Menu.Trigger>
-            <MenuContent
-                align="end"
-                className="max-h-[min(32rem,var(--available-height))] w-64 overflow-y-auto"
-                sideOffset={8}
-            >
-                <Menu.CheckboxItem checked={byMerchant !== null} closeOnClick onCheckedChange={onByMerchantChange}>
-                    <HugeiconsIcon className="text-muted-foreground" icon={Store01Icon} strokeWidth={2} />
-                    {words.byMerchant}
-                </Menu.CheckboxItem>
-                {byMerchant ? null : (
-                    <>
-                        <Menu.Separator />
-                        <Menu.Group>
-                            <Menu.GroupLabel>{words.density}</Menu.GroupLabel>
-                            <div className="px-1 pb-1">
-                                <Tabs
-                                    onValueChange={(value: string) =>
-                                        layout.setDensity(value === "compact" ? "compact" : "comfortable")
-                                    }
-                                    value={layout.density}
-                                    variant="segmented"
-                                >
-                                    <Tabs.List className="w-full">
-                                        <Tabs.Trigger className="flex-1" value="compact">
-                                            {words.compact}
-                                        </Tabs.Trigger>
-                                        <Tabs.Trigger className="flex-1" value="comfortable">
-                                            {words.comfortable}
-                                        </Tabs.Trigger>
-                                    </Tabs.List>
-                                </Tabs>
-                            </div>
-                        </Menu.Group>
-                        <Menu.Separator />
-                        <Menu.Group>
-                            <Menu.GroupLabel>{words.label}</Menu.GroupLabel>
-                            {COLUMNS.filter(
-                                (column) => column !== "merchant" && (column !== "loggedBy" || showLoggedBy)
-                            ).map((column) => (
-                                <ColumnRow column={column} key={column} layout={layout} />
-                            ))}
-                        </Menu.Group>
-                        <Menu.Separator />
-                        <Menu.Item closeOnClick={false} onClick={layout.reset}>
-                            {words.reset}
-                        </Menu.Item>
-                    </>
-                )}
-            </MenuContent>
-        </Menu>
-    );
-}
-
-function ColumnRow({ column, layout }: { column: Column; layout: LayoutControls }) {
-    const { columns: words } = useIntlayer("dashboard-ledger");
-    return (
-        <Menu.Item className="gap-2" closeOnClick={false} onClick={() => layout.toggle(column)}>
-            <HugeiconsIcon className="text-muted-foreground" icon={DragDropVerticalIcon} strokeWidth={2} />
-            {words[column]}
-            <Switch checked={layout.shown(column)} className="pointer-events-none ms-auto" size="sm" tabIndex={-1} />
-        </Menu.Item>
-    );
-}
-
-interface FilterRowProps {
-    by: readonly string[];
-    byMerchant: MerchantView | null;
-    layout: LayoutControls;
-    merchants: readonly PickOption[];
-    matches: number;
-    onByMerchantChange: (enabled: boolean) => void;
-    onSaveView: () => void;
-    people: readonly PickOption[];
-    query: PageQuery;
-    searchField: RefObject<HTMLInputElement | null>;
-    setSearch: (patch: SearchPatch, options?: { replace?: boolean }) => void;
-    tags: readonly PickOption[];
-    transfers: boolean;
-}
-
-export function FilterRow({
-    by,
-    byMerchant,
-    layout,
-    merchants,
-    matches,
-    onByMerchantChange,
-    onSaveView,
-    people,
-    query,
-    searchField,
-    setSearch,
-    tags,
-    transfers,
-}: FilterRowProps) {
-    const { filters: words, views } = useIntlayer("dashboard-ledger");
-    const { filters } = useDashboard();
-    const { locale } = useLocale();
-    const { showResults } = useIntlayer("dashboard-transaction-actions");
-    const trigger = useRef<HTMLButtonElement>(null);
-    const { filters: labels } = useIntlayer("dashboard");
-    const [text, setText] = useUrlText(query.q, (q) => setSearch({ q }, { replace: true }));
-    const [open, setOpen] = useState(false);
-    const active =
-        filters.accounts.length +
-        filters.categories.length +
-        query.tags.length +
-        query.loggedBy.length +
-        query.merchants.length +
-        (query.min === null && query.max === null ? 0 : 1);
-    return (
-        <div className="flex min-w-0 flex-col gap-3">
-            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                <Input.Group className="w-full min-w-0 @3xl:w-[245px]" size="sm">
-                    <Input.Addon>
-                        <HugeiconsIcon icon={Search01Icon} size={14} strokeWidth={2} />
-                    </Input.Addon>
-                    <Input
-                        aria-label={words.find.value}
-                        onChange={(event) => setText(event.target.value)}
-                        onKeyDown={(event) => {
-                            if (event.key === "Escape") {
-                                event.currentTarget.blur();
-                            }
-                        }}
-                        placeholder={words.find.value}
-                        ref={searchField}
-                        enterKeyHint="search"
-                        value={text}
-                    />
-                    {text === "" ? (
-                        <Input.Addon align="end" className="pointer-coarse:hidden">
-                            <kbd className="text-app-micro">/</kbd>
-                        </Input.Addon>
-                    ) : (
-                        <Input.Addon align="end" className="pe-1!">
-                            <Button
-                                aria-label={labels.clear.value}
-                                onClick={() => {
-                                    setText("");
-                                    searchField.current?.focus();
-                                }}
-                                size="icon-sm"
-                                variant="ghost"
-                            >
-                                <HugeiconsIcon icon={Cancel01Icon} size={14} />
-                            </Button>
-                        </Input.Addon>
-                    )}
-                </Input.Group>
-                <div className="hidden @3xl:contents">
-                    <AccountMenu quiet={false} />
-                    {transfers ? null : <CategoryMenu />}
-                </div>
-                <Button
-                    ref={trigger}
-                    aria-controls={open ? "ledger-filters" : undefined}
-                    aria-expanded={open}
-                    className="shrink-0 max-sm:h-11"
-                    onClick={() => setOpen((shown) => !shown)}
-                    size="sm"
-                    variant="outline"
-                >
-                    <HugeiconsIcon icon={FilterHorizontalIcon} strokeWidth={2} />
-                    <span className="@max-lg:sr-only">{words.filter}</span>
-                    {active === 0 ? null : <span className="font-mono tabular-nums">{active}</span>}
-                </Button>
-                <span className="flex-1" />
-                <Button className="shrink-0 max-sm:h-11" onClick={onSaveView} size="sm" variant="outline">
-                    <HugeiconsIcon icon={Bookmark02Icon} strokeWidth={2} />
-                    <span className="@max-lg:sr-only">{views.save}</span>
-                </Button>
-                <DisplayMenu
-                    byMerchant={byMerchant}
-                    layout={layout}
-                    onByMerchantChange={onByMerchantChange}
-                    showLoggedBy={people.length > 1}
-                />
-                <SortMenu byMerchant={byMerchant} setSearch={setSearch} sort={query.sort} />
-            </div>
-            {open ? (
-                <div className="flex min-w-0 flex-wrap items-center gap-2 border-t pt-3 pb-0.5" id="ledger-filters">
-                    <div className="contents @3xl:hidden">
-                        <AccountMenu quiet={false} />
-                        {transfers ? null : <CategoryMenu />}
-                    </div>
-                    {transfers ? null : (
-                        <PickMenu
-                            icon={Store01Icon}
-                            label={words.merchant}
-                            onChange={(ids) => setSearch({ merchant: merchantParam(ids) })}
-                            options={merchants}
-                            picked={query.merchants}
-                            searchLabel={words.searchMerchants.value}
-                            renderTile={(option) => (
-                                <MerchantTile imageUrl={option.imageUrl} name={option.name} size="xs" />
-                            )}
-                        />
-                    )}
-                    {people.length > 1 ? (
-                        <PickMenu
-                            icon={UserMultipleIcon}
-                            label={words.loggedBy}
-                            onChange={(ids) => setSearch({ by: ids.length === 0 ? null : ids.join(",") })}
-                            options={people}
-                            picked={by}
-                            searchLabel={words.searchPeople.value}
-                            renderTile={(option) => <Avatar name={option.name} size="xs" />}
-                        />
-                    ) : null}
-                    {transfers ? null : (
-                        <PickMenu
-                            icon={HashtagIcon}
-                            label={words.tag}
-                            onChange={(ids) => setSearch({ tags: ids.length === 0 ? null : ids.join(",") })}
-                            options={tags}
-                            picked={query.tags}
-                            searchLabel={words.searchTags.value}
-                            renderTile={(option) => (
-                                <span className="text-muted-foreground font-mono">
-                                    {option.id === NO_TAG ? "∅" : "#"}
-                                </span>
-                            )}
-                        />
-                    )}
-                    <AmountMenu query={query} setSearch={setSearch} />
-                    <Button
-                        className="ms-auto max-sm:h-11"
-                        onClick={() => {
-                            setOpen(false);
-                            trigger.current?.focus();
-                        }}
-                        size="sm"
-                        variant="secondary"
-                    >
-                        <span aria-live="polite">{showResults({ count: matches.toLocaleString(locale) })}</span>
-                    </Button>
-                </div>
-            ) : null}
-        </div>
-    );
 }

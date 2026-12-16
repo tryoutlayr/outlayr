@@ -38,7 +38,7 @@ import type { DraftProblem, ScheduleDraft } from "@/lib/recurring-writes";
 
 import { amountText, FlowDialog } from "../accounts/fields";
 import { Glyph } from "../accounts/glyph";
-import { NoteSlot, Pick, useCategoryNoun, useCategoryOptions } from "../transactions/entry-form";
+import { NoteSlot, Pick, useCategoryNoun, useCategoryOptions } from "../transactions/entry-form-parts";
 import { ScheduleAsk } from "./ask";
 import { ScheduleTile, useDay, useRepeatText } from "./parts";
 

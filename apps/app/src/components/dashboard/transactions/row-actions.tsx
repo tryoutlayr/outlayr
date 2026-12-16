@@ -25,7 +25,7 @@ import type { EntryDraft } from "@/lib/entry-writes";
 import { recordBooks } from "@/lib/ledger-db";
 
 import type { FoldedRow } from "../home/rows";
-import { merchantOf, SUB_OPTION, useCategoryOptions } from "./entry-form";
+import { merchantOf, SUB_OPTION, useCategoryOptions } from "./entry-form-parts";
 import { entryNotices } from "./use-delete";
 import { useHandler } from "./use-handler";
 
@@ -33,7 +33,7 @@ export function useRowWrites() {
     const committer = useLedgerCommitter(entryNotices);
     const db = useLedgerDb();
     const { form } = useIntlayer("dashboard-transactions");
-    const { review, row: words } = useIntlayer("dashboard-ledger");
+    const { inline, review, row: words } = useIntlayer("dashboard-ledger");
     const reviewed = useHandler((ids: readonly string[], onUndone?: () => void, draft?: EntryDraft) => {
         const current = committer.current();
         const selected = new Set(ids);
@@ -74,7 +74,7 @@ export function useRowWrites() {
             (values) => form.feeNote({ merchant: merchantOf(current, values) }).value
         );
         if ("rows" in edited) {
-            void committer.commit(edited.rows, { failed: form.saveFailed.value });
+            committer.commitWithUndo(edited.rows, { failed: form.saveFailed.value, text: inline.categorySaved.value });
         }
     });
     return { categorize, duplicate, reviewed };

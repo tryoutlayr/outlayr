@@ -94,6 +94,17 @@ const dashboardReviewDesk = {
                     ko: "{{count}}개를 건너뛰었어요. 확인되지 않은 상태로 남아요.",
                 })
             ),
+            reviewSkipped: t({
+                en: "Review skipped",
+                de: "Übersprungene prüfen",
+                es: "Revisar omitidos",
+                fr: "Vérifier les ignorés",
+                pt: "Revisar pulados",
+                it: "Rivedi saltati",
+                nl: "Overgeslagen controleren",
+                ja: "スキップした項目を確認",
+                ko: "건너뛴 항목 확인",
+            }),
             skippedTitle: t({
                 en: "This pass is done",
                 de: "Dieser Durchgang ist fertig",
@@ -243,6 +254,17 @@ const dashboardReviewDesk = {
             nl: "Opslaan en verder",
             ja: "保存して次へ",
             ko: "저장 후 다음",
+        }),
+        setCategoryNext: t({
+            en: "Set category & next",
+            de: "Kategorie setzen & weiter",
+            es: "Establecer categoría y siguiente",
+            fr: "Définir la catégorie et suivant",
+            pt: "Definir categoria e avançar",
+            it: "Imposta categoria e avanti",
+            nl: "Categorie instellen en verder",
+            ja: "カテゴリを設定して次へ",
+            ko: "카테고리 설정 후 다음",
         }),
         skip: t({
             en: "Skip",

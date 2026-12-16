@@ -8,29 +8,25 @@ import { accountLook } from "@outlayr/money/ledger-log";
 import type { EntryRateType } from "@outlayr/money/rates";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { roundMoney } from "@outlayr/money/round";
-import { useLayoutMirror, useOnChange, useOnMount, useOnUnmount } from "@outlayr/shared/lifecycle";
+import { useLayoutMirror, useOnChange, useOnUnmount } from "@outlayr/shared/lifecycle";
 import { Button } from "panelui-web/button";
 import { Dialog } from "panelui-web/dialog";
 import { Field } from "panelui-web/field";
 import { Input } from "panelui-web/input";
-import { Tabs } from "panelui-web/tabs";
 import { useId, useRef, useState } from "react";
-import type { ChangeEvent, ReactNode, RefObject } from "react";
+import type { ReactNode, RefObject } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
-import { FlowDialog, QUIET_ROW } from "@/components/dashboard/accounts/fields";
+import { FlowDialog } from "@/components/dashboard/accounts/fields";
 import { useLedgerDb } from "@/components/dashboard/accounts/flows";
 import type { AccountFlow } from "@/components/dashboard/accounts/flows";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
 import { AccountTile, LookTile, MerchantTile } from "@/components/ledger/tiles";
-import { useAmountDraft, useSubmitGuard } from "@/components/ui/amount-draft";
-import { DateTimeField } from "@/components/ui/date-time-field";
+import { useAmountDraft } from "@/components/ui/amount-draft";
 import { ExchangeField } from "@/components/ui/exchange-field";
 import { FeeInput } from "@/components/ui/fee-input";
 import { Pick } from "@/components/ui/pick";
-import type { PickOption } from "@/components/ui/pick";
-import { Textarea } from "@/components/ui/textarea";
 import { parseAmount } from "@/lib/account-writes";
 import { currencyOptionsFor } from "@/lib/currency-pick";
 import { openAccounts } from "@/lib/dashboard-series-ledger";
@@ -38,7 +34,6 @@ import type { Ledger } from "@/lib/dashboard-series-ledger";
 import {
     baseOf,
     blankValues,
-    createdEntry,
     draftOf,
     editedEntry,
     entryProblem,
@@ -47,22 +42,30 @@ import {
     logAgainValues,
     previewUsd,
     readFee,
-    wallText,
 } from "@/lib/entry-writes";
 import type { Doc, EntryBase, EntryProblem, EntryValues } from "@/lib/entry-writes";
 import { useNumberLocale } from "@/lib/exchange-locale";
-import { customPairOf, quoteDirection, RATE_DECIMALS, rateDraft as draftRate, rateFigure } from "@/lib/exchange-quote";
+import { customPairOf, quoteDirection, RATE_DECIMALS, rateDraft as draftRate } from "@/lib/exchange-quote";
 import type { TypedRate } from "@/lib/exchange-quote";
-import { track } from "@/lib/launch-analytics";
 import { money, wallTimeExists } from "@/lib/ledger";
 import { recordBooks } from "@/lib/ledger-db";
 import { splitProblem } from "@/lib/record-writes";
-import { newLink } from "@/lib/rule-writes";
 import { currencyPerUsd, newTransferValues, transferAccounts } from "@/lib/transfer-create";
 import { readTyped } from "@/lib/typed-amount";
 
-import { useCategoryName } from "../home/format";
 import { useIncomingRules } from "../rules/incoming";
+import { ruleInput, useAddEntry } from "./entry-add";
+import {
+    DateRow,
+    KindTabs,
+    merchantOf,
+    NoteSlot,
+    QUIET_INPUT,
+    Slot,
+    useCategoryOptions,
+    useRepeatNames,
+} from "./entry-form-parts";
+import { PerUsdRateInput } from "./rate-input";
 import { DraftReceipt, FilesLabel, ScanCard } from "./receipt-card";
 
 const REPEATS = [
@@ -74,113 +77,6 @@ const REPEATS = [
 ] as const;
 
 const NO_ACCOUNT = "none";
-export const QUIET_INPUT = "border-transparent! bg-transparent! text-right shadow-none! focus-visible:border-ring!";
-
-export function Slot({
-    children,
-    error,
-    label,
-    quiet,
-    wide = false,
-}: {
-    children: ReactNode;
-    error?: ReactNode;
-    label: ReactNode;
-    quiet: boolean;
-    wide?: boolean;
-}) {
-    const wideClass = wide ? "col-span-full" : undefined;
-    return (
-        <Field className={quiet ? QUIET_ROW : wideClass} invalid={Boolean(error)}>
-            <Field.Label className={quiet ? "text-muted-foreground font-normal" : undefined}>{label}</Field.Label>
-            {children}
-            {error ? (
-                <Field.Error className={quiet ? "col-span-full text-right" : undefined} match role="alert">
-                    {error}
-                </Field.Error>
-            ) : null}
-        </Field>
-    );
-}
-
-export { Pick, SUB_OPTION } from "@/components/ui/pick";
-export type { PickOption } from "@/components/ui/pick";
-
-/** The day and time of an entry, through the shared date and time fields. */
-export function DateRow({
-    onChange,
-    onDayInvalid,
-    onInvalid,
-    quiet,
-    text,
-}: {
-    onChange: (text: string) => void;
-    onDayInvalid?: (invalid: boolean) => void;
-    onInvalid?: (invalid: boolean) => void;
-    quiet: boolean;
-    text: string;
-}) {
-    return (
-        <DateTimeField
-            onDayInvalid={onDayInvalid}
-            onInvalid={onInvalid}
-            onValue={onChange}
-            quiet={quiet}
-            value={text}
-        />
-    );
-}
-
-/** What a repeat setting reads as. */
-export function useRepeatNames() {
-    const { form } = useIntlayer("dashboard-transactions");
-    return {
-        [RECURRING_TYPE.daily]: form.repeatDaily.value,
-        [RECURRING_TYPE.monthly]: form.repeatMonthly.value,
-        [RECURRING_TYPE.none]: form.repeatNone.value,
-        [RECURRING_TYPE.weekly]: form.repeatWeekly.value,
-        [RECURRING_TYPE.yearly]: form.repeatYearly.value,
-    };
-}
-
-/** The noun category pickers name in their no-match line. */
-export function useCategoryNoun() {
-    const { form } = useIntlayer("dashboard-transactions");
-    return form.categoryNoun.value;
-}
-
-/** Parents, each with its children under it. */
-export function useCategoryOptions(
-    ledger: Ledger,
-    income: boolean,
-    iconFor?: (category: Ledger["books"]["categories"][number]) => ReactNode
-): PickOption[] {
-    const categoryName = useCategoryName();
-    const live = ledger.books.categories
-        .filter((row) => row.deletedAt === null && row.income === income)
-        .toSorted((left, right) => left.sortOrder - right.sortOrder);
-    const option = (row: (typeof live)[number]): PickOption => ({
-        icon: iconFor ? (
-            iconFor(row)
-        ) : (
-            <i className="size-2 flex-none rounded-full" style={{ backgroundColor: row.color ?? undefined }} />
-        ),
-        label: categoryName({ id: row.localId, name: row.name ?? "" }),
-        value: row.localId,
-    });
-    return live
-        .filter((row) => row.parentId === null)
-        .flatMap((parent) => {
-            const head = option(parent);
-            return [
-                head,
-                ...live
-                    .filter((row) => row.parentId === parent.localId)
-                    .map((row) => ({ ...option(row), parent: head.label })),
-            ];
-        });
-}
-
 /**
  * The fields the Add dialog and the edit drawer share. `onChange` carries a typed change and `onPick` a choice,
  * which a drawer saves at once while it waits for the blur on text.
@@ -189,10 +85,6 @@ function feeOfRate({ amountText, currency }: EntryValues, rate: number) {
     const decimals = decimalsFor(currency);
     return roundMoney(parseAmount(amountText, decimals) * rate, decimals);
 }
-
-export const focusAmount = (node: HTMLDivElement | null) => {
-    node?.querySelector("input")?.focus();
-};
 
 /** Previews read the published amount, so a pending draft leaves them empty rather than showing an old figure. */
 const previewOf = (
@@ -216,115 +108,6 @@ const officialAmountOf = (pending: boolean, amount: number | null, pair: number 
     }
     return amount * pair;
 };
-
-/**
- * The same-currency custom per-USD rate: read at six places in the number locale, and held while half a figure is
- * typed so the form and the drawer's autosave both wait for it.
- */
-function PerUsdRateInput({
-    invalid,
-    onDraft,
-    onText,
-    text,
-}: {
-    invalid: boolean;
-    onDraft?: (pending: boolean) => void;
-    onText: (text: string) => void;
-    text: string;
-}) {
-    const { form } = useIntlayer("dashboard-transactions");
-    const locale = useNumberLocale();
-    const warnId = useId();
-    const input = useRef<HTMLInputElement>(null);
-    const held = useRef(false);
-    const [draft, setDraft] = useState<string | null>(null);
-    const [warned, setWarned] = useState(false);
-    const committed = useRef(text);
-    const pendingOf = (next: string) => {
-        const read = readTyped(next, RATE_DECIMALS, locale);
-        return read === null || !read.publish;
-    };
-    const settledText = (next: string) => {
-        const read = readTyped(next, RATE_DECIMALS, locale);
-        return read !== null && read.publish && read.amount !== null ? rateFigure(read.amount, locale) : next;
-    };
-    const report = (pending: boolean) => {
-        held.current = pending;
-        onDraft?.(pending);
-    };
-    const shown = draft ?? settledText(text);
-    useOnMount(() => {
-        report(pendingOf(text));
-    });
-    useOnUnmount(() => report(false));
-    useSubmitGuard(input, held, () => {
-        setWarned(true);
-        input.current?.focus();
-    });
-    useOnChange([text], ([next]) => {
-        if (committed.current === next) {
-            return;
-        }
-        committed.current = next;
-        setDraft(null);
-        setWarned(false);
-        report(pendingOf(next));
-    });
-    const change = (event: ChangeEvent<HTMLInputElement>) => {
-        const next = event.target.value;
-        const read = readTyped(next, RATE_DECIMALS, locale);
-        if (read === null) {
-            // The state did not change, so React would not repaint the refused key away.
-            event.target.value = shown;
-            return;
-        }
-        setDraft(next);
-        setWarned(false);
-        report(!read.publish);
-        if (read.publish) {
-            const emitted = read.amount === null ? "" : draftRate(read.amount, locale);
-            committed.current = emitted;
-            onText(emitted);
-        }
-    };
-    const blur = () => {
-        if (held.current) {
-            setWarned(true);
-            return;
-        }
-        setDraft(null);
-    };
-    return (
-        <div className="flex min-w-0 flex-col gap-0.5">
-            <Input
-                aria-describedby={invalid || warned ? warnId : undefined}
-                aria-invalid={invalid || warned || undefined}
-                aria-label={form.ratePerUsd.value}
-                className="w-24 font-mono tabular-nums"
-                inputMode="decimal"
-                onBlur={blur}
-                onChange={change}
-                onFocus={() => {
-                    if (held.current) {
-                        return;
-                    }
-                    const read = readTyped(text, RATE_DECIMALS, locale);
-                    setDraft(
-                        read !== null && read.publish && read.amount !== null ? draftRate(read.amount, locale) : text
-                    );
-                }}
-                ref={input}
-                spellCheck={false}
-                value={shown}
-            />
-            {invalid || warned ? (
-                <span className="text-destructive text-app-label text-right" id={warnId} role="alert">
-                    {form.rateRequired}
-                </span>
-            ) : null}
-        </div>
-    );
-}
 
 function EntryExchange({
     accountDisabled = false,
@@ -530,30 +313,6 @@ function EntryExchange({
     );
 }
 
-export function NoteSlot({
-    onChange,
-    quiet,
-    text,
-}: {
-    onChange: (text: string) => void;
-    quiet: boolean;
-    text: string;
-}) {
-    const { form } = useIntlayer("dashboard-transactions");
-    return (
-        <Slot label={form.note} quiet={quiet} wide>
-            <Textarea
-                className={quiet ? "text-muted-foreground focus:text-foreground min-h-0! py-0! text-right" : undefined}
-                minRows={quiet ? 1 : 2}
-                onChange={(event) => onChange(event.target.value)}
-                placeholder={quiet ? form.noteAdd.value : undefined}
-                value={text}
-                variant={quiet ? "ghost" : "default"}
-            />
-        </Slot>
-    );
-}
-
 function EntryTile({ imageUrl, name, onEdit }: { imageUrl?: string; name: string; onEdit?: () => void }) {
     const merchant = useIntlayer("dashboard-merchant");
     const tile = <MerchantTile imageUrl={imageUrl} name={name} size="xl" />;
@@ -570,47 +329,6 @@ function EntryTile({ imageUrl, name, onEdit }: { imageUrl?: string; name: string
         >
             {tile}
         </button>
-    );
-}
-
-const KINDS = ["expense", "income", "transfer"] as const;
-type EntryKind = (typeof KINDS)[number];
-
-/** Expense or income, plus Transfer where picking it can swap in the transfer form. */
-export function KindTabs({
-    disabled = false,
-    onPick,
-    transfer,
-    value,
-    wide,
-}: {
-    disabled?: boolean;
-    onPick: (kind: EntryKind) => void;
-    transfer: boolean;
-    value: EntryKind;
-    wide: boolean;
-}) {
-    const { kind } = useIntlayer("dashboard-transactions");
-    return (
-        <Tabs
-            onValueChange={(next) => {
-                const picked = KINDS.find((each) => each === next);
-                if (picked) {
-                    onPick(picked);
-                }
-            }}
-            value={value}
-        >
-            <Tabs.List className={wide ? "w-full [&>*]:flex-1" : undefined}>
-                <Tabs.Trigger disabled={disabled} value="expense">
-                    {kind.expense}
-                </Tabs.Trigger>
-                <Tabs.Trigger disabled={disabled} value="income">
-                    {kind.income}
-                </Tabs.Trigger>
-                {transfer ? <Tabs.Trigger value="transfer">{kind.transfer}</Tabs.Trigger> : null}
-            </Tabs.List>
-        </Tabs>
     );
 }
 
@@ -895,69 +613,6 @@ function EntryFields({
             </div>
         </>
     );
-}
-
-export const merchantOf = (ledger: Ledger, values: EntryValues) =>
-    values.note.trim() || (ledger.books.categories.find((row) => row.localId === values.categoryId)?.name ?? "");
-
-const ruleInput = (values: EntryValues) => ({
-    amount: parseAmount(values.amountText, decimalsFor(values.currency)),
-    details: values.details,
-    income: values.income,
-    note: values.note,
-});
-
-/** Saves a new entry the way Add entry does, rules included, and answers with the problem that stopped it. */
-export function useAddEntry(source: "form" | "voice" = "form") {
-    const { ledger } = useDashboard();
-    const committer = useLedgerCommitter();
-    const rules = useIncomingRules();
-    const { form } = useIntlayer("dashboard-transactions");
-    const numberLocale = useNumberLocale();
-    return (values: EntryValues, receipt?: string): EntryProblem | null => {
-        if (values.dateText !== "" && !wallTimeExists(values.dateText, ledger.offsetAt)) {
-            return "time";
-        }
-        const at = Date.now();
-        const current = committer.current();
-        const ruled = rules(ruleInput(values));
-        const filled =
-            values.categoryId === null && ruled.categoryId !== null
-                ? { ...values, categoryId: ruled.categoryId }
-                : values;
-        const draft = {
-            ...draftOf(
-                current,
-                filled,
-                null,
-                form.feeNote({ merchant: merchantOf(ledger, filled) }).value,
-                numberLocale
-            ),
-            receipt,
-        };
-        // The default minute keeps its seconds, so entries added back to back stay in the order they were typed.
-        const dated = values.dateText === wallText(at, ledger) ? { ...draft, date: at } : draft;
-        const found = entryProblem(current, dated, null, at);
-        if (found !== null) {
-            return found;
-        }
-        const id = crypto.randomUUID();
-        const links = ruled.tagIds.map((tagId) => newLink(id, tagId, at));
-        void committer
-            .commit([...createdEntry(current, id, dated, at), ...links], {
-                failed: form.saveFailed.value,
-                saved: form.added.value,
-            })
-            .then((saved) => {
-                if (saved) {
-                    track({
-                        event: "transaction_saved",
-                        properties: { mode: "create", source, transaction_type: values.income ? "income" : "expense" },
-                    });
-                }
-            });
-        return null;
-    };
 }
 
 /** Add entry. It closes at once: the row shows from the local copy, and a push that fails says so in a toast. */

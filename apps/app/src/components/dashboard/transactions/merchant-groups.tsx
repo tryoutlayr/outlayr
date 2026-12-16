@@ -13,6 +13,7 @@ import { useIntlayer, useLocale } from "react-intlayer";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { MerchantTile } from "@/components/ledger/tiles";
 import { IconButton } from "@/components/ui/icon-button";
+import { Switch } from "@/components/ui/switch";
 import { UNCATEGORIZED_ID } from "@/lib/dashboard-series-ledger";
 import { useNumberLocale } from "@/lib/exchange-locale";
 import { useDisplayFormat } from "@/lib/ledger-settings";
@@ -24,7 +25,7 @@ import type { FoldedRow } from "../home/rows";
 import { merchantGroupsOf, sortMerchantGroups, SPENDING_FIRST } from "./merchant-groups-model";
 import type { MerchantSort, MerchantSortKey } from "./merchant-groups-model";
 import { pageOf } from "./model";
-import { RuleDialog } from "./rule-dialog";
+import { RuleDialog } from "./rule-dialog-lazy";
 import type { LedgerList } from "./use-ledger-list";
 
 const PAGE_SIZE = 20;
@@ -147,10 +148,19 @@ interface MerchantGroupsProps {
     onDismiss: () => void;
     onOpen: (row: FoldedRow) => void;
     onShowEntries: (name: string) => void;
+    onToggleMerchant: () => void;
     selected: string | null;
 }
 
-export function MerchantGroups({ data, list, onDismiss, onOpen, onShowEntries, selected }: MerchantGroupsProps) {
+export function MerchantGroups({
+    data,
+    list,
+    onDismiss,
+    onOpen,
+    onShowEntries,
+    onToggleMerchant,
+    selected,
+}: MerchantGroupsProps) {
     const { ledger } = useDashboard();
     const copy = useIntlayer("dashboard-merchant-groups");
     const { columns } = useIntlayer("dashboard-ledger");
@@ -192,12 +202,28 @@ export function MerchantGroups({ data, list, onDismiss, onOpen, onShowEntries, s
     const openRule = (groupRows: readonly FoldedRow[]) => setRuleRows(groupRows);
 
     return (
-        <div className="rounded-app-lg bg-card @container flex min-w-0 flex-col overflow-clip border">
+        <div className="@container flex min-w-0 flex-col">
+            <div className="flex min-h-[54px] min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-b px-1">
+                <span className="text-app-label text-app-ink font-semibold">{copy.tableLabel}</span>
+                <span className="text-muted-foreground text-app-caption font-mono tabular-nums">
+                    {namedCount === 1 ? copy.merchantsOne : copy.merchants({ count: count(namedCount) })}
+                </span>
+                <span className="ms-auto flex items-center gap-2">
+                    <span className="text-muted-foreground text-app-label">{columns.byMerchant}</span>
+                    <Switch aria-label={columns.byMerchant.value} checked onCheckedChange={onToggleMerchant} />
+                </span>
+                <span className="text-muted-foreground text-app-label flex items-baseline gap-2">
+                    {copy.totalSpent}
+                    <span className="text-app-ink text-app-label font-mono font-medium tabular-nums">
+                        {money(model.total, ledger.currency)}
+                    </span>
+                </span>
+            </div>
             <Table
                 aria-label={copy.tableLabel.value}
                 className="table-auto @5xl:table-fixed @max-xl:[&_td]:px-1.5! [&_th]:h-[37px]! [&_th]:py-0! @max-xl:[&_th]:px-1.5!"
                 containerClassName="overflow-visible"
-                framed
+                framed={false}
             >
                 <Table.Header>
                     <Table.Row>
@@ -223,9 +249,6 @@ export function MerchantGroups({ data, list, onDismiss, onOpen, onShowEntries, s
                         >
                             {copy.latest}
                         </SortHead>
-                        <Table.Head className={`${HIDE.share} ${WIDTH.share}`} scope="col">
-                            {copy.share}
-                        </Table.Head>
                         <SortHead
                             active={sort.by === "spending"}
                             align="end"
@@ -236,6 +259,9 @@ export function MerchantGroups({ data, list, onDismiss, onOpen, onShowEntries, s
                         >
                             {copy.spent}
                         </SortHead>
+                        <Table.Head className={`${HIDE.share} ${WIDTH.share}`} scope="col">
+                            {copy.share}
+                        </Table.Head>
                         <Table.Head className={WIDTH.trailing} scope="col" />
                     </Table.Row>
                 </Table.Header>
@@ -317,6 +343,14 @@ export function MerchantGroups({ data, list, onDismiss, onOpen, onShowEntries, s
                                 </Table.Cell>
                                 <Table.Cell className={`${FIGURE} ${HIDE.charges}`}>{count(group.charges)}</Table.Cell>
                                 <Table.Cell className={`${FIGURE} ${MUTED} ${HIDE.latest}`}>{latest}</Table.Cell>
+                                <Table.Cell align="end" className={`${FIGURE} ${WIDTH.spent}`}>
+                                    {money(group.spent, ledger.currency)}
+                                    <span className="text-muted-foreground text-app-caption block whitespace-normal @xl:hidden">
+                                        {group.charges === 1
+                                            ? copy.expenseOne
+                                            : copy.expenses({ count: count(group.charges) })}
+                                    </span>
+                                </Table.Cell>
                                 <Table.Cell className={HIDE.share}>
                                     <span className="flex w-full items-center gap-2.5">
                                         <span
@@ -338,14 +372,6 @@ export function MerchantGroups({ data, list, onDismiss, onOpen, onShowEntries, s
                                         </span>
                                     </span>
                                 </Table.Cell>
-                                <Table.Cell align="end" className={`${FIGURE} ${WIDTH.spent}`}>
-                                    {money(group.spent, ledger.currency)}
-                                    <span className="text-muted-foreground text-app-caption block whitespace-normal @xl:hidden">
-                                        {group.charges === 1
-                                            ? copy.expenseOne
-                                            : copy.expenses({ count: count(group.charges) })}
-                                    </span>
-                                </Table.Cell>
                                 <Table.Cell className={WIDTH.trailing} />
                             </Table.Row>
                         );
@@ -354,77 +380,56 @@ export function MerchantGroups({ data, list, onDismiss, onOpen, onShowEntries, s
                         }
                         const charges = (
                             <div className="app-row-in px-4 py-4" style={rowStyle(0)}>
-                                <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                                    <span className="text-app-title min-w-0 truncate font-semibold">{label}</span>
+                                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                                    <span className="text-app-title text-app-ink min-w-0 truncate font-semibold">
+                                        {copy.chargesAt({ name: label })}
+                                    </span>
                                     {group.unlabelled ? (
                                         <span className={`${MUTED} text-app-caption`}>{copy.noMerchantHint}</span>
-                                    ) : (
-                                        <Button
-                                            className="text-app-label h-auto min-w-0 gap-1 p-0 font-medium wrap-anywhere whitespace-normal"
-                                            onClick={() => onShowEntries(group.name)}
-                                            size="sm"
-                                            variant="ghost"
-                                        >
-                                            {copy.viewEntries({ name: group.name })}
-                                            <HugeiconsIcon icon={ArrowRight01Icon} size={13} strokeWidth={2} />
-                                        </Button>
-                                    )}
+                                    ) : null}
+                                    <span className={`${MUTED} text-app-label flex items-baseline gap-2`}>
+                                        {copy.averageCharge}
+                                        <span className={`${FIGURE} text-app-ink font-medium`}>
+                                            {money(group.average, ledger.currency)}
+                                        </span>
+                                    </span>
                                     <span className="flex-1" />
                                     {group.unlabelled ? null : (
-                                        <Button onClick={() => openRule(group.rows)} size="sm" variant="outline">
-                                            {copy.createRule}
-                                        </Button>
+                                        <>
+                                            <Button
+                                                className="text-app-label h-auto min-w-0 gap-1 p-0 font-medium wrap-anywhere whitespace-normal"
+                                                onClick={() => onShowEntries(group.name)}
+                                                size="sm"
+                                                variant="ghost"
+                                            >
+                                                {copy.viewEntries({ name: group.name })}
+                                                <HugeiconsIcon icon={ArrowRight01Icon} size={13} strokeWidth={2} />
+                                            </Button>
+                                            <Button onClick={() => openRule(group.rows)} size="sm" variant="outline">
+                                                {copy.createRule}
+                                            </Button>
+                                        </>
                                     )}
                                 </div>
-                                <dl className="mt-4 flex flex-wrap items-start gap-x-8 gap-y-3">
-                                    <div className="flex min-w-0 flex-col gap-1">
-                                        <dt className={`${MUTED} text-app-label`}>{copy.charges}</dt>
-                                        <dd className={`${FIGURE} text-app-figure font-medium`}>
-                                            {count(group.charges)}
-                                        </dd>
-                                    </div>
-                                    <div className="flex min-w-0 flex-col gap-1">
-                                        <dt className={`${MUTED} text-app-label`}>{copy.averageCharge}</dt>
-                                        <dd className={`${FIGURE} text-app-figure font-medium`}>
-                                            {money(group.average, ledger.currency)}
-                                        </dd>
-                                    </div>
-                                    <div className="flex min-w-0 flex-col gap-1">
-                                        <dt className={`${MUTED} text-app-label`}>{copy.category}</dt>
-                                        <dd className="text-app-title min-w-0 font-medium wrap-anywhere whitespace-normal">
-                                            {categoryName || "·"}
-                                        </dd>
-                                    </div>
-                                </dl>
-                                <div
-                                    className={`${MUTED} text-app-label mt-4 hidden grid-cols-[1.4fr_.8fr_1.2fr_.9fr] items-center gap-3 border-b pb-1.5 @xl:grid`}
-                                >
-                                    <span>{copy.account}</span>
-                                    <span>{columns.date}</span>
-                                    <span>{copy.category}</span>
-                                    <span className="text-end">{copy.spent}</span>
-                                </div>
-                                <div className="flex flex-col">
+                                <div className="mt-3 flex flex-col">
                                     {group.rows.map((row) => (
                                         <button
                                             aria-current={selected === row.id ? "true" : undefined}
-                                            className="text-app-label hover:bg-app-hover focus-visible:ring-ring rounded-app-sm grid min-h-10 w-full grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-2 gap-y-1 border-b px-1 py-2 text-start outline-none last:border-b-0 focus-visible:ring-2 focus-visible:ring-inset @xl:grid-cols-[1.4fr_.8fr_1.2fr_auto]"
+                                            className="text-app-label hover:bg-app-hover focus-visible:ring-ring flex min-h-10 w-full items-center gap-3 border-b px-1 py-2 text-start outline-none last:border-b-0 focus-visible:ring-2 focus-visible:ring-inset"
                                             data-entry-opener={row.id}
                                             key={row.id}
                                             onClick={() => onOpen(row)}
                                             type="button"
                                         >
-                                            <span className="truncate font-medium">
+                                            <span className={`${FIGURE} ${MUTED} shrink-0`}>{date.day(row.day)}</span>
+                                            <span aria-hidden className={MUTED}>
+                                                ·
+                                            </span>
+                                            <span className="min-w-0 truncate">
                                                 {list.names.account(row.accountId)}
                                             </span>
-                                            <span className={`${FIGURE} ${MUTED}`}>{date.day(row.day)}</span>
                                             <span
-                                                className={`wrap-anywhere whitespace-normal @max-xl:col-span-2 @max-xl:row-start-2 ${row.topId === UNCATEGORIZED_ID ? "text-app-warn" : ""}`}
-                                            >
-                                                {list.names.category(row.topId)}
-                                            </span>
-                                            <span
-                                                className={`${FIGURE} text-app-spend text-end font-medium @max-xl:col-start-3 @max-xl:row-span-2 @max-xl:row-start-1`}
+                                                className={`${FIGURE} text-app-spend ms-auto shrink-0 text-end font-medium`}
                                             >
                                                 {money(-figureOf(ledger, row).amount, ledger.currency)}
                                             </span>

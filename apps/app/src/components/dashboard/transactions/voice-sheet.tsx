@@ -1,7 +1,9 @@
+import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
+import Mic01Icon from "@hugeicons/core-free-icons/Mic01Icon";
+import { HugeiconsIcon } from "@hugeicons/react";
 import { decimalsFor } from "@outlayr/money/currency";
 import { accountLook } from "@outlayr/money/ledger-log";
 import { useEventListener, useOnUnmount, useWhen } from "@outlayr/shared/lifecycle";
-import { Button } from "panelui-web/button";
 import { Sheet } from "panelui-web/sheet";
 import { useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
@@ -11,7 +13,8 @@ import { useAccountFlows } from "@/components/dashboard/accounts/flows";
 import { AiConsentActions, AiConsentPrompt } from "@/components/dashboard/ai-consent-prompt";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
-import { AccountTile, MerchantTile } from "@/components/ledger/tiles";
+import { AccountTile } from "@/components/ledger/tiles";
+import { Button } from "@/components/ui/button";
 import { SheetContent } from "@/components/ui/sheet-content";
 import { SheetRow } from "@/components/ui/sheet-row";
 import { parseAmount } from "@/lib/account-writes";
@@ -24,11 +27,10 @@ import type { ResolvedVoiceDraft } from "@/lib/voice-entry";
 import { convexVoiceTransport, createVoiceTake } from "@/lib/voice-take";
 import type { VoiceFailure, VoiceTake } from "@/lib/voice-take";
 
-import { useCategoryName } from "../home/format";
+import { useCategoryName, useDateFormat } from "../home/format";
 import { useWide } from "../insights/use-wide";
-import { useAddEntry, useRepeatNames } from "./entry-form";
+import { useAddEntry } from "./entry-add";
 import { useAddTransfer } from "./transfer-dialog";
-import { useWeekday } from "./use-day-title";
 
 function Line({ children, label }: { children: ReactNode; label: ReactNode }) {
     return (
@@ -43,7 +45,7 @@ function Consent({ onAllow, onClose }: { onAllow: () => void; onClose: () => voi
     return (
         <>
             <Sheet.Body className="pt-2">
-                <AiConsentPrompt feature={voice.title} fine={voice.fine} sends={voice.voiceSends} />
+                <AiConsentPrompt feature={voice.title} fine={voice.fine} sends={voice.voiceSends} showTitle={false} />
             </Sheet.Body>
             <Sheet.Footer className="flex-row *:flex-1">
                 <AiConsentActions onAllow={onAllow} onDecline={onClose} />
@@ -58,12 +60,9 @@ function Review({ heard, resolved }: { heard: string; resolved: ResolvedVoiceDra
     const { detail, form } = useIntlayer("dashboard-transactions");
     const { transactions: columns } = useIntlayer("dashboard-home");
     const { money } = useDisplayFormat();
+    const date = useDateFormat();
     const categoryName = useCategoryName();
-    const repeatNames = useRepeatNames();
-    const weekday = useWeekday();
-    const day = weekday(resolved.values.dateText.slice(0, 10));
     const accountOf = (id: string | null) => ledger.books.accounts.find((row) => row.localId === id);
-    const quote = <p className="text-muted-foreground text-app-label">“{heard}”</p>;
     if (resolved.kind === "transfer") {
         const { values } = resolved;
         const sent = parseAmount(values.sentText, decimalsFor(resolved.currency)) ?? 0;
@@ -80,18 +79,19 @@ function Review({ heard, resolved }: { heard: string; resolved: ResolvedVoiceDra
         };
         return (
             <>
-                {quote}
-                <div className="text-app-figure mt-4 font-mono font-semibold tabular-nums">
-                    {money(sent, resolved.currency)}
-                </div>
-                <div className="mt-3">
+                <p className="text-muted-foreground text-app-label">{voice.heard}</p>
+                <p className="text-app-compact leading-snug">“{heard}”</p>
+                <div>
+                    <Line label={form.amount}>
+                        <span className="font-mono font-medium tabular-nums">{money(sent, resolved.currency)}</span>
+                    </Line>
                     <Line label={detail.from}>{side(values.fromId)}</Line>
                     <Line label={detail.to}>{side(values.toId)}</Line>
                     <Line label={form.date}>
-                        <span className="font-medium">{day}</span>
+                        <span className="font-mono tabular-nums">{date.full(values.dateText.slice(0, 10))}</span>
                     </Line>
                     {values.note.trim() ? (
-                        <Line label={detail.note}>
+                        <Line label={form.note}>
                             <span className="text-muted-foreground">{values.note}</span>
                         </Line>
                     ) : null}
@@ -105,35 +105,26 @@ function Review({ heard, resolved }: { heard: string; resolved: ResolvedVoiceDra
     const dot = (parent ?? category)?.color ?? NEUTRAL_COLOR;
     const account = accountOf(values.accountId);
     const amount = parseAmount(values.amountText, decimalsFor(values.currency)) ?? 0;
-    const merchant = values.note || (category?.name ?? "");
     return (
         <>
-            {quote}
-            <div className="mt-4 flex items-center gap-3">
-                <MerchantTile name={merchant} size="xl" />
-                <span className="min-w-0">
-                    <span className="text-app-title block truncate font-semibold">{merchant}</span>
-                    <span className="text-muted-foreground text-app-label block font-mono tabular-nums">{day}</span>
-                </span>
-            </div>
-            <div
-                className={`text-app-figure mt-4 font-mono font-semibold tabular-nums ${values.income ? "text-app-income" : "text-app-spend"}`}
-            >
-                {money(values.income ? amount : -amount, values.currency, "always")}
-            </div>
-            <div className="mt-3">
+            <p className="text-muted-foreground text-app-label">{voice.heard}</p>
+            <p className="text-app-compact leading-snug">“{heard}”</p>
+            <div>
+                <Line label={form.amount}>
+                    <span className="font-mono font-medium tabular-nums">
+                        {money(values.income ? amount : -amount, values.currency, "always")}
+                    </span>
+                </Line>
                 <Line label={columns.columns.category}>
                     {category?.name ? (
-                        <>
+                        <span className="min-w-0 truncate font-medium wrap-anywhere">
                             <span
                                 aria-hidden
-                                className="size-2 shrink-0 rounded-full"
+                                className="me-1.5 inline-block size-2 shrink-0 rounded-full align-middle"
                                 style={{ backgroundColor: dot }}
                             />
-                            <span className="min-w-0 font-medium wrap-anywhere">
-                                {categoryName({ id: category.localId, name: category.name })}
-                            </span>
-                        </>
+                            {categoryName({ id: category.localId, name: category.name })}
+                        </span>
                     ) : (
                         <span className="text-muted-foreground wrap-anywhere">
                             {resolved.newCategory ? `${resolved.newCategory} · ${voice.newCategory.value}` : form.none}
@@ -144,19 +135,9 @@ function Review({ heard, resolved }: { heard: string; resolved: ResolvedVoiceDra
                     {account ? <AccountTile account={accountLook(account)} size="sm" /> : null}
                     <span className="truncate font-medium">{account?.name ?? columns.noAccount}</span>
                 </Line>
-                <Line label={form.currency}>
-                    <span className="font-medium">{values.currency}</span>
+                <Line label={form.date}>
+                    <span className="font-mono tabular-nums">{date.full(values.dateText.slice(0, 10))}</span>
                 </Line>
-                <Line label={form.repeat}>
-                    <span className="text-muted-foreground">
-                        {Object.entries(repeatNames).find(([type]) => Number(type) === values.recurringType)?.[1]}
-                    </span>
-                </Line>
-                {values.details.trim() ? (
-                    <Line label={detail.note}>
-                        <span className="text-muted-foreground">{values.details}</span>
-                    </Line>
-                ) : null}
             </div>
         </>
     );
@@ -224,23 +205,45 @@ function VoiceBody({ onClose }: { onClose: () => void }) {
     let status: ReactNode = null;
     let body: ReactNode = null;
     let foot: ReactNode = null;
+    const close = (
+        <Button onClick={onClose} type="button" variant="secondary">
+            {voice.close}
+        </Button>
+    );
     const retry = (
-        <Button onClick={take.start} size="lg">
+        <Button onClick={take.start} type="button">
             {voice.action.retry}
         </Button>
     );
     switch (phase.kind) {
         case "idle": {
-            foot = retry;
+            body = <p className="text-muted-foreground text-app-label">{voice.hint}</p>;
+            foot = (
+                <>
+                    {close}
+                    {retry}
+                </>
+            );
             break;
         }
         case "starting": {
-            status = voice.state.starting;
+            status = (
+                <span className="inline-flex items-center gap-2">
+                    <HugeiconsIcon aria-hidden icon={Mic01Icon} size={17} strokeWidth={1.8} />
+                    {voice.state.starting}
+                </span>
+            );
             body = <p className="text-muted-foreground text-app-label">{voice.hint}</p>;
+            foot = close;
             break;
         }
         case "listening": {
-            status = voice.state.listening;
+            status = (
+                <span className="inline-flex items-center gap-2">
+                    <HugeiconsIcon aria-hidden icon={Mic01Icon} size={17} strokeWidth={1.8} />
+                    {voice.state.listening}
+                </span>
+            );
             body =
                 phase.partial === "" ? (
                     <p className="text-muted-foreground text-app-label">{voice.hint}</p>
@@ -248,15 +251,19 @@ function VoiceBody({ onClose }: { onClose: () => void }) {
                     <p className="text-app-title font-medium">{phase.partial}</p>
                 );
             foot = (
-                <Button onClick={take.finish} size="lg">
-                    {voice.action.stop}
-                </Button>
+                <>
+                    {close}
+                    <Button onClick={take.finish} type="button">
+                        {voice.action.stop}
+                    </Button>
+                </>
             );
             break;
         }
         case "sending": {
             status = voice.state.thinking;
             body = phase.text ? <p className="text-app-title font-medium">{phase.text}</p> : null;
+            foot = close;
             break;
         }
         case "failed": {
@@ -264,13 +271,15 @@ function VoiceBody({ onClose }: { onClose: () => void }) {
             body = phase.heard ? <p className="text-muted-foreground text-app-label">“{phase.heard}”</p> : null;
             foot = (
                 <>
+                    {close}
                     {phase.reason === "notEntitled" ? (
                         <Button
                             onClick={() => {
                                 onClose();
                                 openPaywall("captures");
                             }}
-                            variant="outline"
+                            type="button"
+                            variant="secondary"
                         >
                             {voice.action.plan}
                         </Button>
@@ -289,15 +298,10 @@ function VoiceBody({ onClose }: { onClose: () => void }) {
             body = <Review heard={phase.heard} resolved={resolved} />;
             foot = (
                 <>
-                    <div className="flex flex-row gap-2 *:flex-1">
-                        <Button onClick={take.start} variant="outline">
-                            {voice.action.retry}
-                        </Button>
-                        <Button onClick={() => toForm(resolved)} variant="outline">
-                            {voice.action.edit}
-                        </Button>
-                    </div>
-                    <Button onClick={() => (gaps ? toForm(resolved) : save(resolved))} size="lg">
+                    <Button onClick={() => toForm(resolved)} type="button" variant="secondary">
+                        {voice.action.edit}
+                    </Button>
+                    <Button onClick={() => (gaps ? toForm(resolved) : save(resolved))} type="button">
                         {gaps ? voice.action.finish : voice.action.save}
                     </Button>
                 </>
@@ -311,12 +315,12 @@ function VoiceBody({ onClose }: { onClose: () => void }) {
     return (
         <>
             <Sheet.Body className="flex flex-col gap-3 pt-2">
-                <p aria-live="polite" className="text-app-body min-h-6 font-medium">
+                <p aria-live="polite" className="text-app-body min-h-6 font-medium empty:hidden">
                     {status}
                 </p>
                 {body}
             </Sheet.Body>
-            {foot ? <Sheet.Footer>{foot}</Sheet.Footer> : null}
+            {foot ? <Sheet.Footer className="flex-row *:flex-1">{foot}</Sheet.Footer> : null}
         </>
     );
 }
@@ -327,25 +331,25 @@ export function VoiceSheet({ onClose, open }: { onClose: () => void; open: boole
     const voice = useIntlayer("dashboard-voice");
     return (
         <Sheet onOpenChange={(next) => (next ? undefined : onClose())} open={open} side={wide ? "right" : "bottom"}>
-            <SheetContent
-                bar={{
-                    start: (
-                        <Sheet.Close
-                            render={
-                                <button
-                                    aria-label={voice.close.value}
-                                    className="text-app-body text-muted-foreground"
-                                    type="button"
-                                />
-                            }
-                        >
-                            {voice.close}
-                        </Sheet.Close>
-                    ),
-                    title: voice.title,
-                }}
-                size={wide ? "auto" : "full"}
-            >
+            <SheetContent className="flex min-h-0 flex-col" showClose={false} size={wide ? "auto" : "full"}>
+                <div className="border-border flex min-h-[54px] shrink-0 items-center gap-2.5 border-b px-5">
+                    <HugeiconsIcon
+                        aria-hidden
+                        className="text-app-ink shrink-0"
+                        icon={Mic01Icon}
+                        size={18}
+                        strokeWidth={1.8}
+                    />
+                    <Sheet.Title className="text-app-body min-w-0 flex-1 truncate font-medium">
+                        {voice.title}
+                    </Sheet.Title>
+                    <Sheet.Close
+                        aria-label={voice.close.value}
+                        className="text-muted-foreground hover:text-app-ink -me-2 grid size-8 shrink-0 place-items-center rounded-full transition-colors"
+                    >
+                        <HugeiconsIcon icon={Cancel01Icon} size={16} strokeWidth={2} />
+                    </Sheet.Close>
+                </div>
                 {open ? <VoiceBody onClose={onClose} /> : null}
             </SheetContent>
         </Sheet>

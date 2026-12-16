@@ -17,19 +17,24 @@ import { ScanDialog } from "./scan-dialog";
 export default function FlowDialogs({
     flow,
     onClose,
+    onExited,
     onSwitch,
+    open,
 }: {
     flow: AccountFlow;
     onClose: () => void;
+    /** For the framed dialogs, which this renders outside a shared popup: they unmount after their close motion. */
+    onExited?: () => void;
     onSwitch: (flow: AccountFlow) => void;
+    open: boolean;
 }) {
     const { ledger } = useDashboard();
-    const { open } = useAccountFlows();
+    const { open: openFlow } = useAccountFlows();
     if (flow.kind === "entry") {
         return <EntryDialog flow={flow} onClose={onClose} onSwitch={onSwitch} />;
     }
     if (flow.kind === "receipt") {
-        return <ReceiptDialog flow={flow} onClose={onClose} onSwitch={onSwitch} />;
+        return <ReceiptDialog flow={flow} onClose={onClose} onExited={onExited} onSwitch={onSwitch} open={open} />;
     }
     if (flow.kind === "transfer") {
         const choices = new Set(transferAccounts(ledger.books).map((row) => row.localId));
@@ -41,8 +46,10 @@ export default function FlowDialogs({
             return (
                 <TransferNoAccounts
                     onClose={onClose}
-                    onCreate={() => open({ kind: "create", type: "bank" })}
+                    onCreate={() => openFlow({ kind: "create", type: "bank" })}
+                    onExited={onExited}
                     onKind={onKind}
+                    open={open}
                 />
             );
         }
@@ -50,7 +57,9 @@ export default function FlowDialogs({
             <TransferDialog
                 accountId={from}
                 onClose={onClose}
+                onExited={onExited}
                 onKind={onKind}
+                open={open}
                 seed={flow.seed && { ...flow.seed, fromId: from }}
             />
         );

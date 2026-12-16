@@ -6,7 +6,7 @@ import { useIntlayer } from "react-intlayer";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
-import { useCategoryOptions } from "@/components/dashboard/transactions/entry-form";
+import { useCategoryOptions } from "@/components/dashboard/transactions/entry-form-parts";
 import { Pick } from "@/components/ui/pick";
 import { parseAmount } from "@/lib/account-writes";
 import { blankAccount, blankValues, createdEntry, draftOf, entryProblem } from "@/lib/entry-writes";

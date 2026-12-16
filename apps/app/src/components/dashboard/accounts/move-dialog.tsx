@@ -12,7 +12,7 @@ import { useIntlayer } from "react-intlayer";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
-import { merchantOf } from "@/components/dashboard/transactions/entry-form";
+import { merchantOf } from "@/components/dashboard/transactions/entry-form-parts";
 import { AccountTile } from "@/components/ledger/tiles";
 import { SelectContent } from "@/components/ui/select-content";
 import type { Ledger } from "@/lib/dashboard-series-ledger";

@@ -1,49 +1,37 @@
 import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
 import ArrowUpRight01Icon from "@hugeicons/core-free-icons/ArrowUpRight01Icon";
-import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
-import Delete02Icon from "@hugeicons/core-free-icons/Delete02Icon";
 import Image01Icon from "@hugeicons/core-free-icons/Image01Icon";
 import Pdf01Icon from "@hugeicons/core-free-icons/Pdf01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { decimalsFor } from "@outlayr/money/currency";
 import { parseReceipt } from "@outlayr/money/receipt";
 import type { StoredReceipt } from "@outlayr/money/receipt";
-import { isBalanced, unallocated } from "@outlayr/money/split";
+import { unallocated } from "@outlayr/money/split";
 import type { Allocation } from "@outlayr/money/split";
-import { addPart, openDraft, removePart, setPartAmount } from "@outlayr/money/split-draft";
-import { Button } from "panelui-web/button";
-import { Dialog } from "panelui-web/dialog";
-import { Input } from "panelui-web/input";
-import { useId, useRef, useState } from "react";
-import type { ClipboardEvent, ReactNode } from "react";
+import { useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { useLedgerDb } from "@/components/dashboard/accounts/flows";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
-import { DialogContent } from "@/components/ui/dialog-content";
-import { draftAmount, readCurrencyAmount, readPastedAmount } from "@/lib/currency-amount";
 import { entryFiles, FILE_TYPES, liveSplits, MAX_FILE_BYTES, MAX_FILES } from "@/lib/entry-record";
 import type { EntryFile } from "@/lib/entry-record";
 import type { Doc } from "@/lib/entry-writes";
-import { useNumberLocale } from "@/lib/exchange-locale";
-import { carriesLabel } from "@/lib/labelled-amount";
 import { recordBooks, useRecordBooks } from "@/lib/ledger-db";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { photoSrc } from "@/lib/photo-src";
 import { useUploadPhoto } from "@/lib/photo-upload";
-import { attachedFile, removedFile, splitRows } from "@/lib/record-writes";
+import { attachedFile } from "@/lib/record-writes";
 import { settleJob } from "@/lib/settle";
-import { allocationsOf, partsFromAllocations, settleParts, withAllocations } from "@/lib/split-parts";
-import type { PartRow } from "@/lib/split-parts";
 
 import { useCategoryName } from "../home/format";
-import { Pick as CategoryPick, useCategoryNoun, useCategoryOptions } from "./entry-form";
+import { useFileSubtitle, useFileTitle } from "./file-title";
+import { FileViewer } from "./file-viewer-lazy";
 import { SavedReceipt } from "./receipt-card";
+import type { SplitEntry } from "./split-dialog";
+import { SplitDialog } from "./split-dialog-lazy";
 import { TagPicker } from "./tag-picker";
-import { entryNotices } from "./use-delete";
-
-type Entry = Pick<Doc, "amount" | "categoryId" | "income" | "localId" | "receipt"> & { currency: string };
 
 const isFileType = (type: string): type is (typeof FILE_TYPES)[number] => FILE_TYPES.some((each) => each === type);
 
@@ -67,7 +55,7 @@ export function EntryRecord({ editable, entry: doc, merchant }: { editable: bool
     const { ledger } = useDashboard();
     const { columns } = useIntlayer("dashboard-ledger");
     const books = useRecordBooks();
-    const entry: Entry = { ...doc, currency: doc.currency ?? ledger.currency };
+    const entry: SplitEntry = { ...doc, currency: doc.currency ?? ledger.currency };
     const parts = liveSplits(books, entry.localId);
     const files = entryFiles(books, entry.localId, entry.receipt);
     const unattached = files.some((file) => file.receipt) ? null : parseReceipt(entry.receipt);
@@ -92,7 +80,15 @@ export function EntryRecord({ editable, entry: doc, merchant }: { editable: bool
     );
 }
 
-function SplitSection({ editable, entry, parts }: { editable: boolean; entry: Entry; parts: readonly Allocation[] }) {
+function SplitSection({
+    editable,
+    entry,
+    parts,
+}: {
+    editable: boolean;
+    entry: SplitEntry;
+    parts: readonly Allocation[];
+}) {
     const { ledger } = useDashboard();
     const { detail, record } = useIntlayer("dashboard-transactions");
     const categoryName = useCategoryName();
@@ -154,243 +150,6 @@ function SplitSection({ editable, entry, parts }: { editable: boolean; entry: En
         </>
     ) : (
         summary
-    );
-}
-
-function SplitDialog({
-    entry,
-    onClose,
-    parts: saved,
-}: {
-    entry: Entry;
-    onClose: () => void;
-    parts: readonly Allocation[];
-}) {
-    const { ledger } = useDashboard();
-    const db = useLedgerDb();
-    const committer = useLedgerCommitter();
-    const { form, record } = useIntlayer("dashboard-transactions");
-    const { money } = useDisplayFormat();
-    const locale = useNumberLocale();
-    const formId = useId();
-    const warnBase = useId();
-    const options = useCategoryOptions(ledger, entry.income);
-    const categoryNoun = useCategoryNoun();
-    const [rows, setRows] = useState<PartRow[]>(() =>
-        partsFromAllocations(
-            saved.length > 1
-                ? saved.map(({ amount, categoryId }) => ({ amount, categoryId }))
-                : openDraft(entry.amount, entry.categoryId, decimalsFor(entry.currency))
-        )
-    );
-    const [problems, setProblems] = useState<ReadonlySet<number>>(() => new Set<number>());
-    const decimals = decimalsFor(entry.currency);
-    const settled = settleParts(rows, entry.amount, entry.currency, decimals, locale);
-    const allocations = allocationsOf(settled.rows);
-    const left = unallocated(entry.amount, allocations, decimals);
-    const complete = rows.every((row) => row.categoryId !== null);
-    const balanced = isBalanced(entry.amount, allocations, decimals);
-    const pending = settled.pending.length > 0;
-    const warnIdOf = (index: number) => `${warnBase}-part-${index}`;
-    const mark = (index: number, shown: boolean) =>
-        setProblems((current) => {
-            if (current.has(index) === shown) {
-                return current;
-            }
-            const next = new Set(current);
-            if (shown) {
-                next.add(index);
-            } else {
-                next.delete(index);
-            }
-            return next;
-        });
-    const commit = (next: readonly Allocation[]) => {
-        const writes = splitRows(recordBooks(db), { amount: entry.amount, id: entry.localId }, next, decimals, nowMs());
-        if (writes === null) {
-            return;
-        }
-        onClose();
-        if (writes.length > 0) {
-            void committer.commit(writes, { failed: record.splitFailed.value });
-        }
-    };
-    const shownOf = (row: PartRow) => row.text ?? draftAmount(row.amount, entry.currency, locale);
-    const settle = () => {
-        const final = settleParts(rows, entry.amount, entry.currency, decimals, locale);
-        setRows(final.rows);
-        setProblems(new Set(final.pending));
-    };
-    const change = (index: number, text: string, input: HTMLInputElement) => {
-        const row = rows[index];
-        if (row === undefined) {
-            return;
-        }
-        if (readCurrencyAmount(text, entry.currency, locale) === null) {
-            // State unchanged, so React would not repaint the refused key.
-            input.value = shownOf(row);
-            return;
-        }
-        setRows(rows.map((each, at) => (at === index ? { ...each, text } : each)));
-        mark(index, false);
-    };
-    const paste = (index: number, event: ClipboardEvent<HTMLInputElement>) => {
-        const pasted = event.clipboardData.getData("text");
-        // An apostrophe groups thousands, so its paste takes the reader's last-mark rule too.
-        if (!carriesLabel(pasted)) {
-            return;
-        }
-        event.preventDefault();
-        const row = rows[index];
-        if (row === undefined) {
-            return;
-        }
-        const read = readPastedAmount(pasted, entry.currency, locale);
-        if (read === null) {
-            mark(index, true);
-            return;
-        }
-        let { text } = read;
-        if (read.publish) {
-            text = read.amount === null ? "" : draftAmount(read.amount, entry.currency, locale);
-        }
-        setRows(rows.map((each, at) => (at === index ? { ...each, text } : each)));
-        mark(index, false);
-    };
-    const remove = (index: number) => {
-        const final = settleParts(rows, entry.amount, entry.currency, decimals, locale);
-        const kept = final.rows.filter((_, at) => at !== index);
-        setRows(withAllocations(kept, removePart(allocationsOf(final.rows), index, decimals)));
-        setProblems(new Set());
-    };
-    const add = () => {
-        const final = settleParts(rows, entry.amount, entry.currency, decimals, locale);
-        setRows(withAllocations(final.rows, addPart(allocationsOf(final.rows), null)));
-        setProblems(new Set());
-    };
-    const fillRest = () => {
-        const final = settleParts(rows, entry.amount, entry.currency, decimals, locale);
-        const before = allocationsOf(final.rows);
-        const last = before.length - 1;
-        const remaining = unallocated(entry.amount, before, decimals);
-        const filled = setPartAmount(entry.amount, before, last, (before[last]?.amount ?? 0) + remaining, decimals);
-        // The last row is the one the fill rewrote, so a draft there no longer describes it.
-        setRows(withAllocations(final.rows, filled).map((row, at) => (at === last ? { ...row, text: null } : row)));
-        setProblems(new Set());
-    };
-    return (
-        <Dialog onOpenChange={(open) => !open && onClose()} open>
-            <DialogContent size="sm">
-                <form
-                    id={formId}
-                    onSubmit={(event) => {
-                        event.preventDefault();
-                        const final = settleParts(rows, entry.amount, entry.currency, decimals, locale);
-                        if (final.pending.length > 0) {
-                            setRows(final.rows);
-                            setProblems(new Set(final.pending));
-                            return;
-                        }
-                        setRows(final.rows);
-                        setProblems(new Set());
-                        const parts = allocationsOf(final.rows);
-                        if (complete && isBalanced(entry.amount, parts, decimals)) {
-                            commit(parts);
-                        }
-                    }}
-                >
-                    <Dialog.Header title={record.split.value} />
-                    <Dialog.Body className="flex flex-col gap-2">
-                        {rows.map((row, index) => {
-                            const warned = problems.has(index);
-                            return (
-                                <div className="flex items-center gap-2" key={index}>
-                                    <div className="min-w-0 flex-1">
-                                        <CategoryPick
-                                            invalid={row.categoryId === null}
-                                            noun={categoryNoun}
-                                            onPick={(categoryId) =>
-                                                setRows((current) =>
-                                                    current.map((each, at) =>
-                                                        at === index ? { ...each, categoryId } : each
-                                                    )
-                                                )
-                                            }
-                                            options={options}
-                                            placeholder={record.chooseCategory.value}
-                                            quiet={false}
-                                            value={row.categoryId}
-                                        />
-                                    </div>
-                                    <div className="flex w-28 flex-col gap-0.5">
-                                        <Input
-                                            aria-describedby={warned ? warnIdOf(index) : undefined}
-                                            aria-invalid={warned || undefined}
-                                            aria-label={record.split.value}
-                                            className="w-full text-right font-mono tabular-nums"
-                                            inputMode="decimal"
-                                            onBlur={settle}
-                                            onChange={(event) => change(index, event.target.value, event.target)}
-                                            onFocus={(event) => event.target.select()}
-                                            onPaste={(event) => paste(index, event)}
-                                            value={shownOf(row)}
-                                        />
-                                        {warned ? (
-                                            <span
-                                                className="text-destructive text-app-label"
-                                                id={warnIdOf(index)}
-                                                role="alert"
-                                            >
-                                                {form.amountRequired}
-                                            </span>
-                                        ) : null}
-                                    </div>
-                                    <Button
-                                        aria-label={record.removePart.value}
-                                        disabled={rows.length < 2}
-                                        onClick={() => remove(index)}
-                                        size="icon-sm"
-                                        type="button"
-                                        variant="ghost"
-                                    >
-                                        <HugeiconsIcon icon={Cancel01Icon} size={14} />
-                                    </Button>
-                                </div>
-                            );
-                        })}
-                        <Button className="self-start" onClick={add} size="sm" type="button" variant="ghost">
-                            <HugeiconsIcon icon={Add01Icon} size={14} />
-                            {record.addCategory}
-                        </Button>
-                        <div className="border-border text-app-label flex items-center justify-between gap-3 border-t pt-3">
-                            <span className={balanced ? "text-muted-foreground" : "text-destructive"}>
-                                {balanced
-                                    ? record.balanced
-                                    : record.left({ amount: money(left, entry.currency, "auto") })}
-                            </span>
-                            {balanced ? null : (
-                                <Button onClick={fillRest} size="sm" type="button" variant="ghost">
-                                    {record.fillRest}
-                                </Button>
-                            )}
-                        </div>
-                    </Dialog.Body>
-                    <Dialog.Footer>
-                        {saved.length > 1 ? (
-                            <Button className="sm:mr-auto" onClick={() => commit([])} type="button" variant="ghost">
-                                {record.removeSplit}
-                            </Button>
-                        ) : null}
-                        <Button onClick={onClose} type="button" variant="outline">
-                            {record.cancel}
-                        </Button>
-                        <Button disabled={!complete || pending || !balanced} form={formId} type="submit">
-                            {record.save}
-                        </Button>
-                    </Dialog.Footer>
-                </form>
-            </DialogContent>
-        </Dialog>
     );
 }
 
@@ -503,31 +262,7 @@ function FilesSection({
     );
 }
 
-function useFileTitle(merchant: string) {
-    const { record } = useIntlayer("dashboard-transactions");
-    return (file: EntryFile) => {
-        if (file.receipt) {
-            return record.receiptOf({ merchant }).value;
-        }
-        return file.attachment.name ?? (file.kind === "pdf" ? "PDF" : record.photo.value);
-    };
-}
-
-function useFileSubtitle() {
-    const { record } = useIntlayer("dashboard-transactions");
-    return (file: EntryFile) => {
-        if (file.key === null) {
-            return record.waiting.value;
-        }
-        if (file.receipt) {
-            const count = file.receipt.items.length;
-            return count === 1 ? record.scannedOne.value : record.scanned({ count }).value;
-        }
-        return file.kind === "pdf" ? "PDF" : record.photo.value;
-    };
-}
-
-function FileCard({ file, merchant, onOpen }: { file: EntryFile; merchant: string; onOpen: () => void }) {
+export function FileCard({ file, merchant, onOpen }: { file: EntryFile; merchant: string; onOpen: () => void }) {
     const title = useFileTitle(merchant)(file);
     const subtitle = useFileSubtitle()(file);
     const src = file.kind === "image" ? photoSrc(file.key) : undefined;
@@ -582,108 +317,5 @@ function Card({
         </button>
     ) : (
         <div className={card}>{body}</div>
-    );
-}
-
-function FileViewer({
-    currency,
-    editable,
-    file,
-    merchant,
-    onClose,
-}: {
-    currency: string;
-    editable: boolean;
-    file: EntryFile;
-    merchant: string;
-    onClose: () => void;
-}) {
-    const { record } = useIntlayer("dashboard-transactions");
-    const committer = useLedgerCommitter(entryNotices);
-    const title = useFileTitle(merchant)(file);
-    const src = file.key === null ? undefined : `/photos/${file.key}`;
-    const remove = () => {
-        onClose();
-        committer.commitWithUndo([removedFile(file.attachment, nowMs())], {
-            failed: record.removeFailed.value,
-            text: record.fileRemoved.value,
-        });
-    };
-    return (
-        <Dialog onOpenChange={(open) => !open && onClose()} open>
-            <DialogContent size="md">
-                <Dialog.Header title={title} />
-                <Dialog.Body className="flex flex-col gap-4">
-                    {file.kind === "image" && src ? (
-                        <img
-                            alt={title}
-                            className="bg-app-fill rounded-app-lg max-h-[60vh] w-full object-contain"
-                            src={src}
-                        />
-                    ) : null}
-                    {file.kind === "pdf" && src ? (
-                        <a
-                            className="border-border rounded-app-lg text-app-body flex items-center gap-3 border p-3 font-medium"
-                            href={src}
-                            rel="noopener noreferrer"
-                            target="_blank"
-                        >
-                            <HugeiconsIcon className="text-muted-foreground" icon={Pdf01Icon} size={18} />
-                            {record.openPdf}
-                            <HugeiconsIcon
-                                className="text-muted-foreground ml-auto"
-                                icon={ArrowUpRight01Icon}
-                                size={16}
-                            />
-                        </a>
-                    ) : null}
-                    {file.receipt ? <ReceiptLines currency={currency} receipt={file.receipt} /> : null}
-                </Dialog.Body>
-                {editable ? (
-                    <Dialog.Footer>
-                        <Button onClick={remove} type="button" variant="outline">
-                            <HugeiconsIcon icon={Delete02Icon} size={14} />
-                            {record.removeFile}
-                        </Button>
-                    </Dialog.Footer>
-                ) : null}
-            </DialogContent>
-        </Dialog>
-    );
-}
-
-function ReceiptLines({ currency, receipt }: { currency: string; receipt: StoredReceipt }) {
-    const { record } = useIntlayer("dashboard-transactions");
-    const { money } = useDisplayFormat();
-    const extras = [
-        [record.subtotal, receipt.subtotal],
-        [record.tax, receipt.tax],
-        [record.tip, receipt.tip],
-    ] as const;
-    return (
-        <div className="text-app-body">
-            <p className="text-muted-foreground text-app-label pb-1">{record.items}</p>
-            <ul>
-                {receipt.items.map((item, index) => (
-                    <li className="flex min-h-7 items-center gap-3" key={index}>
-                        <span className="min-w-0 flex-1 truncate">
-                            {item.quantity === 1 ? item.name : `${item.quantity} × ${item.name}`}
-                        </span>
-                        <span className="font-mono tabular-nums">{money(item.price * item.quantity, currency)}</span>
-                    </li>
-                ))}
-            </ul>
-            {extras.map(([label, value]) =>
-                value === null ? null : (
-                    <p
-                        className="text-muted-foreground border-border flex min-h-7 items-center justify-between border-t"
-                        key={label.value}
-                    >
-                        <span>{label}</span>
-                        <span className="font-mono tabular-nums">{money(value, currency)}</span>
-                    </p>
-                )
-            )}
-        </div>
     );
 }

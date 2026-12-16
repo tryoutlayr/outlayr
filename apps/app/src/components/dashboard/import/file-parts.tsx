@@ -8,7 +8,7 @@ import { Glyph } from "@/components/dashboard/accounts/glyph";
 import { heldBalance } from "@/components/dashboard/accounts/model";
 import { useCategoryLook, useShortDay } from "@/components/dashboard/rules/parts";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
-import { Pick, useCategoryOptions } from "@/components/dashboard/transactions/entry-form";
+import { Pick, useCategoryOptions } from "@/components/dashboard/transactions/entry-form-parts";
 import { AccountTile } from "@/components/ledger/tiles";
 import { openAccounts } from "@/lib/dashboard-series-ledger";
 import type { CategoryChoice } from "@/lib/import-plan";

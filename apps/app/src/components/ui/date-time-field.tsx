@@ -1,7 +1,7 @@
 import { Field } from "@base-ui/react/field";
 import type { OffsetAt } from "@outlayr/money/ledger-zone";
 import { useMirror } from "@outlayr/shared/lifecycle";
-import { useRef } from "react";
+import { useContext, useRef } from "react";
 
 import { timeOfDay } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
@@ -9,6 +9,7 @@ import { DateField } from "@/components/ui/date-field";
 import { useFieldWords } from "@/components/ui/field-words";
 import { TimeField } from "@/components/ui/time-field";
 import { clockOf, missingWallTime } from "@/lib/ledger";
+import { LedgerSettingsContext } from "@/lib/ledger-settings";
 
 const minuteOf = (clock: string | undefined) => {
     if (clock === undefined) {
@@ -29,14 +30,17 @@ export function DateTimeField({
     onValue,
     quiet,
     value,
+    variant = "default",
 }: {
     onDayInvalid?: (invalid: boolean) => void;
     onInvalid?: (invalid: boolean) => void;
     onValue: (value: string) => void;
     quiet: boolean;
     value: string;
+    variant?: "default" | "stacked";
 }) {
     const { ledger } = useDashboard();
+    const { use24HourClock } = useContext(LedgerSettingsContext);
     const words = useFieldWords();
     const timeTextInvalid = useRef(false);
     // The value just handed to the parent, so a time field's follow-up onInvalid reads it, not the last render.
@@ -76,32 +80,41 @@ export function DateTimeField({
                     time={minute}
                     value={day}
                 />
-                {missing ? <p className="text-app-warn text-app-caption mt-1">{words.missingTime}</p> : null}
+                {missing ? <p className="text-app-warn text-app-label mt-1">{words.missingTime}</p> : null}
             </div>
         );
     }
+    const stacked = variant === "stacked";
     return (
-        <div className="grid grid-cols-[minmax(0,1fr)_7.75rem] gap-3">
+        <div className={stacked ? "grid grid-cols-2 gap-x-9 gap-y-3" : "grid grid-cols-[minmax(0,1fr)_7.75rem] gap-3"}>
             <DateField
-                ariaLabel={words.dateLabel}
+                ariaLabel={stacked ? undefined : words.dateLabel}
+                label={stacked ? words.dateLabel : undefined}
                 onDateTime={(nextDay, nextMinute) =>
                     change(`${nextDay}T${nextMinute === null ? (time ?? "12:00") : clockOf(nextMinute)}`)
                 }
                 onInvalid={onDayInvalid}
                 onValue={(next) => change(`${next}T${time ?? "12:00"}`)}
+                showLabel={stacked}
+                showWord={stacked}
                 time={minute}
+                trailing={stacked}
                 value={day}
             />
             {/* The date's invalid state would otherwise reach the time input through the field context. */}
             <Field.Root className="contents" invalid={false}>
                 <TimeField
                     error={missing ? words.missingTime : undefined}
+                    errorClassName="text-app-label"
                     invalid={missing}
                     label={words.timeLabel}
                     now={nowMinute}
                     onInvalid={timeText}
                     onValue={(next) => change(`${day}T${next === null ? "" : clockOf(next)}`)}
+                    showLabel={stacked}
                     value={minute}
+                    // The AM/PM chips only fit a 12-hour clock; 24-hour ledgers keep the plain field.
+                    variant={stacked && !use24HourClock ? "clock" : "default"}
                 />
             </Field.Root>
         </div>

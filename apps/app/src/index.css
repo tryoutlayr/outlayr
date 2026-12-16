@@ -39,7 +39,6 @@
 @source "../node_modules/panelui-web/dist/components/tabs/index.js";
 @source "../node_modules/panelui-web/dist/components/textarea/index.js";
 @source "../node_modules/panelui-web/dist/components/toast/index.js";
-@source "../node_modules/panelui-web/dist/components/toolbar/index.js";
 
 @layer base {
     /* Charts lay out in SVG user units, which stay px, so their labels keep the px type scale.
@@ -621,6 +620,16 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
     border-radius: var(--radius-app-lg);
     background-color: var(--color-app-float);
     box-shadow: var(--shadow-app-popover);
+    transition:
+        translate var(--duration-app-dissolve) var(--ease-app-dissolve),
+        opacity var(--duration-app-dissolve) var(--ease-app-dissolve),
+        transform var(--duration-app-slide) var(--ease-app-slide),
+        height var(--duration-app-dissolve) var(--ease-app-dissolve);
+}
+
+[data-slot="toast"][data-starting-style] {
+    translate: 0 6px;
+    transform: none !important;
 }
 
 [data-slot="toast"] > div {
@@ -631,6 +640,7 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
 }
 
 [data-slot="toast-mark"] {
+    display: none;
     width: 16px;
     height: 16px;
     margin-top: 0;
@@ -663,8 +673,8 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
 }
 
 [data-slot="toast-title"] {
-    font-size: var(--text-app-label);
-    line-height: var(--text-app-label--line-height);
+    font-size: var(--text-app-body);
+    line-height: var(--text-app-body--line-height);
     font-weight: 500;
 }
 
@@ -672,17 +682,25 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
     display: block;
     overflow: hidden;
     color: var(--color-app-muted);
+    font-size: var(--text-app-label);
+    line-height: var(--text-app-label--line-height);
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
 [data-slot="toast-action"] {
-    height: 32px;
-    padding: 0 12px;
+    height: auto;
+    padding: 8px 10px;
     border: 0;
-    border-radius: 999px;
-    background-color: color-mix(in srgb, var(--color-foreground) 6%, transparent);
+    border-radius: var(--radius-app-sm);
+    background-color: transparent;
+    color: var(--color-app-tint);
+    font-size: var(--text-app-body);
     font-weight: 500;
+}
+
+[data-slot="toast-action"]:hover {
+    background-color: var(--color-app-hover);
 }
 
 [data-slot="toast-close"] {
@@ -1236,4 +1254,96 @@ div:has(> .app-sheet-phone[data-swipe-direction="down"]) {
 .app-shell [data-slot="field"][data-invalid] > [data-slot="field-label"],
 .app-shell [data-slot="field-error"] {
     color: var(--color-app-warn);
+}
+
+/* Transactions desk: row fill dissolves on selection and rows rise once after mount. */
+.app-tx-row {
+    transition:
+        background-color var(--duration-app-dissolve) var(--ease-app-dissolve),
+        box-shadow var(--duration-app-dissolve) var(--ease-app-dissolve);
+}
+
+.app-tx-row:hover {
+    background-color: var(--color-app-hover);
+}
+
+.app-tx-row[data-state="selected"],
+.app-tx-row[data-state="picked"] {
+    background-color: var(--color-app-fill);
+    box-shadow:
+        0 1px 2px var(--color-app-panel-shadow),
+        inset 0 0 0 1px var(--color-app-rule);
+}
+
+.app-tx-row:has(:focus-visible) {
+    background-color: transparent;
+    box-shadow: none;
+    outline: 2px solid var(--color-app-tint);
+    outline-offset: -2px;
+}
+
+/* Rows keep their natural height; where interpolate-size is missing the new row skips the grow and only rises. */
+[data-rows-enter] .app-tx-row {
+    interpolate-size: allow-keywords;
+    overflow: hidden;
+    transition:
+        height var(--duration-app-dissolve) var(--ease-app-dissolve),
+        min-height var(--duration-app-dissolve) var(--ease-app-dissolve),
+        padding-block var(--duration-app-dissolve) var(--ease-app-dissolve),
+        opacity var(--duration-app-dissolve) var(--ease-app-dissolve),
+        transform var(--duration-app-dissolve) var(--ease-app-dissolve),
+        background-color var(--duration-app-dissolve) var(--ease-app-dissolve),
+        box-shadow var(--duration-app-dissolve) var(--ease-app-dissolve);
+}
+
+@starting-style {
+    [data-rows-enter] .app-tx-row {
+        height: 0;
+        min-height: 0;
+        padding-block: 0;
+        opacity: 0;
+        transform: translateY(6px);
+    }
+}
+
+.app-tx-detail .app-step-in[data-step],
+.app-tx-pane .app-step-in[data-step] {
+    animation: app-dissolve-in var(--duration-app-dissolve) var(--ease-app-dissolve) both;
+}
+
+.app-tx-saved {
+    animation: app-dissolve-in var(--duration-app-dissolve) var(--ease-app-dissolve) both;
+}
+
+/* A reviewed row fades and collapses its grid row in one shot; its replacement fills the gap. */
+.app-queue-row-collapse {
+    display: grid;
+    grid-template-rows: 1fr;
+    transition:
+        grid-template-rows var(--duration-app-dissolve) var(--ease-app-dissolve),
+        opacity var(--duration-app-dissolve) var(--ease-app-dissolve);
+}
+
+.app-queue-row-collapse > div {
+    min-height: 0;
+    overflow: hidden;
+}
+
+.app-queue-row-collapse[data-leaving] {
+    grid-template-rows: 0fr;
+    opacity: 0;
+    pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .app-tx-row,
+    [data-rows-enter] .app-tx-row,
+    .app-tx-detail .app-step-in[data-step],
+    .app-tx-pane .app-step-in[data-step],
+    .app-tx-saved,
+    .app-queue-row-collapse {
+        animation: none;
+        transition: none;
+        transform: none;
+    }
 }

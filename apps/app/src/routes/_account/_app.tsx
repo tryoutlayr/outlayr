@@ -32,6 +32,7 @@ import { dashboardSearch, searchPatch } from "@/components/dashboard/shell/filte
 import type { DashboardSearch, FilterPatch } from "@/components/dashboard/shell/filters";
 import { NoticesProvider } from "@/components/dashboard/shell/notifications";
 import { PageBar } from "@/components/dashboard/shell/page-bar";
+import { usePaletteClaim } from "@/components/dashboard/shell/palette-claim";
 import { setPaletteOpen, usePaletteOpen } from "@/components/dashboard/shell/palette-open";
 import { DashboardShell } from "@/components/dashboard/shell/shell";
 import { StatusBarsProvider, SyncCard, leaveSession } from "@/components/dashboard/shell/status";
@@ -432,7 +433,8 @@ function LostProfile({ profileId }: { profileId: string | null }) {
 /** The palette is off the first paint, so the key that opens it lives here; the open palette closes itself. */
 function PaletteHotkey() {
     const open = usePaletteOpen();
-    useHotkey("Mod+K", () => setPaletteOpen(true), { enabled: !open });
+    const claim = usePaletteClaim();
+    useHotkey("Mod+K", () => (claim.modK ? claim.modK() : setPaletteOpen(true)), { enabled: !open });
     return null;
 }
 
