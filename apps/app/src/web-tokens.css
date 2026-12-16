@@ -47,8 +47,8 @@
     --color-app-on-tint: #fff;
     --color-app-scrim: rgb(35 30 24);
     --opacity-app-sheet-dim: 0.2;
-    /* Rows that recede beside an open entry: ink and muted text stay above 4.5:1 on the page. */
-    --color-app-recede: #62615c;
+    /* Rows that recede beside an open entry: text stays above 4.5:1 on the page, below its usual contrast. */
+    --color-app-recede: #696762;
     --color-app-recede-muted: #6e6c68;
     --opacity-app-quiet: 0.6;
     --color-app-shadow-far: rgb(33 26 15 / 16%);
