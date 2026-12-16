@@ -803,6 +803,16 @@ export const features = {
         says: ["sync is free now", "turn on sync on the free plan", "the free sync sheet"],
         steps: [{ see: "Sync is free now" }, { see: "Turn on sync" }, { press: 'label="Not now"' }],
     },
+    "heard-from": {
+        link: "/heard-from",
+        proves: "The where-did-you-hear question offers the Meta ad answer, and picking it closes the question.",
+        says: ["how did you hear about us", "heard from question", "where users came from"],
+        steps: [
+            { see: "How did you hear about Outlayr?" },
+            { press: 'label="An ad on Instagram or Facebook"' },
+            { see: "Balances" },
+        ],
+    },
     "terms-notice-sheet": {
         link: "/dev/sheets?sheet=terms",
         proves: "The last button of the terms notice sits above the navigation bar even with long content.",

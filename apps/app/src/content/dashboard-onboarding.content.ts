@@ -979,6 +979,17 @@ const dashboardOnboarding = {
                         ja: "X",
                         ko: "X",
                     }),
+                    meta_ad: t({
+                        en: "An ad on Instagram or Facebook",
+                        de: "Werbung auf Instagram oder Facebook",
+                        es: "Un anuncio en Instagram o Facebook",
+                        fr: "Une pub sur Instagram ou Facebook",
+                        pt: "Um anúncio no Instagram ou Facebook",
+                        it: "Un annuncio su Instagram o Facebook",
+                        nl: "Een advertentie op Instagram of Facebook",
+                        ja: "InstagramまたはFacebookの広告",
+                        ko: "Instagram 또는 Facebook 광고",
+                    }),
                     instagram: t({
                         en: "Instagram",
                         de: "Instagram",

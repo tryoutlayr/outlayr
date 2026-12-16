@@ -3,6 +3,7 @@ import { useMeta } from "@/data/app-meta";
 import { activeProfileId, ledgerKey } from "@/lib/active-profile";
 import { reportAnalyticsChoiceCommand } from "@/lib/analytics-choice";
 import { useCloudAccount } from "@/lib/convex";
+import { sendInstallCampaign } from "@/lib/install-campaign";
 import { useLayoutMirror, useMirror } from "@/lib/lifecycle";
 import { crashReporter, flushLaunchLink, posthog, startPostHog } from "@/lib/posthog";
 import { SILENT } from "@/state/atom-command";
@@ -23,7 +24,15 @@ export function useAnalyticsConsent() {
         if (posthog === null || db === null) {
             return;
         }
-        void (share ? posthog.optIn().then(flushLaunchLink) : posthog.optOut());
+        if (!share) {
+            void posthog.optOut();
+            return;
+        }
+        const client = posthog;
+        void client.optIn().then(() => {
+            flushLaunchLink();
+            sendInstallCampaign(client);
+        });
     });
     useMirror([db, crash], () => {
         if (crashReporter === null || db === null) {

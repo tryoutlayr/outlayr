@@ -2,6 +2,7 @@ import AiChat02Icon from "@hugeicons/core-free-icons/AiChat02Icon";
 import AppStoreIcon from "@hugeicons/core-free-icons/AppStoreIcon";
 import InstagramIcon from "@hugeicons/core-free-icons/InstagramIcon";
 import Linkedin01Icon from "@hugeicons/core-free-icons/Linkedin01Icon";
+import Megaphone01Icon from "@hugeicons/core-free-icons/Megaphone01Icon";
 import MoreHorizontalIcon from "@hugeicons/core-free-icons/MoreHorizontalIcon";
 import NewTwitterIcon from "@hugeicons/core-free-icons/NewTwitterIcon";
 import RedditIcon from "@hugeicons/core-free-icons/RedditIcon";
@@ -23,6 +24,7 @@ const ICONS = {
     friend: UserMultipleIcon,
     instagram: InstagramIcon,
     linkedin: Linkedin01Icon,
+    meta_ad: Megaphone01Icon,
     other: MoreHorizontalIcon,
     reddit_hn: RedditIcon,
     search: Search01Icon,
@@ -43,6 +45,7 @@ const LISTED = [
     "app_store",
     "x",
     "instagram",
+    "meta_ad",
     "tiktok",
     "linkedin",
     "reddit_hn",

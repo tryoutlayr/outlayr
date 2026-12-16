@@ -6,6 +6,7 @@ const SHUFFLED = [
     "app_store",
     "x",
     "instagram",
+    "meta_ad",
     "tiktok",
     "linkedin",
     "reddit_hn",

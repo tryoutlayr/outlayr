@@ -532,6 +532,13 @@ const onboarding = {
             fr: "LinkedIn",
             pt: "LinkedIn",
         }),
+        "onboarding.heardFrom.source.meta_ad": t({
+            en: "An ad on Instagram or Facebook",
+            de: "Werbung auf Instagram oder Facebook",
+            es: "Un anuncio en Instagram o Facebook",
+            fr: "Une pub sur Instagram ou Facebook",
+            pt: "Um anúncio no Instagram ou Facebook",
+        }),
         "onboarding.heardFrom.source.other": t({
             en: "Something else",
             de: "Etwas anderes",

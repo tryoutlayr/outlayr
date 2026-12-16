@@ -2,6 +2,7 @@ import AiChat02Icon from "@hugeicons-pro/core-stroke-rounded/AiChat02Icon";
 import AppStoreIcon from "@hugeicons-pro/core-stroke-rounded/AppStoreIcon";
 import InstagramIcon from "@hugeicons-pro/core-stroke-rounded/InstagramIcon";
 import Linkedin01Icon from "@hugeicons-pro/core-stroke-rounded/Linkedin01Icon";
+import Megaphone01Icon from "@hugeicons-pro/core-stroke-rounded/Megaphone01Icon";
 import MoreHorizontalIcon from "@hugeicons-pro/core-stroke-rounded/MoreHorizontalIcon";
 import NewTwitterIcon from "@hugeicons-pro/core-stroke-rounded/NewTwitterIcon";
 import PlayStoreIcon from "@hugeicons-pro/core-stroke-rounded/PlayStoreIcon";
@@ -40,6 +41,7 @@ const ICONS: Record<HeardFromSource, IconSvgElement> = {
     friend: UserGroupIcon,
     instagram: InstagramIcon,
     linkedin: Linkedin01Icon,
+    meta_ad: Megaphone01Icon,
     other: MoreHorizontalIcon,
     reddit_hn: RedditIcon,
     search: Search01Icon,
@@ -53,6 +55,7 @@ const LABELS = {
     friend: "onboarding.heardFrom.source.friend",
     instagram: "onboarding.heardFrom.source.instagram",
     linkedin: "onboarding.heardFrom.source.linkedin",
+    meta_ad: "onboarding.heardFrom.source.meta_ad",
     other: "onboarding.heardFrom.source.other",
     reddit_hn: "onboarding.heardFrom.source.reddit_hn",
     search: "onboarding.heardFrom.source.search",

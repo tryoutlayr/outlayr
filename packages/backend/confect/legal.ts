@@ -22,6 +22,8 @@ const FREE_ALLOWANCE_NOTICE_AT_MS = Date.UTC(2026, 11, 12);
 const DECEMBER_14_NOTICE_AT_MS = Date.UTC(2026, 11, 14, 23, 59, 59, 999);
 const SERVER_ERRORS_NOTICE_AT_MS = Date.UTC(2026, 11, 16, 23, 59, 59, 999);
 const IMPORT_FAILURES_NOTICE_AT_MS = Date.UTC(2026, 11, 16, 23, 59, 59, 999);
+// Later than the December 16 notices, which devices may have dismissed already.
+const INSTALL_CAMPAIGN_NOTICE_AT_MS = Date.UTC(2026, 11, 17, 23, 59, 59, 999);
 
 export const POLICY_NOTICES: readonly PolicyNotice[] = [
     {
@@ -2258,5 +2260,42 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
         document: "privacy",
         effectiveAtMs: IMPORT_FAILURES_NOTICE_AT_MS,
         postedAtMs: IMPORT_FAILURES_NOTICE_AT_MS,
+    },
+    {
+        changes: {
+            de: [
+                {
+                    detail: "Hast du die App unter Android über eine Anzeige oder einen Link mit Kampagnenangaben installiert, sendet sie PostHog einmal Quelle, Medium, Name, Anzeige und Suchbegriff dieser Kampagne. Ist Einstellungen › Analysedaten teilen aus, wird nichts gesendet.",
+                    label: "Die Kampagne, über die du die App installiert hast",
+                },
+            ],
+            en: [
+                {
+                    detail: "On Android, if you installed the app from an ad or a link that names its campaign, it sends PostHog that campaign’s source, medium, name, ad, and keyword once. With Settings › Share analytics off, nothing is sent.",
+                    label: "The campaign you installed from",
+                },
+            ],
+            es: [
+                {
+                    detail: "En Android, si instalaste la app desde un anuncio o un enlace que nombra su campaña, envía una vez a PostHog la fuente, el medio, el nombre, el anuncio y la palabra clave de esa campaña. Con Configuración › Compartir analíticas desactivado, no se envía nada.",
+                    label: "La campaña desde la que instalaste la app",
+                },
+            ],
+            fr: [
+                {
+                    detail: "Sur Android, si vous avez installé l’app depuis une publicité ou un lien qui nomme sa campagne, elle envoie une fois à PostHog la source, le support, le nom, l’annonce et le mot-clé de cette campagne. Si Réglages › Partager les données d’analyse est désactivé, rien n’est envoyé.",
+                    label: "La campagne qui vous a fait installer l’app",
+                },
+            ],
+            pt: [
+                {
+                    detail: "No Android, se você instalou o app a partir de um anúncio ou de um link que nomeia sua campanha, ele envia uma vez ao PostHog a origem, o meio, o nome, o anúncio e a palavra-chave dessa campanha. Com Ajustes › Compartilhar análises desativado, nada é enviado.",
+                    label: "A campanha pela qual você instalou o app",
+                },
+            ],
+        },
+        document: "privacy",
+        effectiveAtMs: INSTALL_CAMPAIGN_NOTICE_AT_MS,
+        postedAtMs: INSTALL_CAMPAIGN_NOTICE_AT_MS,
     },
 ];
