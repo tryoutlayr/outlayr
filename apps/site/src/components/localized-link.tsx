@@ -7,7 +7,7 @@ import { useLocale } from "@/lib/copy";
 
 export type LocalizedTo = `/${string}`;
 
-/** CMS routes resolve unpublished translations on the server. */
+/** The Worker points CMS links at a published translation, since EmDash decides which exist. */
 export function localizedHref(path: string, locale: SiteLocale): string {
     const [pathname = "/", hash] = path.split("#");
     const prefix = isCmsPath(pathname) ? localePrefix(locale) : linkPrefix(pathname, locale);

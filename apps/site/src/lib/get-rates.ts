@@ -6,7 +6,13 @@ const RETRY_AFTER_MS = 60 * 1000;
 const FETCH_TIMEOUT_MS = 5000;
 const FEED_TTL_SECONDS = 900;
 
-const cache = new Map<RateSlug, { expires: number; rates: Promise<Rate[] | null> }>();
+export interface LoadedRates {
+    /** False when a feed failed, so a page showing these rates should not be cached. */
+    complete: boolean;
+    rates: Rate[] | null;
+}
+
+const cache = new Map<RateSlug, { expires: number; loaded: Promise<LoadedRates> }>();
 
 async function fetchQuotes(url: string): Promise<unknown[] | null> {
     try {
@@ -26,27 +32,29 @@ async function fetchQuotes(url: string): Promise<unknown[] | null> {
     }
 }
 
-async function fetchRates(slug: RateSlug): Promise<{ complete: boolean; rates: Rate[] | null }> {
+async function fetchRates(slug: RateSlug): Promise<LoadedRates> {
     const feeds = await Promise.all(RATE_MARKETS[slug].urls.map(fetchQuotes));
     const quotes = feeds.map((list) => decodeQuotes(list ?? []));
     const rates = parseRates(slug, quotes.flat(), Date.now());
     // A feed with no usable rows counts as failed, so its missing rates come back on the next retry.
-    return { complete: quotes.every((list) => list.length > 0), rates: rates.length > 0 ? rates : null };
+    return {
+        complete: rates.length > 0 && quotes.every((list) => list.length > 0),
+        rates: rates.length > 0 ? rates : null,
+    };
 }
 
-export function loadRates(slug: RateSlug): Promise<Rate[] | null> {
+export function loadRates(slug: RateSlug): Promise<LoadedRates> {
     const hit = cache.get(slug);
     if (hit && hit.expires > Date.now()) {
-        return hit.rates;
+        return hit.loaded;
     }
-    const fetched = fetchRates(slug);
-    const entry = { expires: Date.now() + FRESH_FOR_MS, rates: fetched.then(({ rates }) => rates) };
+    const entry = { expires: Date.now() + FRESH_FOR_MS, loaded: fetchRates(slug) };
     cache.set(slug, entry);
     // A market with several feeds serves what loaded, but retries soon so a missing row comes back.
-    void fetched.then(({ complete, rates }) => {
-        if (!complete || rates === null) {
+    void entry.loaded.then(({ complete }) => {
+        if (!complete) {
             entry.expires = Date.now() + RETRY_AFTER_MS;
         }
     });
-    return entry.rates;
+    return entry.loaded;
 }

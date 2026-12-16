@@ -8,13 +8,14 @@ export interface CmsRequest {
     context: APIContext;
     paths: Map<SiteLocale, string>;
     rendered: boolean;
+    uncached?: boolean;
 }
 
 export const cmsRequest = new AsyncLocalStorage<CmsRequest>();
 
 export function cacheContent(hint: { tags?: string[] }, maxAge = 3600) {
     const request = cmsRequest.getStore();
-    if (!request) {
+    if (!request || request.uncached) {
         return;
     }
     const { cache, url } = request.context;
@@ -23,5 +24,17 @@ export function cacheContent(hint: { tags?: string[] }, maxAge = 3600) {
     }
     if (cache.enabled && !url.searchParams.has("_preview")) {
         cache.set({ tags: hint.tags ?? [], maxAge });
+    }
+}
+
+/** Keeps this response out of the edge cache, even if content read later in the render adds cache hints. */
+export function skipCache() {
+    const request = cmsRequest.getStore();
+    if (!request) {
+        return;
+    }
+    request.uncached = true;
+    if (request.context.cache.enabled) {
+        request.context.cache.set(false);
     }
 }

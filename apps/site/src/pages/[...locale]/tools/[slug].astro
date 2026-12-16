@@ -12,6 +12,7 @@ import { SubscriptionTool } from "@/components/tools/subscription-tool";
 import { ToolView } from "@/components/tools/tool-view";
 import Base from "@/layouts/base.astro";
 import { pageLinks } from "@/lib/answers";
+import { skipCache } from "@/lib/cms-request";
 import { loadRates } from "@/lib/get-rates";
 import { hasKey } from "@/lib/has-key";
 import { useCopy, useLocale } from "@/lib/copy";
@@ -35,10 +36,15 @@ if (!hasKey(dictionary.pages, slug) || !isPublished(`/tools/${slug}`, locale)) {
 }
 const page = dictionary.pages[slug];
 const rateSlug = hasKey(RATE_MARKETS, slug) ? slug : null;
-const [cards, rates] = await Promise.all([
+const [cards, loaded] = await Promise.all([
     pageLinks(page.related.filter((href): href is PageRef => href.startsWith("/")), locale),
     rateSlug ? loadRates(rateSlug) : null,
 ]);
+// A feed that timed out would otherwise pin "rate unavailable" at the edge for the cache's lifetime.
+if (loaded && !loaded.complete) {
+    skipCache();
+}
+const rates = loaded?.rates ?? null;
 const values = rateSlug ? headlineValues(rateSlug, locale, rates) : null;
 const copy =
     values && "live" in page ? { description: page.live.description(values), title: page.live.title(values) } : null;

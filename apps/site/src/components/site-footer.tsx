@@ -20,8 +20,6 @@ import { COMPANY, COMPANY_URL, INSTAGRAM_URL, LINKEDIN_URL, SOURCE_URL, TIKTOK_U
 import "./home/close.css";
 import "./home/landing.css";
 
-const YEAR = new Date().getUTCFullYear();
-
 const LISTINGS = [
     { href: "https://peerpush.com/p/outlayr", key: "peerPush", logo: "/listings/peerpush.webp" },
     {
@@ -83,7 +81,15 @@ function Column({ links, step, title }: { links: FootLink[]; step: number; title
     );
 }
 
-export function SiteFooter({ path, comparisons }: { path: string; comparisons?: ReadonlyMap<string, string> }) {
+export function SiteFooter({
+    comparisons,
+    path,
+    year,
+}: {
+    comparisons?: ReadonlyMap<string, string>;
+    path: string;
+    year: number;
+}) {
     const { answerLinks, footer, nav } = useCopy("site");
     const { locale } = useLocale();
     const product: FootLink[] = [
@@ -171,7 +177,7 @@ export function SiteFooter({ path, comparisons }: { path: string; comparisons?: 
                 <div data-reveal="group">
                     <div className="ld-foot-bar ld-r">
                         <p className="ld-foot-copy">
-                            © {YEAR} <a href={COMPANY_URL}>{COMPANY}</a> · {footer.designBy}{" "}
+                            © {year} <a href={COMPANY_URL}>{COMPANY}</a> · {footer.designBy}{" "}
                             <a className="whitespace-nowrap" href="https://www.nobori.studio/">
                                 <NoboriMark className="ld-foot-logo" />
                                 Nobori Studio

@@ -12,6 +12,21 @@ interface Request {
 interface RequestInit {
     cf?: { cacheEverything?: boolean; cacheTtlByStatus?: Record<string, number> };
 }
+interface D1PreparedStatement {
+    all: <Row>() => Promise<{ results: Row[] }>;
+}
+interface D1Database {
+    batch: <Row>(statements: D1PreparedStatement[]) => Promise<{ results: Row[] }[]>;
+    prepare: (query: string) => D1PreparedStatement;
+}
+interface HTMLRewriterElement {
+    getAttribute: (name: string) => string | null;
+    setAttribute: (name: string, value: string) => HTMLRewriterElement;
+}
+declare class HTMLRewriter {
+    on(selector: string, handlers: { element?: (element: HTMLRewriterElement) => void }): HTMLRewriter;
+    transform(response: Response): Response;
+}
 interface CacheStorage {
     readonly default: Cache;
 }

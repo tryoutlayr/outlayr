@@ -5,7 +5,7 @@ import type { EmDashCollections } from "emdash";
 
 import { hubs, localeFallback, preferredLocale } from "@/lib/cms-paths";
 
-import { cacheContent, cmsRequest } from "./cms-request";
+import { cacheContent, cmsRequest, skipCache } from "./cms-request";
 import { marketFor } from "./markets";
 
 type Kind = keyof typeof hubs;
@@ -27,15 +27,13 @@ async function route(path: string, locale: SiteLocale) {
     }
     const {
         paths,
-        context: { url, cache, request: incoming },
+        context: { url, request: incoming },
     } = request;
     if (paths.get(locale) === path) {
         request.comparisons = await navigationLabels("compare", locale);
         return;
     }
-    if (cache.enabled) {
-        cache.set(false);
-    }
+    skipCache();
     const target = [locale, preferredLocale(path), ...SITE_LOCALES].find((candidate) => paths.has(candidate));
     const destination = target && paths.get(target);
     if (!target || !destination) {
@@ -87,10 +85,7 @@ export async function detail<K extends Kind>(
         entry = results.find((result) => result.entry)?.entry ?? null;
     }
     if (!entry) {
-        const cache = cmsRequest.getStore()?.context.cache;
-        if (cache?.enabled) {
-            cache.set(false);
-        }
+        skipCache();
         return new Response(null, { status: 404 });
     }
     const { error, translations } = await getTranslations(kind, entry.data.id);

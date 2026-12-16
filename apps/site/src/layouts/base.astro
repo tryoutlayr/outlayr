@@ -44,6 +44,8 @@ const preferred = preferredLocale(path);
 const fallback = alternates.includes(preferred) ? preferred : (alternates[0] ?? locale);
 
 const comparisons = Astro.props.comparisons ?? cms?.comparisons;
+// Read per request: Workers hold the clock at the Unix epoch while a module loads.
+const year = new Date().getUTCFullYear();
 const tags = new Map<string, MetaTag>();
 let title: string = home.title;
 const all: MetaTag[] = [
@@ -117,7 +119,7 @@ for (const tag of all) {
     <body class="flex min-h-dvh flex-col">
         {chrome ? <SiteHeader path={path} /> : null}
         <div class="flex-1"><slot /></div>
-        {chrome ? <SiteFooter comparisons={comparisons} path={path} /> : null}
+        {chrome ? <SiteFooter comparisons={comparisons} path={path} year={year} /> : null}
         <ConsentBanner />
         <GetAppDialog />
         <script>

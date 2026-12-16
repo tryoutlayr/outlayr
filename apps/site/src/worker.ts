@@ -2,6 +2,7 @@ import { EmDashWorker } from "@emdash-cms/cloudflare/worker";
 import { env } from "cloudflare:workers";
 
 import { checkSiteRequest, isEmDash } from "./server/canonical";
+import { linkPublishedPages } from "./server/cms-links";
 import { secureResponse } from "./server/headers";
 import { negotiate } from "./server/markdown";
 
@@ -69,10 +70,10 @@ export default class SiteWorker extends EmDashWorker {
             if (file) {
                 const asset = await env.ASSETS.fetch(new Request(file, { headers: page.headers, method: page.method }));
                 if (asset.status !== 404) {
-                    return asset;
+                    return linkPublishedPages(asset);
                 }
             }
-            return super.fetch(page);
+            return linkPublishedPages(await super.fetch(page));
         });
     }
 }

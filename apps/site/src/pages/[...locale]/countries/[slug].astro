@@ -6,6 +6,7 @@ import Base from "@/layouts/base.astro";
 import { country, fillSnippets, pageLinks } from "@/lib/answers";
 import { detail } from "@/lib/cms";
 import { useCopy, useLocale } from "@/lib/copy";
+import { skipCache } from "@/lib/cms-request";
 import { loadRates } from "@/lib/get-rates";
 import { marketFor } from "@/lib/markets";
 import { faqPage, ldJson, pageMeta } from "@/lib/seo";
@@ -24,10 +25,14 @@ if (data instanceof Response) {
 }
 const { hub } = useCopy("countries");
 const page = country(await fillSnippets(data, locale));
-const [cards, rates] = await Promise.all([
+const [cards, loaded] = await Promise.all([
     pageLinks(page.links, locale),
     market.rates ? loadRates(market.rates.slug) : null,
 ]);
+if (loaded && !loaded.complete) {
+    skipCache();
+}
+const rates = loaded?.rates ?? null;
 const url = pageUrl(`/countries/${slug}`, locale);
 ---
 

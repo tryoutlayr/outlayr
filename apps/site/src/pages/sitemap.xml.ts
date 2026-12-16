@@ -15,7 +15,7 @@ async function rateDays(): Promise<ReadonlyMap<RateSlug, Date | null>> {
     const slugs = Object.keys(RATE_MARKETS).filter((slug) => hasKey(RATE_MARKETS, slug));
     const loaded = await Promise.all(
         slugs.map(async (slug): Promise<[RateSlug, Date | null]> => {
-            const rates = await loadRates(slug);
+            const { rates } = await loadRates(slug);
             if (!rates) {
                 return [slug, null];
             }
