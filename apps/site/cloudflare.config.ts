@@ -28,15 +28,16 @@ export default defineConfig(({ mode }) => ({
             runWorkerFirst: ["/", ...pages, ...locales],
         },
         cache: { enabled: true },
+        // tryoutlayr.com is attached as a custom domain outside this file, so workers.dev would stay on by default.
+        workersDev: false,
+        previewUrls: false,
         triggers: [triggers.scheduled({ schedule: "* * * * *" })],
         env: {
             ASSETS: bindings.assets(),
             DB: bindings.d1({ name: "outlayr-site", id: "69a0973a-0312-43a8-8a2d-96ce4b7321c7" }),
             MEDIA: bindings.r2({ name: "outlayr-site-media" }),
             IMAGES: bindings.images(),
-            EMDASH_SITE_URL: bindings.text(
-                mode === "development" ? "" : (process.env.EMDASH_SITE_URL ?? "https://tryoutlayr.com")
-            ),
+            EMDASH_SITE_URL: bindings.text(mode === "development" ? "" : "https://tryoutlayr.com"),
             SITE_REVISION: bindings.text(process.env.SITE_REVISION ?? ""),
         },
     },
