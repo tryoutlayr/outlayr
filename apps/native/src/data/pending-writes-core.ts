@@ -10,10 +10,12 @@ import * as Schema from "effect/Schema";
 import type { Database } from "@/db/client";
 import { categories, occurrenceSlotSql, transactions } from "@/db/schema";
 import { transaction } from "@/db/transaction";
-import { autologExpenseCount, countsAsAutolog } from "@/domain/autolog-cap";
+import { autologExpenseCount, autologMonthKey, countsAsAutolog, monthUsage } from "@/domain/autolog-cap";
 import type { AutologAccess, NotificationDebt, PendingWriteLedgerEntry as LedgerEntry } from "@/domain/meta-values";
+import { FREE_FILLED_PER_MONTH } from "@/domain/pro-limits";
 import { firstLocale } from "@/i18n/device-language";
 import type { NotificationReader, NotificationReads } from "@/lib/notification-read";
+import { autologSourceOf } from "@/lib/queue-file";
 import type { ClaimedWrites, PendingWrite } from "@/lib/queue-file";
 
 import { accountsRepo, getAccountById } from "./accounts-core";
@@ -689,11 +691,23 @@ const firstCategory = Effect.fn("PendingWrites.firstCategory")(function* firstCa
     return fallback[0]?.id ?? null;
 });
 
-let draining: Deferred.Deferred<DrainResult, DrainFailure> | null = null;
-let rerun = false;
+interface LocalPhase {
+    claimed: ClaimedWrites;
+    pending: readonly PendingWrite[];
+    result: DrainResult;
+}
 
-// The settle pass is a drain for everyone waiting, but it never consumes `rerun`, so a join must not treat it as one.
-let settlement: Deferred.Deferred<DrainResult, DrainFailure> | null = null;
+const makePhase = () => Deferred.makeUnsafe<LocalPhase | null>();
+type Phase = ReturnType<typeof makePhase>;
+
+interface Drain {
+    done: Deferred.Deferred<DrainResult, DrainFailure>;
+    // A held-capture settlement owns the drain but cannot accept a rerun.
+    phase: Phase | null;
+    rerun: Phase | null;
+}
+
+let draining: Drain | null = null;
 
 // A switch keeps the drains shut until its reload: a pass claiming after the strict drain would commit into the old
 // ledger, and the reload kills it before release, so the next launch files the same capture again.
@@ -703,7 +717,7 @@ export const closeDrains = Effect.fn("PendingWrites.closeDrains")(function* clos
     // Closed before the wait: a pass starting while it waits must not claim into the ledger being left.
     closed = true;
     for (let pass = draining; pass !== null; pass = draining) {
-        yield* Deferred.await(pass).pipe(Effect.ignore);
+        yield* Deferred.await(pass.done).pipe(Effect.ignore);
     }
 });
 
@@ -723,7 +737,24 @@ export function acquireDrains(): boolean {
 // One drain at a time: `claimPendingWrites` re-returns an unreleased claim (crash recovery), so overlapping drains
 // get the same jobs, both pass `alreadyApplied`, and insert twice. Mount and a cold launch's first "active" overlap.
 // "join" settles on another caller's pass, so its callbacks run too; "own" waits one out so its own callbacks run.
-export type DrainMode = "join" | "own";
+export type DrainMode = "join" | "own" | { walletWrite: string };
+
+const waitForWrite = Effect.fn("PendingWrites.waitForWrite")(function* waitForWrite(
+    id: string,
+    pass: Deferred.Deferred<DrainResult, DrainFailure>,
+    phase: Phase,
+    next?: Phase
+) {
+    let local = yield* Deferred.await(phase);
+    // A push can arrive after the foreground pass claimed its queue. Its write belongs to the rerun.
+    if (next && local && !local.claimed.jobs.some((job) => job.id === id)) {
+        local = yield* Deferred.await(next);
+    }
+    if (local && !local.pending.some((job) => job.id === id)) {
+        return local.result;
+    }
+    return yield* Deferred.await(pass);
+});
 
 export const drainPendingWrites = Effect.fn("PendingWrites.drainPendingWrites")(function* drainPendingWrites(
     db: Database,
@@ -733,47 +764,63 @@ export const drainPendingWrites = Effect.fn("PendingWrites.drainPendingWrites")(
     mode: DrainMode = "join"
 ) {
     // "own" is the strict pass a switch settles with: it runs past a close, where a "join" must not claim.
-    if (closed && mode === "join") {
+    if (closed && mode !== "own") {
         return NOTHING_DRAINED;
     }
     if (mode === "own") {
         for (let pass = draining; pass !== null; pass = draining) {
-            yield* Deferred.await(pass).pipe(Effect.ignore);
+            yield* Deferred.await(pass.done).pipe(Effect.ignore);
         }
     } else {
         // A settle never reads `rerun`, so a join that waited on one has to start its own pass.
-        for (let pass = draining; pass !== null && pass === settlement; pass = draining) {
-            yield* Deferred.await(pass).pipe(Effect.ignore);
+        for (let pass = draining; pass !== null && pass.phase === null; pass = draining) {
+            yield* Deferred.await(pass.done).pipe(Effect.ignore);
         }
         if (closed) {
             return NOTHING_DRAINED;
         }
-        if (draining !== null) {
-            rerun = true;
-            return yield* Deferred.await(draining);
+        if (draining !== null && draining.phase !== null) {
+            draining.rerun ??= makePhase();
+            return yield* mode === "join"
+                ? Deferred.await(draining.done)
+                : waitForWrite(mode.walletWrite, draining.done, draining.phase, draining.rerun);
         }
     }
-    const pass = Deferred.makeUnsafe<DrainResult, DrainFailure>();
+    const first = makePhase();
+    const pass: Drain = { done: Deferred.makeUnsafe(), phase: first, rerun: null };
     draining = pass;
-    return yield* Effect.gen(function* drainUntilSettled() {
+    const run = Effect.gen(function* drainUntilSettled() {
         let applied = 0;
         let autologged = 0;
-        do {
-            rerun = false;
-            const drained = yield* runDrain(db, claim, release, reader);
+        while (pass.phase) {
+            const drained = yield* runDrain(db, claim, release, pass.phase, reader);
             applied += drained.applied;
             autologged += drained.autologged;
-        } while (rerun);
+            pass.phase = pass.rerun;
+            pass.rerun = null;
+        }
         return { applied, autologged } satisfies DrainResult;
     }).pipe(
         Effect.onExit((exit) =>
-            Effect.suspend(() => {
+            Effect.gen(function* finish() {
                 draining = null;
-                return Deferred.done(pass, exit);
+                // A failed claim must also wake taps waiting for a phase it never reached.
+                if (pass.phase) {
+                    yield* Deferred.succeed(pass.phase, null);
+                }
+                if (pass.rerun) {
+                    yield* Deferred.succeed(pass.rerun, null);
+                }
+                yield* Deferred.done(pass.done, exit);
             })
         ),
         Effect.uninterruptible
     );
+    if (mode === "join" || mode === "own") {
+        return yield* run;
+    }
+    yield* Effect.forkDetach(run.pipe(Effect.catchCause((cause) => Effect.logWarning("Pending writes failed", cause))));
+    return yield* waitForWrite(mode.walletWrite, pass.done, first);
 });
 
 type DrainFailure = Effect.Error<ReturnType<typeof runDrain>>;
@@ -806,31 +853,85 @@ function settlesHeldPurchase(job: PendingWrite, waiting: readonly PendingWrite[]
     });
 }
 
+function splitClaim(jobs: PendingWrite[], access: AutologAccess, usage: Batch["usage"]) {
+    const local: PendingWrite[] = [];
+    const pending: PendingWrite[] = [];
+    const counts = new Map<string, number>();
+    for (const job of jobs) {
+        if (countsAsAutolog(autologSourceOf(job))) {
+            const month = autologMonthKey(job.date);
+            counts.set(month, (counts.get(month) ?? 0) + 1);
+        }
+    }
+    for (const job of jobs) {
+        if (job.text?.trim()) {
+            pending.push(job);
+            continue;
+        }
+        const key = job.dedupeKey?.trim();
+        const month = autologMonthKey(job.date);
+        const { used } = monthUsage(usage, job.date);
+        const contested =
+            access !== "open" &&
+            used < FREE_FILLED_PER_MONTH &&
+            used + (counts.get(month) ?? 0) > FREE_FILLED_PER_MONTH;
+        // The first capture supplies the surviving row, even across currencies. A delayed Wallet write can
+        // itself match a later one, so check the entire delayed prefix, not just the bank pushes.
+        const blocked = pending.some(
+            (earlier) =>
+                (key && earlier.dedupeKey && Math.abs(earlier.date - job.date) <= WALLET_DEDUPE_WINDOW_MS) ||
+                (key && earlier.dedupeKey?.trim() === key) ||
+                (contested && autologMonthKey(earlier.date) === month)
+        );
+        if (blocked) {
+            pending.push(job);
+        } else {
+            local.push(job);
+        }
+    }
+    return { local, pending };
+}
+
 const runDrain = Effect.fn("PendingWrites.runDrain")(function* runDrain(
     db: Database,
     claim: () => ClaimedWrites,
     release: (claimed: ClaimedWrites) => void,
+    phase: Phase,
     reader?: NotificationReader
 ) {
     const claimed = yield* attemptSync("claim", claim);
     const waiting = yield* reconcileHeldCaptures(db);
     if (claimed.names.length === 0 && claimed.jobs.length === 0) {
+        yield* Deferred.succeed(phase, { claimed, pending: [], result: NOTHING_DRAINED });
         return NOTHING_DRAINED;
     }
     const held = new Set(waiting.map((write) => write.id));
     // A replayed claim of a hold, or a later Wallet callback for a held purchase, would enter that purchase twice.
     const jobs = claimed.jobs.filter((job) => !(held.has(job.id) || settlesHeldPurchase(job, waiting)));
     const access = yield* readAutologAccess(db);
-    const reads = reader ? yield* reader(db, jobs) : undefined;
+    const { local, pending } =
+        reader && jobs.some((job) => job.text?.trim())
+            ? splitClaim(jobs, access, yield* readAutologUsage(db))
+            : { local: jobs, pending: [] };
+    if (local.length > 0 && pending.length > 0) {
+        rememberDismissedPurchases(jobs);
+    }
     const now = yield* DateTime.nowAsDate;
-    const fresh = yield* applyPendingWrites(db, jobs, now, access, reads, claimed.captured);
-    if (fresh.autologged > 0) {
+    const early = yield* applyPendingWrites(db, local, now, access, undefined, claimed.captured);
+    if (early.autologged > 0) {
+        yield* Meta.set(db, "reviewPending", true);
+    }
+    yield* Deferred.succeed(phase, { claimed, pending, result: early });
+    const reads = reader && pending.length > 0 ? yield* reader(db, pending) : undefined;
+    // Sampled after the reads: an entry opened meanwhile has a newer version, and these writes must land after it.
+    const late = yield* applyPendingWrites(db, pending, yield* DateTime.nowAsDate, access, reads, claimed.captured);
+    if (late.autologged > 0) {
         yield* Meta.set(db, "reviewPending", true);
     }
     yield* attemptSync("release", () => {
         release(claimed);
     });
-    return fresh;
+    return { applied: early.applied + late.applied, autologged: early.autologged + late.autologged };
 });
 
 /**
@@ -847,15 +948,14 @@ export const settleHeldCaptures = Effect.fn("PendingWrites.settleHeldCaptures")(
         return NOTHING_DRAINED;
     }
     for (let pass = draining; pass !== null; pass = draining) {
-        yield* Deferred.await(pass).pipe(Effect.ignore);
+        yield* Deferred.await(pass.done).pipe(Effect.ignore);
     }
     // Re-checked after the wait: a ledger switch during it leaves no pass to join, and this one must not claim.
     if (closed) {
         return NOTHING_DRAINED;
     }
     const pass = Deferred.makeUnsafe<DrainResult, DrainFailure>();
-    draining = pass;
-    settlement = pass;
+    draining = { done: pass, phase: null, rerun: null };
     return yield* Effect.gen(function* settle() {
         yield* reconcileHeldCaptures(db);
         const access = yield* readAutologAccess(db);
@@ -913,7 +1013,6 @@ export const settleHeldCaptures = Effect.fn("PendingWrites.settleHeldCaptures")(
         Effect.onExit((exit) =>
             Effect.suspend(() => {
                 draining = null;
-                settlement = null;
                 return Deferred.done(pass, exit);
             })
         ),

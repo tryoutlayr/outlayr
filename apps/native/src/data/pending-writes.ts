@@ -67,10 +67,11 @@ const applyDismissals = Effect.gen(function* applyDismissals() {
 });
 
 export const drainDevicePendingWrites = Effect.fn("PendingWrites.drainDevicePendingWrites")(function* drainDevice(
-    db: Database
+    db: Database,
+    tap?: { walletWrite: string }
 ) {
     yield* applyDismissals;
-    return yield* drainPendingWrites(db, claimPendingWrites, releaseDrainedWrites, readNotifications);
+    return yield* drainPendingWrites(db, claimPendingWrites, releaseDrainedWrites, readNotifications, tap);
 });
 
 // Leaving a ledger must fail on an unreadable queue, or its captures land in whichever ledger opens next.

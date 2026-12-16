@@ -11,6 +11,7 @@ import { migratedDatabase, transactionalDatabase } from "@/db/test-database";
 import { withAutologEntry } from "@/domain/autolog-cap";
 import type { AutologUsage } from "@/domain/meta-values";
 import { DEFAULT_CURRENCY } from "@/domain/money";
+import { FREE_FILLED_PER_MONTH } from "@/domain/pro-limits";
 import type { ClaimedWrites, PendingWrite } from "@/lib/queue-file";
 
 import { Meta } from "./app-meta-core";
@@ -809,6 +810,96 @@ describe("drainPendingWrites", () => {
         expect(released).toBe(1);
     });
 
+    it.each(["tap", "foreground"])(
+        "opens a Wallet write while the %s drain still reads older pushes",
+        async (first) => {
+            const bank = walletWrite("bank", {
+                date: NOW.getTime() - HOUR,
+                dedupeKey: "notification:expense:bank",
+                text: "€12.00 at Bakery",
+            });
+            const tap = walletWrite("tap");
+            const entered = Deferred.makeUnsafe<null>();
+            const gate = Deferred.makeUnsafe<null>();
+            const reader = () =>
+                Deferred.succeed(entered, null).pipe(Effect.andThen(Deferred.await(gate)), Effect.as(new Map()));
+            let released = false;
+            const claim = () => (released ? claiming([]) : claiming([bank, tap], ["a.jsonl"]));
+            const release = () => {
+                released = true;
+            };
+            const open = () =>
+                Effect.runPromise(
+                    drainPendingWrites(db, claim, release, reader, { walletWrite: tap.id }).pipe(Effect.timeout(2000))
+                );
+            const sync = () => Effect.runPromise(drainPendingWrites(db, claim, release, reader));
+            const started = first === "tap" ? open() : sync();
+            await Effect.runPromise(Deferred.await(entered));
+            const full = first === "tap" ? sync() : started;
+            try {
+                await (first === "tap" ? started : open());
+                await expect(Effect.runPromise(pendingWriteTxId(db, tap.id))).resolves.not.toBeNull();
+                await expect(Effect.runPromise(pendingWriteTxId(db, bank.id))).resolves.toBeNull();
+                expect(released).toBe(false);
+            } finally {
+                await Effect.runPromise(Deferred.succeed(gate, null));
+            }
+            await expect(full).resolves.toStrictEqual({ applied: 2, autologged: 2 });
+            expect(released).toBe(true);
+        }
+    );
+
+    it("waits for the rerun when the push arrived after the foreground claim", async () => {
+        const entered = Deferred.makeUnsafe<null>();
+        const gate = Deferred.makeUnsafe<null>();
+        const reader = () =>
+            Deferred.succeed(entered, null).pipe(Effect.andThen(Deferred.await(gate)), Effect.as(new Map()));
+        const tap = walletWrite("tap");
+        const claim = vi
+            .fn<() => ClaimedWrites>()
+            .mockReturnValueOnce(
+                claiming([walletWrite("bank", { text: "€12.00 at Bakery", dedupeKey: "notification:expense:bank" })])
+            )
+            .mockReturnValueOnce(claiming([tap]))
+            .mockReturnValue(claiming([]));
+        const sync = Effect.runPromise(drainPendingWrites(db, claim, () => undefined, reader));
+        await Effect.runPromise(Deferred.await(entered));
+        const opened = Effect.runPromise(
+            drainPendingWrites(db, claim, () => undefined, reader, { walletWrite: tap.id }).pipe(
+                Effect.andThen(pendingWriteTxId(db, tap.id))
+            )
+        );
+        await Effect.runPromise(Deferred.succeed(gate, null));
+        await expect(opened).resolves.not.toBeNull();
+        await sync;
+    });
+
+    it("keeps the bank amount when its push preceded the Wallet capture of the same purchase", async () => {
+        const bank = walletWrite("bank", {
+            amount: 0,
+            amountText: null,
+            dedupeKey: "notification:expense:bank",
+            note: "",
+            text: "€5.90 at Blue Bottle",
+        });
+        const tap = walletWrite("tap", { currency: "USD", date: bank.date + 30_000 });
+        const claim = () => claiming([bank, tap], ["a.jsonl"]);
+        await Effect.runPromise(
+            drainPendingWrites(
+                db,
+                claim,
+                () => undefined,
+                () => Effect.succeed(new Map()),
+                { walletWrite: tap.id }
+            )
+        );
+        const id = await Effect.runPromise(pendingWriteTxId(db, tap.id));
+        await expect(
+            db.select({ amount: transactions.amount, id: transactions.id }).from(transactions)
+        ).resolves.toStrictEqual([{ amount: 5.9, id }]);
+        await expect(Effect.runPromise(pendingWriteTxId(db, bank.id))).resolves.toBe(id);
+    });
+
     it("writes what the AI read from a push, and nothing for a push it reads as declined", async () => {
         const push = (id: string, text: string) =>
             walletWrite(id, { amount: 0, amountText: null, dedupeKey: `notification:expense:${id}`, note: "", text });
@@ -872,7 +963,7 @@ describe("drainPendingWrites", () => {
         const lenient = Effect.runPromise(
             drainPendingWrites(
                 db,
-                () => claiming([walletWrite("wallet-1")], ["a.jsonl"]),
+                () => claiming([walletWrite("bank", { text: "€6.40 at Blue Bottle" })], ["a.jsonl"]),
                 () => undefined,
                 () => Deferred.succeed(entered, null).pipe(Effect.andThen(Deferred.await(gate)), Effect.as(new Map()))
             )
@@ -988,9 +1079,9 @@ test("keeps a fee typed on a waiting charge when its card gets the account", asy
 describe("the free auto-log cap", () => {
     let db: Database;
 
-    const fullMonth = () => {
+    const usageForMonth = (count = FREE_FILLED_PER_MONTH) => {
         let usage: AutologUsage = {};
-        for (let entry = 0; entry < 30; entry += 1) {
+        for (let entry = 0; entry < count; entry += 1) {
             usage = withAutologEntry(usage, NOW.getTime(), "applied");
         }
         return usage;
@@ -1008,7 +1099,22 @@ describe("the free auto-log cap", () => {
         reopenDrains();
         await seedCategories(db);
         await Effect.runPromise(writeAutologAccess(db, "free"));
-        await Effect.runPromise(Meta.set(db, "autologUsage", fullMonth()));
+        await Effect.runPromise(Meta.set(db, "autologUsage", usageForMonth()));
+    });
+
+    it("leaves the last free slot to the earlier push even when a Wallet charge needs no read", async () => {
+        await Effect.runPromise(Meta.set(db, "autologUsage", usageForMonth(FREE_FILLED_PER_MONTH - 1)));
+        const bank = walletWrite("bank", { dedupeKey: "notification:expense:bank", text: "€12.00 at Bakery" });
+        const tap = fare("tap", "Coffee", 1);
+        await Effect.runPromise(
+            drainPendingWrites(
+                db,
+                () => claiming([bank, tap]),
+                () => undefined,
+                () => Effect.succeed(new Map())
+            )
+        );
+        await expect(Effect.runPromise(readAutologWaiting(db))).resolves.toStrictEqual([tap]);
     });
 
     it("holds a wallet entry over the cap whole, and still takes one the user made on purpose", async () => {
@@ -1288,7 +1394,7 @@ describe("closeDrains", () => {
         const running = Effect.runPromise(
             drainPendingWrites(
                 db,
-                () => claiming([walletWrite("wallet-1")], ["a.jsonl"]),
+                () => claiming([walletWrite("bank", { text: "€6.40 at Blue Bottle" })], ["a.jsonl"]),
                 () => {
                     order.push("release");
                 },
@@ -1325,7 +1431,7 @@ describe("closeDrains", () => {
         const running = Effect.runPromise(
             drainPendingWrites(
                 db,
-                () => claiming([walletWrite("wallet-1")], ["a.jsonl"]),
+                () => claiming([walletWrite("bank", { text: "€6.40 at Blue Bottle" })], ["a.jsonl"]),
                 () => undefined,
                 () => Deferred.succeed(entered, null).pipe(Effect.andThen(Deferred.await(gate)), Effect.as(new Map()))
             )

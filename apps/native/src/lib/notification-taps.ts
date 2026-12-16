@@ -132,12 +132,20 @@ export const resolveReminderTap = Effect.fn("NotificationTaps.resolveReminder")(
     return target;
 });
 
-const settleWalletWrites = (db: Database, walletWrite: string) =>
-    drainDevicePendingWrites(db).pipe(
-        warnAndContinue("[outlayr] pending writes failed to apply"),
-        Effect.andThen(fileWaitingPurchases(db).pipe(warnAndContinue("[outlayr] waiting purchases failed to file"))),
-        Effect.andThen(pendingWriteTxId(db, walletWrite))
-    );
+const settleWalletWrites = Effect.fn("NotificationTaps.settleWalletWrites")(function* settleWalletWrites(
+    db: Database,
+    walletWrite: string,
+    mode: "action" | "tap"
+) {
+    const filed = mode === "tap" ? yield* pendingWriteTxId(db, walletWrite) : null;
+    if (filed === null) {
+        yield* drainDevicePendingWrites(db, mode === "tap" ? { walletWrite } : undefined).pipe(
+            warnAndContinue("[outlayr] pending writes failed to apply")
+        );
+    }
+    yield* fileWaitingPurchases(db).pipe(warnAndContinue("[outlayr] waiting purchases failed to file"));
+    return filed ?? (yield* pendingWriteTxId(db, walletWrite));
+});
 
 export function pushedDebtHref(debt: NotificationDebt): Href {
     return debt.planId === null
@@ -149,7 +157,7 @@ export const resolveWalletPushTap = Effect.fn("NotificationTaps.resolveWalletPus
     db: Database,
     tap: WalletPushTap
 ) {
-    const txId = (yield* settleWalletWrites(db, tap.walletWrite)) ?? (yield* settleWalletWrites(db, tap.walletWrite));
+    const txId = yield* settleWalletWrites(db, tap.walletWrite, "tap");
     const pushed = findNotificationDebt(db, tap.walletWrite);
     if (pushed !== null) {
         return pushedDebtHref(pushed);
@@ -171,7 +179,7 @@ export const settleWalletPushAction = Effect.fn("NotificationTaps.settleWalletPu
         if (action === "delete") {
             dismissDeviceWrite(walletWrite);
         }
-        const txId = yield* settleWalletWrites(db, walletWrite);
+        const txId = yield* settleWalletWrites(db, walletWrite, "action");
         if (action !== "delete") {
             return;
         }
