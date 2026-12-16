@@ -1,23 +1,20 @@
 ---
 import { LegalDocument } from "@/components/legal-document";
 import Body from "@/components/mdx/body.astro";
-import { detail } from "@/lib/cms";
 import { useLocale } from "@/lib/copy";
 import { branded, ldJson, legalPage, pageMeta } from "@/lib/seo";
 import { headings } from "@/lib/text";
 
+import type { Legal } from "../../emdash-env";
 import Base from "./base.astro";
 
 interface Props {
+    entry: Legal;
     slug: "delete-account" | "privacy" | "terms";
 }
 
-const { slug } = Astro.props;
+const { entry, slug } = Astro.props;
 const { locale } = useLocale();
-const entry = await detail("legal", slug, locale);
-if (entry instanceof Response) {
-    return entry;
-}
 const { description, intro, title, body } = entry;
 const day = (entry.effective ?? entry.updatedAt.toISOString()).slice(0, 10);
 const toc = headings(body).filter(({ style }) => style === "h2");

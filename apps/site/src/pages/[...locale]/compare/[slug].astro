@@ -17,6 +17,7 @@ if (data instanceof Response) {
     return data;
 }
 const page = comparison(await fillSnippets(data, locale));
+const cards = await pageLinks(page.related, locale);
 const path = `/compare/${slug}`;
 ---
 
@@ -35,5 +36,5 @@ const path = `/compare/${slug}`;
         ),
     ]}
 >
-    <Comparison cards={await pageLinks(page.related, locale)} page={page} />
+    <Comparison cards={cards} page={page} />
 </Answer>

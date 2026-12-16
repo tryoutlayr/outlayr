@@ -30,7 +30,7 @@ const page = guideData(await fillSnippets(data, locale));
 const guide = page.body?.length ? null : page;
 const plate = screenPlate(slug);
 const screens = guide && plate ? await screenImages(plate, locale, PLATE_SIZES) : null;
-const compared = await answerPages("compare", locale);
+const [compared, cards] = await Promise.all([answerPages("compare", locale), pageLinks(page.related, locale)]);
 const { updated } = page;
 ---
 
@@ -80,7 +80,7 @@ const { updated } = page;
     }
     {
         page.body?.length ? (
-            <DocGuide cards={await pageLinks(page.related, locale)} doc={page} updated={updated}>
+            <DocGuide cards={cards} doc={page} updated={updated}>
                 <Body body={page.body} />
             </DocGuide>
         ) : null
@@ -88,7 +88,7 @@ const { updated } = page;
     {
         guide ? (
             <Guide
-                cards={await pageLinks(page.related, locale)}
+                cards={cards}
                 cast={plateCast(locale)}
                 compared={new Map(compared.map((rival) => [rival.slug, rival.title]))}
                 guide={guide}

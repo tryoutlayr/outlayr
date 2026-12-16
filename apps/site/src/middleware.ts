@@ -2,17 +2,18 @@ import { isSiteLocale, localeFromParam } from "@outlayr/shared/i18n";
 import { defineMiddleware, sequence } from "astro:middleware";
 
 import { cmsRequest } from "@/lib/cms-request";
+import type { CmsRequest } from "@/lib/cms-request";
 import { inLocale } from "@/lib/copy";
-import { canonicalRedirect, isEmDash } from "@/server/canonical";
+import { checkSiteRequest, isEmDash } from "@/server/canonical";
 import { missingAsset, secureResponse } from "@/server/headers";
 
 const secure = defineMiddleware(async (context, next) => {
     if (context.isPrerendered || isEmDash(context.url.pathname)) {
         return next();
     }
-    const redirect = canonicalRedirect(context.request);
-    if (redirect) {
-        return secureResponse(redirect);
+    const response = checkSiteRequest(context.request);
+    if (response) {
+        return secureResponse(response);
     }
     if (!import.meta.env.DEV && missingAsset(context.url.pathname)) {
         return secureResponse(new Response(null, { headers: { "cache-control": "no-store" }, status: 404 }));
@@ -28,7 +29,12 @@ const localize = defineMiddleware((context, next) => {
     if (locale !== undefined && !isSiteLocale(locale)) {
         return new Response(null, { status: 404 });
     }
-    return cmsRequest.run({ context, paths: new Map() }, () => inLocale(localeFromParam(first), next));
+    const state: CmsRequest = { context, paths: new Map(), rendered: false };
+    return cmsRequest.run(state, async () => {
+        const response = await inLocale(localeFromParam(first), next);
+        state.rendered = true;
+        return response;
+    });
 });
 
 export const onRequest = sequence(secure, localize);

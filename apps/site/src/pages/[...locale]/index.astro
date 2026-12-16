@@ -27,12 +27,17 @@ const { locale } = useLocale();
 const { meta } = useCopy("home");
 const { categories, chips, expense, inTwo, monthly, today, withName, yesterday, yourHalf } = useCopy("landing-close");
 const visitor = visitorCountry(Astro);
-const [stats, guides] = await Promise.all([getHomeStats(), navigationLabels("guides", locale)]);
+const [stats, guides, comparisons] = await Promise.all([
+    getHomeStats(),
+    navigationLabels("guides", locale),
+    navigationLabels("compare", locale),
+]);
 
 Astro.response.headers.set("Link", AGENT_LINKS);
 ---
 
 <Base
+    comparisons={comparisons}
     links={[serif, mono, rounded].map((href) => ({
         as: "font",
         crossorigin: "anonymous",

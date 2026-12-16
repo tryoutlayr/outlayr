@@ -10,9 +10,8 @@ import { ConsentBanner } from "@/components/consent-banner";
 import { GetAppDialog } from "@/components/get-app-dialog";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
-import { navigationLabels } from "@/lib/cms";
 import { preferredLocale } from "@/lib/cms-paths";
-import { cacheContent, cmsRequest } from "@/lib/cms-request";
+import { cmsRequest } from "@/lib/cms-request";
 import { useCopy, useLocale } from "@/lib/copy";
 import { imageMeta, ldJson } from "@/lib/seo";
 import type { MetaTag, ldJson as LdJson } from "@/lib/seo";
@@ -21,6 +20,7 @@ import { siteGraph } from "@/lib/site-graph";
 interface Props {
     /** False on a page that draws its own top bar, so the site header and footer stay out. */
     chrome?: boolean;
+    comparisons?: ReadonlyMap<string, string>;
     /** False on the 404 page, which has no canonical URL. */
     found?: boolean;
     links?: HTMLAttributes<"link">[];
@@ -37,18 +37,13 @@ const { locale } = useLocale();
 const { hero, meta: home } = useCopy("home");
 // With build.format "file" a prerendered page sees its own file name.
 const path = pathWithoutLocale(Astro.url.pathname.replace(HTML_FILE, "")) || "/";
-const paths = cmsRequest.getStore()?.paths;
+const cms = cmsRequest.getStore();
+const paths = cms?.paths;
 const alternates = paths?.size ? SITE_LOCALES.filter((candidate) => paths.has(candidate)) : publishedLocales(path);
 const preferred = preferredLocale(path);
 const fallback = alternates.includes(preferred) ? preferred : (alternates[0] ?? locale);
 
-const comparisons =
-    chrome && !Astro.isPrerendered && (paths?.size || path === "/")
-        ? await navigationLabels("compare", locale)
-        : undefined;
-if (comparisons && paths?.size) {
-    cacheContent({ tags: ["compare"] });
-}
+const comparisons = Astro.props.comparisons ?? cms?.comparisons;
 const tags = new Map<string, MetaTag>();
 let title: string = home.title;
 const all: MetaTag[] = [

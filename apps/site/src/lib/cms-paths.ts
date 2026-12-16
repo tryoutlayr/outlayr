@@ -16,3 +16,11 @@ export function preferredLocale(path: string): SiteLocale {
         ? "es"
         : DEFAULT_LOCALE;
 }
+
+// Publishing a translation can change the destination without changing the requested URL.
+export function localeFallback(method: string, location: string) {
+    return new Response(null, {
+        status: method === "GET" || method === "HEAD" ? 302 : 307,
+        headers: { "cache-control": "private, no-store", location },
+    });
+}

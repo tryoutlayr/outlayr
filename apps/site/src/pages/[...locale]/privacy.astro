@@ -1,7 +1,15 @@
 ---
 import Legal from "@/layouts/legal.astro";
+import { detail } from "@/lib/cms";
+import { useLocale } from "@/lib/copy";
 
 export const prerender = false;
+
+const slug = "privacy";
+const entry = await detail("legal", slug, useLocale().locale);
+if (entry instanceof Response) {
+    return entry;
+}
 ---
 
-<Legal slug="privacy" />
+<Legal entry={entry} slug={slug} />

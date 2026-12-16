@@ -3,9 +3,10 @@ import type { SiteLocale } from "@outlayr/shared/i18n";
 import { getEmDashCollection, getEmDashEntry, getTranslations } from "emdash";
 import type { EmDashCollections } from "emdash";
 
-import { preferredLocale } from "@/lib/cms-paths";
+import { localeFallback, preferredLocale } from "@/lib/cms-paths";
 
 import { cacheContent, cmsRequest } from "./cms-request";
+import { marketFor } from "./markets";
 
 export const hubs = {
     posts: "/blog",
@@ -23,10 +24,11 @@ export async function collection<K extends keyof EmDashCollections>(kind: K, loc
         throw error;
     }
     cacheContent(cacheHint);
-    return entries.map((entry) => entry.data);
+    const pages = entries.map((entry) => entry.data);
+    return kind === "countries" ? pages.filter((page) => page.slug && marketFor(page.slug)) : pages;
 }
 
-function route(path: string, locale: SiteLocale) {
+async function route(path: string, locale: SiteLocale) {
     const request = cmsRequest.getStore();
     if (!request) {
         throw new Error("Missing CMS request");
@@ -36,6 +38,7 @@ function route(path: string, locale: SiteLocale) {
         context: { url, cache, request: incoming },
     } = request;
     if (paths.get(locale) === path) {
+        request.comparisons = await navigationLabels("compare", locale);
         return;
     }
     if (cache.enabled) {
@@ -46,14 +49,13 @@ function route(path: string, locale: SiteLocale) {
     if (!target || !destination) {
         return new Response(null, { status: 404 });
     }
-    const status = incoming.method === "GET" || incoming.method === "HEAD" ? 301 : 308;
-    return new Response(null, { status, headers: { location: localizedPath(destination, target) + url.search } });
+    return localeFallback(incoming.method, localizedPath(destination, target) + url.search);
 }
 
 export async function cmsHub(kind: Exclude<Kind, "legal">, locale: SiteLocale) {
     const available = await Promise.all(
         SITE_LOCALES.map(async (candidate) => {
-            const pages = await collection(kind, candidate, 1);
+            const pages = await collection(kind, candidate, kind === "countries" ? undefined : 1);
             return pages.length > 0;
         })
     );
@@ -105,18 +107,28 @@ export async function detail<K extends Kind>(
     }
     const paths = cmsRequest.getStore()?.paths;
     for (const translation of translations) {
-        if (translation.status === "published" && translation.slug && isSiteLocale(translation.locale)) {
+        if (
+            translation.status === "published" &&
+            translation.slug &&
+            (kind !== "countries" || marketFor(translation.slug)) &&
+            isSiteLocale(translation.locale)
+        ) {
             paths?.set(translation.locale, `${hubs[kind]}/${translation.slug}`);
         }
     }
-    return route(path, locale) ?? entry.data;
+    return (await route(path, locale)) ?? entry.data;
 }
 
 // Navigation also renders on country-specific pages, where only visitorCountry can opt in to caching.
 export async function navigationLabels(kind: "guides" | "compare", locale: SiteLocale) {
-    const { entries, error } = await getEmDashCollection<typeof kind, EmDashCollections[typeof kind]>(kind, { locale });
+    const { entries, error, cacheHint } = await getEmDashCollection<typeof kind, EmDashCollections[typeof kind]>(kind, {
+        locale,
+    });
     if (error) {
         throw error;
+    }
+    if (cmsRequest.getStore()?.paths.size) {
+        cacheContent(cacheHint);
     }
     const labels = new Map<string, string>();
     for (const { data } of entries) {

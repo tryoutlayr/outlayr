@@ -1,7 +1,7 @@
 import { EmDashWorker } from "@emdash-cms/cloudflare/worker";
 import { env } from "cloudflare:workers";
 
-import { canonicalRedirect, isEmDash } from "./server/canonical";
+import { checkSiteRequest, isEmDash } from "./server/canonical";
 import { secureResponse } from "./server/headers";
 import { negotiate } from "./server/markdown";
 
@@ -13,9 +13,9 @@ function assetUrl(url: URL): URL | undefined {
     return url;
 }
 
-// Workers Cache stores a response without Cache-Control for hours, so the site's own responses opt in explicitly.
+// CDN directives control the edge only. Browsers need their own policy even on a CDN no-store response.
 function sharedOnlyByChoice(response: Response): Response {
-    if (response.headers.has("cache-control") || response.headers.has("cloudflare-cdn-cache-control")) {
+    if (response.headers.has("cache-control")) {
         return response;
     }
     const result = new Response(response.body, response);
@@ -23,9 +23,26 @@ function sharedOnlyByChoice(response: Response): Response {
     return result;
 }
 
+// Preserve EmDash's configured public origin, which can differ from the request origin behind a proxy.
+function scopeChallenge(response: Response): Response {
+    const challenge = response.headers.get("www-authenticate");
+    if (response.status !== 401 || !challenge) {
+        return response;
+    }
+    const result = new Response(response.body, response);
+    result.headers.set(
+        "www-authenticate",
+        challenge.replace(/(resource_metadata="[^"]*\/\.well-known\/oauth-protected-resource)"/u, '$1/_emdash/api/mcp"')
+    );
+    return result;
+}
+
 export default class SiteWorker extends EmDashWorker {
     override async fetch(request: Request): Promise<Response> {
         const url = new URL(request.url);
+        if (url.pathname === "/_emdash/api/mcp" || url.pathname === "/_emdash/api/mcp/") {
+            return scopeChallenge(await super.fetch(request));
+        }
         if (isEmDash(url.pathname) || url.pathname === "/_image") {
             return super.fetch(request);
         }
@@ -41,10 +58,10 @@ export default class SiteWorker extends EmDashWorker {
     private async site(request: Request, url: URL): Promise<Response> {
         // Astro strips a trailing slash before middleware, losing the single-hop redirect and POST status.
         if (url.pathname.endsWith("/") && url.pathname !== "/") {
-            const redirect = canonicalRedirect(request);
-            if (redirect) {
-                redirect.headers.set("Cloudflare-CDN-Cache-Control", "no-store");
-                return secureResponse(redirect);
+            const response = checkSiteRequest(request);
+            if (response) {
+                response.headers.set("Cloudflare-CDN-Cache-Control", "no-store");
+                return secureResponse(response);
             }
         }
         return negotiate(request, async (page) => {

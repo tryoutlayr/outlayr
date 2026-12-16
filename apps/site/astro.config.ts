@@ -119,13 +119,13 @@ cms.hooks["astro:config:setup"] = async (context) => {
         ...context,
         // EmDash also claims the ledger MCP server's RFC 9728 discovery endpoint.
         injectRoute(route) {
-            if (route.pattern !== "/.well-known/oauth-protected-resource" && !route.pattern.startsWith("/sitemap")) {
+            if (route.pattern === "/.well-known/oauth-protected-resource") {
+                context.injectRoute({ ...route, pattern: `${route.pattern}/_emdash/api/mcp` });
+            } else if (!route.pattern.startsWith("/sitemap")) {
                 context.injectRoute(route);
             }
         },
     });
-    // EmDash disables Astro's form-origin check globally. Its own guard only covers CMS routes.
-    context.updateConfig({ security: { checkOrigin: context.config.security.checkOrigin } });
 };
 
 export default defineConfig({

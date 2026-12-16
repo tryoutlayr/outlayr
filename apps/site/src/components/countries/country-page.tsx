@@ -13,35 +13,10 @@ import type { AnswerPage } from "@/lib/answers";
 import { useCopy, useLocale } from "@/lib/copy";
 import { hasKey } from "@/lib/has-key";
 import { CONTAINER } from "@/lib/layout";
+import type { Market, MarketRates } from "@/lib/markets";
 import { proPrices } from "@/lib/pro-prices";
 import { formatRatePrice, formatRateWhen, rateLocales } from "@/lib/rates";
-import type { RATE_MARKETS, Rate, RateSlug } from "@/lib/rates";
-
-type MarketRates = {
-    readonly [Slug in RateSlug]: {
-        readonly kinds: readonly (typeof RATE_MARKETS)[Slug]["kinds"][number]["kind"][];
-        readonly slug: Slug;
-    };
-}[RateSlug];
-
-interface Market {
-    readonly cast: string;
-    readonly prices?: true;
-    readonly rates?: MarketRates;
-}
-
-export const MARKETS = {
-    argentina: { cast: "AR", rates: { kinds: ["blue", "oficial", "mep", "tarjeta"], slug: "dolar-hoy-argentina" } },
-    colombia: { cast: "CO" },
-    mexico: { cast: "MX", prices: true },
-    venezuela: { cast: "VE", rates: { kinds: ["bcv", "bcvEur", "paralelo"], slug: "dolar-bcv-hoy" } },
-} as const satisfies Record<string, Market>;
-
-export function marketFor(slug: string): Market | null {
-    return hasKey(MARKETS, slug) ? MARKETS[slug] : null;
-}
-
-export const LIVE_COUNTRIES: ReadonlySet<string> = new Set(["argentina", "venezuela"]);
+import type { Rate } from "@/lib/rates";
 
 const REPLICAS = { "two-currencies": "accounts", accounts: "sentence", rates: "sentence" } as const;
 const HERO_REPLICA = "accounts";
@@ -101,10 +76,12 @@ function Crop({ cast, kind }: { cast: ReturnType<typeof demoCast>; kind: (typeof
 
 export function CountryPage({
     cards,
+    market,
     page,
     rates,
 }: {
     cards: readonly AnswerItem[];
+    market: Market;
     page: AnswerPage<"countries">;
     rates: readonly Rate[] | null;
 }) {
@@ -114,10 +91,6 @@ export function CountryPage({
     const { more } = useCopy("pricing");
     const horizon = useCopy("horizon").pricing;
     const { locale } = useLocale();
-    const market = marketFor(page.slug);
-    if (!market) {
-        throw new Error(`No country market for ${page.slug}`);
-    }
     const heroReplica = market.rates ? null : HERO_REPLICA;
     const rows = market.rates ? rateRows(rates, locale, market.rates) : [];
     const marketPrices = market.prices ? proPrices(market.cast, locale) : null;

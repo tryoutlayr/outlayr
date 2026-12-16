@@ -1,15 +1,50 @@
 ---
-import Country from "@/components/countries/country.astro";
-import { country, fillSnippets } from "@/lib/answers";
+import { LANGUAGES, pageUrl } from "@outlayr/shared/i18n";
+
+import { CountryPage } from "@/components/countries/country-page";
+import Base from "@/layouts/base.astro";
+import { country, fillSnippets, pageLinks } from "@/lib/answers";
 import { detail } from "@/lib/cms";
-import { useLocale } from "@/lib/copy";
+import { useCopy, useLocale } from "@/lib/copy";
+import { loadRates } from "@/lib/get-rates";
+import { marketFor } from "@/lib/markets";
+import { faqPage, ldJson, pageMeta } from "@/lib/seo";
 
 export const prerender = false;
+
 const { locale } = useLocale();
-const data = await detail("countries", Astro.params.slug ?? "", locale);
+const { slug = "" } = Astro.params;
+const market = marketFor(slug);
+if (!market) {
+    return new Response(null, { status: 404 });
+}
+const data = await detail("countries", slug, locale);
 if (data instanceof Response) {
     return data;
 }
+const { hub } = useCopy("countries");
+const page = country(await fillSnippets(data, locale));
+const [cards, rates] = await Promise.all([
+    pageLinks(page.links, locale),
+    market.rates ? loadRates(market.rates.slug) : null,
+]);
+const url = pageUrl(`/countries/${slug}`, locale);
 ---
 
-<Country page={country(await fillSnippets(data, locale))} />
+<Base
+    meta={pageMeta(page.meta.title, page.meta.description, { country: market.cast, kind: "country", locale })}
+    scripts={[
+        ldJson({
+            "@context": "https://schema.org",
+            "@type": "BreadcrumbList",
+            itemListElement: [
+                { "@type": "ListItem", item: pageUrl("/", locale), name: "Outlayr", position: 1 },
+                { "@type": "ListItem", item: pageUrl("/countries", locale), name: hub.name, position: 2 },
+                { "@type": "ListItem", item: url, name: page.country, position: 3 },
+            ],
+        }),
+        ldJson(faqPage(page.faq, LANGUAGES[locale].lang)),
+    ]}
+>
+    <CountryPage cards={cards} market={market} page={page} rates={rates} />
+</Base>

@@ -35,7 +35,13 @@ async function cmsPages(kind: keyof typeof hubs) {
             const path = `${hub}/${entry.slug}`;
             const group = "translationGroup" in entry && entry.translationGroup ? String(entry.translationGroup) : path;
             const variants = pages.get(group) ?? new Map<SiteLocale, Page>();
-            const updated = entry.updatedAt;
+            const editorial =
+                ("updated" in entry && entry.updated) ||
+                ("effective" in entry && entry.effective) ||
+                ("checked" in entry && entry.checked) ||
+                ("exports_checked" in entry && entry.exports_checked) ||
+                ("date" in entry && entry.date);
+            const updated = editorial ? new Date(editorial) : entry.updatedAt;
             variants.set(locale, { path, updated });
             pages.set(group, variants);
             const previous = index.get(locale)?.updated;
