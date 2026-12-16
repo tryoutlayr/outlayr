@@ -8,8 +8,6 @@ it.each([
     ["/Pricing/", "/pricing"],
     ["/en/pricing", "/pricing"],
     ["/en", "/"],
-    ["/de/guides/budget-planner", "/guides/budget-planner"],
-    ["/pt/blog/aguinaldo", "/es/blog/aguinaldo"],
     ["/policy", "/privacy"],
     ["/ES/guides/expense-tracker-venezuela/?utm_source=x", "/es/countries/venezuela?utm_source=x"],
     ["//example.com/A", "/example.com/a"],

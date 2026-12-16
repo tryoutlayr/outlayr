@@ -8,6 +8,8 @@ import {
 } from "@outlayr/shared/i18n";
 import { APP_URL } from "@outlayr/shared/urls";
 
+import { isCmsPath } from "@/lib/cms-paths";
+
 import { downloadResponse } from "./download";
 
 // A path starting with two slashes would redirect to another host.
@@ -19,7 +21,6 @@ const APP_PAGE = /^\/(?:app(?:\/|$)|login$|connect$)/u;
 const APP_PREFIX = /^\/app/u;
 const DEFAULT_PREFIX = new RegExp(`^/${DEFAULT_LOCALE}(?=/|$)`, "u");
 const DOWNLOAD = new RegExp(`^(?:/(?<locale>${SITE_LOCALES.join("|")}))?/download$`, "u");
-const UNLISTED = /^\/(?:blog\/rss\.xml$|fragments\/)/u;
 const SAFE_METHODS: ReadonlySet<string> = new Set(["GET", "HEAD"]);
 const MOVED_PATHS = new Map([
     ["/policy", "/privacy"],
@@ -38,7 +39,9 @@ function publishedPath(path: string): string {
         return path;
     }
     const bare = pathWithoutLocale(path);
-    return isPublished(bare, prefix) || UNLISTED.test(bare) ? path : servedPath(bare, prefix);
+    return isCmsPath(bare) || bare.startsWith("/fragments/") || isPublished(bare, prefix)
+        ? path
+        : servedPath(bare, prefix);
 }
 
 function canonicalPath(pathname: string): string {
@@ -46,9 +49,7 @@ function canonicalPath(pathname: string): string {
         pathname.toLowerCase().replaceAll(REPEATED_SLASHES, "/").replace(TRAILING_SLASH, "$1").replace(PAGE_FILE, "") ||
         "/";
     // English has no prefix, so /en/... moves to where the English page lives, endpoints included.
-    const unprefixed = DEFAULT_PREFIX.test(lower)
-        ? servedPath(lower.replace(DEFAULT_PREFIX, "") || "/", DEFAULT_LOCALE)
-        : lower;
+    const unprefixed = DEFAULT_PREFIX.test(lower) ? lower.replace(DEFAULT_PREFIX, "") || "/" : lower;
     const moved = MOVED_PATHS.get(unprefixed) ?? unprefixed;
     return DOWNLOAD.test(moved) ? moved : publishedPath(moved);
 }

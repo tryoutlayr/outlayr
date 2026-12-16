@@ -1,39 +1,38 @@
 ---
-import { getEntry, render } from "astro:content";
-
 import { LegalDocument } from "@/components/legal-document";
-import MdxTable from "@/components/mdx/table.astro";
+import Body from "@/components/mdx/body.astro";
+import { detail } from "@/lib/cms";
 import { useLocale } from "@/lib/copy";
 import { branded, ldJson, legalPage, pageMeta } from "@/lib/seo";
-import { LEGAL_DAYS } from "@/lib/site";
+import { headings } from "@/lib/text";
 
 import Base from "./base.astro";
 
 interface Props {
-    slug: keyof typeof LEGAL_DAYS;
+    slug: "delete-account" | "privacy" | "terms";
 }
 
 const { slug } = Astro.props;
 const { locale } = useLocale();
-const entry = await getEntry("legal", `${locale}/${slug}`);
-if (!entry) {
-    throw new Error(`content/legal has no ${locale}/${slug}`);
+const entry = await detail("legal", slug, locale);
+if (entry instanceof Response) {
+    return entry;
 }
-const { description, intro, title } = entry.data;
-const { Content, headings } = await render(entry);
-const toc = headings.flatMap(({ depth, slug: id, text }) => (depth === 2 ? [{ id, title: text }] : []));
+const { description, intro, title, body } = entry;
+const day = (entry.effective ?? entry.updatedAt.toISOString()).slice(0, 10);
+const toc = headings(body).filter(({ style }) => style === "h2");
 ---
 
 <Base
     meta={pageMeta(branded(title), description, {
-        day: LEGAL_DAYS[slug].toISOString().slice(0, 10),
+        day,
         kind: "legal",
         locale,
     })}
-    scripts={[ldJson(legalPage(locale, slug, title))]}
+    scripts={[ldJson(legalPage(locale, slug, title,day))]}
 >
-    <LegalDocument intro={intro} slug={slug} title={title} toc={toc}>
-        <Content components={{ table: MdxTable }} />
+    <LegalDocument day={day} intro={intro} slug={slug} title={title} toc={toc}>
+        <Body body={body} />
     </LegalDocument>
     <script>
         import "@/scripts/toc";

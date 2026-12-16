@@ -2,6 +2,7 @@ import { isPublished, pageUrl } from "@outlayr/shared/i18n";
 import type { SiteLocale } from "@outlayr/shared/i18n";
 
 import { answerPages, guideCards } from "./answers";
+import { collection } from "./cms";
 import { copyFor } from "./copy";
 import { usPrices } from "./pro-prices";
 
@@ -26,16 +27,19 @@ async function sitePages(locale: SiteLocale): Promise<Omit<SitePage, "url">[]> {
     const support = copyFor("support", locale);
     const faq = copyFor("faq", locale);
     const open = copyFor("open", locale);
-    const { notFound } = copyFor("site", locale);
+
     const { hubs } = copyFor("answers", locale);
     const { hub: countriesHub } = copyFor("countries", locale);
     const tools = copyFor("tools", locale);
-    const [compare, countries, guides] = await Promise.all([
+    const [compare, countries, guides, legal, posts, help] = await Promise.all([
         answerPages("compare", locale),
         answerPages("countries", locale),
         guideCards(locale),
+        collection("legal", locale),
+        collection("posts", locale),
+        answerPages("help", locale),
     ]);
-    return [
+    const fixed = [
         { description: home.meta.description, path: "/", title: home.meta.title },
         {
             description: pricing.meta.description(usPrices(locale)),
@@ -47,41 +51,48 @@ async function sitePages(locale: SiteLocale): Promise<Omit<SitePage, "url">[]> {
         { description: support.meta.description, path: "/support", title: support.meta.title },
         { description: faq.lead, path: "/faq", title: faq.meta.title },
         { description: open.meta.description, path: "/open", title: open.meta.title },
-        { path: "/privacy", title: notFound.pages.privacy },
-        { path: "/terms", title: notFound.pages.terms },
-        { path: "/delete-account", title: notFound.pages.deleteAccount },
-        { description: hubs.guides.lead, path: "/guides", title: hubs.guides.meta.title },
-        { description: hubs.compare.lead, path: "/compare", title: hubs.compare.meta.title },
         { description: tools.hub.lead, path: "/tools", title: tools.hub.meta.title },
-        { description: countriesHub.lead, path: "/countries", title: countriesHub.meta.title },
-        ...guides.map(({ lead, metaTitle, slug }) => ({
-            description: lead,
-            path: `/guides/${slug}`,
-            title: metaTitle,
-        })),
-        ...countries.map(({ lead, meta, slug }) => ({
-            description: lead,
-            path: `/countries/${slug}`,
-            title: meta.title,
-        })),
-        ...compare.map(({ meta, slug, summary }) => ({
-            description: summary,
-            path: `/compare/${slug}`,
-            title: meta.title,
-        })),
         ...Object.entries(tools.pages).map(([slug, page]) => ({
             description: page.lead,
             path: `/tools/${slug}`,
             title: page.meta.title,
         })),
     ];
+    return [
+        ...fixed.filter((page) => isPublished(page.path, locale)),
+        ...legal.map(({ slug, title, description }) => ({ path: `/${slug}`, title, description })),
+        ...posts.map(({ slug, title, description }) => ({ path: `/blog/${slug}`, title, description })),
+        ...help.map(({ slug, title, lead }) => ({ path: `/help/${slug}`, title, description: lead })),
+        ...(posts.length ? [{ path: "/blog", title: copyFor("blog", locale).meta.title }] : []),
+        ...(help.length ? [{ path: "/help", title: copyFor("help", locale).hub.title }] : []),
+        ...(guides.length ? [{ description: hubs.guides.lead, path: "/guides", title: hubs.guides.meta.title }] : []),
+        ...(compare.length
+            ? [{ description: hubs.compare.lead, path: "/compare", title: hubs.compare.meta.title }]
+            : []),
+        ...(countries.length
+            ? [{ description: countriesHub.lead, path: "/countries", title: countriesHub.meta.title }]
+            : []),
+        ...guides.map(({ lead, meta, slug }) => ({
+            description: lead,
+            path: `/guides/${slug}`,
+            title: meta.title,
+        })),
+        ...countries.map(({ lead, meta_title, title, slug }) => ({
+            description: lead,
+            path: `/countries/${slug}`,
+            title: meta_title ?? title,
+        })),
+        ...compare.map(({ meta_title, title, slug, summary }) => ({
+            description: summary,
+            path: `/compare/${slug}`,
+            title: meta_title ?? title,
+        })),
+    ];
 }
 
 export async function publishedPages(locale: SiteLocale): Promise<SitePage[]> {
     const pages = await sitePages(locale);
-    return pages.flatMap((page) =>
-        isPublished(page.path, locale) ? [{ ...page, url: pageUrl(page.path, locale) }] : []
-    );
+    return pages.map((page) => ({ ...page, url: pageUrl(page.path, locale) }));
 }
 
 export async function agentSite(locale: SiteLocale): Promise<AgentSite> {

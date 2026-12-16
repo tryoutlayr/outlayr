@@ -1,22 +1,4 @@
-import { isPublished } from "@outlayr/shared/i18n";
-import type { SiteLocale } from "@outlayr/shared/i18n";
-
-// Also the order hubs list their pages in. site-paths.test.ts keeps it in sync with the files under content/.
-export const SITE_PATHS = [
-    "/",
-    "/pricing",
-    "/about",
-    "/brand",
-    "/support",
-    "/faq",
-    "/open",
-    "/privacy",
-    "/terms",
-    "/delete-account",
-    "/guides",
-    "/compare",
-    "/tools",
-    "/countries",
+export const order: readonly string[] = [
     "/guides/ai-expense-tracker",
     "/guides/apple-pay-expense-tracker",
     "/guides/best-budget-apps",
@@ -73,16 +55,11 @@ export const SITE_PATHS = [
     "/compare/spendee",
     "/compare/wallet",
     "/compare/ynab",
-    "/tools/50-30-20-budget-calculator",
-    "/tools/subscription-cost-calculator",
-    "/tools/installment-calculator",
-    "/tools/split-expenses-calculator",
-    "/tools/loan-calculator",
-    "/tools/dolar-bcv-hoy",
-    "/tools/dolar-hoy-argentina",
-    "/tools/dolar-hoy-bolivia",
-] as const;
-
-export function publishedSitePaths(locale: SiteLocale): string[] {
-    return SITE_PATHS.filter((path) => isPublished(path, locale));
-}
+    "/help/how-does-apple-pay-logging-work",
+    "/help/can-i-track-expenses-in-several-currencies",
+    "/help/does-outlayr-link-my-bank",
+    "/help/how-do-i-add-an-expense-by-voice",
+    "/help/how-do-i-scan-a-receipt",
+    "/help/how-do-subscription-reminders-work",
+    "/help/how-do-i-track-an-installment-purchase",
+];

@@ -1,8 +1,7 @@
 ---
 import Legal from "@/layouts/legal.astro";
-import { localeParams } from "@/lib/static-paths";
 
-export const getStaticPaths = () => localeParams("/terms").map((params) => ({ params }));
+export const prerender = false;
 ---
 
 <Legal slug="terms" />

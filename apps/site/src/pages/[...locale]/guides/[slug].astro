@@ -1,46 +1,37 @@
 ---
-import { render } from "astro:content";
 import { LANGUAGES, pageUrl } from "@outlayr/shared/i18n";
 
-import { plateCast } from "@/components/app-ui/cast";
 import DocGuide from "@/components/answers/doc-guide.astro";
 import { Guide } from "@/components/answers/guide";
 import { screenPlate } from "@/components/answers/plates";
-import MdxLink from "@/components/mdx/link.astro";
-import MdxTable from "@/components/mdx/table.astro";
+import { plateCast } from "@/components/app-ui/cast";
+import Body from "@/components/mdx/body.astro";
 import Answer from "@/layouts/answer.astro";
-import { answerPage, answerPages, answerParams, guideDocs, pageLinks } from "@/lib/answers";
-import { hasKey } from "@/lib/has-key";
+import { answerPages, fillSnippets, guide as guideData, pageLinks } from "@/lib/answers";
+import { detail } from "@/lib/cms";
 import { useLocale } from "@/lib/copy";
 import { PRELOAD_SCREEN } from "@/lib/preload-screen";
 import { screenImages } from "@/lib/screens";
 import { answerTrail, article, branded, faqPage, itemList, ldJson, pageMeta, webPage } from "@/lib/seo";
-import { GUIDES_PUBLISHED, guideUpdated, revised } from "@/lib/site";
 
-export const getStaticPaths = () => answerParams("guides");
+export const prerender = false;
 
 const PLATE_SIZES = "(min-width: 64rem) 304px, min(100vw - 4rem, 368px)";
 
 const { locale } = useLocale();
-const { slug } = Astro.params;
+const { slug = "" } = Astro.params;
+const data = await detail("guides", slug, locale);
+if (data instanceof Response) {
+    return data;
+}
 const path = `/guides/${slug}`;
 const url = pageUrl(path, locale);
-const docs = await guideDocs(locale);
-const doc = docs.find((guide) => guide.slug === slug);
-const rendered = doc ? await render(doc.entry) : null;
-const Content = rendered?.Content;
-const guide = doc ? null : await answerPage("guides", slug, locale);
+const page = guideData(await fillSnippets(data, locale));
+const guide = page.body?.length ? null : page;
 const plate = screenPlate(slug);
 const screens = guide && plate ? await screenImages(plate, locale, PLATE_SIZES) : null;
 const compared = await answerPages("compare", locale);
-const updated = doc ? new Date(`${doc.updated}T00:00:00Z`) : revised(path, locale, guideUpdated(slug));
-const page = doc
-    ? { metaTitle: undefined, ...doc.entry.data }
-    : guide && { description: guide.meta.description, metaTitle: guide.meta.title, ...guide };
-if (!page) {
-    return new Response(null, { status: 404 });
-}
-const published = hasKey(GUIDES_PUBLISHED, slug) ? GUIDES_PUBLISHED[slug] : updated;
+const { updated } = page;
 ---
 
 <Answer
@@ -49,7 +40,7 @@ const published = hasKey(GUIDES_PUBLISHED, slug) ? GUIDES_PUBLISHED[slug] : upda
         ldJson(
             article(locale, path, {
                 dateModified: updated,
-                datePublished: doc ? new Date(`${doc.entry.data.date}T00:00:00Z`) : published,
+                datePublished: page.date,
                 description: page.description,
                 headline: page.title,
             })
@@ -88,9 +79,9 @@ const published = hasKey(GUIDES_PUBLISHED, slug) ? GUIDES_PUBLISHED[slug] : upda
         ) : null
     }
     {
-        doc && Content ? (
-            <DocGuide cards={await pageLinks(page.related, locale)} doc={doc.entry.data} updated={updated}>
-                <Content components={{ a: MdxLink, table: MdxTable }} />
+        page.body?.length ? (
+            <DocGuide cards={await pageLinks(page.related, locale)} doc={page} updated={updated}>
+                <Body body={page.body} />
             </DocGuide>
         ) : null
     }

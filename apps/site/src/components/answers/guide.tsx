@@ -1,5 +1,4 @@
 import { LANGUAGES } from "@outlayr/shared/i18n";
-import type { CollectionEntry } from "astro:content";
 
 import type { AnswerItem } from "@/components/answer-hub";
 import type { DemoCast } from "@/components/app-ui/cast";
@@ -8,7 +7,7 @@ import { LocalizedLink } from "@/components/localized-link";
 import type { AnswerPage } from "@/lib/answers";
 import { useCopy, useLocale } from "@/lib/copy";
 import type { ScreenImage, Screens } from "@/lib/screens";
-import { listChecked, longDate } from "@/lib/site";
+import { longDate } from "@/lib/site";
 
 import {
     Article,
@@ -46,7 +45,7 @@ function Downloads({ files }: { files: readonly { href: string; label: string }[
 }
 
 function Html({ html }: { html: string }) {
-    // oxlint-disable-next-line react/no-danger -- the HTML Astro rendered from our own MDX
+    // oxlint-disable-next-line react/no-danger -- Astro has already escaped the Portable Text
     return <div className="post-body mt-8" dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
@@ -58,7 +57,7 @@ export function DocGuide({
     updated,
 }: {
     cards: readonly AnswerItem[];
-    doc: CollectionEntry<"guideDocs">["data"];
+    doc: AnswerPage<"guides">;
     intro: string;
     sections: readonly { html: string; id: string; title: string }[];
     updated: Date;
@@ -75,7 +74,7 @@ export function DocGuide({
                 ...sections.map(({ html, id, title }) => ({
                     body: <Html html={html} />,
                     id,
-                    // oxlint-disable-next-line react/no-danger -- the HTML Astro rendered from our own MDX
+                    // oxlint-disable-next-line react/no-danger -- Astro has already escaped the Portable Text
                     title: <span dangerouslySetInnerHTML={{ __html: title }} />,
                 })),
                 { body: <Questions items={doc.faq} />, id: "questions", title: labels.questions },
@@ -277,7 +276,7 @@ export function Guide({
                     )}
                     <p className="text-muted mt-4 text-sm">
                         {guide.sources}
-                        {labels.checked({ date: longDate(listChecked(slug), LANGUAGES[locale].date) })}
+                        {labels.checked({ date: longDate(guide.checked, LANGUAGES[locale].date) })}
                     </p>
                 </>
             ) : (

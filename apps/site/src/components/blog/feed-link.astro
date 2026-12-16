@@ -1,11 +1,12 @@
 ---
 import { pageUrl } from "@outlayr/shared/i18n";
+import { sanitizeHref } from "emdash";
 
 import { useLocale } from "@/lib/copy";
 
-const { href = "", ...props } = Astro.props;
+const href = sanitizeHref(Astro.props.node.markDef.href);
 const { locale } = useLocale();
 const target = href.startsWith("/") ? pageUrl(href, locale) : href;
 ---
 
-<a {...props} href={target}><slot /></a>
+<a href={target}><slot /></a>

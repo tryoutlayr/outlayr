@@ -1,18 +1,17 @@
 ---
-import type { CollectionEntry } from "astro:content";
-
 import type { AnswerItem } from "@/components/answer-hub";
+import type { AnswerPage } from "@/lib/answers";
 
 import { DocGuide } from "./guide";
 
 interface Props {
     cards: readonly AnswerItem[];
-    doc: CollectionEntry<"guideDocs">["data"];
+    doc: AnswerPage<"guides">;
     updated: Date;
 }
 
 const SECTION = /(?=<h2 id=")/u;
-const HEADING = /^<h2 id="([^"]+)">([\s\S]*?)<\/h2>/u;
+const HEADING = /^<h2 id="([^"]+)"[^>]*>([\s\S]*?)<\/h2>/u;
 
 const { cards, doc, updated } = Astro.props;
 const html = await Astro.slots.render("default");

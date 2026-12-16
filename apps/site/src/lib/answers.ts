@@ -1,110 +1,232 @@
-import { isPublished, localeFromParam, localePrefix } from "@outlayr/shared/i18n";
+import { isPublished } from "@outlayr/shared/i18n";
 import type { SiteLocale } from "@outlayr/shared/i18n";
-import { getCollection, getEntry } from "astro:content";
-import type { CollectionEntry } from "astro:content";
+import * as Option from "effect/Option";
+import { isObjectOrArray, isString } from "effect/Predicate";
+import type { PortableTextBlock } from "emdash";
 
 import type { AnswerItem } from "@/components/answer-hub";
+import { decodeGuideTable } from "@/server/guide-table";
 
+import type { Compare, Country, Guide, Help, GuideMoreBlock } from "../../emdash-env";
+import { collection } from "./cms";
 import { copyFor } from "./copy";
-import { hasKey } from "./has-key";
 import type { PageRef } from "./site";
-import { SITE_PATHS } from "./site-paths";
-
-type Kind = "compare" | "countries" | "guides" | "help";
-export type AnswerPage<K extends Kind> = CollectionEntry<K>["data"] & { slug: string };
+import { paragraphText } from "./text";
 
 const SNIPPET = /\{\{([\w.-]+)\}\}/gu;
-const HELP_ORDER = [
-    "how-does-apple-pay-logging-work",
-    "can-i-track-expenses-in-several-currencies",
-    "does-outlayr-link-my-bank",
-    "how-do-i-add-an-expense-by-voice",
-    "how-do-i-scan-a-receipt",
-    "how-do-subscription-reminders-work",
-    "how-do-i-track-an-installment-purchase",
-];
-const ORDER: readonly string[] = [...SITE_PATHS, ...HELP_ORDER.map((slug) => `/help/${slug}`)];
 
-function rank(path: string): number {
-    const index = ORDER.indexOf(path);
-    return index === -1 ? ORDER.length : index;
-}
-
-function inOrder<T extends { slug: string }>(hub: Kind, pages: readonly T[]): T[] {
-    return pages.toSorted((a, b) => rank(`/${hub}/${a.slug}`) - rank(`/${hub}/${b.slug}`));
-}
-
-function slugOf(id: string): string {
-    return id.slice(id.indexOf("/") + 1);
-}
-
-function fillSnippets<T>(data: T, snippets: Readonly<Record<string, string>>): T {
-    const filled = JSON.stringify(data).replaceAll(SNIPPET, (_, name: string) => {
-        if (!hasKey(snippets, name)) {
-            throw new Error(`content/snippets has no ${name}`);
+export async function fillSnippets<T extends object>(data: T, locale: SiteLocale): Promise<T> {
+    const entries = await collection("snippets", locale);
+    const snippets = new Map(entries.flatMap((entry) => (entry.items ?? []).map(({ name, value }) => [name, value])));
+    const filled = structuredClone(data);
+    const nodes: object[] = [filled];
+    for (const input of nodes) {
+        for (const [key, value] of Object.entries(input)) {
+            if (isString(value)) {
+                const text = value.replaceAll(SNIPPET, (_, name: string) => {
+                    const snippet = snippets.get(name);
+                    if (snippet === undefined) {
+                        throw new Error(`Missing ${locale} snippet ${name}`);
+                    }
+                    return snippet;
+                });
+                Reflect.set(input, key, text);
+            } else if (isObjectOrArray(value)) {
+                nodes.push(value);
+            }
         }
-        return JSON.stringify(snippets[name]).slice(1, -1);
-    });
-    return JSON.parse(filled);
+    }
+    return filled;
 }
 
-/** The pages of one kind written in a language, in the order the hubs list them. */
-export async function answerPages<K extends Kind>(kind: K, locale: SiteLocale): Promise<AnswerPage<K>[]> {
-    const snippets = await getEntry("snippets", locale);
-    const entries = await getCollection(kind, ({ id }) => id.startsWith(`${locale}/`));
-    return inOrder(
-        kind,
-        entries.map(({ data, id }) => ({ ...fillSnippets(data, snippets?.data ?? {}), slug: slugOf(id) }))
+function paragraphs(blocks: PortableTextBlock[]) {
+    return blocks.map(paragraphText);
+}
+
+function sections(items: GuideMoreBlock[] | undefined) {
+    return (items ?? []).map(({ anchor, title, body, sources }) => ({
+        id: anchor,
+        title,
+        body: paragraphs(body),
+        sources: sources?.map(({ url }) => url),
+    }));
+}
+
+function paths(items: { path: string }[] | undefined) {
+    return (items ?? [])
+        .map(({ path }) => path)
+        .filter((path): path is PageRef => path.startsWith("/") && !path.startsWith("//"));
+}
+
+function table(page: Guide) {
+    if (!page.table) {
+        return;
+    }
+    const grid = Option.getOrThrow(decodeGuideTable(page.table));
+    const { header, ...rows } = grid;
+    if (!header) {
+        return;
+    }
+    const width = [header.cell1, header.cell2, header.cell3].findLastIndex((cell) => cell !== undefined) + 1;
+    const cells = (row: typeof header) => [row.cell1 ?? "", row.cell2 ?? "", row.cell3 ?? ""].slice(0, width);
+    return {
+        caption: page.table_caption ?? "",
+        corner: header.label ?? "",
+        columns: cells(header),
+        rows: Object.entries(rows)
+            .toSorted(([a], [b]) => Number(a.slice(3)) - Number(b.slice(3)))
+            .map(([, row]) => ({ label: row.label ?? "", cells: cells(row) })),
+    };
+}
+
+function facts(items: Guide["facts"]) {
+    return (items ?? []).map((item) => ({ ...item, source: item.source ?? undefined }));
+}
+
+function common(page: Guide | Compare | Country | Help) {
+    const { title, lead, slug, faq, description, meta_title, updated, updatedAt } = page;
+    if (!slug) {
+        throw new Error(`Missing slug for ${title}`);
+    }
+    return {
+        title,
+        lead,
+        slug,
+        faq: faq ?? [],
+        meta: { title: meta_title ?? title, description: description ?? lead },
+        updated: new Date(updated ?? updatedAt),
+    };
+}
+
+export function comparison(page: Compare) {
+    const base = common(page);
+    const { rival, site, source, summary, verdict, crosslink } = page;
+    const checked = new Date(page.checked ?? base.updated);
+    const exportsChecked = new Date(page.exports_checked ?? base.updated);
+    const revised = base.updated > checked && base.updated > exportsChecked;
+    return {
+        ...base,
+        rival,
+        site,
+        source,
+        summary,
+        verdict,
+        crosslink,
+        checked: revised ? base.updated : checked,
+        exportsChecked: revised ? base.updated : exportsChecked,
+        related: paths(page.related),
+        rows: page.rows ?? [],
+        moving: facts(page.moving),
+        bestFor: { outlayr: page.best_for_outlayr, rival: page.best_for_rival },
+        fit: { outlayr: paragraphs(page.fit_outlayr), rival: paragraphs(page.fit_rival) },
+    };
+}
+
+export function country(page: Country) {
+    return {
+        ...common(page),
+        country: page.country,
+        sections: sections(page.sections),
+        links: paths(page.links),
+        facts: facts(page.facts),
+        summary: {
+            currencies: page.summary_currencies,
+            installments: page.summary_installments,
+            rates: page.summary_rates,
+        },
+    };
+}
+
+export function help(page: Help) {
+    return {
+        ...common(page),
+        date: new Date(page.date ?? page.createdAt),
+        more: sections(page.more),
+        related: paths(page.related),
+        steps: (page.steps ?? []).map(({ anchor, title, items }) => ({
+            id: anchor,
+            title,
+            items: (items ?? []).map(({ item }) => item),
+        })),
+    };
+}
+
+export function guide(page: Guide) {
+    const base = common(page);
+    return {
+        ...base,
+        body: page.body,
+        date: new Date(page.date ?? page.createdAt),
+        checked: new Date(page.checked ?? base.updated),
+        metaTitle: page.meta_title,
+        description: base.meta.description,
+        related: paths(page.related),
+        downloads: page.downloads,
+        apps: page.apps?.length
+            ? page.apps.map((app) => ({
+                  name: app.name,
+                  slug: app.app_slug,
+                  summary: app.summary,
+                  facts: (app.facts ?? []).map((item) => ({
+                      ...item,
+                      source: item.source ?? undefined,
+                      short: item.short ?? undefined,
+                  })),
+              }))
+            : undefined,
+        columns: page.columns?.map(({ label }) => label),
+        facts: facts(page.facts),
+        more: sections(page.more),
+        picked: page.picked && paragraphs(page.picked),
+        plateAlt: page.plate_alt,
+        sources: page.sources,
+        steps: page.steps,
+        table: table(page),
+        takeaways: page.takeaways?.map(({ text }) => text),
+        reading: page.reading_href
+            ? {
+                  href: page.reading_href,
+                  title: page.reading_title ?? "",
+                  label: page.reading_label ?? "",
+                  before: page.reading_before ?? "",
+                  link: page.reading_link ?? "",
+                  after: page.reading_after ?? "",
+              }
+            : undefined,
+    };
+}
+
+interface Answers {
+    compare: ReturnType<typeof comparison>;
+    countries: ReturnType<typeof country>;
+    guides: ReturnType<typeof guide>;
+    help: ReturnType<typeof help>;
+}
+export type AnswerPage<K extends keyof Answers> = Answers[K];
+
+export async function answerPages<K extends keyof Answers>(kind: K, locale: SiteLocale) {
+    const pages = await collection(kind, locale);
+    return fillSnippets(
+        pages
+            .filter((page): page is typeof page & { slug: string } => page.slug !== null)
+            .toSorted((a, b) => (a.position ?? Infinity) - (b.position ?? Infinity)),
+        locale
     );
 }
 
-export async function answerPage<K extends Kind>(kind: K, slug: string, locale: SiteLocale): Promise<AnswerPage<K>> {
-    const pages = await answerPages(kind, locale);
-    const page = pages.find((item) => item.slug === slug);
-    if (!page) {
-        throw new Error(`content/${kind} has no ${locale}/${slug}`);
-    }
-    return page;
-}
-
-/** Guides written as one document: market guides, and languages whose refresh outgrew the YAML fields. */
-export async function guideDocs(locale?: SiteLocale) {
-    const entries = await getCollection("guideDocs", ({ id }) => locale === undefined || id.startsWith(`${locale}/`));
-    return entries.map((entry) => ({ entry, slug: slugOf(entry.id), updated: entry.data.updated ?? entry.data.date }));
-}
-
 export async function guideCards(locale: SiteLocale) {
-    const [pages, docs] = await Promise.all([answerPages("guides", locale), guideDocs(locale)]);
-    return inOrder("guides", [
-        ...pages.map(({ lead, meta, slug, title }) => ({ lead, metaTitle: meta.title, slug, title })),
-        ...docs.map(({ entry: { data }, slug }) => ({
-            lead: data.lead,
-            metaTitle: data.title,
-            slug,
-            title: data.title,
-        })),
-    ]);
+    const pages = await answerPages("guides", locale);
+    return pages.map(guide);
 }
 
-/** Every slug of one kind, in any language. */
-export async function answerSlugs(kind: Kind): Promise<string[]> {
-    const entries = await getCollection(kind);
-    const docs = kind === "guides" ? await getCollection("guideDocs") : [];
-    const slugs = new Set([...entries, ...docs].map(({ id }) => slugOf(id)));
-    return inOrder(
-        kind,
-        [...slugs].map((slug) => ({ slug }))
-    ).map(({ slug }) => slug);
-}
-
-/** The cards for a page's related links, without the ones this language doesn't have. */
 export async function pageLinks(refs: readonly PageRef[], locale: SiteLocale): Promise<AnswerItem[]> {
     const { footer } = copyFor("site", locale);
     const { pages: tools } = copyFor("tools", locale);
+    const linksTo = (prefix: string) => refs.some((ref) => ref.startsWith(prefix));
     const [compare, countries, guides] = await Promise.all([
-        answerPages("compare", locale),
-        answerPages("countries", locale),
-        guideCards(locale),
+        linksTo("/compare/") ? answerPages("compare", locale) : [],
+        linksTo("/countries/") ? answerPages("countries", locale) : [],
+        linksTo("/guides/") ? answerPages("guides", locale) : [],
     ]);
     const cards = new Map<string, AnswerItem>();
     for (const { lead, slug, title } of countries) {
@@ -117,25 +239,9 @@ export async function pageLinks(refs: readonly PageRef[], locale: SiteLocale): P
         cards.set(`/compare/${slug}`, { kicker: footer.compare, name: title, path: `/compare/${slug}`, text: summary });
     }
     for (const [slug, { lead, title }] of Object.entries(tools)) {
-        cards.set(`/tools/${slug}`, { kicker: footer.tools, name: title, path: `/tools/${slug}`, text: lead });
+        if (isPublished(`/tools/${slug}`, locale)) {
+            cards.set(`/tools/${slug}`, { kicker: footer.tools, name: title, path: `/tools/${slug}`, text: lead });
+        }
     }
-    return refs
-        .filter((ref) => isPublished(ref, locale))
-        .map((ref) => {
-            const card = cards.get(ref);
-            if (!card) {
-                throw new Error(`No ${locale} page for related link ${ref}`);
-            }
-            return card;
-        });
-}
-
-/** getStaticPaths for `[...locale]/<kind>/[slug]`, one path per file. */
-export async function answerParams(kind: Kind) {
-    const entries = await getCollection(kind);
-    const docs = kind === "guides" ? await getCollection("guideDocs") : [];
-    return [...entries, ...docs].map(({ id }) => {
-        const locale = localeFromParam(id.slice(0, id.indexOf("/")));
-        return { params: { locale: localePrefix(locale) || undefined, slug: slugOf(id) } };
-    });
+    return refs.flatMap((ref) => cards.get(ref) ?? []);
 }

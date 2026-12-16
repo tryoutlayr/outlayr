@@ -1,15 +1,16 @@
-import { linkPrefix } from "@outlayr/shared/i18n";
+import { linkPrefix, localePrefix } from "@outlayr/shared/i18n";
 import type { SiteLocale } from "@outlayr/shared/i18n";
 import type { ComponentProps } from "react";
 
+import { isCmsPath } from "@/lib/cms-paths";
 import { useLocale } from "@/lib/copy";
 
 export type LocalizedTo = `/${string}`;
 
-/** The href of a page in the reader's language, or in English where that language has no such page. */
+/** CMS routes resolve unpublished translations on the server. */
 export function localizedHref(path: string, locale: SiteLocale): string {
     const [pathname = "/", hash] = path.split("#");
-    const prefix = linkPrefix(pathname, locale);
+    const prefix = isCmsPath(pathname) ? localePrefix(locale) : linkPrefix(pathname, locale);
     const localized = prefix ? `/${prefix}${pathname === "/" ? "" : pathname}` : pathname;
     return hash === undefined ? localized : `${localized}#${hash}`;
 }

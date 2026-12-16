@@ -2,7 +2,7 @@ import type { APIRoute } from "astro";
 
 import { fillPrices } from "@/lib/price-text";
 
-import pricingTemplate from "../../content/pricing.md?raw";
+import pricingTemplate from "../agent-text/pricing.md?raw";
 
 export const prerender = false;
 

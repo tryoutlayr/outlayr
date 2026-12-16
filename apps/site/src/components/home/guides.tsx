@@ -1,8 +1,6 @@
 import "./pricing.css";
-import { isPublished } from "@outlayr/shared/i18n";
-
 import { LocalizedLink } from "@/components/localized-link";
-import { useCopy, useLocale } from "@/lib/copy";
+import { useCopy } from "@/lib/copy";
 
 const PICKS = [
     "best-expense-tracker-apps",
@@ -15,11 +13,10 @@ const PICKS = [
 
 const STAGGER_CAP = 5;
 
-export function Guides() {
-    const { answerLinks, footer } = useCopy("site");
+export function Guides({ labels }: { labels: ReadonlyMap<string, string> }) {
+    const { footer } = useCopy("site");
     const { allGuides } = useCopy("about");
-    const { locale } = useLocale();
-    const picks = PICKS.filter((slug) => isPublished(`/guides/${slug}`, locale));
+    const picks = PICKS.filter((slug) => labels.has(slug));
     if (picks.length === 0) {
         return null;
     }
@@ -40,7 +37,7 @@ export function Guides() {
                     {picks.map((slug, index) => (
                         <li className="ld-guide-row ld-r" key={slug} style={{ "--i": Math.min(index, STAGGER_CAP) }}>
                             <LocalizedLink className="ld-guide" to={`/guides/${slug}`}>
-                                <span>{answerLinks.guides[slug]}</span>
+                                <span>{labels.get(slug)}</span>
                                 <span aria-hidden="true" className="ld-guide-arrow">
                                     →
                                 </span>

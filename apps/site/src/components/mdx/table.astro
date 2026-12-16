@@ -1,1 +1,57 @@
-<div><table><slot /></table></div>
+---
+import { PortableText } from "emdash/ui";
+
+import FeedLink from "@/components/blog/feed-link.astro";
+
+import Inline from "./inline.astro";
+import Link from "./link.astro";
+import Prose from "./prose.astro";
+
+interface Cell {
+    _key: string;
+    content: { _type: "span"; text: string; marks: string[] }[];
+    markDefs: { _type: string; _key: string }[];
+    colspan?: number;
+    rowspan?: number;
+}
+interface Props {
+    node: { feed?: boolean; rows: { cells: Cell[] }[]; hasHeaderRow?: boolean };
+}
+const { node } = Astro.props;
+const header = node.hasHeaderRow ? node.rows[0] : undefined;
+const rows = header ? node.rows.slice(1) : node.rows;
+const value = (cell: Cell) => [
+    { _type: "block" as const, _key: cell._key, style: "normal", children: cell.content, markDefs: cell.markDefs },
+];
+const components = {
+    mark: { link: node.feed ? FeedLink : Link, strong: Prose, em: Prose, code: Prose },
+    block: { normal: Inline },
+};
+---
+
+<div>
+    <table>
+        {header && (
+            <thead>
+                <tr>
+                    {header.cells.map((cell) => (
+                        <th colspan={cell.colspan} rowspan={cell.rowspan}>
+                            <PortableText components={components} value={value(cell)} />
+                        </th>
+                    ))}
+                </tr>
+            </thead>
+        )}
+        <tbody>
+            {rows.map((row) => (
+                <tr>
+                    {row.cells.map((cell) => (
+                        <td colspan={cell.colspan} rowspan={cell.rowspan}>
+                            <PortableText components={components} value={value(cell)} />
+                        </td>
+                    ))}
+                </tr>
+            ))}
+        </tbody>
+    </table>
+</div>

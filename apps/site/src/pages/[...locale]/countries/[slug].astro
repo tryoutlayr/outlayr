@@ -1,22 +1,15 @@
 ---
-import { isPublished } from "@outlayr/shared/i18n";
-
 import Country from "@/components/countries/country.astro";
-import { LIVE_COUNTRIES } from "@/components/countries/country-page";
-import { answerPages, answerParams } from "@/lib/answers";
+import { country, fillSnippets } from "@/lib/answers";
+import { detail } from "@/lib/cms";
 import { useLocale } from "@/lib/copy";
 
-export const getStaticPaths = async () => {
-    const paths = await answerParams("countries");
-    return paths.filter(({ params }) => !LIVE_COUNTRIES.has(params.slug ?? ""));
-};
-
+export const prerender = false;
 const { locale } = useLocale();
-const { slug } = Astro.params;
-const pages = await answerPages("countries", locale);
-if (!pages.some((item) => item.slug === slug) || !isPublished(`/countries/${slug}`, locale)) {
-    return new Response(null, { status: 404 });
+const data = await detail("countries", Astro.params.slug ?? "", locale);
+if (data instanceof Response) {
+    return data;
 }
 ---
 
-<Country slug={slug} />
+<Country page={country(await fillSnippets(data, locale))} />

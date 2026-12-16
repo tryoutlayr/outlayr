@@ -1,7 +1,7 @@
 ---
 import "@/index.css";
 import geist from "@fontsource-variable/geist/files/geist-latin-wght-normal.woff2?url";
-import { LANGUAGES, fallbackLocale, pageUrl, pathWithoutLocale, publishedLocales } from "@outlayr/shared/i18n";
+import { SITE_LOCALES, LANGUAGES, pageUrl, pathWithoutLocale, publishedLocales } from "@outlayr/shared/i18n";
 import { THEME_SCRIPT } from "@outlayr/shared/theme";
 import { SITE_URL } from "@outlayr/shared/urls";
 import type { HTMLAttributes } from "astro/types";
@@ -10,6 +10,9 @@ import { ConsentBanner } from "@/components/consent-banner";
 import { GetAppDialog } from "@/components/get-app-dialog";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
+import { navigationLabels } from "@/lib/cms";
+import { preferredLocale } from "@/lib/cms-paths";
+import { cacheContent, cmsRequest } from "@/lib/cms-request";
 import { useCopy, useLocale } from "@/lib/copy";
 import { imageMeta, ldJson } from "@/lib/seo";
 import type { MetaTag, ldJson as LdJson } from "@/lib/seo";
@@ -34,8 +37,18 @@ const { locale } = useLocale();
 const { hero, meta: home } = useCopy("home");
 // With build.format "file" a prerendered page sees its own file name.
 const path = pathWithoutLocale(Astro.url.pathname.replace(HTML_FILE, "")) || "/";
-const alternates = publishedLocales(path);
+const paths = cmsRequest.getStore()?.paths;
+const alternates = paths?.size ? SITE_LOCALES.filter((candidate) => paths.has(candidate)) : publishedLocales(path);
+const preferred = preferredLocale(path);
+const fallback = alternates.includes(preferred) ? preferred : (alternates[0] ?? locale);
 
+const comparisons =
+    chrome && !Astro.isPrerendered && (paths?.size || path === "/")
+        ? await navigationLabels("compare", locale)
+        : undefined;
+if (comparisons && paths?.size) {
+    cacheContent({ tags: ["compare"] });
+}
 const tags = new Map<string, MetaTag>();
 let title: string = home.title;
 const all: MetaTag[] = [
@@ -80,11 +93,11 @@ for (const tag of all) {
         {
             found
                 ? alternates.map((alternate) => (
-                      <link href={pageUrl(path, alternate)} hreflang={LANGUAGES[alternate].hreflang} rel="alternate" />
+                      <link href={pageUrl(paths?.get(alternate)??path, alternate)} hreflang={LANGUAGES[alternate].hreflang} rel="alternate" />
                   ))
                 : null
         }
-        {found ? <link href={pageUrl(path, fallbackLocale(path))} hreflang="x-default" rel="alternate" /> : null}
+        {found ? <link href={pageUrl(paths?.get(fallback)??path, fallback)} hreflang="x-default" rel="alternate" /> : null}
         <link as="font" crossorigin="anonymous" fetchpriority="high" href={geist} rel="preload" type="font/woff2" />
         {links.map((link) => <link {...link} />)}
         <link href="/favicon.svg" rel="icon" type="image/svg+xml" />
@@ -109,7 +122,7 @@ for (const tag of all) {
     <body class="flex min-h-dvh flex-col">
         {chrome ? <SiteHeader path={path} /> : null}
         <div class="flex-1"><slot /></div>
-        {chrome ? <SiteFooter path={path} /> : null}
+        {chrome ? <SiteFooter comparisons={comparisons} path={path} /> : null}
         <ConsentBanner />
         <GetAppDialog />
         <script>

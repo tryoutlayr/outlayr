@@ -1,10 +1,18 @@
 import { LANGUAGES, isPublished, localizedPath, publishedLocales } from "@outlayr/shared/i18n";
 
+import { cmsRequest } from "@/lib/cms-request";
 import { useCopy, useLocale } from "@/lib/copy";
 
 import { SELECT } from "./select";
 
 export function LanguageSwitch({ path }: { path: string }) {
+    const paths = cmsRequest.getStore()?.paths;
+    function destination(option: typeof locale) {
+        if (paths?.size) {
+            return paths.get(option) ?? "/";
+        }
+        return isPublished(path, option) ? path : "/";
+    }
     const { footer } = useCopy("site");
     const { locale } = useLocale();
     return (
@@ -16,7 +24,7 @@ export function LanguageSwitch({ path }: { path: string }) {
                         key={option}
                         lang={LANGUAGES[option].lang}
                         selected={option === locale}
-                        value={localizedPath(isPublished(path, option) ? path : "/", option)}
+                        value={localizedPath(destination(option), option)}
                     >
                         {LANGUAGES[option].name}
                     </option>

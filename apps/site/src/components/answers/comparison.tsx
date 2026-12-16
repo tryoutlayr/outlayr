@@ -1,35 +1,17 @@
-import { LANGUAGES, isPublished } from "@outlayr/shared/i18n";
-import type { SiteLocale } from "@outlayr/shared/i18n";
+import { LANGUAGES } from "@outlayr/shared/i18n";
 
 import type { AnswerItem } from "@/components/answer-hub";
 import { Icon } from "@/components/icon";
 import type { AnswerPage } from "@/lib/answers";
 import { useCopy, useLocale } from "@/lib/copy";
-import { EXPORTS_CHECKED, longDate, revised, rivalChecked } from "@/lib/site";
-import type { PageRef } from "@/lib/site";
+import { longDate } from "@/lib/site";
 
 import { Article, CompareTable, DELAYS, FactList, Linked, Questions } from "./article";
-
-// A line that points at a guide written for one market, so it exists in that language only.
-const CROSSLINKS = new Map<string, Partial<Record<SiteLocale, { href: PageRef; text: string }>>>([
-    [
-        "fintonic",
-        {
-            es: {
-                href: "/guides/fintonic-alternatives",
-                text: "¿Buscas más opciones? Mira las [alternativas a Fintonic](/guides/fintonic-alternatives), con y sin conectar el banco.",
-            },
-        },
-    ],
-]);
 
 export function Comparison({ cards, page }: { cards: readonly AnswerItem[]; page: AnswerPage<"compare"> }) {
     const { labels } = useCopy("answers");
     const { locale } = useLocale();
-    const { slug } = page;
-    const checked = revised(`/compare/${slug}`, locale, rivalChecked(slug));
-    const exportsChecked = revised(`/compare/${slug}`, locale, EXPORTS_CHECKED);
-    const crosslink = CROSSLINKS.get(slug)?.[locale];
+    const { checked, exportsChecked, crosslink } = page;
     const sides = [
         { items: page.fit.outlayr, name: "Outlayr", tone: "text-tint" },
         { items: page.fit.rival, name: page.rival, tone: "text-muted" },
@@ -44,9 +26,9 @@ export function Comparison({ cards, page }: { cards: readonly AnswerItem[]; page
                     <p className="mt-4 max-w-[680px] text-lg delay-200 md:text-xl" data-reveal>
                         {page.verdict}
                     </p>
-                    {crosslink && isPublished(crosslink.href, locale) ? (
+                    {crosslink ? (
                         <p className="text-muted mt-4 max-w-[680px] delay-200" data-reveal>
-                            <Linked text={crosslink.text} />
+                            <Linked text={crosslink} />
                         </p>
                     ) : null}
                 </>

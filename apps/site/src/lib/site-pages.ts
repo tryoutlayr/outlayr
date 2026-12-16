@@ -1,85 +1,64 @@
-import { DEFAULT_LOCALE } from "@outlayr/shared/i18n";
-import { getCollection } from "astro:content";
+import { DEFAULT_LOCALE, SITE_LOCALES, publishedLocales } from "@outlayr/shared/i18n";
+import type { SiteLocale } from "@outlayr/shared/i18n";
 
-import { answerSlugs, guideDocs } from "./answers";
+import { collection, hubs } from "./cms";
 import { copyFor } from "./copy";
 import { hasKey } from "./has-key";
-import { postDay } from "./posts";
 import { RATE_MARKETS } from "./rates";
 import type { RateSlug } from "./rates";
-import {
-    CALCULATORS_UPDATED,
-    COUNTRIES_UPDATED,
-    GUIDES_PUBLISHED,
-    HELP_UPDATED,
-    PAGES_UPDATED,
-    compareUpdated,
-    guideUpdated,
-    lastRevised,
-    LEGAL_DAYS,
-} from "./site";
+import { CALCULATORS_UPDATED, PAGES_UPDATED } from "./site";
 
-type SitePage = [path: string, updated: Date | null];
+interface Page {
+    path: string;
+    updated: Date | null;
+}
 
-export async function sitePages(rateDays: ReadonlyMap<RateSlug, Date | null>): Promise<SitePage[]> {
-    const { pages: tools } = copyFor("tools", DEFAULT_LOCALE);
-    const [compare, countries, guides, articles, docs, entries] = await Promise.all([
-        answerSlugs("compare"),
-        answerSlugs("countries"),
-        answerSlugs("guides"),
-        answerSlugs("help"),
-        guideDocs(),
-        getCollection("posts"),
-    ]);
-    const rivals = compare.map((slug): [string, Date] => [
-        `/compare/${slug}`,
-        lastRevised(`/compare/${slug}`, compareUpdated(slug)),
-    ]);
-    // A guide's newest language decides its date.
-    const answers = guides.map((slug): [string, Date] => {
-        const path = `/guides/${slug}`;
-        const days = docs.filter((doc) => doc.slug === slug).map((doc) => postDay(doc.updated).getTime());
-        if (hasKey(GUIDES_PUBLISHED, slug)) {
-            days.push(lastRevised(path, guideUpdated(slug)).getTime());
+function staticPage(path: string, updated: Date | null) {
+    return new Map(publishedLocales(path).map((locale) => [locale, { path, updated }]));
+}
+
+async function cmsPages(kind: keyof typeof hubs) {
+    const hub = hubs[kind];
+    const pages = new Map<string, Map<SiteLocale, Page>>();
+    const lists = await Promise.all(
+        SITE_LOCALES.map(async (locale) => {
+            const entries = await collection(kind, locale);
+            return { locale, entries };
+        })
+    );
+    const index = new Map<SiteLocale, Page>();
+    for (const { locale, entries } of lists) {
+        for (const entry of entries) {
+            if (!entry.slug) {
+                continue;
+            }
+            const path = `${hub}/${entry.slug}`;
+            const group = "translationGroup" in entry && entry.translationGroup ? String(entry.translationGroup) : path;
+            const variants = pages.get(group) ?? new Map<SiteLocale, Page>();
+            const updated = entry.updatedAt;
+            variants.set(locale, { path, updated });
+            pages.set(group, variants);
+            const previous = index.get(locale)?.updated;
+            if (hub && (!previous || previous < updated)) {
+                index.set(locale, { path: hub, updated });
+            }
         }
-        return [path, new Date(Math.max(...days))];
-    });
-    const countryPages = countries.map((slug): [string, Date] => [`/countries/${slug}`, COUNTRIES_UPDATED]);
-    // Keyed by path, so a post in five languages is one sitemap entry with its alternates.
-    const posts = [
-        ...new Map(
-            entries.map(({ data, id }) => [
-                `/blog/${id.slice(id.indexOf("/") + 1)}`,
-                postDay(data.published ?? data.date),
-            ])
-        ).entries(),
-    ];
+    }
+    return [...(index.size ? [index] : []), ...pages.values()];
+}
+
+export async function sitePages(rateDays: ReadonlyMap<RateSlug, Date | null>) {
+    const { pages: tools } = copyFor("tools", DEFAULT_LOCALE);
+    const kinds = Object.keys(hubs).filter((kind) => hasKey(hubs, kind));
+    const groups = await Promise.all(kinds.map(cmsPages));
     return [
-        ["/", PAGES_UPDATED["/"]],
-        ["/pricing", PAGES_UPDATED["/pricing"]],
-        ["/support", PAGES_UPDATED["/support"]],
-        ["/about", PAGES_UPDATED["/about"]],
-        ["/brand", PAGES_UPDATED["/brand"]],
-        ["/open", PAGES_UPDATED["/open"]],
-        ["/faq", PAGES_UPDATED["/faq"]],
-        ["/terms", LEGAL_DAYS.terms],
-        ["/privacy", LEGAL_DAYS.privacy],
-        ["/delete-account", LEGAL_DAYS["delete-account"]],
-        ["/help", HELP_UPDATED],
-        ["/countries", COUNTRIES_UPDATED],
-        ["/guides", new Date(Math.max(...answers.map(([, updated]) => updated.getTime())))],
-        ["/compare", new Date(Math.max(...rivals.map(([, checked]) => checked.getTime())))],
-        ["/tools", PAGES_UPDATED["/tools"]],
-        ["/blog", posts.length > 0 ? new Date(Math.max(...posts.map(([, updated]) => updated.getTime()))) : null],
-        ...answers,
-        ...countryPages,
-        ...articles.map((slug): [string, Date] => [`/help/${slug}`, HELP_UPDATED]),
-        ...posts,
-        // Rate pages change every business day; the feed's own date is what gets them recrawled.
-        ...Object.keys(tools).map((slug): SitePage => [
-            `/tools/${slug}`,
-            hasKey(RATE_MARKETS, slug) ? (rateDays.get(slug) ?? null) : CALCULATORS_UPDATED,
-        ]),
-        ...rivals,
+        ...Object.entries(PAGES_UPDATED).map(([path, updated]) => staticPage(path, updated)),
+        ...groups.flat(),
+        ...Object.keys(tools).map((slug) =>
+            staticPage(
+                `/tools/${slug}`,
+                hasKey(RATE_MARKETS, slug) ? (rateDays.get(slug) ?? null) : CALCULATORS_UPDATED
+            )
+        ),
     ];
 }

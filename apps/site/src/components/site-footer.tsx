@@ -83,7 +83,7 @@ function Column({ links, step, title }: { links: FootLink[]; step: number; title
     );
 }
 
-export function SiteFooter({ path }: { path: string }) {
+export function SiteFooter({ path, comparisons }: { path: string; comparisons?: ReadonlyMap<string, string> }) {
     const { answerLinks, footer, nav } = useCopy("site");
     const { locale } = useLocale();
     const product: FootLink[] = [
@@ -103,15 +103,10 @@ export function SiteFooter({ path }: { path: string }) {
         { id: "faq", label: footer.faq, to: "/faq" },
     ];
     const compare: FootLink[] = [
-        { href: localizedPath("/compare/ynab", locale), id: "ynab", label: answerLinks.compare.ynab },
-        { href: localizedPath("/compare/monarch", locale), id: "monarch", label: answerLinks.compare.monarch },
-        { href: localizedPath("/compare/copilot", locale), id: "copilot", label: answerLinks.compare.copilot },
-        {
-            href: localizedPath("/compare/everydollar", locale),
-            id: "everydollar",
-            label: answerLinks.compare.everydollar,
-        },
-        { href: localizedPath("/compare/spendee", locale), id: "spendee", label: answerLinks.compare.spendee },
+        ...(["ynab", "monarch", "copilot", "everydollar", "spendee"] as const).flatMap((id) => {
+            const label = comparisons ? comparisons.get(id) : answerLinks.compare[id];
+            return label ? [{ href: localizedPath(`/compare/${id}`, locale), id, label }] : [];
+        }),
         { id: "all", label: footer.all, to: "/compare" },
     ];
     const company: FootLink[] = [

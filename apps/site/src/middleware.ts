@@ -1,6 +1,7 @@
 import { isSiteLocale, localeFromParam } from "@outlayr/shared/i18n";
 import { defineMiddleware, sequence } from "astro:middleware";
 
+import { cmsRequest } from "@/lib/cms-request";
 import { inLocale } from "@/lib/copy";
 import { canonicalRedirect, isEmDash } from "@/server/canonical";
 import { missingAsset, secureResponse } from "@/server/headers";
@@ -27,7 +28,7 @@ const localize = defineMiddleware((context, next) => {
     if (locale !== undefined && !isSiteLocale(locale)) {
         return new Response(null, { status: 404 });
     }
-    return inLocale(localeFromParam(first), next);
+    return cmsRequest.run({ context, paths: new Map() }, () => inLocale(localeFromParam(first), next));
 });
 
 export const onRequest = sequence(secure, localize);

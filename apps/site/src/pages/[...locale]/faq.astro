@@ -6,9 +6,8 @@ import Base from "@/layouts/base.astro";
 import { answerPages } from "@/lib/answers";
 import { useCopy, useLocale } from "@/lib/copy";
 import { faqPage, ldJson, pageMeta, webPage } from "@/lib/seo";
-import { localeParams } from "@/lib/static-paths";
 
-export const getStaticPaths = () => localeParams("/faq").map((params) => ({ params }));
+export const prerender = false;
 
 const { locale } = useLocale();
 const { lead, meta } = useCopy("faq");

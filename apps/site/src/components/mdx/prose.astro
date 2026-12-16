@@ -1,0 +1,10 @@
+---
+interface Props {
+    node: { _type: string; style?: string; markType?: string; anchor?: string };
+}
+const { node } = Astro.props;
+const kind = node.markType ?? node.style;
+const Tag = kind === "strong" || kind === "em" || kind === "code" || kind === "h2" || kind === "h3" ? kind : "p";
+---
+
+<Tag id={node.anchor}><slot /></Tag>

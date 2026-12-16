@@ -42,7 +42,7 @@ function siteCompat(): Plugin {
     };
 }
 
-// Node prerenders file-backed pages and cannot import the Worker bindings in EmDash middleware.
+// Node prerenders static pages and cannot import the Worker bindings in EmDash middleware.
 function prerenderWithoutCms(): Plugin {
     const id = "\0outlayr:skip-cms";
     return {
@@ -119,7 +119,7 @@ cms.hooks["astro:config:setup"] = async (context) => {
         ...context,
         // EmDash also claims the ledger MCP server's RFC 9728 discovery endpoint.
         injectRoute(route) {
-            if (route.pattern !== "/.well-known/oauth-protected-resource") {
+            if (route.pattern !== "/.well-known/oauth-protected-resource" && !route.pattern.startsWith("/sitemap")) {
                 context.injectRoute(route);
             }
         },

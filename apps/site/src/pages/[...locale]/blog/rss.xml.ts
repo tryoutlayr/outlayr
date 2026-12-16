@@ -1,14 +1,12 @@
-import mdxRenderer from "@astrojs/mdx/server.js";
 import { LANGUAGES, localeFromParam, pageUrl } from "@outlayr/shared/i18n";
 import type { SiteLocale } from "@outlayr/shared/i18n";
-import type { APIRoute, GetStaticPaths } from "astro";
+import type { APIRoute } from "astro";
 import { experimental_AstroContainer as AstroContainer } from "astro/container";
-import { render } from "astro:content";
 
-import FeedLink from "@/components/blog/feed-link.astro";
+import Body from "@/components/mdx/body.astro";
 import { copyFor } from "@/lib/copy";
 import { postDay, postsIn } from "@/lib/posts";
-import { localeParams } from "@/lib/static-paths";
+import { RSS_HEADERS } from "@/server/headers";
 
 const XML_SPECIAL = /[&<>"]/gu;
 const XML_ENTITIES = new Map([
@@ -26,21 +24,11 @@ function cdata(html: string): string {
     return `<![CDATA[${html.replaceAll("]]>", "]]]]><![CDATA[>")}]]>`;
 }
 
-const container = AstroContainer.create().then((created) => {
-    created.addServerRenderer({ name: "astro:jsx", renderer: mdxRenderer });
-    return created;
-});
-
-async function postHtml(entry: Awaited<ReturnType<typeof postsIn>>[number]["entry"]): Promise<string> {
-    const { Content } = await render(entry);
-    const renderer = await container;
-    return renderer.renderToString(Content, { props: { components: { a: FeedLink } } });
-}
-
 async function feed(locale: SiteLocale): Promise<string> {
     const blog = copyFor("blog", locale);
     const self = pageUrl("/blog/rss.xml", locale);
     const posts = await postsIn(locale);
+    const renderer = await AstroContainer.create();
     const items = await Promise.all(
         posts.map(async (post) => {
             const url = pageUrl(`/blog/${post.slug}`, locale);
@@ -51,7 +39,7 @@ async function feed(locale: SiteLocale): Promise<string> {
                 `<guid isPermaLink="true">${url}</guid>`,
                 `<pubDate>${postDay(post.published ?? post.date).toUTCString()}</pubDate>`,
                 `<description>${escapeXml(post.lead)}</description>`,
-                `<content:encoded>${cdata(await postHtml(post.entry))}</content:encoded>`,
+                `<content:encoded>${cdata(await renderer.renderToString(Body, { props: { body: post.body, feed: true } }))}</content:encoded>`,
                 "</item>",
             ].join("");
         })
@@ -71,6 +59,7 @@ async function feed(locale: SiteLocale): Promise<string> {
     ].join("\n");
 }
 
-export const getStaticPaths = (() => localeParams("/blog").map((params) => ({ params }))) satisfies GetStaticPaths;
+export const prerender = false;
 
-export const GET: APIRoute = async ({ params }) => new Response(await feed(localeFromParam(params.locale)));
+export const GET: APIRoute = async ({ params }) =>
+    new Response(await feed(localeFromParam(params.locale)), { headers: RSS_HEADERS });

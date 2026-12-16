@@ -1,7 +1,8 @@
 import { pageUrl } from "@outlayr/shared/i18n";
 import { SITE_URL } from "@outlayr/shared/urls";
+import { portableTextToMarkdown } from "emdash/client";
 
-import { answerPages, guideCards, guideDocs } from "./answers";
+import { answerPages, guideCards, comparison, country } from "./answers";
 import type { AnswerPage } from "./answers";
 import { copyFor } from "./copy";
 import { llmsTxt } from "./llms-txt";
@@ -30,6 +31,13 @@ function row(cells: readonly string[]): string {
 
 function guideText(path: string, guide: Guide): string {
     const lines = [`## ${guide.title}`, pageUrl(path, "en"), guide.lead];
+    if (guide.body?.length) {
+        return [
+            ...lines,
+            portableTextToMarkdown(guide.body).trim().replaceAll(SITE_LINK, `](${SITE_URL}/`),
+            ...questions(guide.faq),
+        ].join("\n\n");
+    }
     if (guide.takeaways) {
         lines.push(list(guide.takeaways));
     }
@@ -79,17 +87,7 @@ function compareText(page: AnswerPage<"compare">): string {
     ].join("\n\n");
 }
 
-function guideDocText({ entry: { body = "", data }, slug }: Awaited<ReturnType<typeof guideDocs>>[number]): string {
-    return [
-        `## ${data.title}`,
-        pageUrl(`/guides/${slug}`, "en"),
-        data.lead,
-        body.trim().replaceAll(SITE_LINK, `](${SITE_URL}/`),
-        ...questions(data.faq),
-    ].join("\n\n");
-}
-
-function postText({ body = "", ...post }: Post): string {
+function postText({ body, ...post }: Post): string {
     return [
         `## ${post.title}`,
         pageUrl(`/blog/${post.slug}`, "en"),
@@ -99,7 +97,7 @@ function postText({ body = "", ...post }: Post): string {
                   `${post.figure.from.label}: ${post.figure.from.value}. ${post.figure.to.label}: ${post.figure.to.value}.`,
               ]
             : []),
-        body.trim().replaceAll(SITE_LINK, `](${SITE_URL}/`),
+        portableTextToMarkdown(body).trim().replaceAll(SITE_LINK, `](${SITE_URL}/`),
         ...(post.shipped.length > 0
             ? [
                   "### Shipped",
@@ -116,28 +114,22 @@ function postText({ body = "", ...post }: Post): string {
 
 export async function llmsFull(): Promise<string> {
     const { citable } = copyFor("site", "en");
-    const [cards, guides, docs, countries, compare, posts] = await Promise.all([
+    const [guides, countries, compare, posts] = await Promise.all([
         guideCards("en"),
-        answerPages("guides", "en"),
-        guideDocs("en"),
         answerPages("countries", "en"),
         answerPages("compare", "en"),
         postsIn("en"),
-    ]);
-    const guideTexts = new Map([
-        ...guides.map((guide) => [guide.slug, guideText(`/guides/${guide.slug}`, guide)] as const),
-        ...docs.map((doc) => [doc.slug, guideDocText(doc)] as const),
     ]);
     return [
         llmsTxt.trim(),
         "# Full text",
         citable(usPrices("en")),
         "# Guides",
-        ...cards.map(({ slug }) => guideTexts.get(slug)),
+        ...guides.map((guide) => guideText(`/guides/${guide.slug}`, guide)),
         "# Countries",
-        ...countries.map((page) => guideText(`/countries/${page.slug}`, { ...page, more: page.sections })),
+        ...countries.map(country).map((page) => guideText(`/countries/${page.slug}`, { ...page, more: page.sections })),
         "# Comparisons",
-        ...compare.map(compareText),
+        ...compare.map(comparison).map(compareText),
         "# Build log",
         ...posts.map(postText),
     ].join("\n\n");

@@ -1,12 +1,13 @@
 ---
-import serif from "@/assets/fonts/fraunces-latin-400.woff2?url";
 import mono from "@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2?url";
 import rounded from "@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2?url";
 
+import serif from "@/assets/fonts/fraunces-latin-400.woff2?url";
 import { demoCast } from "@/components/app-ui/cast";
 import { Home } from "@/components/home/home";
 import IslandCopy from "@/components/island-copy.astro";
 import Base from "@/layouts/base.astro";
+import { navigationLabels } from "@/lib/cms";
 import { useCopy, useLocale } from "@/lib/copy";
 import { getHomeStats } from "@/lib/open-stats";
 import { pageMeta } from "@/lib/seo";
@@ -26,7 +27,7 @@ const { locale } = useLocale();
 const { meta } = useCopy("home");
 const { categories, chips, expense, inTwo, monthly, today, withName, yesterday, yourHalf } = useCopy("landing-close");
 const visitor = visitorCountry(Astro);
-const stats = await getHomeStats();
+const [stats, guides] = await Promise.all([getHomeStats(), navigationLabels("guides", locale)]);
 
 Astro.response.headers.set("Link", AGENT_LINKS);
 ---
@@ -41,7 +42,7 @@ Astro.response.headers.set("Link", AGENT_LINKS);
     }))}
     meta={pageMeta(meta.title, meta.description, { kind: "home", locale })}
 >
-    <Home cast={demoCast(visitor, locale)} now={new Date()} rating={getStoreRating()} stats={stats} visitor={visitor} />
+    <Home guides={guides} cast={demoCast(visitor, locale)} now={new Date()} rating={getStoreRating()} stats={stats} visitor={visitor} />
     <IslandCopy
         copy={{
             "landing-close": {

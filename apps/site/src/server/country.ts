@@ -15,7 +15,7 @@ export function visitorCountry({
     // Only share a render if Workers Cache can see the same country the page used.
     if (cache.enabled && country && header === country && !request.headers.has("authorization")) {
         response.headers.set("Cache-Control", "no-cache");
-        cache.set({ maxAge: 600 });
+        cache.set({ maxAge: 600, tags: ["guides", "compare"] });
     }
     return country;
 }

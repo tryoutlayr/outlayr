@@ -1,0 +1,29 @@
+---
+import type { PortableTextBlock } from "emdash";
+import { PortableText } from "emdash/ui";
+
+import FeedLink from "@/components/blog/feed-link.astro";
+import { headings, renderBlock } from "@/lib/text";
+
+import Bullet from "./bullet.astro";
+import Link from "./link.astro";
+import Prose from "./prose.astro";
+import Table from "./table.astro";
+
+interface Props {
+    body: PortableTextBlock[];
+    feed?: boolean;
+}
+
+const { body, feed } = Astro.props;
+const anchors = new Map(headings(body).map(({ key, id }) => [key, id]));
+const value = body.map((block) => (feed && block._type === "table" ? { ...block, feed } : renderBlock(block, anchors)));
+const components = {
+    block: { normal: Prose, h2: Prose, h3: Prose },
+    listItem: { bullet: Bullet },
+    mark: { link: feed ? FeedLink : Link, strong: Prose, em: Prose, code: Prose },
+    type: { table: Table },
+};
+---
+
+<PortableText components={components} value={value} />

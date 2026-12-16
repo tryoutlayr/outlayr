@@ -1,39 +1,33 @@
 ---
-import { render } from "astro:content";
-import { LANGUAGES, SITE_LOCALES, localePrefix } from "@outlayr/shared/i18n";
+import { LANGUAGES } from "@outlayr/shared/i18n";
 
 import { BlogPost } from "@/components/blog/post";
-import MdxLink from "@/components/mdx/link.astro";
-import MdxTable from "@/components/mdx/table.astro";
+import Body from "@/components/mdx/body.astro";
 import Base from "@/layouts/base.astro";
+import { detail } from "@/lib/cms";
 import { useLocale } from "@/lib/copy";
-import { postDay, postsIn } from "@/lib/posts";
+import { postDay, postData, postsIn } from "@/lib/posts";
 import { answerTrail, article, branded, faqPage, ldJson, pageMeta } from "@/lib/seo";
 
-export const getStaticPaths = async () => {
-    const lists = await Promise.all(SITE_LOCALES.map(async (locale) => ({ locale, posts: await postsIn(locale) })));
-    return lists.flatMap(({ locale, posts }) =>
-        posts.map((post) => ({ params: { locale: localePrefix(locale) || undefined, slug: post.slug } }))
-    );
-};
+export const prerender = false;
 
 const { locale } = useLocale();
-const { slug } = Astro.params;
+const { slug = "" } = Astro.params;
+const data = await detail("posts", slug, locale);
+if (data instanceof Response) {
+    return data;
+}
 const posts = await postsIn(locale);
 const index = posts.findIndex((post) => post.slug === slug);
-const found = posts[index];
-if (!found) {
-    throw new Error(`No post ${slug} in ${locale}`);
-}
+const found = postData(data);
 const next = posts[index + 1] ?? posts[index - 1] ?? null;
-const { entry, ...fields } = found;
+const { body, ...fields } = found;
 const post = {
     ...fields,
     next: next ? { slug: next.slug, title: next.title } : null,
     published: found.published ?? found.date,
 };
 const published = postDay(post.published);
-const { Content } = await render(entry);
 ---
 
 <Base
@@ -60,6 +54,6 @@ const { Content } = await render(entry);
     ]}
 >
     <BlogPost post={post}>
-        <Content components={{ a: MdxLink, table: MdxTable }} />
+        <Body body={body} />
     </BlogPost>
 </Base>

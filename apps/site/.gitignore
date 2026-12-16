@@ -12,3 +12,4 @@
 .dev.vars*
 
 .emdash/migrations.json
+/seed/.content.json

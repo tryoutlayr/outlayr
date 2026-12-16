@@ -1,21 +1,15 @@
 ---
-import { isPublished, localePrefix, publishedLocales } from "@outlayr/shared/i18n";
+import { isPublished } from "@outlayr/shared/i18n";
 
 import Tool from "@/components/tools/tool.astro";
-import { copyFor, useCopy, useLocale } from "@/lib/copy";
+import { useCopy, useLocale } from "@/lib/copy";
 import { hasKey } from "@/lib/has-key";
 import { RATE_MARKETS } from "@/lib/rates";
 
-export const getStaticPaths = () =>
-    publishedLocales("/tools").flatMap((locale) => {
-        const prefix = localePrefix(locale) || undefined;
-        return Object.keys(copyFor("tools", locale).pages)
-            .filter((slug) => !hasKey(RATE_MARKETS, slug) && isPublished(`/tools/${slug}`, locale))
-            .map((slug) => ({ params: { locale: prefix, slug } }));
-    });
+export const prerender = false;
 
 const { locale } = useLocale();
-const { slug } = Astro.params;
+const { slug = "" } = Astro.params;
 if (!hasKey(useCopy("tools").pages, slug) || !isPublished(`/tools/${slug}`, locale) || hasKey(RATE_MARKETS, slug)) {
     return new Response(null, { status: 404 });
 }

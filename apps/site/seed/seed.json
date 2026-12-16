@@ -299,13 +299,13 @@
                     "slug": "date",
                     "label": "Date",
                     "type": "datetime",
-                    "translatable": false
+                    "translatable": true
                 },
                 {
                     "slug": "updated",
                     "label": "Updated",
                     "type": "datetime",
-                    "translatable": false
+                    "translatable": true
                 },
                 {
                     "slug": "faq",
@@ -332,7 +332,6 @@
                     "slug": "related",
                     "label": "Related",
                     "type": "repeater",
-                    "translatable": false,
                     "validation": {
                         "subFields": [
                             {
@@ -342,7 +341,8 @@
                                 "required": true
                             }
                         ]
-                    }
+                    },
+                    "translatable": true
                 },
                 {
                     "slug": "downloads",
@@ -581,6 +581,28 @@
                             }
                         ]
                     }
+                },
+                {
+                    "slug": "meta_title",
+                    "label": "SEO title",
+                    "type": "string"
+                },
+                {
+                    "slug": "position",
+                    "label": "Hub order",
+                    "type": "integer",
+                    "translatable": false
+                },
+                {
+                    "slug": "checked",
+                    "label": "Checked",
+                    "type": "datetime",
+                    "translatable": false
+                },
+                {
+                    "slug": "link_label",
+                    "label": "Short link label",
+                    "type": "string"
                 }
             ],
             "urlPattern": "/guides/{slug}"
@@ -737,7 +759,6 @@
                     "slug": "related",
                     "label": "Related",
                     "type": "repeater",
-                    "translatable": false,
                     "validation": {
                         "subFields": [
                             {
@@ -747,7 +768,52 @@
                                 "required": true
                             }
                         ]
-                    }
+                    },
+                    "translatable": true
+                },
+                {
+                    "slug": "meta_title",
+                    "label": "SEO title",
+                    "type": "string"
+                },
+                {
+                    "slug": "description",
+                    "label": "Description",
+                    "type": "text"
+                },
+                {
+                    "slug": "position",
+                    "label": "Hub order",
+                    "type": "integer",
+                    "translatable": false
+                },
+                {
+                    "slug": "updated",
+                    "label": "Updated",
+                    "type": "datetime",
+                    "translatable": true
+                },
+                {
+                    "slug": "checked",
+                    "label": "Checked",
+                    "type": "datetime",
+                    "translatable": false
+                },
+                {
+                    "slug": "link_label",
+                    "label": "Short link label",
+                    "type": "string"
+                },
+                {
+                    "slug": "exports_checked",
+                    "label": "Exports checked",
+                    "type": "datetime",
+                    "translatable": false
+                },
+                {
+                    "slug": "crosslink",
+                    "label": "Guide link",
+                    "type": "text"
                 }
             ],
             "urlPattern": "/compare/{slug}"
@@ -864,6 +930,28 @@
                             }
                         ]
                     }
+                },
+                {
+                    "slug": "meta_title",
+                    "label": "SEO title",
+                    "type": "string"
+                },
+                {
+                    "slug": "description",
+                    "label": "Description",
+                    "type": "text"
+                },
+                {
+                    "slug": "position",
+                    "label": "Hub order",
+                    "type": "integer",
+                    "translatable": false
+                },
+                {
+                    "slug": "updated",
+                    "label": "Updated",
+                    "type": "datetime",
+                    "translatable": false
                 }
             ],
             "urlPattern": "/countries/{slug}"
@@ -938,6 +1026,34 @@
                             }
                         ]
                     }
+                },
+                {
+                    "slug": "meta_title",
+                    "label": "SEO title",
+                    "type": "string"
+                },
+                {
+                    "slug": "description",
+                    "label": "Description",
+                    "type": "text"
+                },
+                {
+                    "slug": "position",
+                    "label": "Hub order",
+                    "type": "integer",
+                    "translatable": false
+                },
+                {
+                    "slug": "updated",
+                    "label": "Updated",
+                    "type": "datetime",
+                    "translatable": false
+                },
+                {
+                    "slug": "date",
+                    "label": "Published",
+                    "type": "datetime",
+                    "translatable": false
                 }
             ],
             "urlPattern": "/help/{slug}"
@@ -971,6 +1087,12 @@
                     "label": "Body",
                     "type": "portableText",
                     "required": true
+                },
+                {
+                    "slug": "effective",
+                    "label": "Effective or last checked",
+                    "type": "datetime",
+                    "translatable": false
                 }
             ],
             "urlPattern": "/{slug}"
@@ -989,14 +1111,35 @@
                     "translatable": false
                 },
                 {
+                    "slug": "items",
+                    "label": "Snippets",
+                    "type": "repeater",
+                    "validation": {
+                        "subFields": [
+                            {
+                                "slug": "name",
+                                "label": "Name",
+                                "type": "string",
+                                "required": true
+                            },
+                            {
+                                "slug": "value",
+                                "label": "Value",
+                                "type": "text",
+                                "required": true
+                            }
+                        ]
+                    }
+                },
+                {
                     "slug": "value",
-                    "label": "Value",
+                    "label": "Language",
                     "type": "text",
                     "required": true
                 }
             ],
             "routable": false,
-            "titleField": "name"
+            "titleField": "value"
         }
     ]
 }

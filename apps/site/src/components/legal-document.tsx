@@ -2,13 +2,10 @@ import { LANGUAGES } from "@outlayr/shared/i18n";
 import type { ReactNode } from "react";
 
 import { useCopy, useLocale } from "@/lib/copy";
-import { legalDate } from "@/lib/site";
-import type { LEGAL_DAYS } from "@/lib/site";
+import { longDate } from "@/lib/site";
 
 import { Icon } from "./icon";
 import { ASIDE, COLUMNS, Page } from "./page";
-
-type LegalSlug = keyof typeof LEGAL_DAYS;
 
 interface Clause {
     id: string;
@@ -37,6 +34,7 @@ function Contents({ toc }: { toc: readonly Clause[] }) {
 
 export function LegalDocument({
     children,
+    day,
     intro,
     slug,
     title,
@@ -44,7 +42,8 @@ export function LegalDocument({
 }: {
     children?: ReactNode;
     intro: string;
-    slug: LegalSlug;
+    day: string;
+    slug: string;
     title: string;
     toc: readonly Clause[];
 }) {
@@ -54,7 +53,7 @@ export function LegalDocument({
     const dated = slug === "delete-account" ? legal.updated : legal.effective;
 
     return (
-        <Page lead={intro} meta={dated({ date: legalDate(slug, LANGUAGES[locale].date) })} title={title}>
+        <Page lead={intro} meta={dated({ date: longDate(new Date(day), LANGUAGES[locale].date) })} title={title}>
             <details className="group bg-surface mt-12 rounded-3xl lg:hidden print:hidden">
                 <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-4 px-6 py-4 font-mono text-xs [&::-webkit-details-marker]:hidden">
                     {legal.contents}

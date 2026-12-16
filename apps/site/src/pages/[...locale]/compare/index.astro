@@ -4,13 +4,17 @@ import { pageUrl } from "@outlayr/shared/i18n";
 import { AnswerHub } from "@/components/answer-hub";
 import Base from "@/layouts/base.astro";
 import { answerPages } from "@/lib/answers";
+import { cmsHub } from "@/lib/cms";
 import { useCopy, useLocale } from "@/lib/copy";
 import { hubTrail, itemList, ldJson, pageMeta } from "@/lib/seo";
-import { localeParams } from "@/lib/static-paths";
 
-export const getStaticPaths = () => localeParams("/compare").map((params) => ({ params }));
+export const prerender = false;
 
 const { locale } = useLocale();
+const redirect = await cmsHub("compare", locale);
+if (redirect) {
+    return redirect;
+}
 const { compare } = useCopy("answers").hubs;
 const pages = await answerPages("compare", locale);
 ---

@@ -16,11 +16,12 @@ import { Ways } from "./ways";
 
 interface HomeProps extends ProofProps {
     cast: DemoCast;
+    guides: ReadonlyMap<string, string>;
     now: Date;
     visitor: string | null;
 }
 
-export function Home({ cast, now, rating, stats, visitor }: HomeProps) {
+export function Home({ cast, guides, now, rating, stats, visitor }: HomeProps) {
     return (
         <DemoCastContext value={cast}>
             <main className="ld-page" id="main">
@@ -35,7 +36,7 @@ export function Home({ cast, now, rating, stats, visitor }: HomeProps) {
                 <Source merged={stats?.mergedPrs} />
                 <Plans now={now} visitor={visitor} />
                 <Faq />
-                <Guides />
+                <Guides labels={guides} />
                 <Close />
             </main>
         </DemoCastContext>

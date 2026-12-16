@@ -1,6 +1,3 @@
-import { isPublished } from "@outlayr/shared/i18n";
-
-import { useLocale } from "@/lib/copy";
 import type { PageRef } from "@/lib/site";
 
 import { Icon } from "./icon";
@@ -46,9 +43,7 @@ export function AnswerCard({ heading: Heading, item }: { heading: "h2" | "h3"; i
     );
 }
 
-export function AnswerHub({ items: all, lead, title }: { items: readonly AnswerItem[]; lead: string; title: string }) {
-    const { locale } = useLocale();
-    const items = all.filter((item) => isPublished(item.path, locale));
+export function AnswerHub({ items, lead, title }: { items: readonly AnswerItem[]; lead: string; title: string }) {
     const lone = items.length % 2 === 1 ? items.length - 1 : -1;
     return (
         <Page lead={lead} title={title}>

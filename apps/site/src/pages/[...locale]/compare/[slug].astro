@@ -3,16 +3,20 @@ import { LANGUAGES } from "@outlayr/shared/i18n";
 
 import { Comparison } from "@/components/answers/comparison";
 import Answer from "@/layouts/answer.astro";
-import { answerPage, answerParams, pageLinks } from "@/lib/answers";
+import { comparison, fillSnippets, pageLinks } from "@/lib/answers";
+import { detail } from "@/lib/cms";
 import { useLocale } from "@/lib/copy";
 import { FOUNDER_ID, answerTrail, faqPage, ldJson, pageMeta, webPage } from "@/lib/seo";
-import { compareUpdated, revised } from "@/lib/site";
 
-export const getStaticPaths = () => answerParams("compare");
+export const prerender = false;
 
 const { locale } = useLocale();
-const { slug } = Astro.params;
-const page = await answerPage("compare", slug, locale);
+const { slug = "" } = Astro.params;
+const data = await detail("compare", slug, locale);
+if (data instanceof Response) {
+    return data;
+}
+const page = comparison(await fillSnippets(data, locale));
 const path = `/compare/${slug}`;
 ---
 
@@ -24,7 +28,7 @@ const path = `/compare/${slug}`;
         ldJson(
             webPage(locale, path, {
                 author: { "@id": FOUNDER_ID },
-                dateModified: revised(path, locale, compareUpdated(slug)).toISOString().slice(0, 10),
+                dateModified: page.updated.toISOString().slice(0, 10),
                 description: page.meta.description,
                 name: page.title,
             })

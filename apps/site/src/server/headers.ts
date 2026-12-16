@@ -32,7 +32,7 @@ export const RSS_HEADERS = {
 };
 
 export function missingAsset(pathname: string): boolean {
-    return pathname.endsWith("/blog/rss.xml") || FILE_CACHE.some(([prefix]) => pathname.startsWith(prefix));
+    return FILE_CACHE.some(([prefix]) => pathname.startsWith(prefix));
 }
 
 export function secureResponse(response: Response): Response {

@@ -2,8 +2,8 @@ import type { Channel } from "@outlayr/money/pro-catalog";
 import { OFFERS, OfferId, offerPrice } from "@outlayr/money/pro-catalog";
 import { expect, test } from "vite-plus/test";
 
-import aboutTemplate from "../content/about.md?raw";
-import pricingTemplate from "../content/pricing.md?raw";
+import aboutTemplate from "./agent-text/about.md?raw";
+import pricingTemplate from "./agent-text/pricing.md?raw";
 import { llmsTxt as llms } from "./lib/llms-txt";
 import { fillPrices } from "./lib/price-text";
 import { PRICED_REGIONS } from "./lib/pro-prices";

@@ -5,7 +5,6 @@ import type { JsonObject } from "effect/Schema";
 import type { AgentSite, SitePage } from "@/lib/agent-tools";
 import { CALCULATOR_SPECS } from "@/lib/calculator-specs";
 import { fold } from "@/lib/fold";
-import { publishedSitePaths } from "@/lib/site-paths";
 
 const SPACES = /\s+/u;
 
@@ -75,7 +74,6 @@ function registerTools(modelContext: ModelContext) {
                 properties: {
                     path: {
                         description: "Site path, like /guides/budget-planner.",
-                        enum: publishedSitePaths(locale),
                         type: "string",
                     },
                 },

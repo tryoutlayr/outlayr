@@ -3,19 +3,21 @@ import { LANGUAGES, pageUrl } from "@outlayr/shared/i18n";
 
 import { CountryPage, marketFor } from "@/components/countries/country-page";
 import Base from "@/layouts/base.astro";
-import { answerPage, pageLinks } from "@/lib/answers";
-import { loadRates } from "@/lib/get-rates";
+import type { AnswerPage } from "@/lib/answers";
+import { pageLinks } from "@/lib/answers";
 import { useCopy, useLocale } from "@/lib/copy";
+import { loadRates } from "@/lib/get-rates";
 import { faqPage, ldJson, pageMeta } from "@/lib/seo";
 
 interface Props {
-    slug: string;
+    page: AnswerPage<"countries">;
 }
 
-const { slug } = Astro.props;
+const { page } = Astro.props;
+const { slug } = page;
 const { locale } = useLocale();
 const { hub } = useCopy("countries");
-const page = await answerPage("countries", slug, locale);
+
 const market = marketFor(slug);
 if (!market) {
     throw new Error(`No country market for ${slug}`);

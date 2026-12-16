@@ -1,6 +1,6 @@
 import { offerPrice } from "@outlayr/money/pro-catalog";
 import type { OfferId } from "@outlayr/money/pro-catalog";
-import { LANGUAGES, isPublished, pageUrl, sitePageUrl } from "@outlayr/shared/i18n";
+import { LANGUAGES, pageUrl } from "@outlayr/shared/i18n";
 import type { SiteLocale } from "@outlayr/shared/i18n";
 import { APP_STORE_URL, APP_URL, PLAY_STORE_URL, SITE_URL } from "@outlayr/shared/urls";
 import type {
@@ -25,7 +25,7 @@ import type {
 import { copyFor } from "./copy";
 import { OG_HEIGHT, OG_WIDTH, ogCard, ogImagePath } from "./og";
 import { PRICED_REGIONS } from "./pro-prices";
-import { APP_LANGUAGES, BRAND_NOTE, SOURCE_URL, WEB_APP_LANGUAGES, WIKIDATA_URL, X_URL, LEGAL_DAYS } from "./site";
+import { APP_LANGUAGES, BRAND_NOTE, SOURCE_URL, WEB_APP_LANGUAGES, WIKIDATA_URL, X_URL } from "./site";
 
 export type MetaTag = Readonly<{ content?: string; name?: string; property?: string; title?: string }>;
 
@@ -90,8 +90,7 @@ export function answerTrail(
     title: string
 ): WithContext<BreadcrumbList> {
     const hubPath = `/${hub}`;
-    // One translated post can ship before that locale has a blog index.
-    const hubUrl = isPublished(hubPath, locale) ? pageUrl(hubPath, locale) : sitePageUrl(hubPath, locale);
+    const hubUrl = pageUrl(hubPath, locale);
     const crumbs = [
         { name: "Outlayr", url: pageUrl("/", locale) },
         { name: copyFor("site", locale).footer[hub], url: hubUrl },
@@ -206,9 +205,9 @@ export function webApp(description: string): WebApplication {
     };
 }
 
-export function legalPage(locale: SiteLocale, slug: keyof typeof LEGAL_DAYS, name: string) {
+export function legalPage(locale: SiteLocale, slug: string, name: string, day: string) {
     return webPage(locale, `/${slug}`, {
-        dateModified: LEGAL_DAYS[slug].toISOString().slice(0, 10),
+        dateModified: day,
         name,
         publisher: { "@id": ORGANIZATION_ID },
     });

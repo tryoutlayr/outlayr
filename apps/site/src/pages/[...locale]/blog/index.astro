@@ -3,14 +3,18 @@ import { pageUrl } from "@outlayr/shared/i18n";
 
 import { BlogIndex } from "@/components/blog/index";
 import Base from "@/layouts/base.astro";
+import { cmsHub } from "@/lib/cms";
 import { useCopy, useLocale } from "@/lib/copy";
 import { postsIn } from "@/lib/posts";
 import { hubTrail, itemList, ldJson, pageMeta } from "@/lib/seo";
-import { localeParams } from "@/lib/static-paths";
 
-export const getStaticPaths = () => localeParams("/blog").map((params) => ({ params }));
+export const prerender = false;
 
 const { locale } = useLocale();
+const redirect = await cmsHub("posts", locale);
+if (redirect) {
+    return redirect;
+}
 const blog = useCopy("blog");
 const entries = await postsIn(locale);
 const posts = entries.map(({ date, lead, minutes, shipped, slug, title }) => ({

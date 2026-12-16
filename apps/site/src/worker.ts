@@ -6,9 +6,6 @@ import { secureResponse } from "./server/headers";
 import { negotiate } from "./server/markdown";
 
 function assetUrl(url: URL): URL | undefined {
-    if (url.pathname.endsWith("/blog/rss.xml")) {
-        return url;
-    }
     if (url.pathname === "/" || url.pathname.includes(".")) {
         return;
     }
@@ -31,6 +28,12 @@ export default class SiteWorker extends EmDashWorker {
         const url = new URL(request.url);
         if (isEmDash(url.pathname) || url.pathname === "/_image") {
             return super.fetch(request);
+        }
+        if (url.searchParams.has("_preview")) {
+            const response = secureResponse(await super.fetch(request));
+            response.headers.set("cache-control", "private, no-store");
+            response.headers.set("cloudflare-cdn-cache-control", "no-store");
+            return response;
         }
         return sharedOnlyByChoice(await this.site(request, url));
     }

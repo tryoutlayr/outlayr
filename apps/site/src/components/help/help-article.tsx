@@ -3,7 +3,6 @@ import { Article, DELAYS, Prose, Questions } from "@/components/answers/article"
 import type { ArticleSection } from "@/components/answers/article";
 import type { AnswerPage } from "@/lib/answers";
 import { useCopy } from "@/lib/copy";
-import { HELP_UPDATED } from "@/lib/site";
 
 export function HelpArticle({ cards, page }: { cards: readonly AnswerItem[]; page: AnswerPage<"help"> }) {
     const { labels } = useCopy("answers");
@@ -36,7 +35,7 @@ export function HelpArticle({ cards, page }: { cards: readonly AnswerItem[]; pag
     return (
         <Article
             cards={cards}
-            dated={{ day: HELP_UPDATED, label: "updatedOn" }}
+            dated={{ day: page.updated, label: "updatedOn" }}
             hub="/help"
             lead={page.lead}
             sections={sections}

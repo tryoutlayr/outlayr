@@ -1,7 +1,7 @@
 import { LEDGER_MCP_ORIGIN } from "@outlayr/shared/urls";
 import type { APIRoute } from "astro";
 
-import authMd from "../../content/auth.md?raw";
+import authMd from "../agent-text/auth.md?raw";
 
 export const prerender = false;
 

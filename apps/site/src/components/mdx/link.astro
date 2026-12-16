@@ -1,9 +1,12 @@
 ---
-import { useLocale } from "@/lib/copy";
-import { contentHref } from "@/lib/content-href";
+import { pathWithoutLocale } from "@outlayr/shared/i18n";
+import { sanitizeHref } from "emdash";
 
-const { href = "", ...props } = Astro.props;
+import { contentHref } from "@/lib/content-href";
+import { useLocale } from "@/lib/copy";
+
+const href = sanitizeHref(Astro.props.node.markDef.href);
 const { locale } = useLocale();
 ---
 
-<a {...props} href={contentHref(href, locale)}><slot /></a>
+<a href={contentHref(href.startsWith("/") ? pathWithoutLocale(href) : href, locale)}><slot /></a>

@@ -24,6 +24,14 @@ export interface Compare {
   verdict: string;
   faq?: { "question": string; "answer": string }[];
   related?: { "path": string }[];
+  meta_title?: string;
+  description?: string;
+  position?: number;
+  updated?: string;
+  checked?: string;
+  link_label?: string;
+  exports_checked?: string;
+  crosslink?: string;
   createdAt: Date;
   updatedAt: Date;
   publishedAt: Date | null;
@@ -60,6 +68,10 @@ export interface Country {
   sections?: CountrySectionsBlock[];
   faq?: { "question": string; "answer": string }[];
   links?: { "path": string }[];
+  meta_title?: string;
+  description?: string;
+  position?: number;
+  updated?: string;
   createdAt: Date;
   updatedAt: Date;
   publishedAt: Date | null;
@@ -126,6 +138,10 @@ export interface Guide {
   table_caption?: string;
   table?: unknown;
   takeaways?: { "text": string }[];
+  meta_title?: string;
+  position?: number;
+  checked?: string;
+  link_label?: string;
   createdAt: Date;
   updatedAt: Date;
   publishedAt: Date | null;
@@ -171,6 +187,11 @@ export interface Help {
   more?: HelpMoreBlock[];
   faq?: { "question": string; "answer": string }[];
   related?: { "path": string }[];
+  meta_title?: string;
+  description?: string;
+  position?: number;
+  updated?: string;
+  date?: string;
   createdAt: Date;
   updatedAt: Date;
   publishedAt: Date | null;
@@ -187,6 +208,7 @@ export interface Legal {
   description: string;
   intro: string;
   body: PortableTextBlock[];
+  effective?: string;
   createdAt: Date;
   updatedAt: Date;
   publishedAt: Date | null;
@@ -225,6 +247,7 @@ export interface Snippet {
   status: string;
   name: string;
   value: string;
+  items?: { "name": string; "value": string }[];
   createdAt: Date;
   updatedAt: Date;
   publishedAt: Date | null;

@@ -1,6 +1,7 @@
-import { LANGUAGES, fallbackLocale, pageUrl, publishedLocales } from "@outlayr/shared/i18n";
+import { LANGUAGES, pageUrl } from "@outlayr/shared/i18n";
 import type { APIRoute } from "astro";
 
+import { preferredLocale } from "@/lib/cms-paths";
 import { loadRates } from "@/lib/get-rates";
 import { hasKey } from "@/lib/has-key";
 import { RATE_MARKETS } from "@/lib/rates";
@@ -27,12 +28,13 @@ async function rateDays(): Promise<ReadonlyMap<RateSlug, Date | null>> {
 }
 
 function sitemap(list: Awaited<ReturnType<typeof sitePages>>): string {
-    const urls = list.flatMap(([path, updated]) => {
-        const published = publishedLocales(path);
-        return published.map((locale) => {
+    const urls = list.flatMap((group) => {
+        const published = [...group];
+        return published.map(([locale, { path, updated }]) => {
+            const fallback = group.has(preferredLocale(path)) ? preferredLocale(path) : (published[0]?.[0] ?? locale);
             const alternates = [
-                ...published.map((alternate) => [LANGUAGES[alternate].hreflang, pageUrl(path, alternate)]),
-                ["x-default", pageUrl(path, fallbackLocale(path))],
+                ...published.map(([alternate, page]) => [LANGUAGES[alternate].hreflang, pageUrl(page.path, alternate)]),
+                ["x-default", pageUrl(group.get(fallback)?.path ?? path, fallback)],
             ].map(([hreflang, href]) => `<xhtml:link rel="alternate" hreflang="${hreflang}" href="${href}"/>`);
             return [
                 "<url>",
