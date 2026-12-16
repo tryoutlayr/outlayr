@@ -1,7 +1,8 @@
 import { DEFAULT_LOCALE, SITE_LOCALES, publishedLocales } from "@outlayr/shared/i18n";
 import type { SiteLocale } from "@outlayr/shared/i18n";
 
-import { collection, hubs } from "./cms";
+import { collection } from "./cms";
+import { hubs } from "./cms-paths";
 import { copyFor } from "./copy";
 import { hasKey } from "./has-key";
 import { RATE_MARKETS } from "./rates";

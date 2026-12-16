@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 import cloudflare from "@astrojs/cloudflare";
 import { cacheCloudflare } from "@astrojs/cloudflare/cache";
@@ -108,7 +109,14 @@ function replicaViewer(): AstroIntegration {
 const cms: AstroIntegration = emdash({
     database: d1({ binding: "DB", session: "primary-first", coalesce: true }),
     storage: r2({ binding: "MEDIA" }),
-    plugins: [fieldKitPlugin()],
+    plugins: [
+        fieldKitPlugin(),
+        {
+            id: "indexnow",
+            version: "1.0.0",
+            entrypoint: fileURLToPath(new URL("src/server/indexnow.ts", import.meta.url)),
+        },
+    ],
     toolbar: false,
     fonts: false,
 });

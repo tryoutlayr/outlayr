@@ -3,19 +3,11 @@ import type { SiteLocale } from "@outlayr/shared/i18n";
 import { getEmDashCollection, getEmDashEntry, getTranslations } from "emdash";
 import type { EmDashCollections } from "emdash";
 
-import { localeFallback, preferredLocale } from "@/lib/cms-paths";
+import { hubs, localeFallback, preferredLocale } from "@/lib/cms-paths";
 
 import { cacheContent, cmsRequest } from "./cms-request";
 import { marketFor } from "./markets";
 
-export const hubs = {
-    posts: "/blog",
-    guides: "/guides",
-    countries: "/countries",
-    compare: "/compare",
-    help: "/help",
-    legal: "",
-} as const;
 type Kind = keyof typeof hubs;
 
 export async function collection<K extends keyof EmDashCollections>(kind: K, locale: SiteLocale, limit?: number) {
