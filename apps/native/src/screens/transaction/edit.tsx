@@ -9,10 +9,12 @@ import { ScreenHeader } from "@/components/screen-header";
 import { TransactionForm } from "@/components/transaction-form";
 import type { TransactionFormDraft } from "@/components/transaction-form";
 import { useDatabase } from "@/contexts/local-data-context";
+import { useLiveRead } from "@/data/live-query";
 import { getTransactionById } from "@/data/transactions-core";
 import type { Transaction } from "@/data/transactions-core";
 import { savedTransfer } from "@/data/transfers-core";
 import { useDeferredDelete } from "@/data/use-deferred-delete";
+import { transactions } from "@/db/schema";
 import { useDiscardGuard } from "@/hooks/use-discard-guard";
 import { useLeaveWhenGone } from "@/hooks/use-leave-when-gone";
 import { useRestingSheet } from "@/hooks/use-resting-sheet";
@@ -56,11 +58,17 @@ function TransactionSheet({ initial }: { initial: Transaction }) {
     const readDraft = useRef<(() => TransactionFormDraft) | null>(null);
     const markReviewed = useAtomCommand(markReviewedCommand);
     const opened = initial.updatedAt.getTime();
-    const version = useRef(opened);
+    const version = useRef<number | null>(opened);
+    const live = useLiveRead(
+        transactions,
+        () => getTransactionById(db, initial.id),
+        [db, initial.id],
+        (a, b) => a?.updatedAt.getTime() === b?.updatedAt.getTime()
+    );
     const review = async () => {
         const result = await markReviewed({ db, ids: [initial.id] });
         const reviewed = AsyncResult.isSuccess(result) ? result.value[0] : undefined;
-        if (reviewed?.from.getTime() === opened) {
+        if (version.current === opened && reviewed?.from.getTime() === opened) {
             version.current = reviewed.updatedAt.getTime();
         }
     };
@@ -76,13 +84,11 @@ function TransactionSheet({ initial }: { initial: Transaction }) {
     const { leave, setDirty } = useDiscardGuard({
         restore: (edits: TransactionFormDraft) => {
             const current = getTransactionById(db, initial.id);
-            const untouched =
-                current != null && current.deletedAt === null && current.updatedAt.getTime() === version.current;
-            if (!untouched) {
+            if (current == null || current.deletedAt !== null || current.updatedAt.getTime() !== version.current) {
                 notifyEditsNotRestored();
                 return;
             }
-            entryDrafts.put(initial.id, { edits, updatedAt: version.current });
+            entryDrafts.put(initial.id, { edits, updatedAt: current.updatedAt.getTime() });
             router.push(`/transactions/${initial.id}`);
         },
         snapshot: () => readDraft.current?.() ?? null,
@@ -108,12 +114,17 @@ function TransactionSheet({ initial }: { initial: Transaction }) {
                     db={db}
                     draftRef={readDraft}
                     initial={initial}
+                    live={live}
                     mode="edit"
                     onDelete={deleteTransaction}
                     onDirtyChange={setDirty}
-                    onDone={leave}
+                    onDone={() => {
+                        version.current = null;
+                        leave();
+                    }}
                     rest={rest}
                     restore={restore}
+                    versionRef={version}
                 />
             </RestingSheetFrame>
         </>

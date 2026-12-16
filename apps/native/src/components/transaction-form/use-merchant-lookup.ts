@@ -16,12 +16,13 @@ import { useLocaleTag } from "@/hooks/use-locale-tag";
 import { useRegionCode } from "@/hooks/use-region-code";
 import { useTransactionEnrichment } from "@/hooks/use-transaction-enrichment";
 import type { EnrichmentSuggestion } from "@/hooks/use-transaction-enrichment";
-import { useOnUnmount } from "@/lib/lifecycle";
+import { useOnChange, useOnUnmount, useWhen } from "@/lib/lifecycle";
 import { voidAppFlowCommand } from "@/state/entry-commands";
 import type { MerchantWebsiteLogo } from "@/state/entry-commands";
 import { useAtomCommand } from "@/state/use-atom-command";
 
 import { attachMerchantLogo, carryLookup, shareMerchantWebsite } from "./entry-flows";
+import type { EntryField } from "./entry-updates";
 import type { EntryForm } from "./form-values";
 import { carriedSlots, logoBlocked, replacesSlot, suggestionWrites } from "./merchant-lookup";
 import type { FieldSource, LookupGuard, LookupSlot, LookupSources } from "./merchant-lookup";
@@ -264,10 +265,11 @@ export function useMerchantLookup({
         );
     };
 
+    const [syncing, setSyncing] = useState(false);
     const enrichment = useTransactionEnrichment({
         categoryTree,
         currency,
-        enabled: true,
+        enabled: !syncing,
         groundedLookup,
         income,
         initialName: nameSeed,
@@ -278,6 +280,37 @@ export function useMerchantLookup({
         remoteEnabled: remoteEnrichment,
         resolveHistory: (key, forIncome) => rememberedCategoryFor(db, key, forIncome),
         resolveLocal,
+    });
+
+    // While disabled, onNameChange updates the name for the next explicit ask without scheduling another lookup.
+    useWhen(syncing, () => {
+        enrichment.onNameChange(form.state.values.merchant);
+        setSyncing(false);
+    });
+
+    const acceptSaved = (fields: ReadonlySet<EntryField>) => {
+        if (fields.has("merchant") || fields.has("txCurrency") || fields.has("income")) {
+            setSyncing(true);
+            logoRequestRef.current += 1;
+        }
+        if (fields.has("category")) {
+            touchedSinceLookupRef.current.add("category");
+            setCategorySource(form.state.values.category ? "user" : "initial");
+            onCategoryFilled();
+        }
+        if (fields.has("identity")) {
+            touchedSinceLookupRef.current.add("identity");
+            logoRequestRef.current += 1;
+            setIdentitySource("initial");
+        }
+    };
+
+    useOnChange([savedTagIds.join(",")], () => {
+        if (tagsSource !== "user") {
+            touchedSinceLookupRef.current.add("tags");
+            setTagsSource("initial");
+            form.setFieldValue("pendingTagNames", [], QUIET);
+        }
     });
 
     const lookUp = () => {
@@ -361,6 +394,7 @@ export function useMerchantLookup({
     };
 
     return {
+        acceptSaved,
         carry,
         categoryPending: enrichment.pending && categorySource !== "user",
         claim,

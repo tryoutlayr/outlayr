@@ -76,6 +76,7 @@ import { TransactionFormCta } from "./cta";
 import { formEntry } from "./entry-draft";
 import { saveEntry } from "./entry-flows";
 import { entryRateOf } from "./entry-rate";
+import { entryUpdates } from "./entry-updates";
 import { FormScroll, FormScrollItem, FormScrollStageTarget } from "./form-scroll";
 import { initialFormValues } from "./form-values";
 import type { TransactionFormValues, TransactionSeed } from "./form-values";
@@ -142,6 +143,7 @@ const RECEIPT_VISIBLE_LINES = 8;
 export interface TransactionFormDraft extends LookupSources {
     accountDeclined: boolean;
     attachments: AttachmentDraft[];
+    editedFields: ReadonlySet<string>;
     identity: IdentitySelection;
     notes: string;
     people: PeopleSplitDraft;
@@ -167,7 +169,7 @@ type TransactionFormProps = TransactionFormShared &
               mode: "create";
               seed?: TransactionSeed;
           }
-        | { initial: Transaction; mode: "edit" }
+        | { initial: Transaction; live: Transaction | null; mode: "edit"; versionRef: RefObject<number | null> }
     );
 
 function entrySources(props: TransactionFormProps) {
@@ -193,7 +195,8 @@ function offeredWebsiteMerchant(showCoach: boolean, identity: IdentitySelection,
 export function TransactionForm(props: TransactionFormProps) {
     const nowMs = useNow();
     const { db, draftRef, mode, onDelete, onDirtyChange, onDone, onHandOff, rest, restore } = props;
-    const { copyOf, initial, seed } = entrySources(props);
+    const { copyOf, initial: opened, seed } = entrySources(props);
+    const [initial, setInitial] = useState(opened);
     const resting = rest !== undefined;
     const colors = useColors();
     const haptics = useHaptics();
@@ -218,7 +221,7 @@ export function TransactionForm(props: TransactionFormProps) {
 
     const [nameSeed] = useState(() => initial?.note ?? copyOf?.note ?? seed?.note ?? "");
     const [notesSeed] = useState(() => restore?.notes ?? initial?.details ?? copyOf?.details ?? seed?.details ?? "");
-    const [storedReceipt] = useState(() => parseReceipt(initial?.receipt));
+    const storedReceipt = parseReceipt(initial?.receipt);
     const [saveFailure, setSaveFailure] = useState<string | null>(null);
 
     // Frozen at mount: `useForm` re-applies changed `defaultValues` while untouched, and `date`/`endDate` are
@@ -750,10 +753,59 @@ export function TransactionForm(props: TransactionFormProps) {
         seeded: notesSeed,
     });
 
+    const editedFields = () => {
+        const fields = new Set(restore?.editedFields);
+        for (const [key, meta] of Object.entries(form.state.fieldMeta)) {
+            if (meta?.isDirty) {
+                fields.add(key);
+            }
+        }
+        if (identitySource === "user") {
+            fields.add("identity");
+        }
+        if (note.edited()) {
+            fields.add("details");
+        }
+        return fields;
+    };
+    const { live, versionRef } = props.mode === "edit" ? props : { live: null, versionRef: null };
+    const submitting = useSelector(form.store, (state) => state.isSubmitting);
+    useLayoutMirror([live, submitting], () => {
+        if (!initial || !live || !versionRef || live.deletedAt || form.state.isSubmitting) {
+            return;
+        }
+        const fields = entryUpdates(initial, live, versionRef.current, editedFields());
+        if (fields === null) {
+            return;
+        }
+        versionRef.current = live.updatedAt.getTime();
+        setInitial(live);
+        if (fields.size === 0) {
+            return;
+        }
+        const values = initialFormValues({ db, globalCurrency, initial: live, nameSeed: live.note, zone });
+        for (const field of fields) {
+            if (field === "details") {
+                note.replace(live.details ?? "");
+            } else if (field !== "identity") {
+                form.setFieldValue(field, values[field], {
+                    dontRunListeners: true,
+                    dontUpdateMeta: true,
+                    dontValidate: true,
+                });
+            }
+        }
+        if (fields.has("account")) {
+            setAccountDeclined(live.accountId === null);
+        }
+        lookup.acceptSaved(fields);
+    });
+
     const readDraft = () => ({
         ...lookup.sources,
         accountDeclined,
         attachments,
+        editedFields: editedFields(),
         identity,
         notes: note.read(),
         people: peopleSplit.draft,

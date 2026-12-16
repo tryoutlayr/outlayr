@@ -2,6 +2,7 @@ import { Text, TextField, useNativeState } from "@expo/ui/swift-ui";
 import { accessibilityLabel, foregroundStyle, lineLimit } from "@expo/ui/swift-ui/modifiers";
 import { PixelRatio } from "react-native";
 
+import { useOnChange } from "@/lib/lifecycle";
 import { useColors } from "@/theme/use-colors";
 
 import { BODY } from "./style";
@@ -28,6 +29,9 @@ export interface NoteFieldProps {
 export function NoteField({ autoFocus, defaultValue, label, onChange, onFocusChange, placeholder }: NoteFieldProps) {
     const colors = useColors();
     const text = useNativeState(defaultValue);
+    useOnChange([defaultValue], () => {
+        text.set(defaultValue);
+    });
     const lines = PixelRatio.getFontScale() > LARGE_TEXT_SCALE ? LARGE_TEXT_LINES : LINES;
 
     return (

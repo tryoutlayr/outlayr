@@ -23,10 +23,17 @@ export function useEntryNote({ contentWidth, hidden, onEdit, seeded }: EntryNote
     // The note lives in a ref: lifting it to state would re-render the SwiftUI `Host` per keystroke. The merchant name
     // has two editors, so it is a form field, read only through `Subscribe` for the same reason.
     const notesRef = useRef(seeded);
+    const edited = useRef(false);
     const [open, setOpen] = useState(seeded.length > 0);
     const [asked, setAsked] = useState(false);
     const [summary, setSummary] = useState(seeded);
     const [focused, setFocused] = useState(false);
+
+    const replace = (next: string) => {
+        notesRef.current = next;
+        setSummary(next);
+        setOpen(next.length > 0);
+    };
 
     // The resting sheet hides the field, so the sentence carries the note there.
     const line = hidden && summary.length > 0 ? t("transaction.sentence.extra.note", { note: summary }) : null;
@@ -38,6 +45,10 @@ export function useEntryNote({ contentWidth, hidden, onEdit, seeded }: EntryNote
                 defaultValue={summary}
                 label={t("transaction.field.notes")}
                 onChange={(next) => {
+                    if (next === notesRef.current) {
+                        return;
+                    }
+                    edited.current = true;
                     notesRef.current = next;
                     onEdit();
                 }}
@@ -78,5 +89,13 @@ export function useEntryNote({ contentWidth, hidden, onEdit, seeded }: EntryNote
         );
 
     // An unmounting input never blurs: focus is gated on the item.
-    return { focused: focused && item !== null, item, line, prompt, read: () => notesRef.current };
+    return {
+        edited: () => edited.current,
+        focused: focused && item !== null,
+        item,
+        line,
+        prompt,
+        read: () => notesRef.current,
+        replace,
+    };
 }
