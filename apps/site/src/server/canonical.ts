@@ -53,9 +53,16 @@ function canonicalPath(pathname: string): string {
     return DOWNLOAD.test(moved) ? moved : publishedPath(moved);
 }
 
+export function isEmDash(pathname: string) {
+    return pathname === "/_emdash" || pathname.startsWith("/_emdash/");
+}
+
 /** The redirect that moves a request to its canonical URL, or null when it is already there. */
 export function canonicalRedirect(request: Request): Response | null {
     const url = new URL(request.url);
+    if (isEmDash(url.pathname)) {
+        return null;
+    }
     if (APP_PAGE.test(url.pathname)) {
         return redirect(`${APP_URL}${url.pathname.replace(APP_PREFIX, "") || "/"}${url.search}`, 301);
     }

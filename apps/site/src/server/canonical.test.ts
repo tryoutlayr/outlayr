@@ -26,12 +26,17 @@ it.each([
     expect(response?.headers.get("location")).toBe(to);
 });
 
-it.each(["/", "/es", "/pricing", "/es/blog/rss.xml", "/de/fragments/light/type", "/de/help"])(
-    "leaves %s where it is",
-    (path) => {
-        expect(ask(path)).toBeNull();
-    }
-);
+it.each([
+    "/",
+    "/es",
+    "/pricing",
+    "/es/blog/rss.xml",
+    "/de/fragments/light/type",
+    "/de/help",
+    "/_emdash/admin/posts/AbC123/",
+])("leaves %s where it is", (path) => {
+    expect(ask(path)).toBeNull();
+});
 
 it("keeps the method of a moved POST", () => {
     expect(ask("/en/mcp", { method: "POST" })?.status).toBe(308);

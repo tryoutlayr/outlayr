@@ -14,6 +14,7 @@ const projectIgnores = [
     ".impeccable",
     "apps/screenshots/*",
     "apps/site/src/stageshow",
+    "apps/site/emdash-env.d.ts",
     "!apps/screenshots/scripts",
     "**/.expo",
     "**/.vscode",

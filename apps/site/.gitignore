@@ -10,3 +10,5 @@
 /.cloudflare
 /.wrangler
 .dev.vars*
+
+.emdash/migrations.json

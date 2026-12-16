@@ -22,3 +22,8 @@ Library behavior that breaks code far from where we first hit it.
 ## Routing and build
 
 - **Intlayer blocks `*.content.*` in Metro.** A value import resolves under tsc and tsx, then fails to bundle; it once reached a device build. Import content files as types only (`apps/native/src/i18n/catalog.ts`).
+
+## EmDash on the marketing site
+
+- **Local D1 gets the seed once.** The first dev request applies `apps/site/seed/seed.json` and generates `emdash-env.d.ts`. Editing the seed later does not migrate a populated database. EmDash syncs translations at the field level, so a date, PR number or URL inside a translated repeater or block must travel with its row during imports.
+- **Keep the Node prerender separate.** The screens endpoint reads files with Node. EmDash middleware imports Worker bindings, so the prerender build skips it. Pages that read D1 must export `prerender = false`.

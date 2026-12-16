@@ -12,7 +12,7 @@ export const prerender = false;
 const { locale } = useLocale();
 const { meta } = useCopy("pricing");
 const prices = usPrices(locale);
-const visitor = visitorCountry(Astro.request);
+const visitor = visitorCountry(Astro);
 const description = meta.description(prices);
 ---
 

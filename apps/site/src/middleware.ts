@@ -2,11 +2,11 @@ import { isSiteLocale, localeFromParam } from "@outlayr/shared/i18n";
 import { defineMiddleware, sequence } from "astro:middleware";
 
 import { inLocale } from "@/lib/copy";
-import { canonicalRedirect } from "@/server/canonical";
+import { canonicalRedirect, isEmDash } from "@/server/canonical";
 import { missingAsset, secureResponse } from "@/server/headers";
 
 const secure = defineMiddleware(async (context, next) => {
-    if (context.isPrerendered) {
+    if (context.isPrerendered || isEmDash(context.url.pathname)) {
         return next();
     }
     const redirect = canonicalRedirect(context.request);

@@ -1,0 +1,1002 @@
+{
+    "$schema": "https://emdashcms.com/seed.schema.json",
+    "version": "1",
+    "defaultLocale": "en",
+    "settings": {
+        "title": "Outlayr"
+    },
+    "blockTypes": [
+        {
+            "slug": "section",
+            "label": "Section",
+            "currentVersion": 1,
+            "versions": [
+                {
+                    "version": 1,
+                    "fields": [
+                        {
+                            "slug": "anchor",
+                            "label": "Anchor",
+                            "type": "string",
+                            "required": true
+                        },
+                        {
+                            "slug": "title",
+                            "label": "Title",
+                            "type": "string",
+                            "required": true
+                        },
+                        {
+                            "slug": "body",
+                            "label": "Body",
+                            "type": "portableText",
+                            "required": true
+                        },
+                        {
+                            "slug": "sources",
+                            "label": "Sources",
+                            "type": "repeater",
+                            "validation": {
+                                "subFields": [
+                                    {
+                                        "slug": "url",
+                                        "label": "Url",
+                                        "type": "url",
+                                        "required": true
+                                    }
+                                ]
+                            }
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "slug": "app",
+            "label": "App",
+            "currentVersion": 1,
+            "versions": [
+                {
+                    "version": 1,
+                    "fields": [
+                        {
+                            "slug": "name",
+                            "label": "Name",
+                            "type": "string",
+                            "required": true
+                        },
+                        {
+                            "slug": "app_slug",
+                            "label": "App slug",
+                            "type": "string",
+                            "required": true
+                        },
+                        {
+                            "slug": "summary",
+                            "label": "Summary",
+                            "type": "text",
+                            "required": true
+                        },
+                        {
+                            "slug": "facts",
+                            "label": "Facts",
+                            "type": "repeater",
+                            "validation": {
+                                "subFields": [
+                                    {
+                                        "slug": "label",
+                                        "label": "Label",
+                                        "type": "string",
+                                        "required": true
+                                    },
+                                    {
+                                        "slug": "text",
+                                        "label": "Text",
+                                        "type": "text",
+                                        "required": true
+                                    },
+                                    {
+                                        "slug": "source",
+                                        "label": "Source",
+                                        "type": "url"
+                                    },
+                                    {
+                                        "slug": "short",
+                                        "label": "Short",
+                                        "type": "string"
+                                    }
+                                ]
+                            }
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "slug": "instructions",
+            "label": "Instructions",
+            "currentVersion": 1,
+            "versions": [
+                {
+                    "version": 1,
+                    "fields": [
+                        {
+                            "slug": "anchor",
+                            "label": "Anchor",
+                            "type": "string",
+                            "required": true
+                        },
+                        {
+                            "slug": "title",
+                            "label": "Title",
+                            "type": "string",
+                            "required": true
+                        },
+                        {
+                            "slug": "items",
+                            "label": "Items",
+                            "type": "repeater",
+                            "validation": {
+                                "subFields": [
+                                    {
+                                        "slug": "item",
+                                        "label": "Item",
+                                        "type": "text",
+                                        "required": true
+                                    }
+                                ]
+                            }
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "collections": [
+        {
+            "slug": "posts",
+            "label": "Posts",
+            "labelSingular": "Post",
+            "supports": ["drafts", "revisions", "preview", "seo"],
+            "fields": [
+                {
+                    "slug": "title",
+                    "label": "Title",
+                    "type": "string",
+                    "required": true
+                },
+                {
+                    "slug": "description",
+                    "label": "Description",
+                    "type": "text",
+                    "required": true
+                },
+                {
+                    "slug": "lead",
+                    "label": "Lead",
+                    "type": "text",
+                    "required": true
+                },
+                {
+                    "slug": "body",
+                    "label": "Body",
+                    "type": "portableText",
+                    "required": true
+                },
+                {
+                    "slug": "date",
+                    "label": "Date",
+                    "type": "datetime",
+                    "required": true,
+                    "translatable": false
+                },
+                {
+                    "slug": "published",
+                    "label": "Published",
+                    "type": "datetime",
+                    "translatable": false
+                },
+                {
+                    "slug": "faq",
+                    "label": "Faq",
+                    "type": "repeater",
+                    "validation": {
+                        "subFields": [
+                            {
+                                "slug": "question",
+                                "label": "Question",
+                                "type": "string",
+                                "required": true
+                            },
+                            {
+                                "slug": "answer",
+                                "label": "Answer",
+                                "type": "text",
+                                "required": true
+                            }
+                        ]
+                    }
+                },
+                {
+                    "slug": "figure_from_label",
+                    "label": "Figure from label",
+                    "type": "string"
+                },
+                {
+                    "slug": "figure_from_value",
+                    "label": "Figure from value",
+                    "type": "string"
+                },
+                {
+                    "slug": "figure_to_label",
+                    "label": "Figure to label",
+                    "type": "string"
+                },
+                {
+                    "slug": "figure_to_value",
+                    "label": "Figure to value",
+                    "type": "string"
+                },
+                {
+                    "slug": "shipped",
+                    "label": "Shipped",
+                    "type": "repeater",
+                    "validation": {
+                        "subFields": [
+                            {
+                                "slug": "date",
+                                "label": "Date",
+                                "type": "datetime",
+                                "required": true
+                            },
+                            {
+                                "slug": "pr",
+                                "label": "Pr",
+                                "type": "integer",
+                                "required": true
+                            },
+                            {
+                                "slug": "title",
+                                "label": "Title",
+                                "type": "string",
+                                "required": true
+                            }
+                        ]
+                    }
+                }
+            ],
+            "urlPattern": "/blog/{slug}"
+        },
+        {
+            "slug": "guides",
+            "label": "Guides",
+            "labelSingular": "Guide",
+            "supports": ["drafts", "revisions", "preview", "seo"],
+            "fields": [
+                {
+                    "slug": "title",
+                    "label": "Title",
+                    "type": "string",
+                    "required": true
+                },
+                {
+                    "slug": "lead",
+                    "label": "Lead",
+                    "type": "text",
+                    "required": true
+                },
+                {
+                    "slug": "description",
+                    "label": "Description",
+                    "type": "text"
+                },
+                {
+                    "slug": "body",
+                    "label": "Body",
+                    "type": "portableText"
+                },
+                {
+                    "slug": "date",
+                    "label": "Date",
+                    "type": "datetime",
+                    "translatable": false
+                },
+                {
+                    "slug": "updated",
+                    "label": "Updated",
+                    "type": "datetime",
+                    "translatable": false
+                },
+                {
+                    "slug": "faq",
+                    "label": "Faq",
+                    "type": "repeater",
+                    "validation": {
+                        "subFields": [
+                            {
+                                "slug": "question",
+                                "label": "Question",
+                                "type": "string",
+                                "required": true
+                            },
+                            {
+                                "slug": "answer",
+                                "label": "Answer",
+                                "type": "text",
+                                "required": true
+                            }
+                        ]
+                    }
+                },
+                {
+                    "slug": "related",
+                    "label": "Related",
+                    "type": "repeater",
+                    "translatable": false,
+                    "validation": {
+                        "subFields": [
+                            {
+                                "slug": "path",
+                                "label": "Path",
+                                "type": "string",
+                                "required": true
+                            }
+                        ]
+                    }
+                },
+                {
+                    "slug": "downloads",
+                    "label": "Downloads",
+                    "type": "repeater",
+                    "validation": {
+                        "subFields": [
+                            {
+                                "slug": "href",
+                                "label": "Href",
+                                "type": "string",
+                                "required": true
+                            },
+                            {
+                                "slug": "label",
+                                "label": "Label",
+                                "type": "string",
+                                "required": true
+                            }
+                        ]
+                    }
+                },
+                {
+                    "slug": "apps",
+                    "label": "Apps",
+                    "type": "blocks",
+                    "validation": {
+                        "allowedTypes": ["app"]
+                    }
+                },
+                {
+                    "slug": "columns",
+                    "label": "Columns",
+                    "type": "repeater",
+                    "validation": {
+                        "subFields": [
+                            {
+                                "slug": "label",
+                                "label": "Label",
+                                "type": "string",
+                                "required": true
+                            }
+                        ]
+                    }
+                },
+                {
+                    "slug": "facts",
+                    "label": "Facts",
+                    "type": "repeater",
+                    "validation": {
+                        "subFields": [
+                            {
+                                "slug": "label",
+                                "label": "Label",
+                                "type": "string",
+                                "required": true
+                            },
+                            {
+                                "slug": "text",
+                                "label": "Text",
+                                "type": "text",
+                                "required": true
+                            },
+                            {
+                                "slug": "source",
+                                "label": "Source",
+                                "type": "url"
+                            }
+                        ]
+                    }
+                },
+                {
+                    "slug": "more",
+                    "label": "More",
+                    "type": "blocks",
+                    "validation": {
+                        "allowedTypes": ["section"]
+                    }
+                },
+                {
+                    "slug": "picked",
+                    "label": "Picked",
+                    "type": "portableText"
+                },
+                {
+                    "slug": "plate_alt",
+                    "label": "Plate alt",
+                    "type": "string"
+                },
+                {
+                    "slug": "reading_title",
+                    "label": "Reading title",
+                    "type": "string"
+                },
+                {
+                    "slug": "reading_label",
+                    "label": "Reading label",
+                    "type": "string"
+                },
+                {
+                    "slug": "reading_before",
+                    "label": "Reading before",
+                    "type": "string"
+                },
+                {
+                    "slug": "reading_link",
+                    "label": "Reading link",
+                    "type": "string"
+                },
+                {
+                    "slug": "reading_href",
+                    "label": "Reading href",
+                    "type": "url",
+                    "translatable": false
+                },
+                {
+                    "slug": "reading_after",
+                    "label": "Reading after",
+                    "type": "string"
+                },
+                {
+                    "slug": "sources",
+                    "label": "Sources",
+                    "type": "text"
+                },
+                {
+                    "slug": "steps",
+                    "label": "Steps",
+                    "type": "repeater",
+                    "validation": {
+                        "subFields": [
+                            {
+                                "slug": "title",
+                                "label": "Title",
+                                "type": "string",
+                                "required": true
+                            },
+                            {
+                                "slug": "text",
+                                "label": "Text",
+                                "type": "text",
+                                "required": true
+                            }
+                        ]
+                    }
+                },
+                {
+                    "slug": "table_caption",
+                    "label": "Table caption",
+                    "type": "string"
+                },
+                {
+                    "slug": "table",
+                    "label": "Table",
+                    "type": "json",
+                    "widget": "field-kit:grid",
+                    "options": {
+                        "cell": "text",
+                        "rows": [
+                            {
+                                "key": "header",
+                                "label": "Headings"
+                            },
+                            {
+                                "key": "row1",
+                                "label": "1"
+                            },
+                            {
+                                "key": "row2",
+                                "label": "2"
+                            },
+                            {
+                                "key": "row3",
+                                "label": "3"
+                            },
+                            {
+                                "key": "row4",
+                                "label": "4"
+                            },
+                            {
+                                "key": "row5",
+                                "label": "5"
+                            },
+                            {
+                                "key": "row6",
+                                "label": "6"
+                            },
+                            {
+                                "key": "row7",
+                                "label": "7"
+                            },
+                            {
+                                "key": "row8",
+                                "label": "8"
+                            },
+                            {
+                                "key": "row9",
+                                "label": "9"
+                            },
+                            {
+                                "key": "row10",
+                                "label": "10"
+                            }
+                        ],
+                        "columns": [
+                            {
+                                "key": "label",
+                                "label": "Label"
+                            },
+                            {
+                                "key": "cell1",
+                                "label": "1"
+                            },
+                            {
+                                "key": "cell2",
+                                "label": "2"
+                            },
+                            {
+                                "key": "cell3",
+                                "label": "3"
+                            }
+                        ]
+                    }
+                },
+                {
+                    "slug": "takeaways",
+                    "label": "Takeaways",
+                    "type": "repeater",
+                    "validation": {
+                        "subFields": [
+                            {
+                                "slug": "text",
+                                "label": "Text",
+                                "type": "text",
+                                "required": true
+                            }
+                        ]
+                    }
+                }
+            ],
+            "urlPattern": "/guides/{slug}"
+        },
+        {
+            "slug": "compare",
+            "label": "Comparisons",
+            "labelSingular": "Comparison",
+            "supports": ["drafts", "revisions", "preview", "seo"],
+            "fields": [
+                {
+                    "slug": "title",
+                    "label": "Title",
+                    "type": "string",
+                    "required": true
+                },
+                {
+                    "slug": "lead",
+                    "label": "Lead",
+                    "type": "text",
+                    "required": true
+                },
+                {
+                    "slug": "summary",
+                    "label": "Summary",
+                    "type": "text",
+                    "required": true
+                },
+                {
+                    "slug": "rival",
+                    "label": "Rival",
+                    "type": "string",
+                    "required": true
+                },
+                {
+                    "slug": "site",
+                    "label": "Site",
+                    "type": "string",
+                    "required": true,
+                    "translatable": false
+                },
+                {
+                    "slug": "source",
+                    "label": "Source",
+                    "type": "url",
+                    "required": true,
+                    "translatable": false
+                },
+                {
+                    "slug": "best_for_outlayr",
+                    "label": "Best for outlayr",
+                    "type": "text",
+                    "required": true
+                },
+                {
+                    "slug": "best_for_rival",
+                    "label": "Best for rival",
+                    "type": "text",
+                    "required": true
+                },
+                {
+                    "slug": "fit_outlayr",
+                    "label": "Fit outlayr",
+                    "type": "portableText",
+                    "required": true
+                },
+                {
+                    "slug": "fit_rival",
+                    "label": "Fit rival",
+                    "type": "portableText",
+                    "required": true
+                },
+                {
+                    "slug": "rows",
+                    "label": "Rows",
+                    "type": "repeater",
+                    "validation": {
+                        "subFields": [
+                            {
+                                "slug": "label",
+                                "label": "Label",
+                                "type": "string",
+                                "required": true
+                            },
+                            {
+                                "slug": "outlayr",
+                                "label": "Outlayr",
+                                "type": "text",
+                                "required": true
+                            },
+                            {
+                                "slug": "rival",
+                                "label": "Rival",
+                                "type": "text",
+                                "required": true
+                            }
+                        ]
+                    }
+                },
+                {
+                    "slug": "moving",
+                    "label": "Moving",
+                    "type": "repeater",
+                    "validation": {
+                        "subFields": [
+                            {
+                                "slug": "label",
+                                "label": "Label",
+                                "type": "string",
+                                "required": true
+                            },
+                            {
+                                "slug": "text",
+                                "label": "Text",
+                                "type": "text",
+                                "required": true
+                            },
+                            {
+                                "slug": "source",
+                                "label": "Source",
+                                "type": "url"
+                            }
+                        ]
+                    }
+                },
+                {
+                    "slug": "verdict",
+                    "label": "Verdict",
+                    "type": "text",
+                    "required": true
+                },
+                {
+                    "slug": "faq",
+                    "label": "Faq",
+                    "type": "repeater",
+                    "validation": {
+                        "subFields": [
+                            {
+                                "slug": "question",
+                                "label": "Question",
+                                "type": "string",
+                                "required": true
+                            },
+                            {
+                                "slug": "answer",
+                                "label": "Answer",
+                                "type": "text",
+                                "required": true
+                            }
+                        ]
+                    }
+                },
+                {
+                    "slug": "related",
+                    "label": "Related",
+                    "type": "repeater",
+                    "translatable": false,
+                    "validation": {
+                        "subFields": [
+                            {
+                                "slug": "path",
+                                "label": "Path",
+                                "type": "string",
+                                "required": true
+                            }
+                        ]
+                    }
+                }
+            ],
+            "urlPattern": "/compare/{slug}"
+        },
+        {
+            "slug": "countries",
+            "label": "Countries",
+            "labelSingular": "Country",
+            "supports": ["drafts", "revisions", "preview", "seo"],
+            "fields": [
+                {
+                    "slug": "title",
+                    "label": "Title",
+                    "type": "string",
+                    "required": true
+                },
+                {
+                    "slug": "lead",
+                    "label": "Lead",
+                    "type": "text",
+                    "required": true
+                },
+                {
+                    "slug": "country",
+                    "label": "Country",
+                    "type": "string",
+                    "required": true
+                },
+                {
+                    "slug": "summary_currencies",
+                    "label": "Summary currencies",
+                    "type": "text",
+                    "required": true
+                },
+                {
+                    "slug": "summary_installments",
+                    "label": "Summary installments",
+                    "type": "text",
+                    "required": true
+                },
+                {
+                    "slug": "summary_rates",
+                    "label": "Summary rates",
+                    "type": "text",
+                    "required": true
+                },
+                {
+                    "slug": "facts",
+                    "label": "Facts",
+                    "type": "repeater",
+                    "validation": {
+                        "subFields": [
+                            {
+                                "slug": "label",
+                                "label": "Label",
+                                "type": "string",
+                                "required": true
+                            },
+                            {
+                                "slug": "text",
+                                "label": "Text",
+                                "type": "text",
+                                "required": true
+                            },
+                            {
+                                "slug": "source",
+                                "label": "Source",
+                                "type": "url"
+                            }
+                        ]
+                    }
+                },
+                {
+                    "slug": "sections",
+                    "label": "Sections",
+                    "type": "blocks",
+                    "validation": {
+                        "allowedTypes": ["section"]
+                    }
+                },
+                {
+                    "slug": "faq",
+                    "label": "Faq",
+                    "type": "repeater",
+                    "validation": {
+                        "subFields": [
+                            {
+                                "slug": "question",
+                                "label": "Question",
+                                "type": "string",
+                                "required": true
+                            },
+                            {
+                                "slug": "answer",
+                                "label": "Answer",
+                                "type": "text",
+                                "required": true
+                            }
+                        ]
+                    }
+                },
+                {
+                    "slug": "links",
+                    "label": "Links",
+                    "type": "repeater",
+                    "translatable": false,
+                    "validation": {
+                        "subFields": [
+                            {
+                                "slug": "path",
+                                "label": "Path",
+                                "type": "string",
+                                "required": true
+                            }
+                        ]
+                    }
+                }
+            ],
+            "urlPattern": "/countries/{slug}"
+        },
+        {
+            "slug": "help",
+            "label": "Help articles",
+            "labelSingular": "Help article",
+            "supports": ["drafts", "revisions", "preview", "seo"],
+            "fields": [
+                {
+                    "slug": "title",
+                    "label": "Title",
+                    "type": "string",
+                    "required": true
+                },
+                {
+                    "slug": "lead",
+                    "label": "Lead",
+                    "type": "text",
+                    "required": true
+                },
+                {
+                    "slug": "steps",
+                    "label": "Steps",
+                    "type": "blocks",
+                    "validation": {
+                        "allowedTypes": ["instructions"]
+                    }
+                },
+                {
+                    "slug": "more",
+                    "label": "More",
+                    "type": "blocks",
+                    "validation": {
+                        "allowedTypes": ["section"]
+                    }
+                },
+                {
+                    "slug": "faq",
+                    "label": "Faq",
+                    "type": "repeater",
+                    "validation": {
+                        "subFields": [
+                            {
+                                "slug": "question",
+                                "label": "Question",
+                                "type": "string",
+                                "required": true
+                            },
+                            {
+                                "slug": "answer",
+                                "label": "Answer",
+                                "type": "text",
+                                "required": true
+                            }
+                        ]
+                    }
+                },
+                {
+                    "slug": "related",
+                    "label": "Related",
+                    "type": "repeater",
+                    "translatable": false,
+                    "validation": {
+                        "subFields": [
+                            {
+                                "slug": "path",
+                                "label": "Path",
+                                "type": "string",
+                                "required": true
+                            }
+                        ]
+                    }
+                }
+            ],
+            "urlPattern": "/help/{slug}"
+        },
+        {
+            "slug": "legal",
+            "label": "Legal pages",
+            "labelSingular": "Legal page",
+            "supports": ["drafts", "revisions", "preview", "seo"],
+            "fields": [
+                {
+                    "slug": "title",
+                    "label": "Title",
+                    "type": "string",
+                    "required": true
+                },
+                {
+                    "slug": "description",
+                    "label": "Description",
+                    "type": "text",
+                    "required": true
+                },
+                {
+                    "slug": "intro",
+                    "label": "Intro",
+                    "type": "text",
+                    "required": true
+                },
+                {
+                    "slug": "body",
+                    "label": "Body",
+                    "type": "portableText",
+                    "required": true
+                }
+            ],
+            "urlPattern": "/{slug}"
+        },
+        {
+            "slug": "snippets",
+            "label": "Snippets",
+            "labelSingular": "Snippet",
+            "supports": ["drafts", "revisions", "preview", "seo"],
+            "fields": [
+                {
+                    "slug": "name",
+                    "label": "Name",
+                    "type": "string",
+                    "required": true,
+                    "translatable": false
+                },
+                {
+                    "slug": "value",
+                    "label": "Value",
+                    "type": "text",
+                    "required": true
+                }
+            ],
+            "routable": false,
+            "titleField": "name"
+        }
+    ]
+}

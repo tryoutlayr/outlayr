@@ -12,9 +12,8 @@ const id = featureAt(Astro.params.id);
 if (!id || (theme !== "light" && theme !== "dark")) {
     return new Response(null, { status: 404 });
 }
-const cast = demoCast(visitorCountry(Astro.request), useLocale().locale);
+const cast = demoCast(visitorCountry(Astro), useLocale().locale);
 
-Astro.response.headers.set("Cache-Control", "private, max-age=3600");
 Astro.response.headers.set("X-Robots-Tag", "noindex");
 ---
 

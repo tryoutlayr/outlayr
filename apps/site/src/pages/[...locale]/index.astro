@@ -25,7 +25,7 @@ const AGENT_LINKS = [
 const { locale } = useLocale();
 const { meta } = useCopy("home");
 const { categories, chips, expense, inTwo, monthly, today, withName, yesterday, yourHalf } = useCopy("landing-close");
-const visitor = visitorCountry(Astro.request);
+const visitor = visitorCountry(Astro);
 const stats = await getHomeStats();
 
 Astro.response.headers.set("Link", AGENT_LINKS);

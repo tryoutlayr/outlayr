@@ -2,15 +2,21 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 import cloudflare from "@astrojs/cloudflare";
+import { cacheCloudflare } from "@astrojs/cloudflare/cache";
 import { satteri } from "@astrojs/markdown-satteri";
 import mdx from "@astrojs/mdx";
 import preact from "@astrojs/preact";
+import react from "@astrojs/react";
+import { d1, r2 } from "@emdash-cms/cloudflare";
+import { fieldKitPlugin } from "@emdash-cms/plugin-field-kit";
+import { DEFAULT_LOCALE, SITE_LOCALES } from "@outlayr/shared/i18n";
 import { THEME_SCRIPT } from "@outlayr/shared/theme";
 import { SITE_URL } from "@outlayr/shared/urls";
 import tailwindcss from "@tailwindcss/vite";
 import { varlockVitePlugin } from "@varlock/vite-integration";
 import type { AstroIntegration } from "astro";
 import { defineConfig } from "astro/config";
+import emdash from "emdash/astro";
 import type { Plugin } from "vite";
 
 import { buildOutput } from "./scripts/build-output";
@@ -18,6 +24,43 @@ import { PRELOAD_SCREEN } from "./src/lib/preload-screen";
 
 const ANALYTICS_ORIGIN = "https://relay.tryoutlayr.com";
 const AFFILIATE_ORIGIN = "https://go.klibon.com";
+
+// Preact's compat option aliases React globally, including EmDash's admin and its plugins.
+const SITE_JSX = /\/(?:apps\/(?:site|native)|packages\/shared)\/src\//u;
+function siteCompat(): Plugin {
+    return {
+        name: "outlayr:site-compat",
+        enforce: "pre",
+        resolveId: {
+            filter: { id: /^react(?:\/jsx(?:-dev)?-runtime)?$/u },
+            handler(id, importer) {
+                if (importer && (SITE_JSX.test(importer) || importer.includes("/@hugeicons/react/"))) {
+                    return this.resolve(id === "react" ? "preact/compat" : id.replace("react/", "preact/"));
+                }
+            },
+        },
+    };
+}
+
+// Node prerenders file-backed pages and cannot import the Worker bindings in EmDash middleware.
+function prerenderWithoutCms(): Plugin {
+    const id = "\0outlayr:skip-cms";
+    return {
+        name: "outlayr:prerender-without-cms",
+        enforce: "pre",
+        applyToEnvironment: (environment) => environment.name === "prerender",
+        resolveId: {
+            filter: { id: /^emdash\/(?:internal\/)?middleware(?:\/|$)/u },
+            handler: () => id,
+        },
+        load(moduleId) {
+            if (moduleId === id) {
+                return "export const onRequest = (_, next) => next()";
+            }
+        },
+    };
+}
+
 // The browser reads its copy from the page, so no dictionary ships in a script.
 function browserCopy(): Plugin {
     return {
@@ -62,10 +105,46 @@ function replicaViewer(): AstroIntegration {
     };
 }
 
+const cms: AstroIntegration = emdash({
+    database: d1({ binding: "DB", session: "primary-first", coalesce: true }),
+    storage: r2({ binding: "MEDIA" }),
+    plugins: [fieldKitPlugin()],
+    toolbar: false,
+    fonts: false,
+});
+
+const setup = cms.hooks["astro:config:setup"];
+cms.hooks["astro:config:setup"] = async (context) => {
+    await setup?.({
+        ...context,
+        // EmDash also claims the ledger MCP server's RFC 9728 discovery endpoint.
+        injectRoute(route) {
+            if (route.pattern !== "/.well-known/oauth-protected-resource") {
+                context.injectRoute(route);
+            }
+        },
+    });
+    // EmDash disables Astro's form-origin check globally. Its own guard only covers CMS routes.
+    context.updateConfig({ security: { checkOrigin: context.config.security.checkOrigin } });
+};
+
 export default defineConfig({
-    adapter: cloudflare({ imageService: "compile", prerenderEnvironment: "node" }),
+    adapter: cloudflare({
+        imageService: { build: "compile", runtime: "cloudflare-binding" },
+        prerenderEnvironment: "node",
+    }),
     build: { assets: "assets", format: "file", inlineStylesheets: "never" },
-    integrations: [preact({ compat: true }), mdx(), buildOutput(), noCspInDev(), replicaViewer()],
+    cache: { provider: cacheCloudflare() },
+    i18n: { defaultLocale: DEFAULT_LOCALE, locales: [...SITE_LOCALES], routing: "manual" },
+    integrations: [
+        preact({ exclude: /node_modules/u }),
+        react({ exclude: SITE_JSX }),
+        mdx(),
+        buildOutput(),
+        noCspInDev(),
+        replicaViewer(),
+        cms,
+    ],
     markdown: { processor: satteri({ features: { smartPunctuation: false } }), syntaxHighlight: false },
     prefetch: { defaultStrategy: "hover", prefetchAll: true },
     security: {
@@ -91,7 +170,6 @@ export default defineConfig({
         },
     },
     server: { port: 3001 },
-    session: false,
     site: SITE_URL,
     trailingSlash: "never",
     vite: {
@@ -104,9 +182,16 @@ export default defineConfig({
         environments: { prerender: { resolve: { noExternal: ["@hugeicons/react"] } } },
         // The app replicas import native source. The site optimizer cannot resolve Expo's tsconfig.
         optimizeDeps: {
+            exclude: ["@hugeicons/react"],
             include: ["preact/devtools", "preact/jsx-dev-runtime", "preact", "preact/hooks", "preact/compat"],
             rolldownOptions: { tsconfig: false },
         },
-        plugins: [browserCopy(), tailwindcss(), varlockVitePlugin({ ssrEdgeRuntime: true })],
+        plugins: [
+            prerenderWithoutCms(),
+            siteCompat(),
+            browserCopy(),
+            tailwindcss(),
+            varlockVitePlugin({ ssrEdgeRuntime: true }),
+        ],
     },
 });
