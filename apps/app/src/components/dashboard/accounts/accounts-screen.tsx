@@ -261,7 +261,7 @@ function BandFigure({
     value: ReactNode;
 }) {
     return (
-        <div className="grid min-w-0 gap-1.5">
+        <div className="grid min-w-0 content-start gap-1.5">
             <span className="text-app-label font-medium">{label}</span>
             <strong
                 className={cn(
@@ -387,7 +387,7 @@ function Kpis({
     }
     const netFigure = (
         <Link
-            className="rounded-app-xs grid min-w-0 gap-1.5 focus-visible:outline-offset-4"
+            className="rounded-app-xs grid min-w-0 content-start gap-1.5 focus-visible:outline-offset-4"
             to="/accounts/net-worth"
             viewTransition={viewTransition("push-left")}
         >

@@ -51,8 +51,9 @@ export function fitFigure(texts: readonly string[], max: "figure" | "heading") {
         "--fit-max": `var(--text-app-${max})`,
     };
     return {
+        // An arbitrary font size sets no line height, so the figure would inherit the body's 20px and spill.
         className:
-            "text-[length:min(var(--fit-max),calc((100cqi/var(--fit-cols)-var(--spacing-app-gutter))/var(--fit-chars)/0.62))]",
+            "text-[length:min(var(--fit-max),calc((100cqi/var(--fit-cols)-var(--spacing-app-gutter))/var(--fit-chars)/0.62))] leading-[1.25]",
         style,
     };
 }
