@@ -795,7 +795,7 @@ export function ExchangeField({
                                     )}
                                 >
                                     {shownResult.value === null
-                                        ? (result.emptyLabel ?? "")
+                                        ? result.emptyLabel
                                         : figureText(shownResult.value, result.code, locale)}
                                 </span>
                                 <span className="text-app-label text-app-muted font-mono">{result.code}</span>
