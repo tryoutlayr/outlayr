@@ -199,13 +199,16 @@ export function WaterfallChart({
     spentLabel,
 }: WaterfallChartProps) {
     const phone = useViewport({ below: 48 });
-    const [ref, box] = useBox<HTMLDivElement>({ height: 0, width: phone ? 320 : 760 });
+    const [ref, box] = useBox<HTMLDivElement>({ height: 0, width: 0 });
     const hintId = useId();
     const [hoverId, setHoverId] = useState<string | null>(null);
     const [cursorId, setCursorId] = useState<string | null>(selectedKey);
     useMirror([selectedKey], () => {
         setCursorId(selectedKey);
     });
+    // Steps and their HTML labels are laid out in measured pixels, so they wait for the first measurement
+    // rather than paint at a guessed width and jump.
+    const unmeasured = box.width === 0;
     const width = Math.max(box.width, phone ? 320 : 560);
     const geometry = geometryOf(flow, width);
     const { compact, height, plotBottom, plotTop, width: chartWidth } = geometry;
@@ -295,12 +298,11 @@ export function WaterfallChart({
                 ref={ref}
             >
                 {keyboardInput}
-                <div className="relative" style={{ height }}>
+                <div className="relative" style={{ height, visibility: unmeasured ? "hidden" : undefined }}>
                     <svg
                         aria-hidden
                         className="block w-full"
                         height={height}
-                        preserveAspectRatio="none"
                         viewBox={`0 0 ${chartWidth} ${height}`}
                         width="100%"
                     >
@@ -421,12 +423,11 @@ export function WaterfallChart({
             ref={ref}
         >
             {keyboardInput}
-            <div className="relative" style={{ height }}>
+            <div className="relative" style={{ height, visibility: unmeasured ? "hidden" : undefined }}>
                 <svg
                     aria-hidden
                     className="block w-full"
                     height={height}
-                    preserveAspectRatio="none"
                     viewBox={`0 0 ${chartWidth} ${height}`}
                     width="100%"
                 >
