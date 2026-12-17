@@ -597,11 +597,14 @@ function AccountEntriesSection({ className, row }: { className?: string; row: Ac
     const all = accountEntries(ledger, row.id, "0000-01-01", ledger.today);
     const shown = checkedAt === null ? all.slice(0, 8) : all.filter((entry) => entry.at > checkedAt);
     const foreign = row.currency !== ledger.currency;
+    // Since a check, the band's grouped delta: rounding each foreign row first can drift by a cent.
     const net =
-        roundMoney(
-            shown.reduce((sum, entry) => sum + entry.value, 0),
-            decimalsFor(row.currency)
-        ) || 0;
+        checkedAt === null
+            ? roundMoney(
+                  shown.reduce((sum, entry) => sum + entry.value, 0),
+                  decimalsFor(row.currency)
+              ) || 0
+            : checkBalances(ledger, row).since;
     const openedRow = opened ? rowOf(ledger, opened.id) : null;
     const remove = (id: string) => {
         setOpened(null);
@@ -1016,7 +1019,10 @@ function CashBookSection({ className, row }: { className?: string; row: AccountR
     const { ledger, overview } = useDashboard();
     const { books, detail } = useIntlayer("dashboard-accounts");
     const currencyName = useCurrencyName();
-    const accounts = accountRows(ledger, overview).filter((account) => account.currency === row.currency);
+    // People live on their own page, so this book matches the Accounts list.
+    const accounts = accountRows(ledger, overview).filter(
+        (account) => account.currency === row.currency && account.kind !== "person"
+    );
     const total =
         roundMoney(
             accounts.reduce((sum, account) => sum + account.balance, 0),
@@ -1084,7 +1090,10 @@ function InMainSection({ className, row }: { className?: string; row: AccountRow
     const { books, detail } = useIntlayer("dashboard-accounts");
     const numberLocale = useNumberLocale();
     const currencyName = useCurrencyName();
-    const accounts = accountRows(ledger, overview).filter((account) => account.currency === row.currency);
+    // People live on their own page, so this book matches the Accounts list.
+    const accounts = accountRows(ledger, overview).filter(
+        (account) => account.currency === row.currency && account.kind !== "person"
+    );
     const rate = ratesFor(ledger, [row.currency])[0] ?? null;
     const priced = rate !== null && rate.rate > 0;
     const total =

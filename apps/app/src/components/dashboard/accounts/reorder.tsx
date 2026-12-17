@@ -405,7 +405,11 @@ export function ReorderAccounts() {
     const all = accountRows(ledger, overview);
     // Opening Reorder means arranging by hand, so it starts on My order whatever the list uses.
     const sort = pickedSort ?? "order";
-    const draft = movedIds ?? all.map((row) => row.id);
+    const drafted = new Set(movedIds);
+    // Accounts created here or arriving by sync after the first move join at the end.
+    const draft = movedIds
+        ? [...movedIds, ...all.map((row) => row.id).filter((id) => !drafted.has(id))]
+        : all.map((row) => row.id);
 
     const byId = new Map(all.map((row) => [row.id, row]));
     const ordered = draft.flatMap((id) => byId.get(id) ?? []);

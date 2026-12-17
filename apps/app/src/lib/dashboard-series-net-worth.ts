@@ -1,8 +1,9 @@
+import { balanceCellValue } from "@outlayr/money/account-balance";
 import { netWorth, toAccountKind } from "@outlayr/money/account-kind";
 import type { AccountKind } from "@outlayr/money/account-kind";
 import { restate } from "@outlayr/money/account-overview";
 import { decimalsFor } from "@outlayr/money/currency";
-import { toCells, valueCell } from "@outlayr/money/currency-totals";
+import { toCells } from "@outlayr/money/currency-totals";
 import type { CurrencyEntry } from "@outlayr/money/currency-totals";
 import { utcDateString } from "@outlayr/money/dates";
 import { homeBalances } from "@outlayr/money/ledger-cells";
@@ -105,7 +106,7 @@ function movementsOf(ledger: Ledger): Movements {
     for (const cell of ledger.opening?.cells ?? []) {
         const currency = currencyOf.get(cell.accountId);
         if (currency !== undefined) {
-            const value = valueCell(cell, currency, ledger.rates);
+            const value = balanceCellValue(cell, currency, ledger.rates);
             carried.set(cell.accountId, (carried.get(cell.accountId) ?? 0) + (cell.income ? value : -value));
         }
     }
@@ -151,7 +152,7 @@ function pileValue(entries: readonly CurrencyEntry[], currency: string, rates: L
         return first.income ? amount : -amount;
     }
     const [cell] = toCells(entries);
-    return cell ? (cell.income ? 1 : -1) * valueCell(cell, currency, rates) : 0;
+    return cell ? (cell.income ? 1 : -1) * balanceCellValue(cell, currency, rates) : 0;
 }
 
 export function netWorthPoints(ledger: Ledger, scope: Scope, instants: readonly number[]): NetWorthPoint[] {

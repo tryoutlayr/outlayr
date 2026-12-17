@@ -305,7 +305,7 @@ export function AccountForm({
     onClose,
     onExited,
     onSwitch,
-    open: openProp,
+    open,
     type: startType,
 }: {
     account: Account | null;
@@ -313,7 +313,7 @@ export function AccountForm({
     onClose: () => void;
     onExited?: () => void;
     onSwitch: (flow: AccountFlow) => void;
-    open?: boolean;
+    open: boolean;
     type: AccountType;
 }) {
     const { ledger, overview } = useDashboard();
@@ -346,14 +346,6 @@ export function AccountForm({
     const limitDraft = useAmountDraft();
     const [amountTried, setAmountTried] = useState(false);
     const [currencyNotice, setCurrencyNotice] = useState(false);
-    const [localOpen, setLocalOpen] = useState(true);
-    const shown = openProp ?? localOpen;
-    const closing = () => {
-        if (openProp === undefined) {
-            setLocalOpen(false);
-        }
-        onClose();
-    };
 
     const form = useForm({
         defaultValues: kept ?? start,
@@ -380,7 +372,7 @@ export function AccountForm({
                     setCurrencyNotice(true);
                     return;
                 }
-                closing();
+                onClose();
                 openPaywall(limit);
                 return;
             }
@@ -401,7 +393,7 @@ export function AccountForm({
                     );
                 }
             });
-            closing();
+            onClose();
         },
         validators: {
             onSubmit: ({ value }) =>
@@ -461,7 +453,7 @@ export function AccountForm({
         <DialogFrame
             footer={
                 <>
-                    <Button onClick={closing} type="button" variant="secondary">
+                    <Button onClick={onClose} type="button" variant="secondary">
                         {flows.cancel}
                     </Button>
                     <AccountSaveAction
@@ -470,7 +462,7 @@ export function AccountForm({
                         dim={dim}
                         draft={draftNow}
                         formId={id}
-                        onClose={closing}
+                        onClose={onClose}
                         recasting={recasting}
                         saveLabel={card ? flows.saveCard : flows.saveAccount}
                     />
@@ -478,7 +470,7 @@ export function AccountForm({
             }
             onOpenChange={(next) => {
                 if (!next) {
-                    closing();
+                    onClose();
                 }
             }}
             onOpenChangeComplete={(next) => {
@@ -486,7 +478,7 @@ export function AccountForm({
                     onExited?.();
                 }
             }}
-            open={shown}
+            open={open}
             title={editing ? flows.editTitle : createTitle}
         >
             <form
@@ -652,7 +644,7 @@ export function AccountForm({
                 currencyBlocked={currencyNotice}
                 draft={draftNow}
                 onGetPro={() => {
-                    closing();
+                    onClose();
                     openPaywall("currencies");
                 }}
             />

@@ -7,6 +7,7 @@ import {
     cardStatement,
     checkBalances,
     checkedAge,
+    heldBalance,
     monthlyChanges,
     openCycle,
     periodChange,
@@ -188,6 +189,47 @@ describe("account money math", () => {
             initialBalance: 0,
         });
         expect(checked).toStrictEqual({ ledgerAt: 0, since: -0.01 });
+    });
+
+    it("values a legacy USD row without amountUsd the way the live balance does", () => {
+        const books = ledgerBooks({
+            accounts: [
+                accountRow({
+                    currency: "EUR",
+                    initialBalance: 0,
+                    initialBalanceDate: at("2026-10-01T00:00:00Z"),
+                    localId: "eur",
+                    name: "Euro",
+                    sortOrder: 0,
+                }),
+            ],
+            appMeta: meta("EUR"),
+            exchangeRates: [rateRow({ date: "2026-10-02", quote: "EUR", rate: 0.4 })],
+            transactions: [
+                transactionRow({
+                    accountId: "eur",
+                    amount: 100,
+                    amountUsd: null,
+                    currency: "USD",
+                    date: at("2026-10-02T10:00:00Z"),
+                    day: at("2026-10-02T10:00:00Z"),
+                    income: false,
+                    localId: "legacy",
+                }),
+            ],
+        });
+        const ledger = prepareLedger(books, at("2026-10-03T00:00:00Z"));
+        const balance = heldBalance(ledger, "eur");
+        expect(balance).toBe(-40);
+        const checked = checkBalances(ledger, {
+            balance,
+            checkedAt: at("2026-10-02T12:00:00Z"),
+            currency: "EUR",
+            id: "eur",
+            initialBalance: 0,
+        });
+        expect(checked).toStrictEqual({ ledgerAt: -40, since: 0 });
+        expect(periodChange(ledger, "eur", "2026-10-01")).toBe(-40);
     });
 
     it("counts transfers in the change over the month", () => {
