@@ -5,6 +5,7 @@ import { periodOf } from "@/lib/dashboard-series-period";
 import { categoryRow, ledgerBooks, transactionRow, transactionSplitRow, transferRow } from "@/lib/test-ledger";
 
 import { depositGroupsOf, headlineOf, runningNetOf, salaryDepositsOf, waterfallOf } from "./model";
+import { boundsOf } from "./waterfall-chart";
 
 const NOW = Date.parse("2026-11-30T23:00:00Z");
 const NOVEMBER = periodOf("2026-11", 1);
@@ -213,6 +214,15 @@ describe("running net", () => {
             spent: 150,
         });
         expect(waterfall.bars.at(-1)).toMatchObject({ amount: -50, end: -50, kind: "kept" });
+    });
+
+    it("scales spending steps independently of hidden income and kept totals", () => {
+        const ledger = ledgerOf([
+            entry("pay", "2026-11-01T12:00:00Z", 5000, "salary", { income: true }),
+            entry("food", "2026-11-02T12:00:00Z", 80, "food"),
+            entry("travel", "2026-11-03T12:00:00Z", 20, "travel"),
+        ]);
+        expect(boundsOf(waterfallOf(ledger, NOVEMBER, ALL, false))).toEqual({ min: 0, max: 100 });
     });
 
     it("orders waterfall steps by category and agrees on the kept total", () => {

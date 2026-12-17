@@ -7,6 +7,7 @@ import { prepareLedger } from "../../../../lib/dashboard-series-ledger";
 import { periodOf } from "../../../../lib/dashboard-series-period";
 import { categoryRow, transactionRow } from "../../../../lib/test-ledger";
 import { spanLinkOf } from "../flow/links";
+import { niceScale } from "./chart";
 import { selectionFlows } from "./model";
 import { headlineOf, rankChartOf } from "./ranks";
 import { patched, selectionSpan, viewOf } from "./search";
@@ -76,6 +77,28 @@ describe("rank chart series", () => {
                 ({ row }) => row.id
             )
         ).toEqual(["march"]);
+    });
+
+    it("keeps zero on a finite amount axis when every visible total is zero", () => {
+        const { low, high, ticks } = niceScale(0, 0);
+        expect(high).toBeGreaterThan(low);
+        expect(ticks).toContain(0);
+    });
+
+    it("ranks spending above an equal net refund without reporting a tie", () => {
+        const ledger = ledgerOf(
+            [
+                ["refund", "2026-04-01T12:00:00Z", -100, "a"],
+                ["purchase", "2026-04-02T12:00:00Z", 100, "b"],
+            ],
+            ["a", "b"]
+        );
+        const chart = rankChartOf(ledger, SCOPE, periodOf("2026-04", 1), query, NO_TAGS);
+        expect(chart.series.map((series) => [series.latestAmount, series.latestRank])).toEqual([
+            [100, 1],
+            [-100, 2],
+        ]);
+        expect(headlineOf(chart)?.kind).not.toBe("tie");
     });
 
     it("ranks positive net above an equal loss without claiming a shared amount", () => {

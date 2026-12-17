@@ -9,7 +9,6 @@ import { useAccountFlows } from "@/components/dashboard/accounts/flows";
 import { Glyph } from "@/components/dashboard/accounts/glyph";
 import { useCategoryName } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
-import { NO_TAG } from "@/components/dashboard/transactions/options";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -22,8 +21,7 @@ import { LedgerSettingsContext } from "@/lib/ledger-settings";
 import { viewTransition } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
-import { spanLinkOf, transactionsSearchOf } from "../flow/links";
-import type { TransactionsLinkSearch } from "../flow/links";
+import { spanLinkOf } from "../flow/links";
 import { useInsightsFormat } from "../format";
 import { useCategoryColors, distinctColors } from "../shell/colors";
 import { CONTROL } from "../shell/control";
@@ -31,10 +29,10 @@ import { Headline, HeadlineFigure } from "../shell/headline";
 import { CategoryDot } from "../shell/parts";
 import { MoverChart, RemainingList } from "./chart";
 import type { ChartMode } from "./chart";
-import { UNTAGGED_ID, firstDayOf } from "./model";
+import { UNTAGGED_ID, firstDayOf, selectionFlows } from "./model";
 import { DIMENSIONS, METRICS } from "./options";
 import type { Metric } from "./options";
-import { BreakdownInspector } from "./panel";
+import { BreakdownInspector, breakdownTransactionsOf } from "./panel";
 import { focusIdOf, headlineOf, rankChartOf, subcategoriesOf } from "./ranks";
 import type { RankChart, RankSeries, SubRow } from "./ranks";
 import { patched, selectionSpan, viewOf } from "./search";
@@ -283,16 +281,6 @@ function withFigure(sentence: string, figure: ReactNode) {
     ));
 }
 
-const transactionTypeOf = (metric: Metric) => {
-    if (metric === "spent") {
-        return "expenses";
-    }
-    if (metric === "income") {
-        return "income";
-    }
-    return "all";
-};
-
 export function BreakdownScreen() {
     const controls = useView();
     const { filters, ledger, setFilters } = useDashboard();
@@ -487,23 +475,15 @@ export function BreakdownScreen() {
         setStepDir(by === 1 ? "next" : "prev");
         controls.select(next.id, selectedSpan.key);
     };
-    const linkOf = (row: SubRow): TransactionsLinkSearch => {
-        const search: Parameters<typeof transactionsSearchOf>[0] = {
-            accounts: filters.accounts,
-            ...spanLinkOf(span, ledger.today),
-            type: transactionTypeOf(controls.view.metric),
-        };
-        if (dimension === "tag" && tableSeries !== null) {
-            search.tags = tableSeries.id === UNTAGGED_ID ? NO_TAG : tableSeries.id;
-        } else if (dimension === "category" && tableSeries !== null) {
-            search.category = tableSeries.id;
-        } else if (dimension === "subcategory" && tableSeries !== null) {
-            search.category = tableSeries.categoryId;
-        } else if (dimension === "merchant") {
-            search.category = row.categoryId;
-        }
-        return transactionsSearchOf(search);
-    };
+    const range = spanLinkOf(span, ledger.today);
+    const merchantFlows =
+        dimension === "merchant" && tableSeries !== null
+            ? selectionFlows(ledger, scope, range.from, range.to, query, tags, tableSeries.id)
+            : [];
+    const transactions =
+        tableSeries === null
+            ? null
+            : breakdownTransactionsOf({ ...scope, ...range }, query, tableSeries.id, merchantFlows);
     const subColor = (row: SubRow, index: number) => {
         const base = categoryColor(row.categoryId || row.id);
         return `color-mix(in oklab, ${base} ${index === 0 ? 83 : 58}%, var(--color-app-ink))`;
@@ -562,7 +542,7 @@ export function BreakdownScreen() {
                                 formatDelta={deltaOf}
                                 formatMonth={formatMonth}
                                 formatValue={amountOf}
-                                linkOf={linkOf}
+                                transactions={transactions}
                                 metric={controls.view.metric}
                                 name={labelOf(tableSeries)}
                                 rows={subRows}

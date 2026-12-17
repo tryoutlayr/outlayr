@@ -44,6 +44,19 @@ export interface Flow {
     value: number;
 }
 
+export function entryFlows(flows: readonly Flow[]): Flow[] {
+    const entries = new Map<string, Flow>();
+    for (const { row, value } of flows) {
+        const entry = entries.get(row.id);
+        if (entry === undefined) {
+            entries.set(row.id, { row, value });
+        } else {
+            entry.value += value;
+        }
+    }
+    return [...entries.values()];
+}
+
 const signed = (metric: Metric, row: LedgerRow) => (metric === "net" && !row.income ? -row.amount : row.amount);
 
 /**

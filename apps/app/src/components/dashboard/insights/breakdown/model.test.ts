@@ -5,8 +5,18 @@ import type { LedgerBooks } from "@/lib/ledger-books";
 
 import { prepareLedger } from "../../../../lib/dashboard-series-ledger";
 import { periodOf } from "../../../../lib/dashboard-series-period";
-import { categoryRow, transactionRow } from "../../../../lib/test-ledger";
-import { flowsOf, HEAT_ROWS, heatOf, OTHER_ID, splitByTag, tagHeatOf, UNTAGGED_ID } from "./model";
+import { categoryRow, transactionRow, transactionSplitRow } from "../../../../lib/test-ledger";
+import {
+    entryFlows,
+    selectionFlows,
+    flowsOf,
+    HEAT_ROWS,
+    heatOf,
+    OTHER_ID,
+    splitByTag,
+    tagHeatOf,
+    UNTAGGED_ID,
+} from "./model";
 
 const NOW = Date.parse("2026-10-20T15:00:00Z");
 
@@ -76,6 +86,42 @@ const ledgerOf = (months: readonly string[], food: readonly number[], tail: read
     );
 
 const ledger = ledgerOf(MONTHS, FOOD, TAIL);
+
+it("counts a split purchase once and sums only the selected category's parts in evidence", () => {
+    const data = books(
+        [entry("buy", "2026-10-05T12:00:00Z", 100)],
+        [
+            category("food", "Food"),
+            category("travel", "Travel"),
+            ...["dining", "groceries"].map((localId) => categoryRow({ localId, parentId: "food" })),
+        ]
+    );
+    const splitLedger = prepareLedger(
+        {
+            ...data,
+            transactionSplits: ["dining", "groceries", "travel"].map((categoryId, sortOrder) =>
+                transactionSplitRow({
+                    localId: categoryId,
+                    transactionId: "buy",
+                    categoryId,
+                    sortOrder,
+                    amount: sortOrder === 2 ? 40 : 30,
+                })
+            ),
+        },
+        NOW
+    );
+    const flows = selectionFlows(
+        splitLedger,
+        { accounts: [] },
+        "2026-10-01",
+        "2026-10-20",
+        { category: null, dimension: "category", metric: "net" },
+        { links: [], tags: [] },
+        "food"
+    );
+    expect(entryFlows(flows).map(({ row, value }) => [row.id, value])).toEqual([["buy", -60]]);
+});
 
 describe("the heat table's spans", () => {
     it("reads the five months ending with the selected one", () => {

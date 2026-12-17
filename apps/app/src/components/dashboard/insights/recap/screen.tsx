@@ -190,14 +190,16 @@ export function RecapScreen({ offer = false, onPatch = noPatch, selected: select
                 </div>
                 <RecapInspector book={book} month={month} onClose={closeInspector} selection={validSelection} />
             </div>
-            <ShareDialog
-                book={book}
-                monthLabel={fmt.spanName(month)}
-                monthShort={fmt.spanShort(month)}
-                onClose={() => setSharing(false)}
-                open={sharing && !empty}
-                recap={recap}
-            />
+            {sharing && !empty ? (
+                <ShareDialog
+                    key={JSON.stringify([month.key, filters.accounts])}
+                    book={book}
+                    monthLabel={fmt.spanName(month)}
+                    monthShort={fmt.spanShort(month)}
+                    onClose={() => setSharing(false)}
+                    recap={recap}
+                />
+            ) : null}
         </>
     );
 }

@@ -27,7 +27,7 @@ export interface SubcategoryTableProps {
     formatDelta: (value: number) => string;
     formatMonth: (period: Period) => string;
     formatValue: (value: number) => string;
-    linkOf: (row: SubRow) => TransactionsLinkSearch;
+    transactions: TransactionsLinkSearch | null;
     metric: Metric;
     name: string;
     rows: readonly SubRow[];
@@ -39,7 +39,7 @@ export function SubcategoryTable({
     formatDelta,
     formatMonth,
     formatValue,
-    linkOf,
+    transactions,
     metric,
     name,
     rows,
@@ -48,6 +48,8 @@ export function SubcategoryTable({
     if (rows.length === 0) {
         return null;
     }
+    // A top-level filter would also include every child of the selected category.
+    const parents = new Set(rows.filter((row) => row.id !== row.categoryId).map((row) => row.categoryId));
     return (
         <section className="mt-4 min-w-0">
             <div className="flex min-h-11 items-center gap-3">
@@ -76,19 +78,25 @@ export function SubcategoryTable({
                         return (
                             <TableRow className="hover:bg-transparent" key={row.id}>
                                 <TableCell className={cn(CELL, "bg-app-page sticky left-0 z-10 max-w-56 px-0")}>
-                                    <Link
-                                        className="focus-visible:ring-ring text-app-ink rounded-app-xs inline-flex min-w-0 items-center gap-2 outline-none hover:underline focus-visible:ring-2"
-                                        search={linkOf(row)}
-                                        to="/transactions"
-                                        viewTransition={viewTransition("push-left")}
-                                    >
+                                    <span className="text-app-ink inline-flex min-w-0 items-center gap-2">
                                         <span
                                             aria-hidden
                                             className="size-2.5 shrink-0 rounded-full"
                                             style={{ background: color }}
                                         />
-                                        <span className="truncate font-medium">{row.name}</span>
-                                    </Link>
+                                        {transactions === null || row.id !== row.categoryId || parents.has(row.id) ? (
+                                            <span className="truncate font-medium">{row.name}</span>
+                                        ) : (
+                                            <Link
+                                                className="focus-visible:ring-ring rounded-app-xs truncate font-medium outline-none hover:underline focus-visible:ring-2"
+                                                search={{ ...transactions, category: row.categoryId }}
+                                                to="/transactions"
+                                                viewTransition={viewTransition("push-left")}
+                                            >
+                                                {row.name}
+                                            </Link>
+                                        )}
+                                    </span>
                                 </TableCell>
                                 {columns.map((column, columnIndex) => {
                                     const value = row.values[columnIndex] ?? null;

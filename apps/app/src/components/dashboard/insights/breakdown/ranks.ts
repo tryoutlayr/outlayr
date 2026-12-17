@@ -135,7 +135,7 @@ function columnOf(
 }
 
 function rankColumns(columns: readonly ColumnBuild[], metric: Metric): RankedColumn[] {
-    const score = (amount: number) => (metric === "net" ? amount : Math.abs(amount));
+    const score = (amount: number) => (metric === "income" ? Math.abs(amount) : amount);
     let previous = new Map<string, number>();
     return columns.map((column) => {
         const items = [...column.cells.values()].toSorted((a, b) => {

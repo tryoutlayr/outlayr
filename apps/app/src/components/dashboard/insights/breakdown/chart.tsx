@@ -71,11 +71,13 @@ interface Geometry {
 
 const STEPS = [1, 2, 2.5, 5, 10];
 
-function niceScale(minValue: number, maxValue: number) {
+export function niceScale(minValue: number, maxValue: number) {
     const min = Math.min(0, minValue);
     const max = Math.max(0, maxValue);
-    const span = max - min === 0 ? 1 : max - min;
-    const rough = span / 4;
+    if (max === min) {
+        return { high: 1, low: 0, ticks: [0, 1] };
+    }
+    const rough = (max - min) / 4;
     const magnitude = 10 ** Math.floor(Math.log10(rough));
     const step = (STEPS.find((each) => each * magnitude >= rough) ?? 10) * magnitude;
     const low = Math.floor(min / step) * step;

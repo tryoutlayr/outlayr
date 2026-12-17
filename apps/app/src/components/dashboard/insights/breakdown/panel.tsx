@@ -7,22 +7,23 @@ import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { NO_TAG } from "@/components/dashboard/transactions/options";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
-import { UNCATEGORIZED_ID, round } from "@/lib/dashboard-series-ledger";
-import type { LedgerRow } from "@/lib/dashboard-series-ledger";
+import { round } from "@/lib/dashboard-series-ledger";
+import type { LedgerRow, Scope } from "@/lib/dashboard-series-ledger";
 import type { Period } from "@/lib/dashboard-series-period";
 import { periodKindOf } from "@/lib/dashboard-series-period";
 import { useTagBooks } from "@/lib/ledger-db";
 import { viewTransition } from "@/lib/motion";
 
 import { spanLinkOf, transactionsSearchOf } from "../flow/links";
+import type { SpanLink, TransactionsLinkScope, TransactionsLinkSearch } from "../flow/links";
 import { useInsightsFormat } from "../format";
 import { FIGURE, stepStyle } from "../parts";
 import { HeadlineFigure } from "../shell/headline";
 import { InspectorPane } from "../shell/parts";
-import { UNTAGGED_ID, selectionFlows } from "./model";
+import { UNTAGGED_ID, entryFlows, selectionFlows } from "./model";
 import type { Flow } from "./model";
 import type { Dimension, Metric } from "./options";
-import type { RankSeries } from "./ranks";
+import type { RankQuery, RankSeries } from "./ranks";
 
 const SHOWN_MERCHANTS = 4;
 const SHOWN_ENTRIES = 5;
@@ -49,36 +50,27 @@ function BreakdownKeys({ onClose, onStep }: { onClose: () => void; onStep: (by: 
     return null;
 }
 
-interface TransactionSelection {
-    category?: string | null;
-    merchants?: readonly string[] | null;
-    tags?: string | null;
-}
-
-function transactionSelection(
-    dimension: Dimension,
-    row: RankSeries,
-    flows: readonly Flow[],
-    category: string | null
-): TransactionSelection {
+export function breakdownTransactionsOf(
+    scope: Scope & SpanLink,
+    { category, dimension, metric }: RankQuery,
+    id: string,
+    flows: readonly Flow[]
+): TransactionsLinkSearch | null {
+    const base: TransactionsLinkScope = { ...scope, category, type: transactionTypeOf(metric) };
+    if (dimension === "subcategory") {
+        return null;
+    }
     if (dimension === "merchant") {
-        const unnamedMerchant =
-            row.id.startsWith(`${UNCATEGORIZED_ID}:`) || flows.some(({ row: entry }) => entry.note.trim() === "");
-        if (unnamedMerchant) {
-            return { category: category ?? row.categoryId };
+        const merchants = [...new Set(flows.map(({ row }) => row.note.trim()))];
+        if (merchants.length === 0 || merchants.includes("")) {
+            return null;
         }
-        return {
-            category,
-            merchants: [...new Set(flows.map(({ row: entry }) => entry.note.trim()).filter((name) => name !== ""))],
-        };
+        return transactionsSearchOf({ ...base, merchants });
     }
     if (dimension === "tag") {
-        return { category, tags: row.id === UNTAGGED_ID ? NO_TAG : row.id };
+        return transactionsSearchOf({ ...base, tags: id === UNTAGGED_ID ? NO_TAG : id });
     }
-    if (dimension === "category") {
-        return { category: row.id };
-    }
-    return { category: row.categoryId };
+    return transactionsSearchOf({ ...base, category: id });
 }
 
 interface BreakdownEvidenceProps {
@@ -97,18 +89,18 @@ function BreakdownEvidence({ color, dimension, metric, row, span }: BreakdownEvi
     const fmt = useInsightsFormat(ledger);
     const { accounts, category } = filters;
     const scope = { accounts };
-    const last = ledger.today < span.to ? ledger.today : span.to;
+    const range = spanLinkOf(span, ledger.today);
     const query = { category, dimension, metric };
-    const flows = selectionFlows(ledger, scope, span.from, last, query, tags, row.id);
+    const flows = selectionFlows(ledger, scope, range.from, range.to, query, tags, row.id);
     const current = round(
         ledger,
         flows.reduce((all, { value }) => all + value, 0)
     );
-    const count = new Set(flows.map(({ row: entry }) => entry.id)).size;
+    const purchases = entryFlows(flows);
     const amount = (value: number) => (metric === "net" ? fmt.signed(value) : fmt.amount(value));
     const entriesLabel = (value: number) =>
         value === 1 ? copy.panel.entryOne.value : copy.panel.entryMany({ count: String(value) }).value;
-    const entryLabel = entriesLabel(count);
+    const entryLabel = entriesLabel(purchases.length);
     const entryNameOf = (entry: LedgerRow) => {
         const note = entry.note.trim();
         if (note !== "") {
@@ -139,7 +131,7 @@ function BreakdownEvidence({ color, dimension, metric, row, span }: BreakdownEvi
         name: merchant.name,
         width: merchantMax === 0 ? 0 : Math.abs(merchant.total) / merchantMax,
     }));
-    const entries = flows
+    const entries = purchases
         .toSorted((a, b) => b.row.at - a.row.at)
         .slice(0, SHOWN_ENTRIES)
         .map(({ row: entry, value }) => {
@@ -162,25 +154,7 @@ function BreakdownEvidence({ color, dimension, metric, row, span }: BreakdownEvi
     } else if (row.versus !== null && row.versus < 0) {
         versusTone = "text-app-income";
     }
-    const selection = transactionSelection(dimension, row, flows, category);
-    const transactions = transactionsSearchOf({
-        accounts,
-        ...spanLinkOf(span, ledger.today),
-        ...selection,
-        type: transactionTypeOf(metric),
-    });
-    const actions = (
-        <Button
-            className="h-8"
-            nativeButton={false}
-            render={<Link search={transactions} to="/transactions" viewTransition={viewTransition("push-left")} />}
-            size="sm"
-            type="button"
-            variant="outline"
-        >
-            {copy.panel.openInTransactions}
-        </Button>
-    );
+    const transactions = breakdownTransactionsOf({ ...scope, ...range }, query, row.id, flows);
     return (
         <>
             <div className="pt-3">
@@ -264,7 +238,26 @@ function BreakdownEvidence({ color, dimension, metric, row, span }: BreakdownEvi
                     </ul>
                 )}
             </section>
-            <div className="border-app-rule mt-4 flex flex-wrap items-center gap-2 border-t pt-4 pb-2">{actions}</div>
+            {transactions === null ? null : (
+                <div className="border-app-rule mt-4 flex flex-wrap items-center gap-2 border-t pt-4 pb-2">
+                    <Button
+                        className="h-8"
+                        nativeButton={false}
+                        render={
+                            <Link
+                                search={transactions}
+                                to="/transactions"
+                                viewTransition={viewTransition("push-left")}
+                            />
+                        }
+                        size="sm"
+                        type="button"
+                        variant="outline"
+                    >
+                        {copy.panel.openInTransactions}
+                    </Button>
+                </div>
+            )}
         </>
     );
 }

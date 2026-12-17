@@ -29,12 +29,11 @@ interface ShareDialogProps {
     monthLabel: string;
     monthShort: string;
     onClose: () => void;
-    open: boolean;
     recap: Recap;
 }
 
 /** The recap image: amounts stay hidden until the reader turns them on. */
-export function ShareDialog({ book, monthLabel, monthShort, onClose, open, recap }: ShareDialogProps) {
+export function ShareDialog({ book, monthLabel, monthShort, onClose, recap }: ShareDialogProps) {
     const { ledger } = useDashboard();
     const copy = useIntlayer("dashboard-insights-recap");
     const fmt = useInsightsFormat(ledger);
@@ -92,10 +91,7 @@ export function ShareDialog({ book, monthLabel, monthShort, onClose, open, recap
     const drawn = JSON.stringify(input);
     const [width, height] = CARD_SIZES["4:5"];
 
-    useMirror([drawn, open], () => {
-        if (!open) {
-            return;
-        }
+    useMirror([drawn], () => {
         let stale = false;
         renderCard(input, "4:5", LOGO)
             .then((blob) => {
@@ -160,7 +156,7 @@ export function ShareDialog({ book, monthLabel, monthShort, onClose, open, recap
     ];
 
     return (
-        <Dialog onOpenChange={(next) => next || onClose()} open={open}>
+        <Dialog onOpenChange={(next) => next || onClose()} open>
             <DialogContent
                 className="rounded-app-xl max-h-[calc(100dvh-2rem)] gap-0 overflow-y-auto p-5 sm:max-w-md"
                 showCloseButton

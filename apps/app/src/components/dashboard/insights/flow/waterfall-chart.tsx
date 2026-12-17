@@ -28,8 +28,8 @@ interface WaterfallGeometry {
     width: number;
 }
 
-function boundsOf(flow: Waterfall) {
-    const values = [0, flow.income, flow.spent, flow.kept];
+export function boundsOf(flow: Waterfall) {
+    const values = [0];
     for (const bar of flow.bars) {
         values.push(bar.start, bar.end);
     }
