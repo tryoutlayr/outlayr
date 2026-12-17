@@ -4,6 +4,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
+import type { ScrollViewInstance } from "react-native";
 import Animated, {
     interpolate,
     useAnimatedReaction,
@@ -36,7 +37,7 @@ import { LARGEST_STANDARD_FONT_SCALE } from "@/hooks/use-accessibility-text-size
 import { useDailySpend } from "@/hooks/use-daily-spend";
 import { useShortOnboarding } from "@/hooks/use-onboarding-arm";
 import { useLanguage, useTranslation } from "@/i18n/context";
-import { useOnChange, useOnMount } from "@/lib/lifecycle";
+import { useMirror, useOnChange, useOnMount, useTimers } from "@/lib/lifecycle";
 import { useHaptics } from "@/lib/use-haptics";
 import { SILENT } from "@/state/atom-command";
 import { askForReminderCommand, saveOnboardingPlanCommand } from "@/state/onboarding-commands";
@@ -135,6 +136,8 @@ export function OnboardingPlan() {
     const [revealed, setRevealed] = useState(reduced);
     const saving = useRef(false);
     const settled = useRef(false);
+    const scroll = useRef<ScrollViewInstance>(null);
+    const timers = useTimers();
     const askReminder = useAtomCommand(askForReminderCommand);
 
     const print = useSharedValue(reduced ? 1 : 0);
@@ -167,6 +170,13 @@ export function OnboardingPlan() {
         return () => {
             saving.current = false;
         };
+    });
+    // On most phones the consent rows land below the receipt; bring them into view so neither toggle goes unseen.
+    useMirror([short && revealed], ([shown]) => {
+        if (!shown) {
+            return undefined;
+        }
+        return timers.frame(() => scroll.current?.scrollToEnd({ animated: !reduced }));
     });
     useOnChange([failed], ([message]) => {
         if (message) {
@@ -332,7 +342,12 @@ export function OnboardingPlan() {
             layout="plain"
             progress={short ? SHORT_STEP_PROGRESS.plan : STEP_PROGRESS.plan}
         >
-            <ScrollView alwaysBounceVertical={false} className="flex-1" contentContainerClassName="grow justify-center">
+            <ScrollView
+                alwaysBounceVertical={false}
+                className="flex-1"
+                contentContainerClassName="grow justify-center"
+                ref={scroll}
+            >
                 <View className={short ? "flex-row items-center justify-between gap-2" : "items-center"}>
                     {short ? (
                         <Text
