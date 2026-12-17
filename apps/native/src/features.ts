@@ -158,6 +158,21 @@ export const features = {
             { see: "Groceries" },
         ],
     },
+    "duplicate-entry-hint": {
+        link: "/transactions/create?amount=12&note=Farmatodo",
+        proves: "Typing an entry that matches one already logged that day names it under the sentence, and Save stays open.",
+        says: ["duplicate expense warning", "I logged this twice", "already logged this invoice or transfer"],
+        steps: [
+            { press: 'label="Groceries"' },
+            { press: 'label="Add Transaction"' },
+            { press: 'label="Add another"' },
+            { press: 'label="1" role="button"' },
+            { press: 'label="2" role="button"' },
+            { press: 'label="Next"' },
+            { fill: ['label="Name" editable="true"', "Farmatodo"] },
+            { see: "You already logged $12.00 for Farmatodo today." },
+        ],
+    },
     "add-note": {
         link: "/transactions/create",
         proves: "The note sits under the sentence without opening a menu and opens a field to type in.",

@@ -102,6 +102,7 @@ import { MAX_NAME_LENGTH, MerchantChips } from "./stage/step-merchant";
 import { StepWhen } from "./stage/step-when";
 import { useAttachmentDraft } from "./use-attachment-draft";
 import { useCardFee } from "./use-card-fee";
+import { useDuplicateHint } from "./use-duplicate-hint";
 import { useEntryIdentity } from "./use-entry-identity";
 import { useEntryMove } from "./use-entry-move";
 import { useEntryNote } from "./use-entry-note";
@@ -770,6 +771,15 @@ export function TransactionForm(props: TransactionFormProps) {
     };
     const { live, versionRef } = props.mode === "edit" ? props : { live: null, versionRef: null };
     const submitting = useSelector(form.store, (state) => state.isSubmitting);
+    // Off while saving: the live read would otherwise match the row this form just wrote.
+    const duplicateHint = useDuplicateHint({
+        db,
+        enabled: mode === "create" && copyOf === undefined && !submitting,
+        form,
+        ledgerCurrency: globalCurrency,
+        mine: (total) => peopleSplit.mine(total),
+        zone,
+    });
     useLayoutMirror([live, submitting], () => {
         if (!initial || !live || !versionRef || live.deletedAt || form.state.isSubmitting) {
             return;
@@ -1180,21 +1190,23 @@ export function TransactionForm(props: TransactionFormProps) {
     const sentenceProps = {
         moveNote: move.note,
         notePrompt: note.prompt,
-        coach: showCoach ? (
-            <Pressable
-                accessibilityLabel={t("transaction.sentence.coachDismiss")}
-                accessibilityRole="button"
-                onPress={dismissCoach}
-            >
-                <MetaLine
-                    qualifier={t("transaction.sentence.coachDismiss")}
-                    qualifierIsAction
-                    statement={t("transaction.sentence.coach")}
-                />
-            </Pressable>
-        ) : (
-            websiteOffer
-        ),
+        coach:
+            duplicateHint ??
+            (showCoach ? (
+                <Pressable
+                    accessibilityLabel={t("transaction.sentence.coachDismiss")}
+                    accessibilityRole="button"
+                    onPress={dismissCoach}
+                >
+                    <MetaLine
+                        qualifier={t("transaction.sentence.coachDismiss")}
+                        qualifierIsAction
+                        statement={t("transaction.sentence.coach")}
+                    />
+                </Pressable>
+            ) : (
+                websiteOffer
+            )),
         extras: [rate.line, split.line, note.line].filter((line) => line !== null),
         onAccountPress: () => enterStep("account"),
         onAmountPress: () => leaveTo("amount"),
