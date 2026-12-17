@@ -33,6 +33,7 @@ import { freshEntries } from "@/lib/fresh-entries";
 import { syncSubscriptionReminders } from "@/lib/subscription-reminder-sync";
 
 import { logged } from "./entry-save";
+import { recordTipsStart } from "./short-flow-commands";
 
 export class PendingCategoryError extends Schema.TaggedError<PendingCategoryError>()("PendingCategoryError", {
     cause: Schema.Defect(),
@@ -284,6 +285,9 @@ export const commitEntry = Effect.fn("EntryCommit.commit")(function* commitEntry
         },
         source: commit.source,
     });
+    if (commit.source === "onboarding" || commit.source === "form" || commit.source === "voice") {
+        yield* logged("Failed to start the log tips")(recordTipsStart(db, commit.source));
+    }
     // The row is committed: nothing below may reopen a form that would write it twice.
     yield* rememberSavedEntry(db, draft.accountId, mode === "create" ? { id, merchant: draft.merchant } : null);
     const carry = commit.carry?.(id) ?? null;

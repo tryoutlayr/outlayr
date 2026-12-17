@@ -8,6 +8,7 @@ import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import { Platform } from "react-native";
 
+import { useDatabase } from "@/contexts/local-data-context";
 import { useRevenueCat } from "@/contexts/revenuecat-context";
 import { paywallTriggerOf } from "@/domain/paywall-trigger";
 import type { PaywallTrigger } from "@/domain/paywall-trigger";
@@ -23,6 +24,7 @@ import { proTermAtom, UNKNOWN_PRO_TERM } from "@/lib/pro-status";
 import { trackPaywallImpression } from "@/lib/revenuecat";
 import { SILENT } from "@/state/atom-command";
 import { buyPlanCommand, confirmEntitlementCommand, restorePlanCommand } from "@/state/settings-flow-commands";
+import { markProTutorialDueCommand } from "@/state/short-flow-commands";
 import { useAtomAction } from "@/state/use-atom-action";
 
 import { trackPaywallEvent } from "./analytics";
@@ -96,10 +98,12 @@ export interface PaywallFlowOptions {
 
 /** Plans, purchase, restore and the entitlement states the paywall renders. */
 export function usePaywallFlow(options: PaywallFlowOptions = {}) {
+    const db = useDatabase();
     const router = useRouter();
     const navigation = useNavigation();
     const entitlement = useRevenueCat();
     const startSetup = useProSetupStart();
+    const markTutorialDue = useAtomAction(markProTutorialDueCommand, {}, SILENT);
     const isPro = entitlement.kind === "pro";
     const isMirrored = isPro && entitlement.mirrored;
     const term = AsyncResult.getOrElse(
@@ -198,6 +202,9 @@ export function usePaywallFlow(options: PaywallFlowOptions = {}) {
             onSettled: () => setBusy(null),
             onSuccess: ({ mirrored, outcome }) => {
                 posthog?.capture("purchase_finished", { ...sale.current, outcome });
+                if (outcome === "pro") {
+                    markTutorialDue(db);
+                }
                 if (outcome === "pro" && mode === "buy") {
                     startSetup();
                     setOfferOpen(false);

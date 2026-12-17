@@ -61,13 +61,46 @@ export function useProSetupSteps(banking: boolean): ProSetupRow[] {
     });
 }
 
-export function useProSetupStepPress(surface: "settings" | "status") {
+export type ProSetupSurface = "settings" | "status" | "post_purchase";
+
+export type ProTutorialStepId = "autolog" | "bank" | "connect";
+
+export interface ProTutorialStep {
+    readonly actions: readonly ProSetupStep[];
+    readonly done: boolean;
+    readonly id: ProTutorialStepId;
+}
+
+/** The post-purchase tutorial's steps, built from the same checklist rows and done states. */
+export function useProTutorialSteps(banking: boolean, bankAvailable: boolean): ProTutorialStep[] {
+    const rows = useProSetupSteps(banking);
+    const row = (step: ProSetupStep) => rows.find((candidate) => candidate.step === step);
+    const sync = row("sync");
+    const autolog = row("autolog");
+    const bank = row("bank");
+    const profiles = row("profiles");
+    const steps: ProTutorialStep[] = [{ actions: ["autolog"], done: autolog?.done ?? false, id: "autolog" }];
+    if (banking && bankAvailable) {
+        steps.push({ actions: ["bank"], done: bank?.done ?? false, id: "bank" });
+    }
+    if (sync !== undefined) {
+        const actions: ProSetupStep[] = profiles === undefined ? ["sync"] : ["sync", "profiles"];
+        steps.push({
+            actions,
+            done: sync.done && (profiles === undefined || profiles.done),
+            id: "connect",
+        });
+    }
+    return steps;
+}
+
+export function useProSetupStepPress(surface: ProSetupSurface) {
     const router = useRouter();
     const createAccount = useCreateAccount();
     return (step: ProSetupStep) => {
         posthog?.capture("pro_setup_step_opened", { step, surface });
-        if (surface === "status") {
-            // The paywall is a modal: leave it before the step's screen takes the stack.
+        if (surface === "status" || surface === "post_purchase") {
+            // The paywall and tutorial are modals: leave before the step's screen takes the stack.
             router.back();
         }
         if (step === "accounts") {

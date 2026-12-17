@@ -25,11 +25,13 @@ type ImportSheet = typeof import("@/content/import.content").default;
 type Insights = typeof import("@/content/insights.content").default;
 type Installments = typeof import("@/content/installments.content").default;
 type Log = typeof import("@/content/log.content").default;
+type LogTips = typeof import("@/content/log-tips.content").default;
 type AppImport = typeof import("@/content/app-import.content").default;
 type Onboarding = typeof import("@/content/onboarding.content").default;
 type PaywallReceipt = typeof import("@/content/paywall-receipt.content").default;
 type PolicyNotice = typeof import("@/content/policy-notice.content").default;
 type Pro = typeof import("@/content/pro.content").default;
+type ProTutorial = typeof import("@/content/pro-tutorial.content").default;
 type Profiles = typeof import("@/content/profiles.content").default;
 type Receipt = typeof import("@/content/receipt.content").default;
 type Research = typeof import("@/content/research.content").default;
@@ -73,11 +75,13 @@ export const DICTIONARY_KEYS = [
     "insights",
     "installments",
     "log",
+    "log-tips",
     "app-import",
     "onboarding",
     "paywall-receipt",
     "policy-notice",
     "pro",
+    "pro-tutorial",
     "profiles",
     "receipt",
     "research",
@@ -121,11 +125,13 @@ type Content =
     | Insights["content"]
     | Installments["content"]
     | Log["content"]
+    | LogTips["content"]
     | AppImport["content"]
     | Onboarding["content"]
     | PaywallReceipt["content"]
     | PolicyNotice["content"]
     | Pro["content"]
+    | ProTutorial["content"]
     | Profiles["content"]
     | Receipt["content"]
     | Research["content"]

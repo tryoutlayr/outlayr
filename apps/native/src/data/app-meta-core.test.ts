@@ -174,6 +174,8 @@ const STORED_TODAY = {
     onboardingWaitingAccounts: ['[{"currency":"USD","domain":"zellepay.com","id":"zelle","label":"Zelle"}]'],
     paywallSeen: BOOL,
     proSetupStartedAt: ["1762650000000"],
+    proTutorialDue: BOOL,
+    proTutorialSeen: BOOL,
     paymentAlerts: BOOL,
     pdfImport: FILE_IMPORT,
     pendingWriteLedger: [
@@ -214,6 +216,9 @@ const STORED_TODAY = {
     termsNoticeSeen: ["2"],
     timeZone: ["America/Caracas"],
     timeZoneMirrored: ["America/Caracas"],
+    tipsDone: [JSON.stringify(["voice", "autolog", "balance_check"]), "[]"],
+    tipsFirstDictated: BOOL,
+    tipsStartedAt: ["1762650000000"],
     travelZoneDismissed: ["Europe/Madrid"],
     use24HourClock: BOOL,
     walletCards: [

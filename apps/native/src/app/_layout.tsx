@@ -38,6 +38,7 @@ import { UpdateSheet } from "@/components/update-sheet";
 import { YearSheetOpener } from "@/components/year-sheet-opener";
 import { deletionRecoveryAtom, useDatabase, useLocalData } from "@/contexts/local-data-context";
 import { RevenueCatSession } from "@/contexts/revenuecat-context";
+import { useMeta } from "@/data/app-meta";
 import { BackgroundWork } from "@/data/background-work";
 import { useAccountDeferred, useAccountOfferHeld, useOnboardingSettled } from "@/data/onboarding";
 import { useSeededClockPreference } from "@/data/settings";
@@ -64,6 +65,7 @@ import { useWalletPushTaps } from "@/lib/use-wallet-push-taps";
 import { useScreenTracking } from "@/navigation/analytics";
 import { screenFrameLayout } from "@/navigation/screen-frame";
 import { useStackChrome } from "@/navigation/stack-chrome";
+import { ProTutorialOpener } from "@/screens/pro-tutorial/pro-tutorial-opener";
 import { appAtomRegistry } from "@/state/atom-registry";
 import { BODY_FONTS } from "@/theme/body-fonts";
 import { useAccent } from "@/theme/use-accent";
@@ -332,6 +334,7 @@ function RootStack() {
             : chromeOptions(screen);
     const lockOpen = useAppLockOpen();
     const covered = useAuthCovered();
+    const tutorialDue = useMeta(db, "proTutorialDue");
     useSeededClockPreference(db);
 
     const group = rootStackGroup({
@@ -352,7 +355,8 @@ function RootStack() {
             <AccountOffer db={db} ready={tapsReady} />
             <RecapOfferOpener db={db} ready={tapsReady} />
             <YearSheetOpener db={db} ready={tapsReady} />
-            <HeardFromOpener db={db} ready={tapsReady} />
+            <HeardFromOpener db={db} ready={tapsReady && !tutorialDue} />
+            <ProTutorialOpener db={db} ready={tapsReady} />
             <PendingProfileJoin ready={tapsReady} />
             <PendingInviteLink ready={tapsReady} />
             <Stack screenLayout={screenFrameLayout}>

@@ -57,6 +57,9 @@ type DefaultsFit<R> = {
 
 const defineMeta = <const R extends Readonly<Record<string, MetaEntry>>>(registry: R & DefaultsFit<R>): R => registry;
 
+const TIP_NAMES = Schema.Literals(["voice", "autolog", "balance_check"]);
+export type LogTip = typeof TIP_NAMES.Type;
+
 /** Keys a person chooses, not app bookkeeping. `walletCards` maps each Apple Pay card to an account. */
 const SETTINGS = defineMeta({
     accentColor: { default: DEFAULT_ACCENT_VALUE, schema: NumberText, scope: "synced" },
@@ -95,6 +98,8 @@ const SETTINGS = defineMeta({
     privacyNoticeSeen: { default: 0, schema: NumberText, scope: "device" },
     // Epoch ms of the first Pro purchase: dates month one for the setup checklist and its two reminders.
     proSetupStartedAt: { default: 0, schema: NumberText, scope: "device" },
+    proTutorialDue: { default: false, schema: BoolText, scope: "device" },
+    proTutorialSeen: { default: false, schema: BoolText, scope: "device" },
     recapOfferSeen: { default: 0, schema: NumberText, scope: "device" },
     secondEntryNudgeArmedAt: { default: 0, schema: NumberText, scope: "device" },
     secondEntryNudgeSavedAt: { default: 0, schema: NumberText, scope: "device" },
@@ -209,6 +214,10 @@ const BOOKKEEPING = defineMeta({
     syncedAt: { default: null, schema: NumberText, scope: "device" },
     timeZone: { default: null, schema: Schema.String, scope: "synced" },
     timeZoneMirrored: { default: null, schema: Schema.String, scope: "device" },
+    tipsDone: { elements: TIP_NAMES, scope: "device" },
+    tipsFirstDictated: { default: false, schema: BoolText, scope: "device" },
+    // Epoch ms of the first hand-saved entry, which starts the three daily Log tips.
+    tipsStartedAt: { default: 0, schema: NumberText, scope: "device" },
     travelZoneDismissed: { default: null, schema: Schema.String, scope: "device" },
     // Epoch ms, mirrored from the App Group on foreground.
     walletLastRunAt: { default: null, schema: NumberText, scope: "device" },

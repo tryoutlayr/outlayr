@@ -105,6 +105,7 @@ import { LogReview } from "./components/log-review";
 import { LogListRow, LogSelectedIdContext } from "./components/log-selection";
 import { LogShelf } from "./components/log-shelf";
 import { LogSuggestPrompt } from "./components/log-suggest-prompt";
+import { LogTip } from "./components/log-tip";
 import { LogToolbar } from "./components/log-toolbar";
 import { LogTravelZone } from "./components/log-travel-zone";
 import { UpcomingList, valueUpcoming } from "./components/log-upcoming";
@@ -639,6 +640,7 @@ export function Log() {
                 <>
                     <LogAutologNudge db={db} />
                     <LogFirstWeek db={db} />
+                    <LogTip db={db} />
                 </>
             );
     }
