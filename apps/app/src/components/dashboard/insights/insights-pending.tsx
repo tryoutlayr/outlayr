@@ -2,13 +2,12 @@ import { useIntlayer } from "react-intlayer";
 
 import { Sampled, useSample } from "@/components/dashboard/shell/sampled";
 
-import { HeldBar } from "./bar";
 import { BreakdownScreen } from "./breakdown/screen";
 import { CashFlowScreen } from "./flow/screen";
-import { PhoneInsights } from "./insights-screen";
 import { OverviewScreen } from "./overview/screen";
 import { RecapScreen } from "./recap/screen";
 import { ReportsScreen } from "./reports/screen";
+import { InsightsShell } from "./shell/shell";
 import { useInsightsLayout } from "./use-wide";
 import { YearScreen } from "./year/screen";
 
@@ -25,22 +24,13 @@ const isScreen = (tab: string): tab is keyof typeof SCREENS => Object.hasOwn(SCR
 export function InsightsPending() {
     const { loadingLabel } = useIntlayer("dashboard");
     const sample = useSample();
-    const { aggregate, tab } = useInsightsLayout();
+    const { tab } = useInsightsLayout();
     const Screen = isScreen(tab) ? SCREENS[tab] : OverviewScreen;
-    if (aggregate) {
-        return (
-            <Sampled label={loadingLabel.value} sample={sample}>
-                <PhoneInsights />
-            </Sampled>
-        );
-    }
     return (
-        <main className="@container flex min-h-full min-w-0 flex-col px-4 pb-5 sm:px-6">
-            <HeldBar>
-                <Sampled label={loadingLabel.value} sample={sample}>
-                    <Screen />
-                </Sampled>
-            </HeldBar>
-        </main>
+        <Sampled label={loadingLabel.value} sample={sample}>
+            <InsightsShell>
+                <Screen />
+            </InsightsShell>
+        </Sampled>
     );
 }

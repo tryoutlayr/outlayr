@@ -1,99 +1,93 @@
-import Copy01Icon from "@hugeicons/core-free-icons/Copy01Icon";
-import Download01Icon from "@hugeicons/core-free-icons/Download01Icon";
-import Share08Icon from "@hugeicons/core-free-icons/Share08Icon";
-import { useMirror, useTimers } from "@outlayr/shared/lifecycle";
-import { Button } from "panelui-web/button";
-import { Dialog } from "panelui-web/dialog";
-import { Tabs } from "panelui-web/tabs";
-import { useState } from "react";
+import { useMirror } from "@outlayr/shared/lifecycle";
+import { useId, useState } from "react";
+import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { useIntlayer } from "react-intlayer";
 
-import { Glyph } from "@/components/dashboard/accounts/glyph";
+import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { LogoMark } from "@/components/logo-mark";
-import { DialogContent } from "@/components/ui/dialog-content";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
 
-import { CARD_SIZES, SIZE_NAMES, renderCard } from "./card";
-import type { CardSize } from "./card";
-import type { RecapFormat } from "./cards";
+import { useInsightsFormat } from "../format";
+import type { Daybook } from "../overview/days";
+import { useCategoryLabel } from "../overview/format";
+import { SegmentedTabs } from "../reports/segmented";
+import { useCategoryColors } from "../shell/colors";
+import { CARD_SIZES, renderCard } from "./card";
+import type { CardInput } from "./card";
 import type { Recap } from "./model";
+import { topDaysOf, topDaysShareOf } from "./summary";
 
-const PERCENT = 100;
-const COPIED_MS = 2000;
 const LOGO = renderToStaticMarkup(<LogoMark />);
 
+type ShareTab = "image" | "privacy";
+
 interface ShareDialogProps {
-    format: RecapFormat;
+    book: Daybook;
     monthLabel: string;
+    monthShort: string;
     onClose: () => void;
     open: boolean;
-    priorName: string;
     recap: Recap;
-    whole: (value: number) => string;
 }
 
-function headlineOf(
-    card: ReturnType<typeof useIntlayer<"dashboard-insights-recap">>["card"],
-    change: number | null,
-    { format, monthLabel, priorName }: { format: RecapFormat; monthLabel: string; priorName: string }
-) {
-    if (change === null) {
-        return card.firstPlain({ month: monthLabel }).value;
-    }
-    // Rounded before the sign drops, so the headline matches the pill's signed whole percent.
-    const points = Math.round(change * PERCENT);
-    if (points === 0) {
-        return card.same({ month: priorName }).value;
-    }
-    const percent = format.share(Math.abs(points) / PERCENT);
-    return (points < 0 ? card.less : card.more)({ month: priorName, percent }).value;
-}
-
-function useCardInput(
-    { format, monthLabel, priorName, recap, whole }: Omit<ShareDialogProps, "onClose" | "open">,
-    { amounts, categories }: { amounts: boolean; categories: boolean }
-) {
-    const { card } = useIntlayer("dashboard-insights-recap");
-    const headline = headlineOf(card, recap.spentChange, { format, monthLabel, priorName });
-    return {
-        categories: (categories ? recap.rows : []).map((row) => ({
-            amount: amounts ? format.amount(row.amount) : null,
-            color: row.color === "" ? null : row.color,
-            fraction: row.share,
-            name: format.categoryName(row),
-            percent: format.share(row.share),
-        })),
-        daysLine: card.days({
-            logged: String(recap.days.filter((day) => day.logged).length),
-            total: String(recap.days.length),
-        }).value,
-        headline,
-        monthLabel,
-        total: amounts ? whole(recap.spent) : null,
-        url: card.url.value,
-    };
-}
-
-export function ShareDialog({ onClose, open, ...rest }: ShareDialogProps) {
-    const { dialog } = useIntlayer("dashboard-insights-recap");
-    const timers = useTimers();
+/** The recap image: amounts stay hidden until the reader turns them on. */
+export function ShareDialog({ book, monthLabel, monthShort, onClose, open, recap }: ShareDialogProps) {
+    const { ledger } = useDashboard();
+    const copy = useIntlayer("dashboard-insights-recap");
+    const fmt = useInsightsFormat(ledger);
+    const categoryLabel = useCategoryLabel();
+    const categoryColor = useCategoryColors();
+    const amountsId = useId();
+    const categoriesId = useId();
     const [amounts, setAmounts] = useState(false);
     const [categories, setCategories] = useState(true);
-    const [size, setSize] = useState<CardSize>("4:5");
-    const [made, setMade] = useState<{ blob: Blob; of: object; url: string } | null>(null);
+    const [tab, setTab] = useState<ShareTab>("image");
+    const [made, setMade] = useState<{ blob: Blob; of: string; url: string } | null>(null);
     const [failed, setFailed] = useState(false);
-    const [copied, setCopied] = useState(false);
-    const input = useCardInput(rest, { amounts, categories });
-    const drawn = [input, size] as const;
-    const canCopy = "ClipboardItem" in globalThis && "clipboard" in navigator && "write" in navigator.clipboard;
+
+    const topDays = topDaysOf(book);
+    const topShare = topDaysShareOf(book, topDays);
+    const [firstTopDay] = topDays;
+    let headline: string;
+    if (topDays.length >= 2) {
+        headline = copy.card.twoDays({ percent: fmt.share(topShare) }).value;
+    } else if (firstTopDay === undefined) {
+        headline = copy.card.firstPlain({ month: monthLabel }).value;
+    } else {
+        headline = copy.card.oneDay({ percent: fmt.share(topShare) }).value;
+    }
+    const input: CardInput = {
+        categories: categories
+            ? recap.rows.slice(0, 2).map((row) => ({
+                  amount: amounts ? fmt.whole(row.amount) : null,
+                  color: categoryColor(row.id),
+                  name: categoryLabel(row.id) || row.name,
+                  percent: fmt.share(row.share),
+              }))
+            : [],
+        daily:
+            book.kind === "year"
+                ? []
+                : book.days.map((day) => ({
+                      color: categories && day.topCategoryId !== null ? categoryColor(day.topCategoryId) : null,
+                      spent: day.spent,
+                  })),
+        headline,
+        monthLabel,
+        total: amounts ? fmt.whole(recap.spent) : null,
+    };
+    const drawn = JSON.stringify(input);
+    const [width, height] = CARD_SIZES["4:5"];
 
     useMirror([drawn, open], () => {
         if (!open) {
             return;
         }
         let stale = false;
-        renderCard(...drawn, LOGO)
+        renderCard(input, "4:5", LOGO)
             .then((blob) => {
                 if (stale) {
                     return;
@@ -120,107 +114,93 @@ export function ShareDialog({ onClose, open, ...rest }: ShareDialogProps) {
         return () => URL.revokeObjectURL(made.url);
     });
 
-    // The last card stays on screen while the next is drawn, but only the card for the current choices may leave.
     const ready = made?.of === drawn ? made : null;
-    const file = ready === null ? null : new File([ready.blob], `${input.monthLabel}.png`, { type: "image/png" });
-    const canShare = file !== null && "canShare" in navigator && navigator.canShare({ files: [file] });
-    const [width, height] = CARD_SIZES[size];
-
-    const copy = async () => {
-        if (ready === null) {
-            return;
-        }
-        await navigator.clipboard.write([new ClipboardItem({ "image/png": ready.blob })]);
-        setCopied(true);
-        timers.after(COPIED_MS, () => setCopied(false));
-    };
     const download = () => {
-        if (ready === null || file === null) {
+        if (ready === null) {
             return;
         }
         const link = document.createElement("a");
         link.href = ready.url;
-        link.download = file.name;
+        link.download = `${monthLabel}.png`;
         link.click();
     };
-    const share = async () => {
-        if (file !== null) {
-            await navigator.share({ files: [file] }).catch(() => undefined);
-        }
-    };
+
+    let preview: ReactNode = null;
+    if (made !== null) {
+        preview = (
+            <img
+                alt={copy.dialog.preview.value}
+                aria-busy={ready === null}
+                className={`block h-auto max-h-[min(48dvh,340px)] w-auto max-w-full object-contain ${
+                    ready === null ? "opacity-40" : ""
+                }`}
+                height={height}
+                src={made.url}
+                style={{ aspectRatio: `${width} / ${height}` }}
+                width={width}
+            />
+        );
+    } else if (!failed) {
+        preview = <p className="text-muted-foreground text-app-label text-center">{copy.dialog.creating.value}</p>;
+    }
+
+    const tabs = [
+        { label: copy.dialog.image, value: "image" as const },
+        { label: copy.dialog.privacy, value: "privacy" as const },
+    ];
 
     return (
         <Dialog onOpenChange={(next) => next || onClose()} open={open}>
-            <DialogContent className="sm:max-w-170" size="lg">
-                <Dialog.Header>
-                    <Dialog.Title>{dialog.title}</Dialog.Title>
-                </Dialog.Header>
-                <Dialog.Body className="grid gap-5 sm:grid-cols-[340px_1fr]">
-                    <div className="flex h-113 items-center justify-center">
-                        {made === null ? null : (
-                            <img
-                                alt={dialog.preview.value}
-                                aria-busy={ready === null}
-                                className={`block max-h-full max-w-full object-contain ${ready === null ? "opacity-40" : ""}`}
-                                height={height}
-                                src={made.url}
-                                width={width}
-                            />
-                        )}
-                    </div>
+            <DialogContent
+                className="rounded-app-xl max-h-[calc(100dvh-2rem)] gap-0 overflow-y-auto p-5 sm:max-w-md"
+                showCloseButton
+            >
+                <DialogHeader className="pe-8 pb-4">
+                    <DialogTitle className="text-app-title leading-6 font-semibold">
+                        {copy.dialog.title({ month: monthShort }).value}
+                    </DialogTitle>
+                </DialogHeader>
+                <div className="flex min-h-0 flex-col gap-4">
+                    <SegmentedTabs
+                        ariaLabel={copy.dialog.tabs.value}
+                        full
+                        onChange={setTab}
+                        options={tabs}
+                        value={tab}
+                    />
+                    {tab === "image" ? (
+                        <div className="flex min-h-64 items-center justify-center">{preview}</div>
+                    ) : (
+                        <p className="text-muted-foreground text-app-label leading-5">{copy.dialog.note.value}</p>
+                    )}
                     <div className="flex flex-col">
-                        <div className="border-app-rule flex min-h-14 items-center justify-between gap-3 border-y">
-                            <label className="text-app-body flex flex-col" htmlFor="recap-amounts">
-                                <span>{dialog.amounts}</span>
-                                <span className="text-muted-foreground text-app-caption">
-                                    {categories ? dialog.amountsHint : dialog.amountsTotalHint}
-                                </span>
+                        <div className="border-border flex min-h-12 items-center justify-between gap-3 border-t py-3">
+                            <label className="text-app-body" htmlFor={amountsId}>
+                                {copy.dialog.amounts}
                             </label>
-                            <Switch checked={amounts} id="recap-amounts" onCheckedChange={setAmounts} />
+                            <Switch checked={amounts} id={amountsId} onCheckedChange={setAmounts} />
                         </div>
-                        <div className="border-app-rule flex min-h-14 items-center justify-between gap-3 border-b">
-                            <label className="text-app-body flex flex-col" htmlFor="recap-categories">
-                                <span>{dialog.categories}</span>
-                                <span className="text-muted-foreground text-app-caption">{dialog.categoriesHint}</span>
+                        <div className="border-border flex min-h-12 items-center justify-between gap-3 border-t py-3">
+                            <label className="text-app-body" htmlFor={categoriesId}>
+                                {copy.dialog.categories}
                             </label>
-                            <Switch checked={categories} id="recap-categories" onCheckedChange={setCategories} />
+                            <Switch checked={categories} id={categoriesId} onCheckedChange={setCategories} />
                         </div>
-                        <div className="border-app-rule flex min-h-14 items-center justify-between gap-3 border-b">
-                            <span className="text-app-body">{dialog.size}</span>
-                            <Tabs onValueChange={(next: CardSize) => setSize(next)} value={size} variant="segmented">
-                                <Tabs.List aria-label={dialog.size.value}>
-                                    {SIZE_NAMES.map((name) => (
-                                        <Tabs.Trigger key={name} value={name}>
-                                            {name}
-                                        </Tabs.Trigger>
-                                    ))}
-                                </Tabs.List>
-                            </Tabs>
-                        </div>
-                        <p className="text-muted-foreground text-app-label mt-3.5 leading-5">{dialog.note}</p>
-                        {failed ? (
-                            <p className="text-destructive text-app-label pt-3" role="alert">
-                                {dialog.failed}
-                            </p>
-                        ) : null}
                     </div>
-                </Dialog.Body>
-                <Dialog.Footer className="flex gap-3 *:flex-1">
-                    <Button disabled={ready === null || !canCopy} onClick={copy} variant="outline">
-                        <Glyph icon={Copy01Icon} size={16} />
-                        {copied ? dialog.copied : dialog.copy}
-                    </Button>
-                    {canShare ? (
-                        <Button onClick={share} variant="outline">
-                            <Glyph icon={Share08Icon} size={16} />
-                            {dialog.share}
-                        </Button>
+                    {failed ? (
+                        <p className="text-destructive text-app-label" role="alert">
+                            {copy.dialog.failed.value}
+                        </p>
                     ) : null}
-                    <Button disabled={ready === null} onClick={download}>
-                        <Glyph icon={Download01Icon} size={16} />
-                        {dialog.download}
+                </div>
+                <div className="mt-5 flex gap-2 [&>*]:flex-1">
+                    <Button onClick={onClose} type="button" variant="outline">
+                        {copy.dialog.cancel}
                     </Button>
-                </Dialog.Footer>
+                    <Button disabled={ready === null} onClick={download} type="button">
+                        {copy.dialog.save}
+                    </Button>
+                </div>
             </DialogContent>
         </Dialog>
     );

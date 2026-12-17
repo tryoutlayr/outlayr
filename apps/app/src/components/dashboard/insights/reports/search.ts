@@ -14,6 +14,7 @@ const Count = Schema.UndefinedOr(Schema.Number).pipe(
 
 const Search = Schema.Struct({
     cols: Schema.optional(Param),
+    edit: Schema.optional(Param),
     from: Schema.optional(Param),
     last: Schema.optional(Count),
     measure: Schema.optional(Param),
@@ -46,7 +47,7 @@ export const isBuilding = (search: ReportsSearch) =>
     search.from !== undefined ||
     search.last !== undefined ||
     search.tags !== undefined ||
-    search.report !== undefined;
+    search.to !== undefined;
 
 export interface DefinitionContext {
     accounts: readonly string[];

@@ -1,60 +1,26 @@
-import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
 import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
-import ArrowDownLeft01Icon from "@hugeicons/core-free-icons/ArrowDownLeft01Icon";
-import ArrowUpRight01Icon from "@hugeicons/core-free-icons/ArrowUpRight01Icon";
-import BalanceScaleIcon from "@hugeicons/core-free-icons/BalanceScaleIcon";
-import Calendar01Icon from "@hugeicons/core-free-icons/Calendar01Icon";
-import Calendar02Icon from "@hugeicons/core-free-icons/Calendar02Icon";
-import Calendar03Icon from "@hugeicons/core-free-icons/Calendar03Icon";
-import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
-import CancelCircleIcon from "@hugeicons/core-free-icons/CancelCircleIcon";
-import CreditCardIcon from "@hugeicons/core-free-icons/CreditCardIcon";
-import DivideSignIcon from "@hugeicons/core-free-icons/DivideSignIcon";
-import FilterResetIcon from "@hugeicons/core-free-icons/FilterResetIcon";
-import GridIcon from "@hugeicons/core-free-icons/GridIcon";
-import HierarchyIcon from "@hugeicons/core-free-icons/HierarchyIcon";
-import Store01Icon from "@hugeicons/core-free-icons/Store01Icon";
-import Tag01Icon from "@hugeicons/core-free-icons/Tag01Icon";
-import { Button } from "panelui-web/button";
-import { Menu } from "panelui-web/menu";
+import ArrowLeft01Icon from "@hugeicons/core-free-icons/ArrowLeft01Icon";
+import Search01Icon from "@hugeicons/core-free-icons/Search01Icon";
+import { useState } from "react";
 import type { ReactNode } from "react";
 
 import { Glyph } from "@/components/dashboard/accounts/glyph";
-import { MenuContent, MenuSubContent } from "@/components/ui/menu-content";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
+import { TextField } from "@/components/ui/text-field";
 import { shiftPeriodKey } from "@/lib/dashboard-series-period";
+import { cn } from "@/lib/utils";
 
 import type { Definition, ReportRange } from "./model";
 import { spanOf } from "./model";
-import type { Dimension, Grouping, Measure, Span } from "./options";
+import type { Dimension, Grouping, Measure } from "./options";
 import type { ReportsPatch } from "./search";
 import { searchOf } from "./search";
 import type { ReportWords } from "./words";
-
-type Icon = Parameters<typeof Glyph>[0]["icon"];
-
-const DIMENSION_ICONS = {
-    account: CreditCardIcon,
-    category: Tag01Icon,
-    merchant: Store01Icon,
-    subcategory: HierarchyIcon,
-    tag: GridIcon,
-} as const satisfies Record<Dimension, Icon>;
-
-const GROUPING_ICONS = {
-    month: Calendar03Icon,
-    none: CancelCircleIcon,
-    quarter: Calendar03Icon,
-    week: Calendar01Icon,
-    year: Calendar02Icon,
-} as const satisfies Record<Grouping, Icon>;
-
-const MEASURE_ICONS = {
-    average: DivideSignIcon,
-    count: GridIcon,
-    income: ArrowDownLeft01Icon,
-    net: BalanceScaleIcon,
-    spending: ArrowUpRight01Icon,
-} as const satisfies Record<Measure, Icon>;
 
 const DIMENSION_ORDER = [
     "category",
@@ -66,84 +32,61 @@ const DIMENSION_ORDER = [
 const GROUPING_ORDER = ["week", "month", "quarter", "year", "none"] as const satisfies readonly Grouping[];
 const MEASURE_ORDER = ["spending", "income", "net", "count", "average"] as const satisfies readonly Measure[];
 
-export const dimensionIcon = (dimension: Dimension) => DIMENSION_ICONS[dimension];
-
-const LABEL = "text-muted-foreground text-app-caption font-medium";
-const TRIGGER =
-    "border-input bg-background text-foreground hover:bg-accent data-[popup-open]:bg-muted data-[popup-open]:border-app-strong flex min-h-app-control h-auto w-full items-center gap-2 rounded-app-sm border px-2.5 py-1.5 text-app-label font-medium whitespace-normal shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/40";
-const VALUE = "min-w-0 flex-1 text-start leading-4 wrap-break-word";
-const RADIO = "data-[checked]:bg-muted [&_svg]:text-app-tint";
-const LIST = "max-h-72 overflow-y-auto";
-const CAPTION = "text-muted-foreground px-2 pt-1.5 pb-0.5 text-app-caption leading-4";
 const CHEVRON = <Glyph className="text-muted-foreground shrink-0" icon={ArrowDown01Icon} size={14} />;
+const TRIGGER =
+    "text-app-body text-app-ink hover:bg-app-hover data-popup-open:bg-app-hover h-8 max-w-full min-w-0 justify-end gap-1.5 rounded-app-xs px-2 py-0 font-normal whitespace-normal";
+const SELECT_TRIGGER =
+    "border-transparent bg-transparent shadow-none hover:bg-app-hover data-popup-open:bg-app-hover h-8 max-w-full min-w-0 gap-1.5 rounded-app-xs border-0 px-2 py-0 text-app-body font-normal text-app-ink focus-visible:ring-2 focus-visible:ring-ring/40 data-[size=default]:h-8 [&>span]:min-w-0 [&>span]:truncate";
+const MENU_ITEM =
+    "text-app-label text-app-ink hover:bg-app-highlight focus-visible:bg-app-highlight h-8 w-full justify-start gap-2 rounded-app-sm px-2 py-1.5 font-normal whitespace-normal";
 
-function Field({ children, label }: { children: ReactNode; label: ReactNode }) {
+function Row({ children, label }: { children: ReactNode; label: ReactNode }) {
     return (
-        <div className="flex min-w-0 flex-col gap-1.5">
-            <span className={LABEL}>{label}</span>
-            {children}
+        <div className="border-app-rule flex min-h-[52px] items-center justify-between gap-3 border-b last:border-b-0 max-md:min-h-11">
+            <span className="text-app-body text-app-ink min-w-0 shrink-0">{label}</span>
+            <div className="flex min-w-0 items-center justify-end">{children}</div>
         </div>
     );
 }
 
-function Face({ icon, name }: { icon: Icon; name: ReactNode }) {
-    return (
-        <>
-            <Glyph className="text-muted-foreground shrink-0" icon={icon} size={14} />
-            <span className={VALUE}>{name}</span>
-            {CHEVRON}
-        </>
-    );
-}
-
 interface Choice<Value extends string> {
-    divider?: boolean;
-    icon: Icon;
     name: string;
     value: Value;
 }
 
 interface ChoiceFieldProps<Value extends string> {
-    caption: ReactNode;
+    caption: string;
     choices: readonly Choice<Value>[];
     onChange: (value: Value) => void;
     value: Value;
-    width: string;
 }
 
-function ChoiceField<Value extends string>({ caption, choices, onChange, value, width }: ChoiceFieldProps<Value>) {
-    const shown = choices.find((choice) => choice.value === value);
+function ChoiceField<Value extends string>({ caption, choices, onChange, value }: ChoiceFieldProps<Value>) {
+    const shown = choices.find((choice) => choice.value === value)?.name ?? "";
     return (
-        <Field label={caption}>
-            <Menu>
-                <Menu.Trigger render={<Button className={TRIGGER} variant="outline" />}>
-                    <span className="sr-only">{caption} </span>
-                    <Face icon={shown?.icon ?? GridIcon} name={shown?.name ?? ""} />
-                </Menu.Trigger>
-                <MenuContent align="start" className={width} sideOffset={6}>
-                    <div className={CAPTION}>{caption}</div>
-                    <Menu.RadioGroup
-                        onValueChange={(next) => {
-                            const picked = choices.find((choice) => choice.value === next);
-                            if (picked) {
-                                onChange(picked.value);
-                            }
-                        }}
-                        value={value}
-                    >
-                        {choices.map((choice) => (
-                            <div key={choice.value}>
-                                {choice.divider ? <Menu.Separator /> : null}
-                                <Menu.RadioItem className={RADIO} closeOnClick value={choice.value}>
-                                    <Glyph icon={choice.icon} size={16} />
-                                    {choice.name}
-                                </Menu.RadioItem>
-                            </div>
-                        ))}
-                    </Menu.RadioGroup>
-                </MenuContent>
-            </Menu>
-        </Field>
+        <Row label={caption}>
+            <Select
+                items={choices.map((choice) => ({ label: choice.name, value: choice.value }))}
+                onValueChange={(next) => {
+                    const picked = choices.find((choice) => choice.value === next);
+                    if (picked) {
+                        onChange(picked.value);
+                    }
+                }}
+                value={value}
+            >
+                <SelectTrigger aria-label={caption} className={SELECT_TRIGGER}>
+                    <SelectValue placeholder={shown}>{shown}</SelectValue>
+                </SelectTrigger>
+                <SelectContent align="end" className="max-h-72">
+                    {choices.map((choice) => (
+                        <SelectItem key={choice.value} value={choice.value}>
+                            {choice.name}
+                        </SelectItem>
+                    ))}
+                </SelectContent>
+            </Select>
+        </Row>
     );
 }
 
@@ -164,6 +107,8 @@ function monthsBetween(earliest: string, current: string) {
 
 function RangeField({ bounds, onChange, range, words }: RangeFieldProps) {
     const { copy } = words;
+    const [open, setOpen] = useState(false);
+    const [view, setView] = useState<"presets" | "from" | "to">("presets");
     const span = spanOf(range, bounds.current);
     const year = Number(bounds.current.slice(0, 4));
     const months = monthsBetween(bounds.earliest, bounds.current);
@@ -175,53 +120,116 @@ function RangeField({ bounds, onChange, range, words }: RangeFieldProps) {
         { name: copy.range.lastYear.value, range: { from: `${year - 1}-01`, to: `${year - 1}-12` } },
         { name: copy.range.allTime.value, range: { from: bounds.earliest, to: bounds.current } },
     ];
-    const edge = (side: keyof Span, label: string) => (
-        <Menu.Sub>
-            <Menu.SubTrigger end={<span className="dash-figure text-app-caption">{words.fmt.month(span[side])}</span>}>
-                {label}
-            </Menu.SubTrigger>
-            <MenuSubContent className="w-60">
-                <Menu.RadioGroup
-                    onValueChange={(next) => {
-                        const from = side === "from" ? next : span.from;
-                        const to = side === "to" ? next : span.to;
-                        onChange(from <= to ? { from, to } : { from: next, to: next });
-                    }}
-                    value={span[side]}
-                >
-                    {months.map((month) => (
-                        <Menu.RadioItem className={RADIO} closeOnClick key={month} value={month}>
-                            {words.rangeName({ from: month, to: month })}
-                        </Menu.RadioItem>
-                    ))}
-                </Menu.RadioGroup>
-            </MenuSubContent>
-        </Menu.Sub>
+    const edge = (side: "from" | "to") => (
+        <Button
+            className={cn(MENU_ITEM, "justify-between")}
+            onClick={() => setView(side)}
+            size="sm"
+            type="button"
+            variant="ghost"
+        >
+            <span>{side === "from" ? copy.range.from : copy.range.to}</span>
+            <span className="dash-figure text-muted-foreground text-app-caption">{words.fmt.month(span[side])}</span>
+        </Button>
     );
     return (
-        <Field label={copy.range.label}>
-            <Menu>
-                <Menu.Trigger render={<Button className={TRIGGER} variant="outline" />}>
-                    <span className="sr-only">{copy.range.label} </span>
-                    <Face icon={Calendar03Icon} name={words.rangeName(span)} />
-                </Menu.Trigger>
-                <MenuContent align="start" className="w-60" sideOffset={6}>
-                    {presets.map((preset) => (
-                        <Menu.Item key={preset.name} onClick={() => onChange(preset.range)}>
-                            {preset.name}
-                        </Menu.Item>
-                    ))}
-                    <Menu.Separator />
-                    {edge("from", copy.range.from.value)}
-                    {edge("to", copy.range.to.value)}
-                </MenuContent>
-            </Menu>
-        </Field>
+        <Row label={copy.range.label}>
+            <Popover
+                onOpenChange={(next) => {
+                    setOpen(next);
+                    if (!next) {
+                        setView("presets");
+                    }
+                }}
+                open={open}
+            >
+                <PopoverTrigger
+                    aria-label={copy.range.label.value}
+                    render={<Button className={TRIGGER} size="sm" type="button" variant="ghost" />}
+                >
+                    <span className="max-w-48 min-w-0 truncate" title={words.rangeName(span)}>
+                        {words.rangeName(span)}
+                    </span>
+                    {CHEVRON}
+                </PopoverTrigger>
+                <PopoverContent align="end" className="w-60" sideOffset={6}>
+                    {view === "presets" ? (
+                        <>
+                            {presets.map((preset) => (
+                                <Button
+                                    className={MENU_ITEM}
+                                    key={preset.name}
+                                    onClick={() => {
+                                        onChange(preset.range);
+                                        setOpen(false);
+                                    }}
+                                    size="sm"
+                                    type="button"
+                                    variant="ghost"
+                                >
+                                    {preset.name}
+                                </Button>
+                            ))}
+                            <Separator className="bg-app-rule my-1" />
+                            {edge("from")}
+                            {edge("to")}
+                        </>
+                    ) : (
+                        <>
+                            <div className="flex items-center gap-1 px-1 pb-1">
+                                <Button
+                                    aria-label={view === "from" ? copy.range.from.value : copy.range.to.value}
+                                    onClick={() => setView("presets")}
+                                    size="icon-sm"
+                                    type="button"
+                                    variant="ghost"
+                                >
+                                    <Glyph icon={ArrowLeft01Icon} size={14} />
+                                </Button>
+                                <span className="text-app-label font-medium">
+                                    {view === "from" ? copy.range.from : copy.range.to}
+                                </span>
+                            </div>
+                            <div className="dash-menu-list max-h-64 overflow-y-auto">
+                                {months.map((month) => (
+                                    <Button
+                                        aria-pressed={span[view] === month}
+                                        className={cn(
+                                            MENU_ITEM,
+                                            "justify-start",
+                                            span[view] === month ? "bg-app-highlight font-medium" : ""
+                                        )}
+                                        key={month}
+                                        onClick={() => {
+                                            const from = view === "from" ? month : span.from;
+                                            const to = view === "to" ? month : span.to;
+                                            onChange(from <= to ? { from, to } : { from: month, to: month });
+                                            setOpen(false);
+                                            setView("presets");
+                                        }}
+                                        size="sm"
+                                        type="button"
+                                        variant="ghost"
+                                    >
+                                        {words.rangeName({ from: month, to: month })}
+                                    </Button>
+                                ))}
+                            </div>
+                        </>
+                    )}
+                </PopoverContent>
+            </Popover>
+        </Row>
     );
 }
 
+interface AccountChoice {
+    id: string;
+    name: string;
+}
+
 interface AccountsFieldProps {
-    accounts: readonly { id: string; name: string }[];
+    accounts: readonly AccountChoice[];
     chosen: readonly string[];
     onChange: (ids: string[]) => void;
     words: ReportWords;
@@ -229,6 +237,8 @@ interface AccountsFieldProps {
 
 function AccountsField({ accounts, chosen, onChange, words }: AccountsFieldProps) {
     const { copy } = words;
+    const [open, setOpen] = useState(false);
+    const [query, setQuery] = useState("");
     const first = accounts.find((account) => account.id === chosen[0]);
     let name: string = copy.accounts.all.value;
     if (chosen.length === 1 && first) {
@@ -236,34 +246,67 @@ function AccountsField({ accounts, chosen, onChange, words }: AccountsFieldProps
     } else if (chosen.length > 1) {
         name = copy.accounts.count({ count: chosen.length }).value;
     }
+    const needle = query.trim().toLocaleLowerCase();
+    const shown =
+        needle === "" ? accounts : accounts.filter((account) => account.name.toLocaleLowerCase().includes(needle));
     return (
-        <Field label={copy.accounts.label}>
-            <Menu>
-                <Menu.Trigger render={<Button className={TRIGGER} variant="outline" />}>
-                    <span className="sr-only">{copy.accounts.label} </span>
-                    <Face icon={CreditCardIcon} name={name} />
-                </Menu.Trigger>
-                <MenuContent align="start" className="w-60" sideOffset={6}>
-                    <Menu.Item closeOnClick={false} onClick={() => onChange([])}>
+        <Row label={copy.accounts.label}>
+            <Popover
+                onOpenChange={(next) => {
+                    setOpen(next);
+                    if (!next) {
+                        setQuery("");
+                    }
+                }}
+                open={open}
+            >
+                <PopoverTrigger
+                    aria-label={copy.accounts.label.value}
+                    render={<Button className={TRIGGER} size="sm" type="button" variant="ghost" />}
+                >
+                    <span className="max-w-48 min-w-0 truncate">{name}</span>
+                    {CHEVRON}
+                </PopoverTrigger>
+                <PopoverContent align="end" className="w-64" sideOffset={6}>
+                    <div className="relative">
+                        <Glyph
+                            className="text-muted-foreground pointer-events-none absolute start-2.5 top-1/2 -translate-y-1/2"
+                            icon={Search01Icon}
+                            size={14}
+                        />
+                        <Input
+                            aria-label={copy.chips.searchAccounts.value}
+                            className="text-app-label h-8 ps-8"
+                            onChange={(event) => setQuery(event.target.value)}
+                            placeholder={copy.chips.searchAccounts.value}
+                            value={query}
+                        />
+                    </div>
+                    <Button className={MENU_ITEM} onClick={() => onChange([])} size="sm" type="button" variant="ghost">
                         {copy.accounts.all}
-                    </Menu.Item>
-                    <Menu.Separator />
-                    <div className={LIST}>
-                        {accounts.map((account) => (
-                            <Menu.CheckboxItem
-                                checked={chosen.includes(account.id)}
+                    </Button>
+                    <Separator className="bg-app-rule my-1" />
+                    <div className="dash-menu-list flex max-h-64 flex-col gap-0.5 overflow-y-auto">
+                        {shown.map((account) => (
+                            <label
+                                className="text-app-body hover:bg-app-highlight rounded-app-sm flex min-h-8 cursor-default items-center gap-2.5 px-1.5 py-1 select-none"
                                 key={account.id}
-                                onCheckedChange={(on) =>
-                                    onChange(on ? [...chosen, account.id] : chosen.filter((id) => id !== account.id))
-                                }
                             >
+                                <Checkbox
+                                    checked={chosen.includes(account.id)}
+                                    onCheckedChange={(on) =>
+                                        onChange(
+                                            on ? [...chosen, account.id] : chosen.filter((id) => id !== account.id)
+                                        )
+                                    }
+                                />
                                 <span className="min-w-0 truncate">{account.name}</span>
-                            </Menu.CheckboxItem>
+                            </label>
                         ))}
                     </div>
-                </MenuContent>
-            </Menu>
-        </Field>
+                </PopoverContent>
+            </Popover>
+        </Row>
     );
 }
 
@@ -281,116 +324,134 @@ interface FilterFieldProps {
 
 function FilterField({ chosen, onChange, tags, words }: FilterFieldProps) {
     const { copy } = words;
+    const [open, setOpen] = useState(false);
+    const [query, setQuery] = useState("");
+    const picked = tags.filter((tag) => chosen.includes(tag.id));
+    let label: string = copy.chips.allTags.value;
+    if (picked.length === 1) {
+        label = picked[0]?.name ?? label;
+    } else if (picked.length > 1) {
+        label = `${picked[0]?.name ?? ""} +${picked.length - 1}`;
+    }
+    const needle = query.trim().toLocaleLowerCase();
+    const shown = needle === "" ? tags : tags.filter((tag) => tag.name.toLocaleLowerCase().includes(needle));
     return (
-        <Field label={copy.chips.tags}>
-            <Menu>
-                <Menu.Trigger render={<Button className={TRIGGER} variant="outline" />}>
-                    <span className="sr-only">{copy.chips.tags} </span>
-                    <Face icon={Add01Icon} name={copy.chips.filter} />
-                </Menu.Trigger>
-                <MenuContent align="start" className="w-60" sideOffset={6}>
-                    <div className={CAPTION}>{copy.chips.tags}</div>
-                    {tags.length === 0 ? (
-                        <p className="text-muted-foreground text-app-label px-2 py-1.5">{copy.chips.tagsNone}</p>
+        <Row label={copy.chips.tags}>
+            <Popover
+                onOpenChange={(next) => {
+                    setOpen(next);
+                    if (!next) {
+                        setQuery("");
+                    }
+                }}
+                open={open}
+            >
+                <PopoverTrigger
+                    aria-label={copy.chips.tags.value}
+                    render={<Button className={TRIGGER} size="sm" type="button" variant="ghost" />}
+                >
+                    <span className="max-w-48 min-w-0 truncate">{label}</span>
+                    {CHEVRON}
+                </PopoverTrigger>
+                <PopoverContent align="end" className="w-64" sideOffset={6}>
+                    <div className="relative">
+                        <Glyph
+                            className="text-muted-foreground pointer-events-none absolute start-2.5 top-1/2 -translate-y-1/2"
+                            icon={Search01Icon}
+                            size={14}
+                        />
+                        <Input
+                            aria-label={copy.chips.searchTags.value}
+                            className="text-app-label h-8 ps-8"
+                            onChange={(event) => setQuery(event.target.value)}
+                            placeholder={copy.chips.searchTags.value}
+                            value={query}
+                        />
+                    </div>
+                    {shown.length === 0 ? (
+                        <p className="text-muted-foreground text-app-label px-2 py-2">
+                            {tags.length === 0 ? copy.chips.tagsNone : copy.library.noMatch}
+                        </p>
                     ) : (
-                        <div className={LIST}>
-                            {tags.map((tag) => (
-                                <Menu.CheckboxItem
-                                    checked={chosen.includes(tag.id)}
+                        <div className="dash-menu-list flex max-h-64 flex-col gap-0.5 overflow-y-auto">
+                            {shown.map((tag) => (
+                                <label
+                                    className="text-app-body hover:bg-app-highlight rounded-app-sm flex min-h-8 cursor-default items-center gap-2.5 px-1.5 py-1 select-none"
                                     key={tag.id}
-                                    onCheckedChange={(on) =>
-                                        onChange(on ? [...chosen, tag.id] : chosen.filter((id) => id !== tag.id))
-                                    }
                                 >
-                                    <Glyph icon={GridIcon} size={16} />
-                                    {tag.name}
-                                </Menu.CheckboxItem>
+                                    <Checkbox
+                                        checked={chosen.includes(tag.id)}
+                                        onCheckedChange={(on) =>
+                                            onChange(on ? [...chosen, tag.id] : chosen.filter((id) => id !== tag.id))
+                                        }
+                                    />
+                                    <span className="min-w-0 truncate">{tag.name}</span>
+                                </label>
                             ))}
                         </div>
                     )}
-                </MenuContent>
-            </Menu>
-        </Field>
+                </PopoverContent>
+            </Popover>
+        </Row>
     );
 }
 
 export interface ReportBuilderProps {
-    accounts: readonly { id: string; name: string }[];
+    accounts: readonly AccountChoice[];
     bounds: { current: string; earliest: string };
     definition: Definition;
-    menu?: ReactNode;
+    name: string;
     onAccounts: (ids: string[]) => void;
+    onName: (name: string) => void;
     onPatch: (patch: ReportsPatch) => void;
-    onReset: () => void;
     tags: readonly TagChoice[];
     words: ReportWords;
 }
 
-/** The sentence a report is built from, in the column that stands beside its results. */
+/** The builder's left column: one row per setting, with the draft name above them. */
 export function ReportBuilder({
     accounts,
     bounds,
     definition,
-    menu,
+    name,
     onAccounts,
+    onName,
     onPatch,
-    onReset,
     tags,
     words,
 }: ReportBuilderProps) {
     const { copy } = words;
     const change = (next: Partial<Definition>) => onPatch(searchOf({ ...definition, ...next }));
-    const dimensions = DIMENSION_ORDER.map((value) => ({
-        icon: DIMENSION_ICONS[value],
-        name: copy.dimensions[value].value,
-        value,
-    }));
-    const groupings = GROUPING_ORDER.map((value) => ({
-        divider: value === "none",
-        icon: GROUPING_ICONS[value],
-        name: copy.groupings[value].name.value,
-        value,
-    }));
-    const measures = MEASURE_ORDER.map((value) => ({
-        divider: value === "count",
-        icon: MEASURE_ICONS[value],
-        name: copy.measures[value].value,
-        value,
-    }));
-    const chosenTags = tags.filter((tag) => definition.tags.includes(tag.id));
+    const dimensions = DIMENSION_ORDER.map((value) => ({ name: copy.dimensions[value].value, value }));
+    const groupings = GROUPING_ORDER.map((value) => ({ name: copy.groupings[value].name.value, value }));
+    const measures = MEASURE_ORDER.map((value) => ({ name: copy.measures[value].value, value }));
     return (
-        <section
-            className="border-border bg-card rounded-app-lg app-rise-in min-w-0 border"
-            aria-label={copy.builder.title.value}
-        >
-            <header className="border-border flex min-h-11 items-center gap-2 border-b px-4">
-                <h2 className="text-app-body min-w-0 font-medium">{copy.builder.title}</h2>
-                {menu ? <div className="ms-auto flex shrink-0 items-center">{menu}</div> : null}
-            </header>
-            <div className="flex flex-col gap-4 p-4">
+        <section className="flex min-w-0 flex-col" aria-label={copy.builder.title.value}>
+            <TextField
+                label={copy.saving.name}
+                maxLength={80}
+                onChange={(event) => onName(event.target.value)}
+                value={name}
+            />
+            <div className="mt-2 flex min-w-0 flex-col">
                 <ChoiceField
-                    caption={copy.chips.measure}
+                    caption={copy.chips.measure.value}
                     choices={measures}
                     onChange={(measure) => change({ measure })}
                     value={definition.measure}
-                    width="w-67.5"
                 />
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-1">
-                    <ChoiceField
-                        caption={copy.chips.rows}
-                        choices={dimensions}
-                        onChange={(rows) => change({ rows })}
-                        value={definition.rows}
-                        width="w-62.5"
-                    />
-                    <ChoiceField
-                        caption={copy.chips.columns}
-                        choices={groupings}
-                        onChange={(columns) => change({ columns })}
-                        value={definition.columns}
-                        width="w-60"
-                    />
-                </div>
+                <ChoiceField
+                    caption={copy.chips.rows.value}
+                    choices={dimensions}
+                    onChange={(rows) => change({ rows })}
+                    value={definition.rows}
+                />
+                <ChoiceField
+                    caption={copy.chips.columns.value}
+                    choices={groupings}
+                    onChange={(columns) => change({ columns })}
+                    value={definition.columns}
+                />
                 <RangeField
                     bounds={bounds}
                     onChange={(range) => change({ range })}
@@ -404,31 +465,6 @@ export function ReportBuilder({
                     tags={tags}
                     words={words}
                 />
-                {chosenTags.length === 0 ? null : (
-                    <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
-                        {chosenTags.map((tag) => (
-                            <li className="max-w-full min-w-0" key={tag.id}>
-                                <span className="bg-app-fill border-border text-app-label rounded-app-xs inline-flex h-auto min-h-6 max-w-full items-center gap-1 border py-1 ps-2 pe-1">
-                                    <span className="min-w-0 wrap-break-word">{tag.name}</span>
-                                    <button
-                                        aria-label={copy.chips.removeTag({ name: tag.name }).value}
-                                        className="text-muted-foreground hover:bg-app-hover hover:text-foreground focus-visible:ring-ring rounded-app-xs grid size-5 shrink-0 place-items-center outline-none focus-visible:ring-2"
-                                        onClick={() => change({ tags: definition.tags.filter((id) => id !== tag.id) })}
-                                        type="button"
-                                    >
-                                        <Glyph icon={Cancel01Icon} size={12} />
-                                    </button>
-                                </span>
-                            </li>
-                        ))}
-                    </ul>
-                )}
-                <div className="border-border border-t pt-3">
-                    <Button className="w-full" onClick={onReset} size="sm" variant="outline">
-                        <Glyph icon={FilterResetIcon} size={14} />
-                        {copy.builder.reset}
-                    </Button>
-                </div>
             </div>
         </section>
     );

@@ -322,6 +322,8 @@ const SELECTOR = /^(label|text)="(.*)"$/su;
 const locate = (selector: string) => {
     const [, kind = "", value = ""] = selector.match(SELECTOR) ?? [];
     return `(() => {
+        // A view transition's pseudo layer takes pointer events, so a press during one never reaches the page.
+        if (document.getAnimations().some((a) => a.effect?.pseudoElement?.startsWith("::view-transition"))) return null;
         const kind = ${JSON.stringify(kind)}, value = ${JSON.stringify(value)};
         const clickable = "a,button,input,select,textarea,summary,label,[role=button],[role=link],[role=tab],[role=menuitem],[role=menuitemradio],[role=option],[role=checkbox],[role=radio],[role=switch]";
         const visible = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden"; };
@@ -331,7 +333,7 @@ const locate = (selector: string) => {
             : [...document.querySelectorAll("body *")].filter((el) => text(el) === value && ![...el.children].some((child) => text(child) === value));
         const el = named.find(visible);
         if (!el) return null;
-        el.scrollIntoView({ block: "center", inline: "center" });
+        el.scrollIntoView({ behavior: "instant", block: "center", inline: "center" });
         const r = el.getBoundingClientRect();
         return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
     })()`;

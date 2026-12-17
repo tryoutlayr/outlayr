@@ -1,45 +1,35 @@
-import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
 import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
-import { Button } from "panelui-web/button";
+import type { ReactNode } from "react";
 
 import { Glyph } from "@/components/dashboard/accounts/glyph";
-import { Empty } from "@/components/dashboard/home/empty";
+import { Button } from "@/components/ui/button";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { cn } from "@/lib/utils";
 
-import type { Definition } from "./model";
-import { TemplateList, templatesOf } from "./templates";
 import type { ReportWords } from "./words";
 
-interface LandingProps {
-    currentKey: string;
-    onBuild: (definition: Definition) => void;
-    onNew: () => void;
-    words: ReportWords;
+interface EmptyStateProps {
+    action?: ReactNode;
+    align?: "center" | "start";
+    body: ReactNode;
+    title: ReactNode;
 }
 
-/** The first visit: the report it will fill, and the templates that fill it. */
-export function Landing({ currentKey, onBuild, onNew, words }: LandingProps) {
-    const { copy } = words;
+/** A settled empty: a short title, one line and the screen's real action, with no outline around it. */
+export function EmptyState({ action, align = "center", body, title }: EmptyStateProps) {
+    const centered = align === "center";
     return (
-        <div className="flex flex-1 flex-col gap-8">
-            <section className="border-border rounded-app-lg min-w-0 overflow-hidden border">
-                <Empty
-                    action={
-                        <Button onClick={onNew} size="sm">
-                            <Glyph icon={Add01Icon} size={16} />
-                            {copy.empty.newReport}
-                        </Button>
-                    }
-                    body={copy.empty.body}
-                    kind="list"
-                    title={copy.empty.title}
-                />
-            </section>
-            <TemplateList
-                onBuild={onBuild}
-                templates={templatesOf(currentKey, words)}
-                title={copy.library.templates.value}
-            />
-        </div>
+        <Empty className={cn("py-10", centered ? "" : "items-start px-4 text-start")}>
+            <EmptyHeader className={cn(centered ? "" : "items-start")}>
+                <EmptyTitle className="text-app-body text-app-ink font-medium">{title}</EmptyTitle>
+                <EmptyDescription className="text-app-label text-app-muted max-w-96">{body}</EmptyDescription>
+            </EmptyHeader>
+            {action === undefined ? null : (
+                <EmptyContent className={cn("mt-0 flex-row flex-wrap", centered ? "justify-center" : "justify-start")}>
+                    {action}
+                </EmptyContent>
+            )}
+        </Empty>
     );
 }
 
@@ -53,15 +43,14 @@ interface NoDataProps {
 export function NoData({ body, onClear, words }: NoDataProps) {
     const { noData } = words.copy;
     return (
-        <Empty
+        <EmptyState
             action={
-                <Button onClick={onClear} size="sm" variant="outline">
+                <Button onClick={onClear} size="sm" type="button" variant="outline">
                     <Glyph icon={Cancel01Icon} size={16} />
                     {noData.clear}
                 </Button>
             }
             body={body}
-            kind="list"
             title={noData.title}
         />
     );

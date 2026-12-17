@@ -1,24 +1,33 @@
 import Copy01Icon from "@hugeicons/core-free-icons/Copy01Icon";
+import { LANGUAGES } from "@outlayr/shared/i18n";
 import { useTimers } from "@outlayr/shared/lifecycle";
-import { Button } from "panelui-web/button";
-import { Dialog } from "panelui-web/dialog";
-import { Tabs } from "panelui-web/tabs";
 import { useId, useState } from "react";
+import type { ReactNode } from "react";
 import { useLocale } from "react-intlayer";
 
 import { Glyph } from "@/components/dashboard/accounts/glyph";
-import { DialogContent } from "@/components/ui/dialog-content";
+import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { useNumberLocale } from "@/lib/exchange-locale";
 import { settleJob } from "@/lib/settle";
+import { cn } from "@/lib/utils";
 
+import { ReportDialog } from "./dialogs";
 import { lifetimeOf, sharedUrl } from "./links";
 import type { Lifetime, SharedLink } from "./links";
+import { monthsOf } from "./reading";
+import { SegmentedTabs } from "./segmented";
+import type { SharedReport } from "./share";
 import type { ReportWords } from "./words";
 
 const COPIED_MS = 2000;
 const LIFETIMES = ["week", "month", "never"] as const satisfies readonly Lifetime[];
-const ROW = "border-border flex flex-wrap items-center justify-between gap-3 border-t py-3 text-app-body leading-6";
+const ROW =
+    "border-app-rule flex min-h-12 items-center justify-between gap-3 border-b py-3 text-app-body leading-6 last:border-b-0";
 const NOTE = "text-muted-foreground text-app-caption leading-4";
+const LIFETIME_TRIGGER =
+    "text-app-body text-app-ink hover:bg-app-hover data-popup-open:bg-app-hover h-8 max-w-full gap-1.5 rounded-app-xs border-0 bg-transparent px-2 py-0 font-normal shadow-none focus-visible:ring-2 focus-visible:ring-ring/40 data-[size=default]:h-8";
 
 export interface ShareOptions {
     amounts: boolean;
@@ -35,7 +44,84 @@ interface ShareDialogProps {
     onPublish: (options: ShareOptions) => Promise<void>;
     onRemove: () => void;
     open: boolean;
+    preview: (amounts: boolean) => SharedReport | null;
     words: ReportWords;
+}
+
+function Dot({ color }: { color: string | null }) {
+    return (
+        <span
+            aria-hidden
+            className="inline-block size-[9px] shrink-0 rounded-full"
+            style={{ background: color ?? "var(--color-app-strong)" }}
+        />
+    );
+}
+
+function metaOf(on: boolean, expiryDate: string | null, sharing: ReportWords["copy"]["sharing"]) {
+    if (!on) {
+        return sharing.draft.value;
+    }
+    if (expiryDate === null) {
+        return sharing.lifetimes.never.value;
+    }
+    return `${sharing.expires.value} ${expiryDate}`;
+}
+
+interface SharePreviewProps {
+    held: boolean;
+    hide: boolean;
+    lifetime: Lifetime;
+    percent: Intl.NumberFormat;
+    previewReport: SharedReport | null;
+    words: ReportWords;
+}
+
+function SharePreview({ held, hide, lifetime, percent, previewReport, words }: SharePreviewProps) {
+    const { sharing } = words.copy;
+    if (previewReport === null) {
+        return (
+            <output className="text-muted-foreground text-app-label block py-3">
+                {held ? sharing.amountsHeld : sharing.percentagesUnavailable}
+            </output>
+        );
+    }
+    const rangeName = words.rangeName(monthsOf(previewReport.columns, previewReport.columns[0]?.key.slice(0, 7) ?? ""));
+    let unitNote: string = words.copy.measures[previewReport.measure].value;
+    if (previewReport.unit === "percent") {
+        unitNote = sharing.shareOfTotal.value;
+    }
+    return (
+        <div className="flex min-w-0 flex-col gap-3">
+            <div>
+                <b className="text-app-body block wrap-anywhere">{previewReport.name}</b>
+                <div className={cn(NOTE, "mt-0.5")}>
+                    {rangeName} · {unitNote}
+                </div>
+            </div>
+            <ul className="m-0 list-none p-0">
+                {previewReport.rows.map((row, index) => (
+                    <li
+                        className="border-app-rule flex min-h-10 min-w-0 items-center justify-between gap-3 border-b last:border-b-0"
+                        key={`${row.name}-${index}`}
+                    >
+                        <span className="flex min-w-0 items-center gap-2">
+                            <Dot color={row.color} />
+                            <span className="min-w-0 truncate">{row.name}</span>
+                        </span>
+                        <span className="dash-figure text-app-label shrink-0 font-medium whitespace-nowrap">
+                            {previewReport.unit === "percent"
+                                ? percent.format(row.total / 100)
+                                : words.measureValue(previewReport.measure, row.total)}
+                        </span>
+                    </li>
+                ))}
+            </ul>
+            <p className={NOTE}>
+                {hide ? sharing.hidden : sharing.shown} · {sharing.expires} {sharing.lifetimes[lifetime]}
+            </p>
+        </div>
+    );
 }
 
 export function ShareDialog({
@@ -47,23 +133,53 @@ export function ShareDialog({
     onPublish,
     onRemove,
     open,
+    preview,
     words,
 }: ShareDialogProps) {
     const { sharing } = words.copy;
     const { locale } = useLocale();
+    const numberLocale = useNumberLocale();
     const timers = useTimers();
-    const [picked, setPicked] = useState<{ amounts?: boolean; lifetime?: Lifetime }>({});
+    const [tab, setTab] = useState<"privacy" | "preview">("privacy");
+    const [picked, setPicked] = useState<{ hide?: boolean; lifetime?: Lifetime }>({});
     const [busy, setBusy] = useState(false);
     const [failed, setFailed] = useState(false);
     const [copied, setCopied] = useState(false);
-    const linkId = useId();
     const amountsId = useId();
     const on = link !== undefined;
-    const amounts = picked.amounts ?? (link ? link.unit === "amount" : true);
-    // The link holds percentages of a report that no longer has any, so its copy stays until amounts are allowed.
-    const held = !(hideable || amounts);
-    const lifetime = picked.lifetime ?? (link ? lifetimeOf(link, now) : "month");
+    // New links hide amounts and expire in one week; an existing link keeps what it already published.
+    const defaultHide = link ? link.unit !== "amount" : hideable;
+    const hide = picked.hide ?? defaultHide;
+    const lifetime = picked.lifetime ?? (link ? lifetimeOf(link, now) : "week");
+    const held = !hideable && hide;
+    const amounts = !hide;
     const url = link ? sharedUrl(link.slug, locale) : null;
+    const failure = words.copy.sharing.failed;
+    const { date } = LANGUAGES[locale];
+    const expiresAt = link?.expiresAt ?? null;
+    const expiryDate =
+        expiresAt === null
+            ? null
+            : new Intl.DateTimeFormat(date, {
+                  day: "numeric",
+                  month: "short",
+                  timeZone: "UTC",
+                  year: "numeric",
+              }).format(expiresAt);
+    const meta = metaOf(on, expiryDate, sharing);
+    const previewReport = preview(amounts);
+    const percent = new Intl.NumberFormat(numberLocale, {
+        maximumFractionDigits: 1,
+        style: "unit",
+        unit: "percent",
+    });
+    let amountNote: string = sharing.percentagesUnavailable.value;
+    if (hideable) {
+        amountNote = sharing.amountsNote.value;
+    }
+    if (held) {
+        amountNote = sharing.amountsHeld.value;
+    }
 
     const run = (job: () => Promise<void>, undo?: () => void) => {
         setBusy(true);
@@ -76,25 +192,7 @@ export function ShareDialog({
             },
         });
     };
-    const toggleLink = (next: boolean) => (next ? run(() => onPublish({ amounts, expires: lifetime })) : onRemove());
-    const toggleAmounts = (next: boolean) => {
-        setPicked((before) => ({ ...before, amounts: next }));
-        if (on) {
-            run(
-                () => onPublish({ amounts: next, expires: "keep" }),
-                () => setPicked(({ lifetime: kept }) => ({ lifetime: kept }))
-            );
-        }
-    };
-    const pickLifetime = (next: Lifetime) => {
-        setPicked((before) => ({ ...before, lifetime: next }));
-        if (on) {
-            run(
-                () => onPublish({ amounts, expires: next }),
-                () => setPicked(({ amounts: kept }) => ({ amounts: kept }))
-            );
-        }
-    };
+    const submit = () => run(() => onPublish({ amounts, expires: lifetime }));
     const copy = async () => {
         if (url === null) {
             return;
@@ -104,74 +202,137 @@ export function ShareDialog({
         timers.after(COPIED_MS, () => setCopied(false));
     };
 
+    const previewBody: ReactNode = (
+        <SharePreview
+            held={held}
+            hide={hide}
+            lifetime={lifetime}
+            percent={percent}
+            previewReport={previewReport}
+            words={words}
+        />
+    );
+
     return (
-        <Dialog onOpenChange={(next) => next || onClose()} open={open}>
-            <DialogContent className="rounded-app-2xl" size="md" variant="plain">
-                <Dialog.Header>
-                    <Dialog.Title className="wrap-anywhere">{sharing.title({ name })}</Dialog.Title>
-                </Dialog.Header>
-                <Dialog.Body className="gap-0 pb-1.5">
-                    <div className="mb-3 flex flex-wrap items-center gap-2">
-                        <output
-                            aria-label={sharing.url.value}
-                            className={`dash-figure border-input bg-app-fill rounded-app-sm text-app-label flex min-h-9 min-w-0 flex-1 basis-40 items-center border px-3 py-1 wrap-anywhere ${
-                                on ? "" : "text-muted-foreground"
-                            }`}
+        <ReportDialog
+            footer={
+                on ? (
+                    <>
+                        <Button
+                            className="border-destructive text-destructive hover:bg-app-highlight-spend hover:text-destructive"
+                            disabled={busy}
+                            onClick={onRemove}
+                            type="button"
+                            variant="outline"
                         >
-                            {url ?? sharedUrl("…", locale)}
-                        </output>
-                        <Button disabled={!on} onClick={copy} size="sm" variant="outline">
-                            <Glyph className="text-muted-foreground" icon={Copy01Icon} size={16} />
+                            {sharing.revoke}
+                        </Button>
+                        <Button disabled={busy || held} onClick={submit} type="button" variant="default">
+                            {sharing.update}
+                        </Button>
+                    </>
+                ) : (
+                    <>
+                        <Button onClick={onClose} type="button" variant="outline">
+                            {words.copy.saving.cancel}
+                        </Button>
+                        <Button disabled={busy || held} onClick={submit} type="button" variant="default">
+                            {sharing.publish}
+                        </Button>
+                    </>
+                )
+            }
+            onClose={onClose}
+            open={open}
+            title={on ? sharing.manage : sharing.title({ name })}
+        >
+            <div className="flex min-w-0 flex-col">
+                {on ? (
+                    <div className="border-app-rule flex flex-wrap items-center justify-between gap-3 border-b pb-3">
+                        <div className="min-w-0">
+                            <b className="text-app-body block wrap-anywhere">{name}</b>
+                            <div className={cn(NOTE, "mt-0.5")}>{meta}</div>
+                        </div>
+                        <Button disabled={busy} onClick={copy} size="sm" type="button" variant="outline">
+                            <Glyph icon={Copy01Icon} size={16} />
                             {copied ? sharing.copied : sharing.copy}
                         </Button>
                     </div>
-                    <div className={ROW}>
-                        <label className="flex min-w-0 flex-1 flex-col" htmlFor={linkId}>
-                            <span>{sharing.link}</span>
-                            <span className={NOTE}>{sharing.linkNote}</span>
-                        </label>
-                        <Switch checked={on} disabled={busy} id={linkId} onCheckedChange={toggleLink} />
+                ) : null}
+                <SegmentedTabs
+                    ariaLabel={sharing.preview.value}
+                    className="mt-4"
+                    full
+                    onChange={(next) => {
+                        if (next === "privacy" || next === "preview") {
+                            setTab(next);
+                        }
+                    }}
+                    options={[
+                        { label: sharing.privacy, value: "privacy" },
+                        { label: sharing.preview, value: "preview" },
+                    ]}
+                    value={tab}
+                />
+                {tab === "privacy" ? (
+                    <div className="mt-2 flex flex-col">
+                        <div className={ROW}>
+                            <label className="flex min-w-0 flex-1 flex-col" htmlFor={amountsId}>
+                                <span>{sharing.amounts}</span>
+                                <span className={NOTE}>{amountNote}</span>
+                            </label>
+                            <Switch
+                                checked={hide}
+                                disabled={busy || !hideable}
+                                id={amountsId}
+                                onCheckedChange={(next) => setPicked((before) => ({ ...before, hide: next }))}
+                            />
+                        </div>
+                        <div className={ROW}>
+                            <span>{sharing.expires}</span>
+                            <Select
+                                items={LIFETIMES.map((each) => ({
+                                    label: sharing.lifetimes[each].value,
+                                    value: each,
+                                }))}
+                                onValueChange={(next) => {
+                                    const chosen = LIFETIMES.find((each) => each === next);
+                                    if (chosen) {
+                                        setPicked((before) => ({ ...before, lifetime: chosen }));
+                                    }
+                                }}
+                                value={lifetime}
+                            >
+                                <SelectTrigger
+                                    aria-label={sharing.expires.value}
+                                    className={LIFETIME_TRIGGER}
+                                    disabled={busy || held}
+                                >
+                                    <SelectValue placeholder={sharing.lifetimes[lifetime].value}>
+                                        {sharing.lifetimes[lifetime]}
+                                    </SelectValue>
+                                </SelectTrigger>
+                                <SelectContent align="end">
+                                    {LIFETIMES.map((each) => (
+                                        <SelectItem key={each} value={each}>
+                                            {sharing.lifetimes[each]}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <p className={cn(NOTE, "mt-3")}>{hide ? sharing.privacyNote : sharing.privacyNoteAmounts}</p>
+                        <p className={cn(NOTE, "mt-3")}>{on ? sharing.changesNote : sharing.draft}</p>
                     </div>
-                    <div className={ROW}>
-                        <label className="flex min-w-0 flex-1 flex-col" htmlFor={amountsId}>
-                            <span>{sharing.amounts}</span>
-                            <span className={NOTE}>{held ? sharing.amountsHeld : sharing.amountsNote}</span>
-                        </label>
-                        <Switch
-                            checked={amounts}
-                            disabled={busy || (!hideable && amounts)}
-                            id={amountsId}
-                            onCheckedChange={toggleAmounts}
-                        />
-                    </div>
-                    <div className={ROW}>
-                        <span>{sharing.expires}</span>
-                        <Tabs
-                            onValueChange={(next: Lifetime) => pickLifetime(next)}
-                            value={lifetime}
-                            variant="segmented"
-                        >
-                            <Tabs.List aria-label={sharing.expires.value} className="h-auto max-w-full flex-wrap">
-                                {LIFETIMES.map((each) => (
-                                    <Tabs.Trigger disabled={busy || held} key={each} value={each}>
-                                        {sharing.lifetimes[each]}
-                                    </Tabs.Trigger>
-                                ))}
-                            </Tabs.List>
-                        </Tabs>
-                    </div>
-                    {failed ? (
-                        <p className="text-destructive text-app-label pb-2" role="alert">
-                            {sharing.failed}
-                        </p>
-                    ) : null}
-                </Dialog.Body>
-                <Dialog.Footer>
-                    <Button className="flex-1" onClick={onClose}>
-                        {sharing.done}
-                    </Button>
-                </Dialog.Footer>
-            </DialogContent>
-        </Dialog>
+                ) : (
+                    <div className="mt-4">{previewBody}</div>
+                )}
+                {failed ? (
+                    <p className="text-destructive text-app-label mt-3" role="alert">
+                        {failure}
+                    </p>
+                ) : null}
+            </div>
+        </ReportDialog>
     );
 }

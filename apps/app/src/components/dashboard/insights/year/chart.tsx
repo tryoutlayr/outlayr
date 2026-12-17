@@ -1,154 +1,229 @@
-import { useBox } from "@outlayr/shared/use-box";
+import { useRef, useState } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
+import { useIntlayer } from "react-intlayer";
 
-import { trailingWidthOf } from "../heat";
-import type { HeatLayout } from "../heat";
-import type { YearMonth } from "./model";
+import { useDashboard } from "@/components/dashboard/shell/dashboard";
+import { cn } from "@/lib/utils";
 
-const UNMEASURED = { height: 0, width: 1024 };
-const HEIGHT = 224;
-const TOP = 14;
-const TICKS = 3;
-const GAP_SHARE = 0.62;
-const BAR_SHARE = 0.26;
-const DIM = 0.5;
-const LINE = 2;
-const DOT = 4;
-const NICE = [1, 1.5, 2, 3, 5, 10] as const;
+import { useInsightsFormat } from "../format";
+import { FIGURE, stepStyle } from "../parts";
+import { bestMonthOf, monthValue, plotOf } from "./model";
+import type { Measure, MonthPoint, YearModel } from "./model";
 
-/** The smallest 1, 2 or 5 times a power of ten that three steps of it cover the tallest bar with some air. */
-function stepFor(peak: number) {
-    const raw = Math.max(peak * 1.1, 1) / TICKS;
-    const power = 10 ** Math.floor(Math.log10(raw));
-    const unit = NICE.find((each) => each * power >= raw) ?? NICE.at(-1) ?? 1;
-    return unit * power;
+const PLOT_HEIGHT = "h-[122px] @[440px]:h-[150px] @[820px]:h-[236px]";
+const LABEL_PAD = "pt-4";
+const CHART_MONTHS = 12;
+
+const xOf = (index: number) => ((index + 0.5) / CHART_MONTHS) * 100;
+
+const pathOf = (points: readonly MonthPoint[]) =>
+    points.map((point, index) => `${index === 0 ? "M" : "L"}${xOf(point.index)} ${point.y}`).join(" ");
+
+const monthLetter = (label: string) => [...label][0] ?? "";
+
+interface YearChartProps {
+    action?: ReactNode;
+    measure: Measure;
+    model: YearModel;
+    onSelect: (month: string) => void;
+    selected: string | null;
 }
 
-interface Props {
-    compact: (value: number) => string;
-    label: string;
-    layout: HeatLayout;
-    months: readonly YearMonth[];
-    /** The colour the net line carries, so it matches the net row under the table. */
-    netColor: string;
-    selected: number;
-}
+/** Twelve months on one dashed average: missing months are gaps and the selected or best month is the filled mark. */
+export function YearChart({ action, measure, model, onSelect, selected }: YearChartProps) {
+    const { ledger } = useDashboard();
+    const copy = useIntlayer("dashboard-insights-year");
+    const fmt = useInsightsFormat(ledger);
+    const plot = plotOf(model, measure);
+    const best = bestMonthOf(model.months, measure);
+    const emphasis = selected ?? best?.key ?? null;
+    const activeKeys = model.months.filter((month) => month.active).map((month) => month.key);
+    const [focusKey, setFocusKey] = useState<string | null>(null);
+    const rootRef = useRef<HTMLDivElement>(null);
+    let roving = activeKeys.at(-1) ?? null;
+    if (selected !== null && activeKeys.includes(selected)) {
+        roving = selected;
+    }
+    if (focusKey !== null && activeKeys.includes(focusKey)) {
+        roving = focusKey;
+    }
+    const averageLabel = measure === "spent" || model.activeCount <= 3 ? copy.chart.monthlyAverage : copy.chart.average;
+    const title = copy.chart[measure];
 
-/** Spent and income side by side, one month at a time, with the net drawn across their middles. */
-export function MonthChart({ compact, label, layout, months, netColor, selected }: Props) {
-    const [ref, { width }] = useBox(UNMEASURED);
-    const left = layout.first;
-    const plot = Math.max(width - left - trailingWidthOf(layout), 0);
-    const slot = months.length === 0 ? 0 : plot / months.length;
-    const bar = Math.min(slot * GAP_SHARE * BAR_SHARE, 18);
-    // A refund-only month spends below zero and nets above it, so the bounds take every series and both signs.
-    const drawn = months.flatMap((month) => (month.active ? [month.spent, month.income, month.net] : []));
-    const high = Math.max(0, ...drawn);
-    const low = Math.min(0, ...drawn);
-    const step = stepFor(high - low);
-    const ceiling = Math.ceil(high / step) * step;
-    const lowest = Math.floor(low / step) * step;
-    const span = ceiling - lowest || step;
-    const floor = HEIGHT - DOT;
-    const yOf = (value: number) => floor - ((value - lowest) / span) * (floor - TOP);
-    const zero = yOf(0);
-    const ticks = Array.from({ length: Math.round(span / step) + 1 }, (_, index) => lowest + index * step);
-    const points = months.flatMap((month, index) =>
-        month.active ? [`${left + index * slot + slot / 2} ${yOf(month.net)}`] : []
-    );
+    const focusMonth = (key: string | undefined) => {
+        if (key === undefined) {
+            return;
+        }
+        setFocusKey(key);
+        rootRef.current?.querySelector<HTMLElement>(`[data-year-month="${key}"]`)?.focus();
+    };
+
+    const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, key: string) => {
+        const index = activeKeys.indexOf(key);
+        if (index === -1) {
+            return;
+        }
+        let next = index;
+        switch (event.key) {
+            case "ArrowLeft": {
+                next = index - 1;
+                break;
+            }
+            case "ArrowRight": {
+                next = index + 1;
+                break;
+            }
+            case "Home": {
+                next = 0;
+                break;
+            }
+            case "End": {
+                next = activeKeys.length - 1;
+                break;
+            }
+            default: {
+                return;
+            }
+        }
+        event.preventDefault();
+        focusMonth(activeKeys[Math.min(Math.max(next, 0), activeKeys.length - 1)]);
+    };
+
     return (
-        <div className="relative w-full" ref={ref} style={{ height: HEIGHT }}>
-            {width > 0 ? (
-                <>
-                    <svg
-                        aria-label={label}
-                        className="absolute top-0 left-0 block"
-                        height={HEIGHT}
-                        role="img"
-                        width={width}
-                    >
-                        <rect
-                            fill="var(--color-app-hover)"
-                            height={HEIGHT - TOP}
-                            rx={6}
-                            width={slot}
-                            x={left + selected * slot}
-                            y={TOP}
-                        />
-                        {ticks.map((value) => (
-                            <g key={value}>
-                                <path
-                                    d={`M${left} ${yOf(value)}H${left + plot}`}
-                                    stroke="var(--color-app-rule)"
-                                    strokeWidth={1}
-                                />
-                            </g>
-                        ))}
-                        {months.map((month, index) => {
-                            if (!month.active) {
-                                return null;
+        <section aria-label={title.value} className="mt-2 min-w-0">
+            <div className="border-app-rule flex min-h-12 min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-t py-2">
+                <h2 className="text-app-title min-w-0 font-semibold">{title}</h2>
+                <div className="ml-auto flex min-w-0 shrink-0 items-center gap-2">
+                    {action ?? (
+                        <span className="text-muted-foreground text-app-label whitespace-nowrap">
+                            {averageLabel.value}{" "}
+                            <span className={cn(FIGURE, "font-medium")}>{fmt.whole(model.averages[measure])}</span>
+                        </span>
+                    )}
+                </div>
+            </div>
+            <figure
+                aria-label={copy.chart.aria({ measure: copy.measure[measure].value, year: model.year }).value}
+                className="m-0 min-w-0"
+                key={`${model.year}:${measure}`}
+            >
+                <div className="relative mt-4 min-w-0">
+                    <div aria-hidden className={cn("pointer-events-none absolute inset-x-0 top-0", PLOT_HEIGHT)}>
+                        <span className="border-app-rule absolute inset-x-0 top-0 border-t" />
+                        <span className="border-app-rule absolute inset-x-0 bottom-0 border-b" />
+                        {model.activeCount === 0 ? null : (
+                            <span
+                                className="border-app-muted absolute inset-x-0 -translate-y-1/2 border-t border-dashed"
+                                data-year="average"
+                                style={{ top: `${plot.averageY}%` }}
+                            />
+                        )}
+                        {plot.segments.some((segment) => segment.length > 1) ? (
+                            <svg
+                                className="absolute inset-0 h-full w-full overflow-visible"
+                                preserveAspectRatio="none"
+                                viewBox="0 0 100 100"
+                            >
+                                {plot.segments
+                                    .filter((segment) => segment.length > 1)
+                                    .map((segment) => (
+                                        <path
+                                            d={pathOf(segment)}
+                                            data-year="line"
+                                            fill="none"
+                                            key={segment[0]?.key ?? ""}
+                                            stroke="var(--color-app-ink)"
+                                            strokeLinecap="round"
+                                            strokeLinejoin="round"
+                                            strokeWidth={2}
+                                            vectorEffect="non-scaling-stroke"
+                                        />
+                                    ))}
+                            </svg>
+                        ) : null}
+                    </div>
+                    <div className="relative grid grid-cols-12" ref={rootRef}>
+                        {model.months.map((month, index) => {
+                            const point = plot.points[index] ?? null;
+                            const label = fmt.month(month.key);
+                            if (!month.active || point === null) {
+                                return (
+                                    <div aria-hidden key={month.key} className="min-w-0 text-center">
+                                        <span className={cn("block", PLOT_HEIGHT)} />
+                                        <span
+                                            className={cn(
+                                                "text-muted-foreground text-app-label block font-medium tabular-nums",
+                                                LABEL_PAD
+                                            )}
+                                        >
+                                            <span className="hidden @[440px]:inline">{label}</span>
+                                            <span className="@[440px]:hidden">{monthLetter(label)}</span>
+                                        </span>
+                                        <span
+                                            className={cn(
+                                                "text-muted-foreground text-app-label hidden pt-1 font-medium tabular-nums @[440px]:block"
+                                            )}
+                                        >
+                                            –
+                                        </span>
+                                    </div>
+                                );
                             }
-                            const centre = left + index * slot + slot / 2;
-                            const spentX = centre - bar - 1;
-                            const incomeX = centre + 1;
-                            const lit = index === selected;
+                            const value = monthValue(month, measure);
+                            const marked = emphasis === month.key;
                             return (
-                                <g key={month.key}>
-                                    <rect
-                                        fill="var(--color-app-trace)"
-                                        fillOpacity={lit ? 1 : DIM}
-                                        height={Math.max(Math.abs(zero - yOf(month.spent)), 1)}
-                                        rx={3}
-                                        width={bar}
-                                        x={spentX}
-                                        y={Math.min(zero, yOf(month.spent))}
-                                    />
-                                    <rect
-                                        fill="var(--color-app-income)"
-                                        fillOpacity={lit ? 1 : DIM}
-                                        height={Math.max(Math.abs(zero - yOf(month.income)), 1)}
-                                        rx={3}
-                                        width={bar}
-                                        x={incomeX}
-                                        y={Math.min(zero, yOf(month.income))}
-                                    />
-                                </g>
+                                <button
+                                    aria-label={
+                                        copy.chart.monthAria({
+                                            measure: copy.measure[measure].value,
+                                            month: fmt.longMonth(`${month.key}-15`),
+                                            value: fmt.whole(value),
+                                        }).value
+                                    }
+                                    aria-pressed={selected === month.key}
+                                    className="focus-visible:outline-app-tint block min-w-0 rounded-none border-0 bg-transparent p-0 text-center outline-none focus-visible:outline-2 focus-visible:outline-offset-[-2px]"
+                                    data-inspected={selected === month.key ? "true" : undefined}
+                                    data-year-month={month.key}
+                                    key={month.key}
+                                    onClick={() => onSelect(month.key)}
+                                    onFocus={() => setFocusKey(month.key)}
+                                    onKeyDown={(event) => onKeyDown(event, month.key)}
+                                    tabIndex={roving === month.key ? 0 : -1}
+                                    type="button"
+                                >
+                                    <span className={cn("relative block", PLOT_HEIGHT)}>
+                                        <span
+                                            aria-hidden
+                                            className={cn(
+                                                "border-app-ink absolute left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border-2",
+                                                marked ? "bg-app-ink size-3.5" : "bg-app-bg size-2.5"
+                                            )}
+                                            data-year="dot"
+                                            style={stepStyle(index, { top: `${point.y}%` })}
+                                        />
+                                    </span>
+                                    <span
+                                        className={cn(
+                                            "text-app-label block font-medium tabular-nums",
+                                            LABEL_PAD,
+                                            marked ? "text-app-ink" : "text-muted-foreground"
+                                        )}
+                                    >
+                                        <span className="hidden @[440px]:inline">{label}</span>
+                                        <span className="@[440px]:hidden">{monthLetter(label)}</span>
+                                    </span>
+                                    <span className="text-app-ink text-app-label hidden pt-1 font-medium tabular-nums @[440px]:block">
+                                        {fmt.whole(value)}
+                                    </span>
+                                </button>
                             );
                         })}
-                        {points.length === 1 ? (
-                            <circle cx={points[0]?.split(" ")[0]} cy={points[0]?.split(" ")[1]} fill={netColor} r={3} />
-                        ) : null}
-                        {points.length > 1 ? (
-                            <path
-                                d={`M${points.join("L")}`}
-                                fill="none"
-                                stroke={netColor}
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                strokeWidth={LINE}
-                            />
-                        ) : null}
-                    </svg>
-                    {/*
-                        The table pins its category column, so the chart pins the same strip of gutter,
-                        keeping its bars over the month columns.
-                    */}
-                    <div
-                        aria-hidden
-                        className="bg-background sticky left-0 z-10"
-                        style={{ width: left, height: HEIGHT }}
-                    >
-                        {ticks.map((value) => (
-                            <span
-                                className="dash-figure text-muted-foreground text-app-micro absolute right-2.5"
-                                key={value}
-                                style={{ top: yOf(value) - 8 }}
-                            >
-                                {value === 0 ? "0" : compact(value)}
-                            </span>
-                        ))}
                     </div>
-                </>
-            ) : null}
-        </div>
+                </div>
+                <figcaption className="sr-only">
+                    {title.value} · {model.year}
+                </figcaption>
+            </figure>
+        </section>
     );
 }

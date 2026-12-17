@@ -2,6 +2,7 @@ import { plainColor } from "@outlayr/backend/confect/sharedReports";
 import type { SharedReport as SharedReportSchema } from "@outlayr/backend/confect/sharedReports.spec";
 
 import type { Arrangement } from "./card";
+import { distinctColors } from "./model";
 import type { Label, Report, ReportRow } from "./model";
 
 export type SharedReport = typeof SharedReportSchema.Type;
@@ -84,6 +85,10 @@ const rowOf = (figures: Figures, label: Label): ReportRow => ({
 /** A shared copy back in the shape the chart and the table draw. */
 export function reportOf(shared: SharedReport) {
     const definition: Arrangement = { columns: shared.grouping, measure: shared.measure, rows: shared.rowsBy };
+    const categoryRows = shared.rowsBy === "category" || shared.rowsBy === "subcategory";
+    const colors = categoryRows
+        ? shared.rows.map((row) => row.color)
+        : distinctColors(shared.rows.map((row) => row.color));
     const report: Report = {
         columns: shared.columns.map((column) => ({ ...column })),
         entries: shared.rows.length,
@@ -91,7 +96,7 @@ export function reportOf(shared: SharedReport) {
         rise: shared.rise
             ? { delta: shared.rise.delta, label: labelOf("rise", shared.rise.name, shared.rise.color) }
             : null,
-        rows: shared.rows.map((row, index) => rowOf(row, labelOf(String(index), row.name, row.color))),
+        rows: shared.rows.map((row, index) => rowOf(row, labelOf(String(index), row.name, colors[index] ?? row.color))),
         sources: [],
         totals: rowOf(shared.totals, labelOf("total", "", null)),
     };

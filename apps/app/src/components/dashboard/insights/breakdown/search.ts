@@ -7,6 +7,7 @@ import type { Dimension, Metric } from "./options";
 
 const Search = Schema.Struct({
     by: Schema.optional(Param),
+    selected: Schema.optional(Param),
     show: Schema.optional(Param),
     tag: Schema.optional(Param),
 });
@@ -21,6 +22,7 @@ const oneOf = <const Value extends string>(values: readonly Value[], value: stri
 export interface BreakdownView {
     dimension: Dimension;
     metric: Metric;
+    selected: string | null;
     tag: string | null;
 }
 
@@ -28,6 +30,7 @@ export interface BreakdownView {
 export const viewOf = (search: BreakdownSearch): BreakdownView => ({
     dimension: oneOf(DIMENSIONS, search.by) ?? "category",
     metric: oneOf(METRICS, search.show) ?? "spent",
+    selected: search.selected ?? null,
     tag: search.tag ?? null,
 });
 
@@ -40,7 +43,7 @@ export const patched = (prev: BreakdownSearch, patch: ViewPatch): BreakdownSearc
         Object.entries(prev).filter(([key]) => key !== "compare")
     );
     for (const [key, value] of Object.entries(patch)) {
-        if (key === "by" || key === "show" || key === "tag" || key === "category") {
+        if (key === "by" || key === "selected" || key === "show" || key === "tag" || key === "category") {
             next[key] = value ?? undefined;
         }
     }

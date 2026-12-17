@@ -88,7 +88,7 @@ interface Keyed {
 
 type KeyOf = (row: LedgerRow) => Keyed;
 
-function keyerFor(ledger: Ledger, dimension: Exclude<Dimension, "tag">): KeyOf {
+export function keyerFor(ledger: Ledger, dimension: Exclude<Dimension, "tag">): KeyOf {
     const names = categoryNames(ledger);
     return (row) => {
         const top = categoryOf(ledger, row.topId);
@@ -115,7 +115,7 @@ function keyerFor(ledger: Ledger, dimension: Exclude<Dimension, "tag">): KeyOf {
 }
 
 /** Flows folded into groups, the largest first. A merchant takes the colour of the category it spends most in. */
-function groupFlows(ledger: Ledger, flows: readonly Flow[], keyOf: KeyOf): Group[] {
+export function groupFlows(ledger: Ledger, flows: readonly Flow[], keyOf: KeyOf): Group[] {
     const byKey = Map.groupBy(flows, ({ row }) => keyOf(row).key);
     return [...byKey.values()]
         .map((members): Group => {
@@ -221,17 +221,17 @@ export function splitByTag(ledger: Ledger, flows: readonly Flow[], { links, tags
     };
 }
 
-const firstDayOf = (ledger: Ledger) =>
+export const firstDayOf = (ledger: Ledger) =>
     ledger.rows.reduce((first, row) => (row.day < first ? row.day : first), ledger.today);
 
 /** The last `count` spans of the selected span's kind, the selected span itself last. */
-function spanColumnsOf(ledger: Pick<Ledger, "firstDayOfMonth">, span: Period, count: number): Period[] {
+export function spanColumnsOf(ledger: Pick<Ledger, "firstDayOfMonth">, span: Period, count: number): Period[] {
     return Array.from({ length: count }, (_, index) =>
         index === count - 1 ? span : periodOf(shiftPeriodKey(span.key, index + 1 - count), ledger.firstDayOfMonth)
     );
 }
 
-function priorColumnsOf(ledger: Pick<Ledger, "firstDayOfMonth">, span: Period, count: number): Period[] {
+export function priorColumnsOf(ledger: Pick<Ledger, "firstDayOfMonth">, span: Period, count: number): Period[] {
     return Array.from({ length: count }, (_, index) =>
         periodOf(shiftPeriodKey(span.key, -(index + 1)), ledger.firstDayOfMonth)
     );
@@ -251,6 +251,8 @@ export interface HeatMatrix {
     counts: number[];
     columns: Period[];
     rows: HeatRow[];
+    /** The selected group even when it sits in the folded Other row, for a deep link opened from outside the table. */
+    selected: HeatRow | null;
     /** The sum of each span's entries, the selected one last. */
     totals: number[];
     /** The average total of the three spans before the selected one, or null when the ledger is younger. */
@@ -392,23 +394,33 @@ function usualOf(ledger: Ledger, span: Period, keyOf: KeyOf, flowsBetween: Flows
 }
 
 /** The flows folded into groups across the last spans, the largest of them named and the rest in one row. */
-function matrixOf(ledger: Ledger, span: Period, metric: Metric, keyOf: KeyOf, flowsBetween: FlowsBetween): HeatMatrix {
+function matrixOf(
+    ledger: Ledger,
+    span: Period,
+    metric: Metric,
+    keyOf: KeyOf,
+    flowsBetween: FlowsBetween,
+    selectedId: string | null = null
+): HeatMatrix {
     const columns = spanColumnsOf(ledger, span, HEAT_COLUMNS);
     const built = columns.map((column) => columnOf(ledger, keyOf, flowsBetween, column));
     const amounts = built.map(toAmounts);
     const usual = usualOf(ledger, span, keyOf, flowsBetween);
     const base = shareBaseOf(amounts.at(-1), metric);
-    const top = rankedAcross(built).slice(0, HEAT_ROWS);
+    const ranked = rankedAcross(built);
+    const top = ranked.slice(0, HEAT_ROWS);
     const named = new Set(top.map((group) => group.id));
     const rows = top.map((group) => rowOf(ledger, group, amounts, usual, base));
     // A group that only lived in an earlier span still has to reach Other, or that column misses it.
     if (unnamedIn(amounts, named)) {
         rows.push(tailRow(ledger, amounts, usual, named, base));
     }
+    const selectedGroup = selectedId === null ? undefined : ranked.find((group) => group.id === selectedId);
     return {
         columns,
         counts: built.map((column) => column.count),
         rows,
+        selected: selectedGroup === undefined ? null : rowOf(ledger, selectedGroup, amounts, usual, base),
         totals: built.map((column) => column.total),
         usualTotal: usual === null ? null : round(ledger, averageOf(usual.map((column) => column.total))),
     };
@@ -418,14 +430,20 @@ export interface HeatQuery {
     category: string | null;
     dimension: Exclude<Dimension, "tag">;
     metric: Metric;
+    selected?: string | null;
 }
 
 /** The dimension's groups across the last spans, the largest of them named and the rest folded into one row. */
 export function heatOf(ledger: Ledger, scope: Scope, span: Period, query: HeatQuery): HeatMatrix {
-    const { category, dimension, metric } = query;
+    const { category, dimension, metric, selected = null } = query;
     const keyOf = keyerFor(ledger, dimension);
-    return matrixOf(ledger, span, metric, keyOf, (from, to) =>
-        flowsOf(ledger, scope, metric, from, to, category, dimension !== "merchant")
+    return matrixOf(
+        ledger,
+        span,
+        metric,
+        keyOf,
+        (from, to) => flowsOf(ledger, scope, metric, from, to, category, dimension !== "merchant"),
+        selected
     );
 }
 
@@ -502,7 +520,7 @@ export function tagHeatOf(
     query: Omit<HeatQuery, "dimension">,
     tags: TagBooks
 ): HeatMatrix {
-    const { category, metric } = query;
+    const { category, metric, selected: selectedId = null } = query;
     const build = (column: Period) => tagColumnOf(ledger, scope, metric, category, tags, column);
     const columns = spanColumnsOf(ledger, span, HEAT_COLUMNS);
     const built = columns.map(build);
@@ -511,9 +529,8 @@ export function tagHeatOf(
     const usual = prior.some((column) => column.from < firstDayOf(ledger)) ? null : prior.map(build);
     const usualAmounts = usual?.map(toAmounts) ?? null;
     const here = built.at(-1)?.groups ?? new Map<string, Group>();
-    const top = rankedAcross(built)
-        .filter((group) => group.id !== UNTAGGED_ID)
-        .slice(0, HEAT_ROWS);
+    const ranked = rankedAcross(built);
+    const top = ranked.filter((group) => group.id !== UNTAGGED_ID).slice(0, HEAT_ROWS);
     const named = new Set(top.map((group) => group.id));
     const last = built.at(-1);
     // Tag rows overlap, so a net share is taken over the rows shown, with Other counted once.
@@ -531,10 +548,12 @@ export function tagHeatOf(
     if (untagged && amounts.some((column) => (column.map.get(UNTAGGED_ID) ?? 0) !== 0)) {
         rows.push(rowOf(ledger, untagged, amounts, usualAmounts, base));
     }
+    const selectedGroup = selectedId === null ? undefined : ranked.find((group) => group.id === selectedId);
     return {
         columns,
         counts: built.map((column) => column.count),
         rows,
+        selected: selectedGroup === undefined ? null : rowOf(ledger, selectedGroup, amounts, usualAmounts, base),
         totals: built.map((column) => column.total),
         usualTotal: usual === null ? null : round(ledger, averageOf(usual.map((column) => column.total))),
     };
@@ -564,12 +583,46 @@ export function tagCategoryHeatOf(
     query: Omit<HeatQuery, "dimension"> & { tag: string },
     tags: TagBooks
 ): HeatMatrix {
-    const { category, metric, tag } = query;
+    const { category, metric, selected = null, tag } = query;
     const keyOf = keyerFor(ledger, "category");
-    return matrixOf(ledger, span, metric, keyOf, (from, to) => {
-        const flows = splitByTag(ledger, flowsOf(ledger, scope, metric, from, to, category, true), tags);
-        return flows.byTag.get(tag) ?? [];
-    });
+    return matrixOf(
+        ledger,
+        span,
+        metric,
+        keyOf,
+        (from, to) => {
+            const flows = splitByTag(ledger, flowsOf(ledger, scope, metric, from, to, category, true), tags);
+            return flows.byTag.get(tag) ?? [];
+        },
+        selected
+    );
+}
+
+export interface SelectionQuery {
+    category: string | null;
+    dimension: Dimension;
+    metric: Metric;
+}
+
+/** One group's entries in a span, read the same way the table groups them. */
+export function selectionFlows(
+    ledger: Ledger,
+    scope: Scope,
+    from: string,
+    to: string,
+    query: SelectionQuery,
+    tags: TagBooks,
+    selectedId: string
+): Flow[] {
+    const { category, dimension, metric } = query;
+    if (dimension === "tag") {
+        const flows = flowsOf(ledger, scope, metric, from, to, category, true);
+        const split = splitByTag(ledger, flows, tags);
+        return selectedId === UNTAGGED_ID ? split.untagged : (split.byTag.get(selectedId) ?? []);
+    }
+    const keyOf = keyerFor(ledger, dimension);
+    const flows = flowsOf(ledger, scope, metric, from, to, category, dimension !== "merchant");
+    return flows.filter(({ row }) => keyOf(row).key === selectedId);
 }
 
 export interface Axis {

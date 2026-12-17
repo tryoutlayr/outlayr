@@ -1,12 +1,12 @@
 import { stripeProductId } from "@outlayr/money/pro-catalog";
 import { useLoaderData, useNavigate } from "@tanstack/react-router";
-import { Button } from "panelui-web/button";
 import { useIntlayer, useLocale } from "react-intlayer";
 
 import { useDateFormat } from "@/components/dashboard/home/format";
 import { offerOf, useOfferCheckout } from "@/components/dashboard/paywall/pro-offer";
 import type { ProOfferMode } from "@/components/dashboard/paywall/pro-offer";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
+import { Button } from "@/components/ui/button";
 import { RecoveryStatus } from "@/components/ui/recovery";
 import { useProLocked } from "@/lib/account-state";
 import { usePurchaseBusy } from "@/lib/billing";

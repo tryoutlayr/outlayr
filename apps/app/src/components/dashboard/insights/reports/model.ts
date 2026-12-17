@@ -1,4 +1,3 @@
-import { CATEGORY_PALETTE } from "@outlayr/money/category-rules";
 import { merchantKey } from "@outlayr/money/merchant-key";
 import * as Schema from "effect/Schema";
 
@@ -7,6 +6,7 @@ import type { Ledger, LedgerRow } from "../../../../lib/dashboard-series-ledger"
 import { periodKeyOf, periodOf, shiftPeriodKey, weekKeyOf } from "../../../../lib/dashboard-series-period";
 import { addDays } from "../../../../lib/ledger";
 import { remember } from "../../../../lib/remember";
+import { categoryColorsOf, distinctColors as distinctColorsOf } from "../shell/colors";
 import { DIMENSIONS, GROUPINGS, MAX_ROLLING_MONTHS, MEASURES } from "./options";
 import type { Dimension, Grouping, Measure, Span } from "./options";
 
@@ -15,9 +15,10 @@ const MONTHS_IN_QUARTER = 3;
 const DAYS_IN_WEEK = 7;
 const MIN_COLUMNS_TO_COMPARE = 3;
 const MAX_ROWS = 12;
-const PALETTE_STEP = 5;
 
 const MonthKey = Schema.String.check(Schema.isPattern(MONTH_KEY));
+
+export { distinctColors } from "../shell/colors";
 
 export const Range = Schema.Union([
     Schema.Struct({ from: MonthKey, to: MonthKey }),
@@ -231,15 +232,20 @@ const special = (id: string, name: string, kind: Special, color: string | null |
     special: kind,
 });
 
-function labelsOf(dimension: Dimension, row: LedgerRow, context: Context): Label[] {
+function labelsOf(
+    dimension: Dimension,
+    row: LedgerRow,
+    context: Context,
+    categoryColor: (categoryId: string | null) => string
+): Label[] {
     const { categories, ledger, tagIds, tags } = context;
     switch (dimension) {
         case "category": {
             const top = ledger.categories.get(row.topId);
             return [
                 row.topId === UNCATEGORIZED_ID
-                    ? special(row.topId, "", "uncategorized", top?.color)
-                    : { color: top?.color ?? null, id: row.topId, name: top?.name ?? "", special: null },
+                    ? special(row.topId, "", "uncategorized", categoryColor(row.topId))
+                    : { color: categoryColor(row.topId), id: row.topId, name: top?.name ?? "", special: null },
             ];
         }
         case "subcategory": {
@@ -248,13 +254,13 @@ function labelsOf(dimension: Dimension, row: LedgerRow, context: Context): Label
                 const top = ledger.categories.get(row.topId);
                 return [
                     row.topId === UNCATEGORIZED_ID
-                        ? special(row.topId, "", "uncategorized", top?.color)
-                        : { color: top?.color ?? null, id: row.topId, name: top?.name ?? "", special: null },
+                        ? special(row.topId, "", "uncategorized", categoryColor(row.topId))
+                        : { color: categoryColor(row.topId), id: row.topId, name: top?.name ?? "", special: null },
                 ];
             }
             return [
                 {
-                    color: leaf.color ?? ledger.categories.get(row.topId)?.color ?? null,
+                    color: categoryColor(row.topId),
                     id: row.categoryId,
                     name: leaf.name ?? "",
                     special: null,
@@ -365,6 +371,8 @@ function assembleReport({ books, definition, ledger }: ReportInput): Report {
     const first = columns[0]?.from ?? ledger.today;
     const last = columns.at(-1)?.to ?? ledger.today;
     const context = contextOf(ledger, books);
+    const categoryColor = categoryColorsOf(ledger);
+    const categoryRows = dimension === "category" || dimension === "subcategory";
     const wanted = new Set(tags);
     const kinds = incomeFlagsOf(measure);
     const labels = new Map<string, Label>();
@@ -382,7 +390,7 @@ function assembleReport({ books, definition, ledger }: ReportInput): Report {
         return wanted.size > 0 && !tagged.some((id) => wanted.has(id)) ? null : column;
     };
     const place = (row: LedgerRow, column: number) => {
-        const found = labelsOf(dimension, row, context);
+        const found = labelsOf(dimension, row, context, categoryColor);
         for (const label of found) {
             if (row.at >= (latest.get(label.id) ?? 0)) {
                 labels.set(label.id, label);
@@ -430,11 +438,12 @@ function assembleReport({ books, definition, ledger }: ReportInput): Report {
     const keptKeys = new Set(kept.map((row) => row.label.id));
     const rest = placed.filter((item) => item.keys.some((key) => !keptKeys.has(key)));
     const shown = folds ? [...kept, rowOf(ledger, measure, special("other", "", "other"), rest, columns.length)] : kept;
+    const colors = categoryRows ? [] : distinctColorsOf(shown.map((row) => row.label.color));
     const rows = shown.map((row, index) => ({
         ...row,
         label: {
             ...row.label,
-            color: row.label.color ?? CATEGORY_PALETTE[(index * PALETTE_STEP) % CATEGORY_PALETTE.length] ?? null,
+            color: categoryRows ? (row.label.color ?? null) : (colors[index] ?? row.label.color ?? null),
         },
     }));
     // A category report places parts; its totals still read each entry whole. Every other dimension places whole rows,

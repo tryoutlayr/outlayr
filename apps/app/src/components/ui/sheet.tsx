@@ -25,15 +25,23 @@ function SheetOverlay({ className, ...props }: SheetPrimitive.Backdrop.Props) {
     );
 }
 
-/** Left-only: the mobile sidebar is the one sheet, and each unused side's classes cost CSS budget. */
-function SheetContent({ className, children, ...props }: SheetPrimitive.Popup.Props) {
+function SheetContent({
+    className,
+    children,
+    side = "left",
+    ...props
+}: SheetPrimitive.Popup.Props & { side?: "left" | "right" }) {
     return (
         <SheetPortal>
             <SheetOverlay />
             <SheetPrimitive.Popup
                 data-slot="sheet-content"
+                data-side={side}
                 className={cn(
-                    "app-shell ph-no-capture bg-app-float text-app-ink border-app-rule text-app-body fixed inset-y-0 left-0 z-50 flex h-full w-3/4 flex-col gap-4 border-r bg-clip-padding shadow-(--shadow-app-sheet) transition duration-150 ease-out data-ending-style:translate-x-[-2.5rem] data-ending-style:opacity-0 data-starting-style:translate-x-[-2.5rem] data-starting-style:opacity-0",
+                    "app-shell ph-no-capture bg-app-float text-app-ink border-app-rule text-app-body fixed inset-y-0 z-50 flex h-full w-3/4 flex-col gap-4 bg-clip-padding shadow-(--shadow-app-sheet) transition duration-150 ease-out data-ending-style:opacity-0 data-starting-style:opacity-0",
+                    side === "left"
+                        ? "left-0 border-r data-ending-style:translate-x-[-2.5rem] data-starting-style:translate-x-[-2.5rem]"
+                        : "right-0 border-l data-ending-style:translate-x-[2.5rem] data-starting-style:translate-x-[2.5rem]",
                     className
                 )}
                 {...props}

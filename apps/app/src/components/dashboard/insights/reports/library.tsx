@@ -1,47 +1,37 @@
-import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
 import ArrowUpDownIcon from "@hugeicons/core-free-icons/ArrowUpDownIcon";
-import Link01Icon from "@hugeicons/core-free-icons/Link01Icon";
-import Search01Icon from "@hugeicons/core-free-icons/Search01Icon";
 import { isoDay } from "@outlayr/money/ledger-zone";
-import { Button } from "panelui-web/button";
-import { Menu } from "panelui-web/menu";
-import { Table } from "panelui-web/table";
-import { useDeferredValue, useState } from "react";
+import { useState } from "react";
 import type { ReactNode } from "react";
 
 import { Glyph } from "@/components/dashboard/accounts/glyph";
-import { Empty } from "@/components/dashboard/home/empty";
-import { MenuContent } from "@/components/ui/menu-content";
+import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { Ledger } from "@/lib/dashboard-series-ledger";
 
+import { stepStyle } from "../parts";
+import { Headline } from "../shell/headline";
 import type { SharedLink } from "./links";
 import type { Definition } from "./model";
+import { spanOf } from "./model";
 import { RowMenu } from "./saved";
 import type { ReportActions } from "./saved";
 import type { SavedReport } from "./store";
 import { TemplateList, templatesOf } from "./templates";
-import { dimensionIcon } from "./toolbar";
 import type { ReportWords } from "./words";
 
-const HEAD = "text-muted-foreground bg-app-fill h-10 px-3 text-app-caption font-medium first:ps-4 last:pe-4";
-const CELL = "h-12 px-3 py-0 text-app-body first:ps-4 last:pe-4";
-const WIDE = "max-md:hidden";
-const CHIP =
-    "border-input bg-background hover:bg-accent data-[popup-open]:bg-muted data-[popup-open]:border-app-strong h-9 gap-2 rounded-app-sm px-3 text-app-label font-medium whitespace-nowrap shadow-xs";
-const SHARING = ["all", "shared", "private"] as const;
 const SORTS = ["opened", "name"] as const;
 
-type Sharing = (typeof SHARING)[number];
 type Sort = (typeof SORTS)[number];
+
+const SORT_TRIGGER =
+    "text-app-body text-app-ink hover:bg-app-hover data-popup-open:bg-app-hover h-8 gap-1.5 rounded-app-xs border-0 bg-transparent px-2 py-0 font-normal shadow-none focus-visible:ring-2 focus-visible:ring-ring/40 data-[size=default]:h-8";
 
 interface LibraryProps {
     actions: ReportActions;
     /** The month the template ranges are built from. */
     currentKey: string;
     links: readonly SharedLink[];
-    /** False until the links arrive, so visibility is not reported as private too early. */
-    linksKnown: boolean;
-    ledger: Pick<Ledger, "today" | "offsetAt">;
+    ledger: Pick<Ledger, "offsetAt" | "today">;
     newReport: ReactNode;
     /** Turns off the links whose reports are not saved in this browser. */
     onForget: (reportIds: readonly string[]) => void;
@@ -50,11 +40,33 @@ interface LibraryProps {
     words: ReportWords;
 }
 
+function EmptyLibrary({ action, body, title }: { action: ReactNode; body: ReactNode; title: ReactNode }) {
+    return (
+        <div className="border-app-rule relative my-6 border-y">
+            <div aria-hidden className="grid gap-3 py-7 opacity-50">
+                {Array.from({ length: 4 }, (_, index) => (
+                    <div className="border-app-rule rounded-app-sm h-11 border" key={index} />
+                ))}
+            </div>
+            <div
+                className="absolute inset-0 grid content-center justify-items-center gap-2 px-4 text-center"
+                style={{
+                    background:
+                        "linear-gradient(transparent, var(--color-app-bg) 28%, var(--color-app-bg) 72%, transparent)",
+                }}
+            >
+                <h3 className="text-app-title font-semibold">{title}</h3>
+                <div className="text-muted-foreground text-app-label max-w-80">{body}</div>
+                {action}
+            </div>
+        </div>
+    );
+}
+
 export function Library({
     actions,
     currentKey,
     links,
-    linksKnown,
     ledger,
     newReport,
     onForget,
@@ -63,215 +75,120 @@ export function Library({
     words,
 }: LibraryProps) {
     const { copy, fmt } = words;
-    const [query, setQuery] = useState("");
-    const [sharing, setSharing] = useState<Sharing>("all");
     const [sort, setSort] = useState<Sort>("opened");
-    const shared = new Set(links.map((link) => link.reportId));
     const elsewhere = links.filter((link) => !reports.some((report) => report.id === link.reportId));
-    const sharingNames = {
-        all: copy.library.sharing.all,
-        private: copy.library.sharing.private,
-        shared: copy.library.sharing.filter,
-    };
     const sortNames = {
         name: copy.library.sort.name,
         opened: copy.library.sort.opened,
     };
-    const needle = useDeferredValue(query.trim().toLocaleLowerCase());
-    const shown = reports
-        .filter((report) => report.name.toLocaleLowerCase().includes(needle))
-        .filter((report) => sharing === "all" || shared.has(report.id) === (sharing === "shared"))
-        .toSorted(sort === "name" ? (a, b) => a.name.localeCompare(b.name) : (a, b) => b.openedAt - a.openedAt);
+    const shown = reports.toSorted(
+        sort === "name" ? (a, b) => a.name.localeCompare(b.name) : (a, b) => b.openedAt - a.openedAt
+    );
     const opened = (at: number) => {
         const day = isoDay(at, ledger.offsetAt(at));
         return day === ledger.today ? copy.library.today.value : fmt.date(day);
     };
-    const visibility = (report: SavedReport) =>
-        shared.has(report.id) ? copy.library.sharing.linkOn : copy.library.sharing.private;
     const templates = templatesOf(currentKey, words);
-    const counted = shown.length;
-    let emptyBody: ReactNode = copy.empty.body;
-    let emptyTitle: ReactNode = copy.empty.title;
-    if (reports.length > 0) {
-        emptyBody = needle === "" ? copy.library.sharing.none : copy.library.noMatch;
-        emptyTitle = copy.noData.title;
-    }
-    const emptyAction =
-        reports.length === 0 ? (
-            newReport
-        ) : (
-            <Button
-                onClick={() => {
-                    setQuery("");
-                    setSharing("all");
-                }}
-                size="sm"
-                variant="outline"
-            >
-                {copy.noData.clear}
-            </Button>
-        );
     return (
-        <div className="app-rise-in flex flex-1 flex-col gap-8">
-            <h2 className="text-app-heading font-semibold">{copy.saved.menu}</h2>
-            <div className="flex flex-col gap-3">
-                <div className="flex flex-wrap items-center gap-2">
-                    <label className="focus-within:ring-ring border-input bg-background text-muted-foreground text-app-label rounded-app-sm flex h-9 min-w-0 flex-1 basis-48 items-center gap-2 border px-2.5 focus-within:ring-2">
-                        <Glyph icon={Search01Icon} size={16} />
-                        <input
-                            aria-label={copy.library.search.value}
-                            className="text-foreground placeholder:text-muted-foreground min-w-0 flex-1 bg-transparent outline-none"
-                            onChange={(event) => setQuery(event.target.value)}
-                            placeholder={copy.library.search.value}
-                            value={query}
-                        />
-                    </label>
-                    <Menu>
-                        <Menu.Trigger disabled={!linksKnown} render={<Button className={CHIP} variant="outline" />}>
-                            <Glyph className="text-muted-foreground" icon={Link01Icon} size={14} />
-                            {sharingNames[sharing]}
-                            <Glyph className="text-muted-foreground" icon={ArrowDown01Icon} size={14} />
-                        </Menu.Trigger>
-                        <MenuContent align="start" className="w-60" sideOffset={6}>
-                            <Menu.RadioGroup
-                                onValueChange={(next) => setSharing(SHARING.find((each) => each === next) ?? "all")}
-                                value={sharing}
-                            >
-                                {SHARING.map((each) => (
-                                    <Menu.RadioItem
-                                        className="data-[checked]:bg-muted [&_svg]:text-app-tint"
-                                        closeOnClick
-                                        key={each}
-                                        value={each}
-                                    >
-                                        {sharingNames[each]}
-                                    </Menu.RadioItem>
-                                ))}
-                            </Menu.RadioGroup>
-                        </MenuContent>
-                    </Menu>
-                    <Menu>
-                        <Menu.Trigger render={<Button className={`${CHIP} ms-auto`} variant="outline" />}>
-                            <Glyph className="text-muted-foreground" icon={ArrowUpDownIcon} size={14} />
-                            {sortNames[sort]}
-                            <Glyph className="text-muted-foreground" icon={ArrowDown01Icon} size={14} />
-                        </Menu.Trigger>
-                        <MenuContent align="end" className="w-56" sideOffset={6}>
-                            <div className="text-muted-foreground text-app-caption px-2 pt-1.5 pb-0.5 font-medium">
-                                {copy.library.sort.label}
-                            </div>
-                            <Menu.RadioGroup
-                                onValueChange={(next) => setSort(SORTS.find((each) => each === next) ?? "opened")}
-                                value={sort}
-                            >
+        <div className="flex min-w-0 flex-1 flex-col gap-8">
+            <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-2">
+                <Headline
+                    className="min-w-0 flex-1 pt-5 pb-2 max-md:pt-3"
+                    support={copy.library.subtitle}
+                    title={copy.library.title}
+                />
+                {reports.length === 0 ? null : <div className="shrink-0 pt-5 max-md:pt-3">{newReport}</div>}
+            </div>
+            <section aria-label={copy.library.title.value} className="flex min-w-0 flex-col">
+                <div className="flex min-h-[54px] items-center justify-between gap-3">
+                    <h3 className="text-app-title min-w-0 font-semibold">{copy.saved.menu}</h3>
+                    {reports.length === 0 ? null : (
+                        <Select
+                            items={SORTS.map((value) => ({ label: sortNames[value].value, value }))}
+                            onValueChange={(next) => {
+                                const picked = SORTS.find((each) => each === next);
+                                if (picked) {
+                                    setSort(picked);
+                                }
+                            }}
+                            value={sort}
+                        >
+                            <SelectTrigger aria-label={copy.library.sort.label.value} className={SORT_TRIGGER}>
+                                <span className="flex items-center gap-1.5">
+                                    <Glyph className="text-muted-foreground" icon={ArrowUpDownIcon} size={14} />
+                                    <SelectValue placeholder={sortNames[sort].value}>{sortNames[sort]}</SelectValue>
+                                </span>
+                            </SelectTrigger>
+                            <SelectContent align="end">
                                 {SORTS.map((each) => (
-                                    <Menu.RadioItem
-                                        className="data-[checked]:bg-muted [&_svg]:text-app-tint"
-                                        closeOnClick
-                                        key={each}
-                                        value={each}
-                                    >
+                                    <SelectItem key={each} value={each}>
                                         {sortNames[each]}
-                                    </Menu.RadioItem>
+                                    </SelectItem>
                                 ))}
-                            </Menu.RadioGroup>
-                        </MenuContent>
-                    </Menu>
-                </div>
-                <section className="border-border rounded-app-lg min-w-0 overflow-hidden border">
-                    {reports.length === 0 || shown.length === 0 ? (
-                        <Empty action={emptyAction} body={emptyBody} kind="list" title={emptyTitle} />
-                    ) : (
-                        <Table containerClassName="overflow-x-auto" maxHeight="none">
-                            <Table.Header>
-                                <Table.Row>
-                                    <Table.Head className={HEAD}>{copy.library.columns.report}</Table.Head>
-                                    <Table.Head className={`${HEAD} ${WIDE}`}>{copy.library.columns.rows}</Table.Head>
-                                    <Table.Head className={`${HEAD} ${WIDE}`}>
-                                        {copy.library.columns.columns}
-                                    </Table.Head>
-                                    <Table.Head className={`${HEAD} ${WIDE}`}>
-                                        {copy.library.columns.visibility}
-                                    </Table.Head>
-                                    <Table.Head className={`${HEAD} ${WIDE}`}>{copy.library.columns.opened}</Table.Head>
-                                    <Table.Head className={`${HEAD} w-14`}>
-                                        <span className="sr-only">{copy.rowMenu.open}</span>
-                                    </Table.Head>
-                                </Table.Row>
-                            </Table.Header>
-                            <Table.Body>
-                                {shown.map((report) => (
-                                    <Table.Row
-                                        className="hover:bg-app-hover has-[[data-popup-open]]:bg-app-hover"
-                                        key={report.id}
-                                    >
-                                        <Table.Cell className={`${CELL} py-2`}>
-                                            <button
-                                                className="focus-visible:ring-ring rounded-app-xs flex w-full min-w-0 items-center gap-2.5 text-start font-medium outline-none hover:underline focus-visible:ring-2"
-                                                onClick={() => actions.open(report.id)}
-                                                type="button"
-                                            >
-                                                <span className="bg-app-fill text-muted-foreground rounded-app-sm grid size-6.5 shrink-0 place-items-center">
-                                                    <Glyph icon={dimensionIcon(report.definition.rows)} size={14} />
-                                                </span>
-                                                <span className="min-w-0">
-                                                    <span className="block wrap-anywhere whitespace-normal">
-                                                        {report.name}
-                                                    </span>
-                                                    <span className="text-muted-foreground text-app-caption mt-0.5 block font-normal wrap-anywhere whitespace-normal md:hidden">
-                                                        {words.rowsBy(report.definition)}
-                                                        {" · "}
-                                                        {linksKnown ? visibility(report) : copy.library.loading}
-                                                        {" · "}
-                                                        <span className="dash-figure">{opened(report.openedAt)}</span>
-                                                    </span>
-                                                </span>
-                                            </button>
-                                        </Table.Cell>
-                                        <Table.Cell className={`${CELL} ${WIDE} text-muted-foreground`}>
-                                            {copy.dimensions[report.definition.rows]}
-                                        </Table.Cell>
-                                        <Table.Cell className={`${CELL} ${WIDE} text-muted-foreground`}>
-                                            {copy.groupings[report.definition.columns].name}
-                                        </Table.Cell>
-                                        <Table.Cell className={`${CELL} ${WIDE} text-muted-foreground`}>
-                                            {linksKnown ? (
-                                                visibility(report)
-                                            ) : (
-                                                <span aria-hidden className="bg-app-fill block h-2 w-12 rounded-full" />
-                                            )}
-                                        </Table.Cell>
-                                        <Table.Cell className={`${CELL} ${WIDE} dash-figure text-muted-foreground`}>
-                                            {opened(report.openedAt)}
-                                        </Table.Cell>
-                                        <Table.Cell align="end" className={CELL}>
-                                            <RowMenu actions={actions} report={report} words={words} />
-                                        </Table.Cell>
-                                    </Table.Row>
-                                ))}
-                            </Table.Body>
-                        </Table>
+                            </SelectContent>
+                        </Select>
                     )}
-                    <div className="border-border text-muted-foreground text-app-caption dash-figure flex min-h-10 items-center border-t px-4">
-                        {counted === 1 ? copy.library.countOne : copy.library.count({ count: String(counted) })}
-                    </div>
-                </section>
+                </div>
+                {reports.length === 0 ? (
+                    <EmptyLibrary action={newReport} body={copy.empty.body} title={copy.empty.title} />
+                ) : (
+                    <ul className="m-0 list-none p-0">
+                        {shown.map((report, index) => {
+                            const kind = copy.dimensions[report.definition.rows];
+                            const range = words.rangeName(spanOf(report.definition.range, currentKey));
+                            return (
+                                <li
+                                    className="border-app-rule hover:bg-app-hover flex min-h-[58px] items-center gap-2 border-t py-2 transition-colors"
+                                    data-report="row"
+                                    key={report.id}
+                                    style={stepStyle(index)}
+                                >
+                                    <Button
+                                        className="h-auto min-h-11 min-w-0 flex-1 justify-start gap-0 rounded-none px-0 py-0 text-left font-normal whitespace-normal hover:bg-transparent"
+                                        onClick={() => actions.open(report.id)}
+                                        type="button"
+                                        variant="ghost"
+                                    >
+                                        <span className="min-w-0">
+                                            <span className="text-app-body text-app-ink block font-medium wrap-anywhere">
+                                                {report.name}
+                                            </span>
+                                            <span className="text-muted-foreground text-app-label mt-0.5 flex flex-wrap items-center gap-x-1.5 wrap-anywhere">
+                                                <span>{kind}</span>
+                                                <span aria-hidden>·</span>
+                                                <span>{range}</span>
+                                                <span aria-hidden>·</span>
+                                                <span>
+                                                    {copy.library.sort.opened}{" "}
+                                                    <span className="dash-figure">{opened(report.openedAt)}</span>
+                                                </span>
+                                            </span>
+                                        </span>
+                                    </Button>
+                                    <RowMenu actions={actions} report={report} words={words} />
+                                </li>
+                            );
+                        })}
+                    </ul>
+                )}
                 {elsewhere.length === 0 ? null : (
-                    <p className="text-muted-foreground text-app-label flex flex-wrap items-center gap-x-2">
+                    <p className="text-muted-foreground text-app-label flex flex-wrap items-center gap-x-2 py-3">
                         {elsewhere.length === 1
                             ? copy.library.sharing.elsewhereOne
                             : copy.library.sharing.elsewhere({ count: String(elsewhere.length) })}
-                        <button
-                            className="text-foreground focus-visible:ring-ring rounded-app-xs font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-2"
+                        <Button
+                            className="text-app-label h-auto px-0 py-0 font-medium underline underline-offset-4"
                             onClick={() => onForget(elsewhere.map((link) => link.reportId))}
+                            size="sm"
                             type="button"
+                            variant="ghost"
                         >
                             {elsewhere.length === 1 ? copy.library.sharing.turnOffOne : copy.library.sharing.turnOff}
-                        </button>
+                        </Button>
                     </p>
                 )}
-            </div>
-            <TemplateList onBuild={onTemplate} templates={templates} title={copy.library.templates.value} />
+            </section>
+            <TemplateList onBuild={onTemplate} templates={templates} words={words} />
         </div>
     );
 }

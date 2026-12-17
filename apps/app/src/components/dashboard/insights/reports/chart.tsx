@@ -1,235 +1,65 @@
-import { useBox } from "@outlayr/shared/use-box";
-import { useState } from "react";
+import { lazy, Suspense } from "react";
+import type { ComponentProps } from "react";
 
-import { axisOf } from "../overview/model";
-import { Swatch } from "../parts";
 import type { Report } from "./model";
-import type { Dimension, Grouping } from "./options";
+import { distinctColors } from "./model";
+import type { Dimension } from "./options";
 import type { Reading } from "./reading";
+import type { ReportPlot as Plot } from "./report-plot";
 
-const HEIGHT = 330;
-const SMALL_HEIGHT = 240;
-const SMALL_WIDTH = 480;
-const BASE = 22;
-const LEFT = 30;
-const TOP = 8;
-const LABEL_CLEARANCE = 22;
-const BAR_SHARE = 0.66;
-const SEGMENT_GAP = 1;
-const CORNER = 3;
-const MIN_TOTAL_SLOT = 64;
-const SMALL_TOTAL_SLOT = 52;
-const MIN_LABEL_SLOT = 40;
-const UNMEASURED = { height: 0, width: 872 };
-const FIGURE = "dash-figure";
+// A failed chunk drops only the plot; the chunk-reload guard still reloads after a stale deploy.
+const noPlot: (props: ComponentProps<typeof Plot>) => null = () => null;
+export const ReportPlot = lazy(async () => ({
+    default: await import("./report-plot").then((module) => module.ReportPlot).catch(() => noPlot),
+}));
 
-/** The measure sets the one colour a single series wears; categories keep their own. */
-function seriesColor(measure: Report["measure"]) {
-    switch (measure) {
-        case "spending": {
-            return "var(--color-app-trace)";
-        }
-        case "income": {
-            return "var(--color-app-income)";
-        }
-        case "net": {
-            return "var(--color-app-kept)";
-        }
-        default: {
-            return "var(--color-app-tint)";
-        }
-    }
-}
-
-export function Legend({ kind, report, words }: { kind: Dimension; report: Report; words: Reading }) {
-    if (report.measure === "net" || report.measure === "average") {
-        return null;
-    }
+/** The report chart loads its plot on demand. */
+export function Chart(props: ComponentProps<typeof Plot>) {
     return (
-        <ul className="text-muted-foreground text-app-caption m-0 flex list-none flex-wrap gap-x-3.5 gap-y-1 p-0">
-            {report.rows.map(({ label }) => (
-                <li className="flex min-w-0 items-center gap-1.5 wrap-anywhere" key={label.id}>
-                    <span
-                        aria-hidden
-                        className="rounded-app-xs size-2 shrink-0"
-                        style={{ background: label.color ?? "currentColor" }}
-                    />
-                    {words.rowName(label, kind)}
-                </li>
-            ))}
-        </ul>
+        <div className="min-w-0">
+            <Suspense fallback={null}>
+                <ReportPlot {...props} />
+            </Suspense>
+        </div>
     );
 }
 
-interface ChartProps {
-    fixedWidth?: number;
-    grouping: Grouping;
-    kind: Dimension;
-    label: string;
-    report: Report;
-    words: Reading;
+function Dot({ color }: { color: string }) {
+    return <span aria-hidden className="inline-block size-[9px] shrink-0 rounded-full" style={{ background: color }} />;
 }
 
-/** Stacked columns when the measure adds up across rows; a single column per period when it cannot. */
-export function Chart({ fixedWidth, grouping, kind, label, report, words }: ChartProps) {
-    const [holder, { width: measured }] = useBox(UNMEASURED);
-    const width = fixedWidth ?? measured;
-    const small = width < SMALL_WIDTH;
-    const height = small ? SMALL_HEIGHT : HEIGHT;
-    const [hovered, setHovered] = useState<number | null>(null);
-    const { columns, measure, rows, totals } = report;
-    const stacked = measure !== "net" && measure !== "average";
-    const { fmt } = words;
-    const show = (value: number) => words.measureValue(measure, value);
-    const stacks = stacked
-        ? columns.map((_, index) => rows.reduce((all, row) => all + Math.max(row.values[index] ?? 0, 0), 0))
-        : [];
-    const highest = Math.max(0, ...totals.values, ...stacks);
-    const lowest = Math.min(0, ...totals.values);
-    const axis = axisOf(highest);
-    const plot = height - BASE - TOP;
-    const tight = (highest / axis.top) * plot > plot - LABEL_CLEARANCE + TOP;
-    const top = tight ? axis.roomy : axis.top;
-    const floor = lowest < 0 ? -axisOf(-lowest).top : 0;
-    const y = (value: number) => height - BASE - ((value - floor) / (top - floor || 1)) * plot;
-    const slot = (width - LEFT) / Math.max(columns.length, 1);
-    const ticks = floor < 0 ? [floor, 0, top] : [0, top / 2, top];
-    const bar = slot * BAR_SHARE;
-    const labelEvery = Math.max(1, Math.ceil(MIN_LABEL_SLOT / slot));
-    const tooltipWidth = Math.min(width, 288);
-    const hover = hovered === null ? null : columns[hovered];
+function rowColor(row: Report["rows"][number], kind: Dimension, index: number, colors: readonly string[]) {
+    if (kind === "category" || kind === "subcategory") {
+        return row.label.color ?? "var(--color-app-strong)";
+    }
+    return colors[index] ?? row.label.color ?? "var(--color-app-strong)";
+}
+
+export function ChartTotals({ kind, report, words }: { kind: Dimension; report: Report; words: Reading }) {
+    const categoryRows = kind === "category" || kind === "subcategory";
+    const colorList = report.rows.map((row) => row.label.color);
+    const colors = categoryRows
+        ? colorList.map((color) => color ?? "var(--color-app-strong)")
+        : distinctColors(colorList);
     return (
-        <div className="app-chart-in relative" ref={holder}>
-            <svg
-                aria-label={label}
-                className="block max-w-full"
-                viewBox={`0 0 ${width} ${height}`}
-                height={height}
-                role="img"
-                width={width}
-            >
-                {ticks.map((value) => (
-                    <g key={value}>
-                        <path className="stroke-border" d={`M${LEFT} ${y(value)}H${width}`} />
-                        <text
-                            className={`${FIGURE} fill-muted-foreground`}
-                            style={{ fontSize: 11 }}
-                            x={0}
-                            y={y(value) + 4}
-                        >
-                            {value === 0 ? "0" : fmt.axis(value)}
-                        </text>
-                    </g>
-                ))}
-                {columns.map((column, index) => {
-                    const x = LEFT + index * slot + (slot - bar) / 2;
-                    const last = index === columns.length - 1;
-                    const total = totals.values[index] ?? 0;
-                    const peak = stacked
-                        ? Math.max(
-                              total,
-                              rows.reduce((all, row) => all + Math.max(row.values[index] ?? 0, 0), 0)
-                          )
-                        : total;
-                    let carried = 0;
-                    return (
-                        <g key={column.key} opacity={hovered === null || hovered === index ? 1 : 0.55}>
-                            {stacked ? (
-                                rows.map(({ label: row, values }) => {
-                                    const value = values[index] ?? 0;
-                                    const start = carried;
-                                    carried += value;
-                                    return value <= 0 ? null : (
-                                        <rect
-                                            className="app-column-grow"
-                                            fill={row.color ?? "currentColor"}
-                                            height={Math.max(y(start) - y(carried) - SEGMENT_GAP * 2, 1)}
-                                            key={row.id}
-                                            rx={CORNER}
-                                            width={bar}
-                                            x={x}
-                                            y={y(carried) + SEGMENT_GAP}
-                                        />
-                                    );
-                                })
-                            ) : (
-                                <rect
-                                    className="app-column-grow"
-                                    data-down={total < 0 ? "" : undefined}
-                                    fill={seriesColor(measure)}
-                                    height={Math.max(Math.abs(y(total) - y(0)), 1)}
-                                    rx={CORNER}
-                                    width={bar}
-                                    x={x}
-                                    y={Math.min(y(total), y(0))}
-                                />
-                            )}
-                            {slot >= (small ? SMALL_TOTAL_SLOT : MIN_TOTAL_SLOT) ? (
-                                <text
-                                    className={`${FIGURE} fill-foreground`}
-                                    style={{ fontSize: small ? 10.5 : 12, textAnchor: "middle" }}
-                                    x={x + bar / 2}
-                                    y={Math.min(y(peak), y(0)) - 6}
-                                >
-                                    {show(total)}
-                                </text>
-                            ) : null}
-                            {index % labelEvery === 0 || last ? (
-                                <text
-                                    className={`${FIGURE} ${last ? "fill-foreground" : "fill-muted-foreground"}`}
-                                    style={{ fontSize: 12, textAnchor: "middle" }}
-                                    x={x + bar / 2}
-                                    y={height - 4}
-                                >
-                                    {words.columnName(grouping, column, columns)}
-                                </text>
-                            ) : null}
-                            <rect
-                                fill="transparent"
-                                height={height - BASE}
-                                onPointerEnter={() => setHovered(index)}
-                                onPointerLeave={() => setHovered(null)}
-                                width={slot}
-                                x={LEFT + index * slot}
-                                y={0}
-                            />
-                        </g>
-                    );
-                })}
-            </svg>
-            {hover && hovered !== null ? (
-                <div
-                    className="bg-popover text-popover-foreground border-border rounded-app-sm text-app-caption pointer-events-none absolute top-2 z-10 border p-2.5 shadow-lg"
-                    style={{
-                        width: tooltipWidth,
-                        left: Math.min(
-                            Math.max(LEFT + (hovered + 0.5) * slot - tooltipWidth / 2, 0),
-                            width - tooltipWidth
-                        ),
-                    }}
-                >
-                    <div className="text-muted-foreground mb-1">{words.columnName(grouping, hover, columns)}</div>
-                    {stacked
-                        ? rows
-                              .filter((row) => (row.values[hovered] ?? 0) > 0)
-                              .map(({ label: row, values }) => (
-                                  <div className="flex items-center gap-2 py-0.5" key={row.id}>
-                                      <Swatch color={row.color ?? "currentColor"} />
-                                      <span className="min-w-0 flex-1 wrap-anywhere">{words.rowName(row, kind)}</span>
-                                      <span className="dash-figure shrink-0 whitespace-nowrap">
-                                          {show(values[hovered] ?? 0)}
-                                      </span>
-                                  </div>
-                              ))
-                        : null}
-                    <div className="border-border mt-1 flex justify-between gap-4 border-t pt-1 font-medium">
-                        <span>{words.copy.table.total}</span>
-                        <span className="dash-figure shrink-0 whitespace-nowrap">
-                            {show(totals.values[hovered] ?? 0)}
+        <section className="mt-2 flex min-w-0 flex-col gap-1">
+            <h3 className="text-app-title flex min-h-10 items-center font-semibold">{words.copy.results.totals}</h3>
+            <ul className="m-0 grid list-none grid-cols-1 gap-x-8 p-0 @3xl:grid-cols-2">
+                {report.rows.map((row, index) => (
+                    <li
+                        className="border-app-rule flex min-h-10 min-w-0 items-center justify-between gap-3 border-b"
+                        key={row.label.id}
+                    >
+                        <span className="flex min-w-0 items-center gap-2">
+                            <Dot color={rowColor(row, kind, index, colors)} />
+                            <span className="min-w-0 truncate">{words.rowName(row.label, kind)}</span>
                         </span>
-                    </div>
-                </div>
-            ) : null}
-        </div>
+                        <span className="dash-figure text-app-label shrink-0 font-medium whitespace-nowrap">
+                            {words.measureValue(report.measure, row.total)}
+                        </span>
+                    </li>
+                ))}
+            </ul>
+        </section>
     );
 }

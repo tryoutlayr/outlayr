@@ -43,9 +43,16 @@ export const features = {
     },
     insights: {
         link: "/insights",
-        proves: "Insights opens on the overview and the Breakdown tab shows where spending goes.",
+        proves: "Insights opens on the overview, Breakdown shows where spending goes, and a category opens its evidence in the inspector.",
         says: ["insights", "where my money goes", "spending by category"],
-        steps: [{ see: "Overview" }, { press: 'text="Breakdown"' }, { see: "Subcategory" }],
+        steps: [
+            { see: "Overview" },
+            { press: 'text="Breakdown"' },
+            { see: "Subcategory" },
+            { press: 'text="Category 1"' },
+            { see: "Inside Category 1" },
+            { see: "Open in Transactions" },
+        ],
     },
     import: {
         link: "/import",

@@ -1,19 +1,18 @@
-import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
+import { Button } from "@/components/ui/button";
 
-import { Glyph } from "@/components/dashboard/accounts/glyph";
-
+import { stepStyle } from "../parts";
 import type { Definition } from "./model";
-import { dimensionIcon } from "./toolbar";
 import type { ReportWords } from "./words";
 
 export interface Template {
-    caption: string;
     definition: Definition;
     name: string;
 }
 
 /** A template only picks the shape of a report; its measure, accounts and tags start plain. */
-const templateDefinition = (definition: Pick<Definition, "columns" | "range" | "rows">): Definition => ({
+const templateDefinition = (
+    definition: Partial<Definition> & Pick<Definition, "columns" | "range" | "rows">
+): Definition => ({
     accounts: [],
     measure: "spending",
     tags: [],
@@ -26,19 +25,30 @@ export function templatesOf(currentKey: string, words: ReportWords): Template[] 
     const thisYear = { from: `${year}-01`, to: currentKey };
     return [
         {
-            caption: empty.templates.sixMonths.value,
             definition: templateDefinition({ columns: "month", range: { last: 6 }, rows: "category" }),
             name: empty.templates.monthByCategory.value,
         },
         {
-            caption: empty.templates.thisYear.value,
+            definition: templateDefinition({
+                columns: "month",
+                measure: "net",
+                range: { last: 12 },
+                rows: "category",
+            }),
+            name: empty.templates.monthlyNet.value,
+        },
+        {
             definition: templateDefinition({ columns: "none", range: thisYear, rows: "merchant" }),
             name: empty.templates.merchants.value,
         },
         {
-            caption: empty.templates.thisYear.value,
-            definition: templateDefinition({ columns: "quarter", range: thisYear, rows: "tag" }),
-            name: empty.templates.tagsByQuarter.value,
+            definition: templateDefinition({
+                columns: "month",
+                measure: "count",
+                range: { last: 6 },
+                rows: "account",
+            }),
+            name: empty.templates.entryCount.value,
         },
     ];
 }
@@ -46,36 +56,31 @@ export function templatesOf(currentKey: string, words: ReportWords): Template[] 
 interface TemplateListProps {
     onBuild: (definition: Definition) => void;
     templates: readonly Template[];
-    title: string;
+    words: ReportWords;
 }
 
-export function TemplateList({ onBuild, templates, title }: TemplateListProps) {
+export function TemplateList({ onBuild, templates, words }: TemplateListProps) {
+    const { copy } = words;
     return (
-        <section aria-label={title} className="flex min-w-0 flex-col">
-            <h2 className="text-app-body font-medium">{title}</h2>
-            <div className="border-border divide-border mt-2 grid divide-y border-t sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-                {templates.map((template) => (
-                    <button
-                        className="hover:bg-app-hover focus-visible:ring-ring group flex min-w-0 items-center gap-3 py-3 text-start outline-none focus-visible:ring-2"
-                        key={template.name}
-                        onClick={() => onBuild(template.definition)}
-                        type="button"
-                    >
-                        <span className="bg-app-fill text-muted-foreground rounded-app-sm grid size-8 shrink-0 place-items-center">
-                            <Glyph icon={dimensionIcon(template.definition.rows)} size={15} />
-                        </span>
-                        <span className="min-w-0 flex-1">
-                            <span className="text-app-label block font-medium">{template.name}</span>
-                            <span className="text-muted-foreground text-app-caption block">{template.caption}</span>
-                        </span>
-                        <Glyph
-                            className="text-muted-foreground group-hover:text-foreground shrink-0"
-                            icon={ArrowRight01Icon}
-                            size={16}
-                        />
-                    </button>
-                ))}
+        <section aria-label={copy.library.templates.value} className="flex min-w-0 flex-col">
+            <div className="flex min-h-[54px] items-center">
+                <h3 className="text-app-title min-w-0 font-semibold">{copy.library.templates}</h3>
             </div>
+            <ul className="m-0 list-none p-0">
+                {templates.map((template, index) => (
+                    <li
+                        className="border-app-rule flex min-h-[54px] items-center justify-between gap-3 border-t py-2"
+                        data-report="row"
+                        key={template.name}
+                        style={stepStyle(index)}
+                    >
+                        <span className="text-app-body min-w-0 wrap-anywhere">{template.name}</span>
+                        <Button onClick={() => onBuild(template.definition)} size="sm" type="button" variant="ghost">
+                            {copy.library.useTemplate}
+                        </Button>
+                    </li>
+                ))}
+            </ul>
         </section>
     );
 }

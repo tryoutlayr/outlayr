@@ -120,6 +120,19 @@ describe("the heat table's spans", () => {
         expect(other?.share).toBeCloseTo(40 / (matrix.totals.at(-1) ?? 1), 5);
     });
 
+    it("keeps a folded selected group available to its deep link", () => {
+        const matrix = heatOf(ledger, { accounts: [] }, periodOf("2026-10", 1), {
+            category: null,
+            dimension: "category",
+            metric: "spent",
+            selected: "c09",
+        });
+
+        expect(matrix.rows.some((row) => row.id === "c09")).toBe(false);
+        expect(matrix.selected?.id).toBe("c09");
+        expect(matrix.selected?.values.at(-1)).toBe(10);
+    });
+
     it("averages the three spans before the selected one for the usual", () => {
         const matrix = heatOf(ledger, { accounts: [] }, periodOf("2026-10", 1), {
             category: null,
