@@ -7,7 +7,6 @@ import { Headline, HeadlineFigure } from "../shell/headline";
 import { ReportResults } from "./card";
 import type { ReportView } from "./card";
 import { ReportInspector } from "./evidence";
-import { ReportHeadline } from "./lead";
 import type { Definition, Report } from "./model";
 import type { ReportsPatch } from "./search";
 import { SegmentedTabs } from "./segmented";
@@ -181,12 +180,11 @@ interface SavedReportViewProps {
     reportName: string;
     scopeName: string;
     selected: ReportSelection | null;
-    totalText: string;
     view: ReportView;
     words: ReportWords;
 }
 
-/** A saved report: its name and actions, the data sentence, then its chart or pivot with evidence. */
+/** A saved report: its name and actions, its range and scope, then its chart or pivot with evidence. */
 export function SavedReportView({
     active,
     definition,
@@ -206,16 +204,19 @@ export function SavedReportView({
     reportName,
     scopeName,
     selected,
-    totalText,
     view,
     words,
 }: SavedReportViewProps) {
     const { copy } = words;
     return (
         <div className="flex min-w-0 flex-col pt-2 pb-6">
-            <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2">
-                <h2 className="text-app-heading min-w-0 flex-1 font-semibold wrap-anywhere">{reportName}</h2>
-                <div className="flex flex-wrap items-center justify-end gap-2">
+            <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-3">
+                <Headline
+                    className="min-w-0 flex-1 pt-5 pb-3 max-md:pt-4 max-md:pb-2"
+                    support={`${rangeName} · ${scopeName}`}
+                    title={reportName}
+                />
+                <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 pt-5 max-md:pt-0">
                     {active ? (
                         <Button onClick={onEdit} size="sm" type="button" variant="outline">
                             {copy.bar.edit}
@@ -233,34 +234,17 @@ export function SavedReportView({
                     </Button>
                 </div>
             </div>
-            {empty ? (
-                <div className="pt-5" />
-            ) : (
-                <ReportHeadline
-                    arrangement={definition}
-                    report={report}
-                    support={`${rangeName} · ${scopeName}`}
-                    words={words}
-                />
-            )}
             <div className="flex flex-wrap items-center justify-between gap-3 pb-[18px]">
-                <div className="flex min-w-0 flex-wrap items-center gap-2">
-                    <Button
-                        className="text-app-label h-8 gap-1 px-2 font-normal"
-                        onClick={onBack}
-                        size="sm"
-                        type="button"
-                        variant="ghost"
-                    >
-                        <span aria-hidden>‹</span>
-                        {copy.saved.back}
-                    </Button>
-                    {empty ? null : (
-                        <span className="text-app-label inline-flex items-baseline gap-1">
-                            <HeadlineFigure>{totalText}</HeadlineFigure>
-                        </span>
-                    )}
-                </div>
+                <Button
+                    className="text-app-label h-8 gap-1 px-2 font-normal"
+                    onClick={onBack}
+                    size="sm"
+                    type="button"
+                    variant="ghost"
+                >
+                    <span aria-hidden>‹</span>
+                    {copy.saved.back}
+                </Button>
                 <ViewSwitch onView={onView} value={view} words={words} />
             </div>
             <div className="flex min-w-0 items-start gap-4">

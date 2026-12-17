@@ -137,14 +137,16 @@ export function RecapScreen({ offer = false, onPatch = noPatch, selected: select
             <style>{RECAP_STYLES}</style>
             <div className="flex min-w-0 items-start gap-4">
                 <div className="@container min-w-0 flex-1 pb-6">
-                    <div className="pt-3">
-                        <RecapPeriod atEnd={atEnd} atStart={atStart} month={month} step={step} />
-                    </div>
                     {empty ? (
-                        <EmptyMonth latest={latestRecap} month={month} />
+                        <>
+                            <div className="pt-3">
+                                <RecapPeriod atEnd={atEnd} atStart={atStart} month={month} step={step} />
+                            </div>
+                            <EmptyMonth latest={latestRecap} month={month} />
+                        </>
                     ) : (
                         <>
-                            <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-5 gap-y-2">
+                            <div className="flex min-w-0 flex-col gap-y-2 @[720px]:flex-row @[720px]:flex-wrap @[720px]:items-start @[720px]:justify-between @[720px]:gap-x-5">
                                 <RecapLead
                                     book={book}
                                     className="min-w-0 flex-1"
@@ -153,7 +155,10 @@ export function RecapScreen({ offer = false, onPatch = noPatch, selected: select
                                     priorName={priorName}
                                     recap={recap}
                                 />
-                                {phone ? null : <div className="shrink-0 pt-4">{shareButton}</div>}
+                                <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 pt-0 @[720px]:pt-4">
+                                    <RecapPeriod atEnd={atEnd} atStart={atStart} month={month} step={step} />
+                                    {phone ? null : shareButton}
+                                </div>
                             </div>
                             <RecapStats book={book} incomeTracking={incomeTracking} recap={recap} />
                             <RecapDaily

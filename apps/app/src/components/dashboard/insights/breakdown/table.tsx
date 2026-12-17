@@ -56,7 +56,7 @@ export function SubcategoryTable({
             <Table aria-label={copy.table.aria({ name }).value}>
                 <TableHeader>
                     <TableRow className="hover:bg-transparent">
-                        <TableHead className={cn(HEAD, "bg-app-bg sticky left-0 z-10 px-0")}>
+                        <TableHead className={cn(HEAD, "bg-app-page sticky left-0 z-10 px-0")}>
                             {copy.by.subcategory}
                         </TableHead>
                         {columns.map((column) => (
@@ -75,7 +75,7 @@ export function SubcategoryTable({
                         const { versus } = row;
                         return (
                             <TableRow className="hover:bg-transparent" key={row.id}>
-                                <TableCell className={cn(CELL, "bg-app-bg sticky left-0 z-10 max-w-56 px-0")}>
+                                <TableCell className={cn(CELL, "bg-app-page sticky left-0 z-10 max-w-56 px-0")}>
                                     <Link
                                         className="focus-visible:ring-ring text-app-ink rounded-app-xs inline-flex min-w-0 items-center gap-2 outline-none hover:underline focus-visible:ring-2"
                                         search={linkOf(row)}

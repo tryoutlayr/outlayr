@@ -122,6 +122,16 @@ function validSelectionOf(
     return null;
 }
 
+function selectedBarKeyOf(selection: FlowSelection | null) {
+    if (selection?.kind === "category") {
+        return `category:${selection.categoryId}`;
+    }
+    if (selection?.kind === "bar") {
+        return selection.bar;
+    }
+    return null;
+}
+
 function focusedCategoryOf(selection: FlowSelection | null, flow: ReturnType<typeof runningNetOf>) {
     if (selection?.kind === "category") {
         return selection.categoryId;
@@ -189,6 +199,8 @@ function Flow({ onPatch, selectedRaw }: { onPatch: (patch: FlowPatch) => void; s
         }
     });
 
+    const selectedBarKey = selectedBarKeyOf(validSelection);
+
     const changeView = (next: FlowView) => {
         if (next === view) {
             return;
@@ -253,7 +265,7 @@ function Flow({ onPatch, selectedRaw }: { onPatch: (patch: FlowPatch) => void; s
                         }
                     }}
                     otherLabel={copy.everythingElse.value}
-                    selectedBarId={validSelection?.kind === "bar" ? validSelection.bar : selectionParam(validSelection)}
+                    selectedKey={selectedBarKey}
                     spentLabel={copy.hub.spent.value}
                 />
                 <div className="border-app-rule mt-5 grid min-w-0 grid-cols-1 gap-x-10 gap-y-8 border-t pt-2 @[700px]:grid-cols-2">

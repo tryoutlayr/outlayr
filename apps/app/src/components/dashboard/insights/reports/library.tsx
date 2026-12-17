@@ -24,7 +24,7 @@ const SORTS = ["opened", "name"] as const;
 type Sort = (typeof SORTS)[number];
 
 const SORT_TRIGGER =
-    "text-app-body text-app-ink hover:bg-app-hover data-popup-open:bg-app-hover h-8 gap-1.5 rounded-app-xs border-0 bg-transparent px-2 py-0 font-normal shadow-none focus-visible:ring-2 focus-visible:ring-ring/40 data-[size=default]:h-8";
+    "text-app-body text-app-ink hover:bg-app-hover data-popup-open:bg-app-hover h-8 w-fit max-w-[65%] shrink-0 gap-1.5 rounded-app-xs border-0 bg-transparent px-2 py-0 font-normal shadow-none focus-visible:ring-2 focus-visible:ring-ring/40 data-[size=default]:h-8";
 
 interface LibraryProps {
     actions: ReportActions;
@@ -91,17 +91,17 @@ export function Library({
     const templates = templatesOf(currentKey, words);
     return (
         <div className="flex min-w-0 flex-1 flex-col gap-8">
-            <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-2">
+            <div className="flex min-w-0 flex-col gap-3 pt-5 pb-2 max-md:pt-6 md:flex-row md:items-start md:justify-between md:gap-x-4">
                 <Headline
-                    className="min-w-0 flex-1 pt-5 pb-2 max-md:pt-3"
+                    className="min-w-0 flex-1 pt-0 pb-0 max-md:pt-0 max-md:pb-0"
                     support={copy.library.subtitle}
                     title={copy.library.title}
                 />
-                {reports.length === 0 ? null : <div className="shrink-0 pt-5 max-md:pt-3">{newReport}</div>}
+                {reports.length === 0 ? null : <div className="shrink-0 self-start">{newReport}</div>}
             </div>
             <section aria-label={copy.library.title.value} className="flex min-w-0 flex-col">
                 <div className="flex min-h-[54px] items-center justify-between gap-3">
-                    <h3 className="text-app-title min-w-0 font-semibold">{copy.saved.menu}</h3>
+                    <h3 className="text-app-title min-w-0 flex-1 font-semibold whitespace-nowrap">{copy.saved.menu}</h3>
                     {reports.length === 0 ? null : (
                         <Select
                             items={SORTS.map((value) => ({ label: sortNames[value].value, value }))}

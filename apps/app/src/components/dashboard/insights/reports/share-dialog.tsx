@@ -287,63 +287,65 @@ export function ShareDialog({
                     ]}
                     value={tab}
                 />
-                {tab === "privacy" ? (
-                    <div className="mt-2 flex flex-col">
-                        <div className={ROW}>
-                            <label className="flex min-w-0 flex-1 flex-col" htmlFor={amountsId}>
-                                <span>{hideable ? sharing.amounts : sharing.includeAmounts}</span>
-                                <span className={NOTE}>{amountNote}</span>
-                            </label>
-                            <Switch
-                                checked={hideable ? hide : amounts}
-                                disabled={busy}
-                                id={amountsId}
-                                onCheckedChange={(next) =>
-                                    setPicked((before) => ({ ...before, amounts: hideable ? !next : next }))
-                                }
-                            />
-                        </div>
-                        <div className={ROW}>
-                            <span>{sharing.expires}</span>
-                            <Select
-                                items={LIFETIMES.map((each) => ({
-                                    label: sharing.lifetimes[each].value,
-                                    value: each,
-                                }))}
-                                onValueChange={(next) => {
-                                    const chosen = LIFETIMES.find((each) => each === next);
-                                    if (chosen) {
-                                        setPicked((before) => ({ ...before, lifetime: chosen }));
+                <div className="mt-2 h-[24rem] min-h-0 overflow-y-auto pe-1">
+                    {tab === "privacy" ? (
+                        <div className="flex flex-col">
+                            <div className={ROW}>
+                                <label className="flex min-w-0 flex-1 flex-col" htmlFor={amountsId}>
+                                    <span>{hideable ? sharing.amounts : sharing.includeAmounts}</span>
+                                    <span className={NOTE}>{amountNote}</span>
+                                </label>
+                                <Switch
+                                    checked={hideable ? hide : amounts}
+                                    disabled={busy}
+                                    id={amountsId}
+                                    onCheckedChange={(next) =>
+                                        setPicked((before) => ({ ...before, amounts: hideable ? !next : next }))
                                     }
-                                }}
-                                value={lifetime}
-                            >
-                                <SelectTrigger
-                                    aria-label={sharing.expires.value}
-                                    className={LIFETIME_TRIGGER}
-                                    disabled={busy || held}
+                                />
+                            </div>
+                            <div className={ROW}>
+                                <span>{sharing.expires}</span>
+                                <Select
+                                    items={LIFETIMES.map((each) => ({
+                                        label: sharing.lifetimes[each].value,
+                                        value: each,
+                                    }))}
+                                    onValueChange={(next) => {
+                                        const chosen = LIFETIMES.find((each) => each === next);
+                                        if (chosen) {
+                                            setPicked((before) => ({ ...before, lifetime: chosen }));
+                                        }
+                                    }}
+                                    value={lifetime}
                                 >
-                                    <SelectValue placeholder={sharing.lifetimes[lifetime].value}>
-                                        {sharing.lifetimes[lifetime]}
-                                    </SelectValue>
-                                </SelectTrigger>
-                                <SelectContent align="end">
-                                    {LIFETIMES.map((each) => (
-                                        <SelectItem key={each} value={each}>
-                                            {sharing.lifetimes[each]}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
+                                    <SelectTrigger
+                                        aria-label={sharing.expires.value}
+                                        className={LIFETIME_TRIGGER}
+                                        disabled={busy || held}
+                                    >
+                                        <SelectValue placeholder={sharing.lifetimes[lifetime].value}>
+                                            {sharing.lifetimes[lifetime]}
+                                        </SelectValue>
+                                    </SelectTrigger>
+                                    <SelectContent align="end">
+                                        {LIFETIMES.map((each) => (
+                                            <SelectItem key={each} value={each}>
+                                                {sharing.lifetimes[each]}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                            <p className={cn(NOTE, "mt-3")}>
+                                {hideable && hide ? sharing.privacyNote : sharing.privacyNoteAmounts}
+                            </p>
+                            <p className={cn(NOTE, "mt-3")}>{on ? sharing.changesNote : sharing.draft}</p>
                         </div>
-                        <p className={cn(NOTE, "mt-3")}>
-                            {hideable && hide ? sharing.privacyNote : sharing.privacyNoteAmounts}
-                        </p>
-                        <p className={cn(NOTE, "mt-3")}>{on ? sharing.changesNote : sharing.draft}</p>
-                    </div>
-                ) : (
-                    <div className="mt-4">{previewBody}</div>
-                )}
+                    ) : (
+                        <div className="pt-2">{previewBody}</div>
+                    )}
+                </div>
                 {failed ? (
                     <p className="text-destructive text-app-label mt-3" role="alert">
                         {failure}

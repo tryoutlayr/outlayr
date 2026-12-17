@@ -205,18 +205,17 @@ function PrintedReport({ onDone, printing, words }: { onDone: () => void; printi
     const averageLabel = copy.groupings[definition.columns].average.value;
     return (
         <PrintSheet onDone={onDone} title={printing.job.fileName.replace(/\.pdf$/, "")}>
-            <div className="bg-app-bg text-app-ink px-[72px] py-[48px]">
-                <header className="border-app-rule flex items-baseline justify-between border-b pb-[18px]">
+            <div className="bg-app-bg text-app-ink px-[60px] py-[32px]">
+                <header className="border-app-rule border-b pb-3">
                     <h3 className="text-app-title font-semibold">Outlayr</h3>
-                    <code className="dash-figure text-app-label">1 / 1</code>
                 </header>
-                <div className="pt-6 pb-4">
+                <div className="pt-3 pb-2">
                     <h1 className="text-app-display min-w-0 font-semibold wrap-anywhere">{printing.name}</h1>
-                    <p className="text-app-title text-muted-foreground mt-2.5 min-w-0 leading-5">
+                    <p className="text-app-title text-muted-foreground mt-1.5 min-w-0 leading-5">
                         {printing.rangeName} · {printing.scopeName} · {printing.currency}
                     </p>
                 </div>
-                <div className="flex min-h-[54px] items-center justify-between gap-3 py-4">
+                <div className="flex min-h-[44px] items-center justify-between gap-3 py-2">
                     <h3 className="text-app-title min-w-0 font-semibold">{copy.table.total}</h3>
                     <span className="dash-figure text-app-title font-medium whitespace-nowrap">
                         {words.measureValue(definition.measure, report.totals.total)}
@@ -239,14 +238,14 @@ function PrintedReport({ onDone, printing, words }: { onDone: () => void; printi
                     );
                 })}
                 {printing.job.averages && grouped ? (
-                    <div className="border-app-rule flex min-h-[54px] items-center justify-between gap-3 border-t">
+                    <div className="border-app-rule flex min-h-[44px] items-center justify-between gap-3 border-t">
                         <h3 className="text-app-title min-w-0 font-semibold">{averageLabel}</h3>
                         <span className="dash-figure text-app-title font-medium whitespace-nowrap">
                             {words.measureValue(definition.measure, report.totals.average)}
                         </span>
                     </div>
                 ) : null}
-                <div className="border-app-rule text-muted-foreground mt-7 flex items-center justify-between gap-4 border-t pt-4">
+                <div className="border-app-rule text-muted-foreground mt-3 flex items-center justify-between gap-4 border-t pt-3">
                     <span className="text-app-label">{copy.print.prepared({ date: printing.prepared }).value}</span>
                     <span className="text-app-label min-w-0 truncate">{printing.name}</span>
                 </div>
@@ -839,7 +838,6 @@ export function ReportsScreen() {
                 reportName={reportName}
                 scopeName={scopeName}
                 selected={validSelection}
-                totalText={totalText}
                 view={view}
                 words={words}
             />

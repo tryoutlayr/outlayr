@@ -18,11 +18,17 @@ export interface CardDay {
     spent: number;
 }
 
+export interface CardTick {
+    index: number;
+    label: string;
+}
+
 export interface CardInput {
     categories: CardCategory[];
     daily: CardDay[];
     headline: string;
     monthLabel: string;
+    ticks: CardTick[];
     total: string | null;
 }
 
@@ -59,6 +65,9 @@ const PAD = 72;
 const RADIUS = 56;
 const HEADLINE_SIZE = 96;
 const HEADLINE_LEADING = 108;
+const LEGEND_FONT = 56;
+const AXIS_FONT = 52;
+const LEGEND_MARKER = 16;
 const LOGO_SIZE = 64;
 const SANS = "Geist, ui-sans-serif, system-ui, sans-serif";
 const MONO = '"Geist Mono", ui-monospace, monospace';
@@ -118,6 +127,12 @@ function barPath(
     context.closePath();
 }
 
+function barGeometry(count: number, contentWidth: number) {
+    const gap = count > 1 ? Math.min(12, Math.max(4, contentWidth * 0.008)) : 0;
+    const barWidth = count > 0 ? (contentWidth - gap * (count - 1)) / count : 0;
+    return { barWidth, gap };
+}
+
 function drawBars(
     context: CanvasRenderingContext2D,
     daily: readonly CardDay[],
@@ -136,8 +151,7 @@ function drawBars(
     if (count === 0 || max <= 0) {
         return;
     }
-    const gap = count > 1 ? Math.min(12, Math.max(4, contentWidth * 0.008)) : 0;
-    const barWidth = (contentWidth - gap * (count - 1)) / count;
+    const { barWidth, gap } = barGeometry(count, contentWidth);
     if (barWidth <= 0) {
         return;
     }
@@ -154,6 +168,41 @@ function drawBars(
     }
 }
 
+function drawTicks(
+    context: CanvasRenderingContext2D,
+    ticks: readonly CardTick[],
+    options: { baseline: number; color: string; count: number; width: number }
+) {
+    const { baseline, color, count, width } = options;
+    if (ticks.length === 0 || count <= 0) {
+        return;
+    }
+    const contentWidth = width - PAD * 2;
+    const { barWidth, gap } = barGeometry(count, contentWidth);
+    context.fillStyle = color;
+    context.font = `500 ${AXIS_FONT}px ${SANS}`;
+    for (const tick of ticks) {
+        if (tick.index < 0 || tick.index >= count) {
+            continue;
+        }
+        let x = PAD;
+        let align: CanvasTextAlign = "left";
+        if (tick.index === 0) {
+            x = PAD;
+            align = "left";
+        } else if (tick.index === count - 1) {
+            x = width - PAD;
+            align = "right";
+        } else {
+            x = PAD + tick.index * (barWidth + gap) + barWidth / 2;
+            align = "center";
+        }
+        context.textAlign = align;
+        context.fillText(tick.label, x, baseline);
+    }
+    context.textAlign = "left";
+}
+
 function drawLegend(
     context: CanvasRenderingContext2D,
     categories: readonly CardCategory[],
@@ -167,17 +216,18 @@ function drawLegend(
     const contentWidth = width - PAD * 2;
     const gap = 36;
     const columnWidth = (contentWidth - gap * (shown.length - 1)) / shown.length;
+    context.textAlign = "left";
     for (const [index, category] of shown.entries()) {
         const x = PAD + index * (columnWidth + gap);
         context.fillStyle = category.color ?? muted;
         context.beginPath();
-        context.arc(x + 12, baseline - 14, 12, 0, Math.PI * 2);
+        context.arc(x + LEGEND_MARKER, baseline - 18, LEGEND_MARKER, 0, Math.PI * 2);
         context.fill();
         context.fillStyle = foreground;
-        context.font = `500 38px ${SANS}`;
+        context.font = `500 ${LEGEND_FONT}px ${SANS}`;
         const figure = category.amount ?? category.percent;
-        const text = clip(context, `${category.name} ${figure}`, columnWidth - 42);
-        context.fillText(text, x + 40, baseline);
+        const text = clip(context, `${category.name} ${figure}`, columnWidth - LEGEND_MARKER * 2 - 12);
+        context.fillText(text, x + LEGEND_MARKER * 2 + 12, baseline);
     }
 }
 
@@ -227,14 +277,25 @@ export async function renderCard(input: CardInput, size: CardSize, logo: string 
         context.fillText(input.total, PAD, totalBaseline);
         chartTop = totalBaseline + 44;
     }
-    const legendHeight = input.categories.length > 0 ? 130 : 16;
-    const chartBottom = height - PAD - legendHeight;
+    const hasLegend = input.categories.length > 0;
+    const hasTicks = input.ticks.length > 0;
+    const legendBaseline = height - PAD - 8;
+    const tickBaseline = height - PAD - (hasLegend ? 92 : 4);
+    const chartBottom = tickBaseline - (hasTicks ? 68 : 16);
     const chartHeight = Math.max(chartBottom - chartTop, 60);
     const top = Math.max(PAD, chartBottom - chartHeight);
     drawBars(context, input.daily, { border: palette.border, bottom: chartBottom, muted: palette.muted, top, width });
-    if (input.categories.length > 0) {
+    if (hasTicks) {
+        drawTicks(context, input.ticks, {
+            baseline: tickBaseline,
+            color: palette.muted,
+            count: input.daily.length,
+            width,
+        });
+    }
+    if (hasLegend) {
         drawLegend(context, input.categories, {
-            baseline: height - PAD - 8,
+            baseline: legendBaseline,
             foreground: palette.foreground,
             muted: palette.muted,
             width,

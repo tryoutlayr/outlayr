@@ -121,6 +121,13 @@ function barFillOf(bar: WaterfallBar, categoryColor: (id: string | null) => stri
     return bar.kind === "category" ? categoryColor(bar.categoryId) : "var(--color-app-ink)";
 }
 
+function barKeyOf(bar: WaterfallBar) {
+    if (bar.kind !== "category") {
+        return bar.kind;
+    }
+    return bar.categoryId === null ? "other" : `category:${bar.categoryId}`;
+}
+
 function columnX(index: number, geometry: WaterfallGeometry) {
     return geometry.plotLeft + index * geometry.step + geometry.gap / 2;
 }
@@ -170,7 +177,7 @@ export interface WaterfallChartProps {
     onClose: () => void;
     onSelect: (bar: WaterfallBar) => void;
     otherLabel: string;
-    selectedBarId: string | null;
+    selectedKey: string | null;
     spentLabel: string;
 }
 
@@ -188,21 +195,21 @@ export function WaterfallChart({
     onClose,
     onSelect,
     otherLabel,
-    selectedBarId,
+    selectedKey,
     spentLabel,
 }: WaterfallChartProps) {
     const phone = useViewport({ below: 48 });
     const [ref, box] = useBox<HTMLDivElement>({ height: 0, width: phone ? 320 : 760 });
     const hintId = useId();
     const [hoverId, setHoverId] = useState<string | null>(null);
-    const [cursorId, setCursorId] = useState<string | null>(selectedBarId);
-    useMirror([selectedBarId], () => {
-        setCursorId(selectedBarId);
+    const [cursorId, setCursorId] = useState<string | null>(selectedKey);
+    useMirror([selectedKey], () => {
+        setCursorId(selectedKey);
     });
     const width = Math.max(box.width, phone ? 320 : 560);
     const geometry = geometryOf(flow, width);
     const { compact, height, plotBottom, plotTop, width: chartWidth } = geometry;
-    const activeId = hoverId ?? cursorId ?? selectedBarId;
+    const activeId = hoverId ?? cursorId ?? selectedKey;
     const labelOf = (bar: WaterfallBar) =>
         barLabelOf(bar, categoryName, incomeLabel, keptLabel, spentLabel, otherLabel);
     const selectBar = (bar: WaterfallBar) => {
@@ -291,17 +298,18 @@ export function WaterfallChart({
                 <div className="relative" style={{ height }}>
                     <svg
                         aria-hidden
-                        className="block"
+                        className="block w-full"
                         height={height}
+                        preserveAspectRatio="none"
                         viewBox={`0 0 ${chartWidth} ${height}`}
-                        width={chartWidth}
+                        width="100%"
                     >
                         {flow.bars.map((bar, index) => {
                             const rowY = 8 + index * COMPACT_ROW;
                             const x0 = scale.xOf(bar.start);
                             const x1 = scale.xOf(bar.end);
                             const active = activeId === bar.id;
-                            const selected = selectedBarId === bar.id;
+                            const selected = selectedKey !== null && selectedKey === barKeyOf(bar);
                             const endX = scale.xOf(bar.end);
                             const label = labelOf(bar);
                             const amountLabel = barDisplayAmount(bar, formatAmount, formatSigned);
@@ -416,10 +424,11 @@ export function WaterfallChart({
             <div className="relative" style={{ height }}>
                 <svg
                     aria-hidden
-                    className="block"
+                    className="block w-full"
                     height={height}
+                    preserveAspectRatio="none"
                     viewBox={`0 0 ${chartWidth} ${height}`}
-                    width={chartWidth}
+                    width="100%"
                 >
                     {flow.bars.map((bar, index) => {
                         const x = columnX(index, geometry);
@@ -428,7 +437,7 @@ export function WaterfallChart({
                         const top = Math.min(yStart, yEnd);
                         const barHeight = Math.max(Math.abs(yStart - yEnd), bar.amount === 0 ? 0 : 1.5);
                         const active = activeId === bar.id;
-                        const selected = selectedBarId === bar.id;
+                        const selected = selectedKey !== null && selectedKey === barKeyOf(bar);
                         const label = labelOf(bar);
                         const amountLabel = barDisplayAmount(bar, formatAmount, formatSigned);
                         const interactive = bar.kind !== "kept";

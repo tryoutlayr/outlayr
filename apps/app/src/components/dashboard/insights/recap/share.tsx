@@ -59,6 +59,18 @@ export function ShareDialog({ book, monthLabel, monthShort, onClose, open, recap
     } else {
         headline = copy.card.oneDay({ percent: fmt.share(topShare) }).value;
     }
+    const days = book.kind === "year" ? [] : book.days;
+    const lastDayIndex = days.length - 1;
+    const tickIndexes = [...new Set([0, 7, 14, 21, lastDayIndex])].filter(
+        (index) => index >= 0 && index <= lastDayIndex
+    );
+    const ticks = tickIndexes.map((index) => {
+        const day = days[index];
+        if (day === undefined) {
+            return { index, label: "" };
+        }
+        return { index, label: index === 0 ? fmt.date(day.day) : String(Number(day.day.slice(8))) };
+    });
     const input: CardInput = {
         categories: categories
             ? recap.rows.slice(0, 2).map((row) => ({
@@ -68,15 +80,13 @@ export function ShareDialog({ book, monthLabel, monthShort, onClose, open, recap
                   percent: fmt.share(row.share),
               }))
             : [],
-        daily:
-            book.kind === "year"
-                ? []
-                : book.days.map((day) => ({
-                      color: categories && day.topCategoryId !== null ? categoryColor(day.topCategoryId) : null,
-                      spent: day.spent,
-                  })),
+        daily: days.map((day) => ({
+            color: categories && day.topCategoryId !== null ? categoryColor(day.topCategoryId) : null,
+            spent: day.spent,
+        })),
         headline,
         monthLabel,
+        ticks,
         total: amounts ? fmt.whole(recap.spent) : null,
     };
     const drawn = JSON.stringify(input);
@@ -197,7 +207,7 @@ export function ShareDialog({ book, monthLabel, monthShort, onClose, open, recap
                     <Button onClick={onClose} type="button" variant="outline">
                         {copy.dialog.cancel}
                     </Button>
-                    <Button disabled={ready === null} onClick={download} type="button">
+                    <Button disabled={ready === null} onClick={download} type="button" variant="default">
                         {copy.dialog.save}
                     </Button>
                 </div>

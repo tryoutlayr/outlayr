@@ -10,7 +10,7 @@ const PRINT_CSS = `
 #rp-print th { white-space: normal; }
 #rp-print tr { break-inside: avoid; }
 #rp-print .overflow-x-auto { overflow: visible; }
-#rp-print [data-slot="table-head"], #rp-print [data-slot="table-cell"] { position: static; min-width: 0; height: auto; min-height: 0; padding: 12px 8px; font-size: var(--text-app-label); }
+#rp-print [data-slot="table-head"], #rp-print [data-slot="table-cell"] { position: static; min-width: 0; height: auto; min-height: 0; padding: 5px 8px; font-size: var(--text-app-label); }
 #rp-print [data-slot="table-head"] { color: var(--color-app-muted); font-weight: 400; }
 #rp-print .sticky { position: static; }
 @media print {
