@@ -35,6 +35,7 @@ function stickerBottom(size: number) {
 }
 
 export function PaywallWide({
+    band,
     body,
     copy,
     dock,
@@ -42,6 +43,7 @@ export function PaywallWide({
     sticker,
     tiles,
 }: {
+    band?: ReactNode;
     body: ReactNode;
     copy: BandCopy;
     dock: ReactNode;
@@ -71,50 +73,62 @@ export function PaywallWide({
                 }}
             >
                 <BandGlow />
-                <View style={{ paddingHorizontal: PANEL_PADDING, paddingTop: insets.top + 52 }}>
-                    <View style={{ alignItems: "center", flexDirection: "row", gap: 9 }}>
-                        <BoltMark size={26} />
-                        <Text
-                            className="font-mono text-[10.5px] tracking-[1.3px] uppercase"
-                            style={{ color: PAYWALL.ink }}
-                        >
-                            {copy.eyebrow}
-                        </Text>
-                    </View>
-                    <Text
-                        accessibilityRole="header"
-                        className="font-sans-bold text-[48px] leading-[46px]"
-                        style={{ color: PAYWALL.ink, letterSpacing: -2, marginTop: 18 }}
-                    >
-                        {copy.heading}
-                    </Text>
-                    <Text
-                        className="font-sans-bold text-[15px] leading-[20px]"
-                        style={{ color: PAYWALL.ink, marginTop: 4 }}
-                    >
-                        {copy.sub}
-                    </Text>
-                </View>
-                <View style={{ flex: 1, minHeight: 0, overflow: "hidden" }}>
-                    <Image
-                        contentFit="contain"
-                        source={oriWave}
-                        style={{
-                            bottom: ORI_BOTTOM,
-                            height: ORI_SIZE,
-                            position: "absolute",
-                            right: ORI_INSET,
-                            width: ORI_SIZE,
-                        }}
-                    />
-                    {sticker === "card" ? (
-                        <View
-                            style={{ bottom: stickerBottom(CARD_HEIGHT), position: "absolute", right: STICKER_INSET }}
-                        >
-                            <StickerCard />
+                {band === undefined ? (
+                    <>
+                        <View style={{ paddingHorizontal: PANEL_PADDING, paddingTop: insets.top + 52 }}>
+                            <View style={{ alignItems: "center", flexDirection: "row", gap: 9 }}>
+                                <BoltMark size={26} />
+                                <Text
+                                    className="font-mono text-[10.5px] tracking-[1.3px] uppercase"
+                                    style={{ color: PAYWALL.ink }}
+                                >
+                                    {copy.eyebrow}
+                                </Text>
+                            </View>
+                            <Text
+                                accessibilityRole="header"
+                                className="font-sans-bold text-[48px] leading-[46px]"
+                                style={{ color: PAYWALL.ink, letterSpacing: -2, marginTop: 18 }}
+                            >
+                                {copy.heading}
+                            </Text>
+                            <Text
+                                className="font-sans-bold text-[15px] leading-[20px]"
+                                style={{ color: PAYWALL.ink, marginTop: 4 }}
+                            >
+                                {copy.sub}
+                            </Text>
                         </View>
-                    ) : null}
-                </View>
+                        <View style={{ flex: 1, minHeight: 0, overflow: "hidden" }}>
+                            <Image
+                                contentFit="contain"
+                                source={oriWave}
+                                style={{
+                                    bottom: ORI_BOTTOM,
+                                    height: ORI_SIZE,
+                                    position: "absolute",
+                                    right: ORI_INSET,
+                                    width: ORI_SIZE,
+                                }}
+                            />
+                            {sticker === "card" ? (
+                                <View
+                                    style={{
+                                        bottom: stickerBottom(CARD_HEIGHT),
+                                        position: "absolute",
+                                        right: STICKER_INSET,
+                                    }}
+                                >
+                                    <StickerCard />
+                                </View>
+                            ) : null}
+                        </View>
+                    </>
+                ) : (
+                    <View style={{ flex: 1, paddingHorizontal: PANEL_PADDING, paddingTop: insets.top + 24 }}>
+                        {band}
+                    </View>
+                )}
                 {tiles.length === 0 ? null : (
                     <View
                         style={{

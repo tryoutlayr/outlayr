@@ -50,59 +50,69 @@ const ORI_SIZE = 230;
 const MODE_ENTERING = FadeIn.duration(220).reduceMotion(ReduceMotion.System);
 
 function Band({
+    content,
     copy,
     height,
     minHeight,
     sticker,
 }: {
+    content?: ReactNode;
     copy: BandCopy;
     height?: number;
     minHeight?: number;
     sticker: "card" | null;
 }) {
     const insets = useSafeAreaInsets();
+    const padding = {
+        paddingBottom: height === undefined ? 28 : 0,
+        paddingLeft: 20,
+        paddingRight: 20,
+        // Android draws an opaque header above the band, which already clears the status bar.
+        paddingTop: (Platform.OS === "ios" ? insets.top : 0) + 8,
+    };
     return (
         <View style={{ backgroundColor: PAYWALL.orange, height, minHeight, overflow: "hidden" }}>
             <BandGlow />
-            <View
-                style={{
-                    paddingBottom: height === undefined ? 28 : 0,
-                    paddingLeft: 20,
-                    paddingRight: 20,
-                    // Android draws an opaque header above the band, which already clears the status bar.
-                    paddingTop: (Platform.OS === "ios" ? insets.top : 0) + 8,
-                }}
-            >
-                <View style={{ alignItems: "center", flexDirection: "row", gap: 9 }}>
-                    <BoltMark size={26} />
-                    <Text className="font-mono text-[10.5px] tracking-[1.3px] uppercase" style={{ color: PAYWALL.ink }}>
-                        {copy.eyebrow}
-                    </Text>
-                </View>
-                <Text
-                    accessibilityRole="header"
-                    className="font-sans-bold text-[40px] leading-[40px]"
-                    style={{ color: PAYWALL.ink, letterSpacing: -1.6, marginTop: 18, width: 210 }}
-                >
-                    {copy.heading}
-                </Text>
-                <Text
-                    className="font-sans-bold text-[14px] leading-[18px]"
-                    style={{ color: PAYWALL.ink, marginTop: 4, width: 210 }}
-                >
-                    {copy.sub}
-                </Text>
-            </View>
-            <Image
-                contentFit="contain"
-                source={oriWave}
-                style={{ height: ORI_SIZE, position: "absolute", right: -6, top: 18, width: ORI_SIZE }}
-            />
-            {sticker === "card" ? (
-                <View style={{ position: "absolute", right: 0, top: 160 }}>
-                    <StickerCard />
-                </View>
-            ) : null}
+            {content === undefined ? (
+                <>
+                    <View style={padding}>
+                        <View style={{ alignItems: "center", flexDirection: "row", gap: 9 }}>
+                            <BoltMark size={26} />
+                            <Text
+                                className="font-mono text-[10.5px] tracking-[1.3px] uppercase"
+                                style={{ color: PAYWALL.ink }}
+                            >
+                                {copy.eyebrow}
+                            </Text>
+                        </View>
+                        <Text
+                            accessibilityRole="header"
+                            className="font-sans-bold text-[40px] leading-[40px]"
+                            style={{ color: PAYWALL.ink, letterSpacing: -1.6, marginTop: 18, width: 210 }}
+                        >
+                            {copy.heading}
+                        </Text>
+                        <Text
+                            className="font-sans-bold text-[14px] leading-[18px]"
+                            style={{ color: PAYWALL.ink, marginTop: 4, width: 210 }}
+                        >
+                            {copy.sub}
+                        </Text>
+                    </View>
+                    <Image
+                        contentFit="contain"
+                        source={oriWave}
+                        style={{ height: ORI_SIZE, position: "absolute", right: -6, top: 18, width: ORI_SIZE }}
+                    />
+                    {sticker === "card" ? (
+                        <View style={{ position: "absolute", right: 0, top: 160 }}>
+                            <StickerCard />
+                        </View>
+                    ) : null}
+                </>
+            ) : (
+                <View style={padding}>{content}</View>
+            )}
         </View>
     );
 }
@@ -174,16 +184,18 @@ function Hero({ band, overlap, tiles }: { band: ReactNode; overlap: boolean; til
 }
 
 export function Paywall({
+    band,
     onLeave,
     personal,
     trigger,
 }: {
+    band?: ReactNode;
     onLeave?: (outcome: LeaveOutcome) => void;
     personal?: PaywallPersonal;
     trigger?: typeof PaywallTrigger.Type;
 }) {
     const flow = usePaywallFlow({ onLeave, trigger });
-    return <PaywallView flow={flow} personal={personal} />;
+    return <PaywallView band={band} flow={flow} personal={personal} />;
 }
 
 function bandCopyOf(flow: PaywallFlow, offer: PaywallPersonal | undefined, t: TranslateFn): BandCopy {
@@ -198,7 +210,15 @@ function bandCopyOf(flow: PaywallFlow, offer: PaywallPersonal | undefined, t: Tr
     };
 }
 
-export function PaywallView({ flow, personal }: { flow: PaywallFlow; personal?: PaywallPersonal }) {
+export function PaywallView({
+    band: bandOverride,
+    flow,
+    personal,
+}: {
+    band?: ReactNode;
+    flow: PaywallFlow;
+    personal?: PaywallPersonal;
+}) {
     const t = useTranslation();
     const largeText = useAccessibilityTextSize();
     const wideScreen = useWideScreen();
@@ -217,6 +237,7 @@ export function PaywallView({ flow, personal }: { flow: PaywallFlow; personal?: 
     const floor = buys && !largeText && offer !== undefined ? TILE_TOP : undefined;
     const band = (
         <Band
+            content={bandOverride}
             copy={copy}
             height={fixed ? BAND_HEIGHT : undefined}
             minHeight={floor}
@@ -322,6 +343,7 @@ export function PaywallView({ flow, personal }: { flow: PaywallFlow; personal?: 
     if (wide) {
         content = (
             <PaywallWide
+                band={bandOverride}
                 body={body}
                 copy={copy}
                 dock={dock}

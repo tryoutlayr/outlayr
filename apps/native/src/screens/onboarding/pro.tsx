@@ -5,11 +5,13 @@ import { useRef } from "react";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useRevenueCat } from "@/contexts/revenuecat-context";
 import { numpadToNumber } from "@/domain/numpad";
+import { useShortOnboarding } from "@/hooks/use-onboarding-arm";
 import { useTranslation } from "@/i18n/context";
 import { notifyFailure } from "@/lib/notify";
 import { posthog } from "@/lib/posthog";
 import { useHaptics } from "@/lib/use-haptics";
 import { Paywall } from "@/screens/paywall";
+import { ReceiptBand } from "@/screens/paywall/receipt-band";
 import type { LeaveOutcome } from "@/screens/paywall/use-paywall-flow";
 import { SILENT } from "@/state/atom-command";
 import { claimOnboardingAccountsCommand, finishOnboardingOfferCommand } from "@/state/onboarding-commands";
@@ -26,7 +28,9 @@ export function OnboardingPro() {
     const isPro = useRevenueCat().kind === "pro";
     const markSeen = useAtomAction(markPaywallSeenCommand, {}, SILENT);
     const { amount: rawAmount } = useLocalSearchParams<{ amount?: string }>();
-    const personal = useOnboardingPaywallPersonal(numpadToNumber(rawAmount ?? ""));
+    const amount = numpadToNumber(rawAmount ?? "");
+    const personal = useOnboardingPaywallPersonal(amount);
+    const short = useShortOnboarding();
     // Continue and the purchase callback can both land; a second run would create the waiting accounts twice.
     const finishing = useRef(false);
     const finish = useAtomAction(
@@ -64,5 +68,12 @@ export function OnboardingPro() {
         posthog?.capture("paywall_viewed", { trigger: "onboarding" });
         markSeen(db);
     });
-    return <Paywall onLeave={leave} personal={personal} trigger="onboarding" />;
+    return (
+        <Paywall
+            band={short ? <ReceiptBand amount={amount} /> : undefined}
+            onLeave={leave}
+            personal={personal}
+            trigger="onboarding"
+        />
+    );
 }
