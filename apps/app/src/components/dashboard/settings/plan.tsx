@@ -509,28 +509,30 @@ function NoticeLabel({ text }: { text: ReactNode }) {
     );
 }
 
-function EndedOffer({ reason }: { reason?: PaywallTrigger }) {
+function EndedOffer({ onRestored, reason }: { onRestored: () => void; reason?: PaywallTrigger }) {
     if (reason === undefined || reason === "unknown") {
-        return <BuyPanel />;
+        return <BuyPanel onRestored={onRestored} />;
     }
     return (
         <div className="grid min-w-0 items-start gap-6 @3xl:grid-cols-[minmax(0,1fr)_360px] @3xl:gap-8">
             <div className="min-w-0">
                 <UsageTable reason={reason} />
             </div>
-            <BuyPanel />
+            <BuyPanel onRestored={onRestored} />
         </div>
     );
 }
 
 function HeldPlan({
     checkout,
+    clearCheckout,
     held,
     personal,
     reason,
     stale,
 }: {
     checkout: ReactNode;
+    clearCheckout: () => void;
     held: Held;
     personal: boolean;
     reason?: PaywallTrigger;
@@ -574,7 +576,9 @@ function HeldPlan({
     const showPayments = paymentsVisible(held);
     const showCancel = cancelVisible(held);
     const offersOnEnded = held.state === "ended" && (showOffer || reason !== undefined);
-    const endedOffer = offersOnEnded ? <EndedOffer reason={personal ? reason : undefined} /> : null;
+    const endedOffer = offersOnEnded ? (
+        <EndedOffer onRestored={clearCheckout} reason={personal ? reason : undefined} />
+    ) : null;
     let cancelExpires: number | null = null;
     if (held.state === "ends" || held.state === "trial" || held.state === "renews") {
         cancelExpires = held.expiresAtMs;
@@ -714,7 +718,16 @@ export function Plan() {
               retrying,
           }
         : null;
-    return <HeldPlan checkout={checkout.status} held={planData} personal={personal} reason={reason} stale={stale} />;
+    return (
+        <HeldPlan
+            checkout={checkout.status}
+            clearCheckout={checkout.clear}
+            held={planData}
+            personal={personal}
+            reason={reason}
+            stale={stale}
+        />
+    );
 }
 
 function CheckoutStatus({
