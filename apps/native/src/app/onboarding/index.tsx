@@ -1,4 +1,4 @@
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { View } from "react-native";
 
 import { useChosenOnboardingArm } from "@/hooks/use-onboarding-arm";
@@ -8,7 +8,8 @@ import { holdExistingForSignIn } from "@/screens/onboarding/scan-sign-in";
 import { OnboardingWelcome } from "@/screens/onboarding/welcome";
 
 export default function OnboardingIndex() {
-    const arm = useChosenOnboardingArm();
+    const { arm: forced } = useLocalSearchParams<{ arm?: string }>();
+    const arm = useChosenOnboardingArm(forced);
     const router = useRouter();
     const { pending } = useAppImportSession();
 

@@ -517,7 +517,9 @@ export function ScanFlowScreen({ limitFallback, onNeedsForm, onSaved }: ScanFlow
 
     const consent = useAiConsent(db);
     const recordAiConsent = useRecordAiConsent();
-    const pool = useCapturePool();
+    const capturePool = useCapturePool();
+    // Onboarding passes its own way out of a full pool; it can't reach the ledger's paywall route.
+    const pool = limitFallback === undefined ? capturePool : { ...capturePool, openPaywall: () => undefined };
     const { allow, phase, takePhoto, chooseFromLibrary, retry, reset } = useReceiptScan({
         askFirst: consent !== "allowed",
         context,

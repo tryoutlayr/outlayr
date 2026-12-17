@@ -22,12 +22,13 @@ import type { Database } from "@/db/client";
 import { dueAutologNudge } from "@/domain/autolog-cap";
 import { BALANCES_ACCOUNTS } from "@/domain/balances";
 import { FREE_FILLED_PER_MONTH } from "@/domain/pro-limits";
+import { useAiGate } from "@/hooks/use-ai-gate";
 import { useShortOnboarding } from "@/hooks/use-onboarding-arm";
 import { useProLocked } from "@/hooks/use-pro-locked";
 import type { TranslationKey } from "@/i18n/catalog";
 import { useTranslation } from "@/i18n/context";
 import { useAuthSession } from "@/lib/auth-session";
-import { useOnMount, useWhen } from "@/lib/lifecycle";
+import { useMirror, useOnMount } from "@/lib/lifecycle";
 import { posthog } from "@/lib/posthog";
 import { autologOnFrom } from "@/lib/pro-setup-reminder-sync";
 import { PRO_SETUP_ROUTE } from "@/lib/pro-setup-routes";
@@ -73,17 +74,22 @@ function useAutologOn(db: Database): boolean {
     });
 }
 
+// The outer check keeps the tip's reads off the Log for every install outside the short arm.
 export function LogTip({ db }: { db: Database }) {
+    return useShortOnboarding() ? <ShortArmTip db={db} /> : null;
+}
+
+function ShortArmTip({ db }: { db: Database }) {
     const router = useRouter();
     const nowMs = useNow();
     const zone = useLedgerZone(db);
-    const shortArm = useShortOnboarding();
+    const canDictate = useAiGate() === "signed-in";
     const locked = useProLocked();
     const startedAt = useMeta(db, "tipsStartedAt");
     const firstDictated = useMeta(db, "tipsFirstDictated");
     const done = useMeta(db, "tipsDone");
     const autologOn = useAutologOn(db);
-    const tip = shortArm ? logTipFor({ autologOn, done, firstDictated, nowMs, startedAt, zone }) : null;
+    const tip = logTipFor({ autologOn, canDictate, done, firstDictated, nowMs, startedAt, zone });
 
     const firstWeekDismissed = useMeta(db, "firstWeekDismissed");
     const access = useMeta(db, "autologAccess");
@@ -101,12 +107,13 @@ export function LogTip({ db }: { db: Database }) {
         SILENT
     );
 
-    useWhen(visibleTip !== null, () => {
-        if (visibleTip === null || shownTips.has(visibleTip)) {
-            return;
+    useMirror([visibleTip], ([showing]) => {
+        if (showing === null || shownTips.has(showing)) {
+            return undefined;
         }
-        shownTips.add(visibleTip);
-        posthog?.capture("tip_shown", { tip: visibleTip });
+        shownTips.add(showing);
+        posthog?.capture("tip_shown", { tip: showing });
+        return undefined;
     });
 
     const act = (next: LogTip) => {

@@ -5,8 +5,6 @@ import type { Database } from "@/db/client";
 import { useShortOnboarding } from "@/hooks/use-onboarding-arm";
 import { useWhen } from "@/lib/lifecycle";
 
-let opened = false;
-
 export function ProTutorialOpener({ db, ready }: { db: Database; ready: boolean }) {
     const router = useRouter();
     const segments = useSegments();
@@ -14,12 +12,10 @@ export function ProTutorialOpener({ db, ready }: { db: Database; ready: boolean 
     const shortArm = useShortOnboarding();
     const open = due && shortArm && ready && segments[0] === "(tabs)";
 
+    // Pushing leaves the tabs, so this fires once per arrival; a push UIKit dropped retries on the next one.
     useWhen(open, () => {
-        if (opened) {
-            return;
-        }
-        opened = true;
         router.push("/pro-tutorial");
+        return undefined;
     });
 
     return null;

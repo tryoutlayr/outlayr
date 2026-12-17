@@ -4,7 +4,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { logTipFor } from "./log-tips";
 
 const at = (day: number, hour = 12) => new Date(2026, 11, day, hour).getTime();
-const base = { autologOn: false, done: [], firstDictated: false };
+const base = { autologOn: false, canDictate: true, done: [], firstDictated: false };
 
 describe("logTipFor", () => {
     it("picks each day's tip and stops after the second day", () => {

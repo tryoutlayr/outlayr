@@ -11,7 +11,7 @@ import type { OriPose } from "@/components/ori";
 import { Text } from "@/components/text";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useRevenueCat } from "@/contexts/revenuecat-context";
-import { useMeta } from "@/data/app-meta";
+import { Meta } from "@/data/app-meta-core";
 import type { ProSetupStep } from "@/domain/pro-setup";
 import { useShortOnboarding } from "@/hooks/use-onboarding-arm";
 import type { TranslationKey } from "@/i18n/catalog";
@@ -75,7 +75,8 @@ export function ProTutorial() {
     const router = useRouter();
     const t = useTranslation();
     const shortArm = useShortOnboarding();
-    const arm = useMeta(db, "onboardingArm");
+    // Read once: opening clears the flag, and a link with nothing due has nothing to show.
+    const [admitted] = useState(() => shortArm && Meta.getSync(db, "proTutorialDue"));
     const entitlement = useRevenueCat();
     const term = AsyncResult.getOrElse(
         useAtomValue(proTermAtom(entitlement.kind !== "unconfigured")),
@@ -107,7 +108,7 @@ export function ProTutorial() {
         posthog?.capture("pro_tutorial_completed", { steps_done: doneCount() });
     };
 
-    useWhen(shortArm, () => {
+    useWhen(admitted, () => {
         if (active.current) {
             return undefined;
         }
@@ -120,12 +121,12 @@ export function ProTutorial() {
         return undefined;
     });
 
-    useWhen(arm === "current", () => {
+    useWhen(!admitted, () => {
         router.back();
         return undefined;
     });
 
-    useWhen(shortArm && visible.length === 0, () => {
+    useWhen(admitted && visible.length === 0, () => {
         finish();
         router.back();
         return undefined;
@@ -135,7 +136,7 @@ export function ProTutorial() {
         finish();
     });
 
-    if (!shortArm || step === null) {
+    if (!admitted || step === null) {
         return null;
     }
 

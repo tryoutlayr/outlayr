@@ -98,8 +98,6 @@ const SETTINGS = defineMeta({
     privacyNoticeSeen: { default: 0, schema: NumberText, scope: "device" },
     // Epoch ms of the first Pro purchase: dates month one for the setup checklist and its two reminders.
     proSetupStartedAt: { default: 0, schema: NumberText, scope: "device" },
-    proTutorialDue: { default: false, schema: BoolText, scope: "device" },
-    proTutorialSeen: { default: false, schema: BoolText, scope: "device" },
     recapOfferSeen: { default: 0, schema: NumberText, scope: "device" },
     secondEntryNudgeArmedAt: { default: 0, schema: NumberText, scope: "device" },
     secondEntryNudgeSavedAt: { default: 0, schema: NumberText, scope: "device" },
@@ -182,6 +180,8 @@ const BOOKKEEPING = defineMeta({
     // `firstLaunch` cannot stand in: bootstrap writes it before any screen exists.
     // Unset for installs that finished the first run before the experiment, so its extras never reach them.
     onboardingArm: { default: null, schema: OnboardingArm, scope: "device" },
+    proTutorialDue: { default: false, schema: BoolText, scope: "device" },
+    proTutorialSeen: { default: false, schema: BoolText, scope: "device" },
     onboardingComplete: { default: false, schema: BoolText, scope: "device" },
     onboardingGateMigrated: { default: false, schema: BoolText, scope: "device" },
     // Accounts picked in onboarding past the free caps; Pro bought on the onboarding offer creates them.

@@ -285,7 +285,10 @@ export const commitEntry = Effect.fn("EntryCommit.commit")(function* commitEntry
         },
         source: commit.source,
     });
-    if (commit.source === "onboarding" || commit.source === "form" || commit.source === "voice") {
+    if (
+        mode === "create" &&
+        (commit.source === "onboarding" || commit.source === "form" || commit.source === "voice")
+    ) {
         yield* logged("Failed to start the log tips")(recordTipsStart(db, commit.source));
     }
     // The row is committed: nothing below may reopen a form that would write it twice.

@@ -11,6 +11,8 @@ export const LOG_TIP_WINDOW_DAYS = 7;
 
 export interface LogTipInput {
     readonly autologOn: boolean;
+    /** Voice needs a cloud session; without one the tip would open a dead end. */
+    readonly canDictate: boolean;
     readonly done: readonly LogTip[];
     readonly firstDictated: boolean;
     readonly nowMs: number;
@@ -20,6 +22,7 @@ export interface LogTipInput {
 
 export function logTipFor({
     autologOn,
+    canDictate,
     done,
     firstDictated,
     nowMs,
@@ -42,7 +45,7 @@ export function logTipFor({
     if (tip === undefined || done.includes(tip)) {
         return null;
     }
-    if (tip === "voice" && firstDictated) {
+    if (tip === "voice" && (firstDictated || !canDictate)) {
         return null;
     }
     if (tip === "autolog" && autologOn) {
