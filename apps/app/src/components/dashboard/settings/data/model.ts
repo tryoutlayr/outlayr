@@ -103,10 +103,12 @@ export function deletedEntries(rows: readonly PulledRow[], deletedAccounts: Read
             if (row.table !== "transactions" || row.deletedAt === null || isErased(row)) {
                 return false;
             }
-            const { accountId, feeForId, installmentId, transferId } = row.fields;
+            const { accountId, feeForId, installmentId, occurrencePeriod, transferId } = row.fields;
             const purchase = byId.get(`transactions:${String(feeForId)}`);
             const installment = byId.get(`installments:${String(installmentId)}`);
+            // A recurring charge two devices both generated; the copy that lost was never the user's to restore.
             return (
+                occurrencePeriod !== `duplicate/${row.localId}` &&
                 (transferId ?? null) === null &&
                 (feeForId === null || feeForId === undefined || purchase?.deletedAt == null) &&
                 installment?.deletedAt !== row.deletedAt &&

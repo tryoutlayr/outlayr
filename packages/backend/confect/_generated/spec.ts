@@ -32,6 +32,7 @@ import mcpSpec from "../mcp.spec";
 import merchantKnowledgeSpec from "../merchantKnowledge.spec";
 import notificationReadSpec from "../notificationRead.spec";
 import notionSpec from "../notion.spec";
+import occurrenceDuplicatesSpec from "../occurrenceDuplicates.spec";
 import openStatsSpec from "../openStats.spec";
 import openexchangeratesSpec from "../openexchangerates.spec";
 import pdfImportSpec from "../pdfImport.spec";
@@ -88,6 +89,7 @@ const spec: Spec.Spec<{
   readonly merchantKnowledge: GroupSpec_.NamedAt<typeof merchantKnowledgeSpec, "merchantKnowledge">;
   readonly notificationRead: GroupSpec_.NamedAt<typeof notificationReadSpec, "notificationRead">;
   readonly notion: GroupSpec_.NamedAt<typeof notionSpec, "notion">;
+  readonly occurrenceDuplicates: GroupSpec_.NamedAt<typeof occurrenceDuplicatesSpec, "occurrenceDuplicates">;
   readonly openStats: GroupSpec_.NamedAt<typeof openStatsSpec, "openStats">;
   readonly openexchangerates: GroupSpec_.NamedAt<typeof openexchangeratesSpec, "openexchangerates">;
   readonly pdfImport: GroupSpec_.NamedAt<typeof pdfImportSpec, "pdfImport">;
@@ -136,6 +138,7 @@ const spec: Spec.Spec<{
   ["merchantKnowledge"]: merchantKnowledgeSpec,
   ["notificationRead"]: notificationReadSpec,
   ["notion"]: notionSpec,
+  ["occurrenceDuplicates"]: occurrenceDuplicatesSpec,
   ["openStats"]: openStatsSpec,
   ["openexchangerates"]: openexchangeratesSpec,
   ["pdfImport"]: pdfImportSpec,

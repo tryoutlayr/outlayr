@@ -43,6 +43,7 @@ import type * as mcpManagement from "../mcpManagement.js";
 import type * as merchantKnowledge from "../merchantKnowledge.js";
 import type * as notificationRead from "../notificationRead.js";
 import type * as notion from "../notion.js";
+import type * as occurrenceDuplicates from "../occurrenceDuplicates.js";
 import type * as openStats from "../openStats.js";
 import type * as openexchangerates from "../openexchangerates.js";
 import type * as pdfImport from "../pdfImport.js";
@@ -100,6 +101,7 @@ declare const fullApi: ApiFromModules<{
   merchantKnowledge: typeof merchantKnowledge;
   notificationRead: typeof notificationRead;
   notion: typeof notion;
+  occurrenceDuplicates: typeof occurrenceDuplicates;
   openStats: typeof openStats;
   openexchangerates: typeof openexchangerates;
   pdfImport: typeof pdfImport;
