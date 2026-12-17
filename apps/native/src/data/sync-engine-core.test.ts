@@ -22,7 +22,7 @@ import {
     transactionTags,
     transfers,
 } from "@/db/schema";
-import { migratedDatabase, transactionalDatabase } from "@/db/test-database";
+import { migratedDatabase, storeMetaText, transactionalDatabase } from "@/db/test-database";
 import { asCloudCall } from "@/lib/fake-cloud";
 import { watchable } from "@/lib/test-watch";
 
@@ -52,7 +52,13 @@ import {
     SyncSignedOut,
 } from "./sync-engine-core";
 import type { PullFn, PulledRow, PushFn, WireRow } from "./sync-engine-core";
-import { getSyncCursor, outboxPendingCount, setSyncCursor, setSyncEnabled } from "./sync-outbox-core";
+import {
+    enqueueAllForSync,
+    getSyncCursor,
+    outboxPendingCount,
+    setSyncCursor,
+    setSyncEnabled,
+} from "./sync-outbox-core";
 import { SYNCED_SPECS, SYNCED_TABLES } from "./sync-tables";
 import { tagsRepo } from "./tags-core";
 import { deletedTransactionsQuery, transactionsRepo } from "./transactions-core";
@@ -478,6 +484,26 @@ describe("drainOutbox", () => {
             )
         ).rejects.toThrow();
         await expect(Effect.runPromise(outboxPendingCount(db))).resolves.toBe(1);
+    });
+
+    it("pushes a setting with its offline edit time when sync resumes", async () => {
+        const server = makeServer();
+        vi.useFakeTimers({ toFake: ["Date"] });
+        onTestFinished(() => {
+            vi.useRealTimers();
+        });
+        storeMetaText(db, "currency", "EUR");
+        storeMetaText(db, "homeTimeZone", "America/Caracas");
+        vi.setSystemTime(1000);
+        await Effect.runPromise(Meta.set(db, "homeTimeZone", "Europe/Madrid"));
+
+        vi.setSystemTime(2000);
+        await Effect.runPromise(setSyncEnabled(db, true));
+        await Effect.runPromise(enqueueAllForSync(db));
+        await Effect.runPromise(drainOutbox(db, server.pushFn));
+
+        expect(server.rows.get("appMeta homeTimeZone")?.updatedAt).toBe(1000);
+        expect(server.rows.get("appMeta currency")?.updatedAt).toBe(0);
     });
 
     it("pushes only the account-scoped meta keys", async () => {
@@ -1126,7 +1152,7 @@ describe("applyPulledRows", () => {
     });
 
     it("re-files a row received between two home switches before the watcher wakes", async () => {
-        await Effect.runPromise(Meta.set(db, "homeTimeZone", "America/Caracas"));
+        storeMetaText(db, "homeTimeZone", "America/Caracas");
         await Effect.runPromise(Meta.set(db, "dayZone", "America/Caracas"));
         await Effect.runPromise(setSyncEnabled(db, true));
         const date = Date.parse("2024-04-01T01:30:00Z");
@@ -1707,7 +1733,7 @@ describe("applyPulledRows", () => {
         await expect(db.select().from(outbox)).resolves.toStrictEqual([]);
     });
 
-    it("keeps an unsent local meta value rather than taking the incoming one", async () => {
+    it("keeps a newer unsent local setting when an older version arrives", async () => {
         await Effect.runPromise(setSyncEnabled(db, true));
         await Effect.runPromise(Meta.set(db, "currency", "GBP"));
 
@@ -1722,17 +1748,19 @@ describe("applyPulledRows", () => {
         await expect(Effect.runPromise(outboxPendingCount(db))).resolves.toBe(1);
     });
 
-    it("takes the incoming meta value when nothing local is owed", async () => {
+    it("takes a newer setting even when a local edit is queued", async () => {
+        await Effect.runPromise(setSyncEnabled(db, true));
         await Effect.runPromise(Meta.set(db, "currency", "GBP"));
 
         await Effect.runPromise(
             applyPulledRows(db, {
                 cursor: 1,
-                rows: [metaRow("currency", 1, 9000, "JPY")],
+                rows: [metaRow("currency", 1, Date.now() + 1, "JPY")],
             })
         );
 
         await expect(Effect.runPromise(Meta.get(db, "currency"))).resolves.toBe("JPY");
+        await expect(Effect.runPromise(outboxPendingCount(db))).resolves.toBe(0);
     });
 
     it("ignores an incoming meta key the allow-list no longer names", async () => {
@@ -1750,7 +1778,7 @@ describe("applyPulledRows", () => {
     });
 
     it("skips an incoming meta value its key's schema rejects and applies the rows beside it", async () => {
-        await Effect.runPromise(Meta.set(db, "firstDayOfMonth", 15));
+        storeMetaText(db, "firstDayOfMonth", "15");
 
         await Effect.runPromise(
             applyPulledRows(db, {

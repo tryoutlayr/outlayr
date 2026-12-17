@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from "vite-plus/test";
 
 import type { Database } from "@/db/client";
 import { transactions } from "@/db/schema";
-import { migratedSqlite, testDatabase, transactionalDatabase } from "@/db/test-database";
+import { migratedSqlite, storeMetaText, testDatabase, transactionalDatabase } from "@/db/test-database";
 import { asCloudCall } from "@/lib/fake-cloud";
 
 import { incomingWins } from "../../../../packages/backend/confect/lib/syncTables";
@@ -290,6 +290,24 @@ describe("discardAccountLedger", () => {
 
         expect(server.rows.get("transactions theirs")?.deletedAt).not.toBeNull();
         expect(server.rows.get("appMeta showCents")?.deletedAt).toBeNull();
+    });
+
+    it("lets the phone's setting win over a newer one in the account it discards", async () => {
+        const server = makeServer();
+        await server.push({
+            deviceId: "peer",
+            rows: [
+                { deletedAt: null, fields: { value: "JPY" }, localId: "currency", table: "appMeta", updatedAt: 900 },
+            ],
+        });
+        storeMetaText(db, "currency", "GBP");
+
+        await Effect.runPromise(discardAccountLedger(db, server.transport));
+        await Effect.runPromise(setSyncEnabled(db, true));
+        await Effect.runPromise(enqueueAllForSync(db));
+        await Effect.runPromise(drainOutbox(db, server.pushFn));
+
+        expect(server.rows.get("appMeta currency")?.fields.value).toBe("GBP");
     });
 
     it("is safe to run twice", async () => {

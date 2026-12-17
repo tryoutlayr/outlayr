@@ -38,7 +38,8 @@ function makeDb(): Database {
     sqlite.exec(`
 		CREATE TABLE appMeta (
 			key text PRIMARY KEY NOT NULL,
-			value text
+			value text,
+			updatedAt integer
 		);
 		CREATE TABLE exchangeRates (
 			quote text NOT NULL,

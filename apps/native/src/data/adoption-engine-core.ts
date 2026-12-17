@@ -149,10 +149,14 @@ export const discardAccountLedger = Effect.fn("AdoptionEngine.discardAccountLedg
     for (const table of SYNCED_TABLES) {
         const local = localByTable.get(table) ?? new Map<string, Row>();
         for (const row of log.values()) {
-            if (row.table !== table || row.deletedAt !== null || SYNCED_SPECS[table].clock === "none") {
+            if (row.table !== table || row.deletedAt !== null) {
                 continue;
             }
             const mine = local.get(row.localId);
+            // A setting has no tombstone, so one this phone never set keeps the account's value.
+            if (!mine && table === "appMeta") {
+                continue;
+            }
             if (!mine) {
                 tombstones.push({
                     deletedAt: stamp,

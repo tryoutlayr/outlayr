@@ -46,7 +46,7 @@ function makeDb(options?: { withRealTransactions?: boolean }): Database {
         };
     }
     sqlite.exec(`
-		CREATE TABLE appMeta (key text PRIMARY KEY NOT NULL, value text);
+		CREATE TABLE appMeta (key text PRIMARY KEY NOT NULL, value text, updatedAt integer);
 		CREATE TABLE exchangeRates (
 			quote text NOT NULL, rateType text NOT NULL, date text NOT NULL,
 			rate real NOT NULL, source text NOT NULL, fetchedAt integer NOT NULL,

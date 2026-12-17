@@ -153,7 +153,6 @@ describe("outbox triggers", () => {
         expect(itemAt(rows, 0).seq > first).toBeTruthy();
     });
 
-    // A setting's push is stamped with this. Whole seconds let two edits in one second tie on the server.
     it("stamps a setting's queue entry to the millisecond", () => {
         enableSync(sqlite);
 

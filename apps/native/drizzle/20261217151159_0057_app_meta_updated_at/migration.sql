@@ -1,0 +1,1 @@
+ALTER TABLE `appMeta` ADD `updatedAt` integer;

@@ -1,4 +1,5 @@
 import { eq, inArray } from "drizzle-orm";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -110,14 +111,16 @@ function heal(db: SpendDb, name: MetaName): void {
 const query = <A>(operation: typeof AppMetaOperation.Type, key: string, run: () => PromiseLike<A>) =>
     Effect.tryPromise({ catch: (cause) => new AppMetaError({ cause, key, operation }), try: run });
 
-const set = <K extends MetaName>(db: SpendDb, name: K, value: MetaStored<K>): Effect.Effect<void, AppMetaError> =>
-    query("set", name, () => {
-        const text = codecFor(name).write(value);
+const set = Effect.fn("AppMeta.set")(function* set<K extends MetaName>(db: SpendDb, name: K, value: MetaStored<K>) {
+    const updatedAt = yield* DateTime.nowAsDate;
+    yield* query("set", name, () => {
+        const change = { updatedAt, value: codecFor(name).write(value) };
         return db
             .insert(appMeta)
-            .values({ key: name, value: text })
-            .onConflictDoUpdate({ set: { value: text }, target: appMeta.key });
-    }).pipe(Effect.asVoid, Effect.withSpan("AppMeta.set"));
+            .values({ key: name, ...change })
+            .onConflictDoUpdate({ set: change, target: appMeta.key });
+    });
+});
 
 const failCorrupt = Effect.fn("AppMeta.failCorrupt")(function* failCorrupt(db: SpendDb, name: MetaName) {
     yield* Effect.try({

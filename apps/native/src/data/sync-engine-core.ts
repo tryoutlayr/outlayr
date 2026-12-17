@@ -186,7 +186,7 @@ const isWireEpoch = Schema.is(Schema.Finite);
 const isWireBoolean = Schema.is(Schema.Boolean);
 const isWireString = Schema.is(Schema.String);
 
-function toLocalDate(value: WireValue): Date | null {
+function toLocalDate(value: WireValue | undefined): Date | null {
     return isWireEpoch(value) ? new Date(value) : null;
 }
 
@@ -337,7 +337,7 @@ export const drainOutbox = Effect.fn("SyncCore.drainOutbox")(function* drainOutb
                 localId: entry.localId,
                 ...(restoredAt !== null && { restoredAt }),
                 table,
-                updatedAt: toEpoch(spec.clock === "row" ? row.updatedAt : entry.enqueuedAt) ?? 0,
+                updatedAt: toEpoch(row.updatedAt) ?? 0,
             });
         }
 
@@ -387,15 +387,9 @@ export function restoreStamp(row: { deletedAt: Date | null; restoredAt: Date | n
     return new Date(Math.max(now.getTime(), lifted + 1));
 }
 
-type LocalVersion = Version | (Omit<Version, "updatedAt"> & { updatedAt: null });
-
-export function incomingWinsLocally(incoming: Version, local: LocalVersion | null, localIsPending: boolean): boolean {
+export function incomingWinsLocally(incoming: Version, local: Version | null, localIsPending: boolean): boolean {
     if (local === null) {
         return true;
-    }
-    // `appMeta` has no clock, so whether the key is still owed a push is the only signal.
-    if (local.updatedAt === null) {
-        return !localIsPending;
     }
     // SQLite has no writer deviceId, so an unsent tie is kept and `pulledRowFate` re-reads it after the push.
     const order = compareVersions(incoming, local);
@@ -408,13 +402,13 @@ export function incomingWinsLocally(incoming: Version, local: LocalVersion | nul
  */
 export function pulledRowFate(
     incoming: Version,
-    local: LocalVersion | null,
+    local: Version | null,
     localIsPending: boolean
 ): "apply" | "keep" | "reread" {
     if (incomingWinsLocally(incoming, local, localIsPending)) {
         return "apply";
     }
-    const outranksServerSide = local?.updatedAt != null && compareVersions(incoming, local) < 0;
+    const outranksServerSide = local !== null && compareVersions(incoming, local) < 0;
     return localIsPending && !outranksServerSide ? "reread" : "keep";
 }
 
@@ -534,7 +528,7 @@ export const writePulledRows = Effect.fn("SyncCore.writePulledRows")(function* w
                 : {
                       deletedAt: toEpoch(local.deletedAt),
                       restoredAt: toEpoch(local.restoredAt),
-                      updatedAt: SYNCED_SPECS[row.table].clock === "row" ? (toEpoch(local.updatedAt) ?? 0) : null,
+                      updatedAt: toEpoch(local.updatedAt) ?? 0,
                   };
         const fate = pulledRowFate(row, localVersion, pending.has(`${row.table}\0${row.localId}`));
         if (fate === "apply") {
@@ -1192,11 +1186,12 @@ const writeRow = Effect.fn("SyncCore.writeRow")(function* writeRow(
         values.day = day;
         values.month = month;
     }
-    if (spec.clock === "row") {
+    values.updatedAt = rewritten ? now : DateTime.toDate(DateTime.makeUnsafe(row.updatedAt));
+    if ("deletedAt" in spec.table) {
         values.deletedAt = rewritten ? now : toLocalDate(row.deletedAt);
-        // Dropped by drizzle on a table without the column.
-        values.restoredAt = toLocalDate(row.restoredAt ?? null);
-        values.updatedAt = rewritten ? now : DateTime.toDate(DateTime.makeUnsafe(row.updatedAt));
+    }
+    if ("restoredAt" in spec.table) {
+        values.restoredAt = toLocalDate(row.restoredAt);
     }
     if (lostCategory) {
         values.categoryId = null;

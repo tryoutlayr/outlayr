@@ -54,7 +54,6 @@ export interface PhotoTable {
 }
 
 export interface SyncedTableSpec<T extends SQLiteTable = SQLiteTable, Id extends SQLiteColumn = SQLiteColumn> {
-    readonly clock: "none" | "row";
     readonly dates: readonly string[];
     readonly defaults: Readonly<Partial<Record<string, WireDefault>>>;
     /**
@@ -72,7 +71,7 @@ export interface SyncedTableSpec<T extends SQLiteTable = SQLiteTable, Id extends
 
 const ENVELOPE = new Set(["deletedAt", "restoredAt", "updatedAt"]);
 
-function synced<T extends SQLiteTable, Id extends SQLiteColumn>(
+function synced<T extends SQLiteTable & { updatedAt: SQLiteColumn }, Id extends SQLiteColumn>(
     table: T,
     id: Id,
     options: SyncedTableOptions<T> = {}
@@ -83,7 +82,6 @@ function synced<T extends SQLiteTable, Id extends SQLiteColumn>(
     const fields = Object.keys(columns).filter((name) => !notReplicated.has(name));
     const serverStamped = new Set<string>(options.serverStamped);
     return {
-        clock: "updatedAt" in columns ? "row" : "none",
         dates: Object.entries(columns)
             .filter(([, column]) => column.dataType === "object date")
             .map(([name]) => name),

@@ -653,7 +653,7 @@ if (seededQuotes.length > 0) {
     statements.push(
         `DELETE FROM exchangeRates WHERE quote IN (${seededQuotes.map(q).join(", ")}) AND rateType = 'official';`,
         `INSERT INTO exchangeRates (date, fetchedAt, quote, rate, rateType, source) VALUES ${rows.join(", ")};`,
-        `INSERT OR REPLACE INTO appMeta (key, value) VALUES ('currency', ${q(LEDGER_CURRENCY)}), ('currencyChosen', 'true'), ('lastRatesPullAt', '${RATES_PULLED_AT}');`
+        `INSERT OR REPLACE INTO appMeta (key, value, updatedAt) VALUES ('currency', ${q(LEDGER_CURRENCY)}, ${NOW}), ('currencyChosen', 'true', ${NOW}), ('lastRatesPullAt', '${RATES_PULLED_AT}', ${NOW});`
     );
 }
 
@@ -667,7 +667,7 @@ const script = [
     "DELETE FROM savingsGoals;",
     "DELETE FROM accounts;",
     ...statements,
-    `UPDATE appMeta SET value = ${q(accountForRole("main").id)} WHERE key = 'lastTransactionAccount';`,
+    `UPDATE appMeta SET value = ${q(accountForRole("main").id)}, updatedAt = ${NOW} WHERE key = 'lastTransactionAccount';`,
     "COMMIT;",
 ].join("\n");
 

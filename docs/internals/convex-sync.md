@@ -55,7 +55,7 @@ Nothing but `by_user_and_seq` (the pull cursor) and `by_user_and_localId` (the p
 | `transactions.occurrencePeriod` | optional, nullable | Weekly (including biweekly), monthly and yearly charges carry a schedule fingerprint, start instant, step and root id. SQLite indexes that suffix uniquely, including deletions. The prefix records the generated instant, write stamp and anchor so a moved carrier starts a new sequence. Older clients can omit the field. |
 | `unreviewed` | optional, absent reads as `false` | The "to review" flag behind the web sidebar badge. Builds older than the field never send it, and push patches, so their edits keep the server's value. Reviewing bumps `updatedAt`, or the cleared flag would lose last-writer-wins to the stored `true`. |
 
-| `appMeta` key/value | partly | No `updatedAt`/`deletedAt` locally. Only the meta keys whose sync scope is `synced` in the registry (`app-meta-registry.ts`) sync: the currency and how the ledger reads, which belong to the person. `colorScheme` stays local because an OLED phone at night and a tablet in daylight want different answers; `numberEntryType` because a phone typed one-handed and a tablet typed with both do (syncing it let a second device reverse a choice). `biometricLock` and `notification*` describe a permission this handset holds; `sync*` and `ledgerAdoption` are this device's replication identity; `firstLaunch`, `onboardingComplete` and `recurrenceRepaired` record this install's first run. `timeZone` is the one synced key a device writes on its own: the MCP tools need it to date entries. Each device writes it only when its own zone changes, tracked in the device-local `timeZoneMirrored`, so a zone pulled from another device is never written back and two devices in different zones don't trade it on every foreground. |
+| `appMeta` key/value | partly | Each key has an `updatedAt` but no `deletedAt`. Only the meta keys whose sync scope is `synced` in the registry (`app-meta-registry.ts`) sync: the currency and how the ledger reads, which belong to the person. `colorScheme` stays local because an OLED phone at night and a tablet in daylight want different answers; `numberEntryType` because a phone typed one-handed and a tablet typed with both do (syncing it let a second device reverse a choice). `biometricLock` and `notification*` describe a permission this handset holds; `sync*` and `ledgerAdoption` are this device's replication identity; `firstLaunch`, `onboardingComplete` and `recurrenceRepaired` record this install's first run. `timeZone` is the one synced key a device writes on its own: the MCP tools need it to date entries. Each device writes it only when its own zone changes, tracked in the device-local `timeZoneMirrored`, so a zone pulled from another device is never written back and two devices in different zones don't trade it on every foreground. |
 | `exchangeRates` local replica | never | One-way server to device, wiped and replaced. Not user data. |
 
 ## 3. Sync protocol
@@ -305,8 +305,8 @@ transactions and budgets in place without moving `updatedAt`, so the device that
 a row would otherwise lose the tie to a copy it had already read. A pending custom rate
 is not "waiting"; `transactionPolicyTieDecision` settles it against an official backfill.
 
-The server judges; a device defers to it. A device has no writer id for its local copy,
-so it takes the server's row unless its own edit is still unsent. Two cases need more,
+A device has no writer id for its local copy, so on a tie it takes the server's row
+unless its own edit is still unsent. Two cases need more,
 because the device clears its outbox once a push lands and would never read the winner
 again:
 
@@ -321,9 +321,9 @@ again:
 Which way the server breaks a tie does not matter for convergence; flipping the
 device's rule does.
 
-`appMeta` has no row clock. A setting is pushed with its outbox entry's `enqueuedAt`,
-stamped in milliseconds by the trigger, and the device keeps its value while that entry
-is queued.
+Each `appMeta` setting records its edit time even while sync is off. Re-enabling sync
+or adopting a ledger preserves that time. Rows from before migration 0057 have no
+recorded edit time and count as oldest (`updatedAt` of 0).
 
 *Defence.* Fields on a transaction are not independently meaningful.
 `amount`, `currency`, `date`, `amountUsd`, `exchangeRate` and `exchangeRateType` are a

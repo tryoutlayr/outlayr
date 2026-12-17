@@ -553,6 +553,7 @@ export const transactionTags = sqliteTable(
 
 export const appMeta = sqliteTable("appMeta", {
     key: text("key").primaryKey(),
+    updatedAt: integer("updatedAt", { mode: "timestamp_ms" }),
     value: text("value"),
 });
 

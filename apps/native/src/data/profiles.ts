@@ -78,6 +78,8 @@ export const ensureReplica = Effect.fn("Profiles.ensureReplica")(function* ensur
 ) {
     const ledger = yield* Effect.try({ catch: failed("create"), try: () => openDatabase(databaseNameFor(id)) });
     yield* Effect.gen(function* ensure() {
+        // Opened before `LocalDatabase.open` migrates it, and `enableReplica` writes columns a newer build added.
+        yield* Effect.tryPromise({ catch: failed("create"), try: () => migrate(ledger, migrationsBundle) });
         const subject = yield* getSyncAccountSubject(ledger);
         if (subject !== null && subject !== accountId) {
             return yield* new ProfilesError({

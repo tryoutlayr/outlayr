@@ -10,6 +10,8 @@ import type { MetaName } from "./app-meta-registry";
 import { bootstrapLocalData } from "./bootstrap";
 import { createOrUpdateProfile, seedProfileLedger, updateProfile } from "./profiles-core";
 import type { ProfileIdentity } from "./profiles-core";
+import { applyPulledRows } from "./sync-engine-core";
+import { setSyncEnabled } from "./sync-outbox-core";
 
 vi.mock("expo-localization", () => ({ getLocales: () => [] }));
 
@@ -66,6 +68,33 @@ describe("seedProfileLedger", () => {
         await expect(Effect.runPromise(Meta.get(work, "onboardingComplete"))).resolves.toBe(true);
         await expect(has("showCents")).resolves.toBe(false);
         await expect(has("currencyChosen")).resolves.toBe(false);
+    });
+
+    it("lets a joined ledger take the owner's currency, however long ago it was set", async () => {
+        const work = migratedDatabase();
+        await Effect.runPromise(
+            Effect.gen(function* seed() {
+                yield* bootstrapLocalData(work, { replicaFor: "owner" });
+                yield* setSyncEnabled(work, true);
+                yield* applyPulledRows(work, {
+                    cursor: 1,
+                    rows: [
+                        {
+                            deletedAt: null,
+                            deviceId: "owner-phone",
+                            fields: { value: "EUR" },
+                            localId: "currency",
+                            restoredAt: null,
+                            seq: 1,
+                            table: "appMeta",
+                            updatedAt: 1,
+                        },
+                    ],
+                });
+            })
+        );
+
+        await expect(Effect.runPromise(Meta.get(work, "currency"))).resolves.toBe("EUR");
     });
 });
 

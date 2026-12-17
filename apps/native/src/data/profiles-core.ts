@@ -63,13 +63,13 @@ export const seedProfileLedger = Effect.fn("Profiles.seedLedger")(function* seed
     yield* transaction(
         to,
         Effect.gen(function* write() {
-            for (const { key, value } of carried) {
+            for (const { key, updatedAt, value } of carried) {
                 if (value !== null) {
                     yield* query("seed", () =>
                         to
                             .insert(appMeta)
-                            .values({ key, value })
-                            .onConflictDoUpdate({ set: { value }, target: appMeta.key })
+                            .values({ key, updatedAt, value })
+                            .onConflictDoUpdate({ set: { updatedAt, value }, target: appMeta.key })
                     );
                 }
             }

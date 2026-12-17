@@ -104,9 +104,7 @@ function simulate(offsets: Record<Device, number>, ops: readonly Op[], log: (lin
             const { row, seq } = server.rows[key];
             const local = replica.rows[key];
             const pending = replica.pending.has(key);
-            // Track the wire version for assertions. SQLite only stores the value for appMeta.
-            const version = key === "meta" ? { ...local, updatedAt: null } : local;
-            const fate = device === "web" ? "apply" : pulledRowFate(row, version, pending);
+            const fate = device === "web" ? "apply" : pulledRowFate(row, local, pending);
             if (fate === "reread") {
                 cursor = Math.min(cursor, seq - 1);
             }
@@ -183,7 +181,7 @@ function simulate(offsets: Record<Device, number>, ops: readonly Op[], log: (lin
         if ((key === "meta" && action !== "edit") || (action === "restore") !== (local.deletedAt !== null)) {
             continue;
         }
-        // Web nextRow advances past the row's clock. Native stamps a setting with its outbox entry's enqueuedAt.
+        // Web nextRow advances past the row's clock.
         const updatedAt = device === "web" && key !== "meta" ? Math.max(clock, local.updatedAt + 1) : clock;
         const row = { ...local, deviceId: device, updatedAt };
         if (action === "edit") {
@@ -260,10 +258,11 @@ describe("sync after quiescence", () => {
         });
     });
 
-    it("converges on the server's appMeta value on native", () => {
+    it("converges on the server's appMeta value and edit time on native", () => {
         checkModel(({ replicas, server }) => {
             for (const device of native) {
-                expect(replicas[device].rows.meta.value).toBe(server.rows.meta.row.value);
+                const { value, updatedAt } = server.rows.meta.row;
+                expect(replicas[device].rows.meta).toMatchObject({ value, updatedAt });
             }
         });
     });
@@ -369,18 +368,6 @@ describe("incomingWinsLocally", () => {
                     expect(incomingWinsLocally(incoming, local, false)).toBe(true);
                 }
             ),
-            parameters
-        );
-    });
-
-    it("keeps a queued local meta edit instead of overwriting it", () => {
-        fc.assert(
-            fc.property(updatedAt, fc.boolean(), (incomingUpdatedAt, pending) => {
-                const local = { deletedAt: null, restoredAt: null, updatedAt: null };
-                const incoming = { deletedAt: null, restoredAt: null, updatedAt: incomingUpdatedAt };
-
-                expect(incomingWinsLocally(incoming, local, pending)).toBe(!pending);
-            }),
             parameters
         );
     });
