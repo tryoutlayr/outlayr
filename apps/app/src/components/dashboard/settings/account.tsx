@@ -14,11 +14,11 @@ import { Avatar } from "panelui-web/avatar";
 import { Badge } from "panelui-web/badge";
 import { Button } from "panelui-web/button";
 import { Dialog } from "panelui-web/dialog";
-import { useToast } from "panelui-web/toast";
 import { useId, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 import { Skeleton } from "skullet/react";
+import { toast } from "sonner";
 
 import { signOut } from "@/components/dashboard/shell/account-menu";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
@@ -437,7 +437,6 @@ function ProviderRow({
 }) {
     const { account } = useIntlayer("dashboard-settings");
     const client = useQueryClient();
-    const toast = useToast();
     const dateText = useDateText();
     const [unlinking, setUnlinking] = useState(false);
     return (
@@ -465,7 +464,7 @@ function ProviderRow({
                                 await succeed(authClient.unlinkAccount({ accountId: linked.id }));
                                 await client.invalidateQueries({ queryKey: accountsQuery.queryKey });
                             } catch {
-                                toast.add({ title: account.failed.value, type: "destructive" });
+                                toast.error(account.failed.value);
                             }
                         }}
                         onOpenChange={setUnlinking}
@@ -480,7 +479,7 @@ function ProviderRow({
                         try {
                             await succeed(authClient.linkSocial({ callbackURL: LINK_RETURN, provider }));
                         } catch {
-                            toast.add({ title: account.failed.value, type: "destructive" });
+                            toast.error(account.failed.value);
                         }
                     }}
                     size="sm"
@@ -570,7 +569,6 @@ function Sessions() {
     const current = useProfile()?.sessionId;
     const { data } = useQuery(sessionsQuery);
     const client = useQueryClient();
-    const toast = useToast();
     const dateText = useDateText();
     const loading = data === undefined || current === undefined;
     const sessions = data ?? SAMPLE_SESSIONS;
@@ -581,7 +579,7 @@ function Sessions() {
             await succeed(call);
             await client.invalidateQueries({ queryKey: sessionsQuery.queryKey });
         } catch {
-            toast.add({ title: account.failed.value, type: "destructive" });
+            toast.error(account.failed.value);
         }
     };
     const copy = {
@@ -670,7 +668,6 @@ async function revokeApple(resumeSecret: string) {
 function DeleteCard() {
     const { account } = useIntlayer("dashboard-settings");
     const { data: accounts } = useQuery(accountsQuery);
-    const toast = useToast();
     const userId = useProfile()?.id;
     const [, noteFailure] = useState(0);
     const [confirming, setConfirming] = useState(false);
@@ -685,7 +682,7 @@ function DeleteCard() {
             await signOut();
         } catch (error) {
             noteFailure((count) => count + 1);
-            toast.add({ title: account.deleteFailed.value, type: "destructive" });
+            toast.error(account.deleteFailed.value);
             throw error;
         }
     };

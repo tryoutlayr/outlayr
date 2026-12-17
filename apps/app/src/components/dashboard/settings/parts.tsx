@@ -4,10 +4,10 @@ import { ChoiceCards } from "panelui-web/choice-cards";
 import { Frame } from "panelui-web/frame";
 import { Label } from "panelui-web/label";
 import { Tabs } from "panelui-web/tabs";
-import { useToast } from "panelui-web/toast";
 import { createContext, useContext, useId } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
+import { toast } from "sonner";
 
 import { IconButton } from "@/components/ui/icon-button";
 import { Radio } from "@/components/ui/radio";
@@ -230,11 +230,10 @@ export function Choice<Value extends string | number>({
 
 export function useSaveSettings() {
     const { dbClient } = useRouteContext({ from: "__root__" });
-    const toast = useToast();
     const { saveFailed } = useIntlayer("dashboard-settings");
     return (changes: Readonly<Record<string, string>>) => {
         writeSettings(dbClient, changes).catch(() => {
-            toast.add({ title: saveFailed.value, type: "destructive" });
+            toast.error(saveFailed.value);
         });
     };
 }

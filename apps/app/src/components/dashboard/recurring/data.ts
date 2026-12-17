@@ -1,4 +1,3 @@
-import { createToaster } from "panelui-web/toast";
 import { useIntlayer, useLocale } from "react-intlayer";
 
 import { useLedgerDb } from "@/components/dashboard/accounts/flows";
@@ -16,9 +15,7 @@ import type { Outcome } from "@/lib/recurring-writes";
 
 import { titled } from "../home/format";
 
-export const recurringToasts = createToaster();
-
-const recurringNotices: ToastSurface = { holdMs: 6000, toasts: recurringToasts, tone: "success" };
+const recurringNotices: ToastSurface = { holdMs: 6000, tone: "success" };
 
 export interface RecurringData {
     book: RecurringBook;

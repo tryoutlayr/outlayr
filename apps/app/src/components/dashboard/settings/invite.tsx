@@ -16,11 +16,11 @@ import { Avatar } from "panelui-web/avatar";
 import { Button } from "panelui-web/button";
 import { Dialog } from "panelui-web/dialog";
 import { Table } from "panelui-web/table";
-import { useToast } from "panelui-web/toast";
 import { useId, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 import { Skeleton } from "skullet/react";
+import { toast } from "sonner";
 
 import { Empty } from "@/components/dashboard/home/empty";
 import { DialogContent } from "@/components/ui/dialog-content";
@@ -57,7 +57,6 @@ const writeSeen = (seenAt: number) => {
 
 function useShareInvite(code: string | null) {
     const copy = useIntlayer("dashboard-invite");
-    const toast = useToast();
     const { locale } = useLocale();
     return async () => {
         if (code === null) {
@@ -71,22 +70,21 @@ function useShareInvite(code: string | null) {
         }
         try {
             await navigator.clipboard.writeText(text);
-            toast.add({ title: copy.copied.value });
+            toast(copy.copied.value);
         } catch {
-            toast.add({ title: copy.copyFailed.value, type: "destructive" });
+            toast.error(copy.copyFailed.value);
         }
     };
 }
 
 function CopyRow({ label, mono }: { label: ReactNode; mono: string }) {
     const copy = useIntlayer("dashboard-invite");
-    const toast = useToast();
     const write = async () => {
         try {
             await navigator.clipboard.writeText(mono);
-            toast.add({ title: copy.copied.value });
+            toast(copy.copied.value);
         } catch {
-            toast.add({ title: copy.copyFailed.value, type: "destructive" });
+            toast.error(copy.copyFailed.value);
         }
     };
     return (
@@ -113,7 +111,6 @@ function ClaimBody({
     onRefused: (reason: Refusal) => void;
 }) {
     const copy = useIntlayer("dashboard-invite");
-    const toast = useToast();
     const [busy, setBusy] = useState(false);
     const [paid] = useState(() => referralsEarnOnPayment(Date.now()));
     let shared = paid ? copy.claim.sharedFriendPaid : copy.claim.sharedFriend({ days: REFERRAL_DAYS_TO_EARN });
@@ -125,7 +122,7 @@ function ClaimBody({
         const status = await redeemInvite(code);
         setBusy(false);
         if (status === "claimed") {
-            toast.add({ title: copy.claim.claimed.value });
+            toast(copy.claim.claimed.value);
             onClose();
             return;
         }

@@ -14,11 +14,11 @@ import { Dialog } from "panelui-web/dialog";
 import { Menu } from "panelui-web/menu";
 import { Select } from "panelui-web/select";
 import { Table } from "panelui-web/table";
-import { useToast } from "panelui-web/toast";
 import { useState } from "react";
 import type { ComponentType, ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 import { Skeleton } from "skullet/react";
+import { toast } from "sonner";
 
 import { timeOfDay } from "@/components/dashboard/home/format";
 import { useEntryDay } from "@/components/dashboard/import/file-parts";
@@ -476,7 +476,6 @@ type FileHandler = (account: Shown, accountId: string) => void;
 function useBankLink(accounts: readonly LinkedBankAccount[]) {
     const copy = useIntlayer("dashboard-banks");
     const { locale } = useLocale();
-    const toast = useToast();
     const labelOf = useCatchAllLabel();
     const [step, setStep] = useState<Step | null>(null);
     const [busy, setBusy] = useState(false);
@@ -491,12 +490,12 @@ function useBankLink(accounts: readonly LinkedBankAccount[]) {
                 if (outcome.added.length > 0) {
                     setStep({ added: new Set(outcome.added), bank, kind: "result" });
                     if (stillExpired) {
-                        toast.add({ title: copy.stillExpired({ bank }).value, type: "warning" });
+                        toast.warning(copy.stillExpired({ bank }).value);
                     }
                 } else if (stillExpired) {
                     fail("expired");
                 } else {
-                    toast.add({ title: copy.signedInAgain({ bank }).value });
+                    toast(copy.signedInAgain({ bank }).value);
                 }
                 return;
             }
@@ -532,7 +531,6 @@ function useBankLink(accounts: readonly LinkedBankAccount[]) {
 
 export function Banks({ children, header }: { children?: ReactNode; header?: ComponentType<{ action: ReactNode }> }) {
     const copy = useIntlayer("dashboard-banks");
-    const toast = useToast();
     const query = useQuery(bankOverviewQuery);
     const { data } = query;
     const firstLoad = useKeptFailure(query.error, query.isPending);
@@ -566,10 +564,10 @@ export function Banks({ children, header }: { children?: ReactNode; header?: Com
         try {
             const saved = await convexClient().mutation(api.banking.setFilesInto, { accountId, id: account.id });
             if (!saved) {
-                toast.add({ title: copy.filingFailed.value, type: "destructive" });
+                toast.error(copy.filingFailed.value);
             }
         } catch {
-            toast.add({ title: copy.filingFailed.value, type: "destructive" });
+            toast.error(copy.filingFailed.value);
         }
     };
 
@@ -591,11 +589,11 @@ export function Banks({ children, header }: { children?: ReactNode; header?: Com
             .action(api.banking.unlink, { id: account.id })
             .catch(() => false);
         if (unlinked) {
-            toast.add({ title: copy.unlinked({ account: name }).value });
+            toast(copy.unlinked({ account: name }).value);
             return;
         }
         restore();
-        toast.add({ title: copy.unlinkFailed({ account: name }).value, type: "destructive" });
+        toast.error(copy.unlinkFailed({ account: name }).value);
     };
 
     const linkButton = (variant: "default" | "outline") =>

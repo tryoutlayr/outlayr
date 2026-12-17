@@ -3,7 +3,6 @@ import { createFileRoute } from "@tanstack/react-router";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { Toast } from "panelui-web/toast";
 
 import { Paywall } from "@/components/dashboard/paywall/paywall";
 import { Param } from "@/components/dashboard/search-params";
@@ -32,16 +31,14 @@ export const Route = createFileRoute("/_account/pro")({
 function Pro() {
     const { checkout, from, plan, tier, ...campaign } = Route.useSearch();
     return (
-        <Toast.Provider position="bottom-right">
-            <Paywall
-                checkout={checkout}
-                entry={{
-                    campaign,
-                    from,
-                    period: plan ?? "annual",
-                    tier: tier === "banking" ? "pro_banking" : "pro",
-                }}
-            />
-        </Toast.Provider>
+        <Paywall
+            checkout={checkout}
+            entry={{
+                campaign,
+                from,
+                period: plan ?? "annual",
+                tier: tier === "banking" ? "pro_banking" : "pro",
+            }}
+        />
     );
 }

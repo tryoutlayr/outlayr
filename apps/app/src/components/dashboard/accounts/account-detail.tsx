@@ -21,7 +21,6 @@ import { roundMoney } from "@outlayr/money/round";
 import { useMirror } from "@outlayr/shared/lifecycle";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Toast } from "panelui-web/toast";
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
@@ -37,7 +36,7 @@ import { EntrySheet } from "@/components/dashboard/transactions/entry-sheet";
 import type { EntryStart } from "@/components/dashboard/transactions/entry-sheet";
 import { rowOf } from "@/components/dashboard/transactions/model";
 import { RollingMoney } from "@/components/dashboard/transactions/rolling-money";
-import { deleteToasts, useDeleteEntries } from "@/components/dashboard/transactions/use-delete";
+import { useDeleteEntries } from "@/components/dashboard/transactions/use-delete";
 import { CATEGORY_ICONS } from "@/components/ledger/category-icons";
 import { AccountTile } from "@/components/ledger/tiles";
 import { Button } from "@/components/ui/button";
@@ -1529,25 +1528,23 @@ export function AccountDetail({ accountId }: { accountId: string }) {
         );
     }
     return (
-        <Toast.Provider position="bottom-center" toastManager={deleteToasts}>
-            <DebtFlowsProvider>
-                <main className="app-page-in @container flex min-h-dvh min-w-0 flex-col px-4 pb-5 sm:px-6">
-                    <DetailHeader row={row} />
-                    <BalanceBand row={row} />
-                    <BankSaysRow row={row} />
-                    <div className="grid min-w-0 flex-1 grid-cols-1 gap-y-7 py-5 @[48rem]:grid-cols-[minmax(0,62fr)_minmax(0,38fr)] @[48rem]:gap-y-0 @[48rem]:py-0">
-                        <div className="contents @[48rem]:flex @[48rem]:min-w-0 @[48rem]:flex-col @[48rem]:gap-7 @[48rem]:py-5 @[48rem]:pr-7">
-                            <AccountEntriesSection className={card ? ORDER_4 : ORDER_1} row={row} />
-                            {leftExtra}
-                            <InstallmentsSection className={ORDER_5} row={row} />
-                        </div>
-                        <div className="contents @[48rem]:flex @[48rem]:min-w-0 @[48rem]:flex-col @[48rem]:gap-7 @[48rem]:border-l @[48rem]:py-5 @[48rem]:pl-7">
-                            {right}
-                        </div>
+        <DebtFlowsProvider>
+            <main className="app-page-in @container flex min-h-dvh min-w-0 flex-col px-4 pb-5 sm:px-6">
+                <DetailHeader row={row} />
+                <BalanceBand row={row} />
+                <BankSaysRow row={row} />
+                <div className="grid min-w-0 flex-1 grid-cols-1 gap-y-7 py-5 @[48rem]:grid-cols-[minmax(0,62fr)_minmax(0,38fr)] @[48rem]:gap-y-0 @[48rem]:py-0">
+                    <div className="contents @[48rem]:flex @[48rem]:min-w-0 @[48rem]:flex-col @[48rem]:gap-7 @[48rem]:py-5 @[48rem]:pr-7">
+                        <AccountEntriesSection className={card ? ORDER_4 : ORDER_1} row={row} />
+                        {leftExtra}
+                        <InstallmentsSection className={ORDER_5} row={row} />
                     </div>
-                    <FooterActions row={row} />
-                </main>
-            </DebtFlowsProvider>
-        </Toast.Provider>
+                    <div className="contents @[48rem]:flex @[48rem]:min-w-0 @[48rem]:flex-col @[48rem]:gap-7 @[48rem]:border-l @[48rem]:py-5 @[48rem]:pl-7">
+                        {right}
+                    </div>
+                </div>
+                <FooterActions row={row} />
+            </main>
+        </DebtFlowsProvider>
     );
 }

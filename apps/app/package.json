@@ -54,6 +54,7 @@
         "react-intlayer": "catalog:",
         "recharts": "3.8.0",
         "skullet": "0.0.3",
+        "sonner": "^2",
         "sql.js": "^1.13.0",
         "tailwind-merge": "^3.3.1",
         "tailwindcss": "^4.3.3",

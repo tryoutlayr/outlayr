@@ -3,11 +3,11 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { api } from "@outlayr/backend/convex/_generated/api";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "panelui-web/button";
-import { useToast } from "panelui-web/toast";
 import { useReducer, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 import { Skeleton } from "skullet/react";
+import { toast } from "sonner";
 
 import { RadioGroup } from "@/components/ui/radio";
 import { TimeField } from "@/components/ui/time-field";
@@ -66,7 +66,6 @@ export function Notifications() {
     const { sections } = useIntlayer("dashboard-settings");
     const { locale } = useLocale();
     const { clockTime } = useDisplayFormat();
-    const toast = useToast();
     const queryClient = useQueryClient();
     const { data: config } = useQuery(pushConfigQuery);
     const { endpoint, foreign, loading, saved } = useReminder();
@@ -111,7 +110,7 @@ export function Notifications() {
         } catch {
             setDraft(previous);
             reread();
-            toast.add({ title: copy.failed.value, type: "destructive" });
+            toast.error(copy.failed.value);
         }
     };
 
@@ -124,7 +123,7 @@ export function Notifications() {
             }
         } catch {
             setDraft(previous);
-            toast.add({ title: copy.failed.value, type: "destructive" });
+            toast.error(copy.failed.value);
         }
     };
 

@@ -13,10 +13,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLoaderData, useMatch, useSearch } from "@tanstack/react-router";
 import { Badge } from "panelui-web/badge";
 import { Button } from "panelui-web/button";
-import { useToast } from "panelui-web/toast";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 import { Skeleton } from "skullet/react";
+import { toast } from "sonner";
 
 import { BuyPanel } from "@/components/dashboard/paywall/buy-panel";
 import { LogoMark } from "@/components/logo-mark";
@@ -265,17 +265,16 @@ function BankSync({ plan }: { plan: Held }) {
 function Payments({ plan }: { plan: Held }) {
     const copy = useIntlayer("plan");
     const { date, money } = useFormat();
-    const toast = useToast();
     const client = useQueryClient();
     const restore = useMutation({
         mutationFn: () => convexClient().action(api.billing.restore, {}),
-        onError: () => toast.add({ title: copy.failed.value, type: "destructive" }),
+        onError: () => toast.error(copy.failed.value),
         onSuccess: async (answer) => {
             if (answer === "failed") {
-                toast.add({ title: copy.failed.value, type: "destructive" });
+                toast.error(copy.failed.value);
                 return;
             }
-            toast.add({ title: answer === "restored" ? copy.restored.value : copy.nothingRestored.value });
+            toast(answer === "restored" ? copy.restored.value : copy.nothingRestored.value);
             await client.invalidateQueries({ queryKey: planQuery.queryKey });
         },
     });

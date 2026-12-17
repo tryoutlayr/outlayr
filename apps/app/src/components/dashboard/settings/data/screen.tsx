@@ -18,6 +18,7 @@ import { useId, useRef, useState } from "react";
 import type { DragEvent } from "react";
 import { useIntlayer } from "react-intlayer";
 import { Skeleton } from "skullet/react";
+import { toast } from "sonner";
 
 import { Empty } from "@/components/dashboard/home/empty";
 import { useDateFormat } from "@/components/dashboard/home/format";
@@ -36,7 +37,7 @@ import { useDisplayFormat } from "@/lib/ledger-settings";
 import { pushRows } from "@/lib/ledger-write";
 import { settleJob } from "@/lib/settle";
 
-import { settingsNotices, settingsToasts } from "../categories/write";
+import { settingsNotices } from "../categories/write";
 import { ChoiceRow, Row, SectionHead, SettingsCard, Tray } from "../parts";
 import {
     archiveFileName,
@@ -174,7 +175,7 @@ function ExportTab() {
             },
             {
                 done: () => setBusy(false),
-                failed: () => settingsToasts.add({ title: copy.failed.value, type: "destructive" }),
+                failed: () => toast.error(copy.failed.value),
             }
         );
     };
@@ -308,11 +309,11 @@ function RestoreTab({ onExport }: { onExport: () => void }) {
                 await pushRows(dbClient, pushes, (done) => setProgress({ done, total: pushes.length }));
                 queryClient.removeQueries({ queryKey: DELETED_KEY });
                 setPicked(null);
-                settingsToasts.add({ title: copy.done.value });
+                toast(copy.done.value);
             },
             {
                 done: () => setRestoring(false),
-                failed: () => settingsToasts.add({ title: copy.failed.value, type: "destructive" }),
+                failed: () => toast.error(copy.failed.value),
             }
         );
     };

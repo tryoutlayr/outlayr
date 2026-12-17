@@ -14,6 +14,7 @@ import { Button } from "panelui-web/button";
 import { useRef, useState } from "react";
 import type { ComponentProps, ReactNode, RefObject } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
+import { toast } from "sonner";
 
 import { useAccountFlows } from "@/components/dashboard/accounts/flows";
 import { download } from "@/components/dashboard/download";
@@ -65,7 +66,7 @@ import type { SavedView } from "./saved-views";
 import { merchantParam, pageQueryOf, patched } from "./search";
 import type { PageQuery, PageSearch, SearchPatch } from "./search";
 import { SelectionScope } from "./selection-scope";
-import { deleteToasts, useDeleteEntries } from "./use-delete";
+import { useDeleteEntries } from "./use-delete";
 import { useEntryAuthors } from "./use-entry-authors";
 import type { EntryAuthors } from "./use-entry-authors";
 import { useHandler } from "./use-handler";
@@ -937,7 +938,7 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
 
     useOnChange([filterKey, pickedIds.size], ([key], [previous, count]) => {
         if (key !== previous && count > 0) {
-            deleteToasts.add({ title: <span>{actions.selectChanged.value}</span> });
+            toast(<span>{actions.selectChanged.value}</span>);
         }
     });
 

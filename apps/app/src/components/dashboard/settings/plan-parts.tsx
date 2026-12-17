@@ -1,10 +1,10 @@
 import { api } from "@outlayr/backend/convex/_generated/api";
 import { wall } from "@outlayr/money/ledger-zone";
 import { useMutation } from "@tanstack/react-query";
-import { useToast } from "panelui-web/toast";
 import type { ReactNode } from "react";
 import { useContext } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
+import { toast } from "sonner";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import type { planQuery } from "@/lib/account-state";
@@ -45,17 +45,16 @@ export function useFormat() {
 }
 
 export function usePortal(upgrade?: { country: string | null }) {
-    const toast = useToast();
     const { failed } = useIntlayer("plan");
     return useMutation({
         mutationFn: () =>
             convexClient().action(api.billing.openPortal, upgrade ? { country: upgrade.country, flow: "upgrade" } : {}),
-        onError: () => toast.add({ title: failed.value, type: "destructive" }),
+        onError: () => toast.error(failed.value),
         onSuccess: (url) => {
             if (url) {
                 window.location.assign(url);
             } else {
-                toast.add({ title: failed.value, type: "destructive" });
+                toast.error(failed.value);
             }
         },
     });

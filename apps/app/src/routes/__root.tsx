@@ -25,6 +25,7 @@ import { IntlayerProvider } from "react-intlayer";
 
 import { AppConsentBanner } from "@/components/consent-banner";
 import { LostPage } from "@/components/error-page";
+import { Toaster } from "@/components/ui/sonner";
 import { ENV } from "@/env";
 import { acceptedLanguageTags } from "@/lib/accept-language";
 import { convexUrlsScript } from "@/lib/convex";
@@ -143,6 +144,7 @@ function RootDocument({ children }: { children: ReactNode }) {
             <body className="flex min-h-dvh flex-col">
                 <IntlayerProvider locale={locale}>
                     <div className="flex-1">{children}</div>
+                    <Toaster />
                     <AppConsentBanner />
                 </IntlayerProvider>
                 <Scripts />

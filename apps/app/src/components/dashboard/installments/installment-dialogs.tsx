@@ -12,10 +12,10 @@ import { Button } from "panelui-web/button";
 import { Dialog } from "panelui-web/dialog";
 import { Field } from "panelui-web/field";
 import { Select } from "panelui-web/select";
-import { useToast } from "panelui-web/toast";
 import { useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
+import { toast } from "sonner";
 
 import { DayField, FlowDialog, plainAmount } from "@/components/dashboard/accounts/fields";
 import { useLedgerDb } from "@/components/dashboard/accounts/flows";
@@ -601,7 +601,6 @@ function PayDialog({
     const { ledger } = useDashboard();
     const db = useLedgerDb();
     const committer = useLedgerCommitter();
-    const toast = useToast();
     const { cancel, failed, fee: feeCopy, pay } = useIntlayer("dashboard-installments");
     const { money: format } = useDisplayFormat();
     const dateFormat = useDateFormat();
@@ -661,7 +660,7 @@ function PayDialog({
         };
     const submit = (at: number) => {
         if (paidGone) {
-            toast.add({ title: pay.changed.value });
+            toast(pay.changed.value);
             onClose();
             return;
         }
@@ -673,13 +672,13 @@ function PayDialog({
         const freshViews = planViews(current);
         // Another device can pay the pinned row between render and submit; never retarget a typed fee.
         if (target !== null && freshTarget(freshViews, view.id, target.id) === null) {
-            toast.add({ title: pay.changed.value });
+            toast(pay.changed.value);
             onClose();
             return;
         }
         const freshView = planById(freshViews, view.id);
         if (freshView === null) {
-            toast.add({ title: pay.changed.value });
+            toast(pay.changed.value);
             onClose();
             return;
         }
@@ -695,7 +694,7 @@ function PayDialog({
                 (each) => each.transferId === payment.transferId
             );
             if (!fresh || fresh.free < amount) {
-                toast.add({ title: pay.changed.value });
+                toast(pay.changed.value);
                 onClose();
                 return;
             }
@@ -1076,12 +1075,11 @@ export function InstallmentDialogs({
     onSwitch: (flow: InstallmentFlow) => void;
 }) {
     const { ledger } = useDashboard();
-    const toast = useToast();
     const { pay } = useIntlayer("dashboard-installments");
     const view = planById(planViews(ledger), flow.planId);
     const stale =
         flow.kind === "pay" && flow.installmentId !== undefined && flow.installmentId !== (view?.next?.id ?? null);
-    const changed = () => toast.add({ title: pay.changed.value });
+    const changed = () => toast(pay.changed.value);
     // Another device can pay or delete the row; a dialog for that id must close rather than retarget and keep its fee.
     useOnMount(() => {
         if (stale) {

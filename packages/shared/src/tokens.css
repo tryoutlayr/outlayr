@@ -194,7 +194,7 @@
 }
 
 /* Scoped, not on :root, so apps/site's phone mockups keep the palette above. Toasts portal outside the shell. */
-:is(.app-shell, [data-slot="toast-viewport"]) {
+:is(.app-shell, [data-sonner-toaster]) {
     --color-app-on-tint: #ffffff;
     /* Not canvas tokens: the light-theme guide's popover shadow pair. */
     --color-app-shadow-far: #1c191738;
@@ -207,7 +207,7 @@
     --shadow-app-tint: inset 0 1px 0 #ffffff33;
 }
 
-:root[data-theme="dark"] :is(.app-shell, [data-slot="toast-viewport"]) {
+:root[data-theme="dark"] :is(.app-shell, [data-sonner-toaster]) {
     --color-app-bg: #131209;
     --color-app-group: #1c1b13;
     --color-app-ink: #fafaf9;

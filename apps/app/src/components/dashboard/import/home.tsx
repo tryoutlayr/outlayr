@@ -6,6 +6,7 @@ import { Tabs } from "panelui-web/tabs";
 import { useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
+import { toast } from "sonner";
 
 import { Glyph } from "@/components/dashboard/accounts/glyph";
 import { Empty } from "@/components/dashboard/home/empty";
@@ -18,7 +19,6 @@ import { NotionDialog, useExportUpload, useNotion, useNotionAllowed } from "./no
 import { Card, ImportBar, ImportPage, SourceTile, useFileDrop } from "./parts";
 import { useImportHistory } from "./store";
 import type { ImportRecord, ImportSource } from "./store";
-import { importToasts } from "./toasts";
 import { useImportReconcile, useImportStore } from "./undo";
 
 type Tab = "history" | "new";
@@ -38,18 +38,18 @@ function useOpenFile() {
     const navigate = useNavigate();
     const { home } = useIntlayer("dashboard-import");
     const notionAllowed = useNotionAllowed();
-    const upload = useExportUpload((message) => importToasts.add({ title: message, type: "destructive" }));
+    const upload = useExportUpload((message) => toast.error(message));
     return (file: File, source: ImportSource | null = null) => {
         if (ZIP.test(file.name)) {
             if (notionAllowed) {
                 void upload(file);
             } else {
-                importToasts.add({ title: home.unknownFile.value, type: "destructive" });
+                toast.error(home.unknownFile.value);
             }
             return;
         }
         if (!READABLE.test(file.name) && file.type !== "text/csv" && file.type !== "application/pdf") {
-            importToasts.add({ title: home.unknownFile.value, type: "destructive" });
+            toast.error(home.unknownFile.value);
             return;
         }
         handOff(file);

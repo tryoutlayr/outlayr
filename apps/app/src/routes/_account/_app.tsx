@@ -17,10 +17,10 @@ import type { ErrorComponentProps } from "@tanstack/react-router";
 import { ConvexError } from "convex/values";
 import { Button } from "panelui-web/button";
 import { Table } from "panelui-web/table";
-import { Toast, useToast } from "panelui-web/toast";
 import { Suspense, lazy, useId, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
+import { toast } from "sonner";
 
 import { BrandPage, Centered, SessionEmail } from "@/components/brand-page";
 import { AccountFlowsProvider } from "@/components/dashboard/accounts/flows";
@@ -198,13 +198,13 @@ function App() {
     const { checkout, restore } = Route.useSearch();
     if (!synced) {
         return (
-            <Toast.Provider position="bottom-right">
+            <>
                 <LostProfile profileId={lostProfileId} />
                 {lostProfileId === null ? <ProfileLostNotice /> : null}
                 <Suspense fallback={<AccessPending />}>
                     <Paywall checkout={checkout} restore={restore} />
                 </Suspense>
-            </Toast.Provider>
+            </>
         );
     }
     return <Ledgered />;
@@ -240,7 +240,6 @@ function Ledgered() {
 function Unlocked() {
     const { checkout, restore } = Route.useSearch();
     const navigate = useNavigate();
-    const toast = useToast();
     const { locale } = useLocale();
     const { bankSyncNotYet, bankSyncOn, managePlan, proIsOn, proIsOnTrial } = useIntlayer("paywall");
     const sessionId = checkout !== undefined && checkout !== CHECKOUT_CONFIRMED ? checkout : null;
@@ -262,20 +261,16 @@ function Unlocked() {
                     : null;
             const addOn = plan?.addOn ?? null;
             const bankSync = addOn !== null && HELD_STATES.has(addOn.state);
-            const actionProps = {
-                children: managePlan.value,
+            const action = {
+                label: managePlan.value,
                 onClick: () => navigate({ to: "/settings/plan" }),
             };
             if (bankSync || plan?.tier === "pro_banking") {
-                toast.add({ actionProps, title: bankSyncOn.value, type: "success" });
+                toast.success(bankSyncOn.value, { action });
             } else if (sessionId !== null && (!confirmed || addOn !== null)) {
-                toast.add({ actionProps, title: bankSyncNotYet.value, type: "warning" });
+                toast.warning(bankSyncNotYet.value, { action });
             } else {
-                toast.add({
-                    actionProps,
-                    title: trialEnds === null ? proIsOn.value : proIsOnTrial({ date: trialEnds }).value,
-                    type: "success",
-                });
+                toast.success(trialEnds === null ? proIsOn.value : proIsOnTrial({ date: trialEnds }).value, { action });
             }
             await navigate({
                 replace: true,
@@ -410,7 +405,6 @@ function useLiveLedger(userId: string | undefined, onLanded: (outcome: "landed" 
 }
 
 function LostProfile({ profileId }: { profileId: string | null }) {
-    const toast = useToast();
     const { removed } = useIntlayer("profile-sharing");
     const { deleted } = useIntlayer("profiles");
     useOnMount(() => {
@@ -422,10 +416,11 @@ function LostProfile({ profileId }: { profileId: string | null }) {
         takeProfileLost();
         forgetProfileUnsent(lostId);
         forgetProfileCookie({ data: { profileId: lostId } }).catch(() => undefined);
-        toast.add({
-            title: deletedId === null ? removed.value : deleted.value,
-            type: deletedId === null ? "destructive" : "success",
-        });
+        if (deletedId === null) {
+            toast.error(removed.value);
+        } else {
+            toast.success(deleted.value);
+        }
     });
     return null;
 }
@@ -439,11 +434,10 @@ function PaletteHotkey() {
 }
 
 function ProfileLostNotice() {
-    const toast = useToast();
     const { removed } = useIntlayer("profile-sharing");
     useOnMount(() => {
         if (takeProfileLost()) {
-            toast.add({ title: removed.value, type: "destructive" });
+            toast.error(removed.value);
         }
     });
     return null;
@@ -550,32 +544,30 @@ function LiveDashboard({ bare, books, children }: { bare: boolean; books: Ledger
     return (
         <DashboardContext value={dashboard}>
             <StatusBarsProvider>
-                <Toast.Provider position="bottom-right">
-                    <NoticesProvider>
-                        <DashboardShell bare={bare}>
-                            <Unlocked />
-                            <AccountFlowsProvider>
-                                {staleLanding ? (
-                                    <StaleLine
-                                        at={loaded.asOf}
-                                        error={staleLanding}
-                                        onRetry={retryStale}
-                                        retrying={retrying}
-                                    />
-                                ) : null}
-                                {content}
-                                <PaletteHotkey />
-                                <LimitPaywallHost />
-                                <Suspense fallback={null}>
-                                    <CommandPalette />
-                                </Suspense>
-                                <SyncCard />
-                                <LostProfile profileId={loaded.lostProfileId} />
-                                <ProfileLostNotice />
-                            </AccountFlowsProvider>
-                        </DashboardShell>
-                    </NoticesProvider>
-                </Toast.Provider>
+                <NoticesProvider>
+                    <DashboardShell bare={bare}>
+                        <Unlocked />
+                        <AccountFlowsProvider>
+                            {staleLanding ? (
+                                <StaleLine
+                                    at={loaded.asOf}
+                                    error={staleLanding}
+                                    onRetry={retryStale}
+                                    retrying={retrying}
+                                />
+                            ) : null}
+                            {content}
+                            <PaletteHotkey />
+                            <LimitPaywallHost />
+                            <Suspense fallback={null}>
+                                <CommandPalette />
+                            </Suspense>
+                            <SyncCard />
+                            <LostProfile profileId={loaded.lostProfileId} />
+                            <ProfileLostNotice />
+                        </AccountFlowsProvider>
+                    </DashboardShell>
+                </NoticesProvider>
             </StatusBarsProvider>
         </DashboardContext>
     );
@@ -636,11 +628,9 @@ function NotSynced({ error }: ErrorComponentProps) {
     const failure = error instanceof Error ? error : new Error(String(error));
     if (proRequired(failure)) {
         return (
-            <Toast.Provider position="bottom-right">
-                <Suspense fallback={<AccessPending />}>
-                    <Paywall checkout={checkout} restore={restore} />
-                </Suspense>
-            </Toast.Provider>
+            <Suspense fallback={<AccessPending />}>
+                <Paywall checkout={checkout} restore={restore} />
+            </Suspense>
         );
     }
     return <LedgerFailure error={failure} />;

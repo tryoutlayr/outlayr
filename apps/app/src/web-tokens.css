@@ -69,7 +69,7 @@
 }
 
 :root[data-theme="dark"],
-:root[data-theme="dark"] :is(.app-shell, [data-slot="toast-viewport"]) {
+:root[data-theme="dark"] :is(.app-shell, [data-sonner-toaster]) {
     --color-app-bg: #1c1b18;
     --color-app-group: #242320;
     --color-app-rail: #151411;
@@ -89,8 +89,8 @@
     --color-app-kept: #b6a4ff;
 }
 
-:root :is(.app-shell, [data-slot="toast-viewport"]),
-:root[data-theme="dark"] :is(.app-shell, [data-slot="toast-viewport"]) {
+:root :is(.app-shell, [data-sonner-toaster]),
+:root[data-theme="dark"] :is(.app-shell, [data-sonner-toaster]) {
     /* The shared dark palette sets a local tint. Inherit the user's choice across nested shells and portals. */
     --color-app-tint: inherit;
     --color-app-on-tint: inherit;

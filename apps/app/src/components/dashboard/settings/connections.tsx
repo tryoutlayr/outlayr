@@ -10,11 +10,11 @@ import { Link } from "@tanstack/react-router";
 import { Button } from "panelui-web/button";
 import { Dialog } from "panelui-web/dialog";
 import { Table } from "panelui-web/table";
-import { useToast } from "panelui-web/toast";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 import { Skeleton } from "skullet/react";
+import { toast } from "sonner";
 
 import { Empty } from "@/components/dashboard/home/empty";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -38,13 +38,12 @@ interface Agent {
 
 function useCopyServer() {
     const copy = useIntlayer("dashboard-connections");
-    const toast = useToast();
     return async () => {
         try {
             await navigator.clipboard.writeText(SERVER);
-            toast.add({ title: copy.copied.value });
+            toast(copy.copied.value);
         } catch {
-            toast.add({ title: copy.copyFailed.value, type: "destructive" });
+            toast.error(copy.copyFailed.value);
         }
     };
 }
@@ -172,7 +171,6 @@ export function Connections() {
     const copy = useIntlayer("dashboard-connections");
     const webhooks = useIntlayer("dashboard-webhooks");
     const { locale } = useLocale();
-    const toast = useToast();
     const access = useAccessLabel();
     const [connecting, setConnecting] = useState(false);
     const [target, setTarget] = useState<Agent | null>(null);
@@ -194,19 +192,19 @@ export function Connections() {
         });
 
     const disconnect = async (agent: Agent) => {
-        const disconnected = { title: copy.disconnected({ name: agent.name ?? copy.agent.value }).value };
+        const disconnected = copy.disconnected({ name: agent.name ?? copy.agent.value }).value;
         setDisconnecting(false);
         setGone((current) => new Set(current).add(agent.id));
         try {
             await convexClient().mutation(api.mcp.revokeConnection, { id: agent.id });
-            toast.add(disconnected);
+            toast(disconnected);
         } catch {
             setGone((current) => {
                 const next = new Set(current);
                 next.delete(agent.id);
                 return next;
             });
-            toast.add({ title: copy.disconnectFailed.value, type: "destructive" });
+            toast.error(copy.disconnectFailed.value);
         }
     };
 

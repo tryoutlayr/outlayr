@@ -1,8 +1,8 @@
 import Calendar03Icon from "@hugeicons/core-free-icons/Calendar03Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { useToast } from "panelui-web/toast";
 import { useState, useTransition } from "react";
 import { useIntlayer } from "react-intlayer";
+import { toast } from "sonner";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -35,7 +35,6 @@ export function EveryDayTrigger({ className }: { className?: string }) {
     const { filters } = useDashboard();
     const copy = useIntlayer("dashboard-home");
     const { crash } = useIntlayer("dashboard-shell");
-    const toast = useToast();
     const [open, setOpen] = useState(false);
     const [panel, setPanel] = useState<CalendarModule | null>(null);
     const [pending, startTransition] = useTransition();
@@ -49,10 +48,8 @@ export function EveryDayTrigger({ className }: { className?: string }) {
             try {
                 setPanel(await prepareCalendar());
             } catch {
-                toast.add({
-                    actionProps: { children: crash.reload.value, onClick: () => window.location.reload() },
-                    title: crash.title.value,
-                    type: "destructive",
+                toast.error(crash.title.value, {
+                    action: { label: crash.reload.value, onClick: () => window.location.reload() },
                 });
             }
         });

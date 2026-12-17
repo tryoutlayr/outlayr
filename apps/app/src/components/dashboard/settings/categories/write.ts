@@ -1,5 +1,4 @@
 import { api } from "@outlayr/backend/convex/_generated/api";
-import { createToaster } from "panelui-web/toast";
 import { useIntlayer } from "react-intlayer";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
@@ -23,9 +22,7 @@ import type { Category } from "./model";
 
 export type RemoveOutcome = "changed" | "deleted" | "gone" | "linked";
 
-export const settingsToasts = createToaster();
-
-export const settingsNotices: ToastSurface = { holdMs: 10_000, toasts: settingsToasts };
+export const settingsNotices: ToastSurface = { holdMs: 10_000 };
 
 async function budgetPlansOf(categoryId: string) {
     const plans: PlanRow[] = [];

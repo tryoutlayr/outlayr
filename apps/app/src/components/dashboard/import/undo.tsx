@@ -4,6 +4,7 @@ import { AlertDialog } from "panelui-web/alert-dialog";
 import { useSyncExternalStore } from "react";
 import type { ReactElement } from "react";
 import { useIntlayer } from "react-intlayer";
+import { toast } from "sonner";
 
 import { Fact } from "@/components/dashboard/accounts/fields";
 import { accountRows } from "@/components/dashboard/accounts/model";
@@ -19,7 +20,6 @@ import { draftStore } from "./draft";
 import { isInFlight, markInFlight, reconciledRepair, reconciledUndo, syncedIds } from "./repair";
 import { importStore, undoable } from "./store";
 import type { ImportRecord, ImportStore } from "./store";
-import { importToasts } from "./toasts";
 import { balanceAfterRemoval, removedValue } from "./undo-value";
 
 export function useUserId() {
@@ -56,12 +56,12 @@ export function useUndoImport() {
         }
         const latest = store.snapshot().find((row) => row.id === record.id) ?? record;
         if (latest.repairPending) {
-            importToasts.add({ title: history.undoRepairPending.value, type: "destructive" });
+            toast.error(history.undoRepairPending.value);
             return;
         }
         const target = undoable(store.snapshot());
         if (target?.id !== latest.id) {
-            importToasts.add({ title: history.onlyLast.value, type: "destructive" });
+            toast.error(history.onlyLast.value);
             return;
         }
         const now = Date.now();
@@ -85,9 +85,8 @@ export function useUndoImport() {
                   now
               );
         store.change(target.id, { undoPending: true, undoneAt: now });
-        const toastId = importToasts.add({
-            actionProps: { children: history.dismiss.value, onClick: () => importToasts.close(toastId) },
-            title: history.importUndone.value,
+        const toastId = toast(history.importUndone.value, {
+            action: { label: history.dismiss.value, onClick: () => toast.dismiss(toastId) },
         });
         const release = markInFlight(target.id);
         void committer
@@ -98,8 +97,8 @@ export function useUndoImport() {
                     return;
                 }
                 store.change(target.id, { undoPending: false, undoneAt: null });
-                importToasts.close(toastId);
-                importToasts.add({ title: history.undoFailed.value, type: "destructive" });
+                toast.dismiss(toastId);
+                toast.error(history.undoFailed.value);
             })
             .finally(release);
     };

@@ -251,6 +251,9 @@ importers:
       skullet:
         specifier: 0.0.3
         version: 0.0.3(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      sonner:
+        specifier: ^2
+        version: 2.0.8(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       sql.js:
         specifier: ^1.13.0
         version: 1.13.0

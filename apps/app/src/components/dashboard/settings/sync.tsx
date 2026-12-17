@@ -5,10 +5,10 @@ import { Avatar } from "panelui-web/avatar";
 import { Badge } from "panelui-web/badge";
 import { Button } from "panelui-web/button";
 import { Kpi } from "panelui-web/kpi";
-import { useToast } from "panelui-web/toast";
 import { useSyncExternalStore } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 import { Skeleton } from "skullet/react";
+import { toast } from "sonner";
 
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
 import { useProfile } from "@/lib/account-state";
@@ -49,7 +49,6 @@ export function Sync() {
     const { clockTime } = useDisplayFormat();
     const committer = useLedgerCommitter();
     const user = useProfile();
-    const toast = useToast();
     const { transactions } = useLedgerBooks();
     const { lastSyncedAt, peak, status, waiting } = useSyncExternalStore(subscribeSync, readSync, serverSync);
     const now = useSyncExternalStore(subscribeMinute, currentMinute, serverMinute);
@@ -57,7 +56,7 @@ export function Sync() {
     const sendNow = () => {
         committer.resume();
         if (status === "upToDate") {
-            toast.add({ title: copy.sent.value });
+            toast(copy.sent.value);
         }
     };
 

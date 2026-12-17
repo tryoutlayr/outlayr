@@ -10,11 +10,11 @@ import { Dialog } from "panelui-web/dialog";
 import { Field } from "panelui-web/field";
 import { Input } from "panelui-web/input";
 import { Table } from "panelui-web/table";
-import { useToast } from "panelui-web/toast";
 import { useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 import { Skeleton } from "skullet/react";
+import { toast } from "sonner";
 
 import { useDateFormat } from "@/components/dashboard/home/format";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -162,7 +162,6 @@ function WebhookSections({
     title: ReactNode;
 }) {
     const copy = useIntlayer("dashboard-webhooks");
-    const toast = useToast();
     const day = useWebhookDay();
     const [tokenBusy, setTokenBusy] = useState(false);
     const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(() => new Set());
@@ -180,14 +179,14 @@ function WebhookSections({
         setResigning(null);
     }
 
-    const fail = () => toast.add({ title: copy.failed.value, type: "destructive" });
+    const fail = () => toast.error(copy.failed.value);
 
     const copyText = async (value: string) => {
         try {
             await navigator.clipboard.writeText(value);
-            toast.add({ title: copy.copied.value });
+            toast(copy.copied.value);
         } catch {
-            toast.add({ title: copy.copyFailed.value, type: "destructive" });
+            toast.error(copy.copyFailed.value);
         }
     };
 
@@ -245,7 +244,7 @@ function WebhookSections({
             async () => {
                 const sent = await convexClient().mutation(api.webhooks.testEndpoint, { endpointId: endpoint._id });
                 if (!sent) {
-                    toast.add({ title: copy.testSoon.value });
+                    toast(copy.testSoon.value);
                 }
             },
             { done: () => markBusy(endpoint._id, false), failed: fail }
@@ -611,13 +610,12 @@ function DeliveryCell({ endpoint }: { endpoint: WebhookEndpoint }) {
 
 function ShowOnce({ kind, secret }: { kind: "signing" | "token"; secret: string }) {
     const copy = useIntlayer("dashboard-webhooks");
-    const toast = useToast();
     const write = async () => {
         try {
             await navigator.clipboard.writeText(secret);
-            toast.add({ title: copy.copied.value });
+            toast(copy.copied.value);
         } catch {
-            toast.add({ title: copy.copyFailed.value, type: "destructive" });
+            toast.error(copy.copyFailed.value);
         }
     };
     return (

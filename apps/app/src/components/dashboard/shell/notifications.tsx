@@ -2,10 +2,10 @@ import Settings02Icon from "@hugeicons/core-free-icons/Settings02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Link } from "@tanstack/react-router";
 import { Button } from "panelui-web/button";
-import { useToast } from "panelui-web/toast";
 import { createContext, useContext, useDeferredValue } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
+import { toast } from "sonner";
 
 import { useLedgerDb } from "@/components/dashboard/accounts/flows";
 import { OrderTile } from "@/components/dashboard/installments/parts";
@@ -35,7 +35,6 @@ export function NoticesProvider({ children }: { children: ReactNode }) {
     const rawSeen = useMetaValue(SEEN_KEY);
     const nameOf = useSeedName(ledger);
     const db = useLedgerDb();
-    const toast = useToast();
     const failed = useIntlayer("dashboard-shell").notifications.seenFailed.value;
     const book = recurringBookOf(rawBook);
     const feed: Feed | null =
@@ -45,9 +44,7 @@ export function NoticesProvider({ children }: { children: ReactNode }) {
         if (unread === 0) {
             return;
         }
-        writeSettings(db, { [SEEN_KEY]: String(Date.now()) }).catch(() =>
-            toast.add({ title: failed, type: "destructive" })
-        );
+        writeSettings(db, { [SEEN_KEY]: String(Date.now()) }).catch(() => toast.error(failed));
     };
     const value = { feed, markSeen };
     // oxlint-disable-next-line react/jsx-no-constructed-context-values -- the compiler memoizes this value, and useMemo is banned here.

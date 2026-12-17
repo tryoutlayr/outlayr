@@ -7,10 +7,10 @@ import { useMirror } from "@outlayr/shared/lifecycle";
 import { useMatch } from "@tanstack/react-router";
 import { Avatar } from "panelui-web/avatar";
 import { Button } from "panelui-web/button";
-import { useToast } from "panelui-web/toast";
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
+import { toast } from "sonner";
 
 import { figureOf, foldFees } from "@/components/dashboard/home/rows";
 import { ProfileEditor } from "@/components/dashboard/profile/editor";
@@ -311,7 +311,6 @@ function SharingSection({
 }) {
     const copy = useIntlayer("profiles");
     const sharing = useIntlayer("profile-sharing");
-    const toast = useToast();
     const [issued, setIssued] = useState<{ code: string; expiresAt: number } | null>(null);
     const [inviteFailed, setInviteFailed] = useState(false);
     const [removing, setRemoving] = useState<ProfileMember | null>(null);
@@ -361,9 +360,9 @@ function SharingSection({
         }
         try {
             await navigator.clipboard.writeText(inviteLink);
-            toast.add({ title: sharing.invite.copied.value, type: "success" });
+            toast.success(sharing.invite.copied.value);
         } catch {
-            toast.add({ title: sharing.invite.copyFailed.value, type: "destructive" });
+            toast.error(sharing.invite.copyFailed.value);
         }
     };
 
@@ -382,7 +381,7 @@ function SharingSection({
             },
             {
                 done: () => setBusy(false),
-                failed: () => toast.add({ title: sharing.members.removeFailed.value, type: "destructive" }),
+                failed: () => toast.error(sharing.members.removeFailed.value),
             }
         );
     };
@@ -452,7 +451,6 @@ function SharingSection({
 export function ProfileSettings() {
     const copy = useIntlayer("profiles");
     const sharing = useIntlayer("profile-sharing");
-    const toast = useToast();
     const loaded = useMatch({ from: "/_account/_app", select: (match) => match.loaderData, shouldThrow: false });
     const profileId = loaded?.profileId ?? null;
     const viewerId = loaded?.userId ?? null;
@@ -481,7 +479,7 @@ export function ProfileSettings() {
         try {
             await deleteProfile(active);
         } catch {
-            toast.add({ title: copy.deleteFailed.value, type: "destructive" });
+            toast.error(copy.deleteFailed.value);
             setConfirming(false);
             setBusy(false);
             return;
@@ -490,7 +488,7 @@ export function ProfileSettings() {
         try {
             await removeProfileAndSwitch(active.id);
         } catch {
-            toast.add({ title: copy.switchFailed.value, type: "destructive" });
+            toast.error(copy.switchFailed.value);
             setConfirming(false);
             setBusy(false);
         }
@@ -502,7 +500,7 @@ export function ProfileSettings() {
         }
         setBusy(true);
         if (!(await committer.flushAll())) {
-            toast.add({ title: sharing.leave.unsynced.value, type: "destructive" });
+            toast.error(sharing.leave.unsynced.value);
             setLeaving(false);
             setBusy(false);
             return;
@@ -510,7 +508,7 @@ export function ProfileSettings() {
         try {
             await convexClient().mutation(api.profileSharing.leave, { profileId });
         } catch {
-            toast.add({ title: sharing.leave.failed.value, type: "destructive" });
+            toast.error(sharing.leave.failed.value);
             setLeaving(false);
             setBusy(false);
             return;
@@ -518,7 +516,7 @@ export function ProfileSettings() {
         try {
             await removeProfileAndSwitch(profileId);
         } catch {
-            toast.add({ title: copy.switchFailed.value, type: "destructive" });
+            toast.error(copy.switchFailed.value);
             setLeaving(false);
             setBusy(false);
         }

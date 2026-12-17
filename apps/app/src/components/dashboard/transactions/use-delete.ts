@@ -1,4 +1,3 @@
-import { createToaster } from "panelui-web/toast";
 import { useIntlayer } from "react-intlayer";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
@@ -8,10 +7,7 @@ import type { Ledger } from "@/lib/dashboard-series-ledger";
 import { deletionOf } from "@/lib/delete-writes";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 
-// Held outside React: useToast() subscribes its caller, and subscribing this screen loops the renderer.
-export const deleteToasts = createToaster();
-
-export const entryNotices: ToastSurface = { holdMs: 6000, toasts: deleteToasts };
+export const entryNotices: ToastSurface = { holdMs: 6000 };
 
 /** Hides entries at once in a held commit, so Undo is a local rollback. */
 function detailOf(ledger: Ledger, ids: readonly string[], money: ReturnType<typeof useDisplayFormat>["money"]) {

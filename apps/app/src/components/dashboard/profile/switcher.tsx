@@ -7,10 +7,10 @@ import UserAdd01Icon from "@hugeicons/core-free-icons/UserAdd01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useQuery } from "@tanstack/react-query";
 import { useMatch, useNavigate } from "@tanstack/react-router";
-import { useToast } from "panelui-web/toast";
 import { useState } from "react";
 import type { ReactElement } from "react";
 import { useIntlayer } from "react-intlayer";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -39,7 +39,6 @@ export function ProfileSwitcher({ render }: { render?: ReactElement }) {
     const registry = useQuery(profilesQuery);
     const free = useFreePlan();
     const navigate = useNavigate();
-    const toast = useToast();
     const joinedProfiles = useJoinedProfiles();
     const sharing = useProfileSharingEnabled();
     const [creating, setCreating] = useState(false);
@@ -62,7 +61,7 @@ export function ProfileSwitcher({ render }: { render?: ReactElement }) {
         try {
             await switchToProfile(next);
         } catch {
-            toast.add({ title: copy.switchFailed.value, type: "destructive" });
+            toast.error(copy.switchFailed.value);
         }
     };
 

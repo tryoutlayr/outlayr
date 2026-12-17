@@ -11,10 +11,10 @@ import { SITE_URL } from "@outlayr/shared/urls";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { Badge } from "panelui-web/badge";
 import { Tabs } from "panelui-web/tabs";
-import { useToast } from "panelui-web/toast";
 import type { ReactNode } from "react";
 import { Suspense, lazy } from "react";
 import { useIntlayer } from "react-intlayer";
+import { toast } from "sonner";
 
 import { metaFlag, useMeta } from "@/lib/ledger-settings";
 
@@ -66,14 +66,13 @@ function ActionRow({ icon, label, onClick }: { icon: ReactNode; label: ReactNode
 
 function AboutTabView({ onLicenses }: { onLicenses: () => void }) {
     const copy = useIntlayer("dashboard-about");
-    const toast = useToast();
     const share = async () => {
         if (navigator.canShare?.({ url: SITE_URL })) {
             await navigator.share({ url: SITE_URL }).catch(() => undefined);
             return;
         }
         await navigator.clipboard.writeText(SITE_URL);
-        toast.add({ title: copy.copied.value });
+        toast(copy.copied.value);
     };
     return (
         <>

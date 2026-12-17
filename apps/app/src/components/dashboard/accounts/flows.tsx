@@ -1,9 +1,9 @@
 import { useMirror, useOnMount, useTimers } from "@outlayr/shared/lifecycle";
 import { useRouteContext } from "@tanstack/react-router";
-import { createToaster, Toast } from "panelui-web/toast";
 import { lazy, Suspense, createContext, useContext, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
+import { toast } from "sonner";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { warmChunk } from "@/lib/chunk-reload";
@@ -91,36 +91,29 @@ const FlowDialogs = lazy(loadFlowDialogs);
 const TOAST_MS = 6000;
 export const UNDO_HOLD_MS = TOAST_MS * 2;
 
-// Held outside React: useToast() subscribes its caller.
-const flowToasts = createToaster();
-
-function ShowToast({ onDone, toast }: { onDone: () => void; toast: Notice }) {
+function ShowToast({ onDone, notice }: { onDone: () => void; notice: Notice }) {
     const { flows } = useIntlayer("dashboard-accounts");
     const undo = flows.undo.value;
     const timers = useTimers();
-    useMirror([onDone, toast, undo], () => {
-        const id = flowToasts.add({
-            actionProps: toast.onUndo
-                ? {
-                      children: undo,
-                      onClick: () => {
-                          toast.onUndo?.();
-                          onDone();
-                      },
-                  }
-                : undefined,
-            description: toast.detail,
-            timeout: 0,
-            title: toast.text,
-            type: toast.failed ? "destructive" : "success",
-        });
+    useMirror([onDone, notice, undo], () => {
+        const action = notice.onUndo
+            ? {
+                  label: undo,
+                  onClick: () => {
+                      notice.onUndo?.();
+                      onDone();
+                  },
+              }
+            : undefined;
+        const options = { action, description: notice.detail, duration: Infinity };
+        const id = notice.failed ? toast.error(notice.text, options) : toast.success(notice.text, options);
         const stop = timers.after(TOAST_MS, () => {
-            toast.onExpire?.();
+            notice.onExpire?.();
             onDone();
         });
         return () => {
             stop();
-            flowToasts.close(id);
+            toast.dismiss(id);
         };
     });
     return null;
@@ -131,7 +124,7 @@ export function AccountFlowsProvider({ children }: { children: ReactNode }) {
     const [{ flow, open }, setFlow, reopen] = useContext(OpenFlowContext);
     const { ledger } = useDashboard();
     const sortFailed = useIntlayer("dashboard-accounts").flows.reorderFailed.value;
-    const [toast, setToast] = useState<Notice | null>(null);
+    const [notice, setNotice] = useState<Notice | null>(null);
     const db = useLedgerDb();
     const shown = useRef<Notice | null>(null);
     // A click on Add must not wait on the network for its form.
@@ -140,12 +133,12 @@ export function AccountFlowsProvider({ children }: { children: ReactNode }) {
     });
     const clearToast = () => {
         shown.current = null;
-        setToast(null);
+        setNotice(null);
     };
     const show = (next: Notice) => {
         shown.current?.onExpire?.();
         shown.current = next;
-        setToast(next);
+        setNotice(next);
         return () => {
             if (shown.current === next) {
                 clearToast();
@@ -191,12 +184,7 @@ export function AccountFlowsProvider({ children }: { children: ReactNode }) {
                     />
                 </Suspense>
             ) : null}
-            {toast ? <ShowToast onDone={clearToast} toast={toast} /> : null}
-            {/* Inline, because the portal would leave the shell's tokens and the capture mask behind. The wrapper stays
-                see-through and click-through: the inline viewport keeps its height with no toast showing. */}
-            <div className="app-shell ph-no-capture pointer-events-none fixed right-4 bottom-[max(24px,env(safe-area-inset-bottom))] left-4 z-70 flex justify-end bg-transparent! sm:right-6 sm:left-auto sm:w-90 [&_[data-slot=toast]]:pointer-events-auto">
-                <Toast.Provider inline toastManager={flowToasts} />
-            </div>
+            {notice ? <ShowToast notice={notice} onDone={clearToast} /> : null}
         </FlowsContext>
     );
 }

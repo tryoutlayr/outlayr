@@ -1,4 +1,3 @@
-import { createToaster } from "panelui-web/toast";
 import { useIntlayer } from "react-intlayer";
 
 import { useLedgerDb } from "@/components/dashboard/accounts/flows";
@@ -15,9 +14,7 @@ import type { CategoryKinds, Change, Conflict, RuleBook, RuleEntry, RuleStat, Su
 
 import { merchantOf } from "../transactions/entry-form-parts";
 
-export const ruleToasts = createToaster();
-
-export const ruleNotices: ToastSurface = { holdMs: 6000, toasts: ruleToasts, tone: "success" };
+export const ruleNotices: ToastSurface = { holdMs: 6000, tone: "success" };
 
 export interface RulesData {
     book: RuleBook;

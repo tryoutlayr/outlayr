@@ -1,7 +1,7 @@
 import { useMatch } from "@tanstack/react-router";
-import type { createToaster } from "panelui-web/toast";
 import { createElement } from "react";
 import { useIntlayer } from "react-intlayer";
+import { toast } from "sonner";
 
 import { UNDO_HOLD_MS, useAccountFlows, useLedgerDb } from "@/components/dashboard/accounts/flows";
 import { noticedCommits } from "@/lib/commit-notices";
@@ -15,27 +15,30 @@ import { useDashboard } from "./dashboard";
 
 export interface ToastSurface {
     holdMs: number;
-    toasts: ReturnType<typeof createToaster>;
     tone?: "success";
 }
 
-const toastHost = ({ holdMs, toasts, tone }: ToastSurface, undo: string): NoticeHost => ({
+const toastHost = ({ holdMs, tone }: ToastSurface, undo: string): NoticeHost => ({
     holdMs,
     show: ({ detail, failed, onUndo, text }) => {
-        const id = toasts.add({
-            actionProps: onUndo && {
-                children: undo,
-                onClick: () => {
-                    toasts.close(id);
-                    onUndo();
-                },
+        let id: string | number = "";
+        const action = onUndo && {
+            label: undo,
+            onClick: () => {
+                toast.dismiss(id);
+                onUndo();
             },
-            description: detail,
-            timeout: onUndo ? holdMs : undefined,
-            title: createElement("span", null, text),
-            type: failed ? "destructive" : tone,
-        });
-        return () => toasts.close(id);
+        };
+        const options = { action: action || undefined, description: detail, duration: onUndo ? holdMs : undefined };
+        const title = createElement("span", null, text);
+        if (failed) {
+            id = toast.error(title, options);
+        } else if (tone === "success") {
+            id = toast.success(title, options);
+        } else {
+            id = toast(title, options);
+        }
+        return () => toast.dismiss(id);
     },
 });
 
@@ -44,10 +47,10 @@ export function useLedgerCommitter(surface?: ToastSurface) {
     // A pending screen draws the real screen before the loader has answered, so the loader data can be missing.
     const userId = useMatch({ from: "/_account/_app", select: (match) => match.loaderData?.userId });
     const { ledger, strand } = useDashboard();
-    const { toast } = useAccountFlows();
+    const { toast: showNotice } = useAccountFlows();
     const { flows } = useIntlayer("dashboard-accounts");
     const committer = ledgerCommitter(db, userId);
-    const host = surface ? toastHost(surface, flows.undo.value) : { holdMs: UNDO_HOLD_MS, show: toast };
+    const host = surface ? toastHost(surface, flows.undo.value) : { holdMs: UNDO_HOLD_MS, show: showNotice };
     return {
         ...noticedCommits(
             {
