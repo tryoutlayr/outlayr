@@ -2,7 +2,7 @@ import AlertCircleIcon from "@hugeicons/core-free-icons/AlertCircleIcon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { api } from "@outlayr/backend/convex/_generated/api";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useLoaderData, useMatch, useNavigate, useSearch } from "@tanstack/react-router";
+import { Link, useLoaderData, useMatch, useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
@@ -800,8 +800,16 @@ function usePlanCheckout() {
     const { checkout } = useSearch({ from: "/_account/_app", select: (search) => ({ checkout: search.checkout }) });
     const client = useQueryClient();
     const navigate = useNavigate();
+    const router = useRouter();
     const plan = useQuery(planQuery);
-    const dropCheckout = () => navigate({ replace: true, search: ({ checkout: _checkout, ...rest }) => rest, to: "." });
+    // Confirming is async, so the reader may have left this page or started another checkout by the time it answers.
+    const dropCheckout = async () => {
+        const { pathname, search } = router.state.location;
+        if (checkout === undefined || pathname !== "/settings/plan" || search.checkout !== checkout) {
+            return;
+        }
+        await navigate({ replace: true, search: ({ checkout: _checkout, ...rest }) => rest, to: "." });
+    };
     const confirm = useQuery({
         enabled: checkout !== undefined && checkout !== CHECKOUT_CONFIRMED,
         queryFn: async () => {
@@ -819,6 +827,9 @@ function usePlanCheckout() {
         ...confirmationOptions,
     });
     return {
+        clear: () => {
+            void dropCheckout();
+        },
         confirming:
             checkout !== undefined && checkout !== CHECKOUT_CONFIRMED && (confirm.isPending || confirm.isFetching),
         status: (
@@ -835,6 +846,7 @@ function usePlanCheckout() {
 }
 
 interface PlanCheckout {
+    clear: () => void;
     confirming: boolean;
     status: ReactNode;
 }
@@ -857,7 +869,7 @@ function FreePlan({
     }
     const offer = (
         <div className="min-w-0">
-            <BuyPanel confirming={checkout.confirming} />
+            <BuyPanel confirming={checkout.confirming} onRestored={checkout.clear} />
         </div>
     );
     const leftOrder = reason === undefined ? "order-2 @3xl:order-1" : "";
