@@ -14,8 +14,8 @@ import { AuthSplit, ContextPanel } from "@/components/account/auth";
 import { SessionEmail } from "@/components/brand-page";
 import { PERSONAL_LOOK, ProfileTile } from "@/components/dashboard/profile/tile";
 import { signOut } from "@/components/dashboard/shell/account-menu";
+import { RecoveryStatus, useRecovery } from "@/components/ui/recovery";
 import { convexClient } from "@/lib/convex";
-import { errorCode } from "@/lib/error-ref";
 import { readProfileInvite } from "@/lib/profile-invite";
 import type { ProfileInvite } from "@/lib/profile-invite";
 import type { ProfileLook } from "@/lib/profile-registry";
@@ -24,9 +24,9 @@ import type { ClaimStatus } from "@/lib/profile-sharing";
 import { switchToProfile } from "@/lib/profile-switch";
 import { settleJob } from "@/lib/settle";
 
-type JoinKind = "expired" | "full" | "generic" | "invalid" | "lapsed" | "own" | "rateLimited";
+type JoinKind = "expired" | "full" | "generic" | "invalid" | "lapsed" | "own";
 
-const kindOfStatus = (status: ClaimStatus): JoinKind => {
+const kindOfStatus = (status: Exclude<ClaimStatus, "rateLimited">): JoinKind => {
     switch (status) {
         case "claimed":
         case "invalid": {
@@ -40,9 +40,6 @@ const kindOfStatus = (status: ClaimStatus): JoinKind => {
         }
         case "own": {
             return "own";
-        }
-        case "rateLimited": {
-            return "rateLimited";
         }
         case "ownerLapsed": {
             return "lapsed";
@@ -138,6 +135,7 @@ function ProfilePanel({ look, name, ownerName }: { look: ProfileLook; name: stri
 function JoinSheet({ code, invite }: { code: string; invite: NonNullable<ProfileInvite> }) {
     const copy = useIntlayer("profile-sharing");
     const signedIn = useRouteContext({ from: "/_account", select: (context) => context.token !== null });
+    const recovery = useRecovery();
     const [busy, setBusy] = useState(false);
     const [refusal, setRefusal] = useState<JoinKind | null>(null);
     const look = inviteLook(invite.look) ?? PERSONAL_LOOK;
@@ -154,9 +152,10 @@ function JoinSheet({ code, invite }: { code: string; invite: NonNullable<Profile
             window.location.assign(`/login?redirect=${encodeURIComponent(`/join/${code}`)}`);
             return;
         }
-        if (busy) {
+        if (busy || recovery.limited) {
             return;
         }
+        recovery.clear();
         setBusy(true);
         return settleJob(
             async () => {
@@ -165,14 +164,19 @@ function JoinSheet({ code, invite }: { code: string; invite: NonNullable<Profile
                     await switchToProfile(result.profileId, "/");
                     return;
                 }
+                if (result.status === "rateLimited") {
+                    recovery.rateLimit();
+                    return;
+                }
                 setRefusal(kindOfStatus(result.status));
             },
             {
                 done: () => setBusy(false),
-                failed: (error) =>
-                    setRefusal(
-                        error instanceof Error && errorCode(error) === "RATE_LIMITED" ? "rateLimited" : "generic"
-                    ),
+                failed: (error) => {
+                    if (!recovery.fail(error)) {
+                        setRefusal("generic");
+                    }
+                },
             }
         );
     };
@@ -210,13 +214,18 @@ function JoinSheet({ code, invite }: { code: string; invite: NonNullable<Profile
                     <Button
                         aria-busy={busy}
                         className="w-full"
-                        disabled={busy}
+                        disabled={busy || recovery.blocked}
                         onClick={() => join().catch(() => undefined)}
                         size="lg"
                     >
                         {busy ? copy.join.joining : copy.join.action}
                     </Button>
                 </div>
+                <RecoveryStatus
+                    className="mt-3"
+                    failure={recovery.failure}
+                    onRetry={() => join().catch(() => undefined)}
+                />
             </div>
         </AuthSplit>
     );
@@ -306,7 +315,6 @@ function JoinError({
     ownerName: string | null;
 }) {
     const copy = useIntlayer("profile-sharing");
-    const { failures } = useIntlayer("sign-in");
     const text = errorCopy(copy, kind, name, ownerName);
     const profile = look ?? PERSONAL_LOOK;
     return (
@@ -320,9 +328,7 @@ function JoinError({
                     <ProfileTile look={profile} size="2xl" />
                 </span>
                 <h1 className="text-app-figure pt-5 font-semibold tracking-tight">{text.title}</h1>
-                <p className="text-muted-foreground text-app-body pt-2">
-                    {kind === "rateLimited" ? failures.rateLimited : text.body}
-                </p>
+                <p className="text-muted-foreground text-app-body pt-2">{text.body}</p>
                 <Button className="mt-6 w-full" onClick={() => window.location.assign("/")} size="lg">
                     {copy.error.close}
                 </Button>

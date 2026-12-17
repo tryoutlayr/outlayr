@@ -16,6 +16,7 @@ import type { ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
 import { SiteLink } from "@/components/site-link";
+import { useRecovery } from "@/components/ui/recovery";
 import { startCheckout } from "@/lib/billing";
 import { useNumberLocale } from "@/lib/exchange-locale";
 import { paywallPrices } from "@/lib/paywall-prices";
@@ -51,7 +52,8 @@ export function offerOf(mode: ProOfferMode, period: Period): OfferId | null {
 /** The checkout every card uses, so a redirect and an already-Pro answer land in the same place. */
 export function useOfferCheckout(onStarted?: (offer: OfferId) => void, options?: CheckoutOptions) {
     const { session } = useRouteContext({ from: "__root__" });
-    return useMutation({
+    const recovery = useRecovery();
+    const mutation = useMutation({
         mutationFn: async (offer: OfferId) => {
             onStarted?.(offer);
             const answer = await startCheckout(offer, await currentToken(session), options);
@@ -63,7 +65,14 @@ export function useOfferCheckout(onStarted?: (offer: OfferId) => void, options?:
             }
             return answer;
         },
+        onError: (error) => {
+            recovery.fail(error);
+        },
+        onMutate: () => {
+            recovery.clear();
+        },
     });
+    return { ...mutation, recovery };
 }
 
 export function OfferCard({
@@ -192,27 +201,32 @@ export function PurchaseFailed() {
 }
 
 export function OfferLinks({
+    disabled = false,
     emphasizeRestore = false,
     onRestore,
+    recovery,
     restoring = false,
 }: {
+    disabled?: boolean;
     emphasizeRestore?: boolean;
     onRestore?: () => void;
+    recovery?: ReactNode;
     restoring?: boolean;
 }) {
     const copy = useIntlayer("paywall");
     return (
-        <div className="text-muted-foreground text-app-caption flex flex-wrap gap-4">
+        <div className="text-muted-foreground text-app-caption flex flex-wrap items-center gap-4">
             {onRestore ? (
                 <button
                     className={cn("hover:text-foreground disabled:cursor-default", emphasizeRestore && "font-semibold")}
-                    disabled={restoring}
+                    disabled={restoring || disabled}
                     onClick={onRestore}
                     type="button"
                 >
                     {restoring ? copy.restoring : copy.restore}
                 </button>
             ) : null}
+            {recovery}
             <SiteLink className="hover:text-foreground" to="/terms">
                 {copy.terms}
             </SiteLink>
@@ -225,20 +239,30 @@ export function OfferLinks({
 
 export function OfferFooter({
     cta,
+    disabledRestore = false,
     emphasizeRestore = false,
     onRestore,
+    recovery,
     restoring = false,
 }: {
     cta: ReactNode;
+    disabledRestore?: boolean;
     emphasizeRestore?: boolean;
     onRestore?: () => void;
+    recovery?: ReactNode;
     restoring?: boolean;
 }) {
     const copy = useIntlayer("paywall");
     return (
         <div className="border-app-rule mt-4 flex flex-col gap-4 border-t pt-4">
             <div className="flex flex-col gap-1.5">
-                <OfferLinks emphasizeRestore={emphasizeRestore} onRestore={onRestore} restoring={restoring} />
+                <OfferLinks
+                    disabled={disabledRestore}
+                    emphasizeRestore={emphasizeRestore}
+                    onRestore={onRestore}
+                    recovery={recovery}
+                    restoring={restoring}
+                />
                 <p className="text-muted-foreground text-app-caption">{copy.checkoutBy}</p>
             </div>
             <div className="max-sm:bg-app-bg max-sm:sticky max-sm:bottom-0 max-sm:pb-[env(safe-area-inset-bottom)]">

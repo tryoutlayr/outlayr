@@ -10,8 +10,10 @@ import { useIntlayer } from "react-intlayer";
 
 import { Button } from "@/components/ui/button";
 import { FormError } from "@/components/ui/form-error";
+import { RecoveryStatus, useRecovery } from "@/components/ui/recovery";
 import { convexClient } from "@/lib/convex";
 import { FREE_AUTO_LOG, FREE_LIMITS } from "@/lib/free-limits";
+import { isRecoveryError } from "@/lib/recovery";
 
 import { SettingsDialogFrame } from "./dialog-footer";
 import { Figure, useFormat } from "./plan-parts";
@@ -34,6 +36,7 @@ function useCancelPortal() {
     const attempt = useRef(0);
     // Two clicks in one frame both land before the busy state renders.
     const sending = useRef(false);
+    const recovery = useRecovery();
     const portal = useMutation({
         mutationFn: async (mine: number) => {
             const url = await convexClient().action(api.billing.openPortal, {});
@@ -47,16 +50,19 @@ function useCancelPortal() {
         },
         // Offline, a paused request would hold "Opening…" and could redirect long after.
         networkMode: "always",
-        onError: (_error, mine) => {
+        onError: (error, mine) => {
             if (mine === attempt.current) {
                 sending.current = false;
             }
+            recovery.fail(error);
         },
+        onMutate: () => recovery.clear(),
     });
     const { reset } = portal;
     const drop = () => {
         attempt.current += 1;
         sending.current = false;
+        recovery.clear();
         reset();
     };
     useOnUnmount(() => {
@@ -75,13 +81,20 @@ function useCancelPortal() {
         }
     );
     const start = () => {
-        if (sending.current) {
+        if (sending.current || recovery.limited) {
             return;
         }
         sending.current = true;
+        recovery.clear();
         portal.mutate(attempt.current);
     };
-    return { drop, failed: portal.isError, leaving: portal.isPending || portal.isSuccess, start };
+    return {
+        drop,
+        failed: portal.isError && !isRecoveryError(portal.error),
+        leaving: portal.isPending || portal.isSuccess,
+        recovery,
+        start,
+    };
 }
 
 export function ConfirmCancel({
@@ -99,7 +112,8 @@ export function ConfirmCancel({
     const { date } = useFormat();
     const portal = useCancelPortal();
     const cancel = useRef<HTMLButtonElement>(null);
-    const { leaving } = portal;
+    const { leaving, recovery } = portal;
+    const blocked = leaving || recovery.blocked;
     const combined = FREE_AUTO_LOG === FREE_CAPTURES;
     const allowances = combined
         ? [{ free: FREE_AUTO_LOG, label: confirm.autoLog }]
@@ -112,6 +126,19 @@ export function ConfirmCancel({
         onClose();
     };
     const shown = open && expiresAtMs !== null;
+    let notice: ReactNode = null;
+    if (recovery.failure) {
+        notice = (
+            <RecoveryStatus
+                className="app-rise-in"
+                failure={recovery.failure}
+                onRetry={portal.start}
+                provider="Stripe"
+            />
+        );
+    } else if (portal.failed) {
+        notice = <FormError className="app-rise-in">{failed}</FormError>;
+    }
     return (
         <SettingsDialogFrame
             description={confirm.body({
@@ -131,9 +158,13 @@ export function ConfirmCancel({
                     {/* aria-disabled, not disabled, so focus stays on it for the retry. */}
                     <Button
                         aria-busy={leaving}
-                        aria-disabled={leaving}
+                        aria-disabled={blocked}
                         className="aria-disabled:opacity-50"
-                        onClick={portal.start}
+                        onClick={() => {
+                            if (!blocked) {
+                                portal.start();
+                            }
+                        }}
                         type="button"
                         variant="default"
                     >
@@ -178,7 +209,7 @@ export function ConfirmCancel({
                     />
                 </tbody>
             </table>
-            {portal.failed ? <FormError className="app-rise-in">{failed}</FormError> : null}
+            {notice}
         </SettingsDialogFrame>
     );
 }

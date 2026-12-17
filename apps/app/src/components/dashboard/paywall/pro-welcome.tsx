@@ -4,6 +4,7 @@ import { Button } from "panelui-web/button";
 import { useIntlayer, useLocale } from "react-intlayer";
 
 import { usePortal } from "@/components/dashboard/settings/plan-parts";
+import { RecoveryStatus } from "@/components/ui/recovery";
 import { authClient } from "@/lib/auth-client";
 
 import { OfferCard } from "./pro-offer";
@@ -93,15 +94,20 @@ export function ProWelcome() {
                 <Button className="w-full" render={<a aria-label={copy.openWeb.value} href="/" />} size="lg">
                     {copy.openWeb}
                 </Button>
-                <p className="mt-3 text-center">
+                <p className="mt-3 flex flex-wrap items-center justify-center gap-2 text-center">
                     <button
                         className="text-app-caption text-muted-foreground hover:text-foreground disabled:opacity-50"
-                        disabled={portal.isPending}
+                        disabled={portal.isPending || portal.recovery.blocked}
                         onClick={() => portal.mutate()}
                         type="button"
                     >
                         {copy.managePlan}
                     </button>
+                    <RecoveryStatus
+                        failure={portal.recovery.failure}
+                        onRetry={() => portal.mutate()}
+                        provider="Stripe"
+                    />
                 </p>
             </div>
         </OfferCard>

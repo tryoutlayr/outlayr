@@ -21,6 +21,8 @@ import { usePortal } from "@/components/dashboard/settings/plan-parts";
 import { signOut } from "@/components/dashboard/shell/account-menu";
 import { SiteLink } from "@/components/site-link";
 import { LoadError, StaleLine, useKeptFailure } from "@/components/ui/load-error";
+import { RecoveryMessage, RecoveryStatus, useQueryRecovery, useRecovery } from "@/components/ui/recovery";
+import type { RecoveryFailure } from "@/components/ui/recovery";
 import { CHECKOUT_CONFIRMED, HELD_STATES } from "@/lib/billing";
 import { billingDate } from "@/lib/billing-date";
 import { convexClient } from "@/lib/convex";
@@ -29,6 +31,7 @@ import { heldViewOf } from "@/lib/paywall-held";
 import { paywallPrices } from "@/lib/paywall-prices";
 import { joinedLook, joinedProfileOf, useJoinedProfiles } from "@/lib/profile-sharing";
 import { switchToProfile } from "@/lib/profile-switch";
+import { isRecoveryError } from "@/lib/recovery";
 import { cn } from "@/lib/utils";
 
 import { CompareTable, PriceBlock } from "./compare-table";
@@ -92,6 +95,22 @@ function purchaseNotice(
     return buyError || buyKind === "unavailable" ? copy.plansUnavailable : null;
 }
 
+function buyNoticeOf(
+    buy: { data: { kind: string } | undefined; error: Error | null; isError: boolean },
+    restoreFailed: boolean,
+    restoreMessage: ReactNode,
+    copy: NoticeCopy
+) {
+    return purchaseNotice(
+        {
+            buyError: buy.isError && !isRecoveryError(buy.error),
+            buyKind: buy.data?.kind,
+            restoreMessage: restoreFailed ? null : restoreMessage,
+        },
+        copy
+    );
+}
+
 function AccountActions() {
     const copy = useIntlayer("paywall");
     return (
@@ -118,11 +137,15 @@ function formatPrice(price: NonNullable<BillingPlan["price"]>, locale: string) {
 }
 
 function PlanPending({
+    disabledRestore,
     onRestore,
+    recovery,
     restoreMessage,
     restoring,
 }: {
+    disabledRestore: boolean;
     onRestore: () => void;
+    recovery: ReactNode;
     restoreMessage: ReactNode;
     restoring: boolean;
 }) {
@@ -152,7 +175,9 @@ function PlanPending({
                         period="annual"
                     />
                 }
+                disabledRestore={disabledRestore}
                 onRestore={onRestore}
+                recovery={recovery}
                 restoring={restoring}
             />
         </OfferCard>
@@ -160,11 +185,15 @@ function PlanPending({
 }
 
 function PlanUnbilled({
+    disabledRestore,
     onRestore,
+    recovery,
     restoreMessage,
     restoring,
 }: {
+    disabledRestore: boolean;
     onRestore: () => void;
+    recovery: ReactNode;
     restoreMessage: ReactNode;
     restoring: boolean;
 }) {
@@ -179,7 +208,12 @@ function PlanUnbilled({
                 {copy.tryAgain}
             </Button>
             <div className="border-app-rule mt-4 border-t pt-4">
-                <OfferLinks onRestore={onRestore} restoring={restoring} />
+                <OfferLinks
+                    disabled={disabledRestore}
+                    onRestore={onRestore}
+                    recovery={recovery}
+                    restoring={restoring}
+                />
             </div>
         </OfferCard>
     );
@@ -257,16 +291,26 @@ function LifetimePro({
 }) {
     const copy = useIntlayer("paywall");
     const { locale } = useLocale();
+    const refreshRecovery = useRecovery();
     const refresh = useMutation({
         mutationFn: () => convexClient().action(api.billing.restore, {}),
+        onError: (error) => {
+            refreshRecovery.fail(error);
+        },
+        onMutate: () => refreshRecovery.clear(),
         onSuccess: (answer) => {
             if (answer === "restored") {
                 window.location.assign("/?restore=confirmed");
             }
         },
     });
+    const manageRecovery = useRecovery();
     const manage = useMutation({
         mutationFn: () => convexClient().action(api.billing.openPortal, {}),
+        onError: (error) => {
+            manageRecovery.fail(error);
+        },
+        onMutate: () => manageRecovery.clear(),
         onSuccess: (url) => {
             if (url) {
                 window.location.assign(url);
@@ -274,7 +318,9 @@ function LifetimePro({
         },
     });
     const unconfirmed =
-        refresh.isError || (refresh.isSuccess && refresh.data !== "restored") || (unconfirmedAtStart && refresh.isIdle);
+        (refresh.isError && !isRecoveryError(refresh.error)) ||
+        (refresh.isSuccess && refresh.data !== "restored") ||
+        (unconfirmedAtStart && refresh.isIdle);
     const units = { annual: copy.perYear, lifetime: copy.once, monthly: copy.perMo };
     const rows = [
         plan.plan ? ([copy.plans.label, copy.plans[plan.plan]] as const) : null,
@@ -325,20 +371,38 @@ function LifetimePro({
                                 <Notice text={copy.alreadyNotConfirmed} />
                             </div>
                         ) : null}
-                        <div className="mt-6 flex flex-wrap items-center justify-end gap-2">
-                            {plan.store === "stripe" ? (
+                        <div className="mt-6 flex flex-col gap-2">
+                            <div className="flex flex-wrap items-center justify-end gap-2">
+                                {plan.store === "stripe" ? (
+                                    <Button
+                                        disabled={manage.isPending || manageRecovery.blocked}
+                                        onClick={() => manage.mutate()}
+                                        size="lg"
+                                        variant="outline"
+                                    >
+                                        {copy.managePlan}
+                                    </Button>
+                                ) : null}
                                 <Button
-                                    disabled={manage.isPending}
-                                    onClick={() => manage.mutate()}
+                                    disabled={refresh.isPending || refreshRecovery.blocked}
+                                    onClick={() => refresh.mutate()}
                                     size="lg"
-                                    variant="outline"
                                 >
-                                    {copy.managePlan}
+                                    {unconfirmed ? copy.checkAgain : copy.openDashboard}
                                 </Button>
-                            ) : null}
-                            <Button disabled={refresh.isPending} onClick={() => refresh.mutate()} size="lg">
-                                {unconfirmed ? copy.checkAgain : copy.openDashboard}
-                            </Button>
+                            </div>
+                            <RecoveryStatus
+                                className="justify-end"
+                                failure={manageRecovery.failure}
+                                onRetry={() => manage.mutate()}
+                                provider="Stripe"
+                            />
+                            <RecoveryStatus
+                                className="justify-end"
+                                failure={refreshRecovery.failure}
+                                onRetry={() => refresh.mutate()}
+                                provider="Stripe"
+                            />
                         </div>
                     </OfferCard>
                     <div className="mt-6">
@@ -366,8 +430,13 @@ function AlreadyPro({
     const joined = useJoinedProfiles();
     const loaded = useMatch({ from: "/_account/_app", select: (match) => match.loaderData, shouldThrow: false });
     const onJoined = joinedProfileOf(joined, loaded?.profileId ?? null) !== null;
+    const refreshRecovery = useRecovery();
     const refresh = useMutation({
         mutationFn: () => convexClient().action(api.billing.restore, {}),
+        onError: (error) => {
+            refreshRecovery.fail(error);
+        },
+        onMutate: () => refreshRecovery.clear(),
         onSuccess: (answer) => {
             if (answer === "restored") {
                 window.location.assign("/?restore=confirmed");
@@ -380,7 +449,9 @@ function AlreadyPro({
         return <LifetimePro plan={plan} stale={stale} unconfirmedAtStart={unconfirmedAtStart} />;
     }
     const unconfirmed =
-        refresh.isError || (refresh.isSuccess && refresh.data !== "restored") || (unconfirmedAtStart && refresh.isIdle);
+        (refresh.isError && !isRecoveryError(refresh.error)) ||
+        (refresh.isSuccess && refresh.data !== "restored") ||
+        (unconfirmedAtStart && refresh.isIdle);
     const view = heldViewOf({ addOn: plan.addOn, period: plan.plan, store: plan.store, tier: plan.tier });
     const heldPrice =
         view.priceCoversColumn && plan.price && !unconfirmed
@@ -399,16 +470,31 @@ function AlreadyPro({
                             </div>
                         ) : null}
                         <div className="border-app-rule mt-6 flex flex-col gap-4 border-t pt-4">
-                            <OfferLinks onRestore={() => refresh.mutate()} restoring={refresh.isPending} />
+                            <OfferLinks
+                                disabled={refreshRecovery.blocked}
+                                onRestore={() => refresh.mutate()}
+                                recovery={
+                                    <RecoveryStatus
+                                        failure={refreshRecovery.failure}
+                                        onRetry={() => refresh.mutate()}
+                                        provider="Stripe"
+                                    />
+                                }
+                                restoring={refresh.isPending}
+                            />
                             <div className="flex flex-wrap items-center gap-2">
                                 {plan.store === "stripe" ? (
-                                    <Button disabled={manage.isPending} onClick={() => manage.mutate()} size="lg">
+                                    <Button
+                                        disabled={manage.isPending || manage.recovery.blocked}
+                                        onClick={() => manage.mutate()}
+                                        size="lg"
+                                    >
                                         {copy.managePlan}
                                     </Button>
                                 ) : null}
                                 <Button
                                     className="text-app-tint"
-                                    disabled={refresh.isPending}
+                                    disabled={refresh.isPending || refreshRecovery.blocked}
                                     onClick={() => refresh.mutate()}
                                     size="lg"
                                     variant="outline"
@@ -416,6 +502,16 @@ function AlreadyPro({
                                     {unconfirmed ? copy.checkAgain : copy.openDashboard}
                                 </Button>
                             </div>
+                            <RecoveryStatus
+                                failure={manage.recovery.failure}
+                                onRetry={() => manage.mutate()}
+                                provider="Stripe"
+                            />
+                            <RecoveryStatus
+                                failure={switchPortal.recovery.failure}
+                                onRetry={() => switchPortal.mutate()}
+                                provider="Stripe"
+                            />
                         </div>
                     </OfferCard>
                     <div className="mt-6">
@@ -429,7 +525,7 @@ function AlreadyPro({
                     mode="held"
                     onSwitch={view.canSwitch ? () => switchPortal.mutate() : undefined}
                     period={view.period}
-                    switching={switchPortal.isPending}
+                    switching={switchPortal.isPending || switchPortal.recovery.blocked}
                     tier={view.column}
                 />
             }
@@ -482,7 +578,10 @@ function JoinedProfiles({ personal = false }: { personal?: boolean }) {
 }
 
 function BuyOffer({
+    buyBlocked,
+    buyFailure,
     busy,
+    disabledRestore,
     endedHeading,
     endedSub,
     failed,
@@ -493,10 +592,14 @@ function BuyOffer({
     onPeriod,
     onRestore,
     period,
+    restoreFailure,
     restoring,
     stale,
 }: {
+    buyBlocked: boolean;
+    buyFailure: RecoveryFailure | null;
     busy: boolean;
+    disabledRestore: boolean;
     endedHeading: ReactNode;
     endedSub: ReactNode;
     failed: boolean;
@@ -507,6 +610,7 @@ function BuyOffer({
     onPeriod: (period: Period) => void;
     onRestore: () => void;
     period: Period;
+    restoreFailure: RecoveryFailure | null;
     restoring: boolean;
     stale: PlanStale | null;
 }) {
@@ -582,17 +686,33 @@ function BuyOffer({
                                 {!failed && message ? <Notice text={message} /> : null}
                                 <OfferFooter
                                     cta={
-                                        <OfferCta
-                                            busy={busy}
-                                            disabled={restoring}
-                                            failed={failed}
-                                            mode={mode}
-                                            onClick={onBuy}
-                                            period={period}
-                                        />
+                                        <>
+                                            <OfferCta
+                                                busy={busy}
+                                                disabled={restoring || buyBlocked}
+                                                failed={failed}
+                                                mode={mode}
+                                                onClick={onBuy}
+                                                period={period}
+                                            />
+                                            <RecoveryStatus
+                                                className="mt-2"
+                                                failure={buyFailure}
+                                                onRetry={onBuy}
+                                                provider="Stripe"
+                                            />
+                                        </>
                                     }
+                                    disabledRestore={disabledRestore}
                                     emphasizeRestore={failed}
                                     onRestore={onRestore}
+                                    recovery={
+                                        <RecoveryStatus
+                                            failure={restoreFailure}
+                                            onRetry={onRestore}
+                                            provider="Stripe"
+                                        />
+                                    }
                                     restoring={restoring}
                                 />
                             </>
@@ -627,7 +747,13 @@ function PaywallFrame({
         <AuthSplit actions={actions} panel={rail} panelOnCompact rail={rail !== undefined} step={step}>
             <div className="flex flex-col gap-4">
                 {stale ? (
-                    <StaleLine at={stale.at} error={stale.error} onRetry={stale.retry} retrying={stale.retrying} />
+                    <StaleLine
+                        at={stale.at}
+                        error={stale.error}
+                        onRetry={stale.retry}
+                        provider="Stripe"
+                        retrying={stale.retrying}
+                    />
                 ) : null}
                 {card}
             </div>
@@ -696,24 +822,93 @@ function useCheckoutConfirm({ checkout, entry }: PaywallProps) {
     return { confirm, confirming, welcome: entry !== undefined && confirm.data === "unlocked" };
 }
 
-export function Paywall({ checkout, entry, restore: restored }: PaywallProps) {
-    const copy = useIntlayer("paywall");
-    const expiry = useExpiry();
-    const plan = usePlan();
-    const { buy, mode, period, setPeriod } = usePaywallOffer({ checkout, entry });
-    const { confirm, confirming, welcome } = useCheckoutConfirm({ checkout, entry });
+function usePaywallRestore() {
+    const recovery = useRecovery();
     const restore = useMutation({
         mutationFn: () => convexClient().action(api.billing.restore, {}),
+        onError: (error) => {
+            recovery.fail(error);
+        },
+        onMutate: () => recovery.clear(),
         onSuccess: (answer) => {
             if (answer === "restored") {
                 window.location.assign("/?restore=confirmed");
             }
         },
     });
+    return { recovery, restore };
+}
+
+function ConfirmingOffer({
+    confirm,
+    confirmRecovery,
+    disabledRestore,
+    onRestore,
+    recovery,
+    restoreMessage,
+    restoring,
+}: {
+    confirm: {
+        data: "unlocked" | "unpaid" | "unconfirmed" | undefined;
+        isError: boolean;
+        isFetching: boolean;
+        refetch: () => void;
+    };
+    confirmRecovery: { failure: RecoveryFailure | null; limited: boolean };
+    disabledRestore: boolean;
+    onRestore: () => void;
+    recovery: ReactNode;
+    restoreMessage: ReactNode;
+    restoring: boolean;
+}) {
+    const copy = useIntlayer("paywall");
+    const { failure } = confirmRecovery;
+    return (
+        <OfferCard sub={copy.sub} title={copy.title}>
+            <div className="mt-5">
+                {failure ? (
+                    <p className="text-app-body text-muted-foreground">
+                        <RecoveryMessage failure={failure} provider="Stripe" />
+                    </p>
+                ) : (
+                    <Notice icon={restoreMessage ? "warning" : "time"} text={restoreMessage ?? copy.notConfirmed} />
+                )}
+            </div>
+            <Button
+                className="mt-4 w-full"
+                disabled={confirm.isFetching || restoring || confirmRecovery.limited}
+                onClick={() => confirm.refetch()}
+                size="lg"
+            >
+                {copy.tryAgain}
+            </Button>
+            <div className="border-app-rule mt-4 border-t pt-4">
+                <OfferLinks
+                    disabled={disabledRestore}
+                    onRestore={onRestore}
+                    recovery={recovery}
+                    restoring={restoring}
+                />
+            </div>
+        </OfferCard>
+    );
+}
+
+export function Paywall({ checkout, entry, restore: restored }: PaywallProps) {
+    const copy = useIntlayer("paywall");
+    const expiry = useExpiry();
+    const plan = usePlan();
+    const { buy, mode, period, setPeriod } = usePaywallOffer({ checkout, entry });
+    const { confirm, confirming, welcome } = useCheckoutConfirm({ checkout, entry });
+    const { recovery: restoreRecovery, restore } = usePaywallRestore();
+    const confirmRecovery = useQueryRecovery(confirm.error);
     const restoring = restore.isPending || restore.data === "restored";
     const onRestore = () => restore.mutate();
     const needsAccount = buy.data?.kind === "signedOut";
-    const restoreMessage = restoreNotice(restore.data, restore.isError, copy);
+    const restoreMessage = restoreNotice(restore.data, restore.isError && !isRecoveryError(restore.error), copy);
+    const restoreRecoveryNode = (
+        <RecoveryStatus failure={restoreRecovery.failure} onRetry={onRestore} provider="Stripe" />
+    );
     const ended = plan.data?.state === "ended" ? plan.data : null;
     const { endedSub } = copy;
     let endedHeading: ReactNode;
@@ -757,12 +952,18 @@ export function Paywall({ checkout, entry, restore: restored }: PaywallProps) {
                         error={failure}
                         kind="panel"
                         onRetry={() => plan.refetch()}
+                        provider="Stripe"
                         retrying={retrying}
                         title={copy.plansUnavailable}
                     />
                 </div>
                 <div className="border-app-rule mt-4 border-t pt-4">
-                    <OfferLinks onRestore={onRestore} restoring={restoring} />
+                    <OfferLinks
+                        disabled={restoreRecovery.blocked}
+                        onRestore={onRestore}
+                        recovery={restoreRecoveryNode}
+                        restoring={restoring}
+                    />
                 </div>
             </OfferCard>,
             "unavailable"
@@ -775,7 +976,7 @@ export function Paywall({ checkout, entry, restore: restored }: PaywallProps) {
                     <Notice text={restoreMessage ?? copy.didNotUnlock} />
                 </div>
                 <div className="mt-4 flex flex-wrap items-center gap-2">
-                    <Button disabled={restoring} onClick={onRestore} size="lg">
+                    <Button disabled={restoring || restoreRecovery.blocked} onClick={onRestore} size="lg">
                         {restoring ? copy.restoring : copy.restore}
                     </Button>
                     <Button
@@ -785,6 +986,7 @@ export function Paywall({ checkout, entry, restore: restored }: PaywallProps) {
                     >
                         {copy.writeToSupport}
                     </Button>
+                    {restoreRecoveryNode}
                 </div>
                 <div className="border-app-rule mt-4 border-t pt-4">
                     <OfferLinks />
@@ -798,22 +1000,15 @@ export function Paywall({ checkout, entry, restore: restored }: PaywallProps) {
     }
     if (confirming && (confirm.isError || confirm.data === "unconfirmed")) {
         return frame(
-            <OfferCard sub={copy.sub} title={copy.title}>
-                <div className="mt-5">
-                    <Notice icon={restoreMessage ? "warning" : "time"} text={restoreMessage ?? copy.notConfirmed} />
-                </div>
-                <Button
-                    className="mt-4 w-full"
-                    disabled={confirm.isFetching || restoring}
-                    onClick={() => confirm.refetch()}
-                    size="lg"
-                >
-                    {copy.tryAgain}
-                </Button>
-                <div className="border-app-rule mt-4 border-t pt-4">
-                    <OfferLinks onRestore={onRestore} restoring={restoring} />
-                </div>
-            </OfferCard>,
+            <ConfirmingOffer
+                confirm={confirm}
+                confirmRecovery={confirmRecovery}
+                disabledRestore={restoreRecovery.blocked}
+                onRestore={onRestore}
+                recovery={restoreRecoveryNode}
+                restoreMessage={restoreMessage}
+                restoring={restoring}
+            />,
             "confirming"
         );
     }
@@ -822,7 +1017,13 @@ export function Paywall({ checkout, entry, restore: restored }: PaywallProps) {
     }
     if (plan.isPending) {
         return frame(
-            <PlanPending onRestore={onRestore} restoreMessage={restoreMessage} restoring={restoring} />,
+            <PlanPending
+                disabledRestore={restoreRecovery.blocked}
+                onRestore={onRestore}
+                recovery={restoreRecoveryNode}
+                restoreMessage={restoreMessage}
+                restoring={restoring}
+            />,
             "pending"
         );
     }
@@ -831,7 +1032,13 @@ export function Paywall({ checkout, entry, restore: restored }: PaywallProps) {
     }
     if (plan.data.state === "unbilled") {
         return frame(
-            <PlanUnbilled onRestore={onRestore} restoreMessage={restoreMessage} restoring={restoring} />,
+            <PlanUnbilled
+                disabledRestore={restoreRecovery.blocked}
+                onRestore={onRestore}
+                recovery={restoreRecoveryNode}
+                restoreMessage={restoreMessage}
+                restoring={restoring}
+            />,
             "unbilled"
         );
     }
@@ -851,14 +1058,19 @@ export function Paywall({ checkout, entry, restore: restored }: PaywallProps) {
                     {copy.tryAgain}
                 </Button>
                 <div className="border-app-rule mt-4 border-t pt-4">
-                    <OfferLinks onRestore={onRestore} restoring={restoring} />
+                    <OfferLinks
+                        disabled={restoreRecovery.blocked}
+                        onRestore={onRestore}
+                        recovery={restoreRecoveryNode}
+                        restoring={restoring}
+                    />
                 </div>
             </OfferCard>,
             "restore"
         );
     }
     const unlocking = confirming && (confirm.isPending || confirm.data === "unlocked");
-    const message = purchaseNotice({ buyError: buy.isError, buyKind: buy.data?.kind, restoreMessage }, copy);
+    const message = buyNoticeOf(buy, restoreRecovery.failure !== null, restoreMessage, copy);
     const failed = confirm.data === "unpaid";
     const buyNow = () => {
         const offer = offerOf(mode, period);
@@ -868,7 +1080,10 @@ export function Paywall({ checkout, entry, restore: restored }: PaywallProps) {
     };
     return (
         <BuyOffer
+            buyBlocked={buy.recovery.blocked}
+            buyFailure={buy.recovery.failure}
             busy={unlocking || buy.isPending || buy.data?.kind === "redirect"}
+            disabledRestore={restoreRecovery.blocked}
             endedHeading={endedHeading}
             endedSub={endedNote}
             failed={failed}
@@ -879,6 +1094,7 @@ export function Paywall({ checkout, entry, restore: restored }: PaywallProps) {
             onPeriod={setPeriod}
             onRestore={onRestore}
             period={period}
+            restoreFailure={restoreRecovery.failure}
             restoring={restoring}
             stale={stalePlan}
         />

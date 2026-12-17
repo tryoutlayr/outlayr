@@ -2,6 +2,8 @@ import type { ReactNode, RefObject } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { Button } from "@/components/ui/button";
+import { RecoveryStatus } from "@/components/ui/recovery";
+import { isRecoveryError } from "@/lib/recovery";
 
 import { SettingRow, SettingsSection } from "./parts";
 import { STORE_URL, Figure, daysUntil, isManagedStore, useFormat, usePortal } from "./plan-parts";
@@ -115,10 +117,17 @@ function EndsSection({ plan }: { plan: Held }) {
         <SettingsSection title={title}>
             <SettingRow hint={copy.endsFooter} label={copy.badge.ends({ date: expires ?? "" })}>
                 {plan.store === "stripe" ? (
+                    <RecoveryStatus
+                        failure={portal.recovery.failure}
+                        onRetry={() => portal.mutate()}
+                        provider="Stripe"
+                    />
+                ) : null}
+                {plan.store === "stripe" ? (
                     <Button
                         aria-busy={portal.isPending}
                         data-setting-control=""
-                        disabled={portal.isPending}
+                        disabled={portal.isPending || portal.recovery.blocked}
                         onClick={() => portal.mutate()}
                         size="sm"
                         type="button"
@@ -128,7 +137,9 @@ function EndsSection({ plan }: { plan: Held }) {
                     </Button>
                 ) : null}
             </SettingRow>
-            {portal.isError ? <PortalFailure onRetry={() => portal.mutate()} retrying={portal.isPending} /> : null}
+            {portal.isError && !isRecoveryError(portal.error) && portal.recovery.failure === null ? (
+                <PortalFailure onRetry={() => portal.mutate()} retrying={portal.isPending} />
+            ) : null}
             {plan.plan ? (
                 <SettingRow label={copy.plan}>
                     <span className="text-app-body">{copy.names[plan.plan]}</span>

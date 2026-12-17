@@ -12,6 +12,8 @@ import { useDisplayFormat } from "@/lib/ledger-settings";
 import { cn } from "@/lib/utils";
 
 import { Empty } from "../dashboard/home/empty";
+import { RecoveryMessage, useQueryRecovery } from "./recovery";
+import type { RecoveryFailure } from "./recovery";
 
 function useWhen() {
     const { locale } = useLocale();
@@ -64,7 +66,7 @@ export function ErrorDetails({
     const copyState = copied?.error === error ? copied.state : "idle";
     const at = failedAt(error);
     const reference = errorRef(error);
-    const failure = copy.failure[failureOf(error)];
+    const failure = copy.failure[failureOf(error, "details").kind];
     const payload = `Ref ${reference}\n${failure.value}\n${new Date(at).toISOString()}\n${error.message}`;
     const write = async () => {
         const { clipboard } = navigator;
@@ -129,30 +131,39 @@ export function ErrorDetails({
 function Controls({
     action,
     detailsId,
+    limited,
     onRetry,
     open,
+    recovery,
     retrying,
     onToggle,
 }: {
     action?: ReactNode;
     detailsId: string;
+    limited: boolean;
     onRetry: () => void;
     onToggle: () => void;
     open: boolean;
+    recovery: RecoveryFailure | null;
     retrying: boolean;
 }) {
     const copy = useIntlayer("dashboard-shell").loadError;
     return (
         <>
+            {recovery?.kind === "rateLimited" ? (
+                <span className="text-app-muted text-app-label">
+                    <RecoveryMessage failure={recovery} />
+                </span>
+            ) : null}
             <Button aria-controls={detailsId} aria-expanded={open} onClick={onToggle} size="sm" variant="ghost">
                 {open ? copy.hideDetails : copy.details}
             </Button>
             {action ?? (
                 <Button
-                    aria-disabled={retrying || undefined}
-                    className={retrying ? "aria-disabled:opacity-50" : undefined}
+                    aria-disabled={retrying || limited || undefined}
+                    className={retrying || limited ? "aria-disabled:opacity-50" : undefined}
                     onClick={() => {
-                        if (!retrying) {
+                        if (!retrying && !limited) {
                             onRetry();
                         }
                     }}
@@ -172,6 +183,7 @@ export function LoadError({
     error,
     kind = "panel",
     onRetry,
+    provider,
     retrying,
     title,
     works,
@@ -180,12 +192,14 @@ export function LoadError({
     error: Error;
     kind?: "row" | "panel" | "dock";
     onRetry: () => void;
+    provider?: string;
     retrying: boolean;
     title: ReactNode;
     works?: ReactNode;
 }) {
     const id = useId();
     const [open, setOpen] = useState(false);
+    const recovery = useQueryRecovery(error);
     // Starts the failure clock when the failure shows, not when Details opens.
     failedAt(error);
     const details = open ? <ErrorDetails error={error} id={id} inset={kind === "row"} works={works} /> : null;
@@ -193,14 +207,22 @@ export function LoadError({
         <Controls
             action={action}
             detailsId={id}
+            limited={recovery.limited}
             onRetry={onRetry}
             onToggle={() => setOpen((current) => !current)}
             open={open}
+            recovery={recovery.failure}
             retrying={retrying}
         />
     );
+    const shownTitle =
+        recovery.failure?.kind === "unavailable" ? (
+            <RecoveryMessage failure={recovery.failure} provider={provider} />
+        ) : (
+            title
+        );
     return (
-        <Empty action={controls} body={works} kind={kind} messageClassName="app-rise-in" messageLive title={title}>
+        <Empty action={controls} body={works} kind={kind} messageClassName="app-rise-in" messageLive title={shownTitle}>
             {kind === "row" && details ? (
                 <Table.Row className="border-b-0 hover:bg-transparent">
                     <Table.Cell className="p-0">{details}</Table.Cell>
@@ -218,6 +240,7 @@ export function StaleLine({
     at,
     error,
     onRetry,
+    provider,
     retrying,
     works,
 }: {
@@ -225,6 +248,7 @@ export function StaleLine({
     at: number;
     error: Error;
     onRetry: () => void;
+    provider?: string;
     retrying: boolean;
     works?: ReactNode;
 }) {
@@ -232,6 +256,7 @@ export function StaleLine({
     const { clockTime } = useDisplayFormat();
     const id = useId();
     const [open, setOpen] = useState(false);
+    const recovery = useQueryRecovery(error);
     failedAt(error);
     const date = new Date(at);
     const time = clockTime(`${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`);
@@ -239,11 +264,21 @@ export function StaleLine({
     const details = open ? <ErrorDetails error={error} id={id} inset works={works} /> : null;
     return (
         <>
-            <div className="border-border text-app-label app-rise-in flex min-h-10 items-center gap-2 border-b ps-4 pe-2">
+            <div className="border-border text-app-label app-rise-in flex min-h-10 flex-wrap items-center gap-2 border-b py-1.5 ps-4 pe-2">
                 <HugeiconsIcon className="text-app-warn shrink-0" icon={AlertCircleIcon} size={16} />
                 <output className="block min-w-0 flex-1">
-                    {copy.refresh} <span className="text-muted-foreground">{copy.savedAt({ time: timeNode })}</span>
+                    {recovery.failure?.kind === "unavailable" ? (
+                        <RecoveryMessage failure={recovery.failure} provider={provider} />
+                    ) : (
+                        copy.refresh
+                    )}{" "}
+                    <span className="text-muted-foreground">{copy.savedAt({ time: timeNode })}</span>
                 </output>
+                {recovery.failure?.kind === "rateLimited" ? (
+                    <span className="text-app-muted text-app-caption">
+                        <RecoveryMessage failure={recovery.failure} />
+                    </span>
+                ) : null}
                 <Button
                     aria-controls={id}
                     aria-expanded={open}
@@ -255,10 +290,10 @@ export function StaleLine({
                 </Button>
                 {action ?? (
                     <Button
-                        aria-disabled={retrying || undefined}
-                        className={retrying ? "aria-disabled:opacity-50" : undefined}
+                        aria-disabled={retrying || recovery.limited || undefined}
+                        className={retrying || recovery.limited ? "aria-disabled:opacity-50" : undefined}
                         onClick={() => {
-                            if (!retrying) {
+                            if (!retrying && !recovery.limited) {
                                 onRetry();
                             }
                         }}

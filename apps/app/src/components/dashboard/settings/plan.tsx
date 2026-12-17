@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { BuyPanel } from "@/components/dashboard/paywall/buy-panel";
 import { Button } from "@/components/ui/button";
 import { StaleLine } from "@/components/ui/load-error";
+import { RecoveryMessage, RecoveryStatus, useQueryRecovery, useRecovery } from "@/components/ui/recovery";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { limitsQuery, planQuery } from "@/lib/account-state";
@@ -19,6 +20,7 @@ import { convexClient } from "@/lib/convex";
 import { FREE_LIMITS } from "@/lib/free-limits";
 import { useLedgerBooks } from "@/lib/ledger-db";
 import type { PaywallTrigger } from "@/lib/paywall-trigger";
+import { isRecoveryError } from "@/lib/recovery";
 import { cn } from "@/lib/utils";
 
 import { ConfirmCancel } from "./confirm-cancel";
@@ -112,9 +114,15 @@ function PersonalUsage() {
 function RestoreNowButton({ label, onRestored }: { label?: ReactNode; onRestored?: () => void }) {
     const copy = useIntlayer("plan");
     const client = useQueryClient();
+    const recovery = useRecovery();
     const restore = useMutation({
         mutationFn: () => convexClient().action(api.billing.restore, {}),
-        onError: () => toast.error(copy.failed.value),
+        onError: (error) => {
+            if (!recovery.fail(error)) {
+                toast.error(copy.failed.value);
+            }
+        },
+        onMutate: () => recovery.clear(),
         onSuccess: async (answer) => {
             if (answer === "restored") {
                 toast.success(copy.restored.value);
@@ -133,17 +141,20 @@ function RestoreNowButton({ label, onRestored }: { label?: ReactNode; onRestored
         },
     });
     return (
-        <Button
-            aria-busy={restore.isPending}
-            data-setting-control=""
-            disabled={restore.isPending}
-            onClick={() => restore.mutate()}
-            size="sm"
-            type="button"
-            variant="outline"
-        >
-            {restore.isPending ? copy.restoring : (label ?? copy.restore)}
-        </Button>
+        <>
+            <Button
+                aria-busy={restore.isPending}
+                data-setting-control=""
+                disabled={restore.isPending || recovery.blocked}
+                onClick={() => restore.mutate()}
+                size="sm"
+                type="button"
+                variant="outline"
+            >
+                {restore.isPending ? copy.restoring : (label ?? copy.restore)}
+            </Button>
+            <RecoveryStatus failure={recovery.failure} onRetry={() => restore.mutate()} provider="Stripe" />
+        </>
     );
 }
 
@@ -153,12 +164,17 @@ function Payments({ plan }: { plan: Held }) {
     const { date, money } = useFormat();
     const client = useQueryClient();
     const [restoreOutcome, setRestoreOutcome] = useState<"failed" | "nothing" | null>(null);
+    const restoreRecovery = useRecovery();
     const restore = useMutation({
         mutationFn: () => convexClient().action(api.billing.restore, {}),
-        onError: () => {
+        onError: (error) => {
+            if (restoreRecovery.fail(error)) {
+                return;
+            }
             setRestoreOutcome("failed");
             toast.error(copy.failed.value);
         },
+        onMutate: () => restoreRecovery.clear(),
         onSuccess: async (answer) => {
             if (answer === "failed") {
                 setRestoreOutcome("failed");
@@ -190,21 +206,25 @@ function Payments({ plan }: { plan: Held }) {
     } else if (restoreOutcome === "failed") {
         restoreMessage = paywall.restoreFailed;
     }
+    const restoreBlocked = restoring || restoreRecovery.blocked;
     return (
         <SettingsSection field={SETTING_FIELD_IDS.planPayments} title={copy.payments}>
             {plan.payments.length === 0 ? (
                 <div className="flex flex-col items-center gap-3 py-6 text-center">
                     <p className="text-app-body text-app-ink font-medium">{copy.noPayments}</p>
-                    <button
-                        className="text-app-label text-app-ink focus-visible:ring-app-tint/25 rounded-app-xs font-medium outline-none hover:underline focus-visible:ring-2 disabled:pointer-events-none disabled:opacity-50"
-                        data-setting-control=""
-                        data-setting-field={SETTING_FIELD_IDS.planRestore}
-                        disabled={restoring}
-                        onClick={startRestore}
-                        type="button"
-                    >
-                        {restoring ? copy.restoring : paywall.restore}
-                    </button>
+                    <span className="flex flex-wrap items-center justify-center gap-2">
+                        <button
+                            className="text-app-label text-app-ink focus-visible:ring-app-tint/25 rounded-app-xs font-medium outline-none hover:underline focus-visible:ring-2 disabled:pointer-events-none disabled:opacity-50"
+                            data-setting-control=""
+                            data-setting-field={SETTING_FIELD_IDS.planRestore}
+                            disabled={restoreBlocked}
+                            onClick={startRestore}
+                            type="button"
+                        >
+                            {restoring ? copy.restoring : paywall.restore}
+                        </button>
+                        <RecoveryStatus failure={restoreRecovery.failure} onRetry={startRestore} provider="Stripe" />
+                    </span>
                     {restoreMessage ? (
                         <output className="text-app-label text-destructive block">{restoreMessage}</output>
                     ) : null}
@@ -234,11 +254,14 @@ function Payments({ plan }: { plan: Held }) {
                     {restorable ? (
                         <div className="border-app-rule flex flex-wrap items-center gap-3 border-t py-3">
                             <span className="text-app-muted text-app-label mr-auto">{copy.lostAccess}</span>
-                            <span data-setting-field={SETTING_FIELD_IDS.planRestore}>
+                            <span
+                                className="flex flex-wrap items-center gap-2"
+                                data-setting-field={SETTING_FIELD_IDS.planRestore}
+                            >
                                 <Button
                                     aria-busy={restoring}
                                     data-setting-control=""
-                                    disabled={restoring}
+                                    disabled={restoreBlocked}
                                     onClick={startRestore}
                                     size="sm"
                                     type="button"
@@ -246,6 +269,11 @@ function Payments({ plan }: { plan: Held }) {
                                 >
                                     {restoring ? copy.restoring : copy.restore}
                                 </Button>
+                                <RecoveryStatus
+                                    failure={restoreRecovery.failure}
+                                    onRetry={startRestore}
+                                    provider="Stripe"
+                                />
                             </span>
                         </div>
                     ) : null}
@@ -291,17 +319,24 @@ function BankSyncAddOn({ addOn }: { addOn: NonNullable<Held["addOn"]> }) {
                         {copy.store[store].open}
                     </Button>
                 ) : (
-                    <Button
-                        aria-busy={portal.isPending}
-                        data-setting-control=""
-                        disabled={portal.isPending}
-                        onClick={() => portal.mutate()}
-                        size="sm"
-                        type="button"
-                        variant="outline"
-                    >
-                        {portal.isPending ? copy.opening : copy.manageBilling}
-                    </Button>
+                    <span className="flex flex-wrap items-center justify-end gap-2">
+                        <RecoveryStatus
+                            failure={portal.recovery.failure}
+                            onRetry={() => portal.mutate()}
+                            provider="Stripe"
+                        />
+                        <Button
+                            aria-busy={portal.isPending}
+                            data-setting-control=""
+                            disabled={portal.isPending || portal.recovery.blocked}
+                            onClick={() => portal.mutate()}
+                            size="sm"
+                            type="button"
+                            variant="outline"
+                        >
+                            {portal.isPending ? copy.opening : copy.manageBilling}
+                        </Button>
+                    </span>
                 )
             }
             field={SETTING_FIELD_IDS.planBankSync}
@@ -318,7 +353,9 @@ function BankSyncAddOn({ addOn }: { addOn: NonNullable<Held["addOn"]> }) {
             <SettingRow label={copy.billedBy}>
                 <span className="text-app-body">{billedBy}</span>
             </SettingRow>
-            {portal.isError ? <PortalFailure onRetry={() => portal.mutate()} retrying={portal.isPending} /> : null}
+            {portal.isError && !isRecoveryError(portal.error) && portal.recovery.failure === null ? (
+                <PortalFailure onRetry={() => portal.mutate()} retrying={portal.isPending} />
+            ) : null}
         </SettingsSection>
     );
 }
@@ -364,10 +401,11 @@ function BankSyncSection({ plan }: { plan: Held }) {
     return (
         <SettingsSection field={SETTING_FIELD_IDS.planBankSync} title={copy.bankSync.title}>
             <SettingRow hint={copy.bankSync.addBody} label={copy.bankSync.add}>
+                <RecoveryStatus failure={portal.recovery.failure} onRetry={() => portal.mutate()} provider="Stripe" />
                 <Button
                     aria-busy={portal.isPending}
                     data-setting-control=""
-                    disabled={portal.isPending}
+                    disabled={portal.isPending || portal.recovery.blocked}
                     onClick={() => portal.mutate()}
                     size="sm"
                     type="button"
@@ -376,7 +414,9 @@ function BankSyncSection({ plan }: { plan: Held }) {
                     {portal.isPending ? copy.opening : paywall.ctaSwitch}
                 </Button>
             </SettingRow>
-            {portal.isError ? <PortalFailure onRetry={() => portal.mutate()} retrying={portal.isPending} /> : null}
+            {portal.isError && !isRecoveryError(portal.error) && portal.recovery.failure === null ? (
+                <PortalFailure onRetry={() => portal.mutate()} retrying={portal.isPending} />
+            ) : null}
         </SettingsSection>
     );
 }
@@ -406,19 +446,30 @@ function PlanLoading({ reason }: { reason?: PaywallTrigger }) {
     );
 }
 
-function PlanFailure({ onRetry, retrying }: { onRetry: () => void; retrying: boolean }) {
+function PlanFailure({ error, onRetry, retrying }: { error: Error | null; onRetry: () => void; retrying: boolean }) {
     const copy = useIntlayer("plan");
     const paywall = useIntlayer("paywall");
     const settings = useIntlayer("dashboard-settings");
+    const recovery = useQueryRecovery(error);
     return (
         <div className={PAGE}>
             <SectionHead title={settings.sections.plan} />
             <SettingsSection title={paywall.yourPlan}>
-                <SettingRow label={copy.couldNotLoad}>
+                <SettingRow
+                    label={
+                        recovery.failure ? (
+                            <span className="text-app-muted">
+                                <RecoveryMessage failure={recovery.failure} provider="Stripe" />
+                            </span>
+                        ) : (
+                            copy.couldNotLoad
+                        )
+                    }
+                >
                     <Button
                         aria-busy={retrying}
                         data-setting-control=""
-                        disabled={retrying}
+                        disabled={retrying || recovery.limited}
                         onClick={onRetry}
                         size="sm"
                         type="button"
@@ -482,12 +533,20 @@ function HeldPlan({
     let headerAction: ReactNode;
     if (held.state === "renews" && held.store === "stripe") {
         headerAction = (
-            <span data-setting-field={SETTING_FIELD_IDS.planBilling}>
+            <span
+                className="flex flex-wrap items-center justify-end gap-2"
+                data-setting-field={SETTING_FIELD_IDS.planBilling}
+            >
+                <RecoveryStatus
+                    failure={headPortal.recovery.failure}
+                    onRetry={() => headPortal.mutate()}
+                    provider="Stripe"
+                />
                 <Button
                     aria-busy={headPortal.isPending}
                     className="max-sm:h-11"
                     data-setting-control=""
-                    disabled={headPortal.isPending}
+                    disabled={headPortal.isPending || headPortal.recovery.blocked}
                     onClick={() => headPortal.mutate()}
                     size="sm"
                     type="button"
@@ -510,9 +569,15 @@ function HeldPlan({
         <div className={PAGE}>
             <SectionHead action={headerAction} title={settings.sections.plan} />
             {stale ? (
-                <StaleLine at={stale.at} error={stale.error} onRetry={stale.onRetry} retrying={stale.retrying} />
+                <StaleLine
+                    at={stale.at}
+                    error={stale.error}
+                    onRetry={stale.onRetry}
+                    provider="Stripe"
+                    retrying={stale.retrying}
+                />
             ) : null}
-            {headPortal.isError ? (
+            {headPortal.isError && !isRecoveryError(headPortal.error) && headPortal.recovery.failure === null ? (
                 <SettingRow label={<NoticeLabel text={copy.failed} />}>
                     <Button
                         aria-busy={headPortal.isPending}
@@ -600,19 +665,19 @@ export function Plan() {
     const retrying = plan.isFetching || limitsResult.isFetching;
     if (planData === undefined) {
         if (plan.isError) {
-            return <PlanFailure onRetry={retry} retrying={retrying} />;
+            return <PlanFailure error={plan.error ?? limitsResult.error} onRetry={retry} retrying={retrying} />;
         }
         return <PlanLoading reason={reason} />;
     }
     if (planData === null) {
         if (limits === undefined || limits === null) {
             if (limits === null || limitsResult.isError) {
-                return <PlanFailure onRetry={retry} retrying={retrying} />;
+                return <PlanFailure error={plan.error ?? limitsResult.error} onRetry={retry} retrying={retrying} />;
             }
             return <PlanLoading reason={reason} />;
         }
         if (limits.pro) {
-            return <PlanFailure onRetry={retry} retrying={retrying} />;
+            return <PlanFailure error={plan.error ?? limitsResult.error} onRetry={retry} retrying={retrying} />;
         }
         return <FreePlan personal={personal} reason={reason} />;
     }
@@ -644,6 +709,7 @@ function CheckoutStatus({
 }: {
     confirm: {
         data: "unlocked" | "unpaid" | "unconfirmed" | undefined;
+        error: Error | null;
         isError: boolean;
         isFetching: boolean;
         isPending: boolean;
@@ -654,6 +720,7 @@ function CheckoutStatus({
     planLoaded: boolean;
 }) {
     const paywall = useIntlayer("paywall");
+    const recovery = useQueryRecovery(confirm.error);
     if (checkout === undefined) {
         return null;
     }
@@ -687,11 +754,21 @@ function CheckoutStatus({
     if (confirm.isError || confirm.data === "unconfirmed" || (confirm.data === "unlocked" && !planLoaded)) {
         return (
             <SettingsSection title={paywall.proName}>
-                <SettingRow label={<NoticeLabel text={paywall.notConfirmed} />}>
+                <SettingRow
+                    label={
+                        recovery.failure ? (
+                            <span className="text-app-muted">
+                                <RecoveryMessage failure={recovery.failure} provider="Stripe" />
+                            </span>
+                        ) : (
+                            <NoticeLabel text={paywall.notConfirmed} />
+                        )
+                    }
+                >
                     <Button
                         aria-busy={confirm.isFetching}
                         data-setting-control=""
-                        disabled={confirm.isFetching}
+                        disabled={confirm.isFetching || recovery.limited}
                         onClick={confirm.refetch}
                         size="sm"
                         type="button"

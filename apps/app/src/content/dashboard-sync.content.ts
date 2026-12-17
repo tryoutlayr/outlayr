@@ -1,4 +1,4 @@
-import { insert, t } from "intlayer";
+import { insert, plural, t } from "intlayer";
 import type { Dictionary } from "intlayer";
 
 const dashboardSync = {
@@ -219,6 +219,38 @@ const dashboardSync = {
             nl: "Je huishoudboekje is hier compleet",
             ja: "家計簿はここですべてそろっています",
             ko: "가계부가 여기에 모두 있어요",
+        }),
+        superseded: plural({
+            one: insert(
+                t({
+                    en: "{{count}} older edit was replaced by a newer one",
+                    de: "{{count}} ältere Änderung wurde durch eine neuere ersetzt",
+                    es: "{{count}} cambio anterior se reemplazó por uno más reciente",
+                    "es-ES": "{{count}} cambio anterior se sustituyó por uno más reciente",
+                    fr: "{{count}} modification plus ancienne a été remplacée par une plus récente",
+                    pt: "{{count}} alteração antiga foi substituída por uma mais recente",
+                    "pt-PT": "{{count}} alteração anterior foi substituída por uma mais recente",
+                    it: "{{count}} modifica precedente è stata sostituita da una più recente",
+                    nl: "{{count}} oudere wijziging is vervangen door een nieuwere",
+                    ja: "古い変更{{count}}件が新しい変更に置き換えられました",
+                    ko: "이전 편집 {{count}}건이 최신 편집으로 대체됐어요",
+                })
+            ),
+            other: insert(
+                t({
+                    en: "{{count}} older edits were replaced by newer ones",
+                    de: "{{count}} ältere Änderungen wurden durch neuere ersetzt",
+                    es: "{{count}} cambios anteriores se reemplazaron por otros más recientes",
+                    "es-ES": "{{count}} cambios anteriores se sustituyeron por otros más recientes",
+                    fr: "{{count}} modifications plus anciennes ont été remplacées par de plus récentes",
+                    pt: "{{count}} alterações antigas foram substituídas por outras mais recentes",
+                    "pt-PT": "{{count}} alterações anteriores foram substituídas por outras mais recentes",
+                    it: "{{count}} modifiche precedenti sono state sostituite da altre più recenti",
+                    nl: "{{count}} oudere wijzigingen zijn vervangen door nieuwere",
+                    ja: "古い変更{{count}}件が新しい変更に置き換えられました",
+                    ko: "이전 편집 {{count}}건이 최신 편집으로 대체됐어요",
+                })
+            ),
         }),
         replication: t({
             en: "Replication",

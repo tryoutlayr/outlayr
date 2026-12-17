@@ -147,9 +147,9 @@ export interface StatItem {
     value: ReactNode;
 }
 
-export function StatStrip({ items }: { items: readonly StatItem[] }) {
+export function StatStrip({ className, items }: { className?: string; items: readonly StatItem[] }) {
     return (
-        <div className="border-app-rule grid grid-cols-2 border-b sm:grid-cols-4">
+        <div className={cn("border-app-rule grid grid-cols-2 border-b sm:grid-cols-4", className)}>
             {items.map((item, index) => {
                 const content = (
                     <>

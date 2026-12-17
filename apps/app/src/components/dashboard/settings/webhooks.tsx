@@ -2,7 +2,7 @@ import Copy01Icon from "@hugeicons/core-free-icons/Copy01Icon";
 import MoreHorizontalIcon from "@hugeicons/core-free-icons/MoreHorizontalIcon";
 import PlusIcon from "@hugeicons/core-free-icons/PlusSignIcon";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { MAX_ENDPOINTS, MAX_FAILURES } from "@outlayr/backend/confect/webhooks.spec";
+import { MAX_ENDPOINTS, MAX_FAILURES, TEST_COOLDOWN_MS } from "@outlayr/backend/confect/webhooks.spec";
 import { api } from "@outlayr/backend/convex/_generated/api";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -23,6 +23,7 @@ import {
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { LoadError, StaleLine, useKeptFailure } from "@/components/ui/load-error";
+import { RecoveryStatus, useCooldown, useRecovery } from "@/components/ui/recovery";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { limitsQuery, webhooksQuery } from "@/lib/account-state";
@@ -186,6 +187,57 @@ function FreePlan({
             ) : null}
             <FreePlanCard />
         </Tray>
+    );
+}
+
+function TestButton({ endpoint }: { endpoint: WebhookEndpoint }) {
+    const copy = useIntlayer("dashboard-webhooks");
+    const recovery = useRecovery();
+    const [busy, setBusy] = useState(false);
+    const [localTestedAt, setLocalTestedAt] = useState<number | undefined>(undefined);
+    const testedAt = Math.max(endpoint.testedAt ?? 0, localTestedAt ?? 0) || undefined;
+    const cooldown = useCooldown(testedAt, TEST_COOLDOWN_MS);
+    const blocked = recovery.blocked || cooldown.active;
+    const test = () => {
+        if (busy || recovery.limited || cooldown.active) {
+            return;
+        }
+        recovery.clear();
+        setBusy(true);
+        return settleJob(
+            async () => {
+                const sent = await convexClient().mutation(api.webhooks.testEndpoint, {
+                    endpointId: endpoint._id,
+                    recoveryErrors: true,
+                });
+                if (sent) {
+                    setLocalTestedAt(Date.now());
+                    toast.success(copy.testSent.value);
+                } else {
+                    toast(copy.testSoon.value);
+                }
+            },
+            {
+                done: () => setBusy(false),
+                failed: (error) => {
+                    if (!recovery.fail(error)) {
+                        toast.error(copy.failed.value);
+                    }
+                },
+            }
+        );
+    };
+    let status = recovery.failure;
+    if (status === null && cooldown.active) {
+        status = { deadline: null, kind: "rateLimited", retryAfter: cooldown.retryAfter };
+    }
+    return (
+        <>
+            <RecoveryStatus failure={status} onRetry={test} />
+            <Button className="max-sm:h-11" disabled={busy || blocked} onClick={test} size="sm" variant="outline">
+                {busy ? copy.testing : copy.test}
+            </Button>
+        </>
     );
 }
 
@@ -532,21 +584,6 @@ function WebhookSections({
             return next;
         });
 
-    const testEndpoint = (endpoint: WebhookEndpoint) => {
-        markBusy(endpoint._id, true);
-        return settleJob(
-            async () => {
-                const sent = await convexClient().mutation(api.webhooks.testEndpoint, { endpointId: endpoint._id });
-                if (sent) {
-                    toast.success(copy.testSent.value);
-                } else {
-                    toast(copy.testSoon.value);
-                }
-            },
-            { done: () => markBusy(endpoint._id, false), failed: fail }
-        );
-    };
-
     const rotateSecret = (endpoint: WebhookEndpoint) => {
         if (minting.current) {
             return;
@@ -768,17 +805,7 @@ function WebhookSections({
                                                     className="pe-0 max-sm:col-start-2 max-sm:row-start-1"
                                                 >
                                                     <span className="flex flex-wrap justify-end gap-1">
-                                                        {canManage ? (
-                                                            <Button
-                                                                className="max-sm:h-11"
-                                                                disabled={busy}
-                                                                onClick={() => testEndpoint(endpoint)}
-                                                                size="sm"
-                                                                variant="outline"
-                                                            >
-                                                                {busy ? copy.testing : copy.test}
-                                                            </Button>
-                                                        ) : null}
+                                                        {canManage ? <TestButton endpoint={endpoint} /> : null}
                                                         <DropdownMenu>
                                                             <DropdownMenuTrigger
                                                                 render={

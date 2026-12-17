@@ -21,6 +21,7 @@ import { Empty } from "@/components/dashboard/home/empty";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { LoadError, StaleLine, useKeptFailure } from "@/components/ui/load-error";
+import { RecoveryStatus, useRecovery } from "@/components/ui/recovery";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { referralsQuery } from "@/lib/account-state";
 import { convexClient } from "@/lib/convex";
@@ -114,6 +115,7 @@ function ClaimBody({
     onRefused: (reason: Refusal) => void;
 }) {
     const copy = useIntlayer("dashboard-invite");
+    const recovery = useRecovery();
     const [busy, setBusy] = useState(false);
     const [paid] = useState(() => referralsEarnOnPayment(Date.now()));
     let shared = paid ? copy.claim.sharedFriendPaid : copy.claim.sharedFriend({ days: REFERRAL_DAYS_TO_EARN });
@@ -121,15 +123,31 @@ function ClaimBody({
         shared = paid ? copy.claim.sharedPaid({ name }) : copy.claim.shared({ days: REFERRAL_DAYS_TO_EARN, name });
     }
     const claim = () => {
+        if (busy || recovery.limited) {
+            return;
+        }
         setBusy(true);
-        return redeemInvite(code).then((status) => {
+        recovery.clear();
+        return redeemInvite(code).then((result) => {
             setBusy(false);
-            if (status === "claimed") {
+            if (result.kind === "claimed") {
                 toast(copy.claim.claimed.value);
                 onClose();
                 return;
             }
-            onRefused(status);
+            if (result.kind === "rateLimited") {
+                recovery.rateLimit(result.retryAfter);
+                return;
+            }
+            if (result.kind === "unavailable") {
+                recovery.unavailable();
+                return;
+            }
+            if (result.kind === "offline") {
+                onRefused("offline");
+                return;
+            }
+            onRefused(result.status);
         });
     };
     return (
@@ -142,8 +160,13 @@ function ClaimBody({
                 <p className="text-app-muted text-app-body">{shared}</p>
             </Dialog.Body>
             <SettingsDialogFooter>
-                <Dialog.Close render={<Button variant="ghost" />}>{copy.claim.notNow}</Dialog.Close>
-                <Button variant="default" aria-busy={busy} disabled={busy} onClick={claim}>
+                {recovery.failure ? (
+                    <span className="mr-auto">
+                        <RecoveryStatus failure={recovery.failure} onRetry={claim} provider="Stripe" />
+                    </span>
+                ) : null}
+                <Dialog.Close render={<Button disabled={busy} variant="ghost" />}>{copy.claim.notNow}</Dialog.Close>
+                <Button variant="default" aria-busy={busy} disabled={busy || recovery.blocked} onClick={claim}>
                     {busy ? copy.claim.claiming : copy.claim.confirm}
                 </Button>
             </SettingsDialogFooter>
@@ -244,6 +267,7 @@ function EnterCode() {
                 claim={claim}
                 onClose={() => {
                     setClaiming(false);
+                    setClaim(null);
                     setTyped("");
                 }}
                 onRefused={(reason) => {

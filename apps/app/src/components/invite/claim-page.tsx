@@ -15,6 +15,7 @@ import { useIntlayer } from "react-intlayer";
 import { AuthHead, AuthSplit, ContextPanel, HeaderWho, TintAvatar } from "@/components/account/auth";
 import { LookTile } from "@/components/ledger/tiles";
 import { FormError } from "@/components/ui/form-error";
+import { RecoveryStatus, useRecovery } from "@/components/ui/recovery";
 import { authClient } from "@/lib/auth-client";
 import { redeemInvite } from "@/lib/referrals";
 import type { Refusal } from "@/lib/referrals";
@@ -169,18 +170,35 @@ function ClaimAction({
 }) {
     const copy = useIntlayer("invite-claim");
     const invite = useIntlayer("dashboard-invite");
+    const recovery = useRecovery();
     const [busy, setBusy] = useState(false);
     const [refusal, setRefusal] = useState<Refusal | null>(null);
     const claim = async () => {
+        if (busy || recovery.limited) {
+            return;
+        }
         setBusy(true);
         setRefusal(null);
-        const status = await redeemInvite(code);
+        recovery.clear();
+        const result = await redeemInvite(code);
         setBusy(false);
-        if (status === "claimed") {
+        if (result.kind === "claimed") {
             onClaimed();
             return;
         }
-        setRefusal(status);
+        if (result.kind === "rateLimited") {
+            recovery.rateLimit(result.retryAfter);
+            return;
+        }
+        if (result.kind === "unavailable") {
+            recovery.unavailable();
+            return;
+        }
+        if (result.kind === "offline") {
+            setRefusal("offline");
+            return;
+        }
+        setRefusal(result.status);
     };
     let action: ReactNode;
     if (claimed) {
@@ -197,7 +215,7 @@ function ClaimAction({
         );
     } else if (signedIn) {
         action = (
-            <Button aria-busy={busy} className="w-full" disabled={busy} onClick={claim} size="lg">
+            <Button aria-busy={busy} className="w-full" disabled={busy || recovery.blocked} onClick={claim} size="lg">
                 <HugeiconsIcon icon={GiftIcon} size={18} />
                 {busy ? invite.claim.claiming : copy.claim}
             </Button>
@@ -213,6 +231,7 @@ function ClaimAction({
         <div className="mt-7">
             {action}
             {refusal === null ? null : <FormError className="mt-3">{invite.refusal[refusal]}</FormError>}
+            <RecoveryStatus className="mt-3" failure={recovery.failure} onRetry={claim} provider="Stripe" />
         </div>
     );
 }

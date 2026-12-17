@@ -7,6 +7,7 @@ import { useIntlayer, useLocale } from "react-intlayer";
 import { toast } from "sonner";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
+import { useRecovery } from "@/components/ui/recovery";
 import type { planQuery } from "@/lib/account-state";
 import { billingDate, billingDay } from "@/lib/billing-date";
 import { convexClient } from "@/lib/convex";
@@ -46,8 +47,9 @@ export function useFormat() {
 
 export function usePortal(upgrade?: { country: string | null }, options?: { toast?: boolean }) {
     const { failed } = useIntlayer("plan");
+    const recovery = useRecovery();
     const notify = options?.toast !== false;
-    return useMutation({
+    const mutation = useMutation({
         mutationFn: async () => {
             const url = await convexClient().action(
                 api.billing.openPortal,
@@ -58,15 +60,19 @@ export function usePortal(upgrade?: { country: string | null }, options?: { toas
             }
             return url;
         },
-        onError: () => {
-            if (notify) {
+        onError: (error) => {
+            if (!recovery.fail(error) && notify) {
                 toast.error(failed.value);
             }
+        },
+        onMutate: () => {
+            recovery.clear();
         },
         onSuccess: (url) => {
             window.location.assign(url);
         },
     });
+    return { ...mutation, recovery };
 }
 
 export function Fact({ children, label }: { children?: ReactNode; label: ReactNode }) {

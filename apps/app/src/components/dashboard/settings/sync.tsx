@@ -61,7 +61,11 @@ export function Sync() {
     const { clockTime } = useDisplayFormat();
     const committer = useLedgerCommitter();
     const { transactions } = useLedgerBooks();
-    const { lastSyncedAt, peak, status, waiting } = useSyncExternalStore(subscribeSync, readSync, serverSync);
+    const { lastSuperseded, lastSyncedAt, peak, status, waiting } = useSyncExternalStore(
+        subscribeSync,
+        readSync,
+        serverSync
+    );
     const now = useSyncExternalStore(subscribeMinute, currentMinute, serverMinute);
 
     const sendNow = () => {
@@ -128,6 +132,7 @@ export function Sync() {
             />
             <div className="border-app-rule border-b">
                 <StatStrip
+                    className={lastSuperseded > 0 ? "border-b-0" : undefined}
                     items={[
                         { caption: statusCaption, field: "sync.status", label: copy.status, value: statusValue },
                         { caption: synced.note, field: "sync.lastSynced", label: copy.lastSynced, value: synced.value },
@@ -144,6 +149,14 @@ export function Sync() {
                         },
                     ]}
                 />
+                {lastSuperseded > 0 ? (
+                    <output
+                        className="border-app-rule text-app-muted text-app-label block border-t py-2.5"
+                        data-setting-field="sync.superseded"
+                    >
+                        {copy.superseded({ count: lastSuperseded })}
+                    </output>
+                ) : null}
             </div>
             <SettingsSection
                 action={

@@ -8,6 +8,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import type { IconSvgElement } from "@hugeicons/react";
 import { api } from "@outlayr/backend/convex/_generated/api";
 import { isPerson } from "@outlayr/money/account-kind";
+import { useTimers } from "@outlayr/shared/lifecycle";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import type { ReactNode } from "react";
@@ -29,6 +30,8 @@ import {
 import { FormError } from "@/components/ui/form-error";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { LoadError, StaleLine, useKeptFailure } from "@/components/ui/load-error";
+import { RecoveryMessage, RecoveryStatus, recoveryOf, useDeadlineActive } from "@/components/ui/recovery";
+import type { RecoveryFailure } from "@/components/ui/recovery";
 import { Select, SelectContent, SelectIcon, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { bankOverviewQuery, bankSearchQuery } from "@/lib/account-state";
@@ -76,7 +79,15 @@ interface LinkRequest {
     repair: LinkedBankAccount["id"] | null;
 }
 type Step =
-    | { kind: "failed"; bank: string; failure: Failure; institution: BankInstitution; request: LinkRequest }
+    | {
+          kind: "failed";
+          bank: string;
+          failure: Failure;
+          institution: BankInstitution;
+          provider: string;
+          recovery: RecoveryFailure | null;
+          request: LinkRequest;
+      }
     | { kind: "link"; request: LinkRequest }
     | { kind: "consent"; institution: BankInstitution; request: LinkRequest }
     | { kind: "result"; added: ReadonlySet<string>; bank: string };
@@ -166,19 +177,24 @@ function BankAccountRow({
     account,
     group,
     onFile,
+    onRetryUnlink,
     onSignIn,
     onUnlink,
+    recovery,
 }: {
     canSignIn: boolean;
     account: Shown;
     group: { readonly institution: string };
     onFile: (account: Shown, accountId: string) => void;
+    onRetryUnlink: (account: Shown) => void;
     onSignIn: (account: Shown) => void;
     onUnlink: (account: Shown) => void;
+    recovery: RecoveryFailure | null;
 }) {
     const copy = useIntlayer("dashboard-banks");
     const { when } = usePulledAt();
     const gone = account.status === "disconnected";
+    const unlinkBlocked = recovery !== null && (recovery.kind === "unavailable" || recovery.deadline !== null);
     return (
         <div
             className={cn(
@@ -222,13 +238,25 @@ function BankAccountRow({
                             <HugeiconsIcon icon={MoreHorizontalIcon} size={17} />
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end" className="w-60" sideOffset={4}>
-                            <DropdownMenuItem onClick={() => onUnlink(account)} variant="destructive">
+                            <DropdownMenuItem
+                                disabled={unlinkBlocked}
+                                onClick={() => onUnlink(account)}
+                                variant="destructive"
+                            >
                                 {copy.unlink}
                             </DropdownMenuItem>
                         </DropdownMenuContent>
                     </DropdownMenu>
                 </span>
             </div>
+            {recovery ? (
+                <RecoveryStatus
+                    className="justify-end"
+                    failure={recovery}
+                    onRetry={() => onRetryUnlink(account)}
+                    provider={BANK_PROVIDER_NAMES[account.provider]}
+                />
+            ) : null}
             <div className="flex min-w-0 flex-col">
                 <div className="flex min-h-9 min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
                     <span className="text-app-body min-w-0 flex-1 font-medium">{copy.filesInto}</span>
@@ -251,14 +279,18 @@ function BankGroup({
     canSignIn,
     group,
     onFile,
+    onRetryUnlink,
     onSignIn,
     onUnlink,
+    recoveries,
 }: {
     canSignIn: boolean;
     group: { readonly accounts: readonly Shown[]; readonly institution: string; readonly linkedAt: number };
     onFile: (account: Shown, accountId: string) => void;
+    onRetryUnlink: (account: Shown) => void;
     onSignIn: (account: Shown) => void;
     onUnlink: (account: Shown) => void;
+    recoveries: ReadonlyMap<string, RecoveryFailure>;
 }) {
     return (
         <>
@@ -269,8 +301,10 @@ function BankGroup({
                     group={group}
                     key={account.id}
                     onFile={onFile}
+                    onRetryUnlink={onRetryUnlink}
                     onSignIn={onSignIn}
                     onUnlink={onUnlink}
+                    recovery={recoveries.get(account.id) ?? null}
                 />
             ))}
         </>
@@ -550,22 +584,39 @@ function FailedDialog({
     failure,
     onClose,
     onRetry,
+    provider,
+    recovery,
 }: {
     bank: string;
     failure: Failure;
     onClose: () => void;
     onRetry: () => void;
+    provider: string;
+    recovery: RecoveryFailure | null;
 }) {
     const copy = useIntlayer("dashboard-banks");
+    const deadline = recovery?.kind === "rateLimited" ? recovery.deadline : null;
+    const active = useDeadlineActive(deadline);
+    const limited = recovery?.kind === "rateLimited" && deadline !== null && active;
+    let description: ReactNode = copy.failures[failure];
+    if (recovery?.kind === "unavailable") {
+        description = <RecoveryMessage failure={recovery} provider={provider} />;
+    }
+    const showWait = recovery?.kind === "rateLimited" && (deadline === null || active);
     return (
         <SettingsDialogFrame
-            description={copy.failures[failure]}
+            description={description}
             footer={
                 <>
+                    {showWait ? (
+                        <span className="text-app-muted text-app-caption me-auto">
+                            <RecoveryMessage failure={recovery} />
+                        </span>
+                    ) : null}
                     <Button onClick={onClose} type="button" variant="ghost">
                         {copy.notNow}
                     </Button>
-                    <Button variant="default" onClick={onRetry} type="button">
+                    <Button disabled={limited} variant="default" onClick={onRetry} type="button">
                         {copy.tryAgain}
                     </Button>
                 </>
@@ -607,7 +658,19 @@ export function useBankLink(accounts: readonly LinkedBankAccount[]) {
     const settle = (outcome: BankLinkOutcome, institution: BankInstitution, request: LinkRequest) => {
         const bank =
             accounts.find((account) => account.id === request.repair)?.institution ?? labelOf(institution).label;
-        const fail = (failure: Failure) => setStep({ bank, failure, institution, kind: "failed", request });
+        const provider = BANK_PROVIDER_NAMES[institution.provider];
+        const fail = (failure: Failure, error?: Error) => {
+            const recovery = error === undefined ? null : recoveryOf(error);
+            setStep({
+                bank,
+                failure: recovery === null ? failure : "failed",
+                institution,
+                kind: "failed",
+                provider,
+                recovery,
+                request,
+            });
+        };
         switch (outcome.kind) {
             case "linked": {
                 const stillExpired = request.repair !== null && !outcome.repaired;
@@ -624,9 +687,12 @@ export function useBankLink(accounts: readonly LinkedBankAccount[]) {
                 return;
             }
             case "canceled":
-            case "failed":
             case "retired": {
                 fail(outcome.kind);
+                return;
+            }
+            case "failed": {
+                fail(outcome.kind, outcome.error);
                 return;
             }
             default: {
@@ -714,6 +780,8 @@ export function BankLinkDialogs({
                 }
                 void link.run(step.institution, step.request);
             }}
+            provider={step.provider}
+            recovery={step.recovery}
         />
     );
 }
@@ -735,6 +803,7 @@ function BankPlaceholder() {
 
 export function Banks() {
     const copy = useIntlayer("dashboard-banks");
+    const timers = useTimers();
     const query = useQuery(bankOverviewQuery);
     const { data } = query;
     const firstLoad = useKeptFailure(query.error, query.isPending);
@@ -746,12 +815,38 @@ export function Banks() {
     const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
     const [unlinking, setUnlinking] = useState<Shown | null>(null);
     const [unlinkOpen, setUnlinkOpen] = useState(false);
+    const [recoveries, setRecoveries] = useState<ReadonlyMap<string, RecoveryFailure>>(() => new Map());
     const accounts = (data?.accounts ?? []).filter(({ id }) => !gone.has(id));
     const link = useBankLink(accounts);
     const file = useBankFiling();
 
     const canLink = data?.access === "allowed";
     const groups: readonly InstitutionGroup[] = byInstitution(accounts);
+
+    const clearRecovery = (id: string) =>
+        setRecoveries((current) => {
+            if (!current.has(id)) {
+                return current;
+            }
+            const next = new Map(current);
+            next.delete(id);
+            return next;
+        });
+    const putRecovery = (id: string, recovery: RecoveryFailure) => {
+        setRecoveries((current) => new Map(current).set(id, recovery));
+        if (recovery.kind === "rateLimited" && recovery.deadline !== null) {
+            timers.after(Math.max(0, recovery.deadline - Date.now()), () => {
+                setRecoveries((current) => {
+                    if (current.get(id) !== recovery) {
+                        return current;
+                    }
+                    const next = new Map(current);
+                    next.delete(id);
+                    return next;
+                });
+            });
+        }
+    };
 
     const unlink = async (shown: Shown) => {
         const account = accounts.find((row) => row.id === shown.id);
@@ -760,6 +855,7 @@ export function Banks() {
             return;
         }
         const { name } = account;
+        clearRecovery(account.id);
         setGone((current) => new Set(current).add(account.id));
         const restore = () =>
             setGone((current) => {
@@ -767,15 +863,27 @@ export function Banks() {
                 next.delete(account.id);
                 return next;
             });
-        const unlinked = await convexClient()
-            .action(api.banking.unlink, { id: account.id })
-            .catch(() => false);
-        if (unlinked) {
-            toast.success(copy.unlinked({ account: name }).value);
-            return;
+        try {
+            const unlinked = await convexClient().action(api.banking.unlink, {
+                id: account.id,
+                recoveryErrors: true,
+            });
+            if (unlinked) {
+                toast.success(copy.unlinked({ account: name }).value);
+                return;
+            }
+            restore();
+            toast.error(copy.unlinkFailed({ account: name }).value);
+        } catch (cause) {
+            restore();
+            void query.refetch();
+            const recovery = recoveryOf(cause);
+            if (recovery) {
+                putRecovery(account.id, recovery);
+                return;
+            }
+            toast.error(copy.unlinkFailed({ account: name }).value);
         }
-        restore();
-        toast.error(copy.unlinkFailed({ account: name }).value);
     };
 
     const linkButton = (
@@ -844,6 +952,9 @@ export function Banks() {
                         group={group}
                         key={group.institution}
                         onFile={file}
+                        onRetryUnlink={(account) => {
+                            void unlink(account);
+                        }}
                         onSignIn={(account) => {
                             const target = accounts.find((row) => row.id === account.id);
                             if (target) {
@@ -857,6 +968,7 @@ export function Banks() {
                             setUnlinking(account);
                             setUnlinkOpen(true);
                         }}
+                        recoveries={recoveries}
                     />
                 ))}
             </div>

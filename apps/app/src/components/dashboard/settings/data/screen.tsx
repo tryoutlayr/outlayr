@@ -25,6 +25,8 @@ import { Input } from "@/components/ui/input";
 import { LoadError, StaleLine, useKeptFailure } from "@/components/ui/load-error";
 import { Progress } from "@/components/ui/progress";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { RecoveryStatus, useRecovery } from "@/components/ui/recovery";
+import type { RecoveryFailure } from "@/components/ui/recovery";
 import { Select, SelectContent, SelectIcon, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -271,17 +273,23 @@ function ExportActions({
     count,
     disabled,
     failed,
+    failure,
     isArchive,
     now,
+    onRetry,
     onSave,
+    recoveryBlocked,
 }: {
     busy: boolean;
     count: number;
     disabled: boolean;
     failed: boolean;
+    failure: RecoveryFailure | null;
     isArchive: boolean;
     now: Date;
+    onRetry: () => void;
     onSave: () => void;
+    recoveryBlocked: boolean;
 }) {
     const copy = useIntlayer("dashboard-data").export;
     let label: ReactNode = isArchive ? copy.exportArchive : copy.exportCsv;
@@ -295,10 +303,11 @@ function ExportActions({
             </span>
             <span className="flex min-w-0 flex-wrap items-center justify-end gap-2">
                 {failed ? <FormError>{copy.failed}</FormError> : null}
+                <RecoveryStatus failure={failure} onRetry={onRetry} />
                 <Button
                     aria-busy={busy || undefined}
                     className="max-sm:h-11"
-                    disabled={busy || disabled}
+                    disabled={busy || disabled || recoveryBlocked}
                     onClick={onSave}
                     size="sm"
                     type="button"
@@ -316,6 +325,7 @@ function ExportTab() {
     const copy = useIntlayer("dashboard-data").export;
     const { ledger } = useDashboard();
     const entries = useLiveEntries();
+    const recovery = useRecovery();
     const [format, setFormat] = useState("csv");
     const [range, setRange] = useState<Range>({ from: "", key: "all", to: "" });
     const [busy, setBusy] = useState(false);
@@ -369,6 +379,7 @@ function ExportTab() {
         if (!isRangeKey(next)) {
             return;
         }
+        recovery.clear();
         setFailed(false);
         setFromInvalid(false);
         setToInvalid(false);
@@ -384,11 +395,12 @@ function ExportTab() {
     };
     const save = () => {
         if (isArchive) {
-            if (busy) {
+            if (busy || recovery.limited) {
                 return;
             }
             setBusy(true);
             setFailed(false);
+            recovery.clear();
             return settleJob(
                 async () => {
                     const document = buildArchive(await pullRows(), nowMs());
@@ -396,7 +408,10 @@ function ExportTab() {
                 },
                 {
                     done: () => setBusy(false),
-                    failed: () => {
+                    failed: (error) => {
+                        if (recovery.fail(error)) {
+                            return;
+                        }
                         setFailed(true);
                         toast.error(copy.failed.value);
                     },
@@ -407,6 +422,7 @@ function ExportTab() {
             return;
         }
         setFailed(false);
+        recovery.clear();
         download(csvFileName(now), csv.body, "text/csv;charset=utf-8");
     };
     return (
@@ -416,6 +432,7 @@ function ExportTab() {
                     aria-label={copy.format.value}
                     className="gap-0"
                     onValueChange={(next) => {
+                        recovery.clear();
                         setFailed(false);
                         setFormat(next);
                     }}
@@ -433,11 +450,13 @@ function ExportTab() {
                 fromInvalid={fromInvalid}
                 isArchive={isArchive}
                 onFrom={(next) => {
+                    recovery.clear();
                     setFailed(false);
                     setRange((current) => ({ ...current, from: next }));
                 }}
                 onKey={setKey}
                 onTo={(next) => {
+                    recovery.clear();
                     setFailed(false);
                     setRange((current) => ({ ...current, to: next }));
                 }}
@@ -454,9 +473,12 @@ function ExportTab() {
                 count={csv.count}
                 disabled={disabled}
                 failed={failed}
+                failure={recovery.failure}
                 isArchive={isArchive}
                 now={now}
+                onRetry={save}
                 onSave={save}
+                recoveryBlocked={recovery.blocked}
             />
             {isArchive ? null : (
                 <SettingsSection title={copy.notInFile}>
