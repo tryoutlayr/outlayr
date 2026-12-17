@@ -82,7 +82,7 @@ async function importRoute(request: Request, env: Env, origin: string): Promise<
     return Response.json({ domain: result.domain }, { headers: { "cache-control": "no-store" } });
 }
 
-export async function handle(request: Request, env: Env, context: ExecutionContext): Promise<Response> {
+async function route(request: Request, env: Env, context: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
     const [, folder, raw, ...rest] = url.pathname.split("/");
     if (folder === IMPORT_PATH && raw === undefined) {
@@ -148,6 +148,18 @@ export async function handle(request: Request, env: Env, context: ExecutionConte
         return miss;
     }
     return tryLater();
+}
+
+// The web app imports and checks logos from the browser, so it must read misses and import results too.
+// Nothing here uses cookies, so any origin may read; cached responses have immutable headers, hence the copy.
+export async function handle(request: Request, env: Env, context: ExecutionContext): Promise<Response> {
+    const response = await route(request, env, context);
+    if (response.headers.has("access-control-allow-origin")) {
+        return response;
+    }
+    const open = new Response(response.body, response);
+    open.headers.set("access-control-allow-origin", "*");
+    return open;
 }
 
 export default { fetch: handle } satisfies ExportedHandler<Env>;

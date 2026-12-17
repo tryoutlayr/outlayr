@@ -264,7 +264,7 @@ function PickerPanel({ identity, initialTab, photoError, showHints, onChoose, on
         setStatus({ kind: "checking" });
         const asked = ticket.current;
         timers.after(delay, () => {
-            void checkIdentityLinkLogo({ data: { link: input } })
+            void checkIdentityLinkLogo(input)
                 .then((result) => {
                     if (asked !== ticket.current) {
                         return;

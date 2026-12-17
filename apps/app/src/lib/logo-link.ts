@@ -1,11 +1,7 @@
 import { isRealLogo } from "@outlayr/money/logo-acceptance";
 import { readIdentityLink } from "@outlayr/shared/identity-link";
-import { createServerFn } from "@tanstack/react-start";
-import { getRequestHeaders } from "@tanstack/react-start/server";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-
-import { signedOutOf } from "./token-wait";
 
 const MERCHANT_LOGOS_ORIGIN = "https://logos.tryoutlayr.com";
 const REQUEST_TIMEOUT_MS = 6000;
@@ -36,7 +32,6 @@ async function hasWebsiteLogo(domain: string): Promise<boolean> {
     }
 }
 
-// The logos worker rate-limits by connecting IP, so all web users share the app server's budget (10 imports/min).
 async function importImageLink(url: string): Promise<string | null> {
     try {
         const response = await fetch(`${MERCHANT_LOGOS_ORIGIN}/images`, {
@@ -54,37 +49,33 @@ async function importImageLink(url: string): Promise<string | null> {
     }
 }
 
-const LinkInput = Schema.toStandardSchemaV1(Schema.Struct({ link: Schema.String }));
-
-/** Looks a pasted logo link up the way the phone does, so the browser never reads the worker cross-origin. */
-export const checkIdentityLinkLogo = createServerFn({ method: "POST" })
-    .validator(LinkInput)
-    .handler(async ({ data }): Promise<IdentityLogoResult> => {
-        if (data.link.length > MAX_LINK_LENGTH || signedOutOf(new Headers(getRequestHeaders()))) {
-            return MISSING;
-        }
-        const link = readIdentityLink(data.link);
-        if (link.kind !== "website") {
-            return MISSING;
-        }
-        if (link.image !== null) {
-            const imported = await importImageLink(link.image);
-            if (imported !== null && (await hasWebsiteLogo(imported))) {
-                return {
-                    domain: link.domain,
-                    imageKey: `merchants/${imported}`,
-                    kind: "image",
-                    preview: merchantLogoUrl(imported),
-                };
-            }
-        }
-        if (await hasWebsiteLogo(link.domain)) {
+/** Looks a pasted logo link up the way the phone does, from the browser so the worker limits each person by IP. */
+export async function checkIdentityLinkLogo(input: string): Promise<IdentityLogoResult> {
+    if (input.length > MAX_LINK_LENGTH) {
+        return MISSING;
+    }
+    const link = readIdentityLink(input);
+    if (link.kind !== "website") {
+        return MISSING;
+    }
+    if (link.image !== null) {
+        const imported = await importImageLink(link.image);
+        if (imported !== null && (await hasWebsiteLogo(imported))) {
             return {
                 domain: link.domain,
-                imageKey: `merchants/${link.domain}`,
-                kind: "website",
-                preview: merchantLogoUrl(link.domain),
+                imageKey: `merchants/${imported}`,
+                kind: "image",
+                preview: merchantLogoUrl(imported),
             };
         }
-        return MISSING;
-    });
+    }
+    if (await hasWebsiteLogo(link.domain)) {
+        return {
+            domain: link.domain,
+            imageKey: `merchants/${link.domain}`,
+            kind: "website",
+            preview: merchantLogoUrl(link.domain),
+        };
+    }
+    return MISSING;
+}
