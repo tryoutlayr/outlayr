@@ -43,7 +43,7 @@ export function Toaster({ className, style, toastOptions, ...props }: ToasterPro
             className={cn("group ph-no-capture", className)}
             duration={5000}
             icons={icons}
-            position="bottom-right"
+            position="bottom-center"
             style={widthStyle}
             theme={theme}
             toastOptions={{
