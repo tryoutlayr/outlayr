@@ -483,7 +483,13 @@ export function BreakdownScreen() {
     const transactions =
         tableSeries === null
             ? null
-            : breakdownTransactionsOf({ ...scope, ...range }, query, tableSeries.id, merchantFlows);
+            : breakdownTransactionsOf(
+                  { ...scope, ...range },
+                  query,
+                  tableSeries.id,
+                  merchantFlows,
+                  ledger.books.categories
+              );
     const subColor = (row: SubRow, index: number) => {
         const base = categoryColor(row.categoryId || row.id);
         return `color-mix(in oklab, ${base} ${index === 0 ? 83 : 58}%, var(--color-app-ink))`;

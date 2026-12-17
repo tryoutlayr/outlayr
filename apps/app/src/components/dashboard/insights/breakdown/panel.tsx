@@ -8,7 +8,7 @@ import { NO_TAG } from "@/components/dashboard/transactions/options";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { round } from "@/lib/dashboard-series-ledger";
-import type { LedgerRow, Scope } from "@/lib/dashboard-series-ledger";
+import type { Ledger, LedgerRow, Scope } from "@/lib/dashboard-series-ledger";
 import type { Period } from "@/lib/dashboard-series-period";
 import { periodKindOf } from "@/lib/dashboard-series-period";
 import { useTagBooks } from "@/lib/ledger-db";
@@ -54,11 +54,17 @@ export function breakdownTransactionsOf(
     scope: Scope & SpanLink,
     { category, dimension, metric }: RankQuery,
     id: string,
-    flows: readonly Flow[]
+    flows: readonly Flow[],
+    categories: Ledger["books"]["categories"]
 ): TransactionsLinkSearch | null {
     const base: TransactionsLinkScope = { ...scope, category, type: transactionTypeOf(metric) };
     if (dimension === "subcategory") {
-        return null;
+        // Transactions filters top-level categories only, so link just a top-level category with no children.
+        const live = categories.filter((each) => each.deletedAt === null);
+        const leaf =
+            live.some((each) => each.localId === id && each.parentId === null) &&
+            !live.some((each) => each.parentId === id);
+        return leaf ? transactionsSearchOf({ ...base, category: id }) : null;
     }
     if (dimension === "merchant") {
         const merchants = [...new Set(flows.map(({ row }) => row.note.trim()))];
@@ -154,7 +160,7 @@ function BreakdownEvidence({ color, dimension, metric, row, span }: BreakdownEvi
     } else if (row.versus !== null && row.versus < 0) {
         versusTone = "text-app-income";
     }
-    const transactions = breakdownTransactionsOf({ ...scope, ...range }, query, row.id, flows);
+    const transactions = breakdownTransactionsOf({ ...scope, ...range }, query, row.id, flows, ledger.books.categories);
     return (
         <>
             <div className="pt-3">
