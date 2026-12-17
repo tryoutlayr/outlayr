@@ -33,6 +33,32 @@ export const features = {
             { see: "Roughly what goes out in a month?" },
         ],
     },
+    "onboarding-short-flow": {
+        link: "/onboarding?arm=short",
+        proves: "In the short arm, one tap on a goal and one on the currency lead to the voice-first first entry.",
+        says: ["the short onboarding", "onboarding-short-flow", "voice first entry in onboarding"],
+        steps: [
+            { see: "To start, what would you like to achieve?" },
+            { press: 'label="See where my money goes"' },
+            { see: "Which currency do you pay in?" },
+            { press: 'label="Confirm"' },
+            { see: "Tap to dictate" },
+            { press: 'label="Type it"' },
+            { see: "What did you last pay for?" },
+        ],
+    },
+    "onboarding-short-plan": {
+        link: "/onboarding/plan?amount=1800",
+        proves: "In the short arm, the plan prints and then asks for crash and usage consent before the paywall.",
+        says: ["armando tu plan", "consent on the plan screen", "the short onboarding plan"],
+        steps: [{ see: "Your plan" }, { see: "What can Outlayr send?" }, { see: "Crash reports" }],
+    },
+    "onboarding-short-paywall": {
+        link: "/onboarding/pro",
+        proves: "In the short arm, the onboarding paywall opens with the plan receipt printing Pro's lines.",
+        says: ["the receipt paywall", "onboarding paywall motion", "your plan, no limits"],
+        steps: [{ see: "Your plan, no limits" }],
+    },
     "onboarding-analytics": {
         link: "/onboarding/analytics",
         proves: "The consent step offers usage and crash toggles, then carries on to the plan.",
