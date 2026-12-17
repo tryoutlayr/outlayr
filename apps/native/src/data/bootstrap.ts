@@ -47,13 +47,11 @@ export const bootstrapLocalData = Effect.fn("Bootstrap.bootstrapLocalData")(func
     yield* transaction(
         db,
         Effect.gen(function* write() {
-            // A replica reads the registry default until the owner's currency arrives: a seed stamped now would
-            // outrank the owner's older choice.
+            yield* Meta.seed(db, "currency", DEFAULT_CURRENCY);
+            yield* Meta.set(db, "favouriteCurrencies", favourites);
             if (replicaFor === undefined) {
-                yield* Meta.set(db, "currency", DEFAULT_CURRENCY);
                 yield* seedCategories(db, resolveLanguage(locale?.languageTag));
             }
-            yield* Meta.set(db, "favouriteCurrencies", favourites);
             const installedAt = yield* Clock.currentTimeMillis;
             yield* Meta.set(db, "privacyNoticeSeen", installedAt);
             yield* Meta.set(db, "termsNoticeSeen", installedAt);

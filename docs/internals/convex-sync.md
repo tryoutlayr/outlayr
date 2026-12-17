@@ -321,9 +321,11 @@ again:
 Which way the server breaks a tie does not matter for convergence; flipping the
 device's rule does.
 
-Each `appMeta` setting records its edit time even while sync is off. Re-enabling sync
-or adopting a ledger preserves that time. Rows from before migration 0057 have no
-recorded edit time and count as oldest (`updatedAt` of 0).
+Each `appMeta` setting records its edit time even while sync is off, and re-enabling
+sync pushes that time. "Keep this phone's data" lifts it past the account's, like any
+row. A default the device guessed (`Meta.seed`: the first currency, the 24-hour clock)
+and a row from before migration 0057 carry no edit time and count as oldest
+(`updatedAt` of 0).
 
 *Defence.* Fields on a transaction are not independently meaningful.
 `amount`, `currency`, `date`, `amountUsd`, `exchangeRate` and `exchangeRateType` are a

@@ -111,16 +111,22 @@ function heal(db: SpendDb, name: MetaName): void {
 const query = <A>(operation: typeof AppMetaOperation.Type, key: string, run: () => PromiseLike<A>) =>
     Effect.tryPromise({ catch: (cause) => new AppMetaError({ cause, key, operation }), try: run });
 
-const set = Effect.fn("AppMeta.set")(function* set<K extends MetaName>(db: SpendDb, name: K, value: MetaStored<K>) {
-    const updatedAt = yield* DateTime.nowAsDate;
-    yield* query("set", name, () => {
+const write = <K extends MetaName>(db: SpendDb, name: K, value: MetaStored<K>, updatedAt: Date | null) =>
+    query("set", name, () => {
         const change = { updatedAt, value: codecFor(name).write(value) };
         return db
             .insert(appMeta)
             .values({ key: name, ...change })
             .onConflictDoUpdate({ set: change, target: appMeta.key });
-    });
+    }).pipe(Effect.asVoid);
+
+const set = Effect.fn("AppMeta.set")(function* set<K extends MetaName>(db: SpendDb, name: K, value: MetaStored<K>) {
+    yield* write(db, name, value, yield* DateTime.nowAsDate);
 });
+
+/** A default this device guessed rather than a choice, so it carries no edit time and any real choice outranks it. */
+const seed = <K extends MetaName>(db: SpendDb, name: K, value: MetaStored<K>) =>
+    write(db, name, value, null).pipe(Effect.withSpan("AppMeta.seed"));
 
 const failCorrupt = Effect.fn("AppMeta.failCorrupt")(function* failCorrupt(db: SpendDb, name: MetaName) {
     yield* Effect.try({
@@ -198,6 +204,7 @@ export const Meta = {
     has,
     hasSync,
     remove,
+    seed,
     set,
     syncedNames: SYNCED_META_NAMES,
 };

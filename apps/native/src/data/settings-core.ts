@@ -117,7 +117,7 @@ export const seedClockPreference = Effect.fn("Settings.seedClockPreference")(fun
     if (yield* Meta.has(db, "use24HourClock")) {
         return;
     }
-    yield* Meta.set(db, "use24HourClock", deviceUses24Hour);
+    yield* Meta.seed(db, "use24HourClock", deviceUses24Hour);
 });
 
 export const noteDeviceZone = Effect.fn("Settings.noteDeviceZone")(function* noteDeviceZone(
