@@ -108,12 +108,12 @@ async function candidates(
     if (reviewed !== undefined && (fees[0]?.localId !== reviewed?.localId || !same(fees[0], reviewed))) {
         return { reason: "changed" } as const;
     }
-    if (fees.length === 0) {
+    const [fee, ...others] = fees;
+    if (!fee) {
         return [loser];
     }
-    const [fee] = fees;
     if (
-        fees.length > 1 ||
+        others.length > 0 ||
         fee.date !== loser.date ||
         fee.localId !== occurrenceFeeId(loser.localId) ||
         edited(fee) ||

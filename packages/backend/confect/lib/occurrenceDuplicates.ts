@@ -94,10 +94,12 @@ function childrenByParent(rows: readonly Row[]) {
 function shortStep(family: Row[]) {
     let left = 0;
     for (const row of family) {
-        while (row.date - family[left].date >= 6 * DAY_MS) {
+        let start = family[left];
+        while (start && row.date - start.date >= 6 * DAY_MS) {
             left += 1;
+            start = family[left];
         }
-        if (row.date - family[left].date >= SAME_STEP_MS) {
+        if (start && row.date - start.date >= SAME_STEP_MS) {
             return true;
         }
     }
@@ -131,7 +133,8 @@ function chooseWinner(live: Row[]) {
     if (live.some((row) => row.installmentId != null || row.transferId != null)) {
         return { reason: "installment" } as const;
     }
-    if (live.some((row) => compared.some((key) => (row[key] ?? null) !== (live[0][key] ?? null)))) {
+    const [first] = live;
+    if (first && live.some((row) => compared.some((key) => (row[key] ?? null) !== (first[key] ?? null)))) {
         return { reason: "differs" } as const;
     }
     const slots = new Set<string>();
