@@ -6,8 +6,12 @@ import { createContext, useContext } from "react";
 import { toggleVariants } from "@/components/ui/toggle";
 import { cn } from "@/lib/utils";
 
+type ToggleGroupVariants = Omit<VariantProps<typeof toggleVariants>, "variant"> & {
+    variant?: VariantProps<typeof toggleVariants>["variant"] | "segmented";
+};
+
 const ToggleGroupContext = createContext<
-    VariantProps<typeof toggleVariants> & {
+    ToggleGroupVariants & {
         spacing?: number;
         orientation?: "horizontal" | "vertical";
     }
@@ -18,7 +22,7 @@ const ToggleGroupContext = createContext<
     orientation: "horizontal",
 });
 
-function ToggleGroup({
+function ToggleGroup<Value extends string>({
     className,
     variant,
     size,
@@ -27,8 +31,8 @@ function ToggleGroup({
     children,
     style,
     ...props
-}: ToggleGroupPrimitive.Props &
-    VariantProps<typeof toggleVariants> & {
+}: ToggleGroupPrimitive.Props<Value> &
+    ToggleGroupVariants & {
         spacing?: number;
         orientation?: "horizontal" | "vertical";
     }) {
@@ -39,9 +43,11 @@ function ToggleGroup({
             data-size={size}
             data-spacing={spacing}
             data-orientation={orientation}
-            style={{ gap: `${spacing * 0.25}rem`, ...style }}
+            style={variant === "segmented" ? style : { gap: `${spacing * 0.25}rem`, ...style }}
             className={cn(
-                "group/toggle-group rounded-app-sm data-[size=sm]:rounded-app-xs flex w-fit flex-row items-center data-vertical:flex-col data-vertical:items-stretch",
+                variant === "segmented"
+                    ? "bg-app-fill text-app-muted rounded-app-sm inline-grid auto-cols-fr grid-flow-col items-stretch p-[3px]"
+                    : "group/toggle-group rounded-app-sm data-[size=sm]:rounded-app-xs flex w-fit flex-row items-center data-vertical:flex-col data-vertical:items-stretch",
                 className
             )}
             {...props}
@@ -69,11 +75,15 @@ function ToggleGroupItem({
             data-size={context.size || size}
             data-spacing={context.spacing}
             className={cn(
-                "group-data-horizontal/toggle-group:data-[spacing=0]:first:rounded-l-app-sm group-data-vertical/toggle-group:data-[spacing=0]:first:rounded-t-app-sm group-data-horizontal/toggle-group:data-[spacing=0]:last:rounded-r-app-sm group-data-vertical/toggle-group:data-[spacing=0]:last:rounded-b-app-sm shrink-0 group-data-[spacing=0]/toggle-group:rounded-none group-data-[spacing=0]/toggle-group:px-2 focus:z-10 focus-visible:z-10 group-data-[spacing=0]/toggle-group:has-data-[icon=inline-end]:pr-1.5 group-data-[spacing=0]/toggle-group:has-data-[icon=inline-start]:pl-1.5 group-data-horizontal/toggle-group:data-[spacing=0]:data-[variant=outline]:border-l-0 group-data-vertical/toggle-group:data-[spacing=0]:data-[variant=outline]:border-t-0 group-data-horizontal/toggle-group:data-[spacing=0]:data-[variant=outline]:first:border-l group-data-vertical/toggle-group:data-[spacing=0]:data-[variant=outline]:first:border-t",
-                toggleVariants({
-                    variant: context.variant || variant,
-                    size: context.size || size,
-                }),
+                context.variant === "segmented"
+                    ? "text-app-muted hover:text-app-ink data-pressed:text-app-ink focus-visible:ring-app-tint/25 rounded-app-xs text-app-label inline-flex h-7 min-w-0 cursor-pointer items-center justify-center border-0 bg-transparent px-2.5 font-medium whitespace-nowrap transition-[background-color,color,box-shadow] duration-[140ms] ease-(--ease-app-dissolve) outline-none focus-visible:ring-2 disabled:pointer-events-none disabled:opacity-50 data-pressed:bg-[color-mix(in_oklab,var(--color-app-ink)_11%,var(--color-app-float))] data-pressed:shadow-(--shadow-app-segment)"
+                    : cn(
+                          "group-data-horizontal/toggle-group:data-[spacing=0]:first:rounded-l-app-sm group-data-vertical/toggle-group:data-[spacing=0]:first:rounded-t-app-sm group-data-horizontal/toggle-group:data-[spacing=0]:last:rounded-r-app-sm group-data-vertical/toggle-group:data-[spacing=0]:last:rounded-b-app-sm shrink-0 group-data-[spacing=0]/toggle-group:rounded-none group-data-[spacing=0]/toggle-group:px-2 focus:z-10 focus-visible:z-10 group-data-[spacing=0]/toggle-group:has-data-[icon=inline-end]:pr-1.5 group-data-[spacing=0]/toggle-group:has-data-[icon=inline-start]:pl-1.5 group-data-horizontal/toggle-group:data-[spacing=0]:data-[variant=outline]:border-l-0 group-data-vertical/toggle-group:data-[spacing=0]:data-[variant=outline]:border-t-0 group-data-horizontal/toggle-group:data-[spacing=0]:data-[variant=outline]:first:border-l group-data-vertical/toggle-group:data-[spacing=0]:data-[variant=outline]:first:border-t",
+                          toggleVariants({
+                              variant: context.variant || variant,
+                              size: context.size || size,
+                          })
+                      ),
                 className
             )}
             {...props}

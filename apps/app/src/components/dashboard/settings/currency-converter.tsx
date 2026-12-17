@@ -8,7 +8,8 @@ import { parseAmount } from "@/lib/account-writes";
 import { currencyOptionsFor } from "@/lib/currency-pick";
 import { quoteDirection } from "@/lib/exchange-quote";
 
-import { SettingsCard } from "./parts";
+import { SettingsSection } from "./parts";
+import { SETTING_FIELD_IDS } from "./registry";
 
 const START_AMOUNT = "100";
 
@@ -21,6 +22,9 @@ function plainFigure(value: number, decimals: number) {
     }).format(value);
 }
 
+const officialPairOf = (fromPerUsd: number | null, toPerUsd: number | null) =>
+    fromPerUsd !== null && toPerUsd !== null && fromPerUsd > 0 ? toPerUsd / fromPerUsd : null;
+
 export function CurrencyConverter({
     codes,
     rate,
@@ -30,11 +34,8 @@ export function CurrencyConverter({
 }) {
     const { currency: text } = useIntlayer("dashboard-settings");
     const { locale } = useLocale();
-    const priced = codes.flatMap((code) => {
-        const perUsd = rate(code);
-        return perUsd === null ? [] : [{ code, perUsd }];
-    });
-    const [first, following] = priced;
+    const entries = codes.map((code) => ({ code, perUsd: rate(code) }));
+    const [first, following] = entries;
     const second = following ?? first;
     const [fromCode, setFromCode] = useState(first?.code ?? "");
     const [toCode, setToCode] = useState(second?.code ?? "");
@@ -46,19 +47,21 @@ export function CurrencyConverter({
     if (!first || !second) {
         return null;
     }
-    const from = priced.find((each) => each.code === fromCode) ?? first;
-    const to = priced.find((each) => each.code === toCode) ?? second;
+    const from = entries.find((each) => each.code === fromCode) ?? first;
+    const to = entries.find((each) => each.code === toCode) ?? second;
     const same = from.code === to.code;
     const handPair = hand?.from === from.code && hand.to === to.code ? hand.pair : null;
-    const officialPair = from.perUsd > 0 ? to.perUsd / from.perUsd : null;
+    const officialPair = officialPairOf(from.perUsd, to.perUsd);
     const pair = same ? 1 : (handPair ?? officialPair);
     const amount = amountText.trim() === "" ? null : parseAmount(amountText, decimalsFor(from.code));
+    const invalidAmount = amountText.trim() !== "" && amount === null;
     const options = currencyOptionsFor(
-        priced.map(({ code }) => code),
+        entries.map(({ code }) => code),
         locale
     );
     const converted = amount === null || pair === null ? null : amount * pair;
     const result = held?.code === to.code ? held.value : converted;
+    const hasOfficial = !same && officialPair !== null;
     const pick = (set: (code: string) => void) => (code: string) => {
         setHand(null);
         setHeld(null);
@@ -69,7 +72,7 @@ export function CurrencyConverter({
         setHeld(null);
     };
     return (
-        <SettingsCard title={text.convert}>
+        <SettingsSection action="BCV" field={SETTING_FIELD_IDS.currencyConvert} title={text.convert}>
             <div className="py-2">
                 <ExchangeField
                     amount={{
@@ -82,6 +85,7 @@ export function CurrencyConverter({
                         onDraft: amountDraft.report,
                         text: amountText,
                     }}
+                    error={invalidAmount ? text.invalidAmount : undefined}
                     from={{
                         label: text.convertFrom.value,
                         onPick: pick(setFromCode),
@@ -89,9 +93,8 @@ export function CurrencyConverter({
                         value: from.code,
                     }}
                     rate={
-                        same
-                            ? null
-                            : {
+                        hasOfficial
+                            ? {
                                   direction: quoteDirection(from.perUsd, to.perUsd),
                                   edited: handPair !== null,
                                   officialAmount:
@@ -110,14 +113,17 @@ export function CurrencyConverter({
                                   sourceValue: "official",
                                   targetCode: to.code,
                               }
+                            : null
                     }
                     result={{
                         code: to.code,
+                        emptyLabel: pair === null ? text.noRate : undefined,
                         label: text.convertTo.value,
                         muted: same,
                         value: amountDraft.pending ? null : result,
                     }}
                     swap={{
+                        field: SETTING_FIELD_IDS.currencySwap,
                         label: text.convertSwap.value,
                         onSwap: () => {
                             // The shown result becomes the amount, so each leg keeps its figure.
@@ -138,6 +144,6 @@ export function CurrencyConverter({
                     }}
                 />
             </div>
-        </SettingsCard>
+        </SettingsSection>
     );
 }

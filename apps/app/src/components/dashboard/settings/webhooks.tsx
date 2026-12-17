@@ -1,36 +1,40 @@
 import Copy01Icon from "@hugeicons/core-free-icons/Copy01Icon";
-import PlusIcon from "@hugeicons/core-free-icons/PlusIcon";
+import MoreHorizontalIcon from "@hugeicons/core-free-icons/MoreHorizontalIcon";
+import PlusIcon from "@hugeicons/core-free-icons/PlusSignIcon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { MAX_ENDPOINTS, MAX_FAILURES } from "@outlayr/backend/confect/webhooks.spec";
 import { api } from "@outlayr/backend/convex/_generated/api";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Button } from "panelui-web/button";
-import { Dialog } from "panelui-web/dialog";
-import { Field } from "panelui-web/field";
-import { Input } from "panelui-web/input";
-import { Table } from "panelui-web/table";
 import { useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
-import { Skeleton } from "skullet/react";
 import { toast } from "sonner";
 
 import { useDateFormat } from "@/components/dashboard/home/format";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { DialogContent } from "@/components/ui/dialog-content";
+import { Button } from "@/components/ui/button";
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 import { LoadError, StaleLine, useKeptFailure } from "@/components/ui/load-error";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { limitsQuery, webhooksQuery } from "@/lib/account-state";
 import { convexClient, convexUrls } from "@/lib/convex";
 import { settleJob } from "@/lib/settle";
 import { endpointAddress, endpointState, inboundEndpoint, newInboundToken, newSigningSecret } from "@/lib/webhooks";
 import type { EndpointState, WebhookEndpoint, WebhookStatusView } from "@/lib/webhooks";
 
-import { ConfirmAction } from "./confirm-action";
-import { SectionHead, SettingsCard, Tray } from "./parts";
-
-const WEBHOOK_TABLE =
-    "@max-3xl:table-fixed @max-3xl:[&_tbody_tr]:grid @max-3xl:[&_tbody_tr]:grid-cols-1 @max-3xl:[&_tbody_tr]:gap-2 @max-3xl:[&_tbody_tr]:py-3 @max-3xl:[&_td]:px-0";
+import { SettingsConfirmDialog, SettingsDialogFrame } from "./dialog-footer";
+import { useDirtyGuard } from "./draft-guard";
+import { SectionHead, SettingsSection, SettingRow, Tray } from "./parts";
+import { SETTING_FIELD_IDS } from "./registry";
 
 const useWebhookDay = () => {
     const date = useDateFormat();
@@ -40,6 +44,21 @@ const useWebhookDay = () => {
 interface ShownSecret {
     kind: "signing" | "token";
     value: string;
+}
+
+function validEndpointUrl(raw: string) {
+    if (!URL.canParse(raw)) {
+        return false;
+    }
+    const url = new URL(raw);
+    const host = url.hostname.toLowerCase();
+    if (url.protocol !== "https:" || url.username !== "" || url.password !== "") {
+        return false;
+    }
+    if (host === "localhost" || !host.includes(".")) {
+        return false;
+    }
+    return ![".localhost", ".local", ".internal", ".lan", ".home.arpa"].some((suffix) => host.endsWith(suffix));
 }
 
 export function Webhooks() {
@@ -63,7 +82,7 @@ export function Webhooks() {
         return (
             <Tray>
                 <SectionHead backTo="/settings/connections" title={title} />
-                <SettingsCard title={copy.receive}>
+                <SettingsSection field="connections.webhooks.receive" title={copy.receive}>
                     <LoadError
                         error={failure.error}
                         kind="dock"
@@ -71,7 +90,7 @@ export function Webhooks() {
                         retrying={failure.retrying}
                         title={copy.loadFailed}
                     />
-                </SettingsCard>
+                </SettingsSection>
             </Tray>
         );
     }
@@ -104,34 +123,18 @@ function Pending({ title }: { title: ReactNode }) {
     return (
         <Tray>
             <SectionHead backTo="/settings/connections" title={title} />
-            <SettingsCard title={copy.receive}>
-                <Skeleton loading>
-                    <div className="h-24" />
-                </Skeleton>
-            </SettingsCard>
-            <SettingsCard title={copy.send}>
-                <Skeleton loading>
-                    <div className="h-24" />
-                </Skeleton>
-            </SettingsCard>
-        </Tray>
-    );
-}
-
-function FreePlan({
-    stale,
-    title,
-}: {
-    stale?: { at: number; error: Error; retry: () => void; retrying: boolean };
-    title: ReactNode;
-}) {
-    return (
-        <Tray>
-            <SectionHead backTo="/settings/connections" title={title} />
-            {stale ? (
-                <StaleLine at={stale.at} error={stale.error} onRetry={stale.retry} retrying={stale.retrying} />
-            ) : null}
-            <FreePlanCard />
+            <SettingsSection field="connections.webhooks.receive" title={copy.receive}>
+                <div className="flex flex-col gap-3 py-4">
+                    <Skeleton className="h-5 w-40" />
+                    <Skeleton className="h-5 w-56" />
+                </div>
+            </SettingsSection>
+            <SettingsSection title={copy.send}>
+                <div className="flex flex-col gap-3 py-4">
+                    <Skeleton className="h-5 w-full" />
+                    <Skeleton className="h-5 w-3/4" />
+                </div>
+            </SettingsSection>
         </Tray>
     );
 }
@@ -139,14 +142,302 @@ function FreePlan({
 function FreePlanCard() {
     const copy = useIntlayer("dashboard-webhooks");
     return (
-        <SettingsCard title={copy.free.title}>
-            <p className="text-app-body text-app-muted py-3">{copy.free.body}</p>
-            <div className="border-app-rule flex justify-end border-t pt-3">
-                <Button render={<Link to="/settings/plan" />} size="sm" variant="outline">
+        <SettingsSection title={copy.free.title}>
+            <div className="flex flex-wrap items-center justify-between gap-3 py-3">
+                <p className="text-app-body text-app-muted min-w-0 flex-1 leading-[1.45]">{copy.free.body}</p>
+                <Button
+                    className="max-sm:h-11"
+                    nativeButton={false}
+                    render={<Link to="/settings/plan" />}
+                    size="sm"
+                    variant="outline"
+                >
                     {copy.free.upgrade}
                 </Button>
             </div>
-        </SettingsCard>
+        </SettingsSection>
+    );
+}
+
+function FreePlan({
+    stale,
+    title,
+}: {
+    stale?: {
+        at: number;
+        error: Error;
+        retry: () => void;
+        retrying: boolean;
+        works?: ReactNode;
+    };
+    title: ReactNode;
+}) {
+    return (
+        <Tray>
+            <SectionHead backTo="/settings/connections" title={title} />
+            {stale ? (
+                <StaleLine
+                    at={stale.at}
+                    error={stale.error}
+                    onRetry={stale.retry}
+                    retrying={stale.retrying}
+                    works={stale.works}
+                />
+            ) : null}
+            <FreePlanCard />
+        </Tray>
+    );
+}
+
+function StateCell({ state }: { state: EndpointState }) {
+    const copy = useIntlayer("dashboard-webhooks");
+    if (state === "active") {
+        return (
+            <span className="flex items-center gap-2">
+                <span className="bg-app-muted size-1.5 rounded-full" />
+                <span className="text-app-ink">{copy.state.active}</span>
+            </span>
+        );
+    }
+    if (state === "failing") {
+        return <span className="text-app-warn">{copy.state.failing}</span>;
+    }
+    return (
+        <span className="block min-w-0">
+            <span className="text-app-muted block" title={copy.state.offDetail.value}>
+                {copy.state.disabled}
+            </span>
+            <span className="text-app-muted text-app-caption block leading-[1.4]">{copy.state.offDetail}</span>
+        </span>
+    );
+}
+
+function DeliveryCell({ endpoint }: { endpoint: WebhookEndpoint }) {
+    const copy = useIntlayer("dashboard-webhooks");
+    const day = useWebhookDay();
+    const { lastDelivery } = endpoint;
+    if (lastDelivery === undefined) {
+        return <span className="text-app-muted">{copy.state.nothing}</span>;
+    }
+    const when = day(lastDelivery.at);
+    const ok = lastDelivery.status >= 200 && lastDelivery.status < 300;
+    return (
+        <span className={ok ? undefined : "text-app-warn"}>
+            {ok ? copy.state.delivered({ when }) : copy.state.lastTryFailed({ when })}
+        </span>
+    );
+}
+
+function SecretContent({ kind, secret }: { kind: "signing" | "token"; secret: string }) {
+    const copy = useIntlayer("dashboard-webhooks");
+    const write = async () => {
+        try {
+            await navigator.clipboard.writeText(secret);
+            toast.success(copy.copied.value);
+        } catch {
+            toast.error(copy.copyFailed.value);
+        }
+    };
+    return (
+        <>
+            <div className="flex min-w-0 items-center gap-3">
+                <span className="text-app-body font-app-mono min-w-0 flex-1 break-all select-all">{secret}</span>
+                <Button onClick={write} size="sm" type="button" variant="outline">
+                    <HugeiconsIcon icon={Copy01Icon} size={15} />
+                    {copy.secret.copy}
+                </Button>
+            </div>
+            <p className="text-app-muted text-app-label leading-[1.45]">{copy.secret.once}</p>
+            <span className="sr-only">{kind === "signing" ? copy.secret.signing : copy.secret.token}</span>
+        </>
+    );
+}
+
+function SecretDialog({ onClose, secret }: { onClose: () => void; secret: ShownSecret | null }) {
+    const copy = useIntlayer("dashboard-webhooks");
+    return (
+        <SettingsDialogFrame
+            footer={
+                <Button onClick={onClose} type="button" variant="ghost">
+                    {copy.done}
+                </Button>
+            }
+            onOpenChange={(next) => next || onClose()}
+            open={secret !== null}
+            title={secret?.kind === "signing" ? copy.secret.signing : copy.secret.token}
+        >
+            {secret === null ? null : <SecretContent kind={secret.kind} secret={secret.value} />}
+        </SettingsDialogFrame>
+    );
+}
+
+function AddDialog({ onClose, open }: { onClose: () => void; open: boolean }) {
+    const copy = useIntlayer("dashboard-webhooks");
+    const settingsCopy = useIntlayer("dashboard-settings");
+    const [url, setUrl] = useState("");
+    const [error, setError] = useState<string | null>(null);
+    const [busy, setBusy] = useState(false);
+    const [secret, setSecret] = useState<string | null>(null);
+    const [discardOpen, setDiscardOpen] = useState(false);
+    const minting = useRef(false);
+    const formId = useId();
+    useDirtyGuard({
+        dirty: open && secret === null && url.trim() !== "",
+        field: SETTING_FIELD_IDS.webhooksAdd,
+        name: copy.addAddress.value,
+    });
+
+    const close = () => {
+        if (busy) {
+            return;
+        }
+        setUrl("");
+        setError(null);
+        setSecret(null);
+        setDiscardOpen(false);
+        onClose();
+    };
+    const requestClose = () => {
+        if (busy) {
+            return;
+        }
+        if (secret === null && url.trim() !== "") {
+            setDiscardOpen(true);
+            return;
+        }
+        close();
+    };
+
+    const submit = () => {
+        const trimmed = url.trim();
+        if (trimmed === "") {
+            setError(copy.addFailed.value);
+            return;
+        }
+        if (!validEndpointUrl(trimmed)) {
+            setError(copy.invalidUrl.value);
+            return;
+        }
+        if (minting.current) {
+            return;
+        }
+        minting.current = true;
+        setBusy(true);
+        setError(null);
+        return settleJob(
+            async () => {
+                const minted = newSigningSecret();
+                const result = await convexClient().mutation(api.webhooks.addEndpoint, {
+                    secret: minted,
+                    url: trimmed,
+                });
+                switch (result.kind) {
+                    case "added": {
+                        setSecret(minted);
+                        break;
+                    }
+                    case "invalidUrl": {
+                        setError(copy.invalidUrl.value);
+                        break;
+                    }
+                    case "invalidSecret": {
+                        setError(copy.invalidSecret.value);
+                        break;
+                    }
+                    case "tooMany": {
+                        setError(copy.tooMany.value);
+                        break;
+                    }
+                    default: {
+                        setError(copy.addFailed.value);
+                    }
+                }
+            },
+            {
+                done: () => {
+                    minting.current = false;
+                    setBusy(false);
+                },
+                failed: () => setError(copy.addFailed.value),
+            }
+        );
+    };
+
+    return (
+        <>
+            <SettingsDialogFrame
+                footer={
+                    secret === null ? (
+                        <>
+                            <Button disabled={busy} onClick={requestClose} type="button" variant="ghost">
+                                {copy.cancel}
+                            </Button>
+                            <Button variant="default" disabled={busy || url.trim() === ""} form={formId} type="submit">
+                                {busy ? copy.addBusy : copy.add}
+                            </Button>
+                        </>
+                    ) : (
+                        <Button onClick={close} type="button" variant="ghost">
+                            {copy.done}
+                        </Button>
+                    )
+                }
+                onOpenChange={(next) => next || requestClose()}
+                open={open}
+                title={secret === null ? copy.addAddress : copy.secret.signing}
+            >
+                {secret === null ? (
+                    <form
+                        className="flex min-w-0 flex-col gap-4"
+                        id={formId}
+                        noValidate
+                        onSubmit={(event) => {
+                            event.preventDefault();
+                            submit();
+                        }}
+                    >
+                        <div data-setting-field={SETTING_FIELD_IDS.webhooksAdd}>
+                            <Field className="min-w-0 gap-1.5" data-invalid={error !== null || undefined}>
+                                <FieldLabel htmlFor={`${formId}-url`}>{copy.address}</FieldLabel>
+                                <Input
+                                    aria-describedby={error === null ? undefined : `${formId}-error`}
+                                    aria-invalid={error !== null || undefined}
+                                    autoComplete="off"
+                                    autoFocus
+                                    data-setting-control=""
+                                    id={`${formId}-url`}
+                                    inputMode="url"
+                                    onChange={(event) => {
+                                        setUrl(event.target.value);
+                                        setError(null);
+                                    }}
+                                    placeholder={copy.addPlaceholder.value}
+                                    spellCheck={false}
+                                    value={url}
+                                />
+                                {error === null ? null : (
+                                    <FieldError className="text-app-label" id={`${formId}-error`}>
+                                        {error}
+                                    </FieldError>
+                                )}
+                            </Field>
+                        </div>
+                        <p className="text-app-body text-app-muted leading-[1.45]">{copy.addDisclosure}</p>
+                    </form>
+                ) : (
+                    <SecretContent kind="signing" secret={secret} />
+                )}
+            </SettingsDialogFrame>
+            <SettingsConfirmDialog
+                action={settingsCopy.frame.discard}
+                body={settingsCopy.frame.discardBodyGeneric}
+                cancel={copy.cancel}
+                onAction={close}
+                onOpenChange={setDiscardOpen}
+                open={discardOpen}
+                title={settingsCopy.frame.discardTitle}
+            />
+        </>
     );
 }
 
@@ -178,13 +469,16 @@ function WebhookSections({
     if (resigning !== null && resignTarget === undefined) {
         setResigning(null);
     }
+    if (removing !== null && !status.endpoints.some((endpoint) => endpoint._id === removing._id)) {
+        setRemoving(null);
+    }
 
     const fail = () => toast.error(copy.failed.value);
 
     const copyText = async (value: string) => {
         try {
             await navigator.clipboard.writeText(value);
-            toast(copy.copied.value);
+            toast.success(copy.copied.value);
         } catch {
             toast.error(copy.copyFailed.value);
         }
@@ -243,7 +537,9 @@ function WebhookSections({
         return settleJob(
             async () => {
                 const sent = await convexClient().mutation(api.webhooks.testEndpoint, { endpointId: endpoint._id });
-                if (!sent) {
+                if (sent) {
+                    toast.success(copy.testSent.value);
+                } else {
                     toast(copy.testSoon.value);
                 }
             },
@@ -291,21 +587,19 @@ function WebhookSections({
         );
     };
 
+    const headerAction = canManage ? (
+        <span data-setting-field={SETTING_FIELD_IDS.webhooksAdd}>
+            <Button variant="default" className="max-sm:h-11" onClick={() => setAdding(true)} size="sm">
+                <HugeiconsIcon icon={PlusIcon} size={16} />
+                {copy.addAddress}
+            </Button>
+        </span>
+    ) : null;
+
     return (
         <>
             <Tray>
-                <SectionHead
-                    action={
-                        canManage ? (
-                            <Button onClick={() => setAdding(true)}>
-                                <HugeiconsIcon icon={PlusIcon} size={16} />
-                                {copy.addAddress}
-                            </Button>
-                        ) : null
-                    }
-                    backTo="/settings/connections"
-                    title={title}
-                />
+                <SectionHead action={headerAction} backTo="/settings/connections" title={title} />
                 {stale ? (
                     <StaleLine
                         at={stale.at}
@@ -317,254 +611,272 @@ function WebhookSections({
                 ) : null}
                 {canManage ? null : <FreePlanCard />}
                 {status.inbound !== null || canManage ? (
-                    <SettingsCard footer={copy.receiveFooter} title={copy.receive}>
-                        <Table
-                            aria-label={copy.receive.value}
-                            className={WEBHOOK_TABLE}
-                            data-rows-enter
-                            maxHeight="none"
-                        >
-                            <Table.Header className="in-data-[sticky]:bg-card @max-3xl:sr-only">
-                                <Table.Row>
-                                    <Table.Head>{copy.address}</Table.Head>
-                                    <Table.Head>{copy.token}</Table.Head>
-                                    <Table.Head>{copy.lastUsed}</Table.Head>
-                                    <Table.Head />
-                                </Table.Row>
-                            </Table.Header>
-                            <Table.Body>
-                                {status.inbound === null ? (
-                                    <Table.Row>
-                                        <Table.Cell colSpan={4}>
-                                            <span className="flex flex-wrap items-center justify-between gap-3">
-                                                <span className="text-app-muted">{copy.noToken}</span>
-                                                <Button
-                                                    disabled={tokenBusy}
-                                                    onClick={() => createToken()}
-                                                    size="sm"
-                                                    variant="outline"
-                                                >
-                                                    {copy.createToken}
-                                                </Button>
-                                            </span>
-                                        </Table.Cell>
-                                    </Table.Row>
-                                ) : (
-                                    <Table.Row>
-                                        <Table.Cell>
-                                            <span className="flex items-center gap-2 @3xl:min-w-48">
-                                                {inbound ? (
-                                                    <span
-                                                        className="text-app-label min-w-0 font-mono wrap-anywhere"
-                                                        title={inbound.full}
-                                                    >
-                                                        {inbound.display}
-                                                    </span>
-                                                ) : null}
-                                                {inbound ? (
-                                                    <Button
-                                                        aria-label={copy.copyAddress.value}
-                                                        onClick={() => copyText(inbound.full)}
-                                                        size="icon-sm"
-                                                        variant="ghost"
-                                                    >
-                                                        <HugeiconsIcon icon={Copy01Icon} size={15} />
-                                                    </Button>
-                                                ) : null}
-                                            </span>
-                                        </Table.Cell>
-                                        <Table.Cell>
-                                            <span className="text-app-caption text-app-muted mr-2 @3xl:hidden">
-                                                {copy.token}
-                                            </span>
-                                            <span className="text-app-muted font-mono">{`••••${status.inbound.hint}`}</span>
-                                        </Table.Cell>
-                                        <Table.Cell>
-                                            <span className="text-app-caption text-app-muted mr-2 @3xl:hidden">
-                                                {copy.lastUsed}
-                                            </span>
+                    <SettingsSection field="connections.webhooks.receive" title={copy.receive}>
+                        {status.inbound === null ? (
+                            <SettingRow field="connections.webhooks.token" label={copy.token} hint={copy.noToken}>
+                                <Button disabled={tokenBusy} onClick={() => createToken()} size="sm" variant="outline">
+                                    {tokenBusy ? copy.minting : copy.createToken}
+                                </Button>
+                            </SettingRow>
+                        ) : (
+                            <>
+                                <SettingRow
+                                    field="connections.webhooks.token"
+                                    hint={
+                                        <span className="block">
+                                            <span className="font-app-mono">{`••••${status.inbound.hint}`}</span>
+                                            {" · "}
+                                            {copy.lastUsed}{" "}
                                             {status.inbound.lastUsedAt === undefined
                                                 ? copy.never
                                                 : day(status.inbound.lastUsedAt)}
-                                        </Table.Cell>
-                                        <Table.Cell>
-                                            <span className="flex flex-wrap justify-end gap-2">
-                                                {canManage ? (
-                                                    <Button
-                                                        disabled={tokenBusy}
-                                                        onClick={() => setRotating(true)}
-                                                        size="sm"
-                                                        variant="outline"
-                                                    >
-                                                        {copy.rotate}
-                                                    </Button>
-                                                ) : null}
+                                        </span>
+                                    }
+                                    label={copy.token}
+                                >
+                                    {canManage ? (
+                                        <Button
+                                            className="max-sm:h-11"
+                                            disabled={tokenBusy}
+                                            onClick={() => setRotating(true)}
+                                            size="sm"
+                                            variant="outline"
+                                        >
+                                            {tokenBusy ? copy.minting : copy.rotate}
+                                        </Button>
+                                    ) : null}
+                                    <DropdownMenu>
+                                        <DropdownMenuTrigger
+                                            render={
                                                 <Button
-                                                    className="text-destructive"
+                                                    aria-label={copy.more.value}
+                                                    className="text-app-muted max-sm:size-11"
                                                     disabled={tokenBusy}
-                                                    onClick={() => setRevoking(true)}
-                                                    size="sm"
+                                                    size="icon-sm"
+                                                    type="button"
                                                     variant="ghost"
-                                                >
-                                                    {copy.revoke}
-                                                </Button>
-                                            </span>
-                                        </Table.Cell>
-                                    </Table.Row>
-                                )}
-                            </Table.Body>
-                        </Table>
-                    </SettingsCard>
+                                                />
+                                            }
+                                        >
+                                            <HugeiconsIcon icon={MoreHorizontalIcon} size={17} />
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent align="end" className="w-60" sideOffset={4}>
+                                            <DropdownMenuItem
+                                                disabled={tokenBusy}
+                                                onClick={() => setRevoking(true)}
+                                                variant="destructive"
+                                            >
+                                                {copy.revoke}
+                                            </DropdownMenuItem>
+                                        </DropdownMenuContent>
+                                    </DropdownMenu>
+                                </SettingRow>
+                                <SettingRow
+                                    hint={
+                                        <span className="block">
+                                            {inbound ? (
+                                                <span className="font-app-mono block break-all select-all">
+                                                    {inbound.display}
+                                                </span>
+                                            ) : null}
+                                            <span className="block">{copy.receiveFooter}</span>
+                                        </span>
+                                    }
+                                    label={copy.address}
+                                >
+                                    {inbound ? (
+                                        <Button
+                                            className="max-sm:h-11"
+                                            onClick={() => copyText(inbound.full)}
+                                            size="sm"
+                                            variant="outline"
+                                        >
+                                            <HugeiconsIcon icon={Copy01Icon} size={15} />
+                                            {copy.copyAddress}
+                                        </Button>
+                                    ) : null}
+                                </SettingRow>
+                            </>
+                        )}
+                    </SettingsSection>
                 ) : null}
                 {status.endpoints.length > 0 || canManage ? (
-                    <SettingsCard
+                    <SettingsSection
                         action={
-                            <span className="text-app-label text-app-muted tabular-nums">
+                            <span className="font-app-mono tabular-nums">
                                 {copy.countOf({ count: status.endpoints.length, max: MAX_ENDPOINTS })}
                             </span>
                         }
+                        field="connections.webhooks.send"
                         title={copy.send}
                     >
-                        <Table aria-label={copy.send.value} className={WEBHOOK_TABLE} data-rows-enter maxHeight="none">
-                            <Table.Header className="in-data-[sticky]:bg-card @max-3xl:sr-only">
-                                <Table.Row>
-                                    <Table.Head>{copy.address}</Table.Head>
-                                    <Table.Head>{copy.status}</Table.Head>
-                                    <Table.Head>{copy.lastDelivery}</Table.Head>
-                                    <Table.Head align="end">{copy.failures}</Table.Head>
-                                    <Table.Head />
-                                </Table.Row>
-                            </Table.Header>
-                            <Table.Body>
-                                {status.endpoints.length > 0 ? (
-                                    status.endpoints.map((endpoint) => (
-                                        <Table.Row key={endpoint._id}>
-                                            <Table.Cell>
-                                                <span
-                                                    className="text-app-label block font-mono wrap-anywhere @3xl:max-w-72 @3xl:min-w-40"
-                                                    title={endpoint.url}
-                                                >
-                                                    {endpointAddress(endpoint.url)}
-                                                </span>
-                                            </Table.Cell>
-                                            <Table.Cell>
-                                                <StateBadge state={endpointState(endpoint)} />
-                                            </Table.Cell>
-                                            <Table.Cell>
-                                                <span className="text-app-caption text-app-muted mr-2 @3xl:hidden">
-                                                    {copy.lastDelivery}
-                                                </span>
-                                                <DeliveryCell endpoint={endpoint} />
-                                            </Table.Cell>
-                                            <Table.Cell align="end" className="@max-3xl:text-start">
-                                                <span className="text-app-caption text-app-muted mr-2 @3xl:hidden">
-                                                    {copy.failures}
-                                                </span>
-                                                <span
-                                                    className={`font-app-mono tabular-nums ${endpoint.failures > 0 ? "text-app-warn" : "text-app-muted"}`}
-                                                >
-                                                    {copy.countOf({ count: endpoint.failures, max: MAX_FAILURES })}
-                                                </span>
-                                            </Table.Cell>
-                                            <Table.Cell>
-                                                <span className="flex flex-wrap justify-end gap-1">
-                                                    {canManage ? (
-                                                        <Button
-                                                            disabled={busyIds.has(endpoint._id)}
-                                                            onClick={() => testEndpoint(endpoint)}
-                                                            size="sm"
-                                                            variant="ghost"
-                                                        >
-                                                            {copy.test}
-                                                        </Button>
-                                                    ) : null}
-                                                    {canManage ? (
-                                                        <Button
-                                                            // Focusable while busy: the dialog returns focus here.
-                                                            aria-busy={busyIds.has(endpoint._id) || undefined}
-                                                            aria-disabled={busyIds.has(endpoint._id) || undefined}
-                                                            className="aria-disabled:cursor-default aria-disabled:opacity-50 aria-disabled:hover:bg-transparent"
-                                                            onClick={() =>
-                                                                busyIds.has(endpoint._id) || setResigning(endpoint._id)
-                                                            }
-                                                            size="sm"
-                                                            variant="ghost"
-                                                        >
-                                                            {copy.newSecret}
-                                                        </Button>
-                                                    ) : null}
-                                                    <Button
-                                                        className="text-destructive"
-                                                        disabled={busyIds.has(endpoint._id)}
-                                                        onClick={() => setRemoving(endpoint)}
-                                                        size="sm"
-                                                        variant="ghost"
+                        {status.endpoints.length === 0 ? (
+                            <div className="border-app-rule flex flex-wrap items-center justify-between gap-3 border-b py-4 last:border-b-0">
+                                <span className="text-app-body text-app-muted">{copy.noEndpoints}</span>
+                            </div>
+                        ) : (
+                            <Table aria-label={copy.send.value} data-rows-enter>
+                                <TableHeader>
+                                    <TableRow className="hover:bg-transparent">
+                                        <TableHead className="ps-0">{copy.address}</TableHead>
+                                        <TableHead>{copy.status}</TableHead>
+                                        <TableHead>{copy.lastDelivery}</TableHead>
+                                        <TableHead align="end">{copy.failures}</TableHead>
+                                        <TableHead className="w-10 pe-0" />
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {status.endpoints.map((endpoint) => {
+                                        const busy = busyIds.has(endpoint._id);
+                                        return (
+                                            <TableRow
+                                                className="align-top max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-x-3 max-sm:gap-y-1 max-sm:py-3"
+                                                key={endpoint._id}
+                                            >
+                                                <TableCell className="ps-0 max-sm:col-span-2">
+                                                    <span
+                                                        className="text-app-label block break-all @3xl:max-w-72"
+                                                        title={endpoint.url}
                                                     >
-                                                        {copy.remove}
-                                                    </Button>
-                                                </span>
-                                            </Table.Cell>
-                                        </Table.Row>
-                                    ))
-                                ) : (
-                                    <Table.Row>
-                                        <Table.Cell colSpan={5}>
-                                            <span className="flex flex-wrap items-center justify-between gap-3">
-                                                <span className="text-app-muted">{copy.noEndpoints}</span>
-                                                <Button onClick={() => setAdding(true)} size="sm" variant="outline">
-                                                    {copy.addAddress}
-                                                </Button>
-                                            </span>
-                                        </Table.Cell>
-                                    </Table.Row>
-                                )}
-                            </Table.Body>
-                        </Table>
-                    </SettingsCard>
+                                                        {endpointAddress(endpoint.url)}
+                                                    </span>
+                                                </TableCell>
+                                                <TableCell className="max-sm:col-span-2">
+                                                    <StateCell state={endpointState(endpoint)} />
+                                                </TableCell>
+                                                <TableCell className="max-sm:col-span-2">
+                                                    <span className="text-app-muted text-app-caption mb-0.5 block @3xl:sr-only">
+                                                        {copy.lastDelivery}
+                                                    </span>
+                                                    <DeliveryCell endpoint={endpoint} />
+                                                </TableCell>
+                                                <TableCell align="end" className="max-sm:col-span-2 max-sm:text-start">
+                                                    <span className="text-app-muted text-app-caption mb-0.5 block @3xl:sr-only">
+                                                        {copy.failures}
+                                                    </span>
+                                                    <span
+                                                        className={`font-app-mono tabular-nums ${endpoint.failures > 0 ? "text-app-warn" : "text-app-muted"}`}
+                                                    >
+                                                        {copy.countOf({
+                                                            count: endpoint.failures,
+                                                            max: MAX_FAILURES,
+                                                        })}
+                                                    </span>
+                                                </TableCell>
+                                                <TableCell
+                                                    align="end"
+                                                    className="pe-0 max-sm:col-start-2 max-sm:row-start-1"
+                                                >
+                                                    <span className="flex flex-wrap justify-end gap-1">
+                                                        {canManage ? (
+                                                            <Button
+                                                                className="max-sm:h-11"
+                                                                disabled={busy}
+                                                                onClick={() => testEndpoint(endpoint)}
+                                                                size="sm"
+                                                                variant="outline"
+                                                            >
+                                                                {busy ? copy.testing : copy.test}
+                                                            </Button>
+                                                        ) : null}
+                                                        <DropdownMenu>
+                                                            <DropdownMenuTrigger
+                                                                render={
+                                                                    <Button
+                                                                        aria-label={copy.more.value}
+                                                                        className="text-app-muted max-sm:size-11"
+                                                                        disabled={busy}
+                                                                        size="icon-sm"
+                                                                        type="button"
+                                                                        variant="ghost"
+                                                                    />
+                                                                }
+                                                            >
+                                                                <HugeiconsIcon icon={MoreHorizontalIcon} size={17} />
+                                                            </DropdownMenuTrigger>
+                                                            <DropdownMenuContent
+                                                                align="end"
+                                                                className="w-60"
+                                                                sideOffset={4}
+                                                            >
+                                                                {canManage ? (
+                                                                    <DropdownMenuItem
+                                                                        disabled={busy}
+                                                                        onClick={() => setResigning(endpoint._id)}
+                                                                    >
+                                                                        {copy.newSecret}
+                                                                    </DropdownMenuItem>
+                                                                ) : null}
+                                                                {canManage ? <DropdownMenuSeparator /> : null}
+                                                                <DropdownMenuItem
+                                                                    disabled={busy}
+                                                                    onClick={() => setRemoving(endpoint)}
+                                                                    variant="destructive"
+                                                                >
+                                                                    {copy.remove}
+                                                                </DropdownMenuItem>
+                                                            </DropdownMenuContent>
+                                                        </DropdownMenu>
+                                                    </span>
+                                                </TableCell>
+                                            </TableRow>
+                                        );
+                                    })}
+                                </TableBody>
+                            </Table>
+                        )}
+                    </SettingsSection>
                 ) : null}
             </Tray>
             <AddDialog onClose={() => setAdding(false)} open={adding} />
             <SecretDialog onClose={() => setShownSecret(null)} secret={shownSecret} />
-            <ConfirmAction
+            <SettingsConfirmDialog
                 action={copy.rotateAction}
                 body={copy.rotateBody}
                 cancel={copy.cancel}
-                onClose={() => setRotating(false)}
-                onConfirm={createToken}
+                onAction={() => {
+                    void createToken();
+                }}
+                onOpenChange={setRotating}
                 open={rotating}
                 title={copy.rotateTitle}
             />
-            <ConfirmAction
+            <SettingsConfirmDialog
                 action={copy.rotateAction}
                 body={copy.newSecretBody}
                 cancel={copy.cancel}
-                onClose={() => setResigning(null)}
-                onConfirm={() => {
-                    setResigning(null);
+                onAction={() => {
                     if (resignTarget !== undefined && !busyIds.has(resignTarget._id)) {
-                        rotateSecret(resignTarget);
+                        void rotateSecret(resignTarget);
+                    }
+                }}
+                onOpenChange={(next) => {
+                    if (!next) {
+                        setResigning(null);
                     }
                 }}
                 open={resignTarget !== undefined}
                 title={copy.newSecretTitle}
             />
-            <ConfirmDialog
+            <SettingsConfirmDialog
                 action={copy.revokeAction}
                 body={copy.revokeBody}
                 cancel={copy.cancel}
-                onAction={revokeToken}
+                onAction={() => {
+                    void revokeToken();
+                }}
                 onOpenChange={(next) => next || setRevoking(false)}
                 open={revoking}
                 title={copy.revokeTitle}
                 tone="destructive"
             />
-            <ConfirmDialog
+            <SettingsConfirmDialog
                 action={copy.remove}
                 body={copy.removeBody}
                 cancel={copy.cancel}
                 onAction={() => {
                     if (removing) {
-                        removeEndpoint(removing);
+                        void removeEndpoint(removing);
                     }
                 }}
                 onOpenChange={(next) => next || setRemoving(null)}
@@ -573,197 +885,5 @@ function WebhookSections({
                 tone="destructive"
             />
         </>
-    );
-}
-
-function StateBadge({ state }: { state: EndpointState }) {
-    const copy = useIntlayer("dashboard-webhooks");
-    if (state === "active") {
-        return (
-            <span className="flex items-center gap-2">
-                <span className="bg-app-muted size-1.5 rounded-full" />
-                <span className="text-app-ink">{copy.state.active}</span>
-            </span>
-        );
-    }
-    if (state === "failing") {
-        return <span className="text-app-warn">{copy.state.failing}</span>;
-    }
-    return (
-        <span className="text-app-muted" title={copy.state.offDetail.value}>
-            {copy.state.disabled}
-        </span>
-    );
-}
-
-function DeliveryCell({ endpoint }: { endpoint: WebhookEndpoint }) {
-    const copy = useIntlayer("dashboard-webhooks");
-    const day = useWebhookDay();
-    const { lastDelivery } = endpoint;
-    if (lastDelivery === undefined) {
-        return <span className="text-app-muted">{copy.state.nothing}</span>;
-    }
-    const when = day(lastDelivery.at);
-    const ok = lastDelivery.status >= 200 && lastDelivery.status < 300;
-    return ok ? copy.state.delivered({ when }) : copy.state.lastTryFailed({ when });
-}
-
-function ShowOnce({ kind, secret }: { kind: "signing" | "token"; secret: string }) {
-    const copy = useIntlayer("dashboard-webhooks");
-    const write = async () => {
-        try {
-            await navigator.clipboard.writeText(secret);
-            toast(copy.copied.value);
-        } catch {
-            toast.error(copy.copyFailed.value);
-        }
-    };
-    return (
-        <>
-            <Dialog.Header>
-                <Dialog.Title>{kind === "signing" ? copy.secret.signing : copy.secret.token}</Dialog.Title>
-            </Dialog.Header>
-            <Dialog.Body className="flex flex-col gap-3">
-                <div className="flex items-center gap-2">
-                    <span className="text-app-label min-w-0 flex-1 font-mono break-all select-all">{secret}</span>
-                    <Button aria-label={copy.secret.copy.value} onClick={write} size="icon-sm" variant="outline">
-                        <HugeiconsIcon icon={Copy01Icon} size={15} />
-                    </Button>
-                </div>
-                <p className="text-app-muted text-app-body">{copy.secret.once}</p>
-            </Dialog.Body>
-            <Dialog.Footer>
-                <Dialog.Close render={<Button variant="secondary" />}>{copy.done}</Dialog.Close>
-            </Dialog.Footer>
-        </>
-    );
-}
-
-function SecretDialog({ onClose, secret }: { onClose: () => void; secret: ShownSecret | null }) {
-    return (
-        <Dialog onOpenChange={(next) => next || onClose()} open={secret !== null}>
-            <DialogContent>
-                {secret === null ? null : <ShowOnce kind={secret.kind} secret={secret.value} />}
-            </DialogContent>
-        </Dialog>
-    );
-}
-
-function AddDialog({ onClose, open }: { onClose: () => void; open: boolean }) {
-    const copy = useIntlayer("dashboard-webhooks");
-    const [url, setUrl] = useState("");
-    const [error, setError] = useState<string | null>(null);
-    const [busy, setBusy] = useState(false);
-    const [secret, setSecret] = useState<string | null>(null);
-    const minting = useRef(false);
-    const formId = useId();
-
-    const close = () => {
-        if (busy) {
-            return;
-        }
-        setUrl("");
-        setError(null);
-        setSecret(null);
-        onClose();
-    };
-
-    const submit = () => {
-        const trimmed = url.trim();
-        if (trimmed === "" || minting.current) {
-            return;
-        }
-        minting.current = true;
-        setBusy(true);
-        setError(null);
-        return settleJob(
-            async () => {
-                const minted = newSigningSecret();
-                const result = await convexClient().mutation(api.webhooks.addEndpoint, {
-                    secret: minted,
-                    url: trimmed,
-                });
-                switch (result.kind) {
-                    case "added": {
-                        setSecret(minted);
-                        break;
-                    }
-                    case "invalidUrl": {
-                        setError(copy.invalidUrl.value);
-                        break;
-                    }
-                    case "invalidSecret": {
-                        setError(copy.invalidSecret.value);
-                        break;
-                    }
-                    case "tooMany": {
-                        setError(copy.tooMany.value);
-                        break;
-                    }
-                    default: {
-                        setError(copy.addFailed.value);
-                    }
-                }
-            },
-            {
-                done: () => {
-                    minting.current = false;
-                    setBusy(false);
-                },
-                failed: () => setError(copy.addFailed.value),
-            }
-        );
-    };
-
-    return (
-        <Dialog onOpenChange={(next) => next || close()} open={open}>
-            <DialogContent>
-                {secret === null ? (
-                    <>
-                        <Dialog.Header>
-                            <Dialog.Title>{copy.addAddress}</Dialog.Title>
-                        </Dialog.Header>
-                        <Dialog.Body>
-                            <form
-                                className="flex flex-col gap-4"
-                                id={formId}
-                                onSubmit={(event) => {
-                                    event.preventDefault();
-                                    submit();
-                                }}
-                            >
-                                <Field invalid={error !== null}>
-                                    <Field.Label>{copy.address}</Field.Label>
-                                    <Input
-                                        autoComplete="off"
-                                        autoFocus
-                                        inputMode="url"
-                                        onChange={(event) => {
-                                            setUrl(event.target.value);
-                                            setError(null);
-                                        }}
-                                        placeholder={copy.addPlaceholder.value}
-                                        spellCheck={false}
-                                        value={url}
-                                    />
-                                    {error === null ? null : <Field.Error match>{error}</Field.Error>}
-                                </Field>
-                                <p className="text-app-body text-app-muted">{copy.addDisclosure}</p>
-                            </form>
-                        </Dialog.Body>
-                        <Dialog.Footer>
-                            <Dialog.Close disabled={busy} render={<Button variant="secondary" />}>
-                                {copy.cancel}
-                            </Dialog.Close>
-                            <Button disabled={busy || url.trim() === ""} form={formId} type="submit">
-                                {busy ? copy.addBusy : copy.add}
-                            </Button>
-                        </Dialog.Footer>
-                    </>
-                ) : (
-                    <ShowOnce kind="signing" secret={secret} />
-                )}
-            </DialogContent>
-        </Dialog>
     );
 }

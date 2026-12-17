@@ -1,17 +1,16 @@
 import Settings02Icon from "@hugeicons/core-free-icons/Settings02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Link } from "@tanstack/react-router";
-import { Button } from "panelui-web/button";
 import { createContext, useContext, useDeferredValue } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 import { toast } from "sonner";
 
 import { useLedgerDb } from "@/components/dashboard/accounts/flows";
-import { OrderTile } from "@/components/dashboard/installments/parts";
 import { useSeedName } from "@/components/dashboard/recurring/data";
-import { ScheduleTile, useAccountName, useChargeMoney, useDay } from "@/components/dashboard/recurring/parts";
+import { useAccountName, useChargeMoney, useDay } from "@/components/dashboard/recurring/parts";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
+import { Button } from "@/components/ui/button";
 import { useDisplayFormat, useMetaValue, writeSettings } from "@/lib/ledger-settings";
 import { RECURRING_KEY, recurringBookOf, recurringModel } from "@/lib/recurring";
 
@@ -36,6 +35,7 @@ export function NoticesProvider({ children }: { children: ReactNode }) {
     const nameOf = useSeedName(ledger);
     const db = useLedgerDb();
     const failed = useIntlayer("dashboard-shell").notifications.seenFailed.value;
+    const retry = useIntlayer("dashboard-settings").frame.retry.value;
     const book = recurringBookOf(rawBook);
     const feed: Feed | null =
         ledger.opening === null ? feedOf(noticesOf(ledger, recurringModel(ledger, book, nameOf)), rawSeen) : null;
@@ -44,7 +44,19 @@ export function NoticesProvider({ children }: { children: ReactNode }) {
         if (unread === 0) {
             return;
         }
-        writeSettings(db, { [SEEN_KEY]: String(Date.now()) }).catch(() => toast.error(failed));
+        const value = String(Date.now());
+        const attempt = () => {
+            writeSettings(db, { [SEEN_KEY]: value }).catch(() => {
+                toast.error(failed, {
+                    action: {
+                        label: retry,
+                        onClick: attempt,
+                    },
+                    duration: 10_000,
+                });
+            });
+        };
+        attempt();
     };
     const value = { feed, markSeen };
     // oxlint-disable-next-line react/jsx-no-constructed-context-values -- the compiler memoizes this value, and useMemo is banned here.
@@ -56,7 +68,7 @@ export function UnreadChip({ count }: { count: number }) {
         return null;
     }
     return (
-        <span className="bg-app-count text-app-on-count text-app-caption rounded-app-xs px-1.5 font-mono leading-5 font-medium">
+        <span className="bg-app-count text-app-on-count text-app-caption rounded-app-xs font-app-mono px-1.5 leading-5 font-medium tabular-nums">
             {count}
         </span>
     );
@@ -77,51 +89,51 @@ function NoticeRow({ notice, onNavigate, unread }: { notice: Notice; onNavigate:
     const when = today ? null : day(notice.day, ledger.today);
     const amount =
         notice.kind === "recurring" ? charge.plain(notice.schedule.worth) : money(notice.amount, notice.plan.currency);
+    const title =
+        notice.kind === "recurring"
+            ? (today ? notifications.dueToday : notifications.overdue)({ name: notice.schedule.name })
+            : (today ? notifications.installmentDueToday : notifications.installmentOverdue)({
+                  name: notice.plan.name,
+              });
     const detail =
         notice.kind === "recurring"
             ? accountName(notice.schedule.seed.accountId)
             : notifications.progress({ count: notice.plan.count, paid: notice.plan.paidCount });
     const account = notice.kind === "installment" ? notice.plan.account.name : "";
-    const body = (
-        <>
-            {unread ? <span className="bg-app-tint absolute top-5 left-1.5 size-1.5 rounded-full" /> : null}
-            <span className="flex shrink-0 [&>img]:size-7 [&>img]:rounded-full [&>img]:ring-1 [&>img]:ring-(--color-app-rule) [&>img]:ring-inset [&>span]:size-7 [&>span]:rounded-full [&>span]:ring-1 [&>span]:ring-(--color-app-rule) [&>span]:ring-inset">
-                {notice.kind === "recurring" ? (
-                    <ScheduleTile name={notice.schedule.name} seed={notice.schedule.seed} />
-                ) : (
-                    <OrderTile look={notice.plan.look} />
-                )}
-            </span>
-            <span className="min-w-0 flex-1">
-                <span className={`text-app-body block wrap-anywhere ${unread ? "font-medium" : "font-normal"}`}>
-                    {notice.kind === "recurring"
-                        ? (today ? notifications.dueToday : notifications.overdue)({ name: notice.schedule.name })
-                        : (today ? notifications.installmentDueToday : notifications.installmentOverdue)({
-                              name: notice.plan.name,
-                          })}
-                </span>
-                <span className="text-app-label text-muted-foreground block font-mono wrap-anywhere">
-                    <span className="text-foreground">{amount}</span>
-                    {detail === "" ? null : ` · ${detail}`}
-                    {account === "" ? null : ` · ${account}`}
-                </span>
-            </span>
-            {when === null ? null : (
-                <span className="text-app-caption text-muted-foreground shrink-0 self-start pt-2 font-mono">
-                    {when}
-                </span>
-            )}
-        </>
-    );
+    const meta = [detail, account].filter((part) => part !== "").join(" · ");
     const row =
-        "app-row-in app-notice-row hover:bg-app-highlight relative flex min-h-13 items-center gap-2.5 py-1 pr-2 pl-4.5";
+        "app-notice-row hover:bg-app-highlight relative flex min-h-12 items-start gap-3 py-2 pr-3 pl-5 outline-none focus-visible:bg-app-highlight";
     return notice.kind === "recurring" ? (
         <Link className={row} onClick={onNavigate} to="/recurring">
-            {body}
+            {unread ? <span className="bg-app-tint absolute top-5 left-1.5 size-1.5 rounded-full" /> : null}
+            <span className="min-w-0 flex-1">
+                <span className={`text-app-body block wrap-anywhere ${unread ? "font-medium" : "font-normal"}`}>
+                    {title}
+                </span>
+                {meta === "" && when === null ? null : (
+                    <span className="text-app-muted text-app-label mt-0.5 flex flex-wrap items-center gap-x-2">
+                        {when === null ? null : <span>{when}</span>}
+                        {meta === "" ? null : <span>{meta}</span>}
+                    </span>
+                )}
+            </span>
+            <span className="font-app-mono text-app-body shrink-0 font-medium tabular-nums">{amount}</span>
         </Link>
     ) : (
         <Link className={row} onClick={onNavigate} params={{ planId: notice.plan.id }} to="/installments/$planId">
-            {body}
+            {unread ? <span className="bg-app-tint absolute top-5 left-1.5 size-1.5 rounded-full" /> : null}
+            <span className="min-w-0 flex-1">
+                <span className={`text-app-body block wrap-anywhere ${unread ? "font-medium" : "font-normal"}`}>
+                    {title}
+                </span>
+                {meta === "" && when === null ? null : (
+                    <span className="text-app-muted text-app-label mt-0.5 flex flex-wrap items-center gap-x-2">
+                        {when === null ? null : <span>{when}</span>}
+                        {meta === "" ? null : <span>{meta}</span>}
+                    </span>
+                )}
+            </span>
+            <span className="font-app-mono text-app-body shrink-0 font-medium tabular-nums">{amount}</span>
         </Link>
     );
 }
@@ -131,12 +143,12 @@ function Loading() {
     return (
         <output aria-label={notifications.loading.value} className="flex flex-col py-2">
             {[0, 1, 2].map((bone) => (
-                <span className="flex min-h-13 items-center gap-2.5 pr-2 pl-4.5" key={bone}>
-                    <span className="bg-app-fill size-7 shrink-0 rounded-full" />
+                <span className="flex min-h-12 items-center gap-3 pr-3 pl-5" key={bone}>
                     <span className="flex flex-1 flex-col gap-1.5">
                         <span className="bg-app-fill rounded-app-xs h-3.5 w-3/5" />
                         <span className="bg-app-fill rounded-app-xs h-3 w-1/4" />
                     </span>
+                    <span className="bg-app-fill rounded-app-xs h-3.5 w-12" />
                 </span>
             ))}
         </output>
@@ -146,21 +158,10 @@ function Loading() {
 function Empty({ onNavigate }: { onNavigate: () => void }) {
     const { notifications } = useIntlayer("dashboard-shell");
     return (
-        <div className="flex flex-col items-start gap-1 px-4 py-6">
-            <div aria-hidden className="mb-2 flex w-full flex-col gap-1.5">
-                <span className="border-app-rule rounded-app-xs h-3.5 w-3/5 border" />
-                <span className="border-app-rule rounded-app-xs h-3 w-2/5 border" />
-            </div>
-            <b className="text-app-body font-medium">{notifications.emptyTitle}</b>
-            <p className="text-app-label text-muted-foreground">{notifications.emptyBody}</p>
-            <Button
-                className="mt-3"
-                onClick={onNavigate}
-                render={<Link search={{ tab: "upcoming" }} to="/recurring" />}
-                size="sm"
-                variant="outline"
-            >
-                {notifications.seeComing}
+        <div className="flex flex-col items-start gap-3 px-4 py-5">
+            <b className="text-app-body font-medium">{notifications.allCaughtUp}</b>
+            <Button onClick={onNavigate} render={<Link to="/settings/notifications" />} size="sm" variant="outline">
+                {notifications.settings}
             </Button>
         </div>
     );
@@ -185,9 +186,7 @@ export function NoticeList({ onNavigate, seenAt }: { onNavigate: () => void; see
         <div className="flex flex-col pb-2">
             {sections.map((section) => (
                 <section className="flex flex-col" key={section.label.value}>
-                    <h3 className="text-app-caption text-muted-foreground px-4 pt-2 pb-1 font-semibold">
-                        {section.label}
-                    </h3>
+                    <h3 className="text-app-muted text-app-caption px-4 pt-2 pb-1 font-medium">{section.label}</h3>
                     {section.notices.map((notice) => (
                         <NoticeRow
                             key={notice.id}
@@ -207,7 +206,7 @@ export function NoticesSettingsLink({ onNavigate }: { onNavigate: () => void }) 
     return (
         <Link
             aria-label={notifications.settings.value}
-            className="text-muted-foreground hover:bg-app-highlight focus-visible:ring-ring rounded-app-sm ml-auto flex size-8 shrink-0 items-center justify-center focus-visible:ring-2 focus-visible:outline-none"
+            className="text-app-muted hover:bg-app-highlight hover:text-app-ink focus-visible:ring-app-tint/25 rounded-app-sm ml-auto flex size-8 shrink-0 items-center justify-center outline-none focus-visible:ring-2"
             onClick={onNavigate}
             to="/settings/notifications"
         >

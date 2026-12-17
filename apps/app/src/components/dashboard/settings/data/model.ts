@@ -5,6 +5,7 @@ import { ARCHIVE_FORMAT, ARCHIVE_VERSION } from "@outlayr/money/archive";
 import { ERASED_TRANSACTION, ERASED_TRANSFER, TOMBSTONED_BUDGET, TOMBSTONED_MAIN_BUDGET } from "@outlayr/money/erase";
 import { isoDay } from "@outlayr/money/ledger-zone";
 import type { OffsetAt } from "@outlayr/money/ledger-zone";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 type WireValue = boolean | number | string | null;
@@ -185,6 +186,31 @@ const decodeDocument = Schema.decodeUnknownSync(
         version: Schema.Int.check(Schema.isBetween({ maximum: ARCHIVE_VERSION, minimum: 1 })),
     })
 );
+
+export type ArchiveProblem = "empty" | "newer" | "wrong";
+
+const decodeHeader = Schema.decodeUnknownOption(Schema.Struct({ format: Schema.String, version: Schema.Finite }));
+
+export function archiveProblem(text: string): ArchiveProblem | null {
+    let parsed: unknown;
+    try {
+        parsed = JSON.parse(text);
+    } catch {
+        return "wrong";
+    }
+    const header = decodeHeader(parsed);
+    if (Option.isNone(header) || header.value.format !== ARCHIVE_FORMAT) {
+        return "wrong";
+    }
+    if (header.value.version > ARCHIVE_VERSION) {
+        return "newer";
+    }
+    const document = parseArchive(text);
+    if (document === null) {
+        return "wrong";
+    }
+    return archiveRowCount(document) === 0 ? "empty" : null;
+}
 
 export function parseArchive(text: string): ArchiveDocument | null {
     try {

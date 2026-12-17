@@ -90,6 +90,8 @@ export interface ExchangeRateInput {
 
 export interface ExchangeResultInput {
     code: string;
+    /** Shown in place of the figure when the pair has no rate. */
+    emptyLabel?: ReactNode;
     label: string;
     muted?: boolean;
     /** Set to let the figure be pinned, as a transfer's received amount can be. */
@@ -102,6 +104,7 @@ export interface ExchangeResultInput {
 }
 
 export interface ExchangeSwap {
+    field?: string;
     label: string;
     onSwap: () => void;
 }
@@ -753,17 +756,20 @@ export function ExchangeField({
                 <div className="flex min-w-0 flex-1 flex-col items-end gap-0.5">
                     <div className="flex w-full min-w-0 items-baseline justify-end gap-1.5">
                         {swap ? (
-                            <button
-                                aria-label={swap.label}
-                                className={cn(
-                                    "text-app-muted hover:text-app-ink focus-visible:ring-ring/30 inline-flex size-6 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-3",
-                                    "bg-app-fill"
-                                )}
-                                onClick={swap.onSwap}
-                                type="button"
-                            >
-                                <HugeiconsIcon icon={ArrowDataTransferHorizontalIcon} size={14} />
-                            </button>
+                            <span className="inline-flex shrink-0" data-setting-field={swap.field}>
+                                <button
+                                    aria-label={swap.label}
+                                    className={cn(
+                                        "text-app-muted hover:text-app-ink focus-visible:ring-ring/30 inline-flex size-6 items-center justify-center rounded-full outline-none focus-visible:ring-3",
+                                        "bg-app-fill"
+                                    )}
+                                    data-setting-control=""
+                                    onClick={swap.onSwap}
+                                    type="button"
+                                >
+                                    <HugeiconsIcon icon={ArrowDataTransferHorizontalIcon} size={14} />
+                                </button>
+                            </span>
                         ) : null}
                         <span className="text-app-body text-app-muted font-mono">=</span>
                         {result.onChange && result.text !== undefined ? (
@@ -784,11 +790,12 @@ export function ExchangeField({
                                 <span
                                     className={cn(
                                         "dash-figure text-app-heading font-medium tabular-nums",
-                                        result.muted && "text-app-muted"
+                                        result.muted && "text-app-muted",
+                                        shownResult.value === null && "text-app-muted text-app-body"
                                     )}
                                 >
                                     {shownResult.value === null
-                                        ? ""
+                                        ? (result.emptyLabel ?? "")
                                         : figureText(shownResult.value, result.code, locale)}
                                 </span>
                                 <span className="text-app-label text-app-muted font-mono">{result.code}</span>

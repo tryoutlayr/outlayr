@@ -11,6 +11,6 @@ export const Route = createFileRoute("/_account/_app/import/file")({
 });
 
 function File() {
-    const { kind } = Route.useSearch();
-    return <FileImport kind={kind === "pdf" ? "pdf" : "csv"} />;
+    const { from, kind } = Route.useSearch();
+    return <FileImport fromData={from === "data"} kind={kind === "pdf" ? "pdf" : "csv"} />;
 }

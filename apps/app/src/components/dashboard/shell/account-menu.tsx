@@ -1,20 +1,16 @@
-import ArrowLeft01Icon from "@hugeicons/core-free-icons/ArrowLeft01Icon";
+import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
 import CheckmarkBadge01Icon from "@hugeicons/core-free-icons/CheckmarkBadge01Icon";
-import Download04Icon from "@hugeicons/core-free-icons/Download04Icon";
 import Logout03Icon from "@hugeicons/core-free-icons/Logout03Icon";
-import Moon02Icon from "@hugeicons/core-free-icons/Moon02Icon";
 import Notification03Icon from "@hugeicons/core-free-icons/Notification03Icon";
-import Plug01Icon from "@hugeicons/core-free-icons/Plug01Icon";
-import Settings02Icon from "@hugeicons/core-free-icons/Settings02Icon";
+import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import UnfoldMoreIcon from "@hugeicons/core-free-icons/UnfoldMoreIcon";
-import UserAdd01Icon from "@hugeicons/core-free-icons/UserAdd01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { chooseTheme, subscribeTheme } from "@outlayr/shared/theme";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { Link, useLocation } from "@tanstack/react-router";
 import { Sheet } from "panelui-web/sheet";
-import { Fragment, useRef, useState, useSyncExternalStore } from "react";
-import type { ComponentProps, CSSProperties, ReactNode, RefObject } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
+import type { ComponentProps, CSSProperties, ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 import * as Skullet from "skullet";
 
@@ -31,7 +27,6 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { IconButton } from "@/components/ui/icon-button";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
 import { SheetContent } from "@/components/ui/sheet-content";
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "@/components/ui/sidebar";
@@ -62,19 +57,14 @@ type SwitchVars = CSSProperties & { "--switch-h": string; "--switch-w": string }
 const MENU_SWITCH: SwitchVars = { "--switch-h": "16px", "--switch-w": "28px" };
 
 const LINKS = [
-    { icon: Plug01Icon, key: "connections", to: "/settings/connections" },
-    { icon: Settings02Icon, key: "settings", to: "/settings" },
-    { icon: Download04Icon, key: "exportData", to: "/settings/data" },
-    { icon: UserAdd01Icon, key: "invite", to: "/settings/invite" },
-] as const;
-
-const MENU_GROUPS = [
-    { key: "data", links: LINKS.slice(0, 3) },
-    { key: "invite", links: LINKS.slice(3) },
+    { key: "connections", to: "/settings/connections" },
+    { key: "settings", to: "/settings" },
+    { key: "exportData", to: "/settings/data" },
+    { key: "invite", to: "/settings/invite" },
 ] as const;
 
 const SHEET_ROW =
-    "hover:bg-app-hover flex h-11 w-full items-center gap-3 rounded-lg px-2 text-left text-sm [&_svg]:size-5";
+    "hover:bg-app-hover focus-visible:bg-app-hover text-app-body text-app-ink flex min-h-11 w-full items-center gap-3 px-4 py-2.5 text-left font-medium outline-none";
 
 const isDark = () => document.documentElement.dataset.theme === "dark";
 
@@ -90,14 +80,25 @@ function initialsOf(name: string) {
 
 function useIdentity() {
     const profile = useProfile();
-    return { email: profile?.email, name: profile?.name || profile?.email || "" };
+    return {
+        email: profile?.email,
+        name: profile?.name || profile?.email || "",
+        verified: profile?.emailVerified === true,
+    };
 }
 
-function VerifiedName({ name }: { name: string }) {
+function VerifiedName({ name, verified }: { name: string; verified: boolean }) {
     return (
         <>
             <span className="truncate">{name}</span>
-            <HugeiconsIcon className="text-app-tint shrink-0" icon={CheckmarkBadge01Icon} size={14} strokeWidth={1.5} />
+            {verified ? (
+                <HugeiconsIcon
+                    className="text-app-tint shrink-0"
+                    icon={CheckmarkBadge01Icon}
+                    size={14}
+                    strokeWidth={1.5}
+                />
+            ) : null}
         </>
     );
 }
@@ -159,12 +160,12 @@ function DarkModeItem() {
             onClick={() => chooseTheme(dark ? "light" : "dark")}
             role="menuitemcheckbox"
         >
-            <HugeiconsIcon icon={Moon02Icon} strokeWidth={2} />
             {account.darkMode}
             <Switch
                 aria-hidden
                 checked={dark}
-                className="pointer-events-none ml-auto"
+                className="pointer-events-none ms-auto"
+                size="sm"
                 style={MENU_SWITCH}
                 tabIndex={-1}
             />
@@ -173,12 +174,10 @@ function DarkModeItem() {
 }
 
 function NoticesPanel({
-    anchor,
     children,
     panel,
     side,
 }: {
-    anchor?: RefObject<HTMLButtonElement | null>;
     children?: ReactNode;
     panel: ReturnType<typeof useNoticesOpen>;
     side: ComponentProps<typeof PopoverContent>["side"];
@@ -189,13 +188,11 @@ function NoticesPanel({
             {children}
             <PopoverContent
                 align="end"
-                anchor={anchor}
                 className="w-98 max-w-[calc(100dvw-1rem)] gap-0 overflow-hidden p-0"
-                finalFocus={anchor}
                 side={side}
                 sideOffset={8}
             >
-                <header className="h-app-header flex shrink-0 items-center gap-2 px-4">
+                <header className="border-app-rule flex h-12 shrink-0 items-center gap-2 border-b px-4">
                     <PopoverTitle className="text-app-title font-semibold">{notifications.title}</PopoverTitle>
                     <UnreadChip count={panel.opened?.unread ?? 0} />
                     <NoticesSettingsLink onNavigate={panel.close} />
@@ -247,12 +244,34 @@ function usePlanName() {
     return pro ? account.plan : account.freePlan;
 }
 
+function useActiveLink() {
+    const pathname = useLocation({ select: (location) => location.pathname });
+    return (key: (typeof LINKS)[number]["key"]) => {
+        if (key === "connections") {
+            return pathname.startsWith("/settings/connections");
+        }
+        if (key === "invite") {
+            return pathname === "/settings/invite";
+        }
+        if (key === "exportData") {
+            return pathname === "/settings/data";
+        }
+        return (
+            pathname.startsWith("/settings") &&
+            !pathname.startsWith("/settings/connections") &&
+            !pathname.startsWith("/settings/data") &&
+            !pathname.startsWith("/settings/invite")
+        );
+    };
+}
+
 export function UserMenu() {
     const plan = usePlanName();
-    const { email, name } = useIdentity();
+    const { name, verified } = useIdentity();
     const { account } = useIntlayer("dashboard");
     const { notifications } = useIntlayer("dashboard-shell");
     const { isMobile } = useSidebar();
+    const isActive = useActiveLink();
     const card = useRef<HTMLButtonElement>(null);
     const panel = useNoticesOpen();
     const label =
@@ -260,111 +279,131 @@ export function UserMenu() {
             ? `${account.label.value}, ${notifications.unread({ count: panel.unread }).value}`
             : account.label.value;
     return (
-        <>
-            <SidebarMenu>
-                <SidebarMenuItem>
-                    <DropdownMenu>
-                        <DropdownMenuTrigger
-                            aria-label={label}
-                            ref={card}
-                            render={
-                                <SidebarMenuButton
-                                    className="data-popup-open:bg-sidebar-accent data-popup-open:text-sidebar-accent-foreground gap-2.5 px-1.5"
-                                    size="lg"
-                                />
-                            }
-                        >
-                            <CardAvatar name={name} size={32} />
-                            <span className="grid min-w-0 flex-1 leading-tight group-data-[collapsible=icon]:hidden">
-                                <b className="text-sidebar-foreground text-app-label flex min-h-[18px] items-center gap-1.5 font-[550]">
-                                    <VerifiedName name={name} />
-                                </b>
-                                <small className="text-sidebar-foreground/60 text-app-caption block min-h-4 truncate leading-4">
-                                    {plan}
-                                </small>
-                            </span>
-                            {/* Stays mounted when folded: the menu button hides its last span,
-                                which would otherwise be the avatar. */}
-                            <HugeiconsIcon
-                                className="text-sidebar-foreground/50 ms-auto size-4! group-data-[collapsible=icon]:hidden"
-                                icon={UnfoldMoreIcon}
-                                strokeWidth={1.6}
+        <SidebarMenu>
+            <SidebarMenuItem>
+                <DropdownMenu>
+                    <DropdownMenuTrigger
+                        aria-label={label}
+                        ref={card}
+                        render={
+                            <SidebarMenuButton
+                                className="data-popup-open:bg-sidebar-accent data-popup-open:text-sidebar-accent-foreground gap-2.5 px-1.5"
+                                size="lg"
                             />
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent
-                            align="end"
-                            className="w-72"
-                            side={isMobile ? "top" : "right"}
-                            sideOffset={isMobile ? 6 : 25}
-                        >
-                            <DropdownMenuGroup>
-                                <DropdownMenuLabel className="flex items-center gap-2.5 px-1.5 py-1.5 font-normal">
-                                    <CardAvatar name={name} size={32} />
-                                    <span className="grid min-w-0 flex-1 leading-tight">
-                                        <b className="text-app-ink text-app-label flex items-center gap-1.5 font-[550]">
-                                            <VerifiedName name={name} />
-                                        </b>
-                                        <small className="text-app-muted text-app-caption truncate">{email}</small>
-                                    </span>
+                        }
+                    >
+                        <CardAvatar name={name} size={32} />
+                        <span className="grid min-w-0 flex-1 leading-tight group-data-[collapsible=icon]:hidden">
+                            <b className="text-sidebar-foreground text-app-label flex min-h-[18px] items-center gap-1.5 font-[550]">
+                                <VerifiedName name={name} verified={verified} />
+                            </b>
+                            <small className="text-sidebar-foreground/60 text-app-caption block min-h-4 truncate leading-4">
+                                {plan}
+                            </small>
+                        </span>
+                        <HugeiconsIcon
+                            className="text-sidebar-foreground/50 ms-auto size-4! group-data-[collapsible=icon]:hidden"
+                            icon={UnfoldMoreIcon}
+                            strokeWidth={1.6}
+                        />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent
+                        align="end"
+                        className="w-64"
+                        side={isMobile ? "top" : "right"}
+                        sideOffset={isMobile ? 6 : 25}
+                    >
+                        <DropdownMenuGroup>
+                            <DropdownMenuLabel className="text-app-ink flex items-center gap-1.5 px-2 py-2">
+                                <b className="text-app-body flex min-w-0 items-center gap-1.5 font-semibold">
+                                    <VerifiedName name={name} verified={verified} />
+                                </b>
+                            </DropdownMenuLabel>
+                            {plan ? (
+                                <DropdownMenuLabel className="text-app-muted text-app-label px-2 pt-0 pb-1.5 font-normal">
+                                    {plan}
                                 </DropdownMenuLabel>
-                            </DropdownMenuGroup>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuGroup>
-                                <DropdownMenuItem onClick={panel.open}>
-                                    <HugeiconsIcon icon={Notification03Icon} strokeWidth={2} />
-                                    {notifications.title}
-                                    <span className="ml-auto">
-                                        <UnreadChip count={panel.unread} />
-                                    </span>
-                                </DropdownMenuItem>
-                                <DarkModeItem />
-                            </DropdownMenuGroup>
-                            {MENU_GROUPS.map((group) => (
-                                <Fragment key={group.key}>
-                                    <DropdownMenuSeparator />
-                                    <DropdownMenuGroup>
-                                        {group.links.map((link) => (
-                                            <DropdownMenuItem key={link.key} render={<Link to={link.to} />}>
-                                                <HugeiconsIcon icon={link.icon} strokeWidth={2} />
-                                                {account[link.key]}
-                                            </DropdownMenuItem>
-                                        ))}
-                                    </DropdownMenuGroup>
-                                </Fragment>
-                            ))}
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem onClick={signOut}>
-                                <HugeiconsIcon icon={Logout03Icon} strokeWidth={2} />
-                                {account.signOut}
-                            </DropdownMenuItem>
-                            <div className="text-app-label text-app-muted px-2 pt-1.5 pb-1">
-                                {plan ? <>{plan} · </> : null}
-                                <SiteLink to="/terms">{account.terms}</SiteLink>
-                            </div>
-                        </DropdownMenuContent>
-                    </DropdownMenu>
-                </SidebarMenuItem>
-            </SidebarMenu>
-            <NoticesPanel anchor={card} panel={panel} side={isMobile ? "top" : "right"} />
-        </>
+                            ) : null}
+                        </DropdownMenuGroup>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuGroup>
+                            {LINKS.map((link) => {
+                                const active = isActive(link.key);
+                                const props =
+                                    link.key === "exportData"
+                                        ? {
+                                              render: <Link search={{ tab: "export" }} to={link.to} />,
+                                          }
+                                        : { render: <Link to={link.to} /> };
+                                return (
+                                    <DropdownMenuItem
+                                        aria-current={active ? "page" : undefined}
+                                        key={link.key}
+                                        {...props}
+                                    >
+                                        <span className="min-w-0 flex-1">{account[link.key]}</span>
+                                        {active ? (
+                                            <HugeiconsIcon
+                                                className="text-app-muted ms-auto shrink-0"
+                                                icon={Tick02Icon}
+                                                size={15}
+                                                strokeWidth={1.8}
+                                            />
+                                        ) : null}
+                                    </DropdownMenuItem>
+                                );
+                            })}
+                            <DarkModeItem />
+                        </DropdownMenuGroup>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuGroup>
+                            <DropdownMenuItem onClick={signOut}>{account.signOut}</DropdownMenuItem>
+                        </DropdownMenuGroup>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuGroup>
+                            <DropdownMenuItem render={<SiteLink to="/terms" />}>{account.terms}</DropdownMenuItem>
+                        </DropdownMenuGroup>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            </SidebarMenuItem>
+        </SidebarMenu>
+    );
+}
+
+function AccountSheetLink({
+    children,
+    onNavigate,
+    to,
+    tab,
+}: {
+    children: ReactNode;
+    onNavigate: () => void;
+    tab?: "export";
+    to: "/settings" | "/settings/connections" | "/settings/data" | "/settings/invite";
+}) {
+    return tab ? (
+        <Link className={SHEET_ROW} onClick={onNavigate} search={{ tab }} to={to}>
+            <span className="min-w-0 flex-1">{children}</span>
+            <HugeiconsIcon className="text-app-muted shrink-0" icon={ArrowRight01Icon} size={16} strokeWidth={1.8} />
+        </Link>
+    ) : (
+        <Link className={SHEET_ROW} onClick={onNavigate} to={to}>
+            <span className="min-w-0 flex-1">{children}</span>
+            <HugeiconsIcon className="text-app-muted shrink-0" icon={ArrowRight01Icon} size={16} strokeWidth={1.8} />
+        </Link>
     );
 }
 
 export function AccountSheet() {
     const plan = usePlanName();
     const wide = useWide();
-    const { email, name } = useIdentity();
+    const { name, verified } = useIdentity();
     const { account } = useIntlayer("dashboard");
-    const { notifications } = useIntlayer("dashboard-shell");
     const dark = useDark();
     const [open, setOpen] = useState(false);
-    const panel = useNoticesOpen();
-    const close = () => {
-        setOpen(false);
-        panel.close();
-    };
+    const close = () => setOpen(false);
     return (
-        <Sheet onOpenChange={(next) => (next ? setOpen(true) : close())} open={open} side={wide ? "top" : "bottom"}>
+        <Sheet onOpenChange={setOpen} open={open} side={wide ? "right" : "bottom"}>
             <Sheet.Trigger
                 aria-label={account.label.value}
                 className="mx-[5px] flex size-11 items-center justify-center rounded-full"
@@ -372,78 +411,48 @@ export function AccountSheet() {
                 <CardAvatar name={name} size={32} />
             </Sheet.Trigger>
             <SheetContent>
-                {panel.opened === null ? null : (
-                    <>
-                        <Sheet.Header className="flex-row items-center gap-2">
-                            <IconButton
-                                icon={ArrowLeft01Icon}
-                                label={notifications.back.value}
-                                onClick={panel.close}
-                                size="sm"
-                            />
-                            <Sheet.Title className="text-app-title font-semibold">{notifications.title}</Sheet.Title>
-                            <UnreadChip count={panel.opened.unread} />
-                            <NoticesSettingsLink onNavigate={close} />
-                        </Sheet.Header>
-                        <Sheet.Body className="px-0">
-                            <NoticeList onNavigate={close} seenAt={panel.opened.seenAt} />
-                        </Sheet.Body>
-                    </>
-                )}
-                {panel.opened === null ? (
-                    <>
-                        <Sheet.Header className="flex-row items-center gap-3">
-                            <CardAvatar name={name} size={40} />
-                            <span className="min-w-0">
-                                <Sheet.Title className="text-app-title flex items-center gap-1.5">
-                                    <VerifiedName name={name} />
-                                </Sheet.Title>
-                                <Sheet.Description className="truncate">{email}</Sheet.Description>
-                            </span>
-                        </Sheet.Header>
-                        <Sheet.Body className="divide-border flex flex-col divide-y px-4 [&>*]:py-1.5">
-                            <label className={SHEET_ROW}>
-                                <HugeiconsIcon icon={Moon02Icon} strokeWidth={2} />
-                                {account.darkMode}
-                                <Switch
-                                    checked={dark}
-                                    className="ml-auto"
-                                    onCheckedChange={() => chooseTheme(dark ? "light" : "dark")}
-                                />
-                            </label>
-                            <button className={SHEET_ROW} onClick={panel.open} type="button">
-                                <HugeiconsIcon icon={Notification03Icon} strokeWidth={2} />
-                                {notifications.title}
-                                <span className="ml-auto">
-                                    <UnreadChip count={panel.unread} />
-                                </span>
-                            </button>
-                            <nav className="flex flex-col">
-                                {LINKS.map((link) => (
-                                    <Link
-                                        className={SHEET_ROW}
-                                        key={link.key}
-                                        onClick={() => setOpen(false)}
-                                        to={link.to}
-                                    >
-                                        <HugeiconsIcon icon={link.icon} strokeWidth={2} />
-                                        {account[link.key]}
-                                    </Link>
-                                ))}
-                            </nav>
-                            <button className={SHEET_ROW} onClick={signOut} type="button">
-                                <HugeiconsIcon icon={Logout03Icon} strokeWidth={2} />
-                                {account.signOut}
-                            </button>
-                        </Sheet.Body>
-                        <Sheet.Footer className="text-muted-foreground text-app-label">
-                            <span>
-                                {plan ? <>{plan} · </> : null}
-                                <SiteLink to="/terms">{account.terms}</SiteLink>
-                            </span>
-                        </Sheet.Footer>
-                    </>
-                ) : null}
+                <Sheet.Header className="border-app-rule border-b px-4 pt-4 pb-3">
+                    <Sheet.Title className="text-app-heading flex items-center gap-1.5 font-semibold">
+                        <VerifiedName name={name} verified={verified} />
+                    </Sheet.Title>
+                </Sheet.Header>
+                <Sheet.Body className="divide-app-rule flex flex-1 flex-col divide-y px-0 py-0">
+                    {plan ? <div className="text-app-muted text-app-label px-4 py-3 font-medium">{plan}</div> : null}
+                    <nav className="divide-app-rule flex flex-col divide-y">
+                        {LINKS.map((link) => (
+                            <AccountSheetLink
+                                key={link.key}
+                                onNavigate={close}
+                                tab={link.key === "exportData" ? "export" : undefined}
+                                to={link.to}
+                            >
+                                {account[link.key]}
+                            </AccountSheetLink>
+                        ))}
+                    </nav>
+                    <div className={`${SHEET_ROW} justify-between gap-3`}>
+                        <span>{account.darkMode}</span>
+                        <Switch
+                            aria-label={account.darkMode.value}
+                            checked={dark}
+                            onCheckedChange={(next) => chooseTheme(next ? "dark" : "light")}
+                        />
+                    </div>
+                    <button className={SHEET_ROW} onClick={signOut} type="button">
+                        <span className="min-w-0 flex-1">{account.signOut}</span>
+                        <HugeiconsIcon
+                            className="text-app-muted shrink-0"
+                            icon={Logout03Icon}
+                            size={16}
+                            strokeWidth={1.8}
+                        />
+                    </button>
+                </Sheet.Body>
+                <Sheet.Footer className="border-app-rule text-app-muted text-app-label mt-auto flex justify-end border-t px-4 py-3">
+                    <SiteLink onClick={close} to="/terms">
+                        {account.terms}
+                    </SiteLink>
+                </Sheet.Footer>
             </SheetContent>
         </Sheet>
     );

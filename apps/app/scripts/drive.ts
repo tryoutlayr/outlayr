@@ -379,7 +379,12 @@ const convexData = (payload: string) => {
     return paths.length > 0 ? `Convex ${type} ${paths.join(", ")}` : null;
 };
 
-const describe = (step: Step) => ("press" in step ? `press ${step.press}` : `see "${step.see}"`);
+const describe = (step: Step) => {
+    if ("press" in step) {
+        return `press ${step.press}`;
+    }
+    return "type" in step ? `type "${step.type}"` : `see "${step.see}"`;
+};
 const listed = (lines: readonly string[]) => lines.map((line) => `\n    ${line}`).join("");
 
 // Under `vp dev` a lazy module can take longer than the settle window to compile; only open data counts.
@@ -480,6 +485,11 @@ try {
         try {
             if ("see" in step) {
                 await see(tab, step.see);
+                continue;
+            }
+            if ("type" in step) {
+                await tab.page("Input.insertText", { text: step.type });
+                await sleep(AFTER_CLICK_MS);
                 continue;
             }
             closeClick();

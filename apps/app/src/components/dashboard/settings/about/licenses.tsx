@@ -1,28 +1,28 @@
-import { Button } from "panelui-web/button";
-import { Chip } from "panelui-web/chip";
 import { Sheet } from "panelui-web/sheet";
-import { Table } from "panelui-web/table";
-import { useState } from "react";
-import type { ReactNode } from "react";
+import { useRef, useState } from "react";
 import { useIntlayer } from "react-intlayer";
 
+import { Empty } from "@/components/dashboard/home/empty";
 import { useWide } from "@/components/dashboard/insights/use-wide";
+import { Button } from "@/components/ui/button";
 import { SheetContent } from "@/components/ui/sheet-content";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 import licenses from "../../../../../../native/src/screens/settings/licenses.json";
-import { SettingsCard } from "../parts";
+import { SettingsSection } from "../parts";
 
 const NAMED = ["MIT", "Apache-2.0", "ISC"] as const;
 const COLLAPSED = 11;
+const FILTERS = ["all", ...NAMED, "other"] as const;
 
 type License = (typeof licenses)[number];
-type Filter = "all" | "other" | (typeof NAMED)[number];
+type Filter = (typeof FILTERS)[number];
 
 const matches = (filter: Filter, license: string) =>
     filter === "all" || (filter === "other" ? !NAMED.some((name) => name === license) : license === filter);
 
-const isFilter = (value: string): value is Filter =>
-    value === "all" || value === "other" || NAMED.some((name) => name === value);
+const isFilter = (value: string): value is Filter => FILTERS.some((each) => each === value);
 
 export function LicensesTab() {
     const wide = useWide();
@@ -30,76 +30,123 @@ export function LicensesTab() {
     const [filter, setFilter] = useState<Filter>("all");
     const [expanded, setExpanded] = useState(false);
     const [open, setOpen] = useState<License | null>(null);
+    const opener = useRef<HTMLElement | null>(null);
+    const restore = () => {
+        const from = opener.current;
+        opener.current = null;
+        return from?.isConnected ? from : null;
+    };
     const shown = licenses.filter((row) => matches(filter, row.license));
     const rows = expanded ? shown : shown.slice(0, COLLAPSED);
-    const labels: Partial<Record<Filter, ReactNode>> = { all: copy.all, other: copy.other };
-    const count = (value: Filter) => licenses.filter((row) => matches(value, row.license)).length;
+    const filterLabel = (value: Filter) => {
+        if (value === "all") {
+            return copy.all;
+        }
+        return value === "other" ? copy.other : value;
+    };
     return (
-        <div className="flex flex-col gap-4">
-            <Chip.Group
-                aria-label={copy.license.value}
-                className="flex-wrap"
-                multiple={false}
-                onValueChange={(next) => {
-                    const [picked] = next;
-                    if (picked && isFilter(picked)) {
-                        setFilter(picked);
-                    }
-                }}
-                value={[filter]}
-            >
-                {(["all", ...NAMED, "other"] as const).map((value) => (
-                    <Chip key={value} value={value}>
-                        {labels[value] ?? value} {count(value)}
-                    </Chip>
-                ))}
-            </Chip.Group>
-            <SettingsCard
-                footer={
-                    <div className="flex w-full items-center justify-between">
-                        <span className="dash-figure text-app-muted">
-                            {copy.ofTotal({ shown: rows.length, total: shown.length })}
-                        </span>
-                        {shown.length > COLLAPSED ? (
-                            <Button onClick={() => setExpanded(!expanded)} size="sm" variant="ghost">
+        <>
+            <SettingsSection action={String(licenses.length)} title={copy.licenses}>
+                <div className="border-app-rule border-b py-3">
+                    <ToggleGroup
+                        variant="segmented"
+                        aria-label={copy.license.value}
+                        className="w-full"
+                        onValueChange={(next) => {
+                            const [picked] = next;
+                            if (picked && isFilter(picked)) {
+                                setFilter(picked);
+                                setExpanded(false);
+                            }
+                        }}
+                        value={[filter]}
+                    >
+                        {FILTERS.map((value) => (
+                            <ToggleGroupItem
+                                className="text-app-caption sm:text-app-label px-2"
+                                key={value}
+                                value={value}
+                            >
+                                {filterLabel(value)}
+                            </ToggleGroupItem>
+                        ))}
+                    </ToggleGroup>
+                </div>
+                {shown.length === 0 ? (
+                    <Empty
+                        action={
+                            <Button
+                                onClick={() => {
+                                    setFilter("all");
+                                    setExpanded(false);
+                                }}
+                                size="sm"
+                                variant="outline"
+                            >
                                 {copy.showAll}
                             </Button>
-                        ) : null}
+                        }
+                        kind="panel"
+                        title={copy.licensesEmpty}
+                    />
+                ) : (
+                    <div className={expanded ? "max-h-[26rem] [scrollbar-gutter:stable] overflow-y-auto" : undefined}>
+                        <Table aria-label={copy.licenses.value}>
+                            <TableHeader
+                                className={
+                                    expanded ? "[&_th]:bg-app-bg [&_th]:sticky [&_th]:top-0 [&_th]:z-1" : undefined
+                                }
+                            >
+                                <TableRow>
+                                    <TableHead>{copy.package}</TableHead>
+                                    <TableHead>{copy.versionColumn}</TableHead>
+                                    <TableHead align="end">{copy.license}</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {rows.map((row) => (
+                                    <TableRow key={row.name}>
+                                        <TableCell className="max-w-65 min-w-32 font-medium wrap-anywhere">
+                                            <button
+                                                className="focus-visible:ring-app-tint/25 rounded-app-xs text-left wrap-anywhere outline-none hover:underline focus-visible:ring-2"
+                                                onClick={() => {
+                                                    const active = document.activeElement;
+                                                    opener.current = active instanceof HTMLElement ? active : null;
+                                                    setOpen(row);
+                                                }}
+                                                type="button"
+                                            >
+                                                {row.name}
+                                            </button>
+                                        </TableCell>
+                                        <TableCell className="text-app-muted text-app-label whitespace-nowrap">
+                                            {row.version}
+                                        </TableCell>
+                                        <TableCell
+                                            align="end"
+                                            className="text-app-muted text-app-label whitespace-nowrap"
+                                        >
+                                            {row.license}
+                                        </TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
                     </div>
-                }
-                title={copy.tabLicenses}
-            >
-                <Table aria-label={copy.tabLicenses.value} maxHeight="none">
-                    <Table.Header className="in-data-[sticky]:bg-card">
-                        <Table.Row>
-                            <Table.Head>{copy.package}</Table.Head>
-                            <Table.Head>{copy.versionColumn}</Table.Head>
-                            <Table.Head align="end">{copy.license}</Table.Head>
-                        </Table.Row>
-                    </Table.Header>
-                    <Table.Body>
-                        {rows.map((row) => (
-                            <Table.Row key={row.name}>
-                                <Table.Cell className="max-w-65 min-w-32 py-2 font-medium wrap-anywhere">
-                                    <button
-                                        className="text-left wrap-anywhere hover:underline"
-                                        onClick={() => setOpen(row)}
-                                        type="button"
-                                    >
-                                        {row.name}
-                                    </button>
-                                </Table.Cell>
-                                <Table.Cell className="dash-figure text-app-muted">{row.version}</Table.Cell>
-                                <Table.Cell align="end" className="text-app-muted">
-                                    {row.license}
-                                </Table.Cell>
-                            </Table.Row>
-                        ))}
-                    </Table.Body>
-                </Table>
-            </SettingsCard>
+                )}
+                <div className="border-app-rule flex items-center justify-between gap-3 border-t py-3">
+                    <span className="text-app-muted text-app-label">
+                        {copy.ofTotal({ shown: rows.length, total: shown.length })}
+                    </span>
+                    {shown.length > COLLAPSED ? (
+                        <Button onClick={() => setExpanded(!expanded)} size="sm" variant="outline">
+                            {expanded ? copy.showLess : copy.showAll}
+                        </Button>
+                    ) : null}
+                </div>
+            </SettingsSection>
             <Sheet onOpenChange={(next) => next || setOpen(null)} open={open !== null} side={wide ? "right" : "bottom"}>
-                <SheetContent>
+                <SheetContent className="app-settings-sheet" finalFocus={restore}>
                     <Sheet.Header>
                         <Sheet.Title className="wrap-anywhere">{open?.name}</Sheet.Title>
                     </Sheet.Header>
@@ -107,7 +154,7 @@ export function LicensesTab() {
                         <dl className="border-app-rule text-app-label mb-3 border-b">
                             <div className="border-app-rule flex justify-between border-t py-2.5">
                                 <dt className="text-app-muted">{copy.versionColumn}</dt>
-                                <dd className="dash-figure">{open?.version}</dd>
+                                <dd>{open?.version}</dd>
                             </div>
                             <div className="border-app-rule flex justify-between border-t py-2.5">
                                 <dt className="text-app-muted">{copy.license}</dt>
@@ -118,8 +165,13 @@ export function LicensesTab() {
                             {open?.text || copy.noText}
                         </p>
                     </Sheet.Body>
+                    <Sheet.Footer className="border-app-rule flex justify-end border-t px-4 py-3">
+                        <Button variant="default" onClick={() => setOpen(null)} size="sm">
+                            {copy.done}
+                        </Button>
+                    </Sheet.Footer>
                 </SheetContent>
             </Sheet>
-        </div>
+        </>
     );
 }

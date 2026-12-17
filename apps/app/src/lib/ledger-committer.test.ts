@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { ledgerDependencies } from "./db";
 import { ledgerCommitter } from "./ledger-committer";
 import { ledgerBooks, preloadLedger } from "./ledger-db";
+import { settingsRows } from "./ledger-write";
 import type { LedgerPusher } from "./ledger-write";
 import { fakeConvex } from "./test-convex";
 import { forgetLedger, stopUnsentWrites } from "./unsent";
@@ -108,6 +109,42 @@ describe("ledger committer", () => {
         await vi.waitFor(() => expect(storedRows()).toHaveLength(0));
 
         expect(sentIds(push)).toStrictEqual([["a"]]);
+    });
+
+    it("keeps both in-flight choices for reload and shows the latest setting immediately", async () => {
+        const db = await openTab(unanswered);
+        const committer = ledgerCommitter(db, "owner");
+        committer.commit(settingsRows({ firstWeekday: "1" }, 1));
+        committer.commit(settingsRows({ firstWeekday: "2" }, 2));
+        expect(ledgerBooks(db).appMeta).toMatchObject([{ key: "firstWeekday", value: "2" }]);
+        expect(storedRows()).toHaveLength(2);
+
+        const reopened = await openTab(unanswered);
+        ledgerCommitter(reopened, "owner").resume();
+        expect(ledgerBooks(reopened).appMeta).toMatchObject([{ key: "firstWeekday", value: "2" }]);
+    });
+
+    it("keeps a later setting when the first push fails", async () => {
+        const convex = fakeConvex();
+        const first = Promise.withResolvers<Awaited<ReturnType<Push>>>();
+        const second = Promise.withResolvers<undefined>();
+        const push: Push = async (ref, args) => {
+            if (args.rows[0]?.updatedAt === 1) {
+                return first.promise;
+            }
+            await second.promise;
+            return convex.mutation(ref, args);
+        };
+        const db = new DbClient(ledgerDependencies({ ...convex, mutation: push }));
+        await preloadLedger(db);
+        const committer = ledgerCommitter(db, "owner");
+        const earlier = committer.commit(settingsRows({ firstWeekday: "1" }, 1));
+        const later = committer.commit(settingsRows({ firstWeekday: "2" }, 2));
+        first.reject(new Error("refused"));
+        expect((await earlier.settled).status).toBe("failed");
+        second.resolve(undefined);
+        expect((await later.settled).status).toBe("saved");
+        expect(ledgerBooks(db).appMeta).toMatchObject([{ key: "firstWeekday", value: "2" }]);
     });
 
     it("drops another account's unsent rows without sending them", async () => {

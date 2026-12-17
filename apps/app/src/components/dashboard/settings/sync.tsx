@@ -1,24 +1,20 @@
 import ReloadIcon from "@hugeicons/core-free-icons/ReloadIcon";
+import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Link } from "@tanstack/react-router";
-import { Avatar } from "panelui-web/avatar";
-import { Badge } from "panelui-web/badge";
-import { Button } from "panelui-web/button";
-import { Kpi } from "panelui-web/kpi";
 import { useSyncExternalStore } from "react";
+import type { ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
-import { Skeleton } from "skullet/react";
 import { toast } from "sonner";
 
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
-import { useProfile } from "@/lib/account-state";
+import { Button } from "@/components/ui/button";
 import { useLedgerBooks } from "@/lib/ledger-db";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { INITIAL_SYNC, readSync, subscribeSync } from "@/lib/sync-status";
 
 import { currentMinute, subscribeMinute } from "./minute";
-import { Row, SectionHead, SettingsCard, Tray } from "./parts";
-import { Stat } from "./usage";
+import { SectionHead, SettingRow, SettingsSection, StatStrip, Tray } from "./parts";
 
 const serverMinute = () => 0;
 const serverSync = () => INITIAL_SYNC;
@@ -42,13 +38,28 @@ const SYNCED = [
 ] as const;
 const LOCAL = ["lock", "notifications", "consent", "look", "reading"] as const;
 
+function Bar({ done, total }: { done: number; total: number }) {
+    const percent = Math.min(100, Math.max(0, (done / Math.max(total, 1)) * 100));
+    return (
+        <span
+            aria-hidden
+            className="bg-app-fill mt-1.5 block h-1.5 overflow-hidden rounded-full"
+            data-setting-field="sync.replication-bar"
+        >
+            <span
+                className="bg-app-ink app-segment-in block h-full rounded-full transition-[width] duration-300 ease-(--ease-app-dissolve)"
+                style={{ width: `${percent}%` }}
+            />
+        </span>
+    );
+}
+
 export function Sync() {
     const copy = useIntlayer("dashboard-sync");
     const { sections } = useIntlayer("dashboard-settings");
     const { locale } = useLocale();
     const { clockTime } = useDisplayFormat();
     const committer = useLedgerCommitter();
-    const user = useProfile();
     const { transactions } = useLedgerBooks();
     const { lastSyncedAt, peak, status, waiting } = useSyncExternalStore(subscribeSync, readSync, serverSync);
     const now = useSyncExternalStore(subscribeMinute, currentMinute, serverMinute);
@@ -73,87 +84,127 @@ export function Sync() {
             : { note: time, value: date };
     };
     const synced = syncedStat();
-    const statusView = {
-        failed: { badge: copy.failed, title: copy.notSyncing, variant: "destructive" },
-        syncing: { badge: copy.inProgress, title: copy.syncing, variant: "warning" },
-        upToDate: { badge: copy.on, title: copy.upToDate, variant: "success" },
-    } as const;
-    const { badge, title, variant } = statusView[status];
     const showProgress = status === "syncing" && peak > 0;
+
+    let statusCaption: ReactNode = copy.on;
+    let replication: ReactNode = copy.sent;
+    let replicationNote: ReactNode = null;
+    if (status === "failed") {
+        statusCaption = copy.failed;
+        replication = copy.unreachable;
+        replicationNote = copy.completeHere;
+    } else if (status === "syncing") {
+        statusCaption = copy.inProgress;
+        replication = copy.syncing;
+        replicationNote = waiting === 0 ? copy.sent : null;
+    } else if (lastSyncedAt === null) {
+        replication = copy.notYet;
+        replicationNote = copy.thisSession;
+    }
+
+    let statusValue: ReactNode = copy.syncing;
+    if (status === "upToDate") {
+        statusValue = copy.upToDate;
+    } else if (status === "failed") {
+        statusValue = copy.notSyncing;
+    }
 
     return (
         <Tray>
             <SectionHead
                 action={
-                    status === "failed" ? null : (
-                        <Button disabled={status === "syncing"} onClick={sendNow} variant="outline">
-                            <HugeiconsIcon icon={ReloadIcon} size={16} />
-                            {copy.syncNow}
-                        </Button>
-                    )
+                    <Button
+                        className="max-sm:h-11"
+                        data-setting-field="sync.now"
+                        disabled={status === "syncing"}
+                        onClick={sendNow}
+                        size="sm"
+                    >
+                        <HugeiconsIcon icon={ReloadIcon} size={16} />
+                        {copy.syncNow}
+                    </Button>
                 }
                 title={sections.sync}
             />
-            <Kpi.Group className="max-sm:flex-col max-sm:gap-y-5 max-sm:divide-x-0 max-sm:*:px-0" surface>
-                <Stat
-                    label={copy.status}
-                    note={
-                        <Badge dot variant={variant}>
-                            {badge}
-                        </Badge>
-                    }
-                    value={<span className="font-sans">{title}</span>}
+            <div className="border-app-rule border-b">
+                <StatStrip
+                    items={[
+                        { caption: statusCaption, field: "sync.status", label: copy.status, value: statusValue },
+                        { caption: synced.note, field: "sync.lastSynced", label: copy.lastSynced, value: synced.value },
+                        {
+                            caption: copy.transactions,
+                            label: copy.inLedger,
+                            value: <span className="font-app-mono tabular-nums">{transactions.length}</span>,
+                        },
+                        {
+                            caption: showProgress ? copy.ofChanges({ count: peak }) : copy.changes,
+                            field: "sync.waiting",
+                            label: copy.waiting,
+                            value: <span className="font-app-mono tabular-nums">{waiting}</span>,
+                        },
+                    ]}
                 />
-                <Stat
-                    label={copy.waiting}
-                    note={showProgress ? copy.ofChanges({ count: peak }) : copy.changes}
-                    value={waiting}
-                />
-                <Stat label={copy.lastSynced} note={synced.note} value={synced.value} />
-                <Stat label={copy.inLedger} note={copy.transactions} value={transactions.length} />
-            </Kpi.Group>
-            <SettingsCard
+            </div>
+            <SettingsSection
                 action={
-                    showProgress ? (
-                        <span className="dash-figure text-app-muted text-app-label">
-                            {copy.progress({ done: peak - waiting, total: peak })}
-                        </span>
-                    ) : null
+                    <Button
+                        className="max-sm:h-11"
+                        nativeButton={false}
+                        render={<Link to="/settings/account" />}
+                        size="sm"
+                        variant="outline"
+                    >
+                        {copy.viewAccount}
+                    </Button>
                 }
                 title={copy.replication}
             >
-                {showProgress ? (
-                    <div className="border-app-rule border-b py-4">
-                        <span className="bg-app-fill block h-1.5 overflow-hidden rounded-full">
-                            <span
-                                className="bg-app-tint app-segment-in block h-full rounded-full"
-                                style={{ width: `${((peak - waiting) / peak) * 100}%` }}
-                            />
-                        </span>
-                    </div>
-                ) : null}
-                <Skeleton loading={user === undefined}>
-                    <Row
-                        hint={<span className="ph-no-capture">{user?.email}</span>}
-                        label={<span className="ph-no-capture">{user?.name}</span>}
-                        leading={<Avatar name={user?.name ?? ""} size="sm" />}
-                    >
-                        <Button render={<Link to="/settings/account" />} size="sm" variant="outline">
-                            {copy.account}
-                        </Button>
-                    </Row>
-                </Skeleton>
-            </SettingsCard>
-            <SettingsCard footer={copy.local.footer} title={copy.local.title}>
+                <SettingRow
+                    field="sync.replication"
+                    hint={
+                        showProgress ? (
+                            <span className="block">
+                                <span className="flex items-baseline justify-between gap-2">
+                                    <span className="min-w-0">{copy.syncing}</span>
+                                    <span className="font-app-mono tabular-nums">
+                                        {copy.progress({ done: peak - waiting, total: peak })}
+                                    </span>
+                                </span>
+                                <Bar done={peak - waiting} total={peak} />
+                            </span>
+                        ) : (
+                            replicationNote
+                        )
+                    }
+                    label={replication}
+                />
+            </SettingsSection>
+            <SettingsSection field="sync.staysOnPhone" title={copy.local.title}>
                 {LOCAL.map((key) => (
-                    <Row key={key} label={copy.local[key].label} />
+                    <SettingRow key={key} label={copy.local[key].label} />
                 ))}
-            </SettingsCard>
-            <SettingsCard title={copy.synced.title}>
-                {SYNCED.map((key) => (
-                    <Row hint={copy.synced[key].hint} key={key} label={copy.synced[key].label} />
-                ))}
-            </SettingsCard>
+                <p className="text-app-muted text-app-label border-app-rule border-t py-3 leading-[1.45]">
+                    {copy.local.footer}
+                </p>
+            </SettingsSection>
+            <SettingsSection field="sync.whatSyncs" title={copy.synced.title}>
+                <ul className="grid min-w-0 grid-cols-1 gap-x-6 gap-y-2.5 py-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {SYNCED.map((key) => (
+                        <li className="text-app-label flex min-w-0 items-start gap-2.5" key={key}>
+                            <HugeiconsIcon
+                                className="text-app-muted mt-0.5 shrink-0"
+                                icon={Tick02Icon}
+                                size={15}
+                                strokeWidth={1.8}
+                            />
+                            <span className="min-w-0">
+                                <span className="text-app-ink block font-medium">{copy.synced[key].label}</span>
+                                <span className="text-app-muted block leading-[1.45]">{copy.synced[key].hint}</span>
+                            </span>
+                        </li>
+                    ))}
+                </ul>
+            </SettingsSection>
         </Tray>
     );
 }

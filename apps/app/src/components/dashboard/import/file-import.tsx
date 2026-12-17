@@ -30,6 +30,7 @@ import type { HandOff } from "./hand-off";
 import { useFileModel } from "./model";
 import type { FileModel } from "./model";
 import { useNotionAllowed } from "./notion";
+import { ImportOriginContext } from "./parts";
 import { recoveredImport, syncedIds } from "./repair";
 import { useDraftStore, useImportStore } from "./undo";
 
@@ -233,7 +234,7 @@ function Wizard({
 
 const draftSource = (handed: HandOff["source"]): DraftSource => (handed === "notion" ? "notion" : "csv");
 
-export function FileImport({ kind }: { kind: Kind }) {
+export function FileImport({ fromData = false, kind }: { fromData?: boolean; kind: Kind }) {
     const navigate = useNavigate();
     const { ledger } = useDashboard();
     const committer = useLedgerCommitter();
@@ -262,7 +263,12 @@ export function FileImport({ kind }: { kind: Kind }) {
     // Start over rebuilds the record from the synced ledger, so it waits for landing and any resumed send.
     const startOverBlocked = pending !== null && (!landed || sending > 0);
 
-    const toKind = (next: Kind) => navigate({ replace: true, search: { kind: next }, to: "/import/file" });
+    const toKind = (next: Kind) =>
+        navigate({
+            replace: true,
+            search: { from: fromData ? "data" : undefined, kind: next },
+            to: "/import/file",
+        });
 
     const read = async (file: File, source: DraftSource) => {
         if (!store) {
@@ -328,9 +334,11 @@ export function FileImport({ kind }: { kind: Kind }) {
         setShownStep(step);
     }
     const wrap = (view: ReactNode) => (
-        <div className="app-step-in flex min-h-full min-w-0 flex-1 flex-col" data-step={direction} key={step}>
-            {view}
-        </div>
+        <ImportOriginContext value={fromData}>
+            <div className="app-step-in flex min-h-full min-w-0 flex-1 flex-col" data-step={direction} key={step}>
+                {view}
+            </div>
+        </ImportOriginContext>
     );
 
     const reset = () => {
@@ -341,6 +349,9 @@ export function FileImport({ kind }: { kind: Kind }) {
     const cancel = () => {
         reset();
         store?.clear();
+        if (fromData) {
+            return navigate({ to: "/settings/data" });
+        }
         return navigate({ to: "/import", viewTransition: viewTransition("push-left", { back: true }) });
     };
     // A reload left a plan whose commit failed; rows that landed need a record before the draft is cleared.

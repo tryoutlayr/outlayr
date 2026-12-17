@@ -125,7 +125,7 @@ const profileOf = ({ session, user }: AuthSession): Profile => ({
     sessionId: session.id,
 });
 
-const profileQuery = queryOptions<Profile>({
+export const profileQuery = queryOptions<Profile>({
     ...kept,
     queryFn: skipToken,
     queryKey: ["auth", "profile"],

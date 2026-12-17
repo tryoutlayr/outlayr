@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { categoryPush } from "../../../../lib/category-writes";
+import { categoryPush, reorderedCategories } from "../../../../lib/category-writes";
 import { UNCATEGORIZED_ID } from "../../../../lib/dashboard-series-ledger";
 import type { LedgerRow } from "../../../../lib/dashboard-series-ledger";
 import { periodOf } from "../../../../lib/dashboard-series-period";
 import { categoryRow } from "../../../../lib/test-ledger";
-import { categoryDeleteCheck, categoryProblem, categoryShare, categoryTree } from "./model";
+import { budgetProgress, categoryDeleteCheck, categoryProblem, categoryShare, categoryTree } from "./model";
 import type { Category } from "./model";
 
 const category = (localId: string, extra: Partial<Category> = {}): Category =>
@@ -23,6 +23,19 @@ const category = (localId: string, extra: Partial<Category> = {}): Category =>
         { $key: `id-${localId}`, $origin: "remote" },
         extra
     );
+
+it("retries an order with current names and drops it after a sibling changes", () => {
+    const scope = category("a", { sortOrder: 0 });
+    const renamed = { ...scope, name: "New name" };
+    const second = category("b", { sortOrder: 1 });
+    const order = ["b", "a"];
+    expect(reorderedCategories([renamed, second], scope, order, 3)).toMatchObject([
+        { fields: { sortOrder: 0 }, localId: "b" },
+        { fields: { name: "New name", sortOrder: 1 }, localId: "a" },
+    ]);
+    expect(reorderedCategories([renamed, second, category("c")], scope, order, 3)).toBeNull();
+    expect(reorderedCategories([renamed, { ...second, parentId: "a" }], scope, order, 3)).toBeNull();
+});
 
 describe("checking a category", () => {
     const rows = [
@@ -82,6 +95,18 @@ describe("a category's share", () => {
     });
 });
 
+describe("a category budget bar", () => {
+    it("splits an overrun into the filled limit and the visible overflow in the same units", () => {
+        expect(budgetProgress(300, 284)).toEqual({ base: (284 / 300) * 100, overflow: 0, percent: (284 / 300) * 100 });
+        const over = budgetProgress(300, 325);
+        expect(over.base + over.overflow).toBeCloseTo(100);
+        expect(over.base).toBeCloseTo((300 / 325) * 100);
+        expect(over.overflow).toBeCloseTo((25 / 325) * 100);
+        expect(over.percent).toBeCloseTo((325 / 300) * 100);
+        expect(budgetProgress(0, 325)).toEqual({ base: 0, overflow: 0, percent: 0 });
+    });
+});
+
 describe("checking a category delete", () => {
     const entry = (localId: string, categoryId: string, extra = {}) => ({
         accountId: undefined,
@@ -110,8 +135,19 @@ describe("checking a category delete", () => {
     });
 
     it("lets a category whose entries are all deleted go, and its subcategory's entries don't block it", () => {
-        expect(check("rent")).toMatchObject({ entries: 0, linked: 0 });
-        expect(check("food")).toMatchObject({ children: 1, entries: 0, filterId: "food", linked: 0 });
+        expect(check("rent")).toMatchObject({ entries: 0, last: false, linked: 0 });
+        expect(check("food")).toMatchObject({ children: 1, entries: 0, filterId: "food", last: false, linked: 0 });
+    });
+
+    it("marks the last category on its side as protected", () => {
+        const single = books({ categories: [category("food")] });
+        // SAFETY: fixtures carry only the fields deletion reads.
+        expect(categoryDeleteCheck(single as never, "food")?.last).toBe(true);
+        const two = books({ categories: [category("food"), category("pay", { income: true })] });
+        // SAFETY: fixtures carry only the fields deletion reads.
+        expect(categoryDeleteCheck(two as never, "food")?.last).toBe(true);
+        // SAFETY: fixtures carry only the fields deletion reads.
+        expect(categoryDeleteCheck(two as never, "pay")?.last).toBe(true);
     });
 
     it("changes its stamp when a budget or subcategory lands after the confirm was shown", () => {

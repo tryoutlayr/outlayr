@@ -1,205 +1,267 @@
-import ArrowUpRight01Icon from "@hugeicons/core-free-icons/ArrowUpRight01Icon";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Badge } from "panelui-web/badge";
-import { Button } from "panelui-web/button";
-import { useRef, useState } from "react";
+import type { ReactNode, RefObject } from "react";
 import { useIntlayer } from "react-intlayer";
 
-import { ConfirmCancel } from "./confirm-cancel";
-import { SettingsCard } from "./parts";
-import { Fact, Figure, Footer, daysUntil, isManagedStore, useFormat, usePortal } from "./plan-parts";
+import { Button } from "@/components/ui/button";
+
+import { SettingRow, SettingsSection } from "./parts";
+import { STORE_URL, Figure, daysUntil, isManagedStore, useFormat, usePortal } from "./plan-parts";
 import type { Held } from "./plan-parts";
 
-function ActiveMark() {
-    const copy = useIntlayer("plan");
+function StoreRow({ store }: { store: keyof typeof STORE_URL }) {
+    const { store: stores } = useIntlayer("plan");
+    const text = stores[store];
     return (
-        <span className="text-app-caption text-muted-foreground inline-flex items-center gap-1.5">
-            <span className="bg-app-income size-1.5 rounded-full" />
-            {copy.active}
-        </span>
+        <SettingRow hint={text.body} label={text.title}>
+            <Button
+                data-setting-control=""
+                render={<a aria-label={text.open.value} href={STORE_URL[store]} rel="noopener" target="_blank" />}
+                size="sm"
+                variant="outline"
+            >
+                {text.open}
+            </Button>
+        </SettingRow>
     );
 }
 
-export function Term({ plan }: { plan: Held }) {
+export function PortalFailure({ onRetry, retrying }: { onRetry: () => void; retrying: boolean }) {
     const copy = useIntlayer("plan");
-    const { date, day, money } = useFormat();
-    const portal = usePortal();
-    const [confirming, setConfirming] = useState(false);
-    const cancelLink = useRef<HTMLButtonElement>(null);
-    const expires = plan.expiresAtMs === null ? null : date(plan.expiresAtMs);
-    const stripe = plan.store === "stripe";
-    const trial = plan.state === "trial";
-    const store = isManagedStore(plan.store) ? plan.store : null;
-    const shownPrice = plan.price ? money(plan.price.amount, plan.price.currency) : null;
-    const period = plan.plan === "monthly" ? copy.perMonth : copy.perYear;
-    const title = copy.pro;
-    const nameRow = plan.plan ? <Fact label={copy.plan}>{copy.names[plan.plan]}</Fact> : null;
-    const priceRow = shownPrice ? (
-        <Fact label={copy.price}>
-            <Figure>
-                {shownPrice} {period}
-            </Figure>
-        </Fact>
-    ) : null;
-    const noCharge = <Fact label={copy.nextCharge}>{copy.none}</Fact>;
-
-    if (plan.state === "granted") {
-        return (
-            <SettingsCard
-                action={
-                    <Badge dot variant="success">
-                        {copy.granted.badge}
-                    </Badge>
-                }
-                title={title}
+    const paywall = useIntlayer("paywall");
+    return (
+        <SettingRow label={copy.failed}>
+            <Button
+                aria-busy={retrying}
+                data-setting-control=""
+                disabled={retrying}
+                onClick={onRetry}
+                size="sm"
+                type="button"
+                variant="outline"
             >
-                <Fact label={copy.plan}>{copy.granted.plan}</Fact>
-                <Fact label={copy.granted.givenBy}>{copy.granted.admin}</Fact>
-                <Fact label={copy.granted.lasts}>{copy.granted.whileListed}</Fact>
-            </SettingsCard>
-        );
+                {paywall.tryAgain}
+            </Button>
+        </SettingRow>
+    );
+}
+
+function GrantedSection() {
+    const copy = useIntlayer("plan");
+    return (
+        <SettingsSection title={copy.pro}>
+            <SettingRow label={copy.granted.badge}>
+                <span className="text-app-body">{copy.granted.admin}</span>
+            </SettingRow>
+            <SettingRow label={copy.plan}>
+                <span className="text-app-body">{copy.granted.state}</span>
+            </SettingRow>
+        </SettingsSection>
+    );
+}
+
+function UnbilledSection() {
+    const copy = useIntlayer("plan");
+    return (
+        <SettingsSection title={copy.pro}>
+            <SettingRow label={copy.unbilled.footer}>
+                <span className="text-app-body">{copy.unbilled.off}</span>
+            </SettingRow>
+            <SettingRow label={copy.plan}>
+                <span className="text-app-body">{copy.unbilled.value}</span>
+            </SettingRow>
+        </SettingsSection>
+    );
+}
+
+function LifetimeSection({ plan }: { plan: Held }) {
+    const copy = useIntlayer("plan");
+    const source = plan.store === "stripe" || isManagedStore(plan.store) ? plan.store : "other";
+    return (
+        <SettingsSection action={<span className="text-app-muted font-normal">{copy.active}</span>} title={copy.pro}>
+            <SettingRow label={copy.names.lifetime}>
+                <span className="text-app-body text-end">{copy.lifetime.purchase[source]}</span>
+            </SettingRow>
+            <SettingRow label={copy.plan}>
+                <span className="text-app-body">{copy.names.lifetime}</span>
+            </SettingRow>
+        </SettingsSection>
+    );
+}
+
+function EndedSection({ onSeePlans }: { onSeePlans: () => void }) {
+    const copy = useIntlayer("plan");
+    const paywall = useIntlayer("paywall");
+    return (
+        <SettingsSection title={copy.pro}>
+            <SettingRow label={copy.badge.ended}>
+                <Button data-setting-control="" onClick={onSeePlans} size="sm" type="button" variant="outline">
+                    {copy.seePlans}
+                </Button>
+            </SettingRow>
+            <SettingRow label={copy.plan}>
+                <span className="text-app-body">{paywall.compare.header.free}</span>
+            </SettingRow>
+        </SettingsSection>
+    );
+}
+
+function EndsSection({ plan }: { plan: Held }) {
+    const copy = useIntlayer("plan");
+    const { date } = useFormat();
+    const portal = usePortal(undefined, { toast: false });
+    const store = isManagedStore(plan.store) ? plan.store : null;
+    const expires = plan.expiresAtMs === null ? null : date(plan.expiresAtMs);
+    const title = plan.tier === "pro_banking" ? copy.proBanking : copy.pro;
+    return (
+        <SettingsSection title={title}>
+            <SettingRow hint={copy.endsFooter} label={copy.badge.ends({ date: expires ?? "" })}>
+                {plan.store === "stripe" ? (
+                    <Button
+                        aria-busy={portal.isPending}
+                        data-setting-control=""
+                        disabled={portal.isPending}
+                        onClick={() => portal.mutate()}
+                        size="sm"
+                        type="button"
+                        variant="outline"
+                    >
+                        {portal.isPending ? copy.opening : copy.keepPro}
+                    </Button>
+                ) : null}
+            </SettingRow>
+            {portal.isError ? <PortalFailure onRetry={() => portal.mutate()} retrying={portal.isPending} /> : null}
+            {plan.plan ? (
+                <SettingRow label={copy.plan}>
+                    <span className="text-app-body">{copy.names[plan.plan]}</span>
+                </SettingRow>
+            ) : null}
+            {store ? <StoreRow store={store} /> : null}
+        </SettingsSection>
+    );
+}
+
+function TrialSection({
+    cancelRef,
+    onCancel,
+    plan,
+}: {
+    cancelRef: RefObject<HTMLButtonElement | null>;
+    onCancel: () => void;
+    plan: Held;
+}) {
+    const copy = useIntlayer("plan");
+    const store = isManagedStore(plan.store) ? plan.store : null;
+    const left = plan.expiresAtMs === null ? 0 : daysUntil(plan.expiresAtMs);
+    let trialEnds: ReactNode = copy.trialEnds.other({ count: left });
+    if (left === 0) {
+        trialEnds = copy.trialEnds.today;
+    } else if (left === 1) {
+        trialEnds = copy.trialEnds.one;
+    }
+    const title = plan.tier === "pro_banking" ? copy.proBanking : copy.pro;
+    return (
+        <SettingsSection title={title}>
+            <SettingRow hint={copy.trialFooter} label={trialEnds}>
+                {plan.store === "stripe" && plan.expiresAtMs !== null ? (
+                    <Button
+                        data-setting-control=""
+                        onClick={onCancel}
+                        ref={cancelRef}
+                        size="sm"
+                        type="button"
+                        variant="outline"
+                    >
+                        {copy.cancelTrial}
+                    </Button>
+                ) : null}
+            </SettingRow>
+            {store ? <StoreRow store={store} /> : null}
+            <SettingRow label={copy.plan}>
+                <span className="text-app-body">{copy.names.trial}</span>
+            </SettingRow>
+        </SettingsSection>
+    );
+}
+
+function RenewsSection({ plan }: { plan: Held }) {
+    const copy = useIntlayer("plan");
+    const paywall = useIntlayer("paywall");
+    const { date, money } = useFormat();
+    const store = isManagedStore(plan.store) ? plan.store : null;
+    const title = plan.tier === "pro_banking" ? copy.proBanking : copy.pro;
+    let period: ReactNode = null;
+    if (plan.plan === "monthly") {
+        period = copy.perMonth;
+    } else if (plan.plan === "annual") {
+        period = copy.perYear;
+    }
+    let billedBy: ReactNode = copy.none;
+    if (plan.store === "stripe") {
+        billedBy = copy.store.stripe;
+    } else if (store) {
+        billedBy = copy.store[store].name;
+    }
+    const shownPrice = plan.price ? money(plan.price.amount, plan.price.currency) : null;
+    return (
+        <SettingsSection action={<span className="text-app-muted font-normal">{copy.active}</span>} title={title}>
+            {store ? <StoreRow store={store} /> : null}
+            {plan.plan ? (
+                <SettingRow label={copy.plan}>
+                    <span className="text-app-body">{copy.names[plan.plan]}</span>
+                </SettingRow>
+            ) : null}
+            {shownPrice ? (
+                <SettingRow label={copy.price}>
+                    <span className="flex flex-wrap items-center justify-end gap-1">
+                        <Figure>{shownPrice}</Figure>
+                        {period ? <span className="text-app-label text-app-muted">{period}</span> : null}
+                    </span>
+                </SettingRow>
+            ) : null}
+            {plan.expiresAtMs === null ? null : (
+                <SettingRow label={copy.nextCharge}>
+                    <span className="text-app-body">{date(plan.expiresAtMs)}</span>
+                </SettingRow>
+            )}
+            <SettingRow label={copy.billedBy}>
+                <span className="text-app-body">{billedBy}</span>
+            </SettingRow>
+            {plan.tier === "pro_banking" ? (
+                <SettingRow label={copy.bankSync.title}>
+                    <span className="text-app-body">{paywall.compare.included}</span>
+                </SettingRow>
+            ) : null}
+        </SettingsSection>
+    );
+}
+
+export function Term({
+    cancelRef,
+    onCancel,
+    onSeePlans,
+    plan,
+}: {
+    cancelRef: RefObject<HTMLButtonElement | null>;
+    onCancel: () => void;
+    onSeePlans: () => void;
+    plan: Held;
+}) {
+    if (plan.state === "granted") {
+        return <GrantedSection />;
     }
     if (plan.state === "unbilled") {
-        return (
-            <SettingsCard
-                action={<Badge variant="outline">{copy.unbilled.badge}</Badge>}
-                footer={<Footer>{copy.unbilled.footer}</Footer>}
-                title={title}
-            >
-                <Fact label={copy.plan}>{copy.none}</Fact>
-                <Fact label={copy.unbilled.billing}>{copy.unbilled.off}</Fact>
-            </SettingsCard>
-        );
+        return <UnbilledSection />;
+    }
+    if (plan.state === "lifetime") {
+        return <LifetimeSection plan={plan} />;
+    }
+    if (plan.state === "ended") {
+        return <EndedSection onSeePlans={onSeePlans} />;
     }
     if (plan.state === "ends") {
-        return (
-            <SettingsCard
-                action={
-                    <Badge dot variant="warning">
-                        {copy.badge.ends({ date: expires ?? "" })}
-                    </Badge>
-                }
-                footer={
-                    <Footer
-                        action={
-                            stripe ? (
-                                <Button
-                                    aria-busy={portal.isPending}
-                                    disabled={portal.isPending}
-                                    onClick={() => portal.mutate()}
-                                    size="sm"
-                                >
-                                    {portal.isPending ? copy.opening : copy.keepPro}
-                                </Button>
-                            ) : null
-                        }
-                    >
-                        {copy.endsFooter}
-                    </Footer>
-                }
-                title={title}
-            >
-                {nameRow}
-                {priceRow}
-                <Fact label={copy.proUntil}>
-                    <Figure>{expires}</Figure>
-                </Fact>
-                {noCharge}
-            </SettingsCard>
-        );
+        return <EndsSection plan={plan} />;
     }
-    const footerText = (() => {
-        if (store) {
-            return copy.store[store].footer;
-        }
-        if (trial) {
-            return copy.trialFooter;
-        }
-        return shownPrice && expires ? copy.renewsFor({ date: expires, price: shownPrice }) : null;
-    })();
-    const left = plan.expiresAtMs === null ? 0 : daysUntil(plan.expiresAtMs);
-    const trialEnds = (() => {
-        if (left === 0) {
-            return copy.trialEnds.today;
-        }
-        return left === 1 ? copy.trialEnds.one : copy.trialEnds.other({ count: left });
-    })();
-    return (
-        <>
-            <SettingsCard
-                action={
-                    <div className="flex items-center gap-3">
-                        {trial ? (
-                            <Badge dot variant="warning">
-                                {copy.badge.trial({ date: expires ?? "" })}
-                            </Badge>
-                        ) : (
-                            <ActiveMark />
-                        )}
-                        {stripe ? (
-                            <Button
-                                aria-busy={portal.isPending}
-                                disabled={portal.isPending}
-                                onClick={() => portal.mutate()}
-                                size="sm"
-                                variant="outline"
-                            >
-                                {copy.manageBilling}
-                                <HugeiconsIcon icon={ArrowUpRight01Icon} size={14} strokeWidth={2} />
-                            </Button>
-                        ) : null}
-                    </div>
-                }
-                footer={
-                    footerText ? (
-                        <Footer
-                            action={
-                                stripe && plan.expiresAtMs !== null ? (
-                                    <Button
-                                        className="text-foreground h-auto p-0 font-medium underline-offset-4 hover:underline"
-                                        onClick={() => setConfirming(true)}
-                                        ref={cancelLink}
-                                        variant="link"
-                                    >
-                                        {trial ? copy.cancelTrial : copy.cancelSubscription}
-                                    </Button>
-                                ) : null
-                            }
-                        >
-                            {footerText}
-                        </Footer>
-                    ) : null
-                }
-                footerClassName="bg-transparent"
-                title={title}
-            >
-                {trial && plan.expiresAtMs !== null ? (
-                    <div className="text-app-label py-3">
-                        <p className="font-medium">{trialEnds}</p>
-                        <p className="text-app-muted">{copy.trialBody({ date: day(plan.expiresAtMs) })}</p>
-                    </div>
-                ) : null}
-                {nameRow}
-                {trial ? (
-                    <Fact label={copy.firstCharge}>
-                        <Figure>{expires}</Figure>
-                    </Fact>
-                ) : (
-                    priceRow
-                )}
-                {trial ? null : (
-                    <Fact label={copy.nextCharge}>
-                        <Figure>{expires}</Figure>
-                    </Fact>
-                )}
-                <Fact label={copy.billedBy}>{store ? copy.store[store].name : copy.store.stripe}</Fact>
-            </SettingsCard>
-            <ConfirmCancel
-                expiresAtMs={plan.expiresAtMs}
-                finalFocus={() => cancelLink.current}
-                onClose={() => setConfirming(false)}
-                open={confirming}
-            />
-        </>
-    );
+    if (plan.state === "trial") {
+        return <TrialSection cancelRef={cancelRef} onCancel={onCancel} plan={plan} />;
+    }
+    return <RenewsSection plan={plan} />;
 }

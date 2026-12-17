@@ -44,18 +44,27 @@ export function useFormat() {
     };
 }
 
-export function usePortal(upgrade?: { country: string | null }) {
+export function usePortal(upgrade?: { country: string | null }, options?: { toast?: boolean }) {
     const { failed } = useIntlayer("plan");
+    const notify = options?.toast !== false;
     return useMutation({
-        mutationFn: () =>
-            convexClient().action(api.billing.openPortal, upgrade ? { country: upgrade.country, flow: "upgrade" } : {}),
-        onError: () => toast.error(failed.value),
-        onSuccess: (url) => {
-            if (url) {
-                window.location.assign(url);
-            } else {
+        mutationFn: async () => {
+            const url = await convexClient().action(
+                api.billing.openPortal,
+                upgrade ? { country: upgrade.country, flow: "upgrade" } : {}
+            );
+            if (!url) {
+                throw new Error("No billing portal URL");
+            }
+            return url;
+        },
+        onError: () => {
+            if (notify) {
                 toast.error(failed.value);
             }
+        },
+        onSuccess: (url) => {
+            window.location.assign(url);
         },
     });
 }

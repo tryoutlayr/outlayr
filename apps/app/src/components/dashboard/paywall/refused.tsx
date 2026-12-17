@@ -76,7 +76,7 @@ export function RefusedPaywall({ onClose, trigger }: { onClose: () => void; trig
                 <Dialog.Body>
                     {cap === null || count === null ? null : <Meter max={cap} value={Math.min(count, cap)} />}
                     <RefusedStatus trigger={trigger} />
-                    <BuyPanel />
+                    <BuyPanel onRestored={onClose} />
                 </Dialog.Body>
                 <Dialog.Footer>
                     <Button onClick={onClose} variant="secondary">

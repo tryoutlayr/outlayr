@@ -1,144 +1,137 @@
-import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
-import Calendar03Icon from "@hugeicons/core-free-icons/Calendar03Icon";
-import CheckmarkBadge01Icon from "@hugeicons/core-free-icons/CheckmarkBadge01Icon";
-import CloudIcon from "@hugeicons/core-free-icons/CloudIcon";
-import DashboardSpeed01Icon from "@hugeicons/core-free-icons/DashboardSpeed01Icon";
-import Database01Icon from "@hugeicons/core-free-icons/Database01Icon";
-import DollarCircleIcon from "@hugeicons/core-free-icons/DollarCircleIcon";
-import InformationCircleIcon from "@hugeicons/core-free-icons/InformationCircleIcon";
-import Mail01Icon from "@hugeicons/core-free-icons/Mail01Icon";
-import Notification03Icon from "@hugeicons/core-free-icons/Notification03Icon";
-import Plug01Icon from "@hugeicons/core-free-icons/Plug01Icon";
-import PreferenceHorizontalIcon from "@hugeicons/core-free-icons/PreferenceHorizontalIcon";
-import Tag01Icon from "@hugeicons/core-free-icons/Tag01Icon";
-import UserAdd01Icon from "@hugeicons/core-free-icons/UserAdd01Icon";
-import UserIcon from "@hugeicons/core-free-icons/UserIcon";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
-import { useSyncExternalStore } from "react";
-import type { ReactNode } from "react";
-import { useIntlayer } from "react-intlayer";
-import { Skeleton } from "skullet/react";
+"use client";
 
-import { bankOverviewQuery, limitsQuery, pushConfigQuery, webhooksQuery } from "@/lib/account-state";
+import Search01Icon from "@hugeicons/core-free-icons/Search01Icon";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { useOnChange, useOnMount } from "@outlayr/shared/lifecycle";
+import { Link, useLocation } from "@tanstack/react-router";
+import { useRef } from "react";
+import { useIntlayer } from "react-intlayer";
+
+import { Kbd } from "@/components/ui/kbd";
 import { viewTransition } from "@/lib/motion";
 import { cn } from "@/lib/utils";
-import { endpointState } from "@/lib/webhooks";
-import type { WebhookStatusView } from "@/lib/webhooks";
 
-const SECTIONS = {
-    about: { icon: InformationCircleIcon, to: "/settings/about" },
-    account: { icon: UserIcon, to: "/settings/account" },
-    categories: { icon: Tag01Icon, to: "/settings/categories" },
-    connections: { icon: Plug01Icon, to: "/settings/connections" },
-    currency: { icon: DollarCircleIcon, to: "/settings/currency" },
-    data: { icon: Database01Icon, to: "/settings/data" },
-    email: { icon: Mail01Icon, to: "/settings/email" },
-    invite: { icon: UserAdd01Icon, to: "/settings/invite" },
-    notifications: { icon: Notification03Icon, to: "/settings/notifications" },
-    plan: { icon: CheckmarkBadge01Icon, to: "/settings/plan" },
-    preferences: { icon: PreferenceHorizontalIcon, to: "/settings/preferences" },
-    profile: { icon: UserIcon, to: "/settings/profile" },
-    sync: { icon: CloudIcon, to: "/settings/sync" },
-    time: { icon: Calendar03Icon, to: "/settings/time" },
-    usage: { icon: DashboardSpeed01Icon, to: "/settings/usage" },
-} as const;
+import { SECTION_GROUPS, SECTION_META, useSettingsLive } from "./directory";
+import type { SectionId, SettingHint } from "./directory";
+import { useSettingsSearch } from "./search-context";
 
-const GROUPS = [
-    ["profile", "account", "plan", "usage", "invite"],
-    ["preferences", "currency", "time", "notifications", "email"],
-    ["categories", "connections", "sync", "data"],
-    ["about"],
-] as const;
-
-const VALUE = "text-app-caption font-app-mono shrink-0 tabular-nums";
-
-/** A badge reads an answer another screen cached; a disabled convexQuery still opens a live subscription. */
-function useCachedWebhooks() {
-    const client = useQueryClient();
-    const read = () => client.getQueryData<WebhookStatusView>(webhooksQuery.queryKey);
-    const subscribe = (onChange: () => void) => {
-        let seen = read();
-        return client.getQueryCache().subscribe(() => {
-            const next = read();
-            if (next !== seen) {
-                seen = next;
-                onChange();
-            }
-        });
-    };
-    return useSyncExternalStore(subscribe, read, read);
+export function FindSettingButton({ showKeycap = true }: { showKeycap?: boolean }) {
+    const copy = useIntlayer("dashboard-settings");
+    const search = useSettingsSearch();
+    return (
+        <button
+            className="border-app-rule bg-app-input text-app-muted hover:text-app-ink focus-visible:ring-app-tint/25 rounded-app-sm text-app-label flex h-[38px] w-full shrink-0 items-center gap-2 border px-3 transition-[border-color,color,box-shadow] duration-[140ms] ease-(--ease-app-dissolve) outline-none focus-visible:ring-3"
+            data-settings-search-trigger
+            onClick={search.open}
+            type="button"
+        >
+            <HugeiconsIcon className="size-4 shrink-0" icon={Search01Icon} strokeWidth={1.6} />
+            <span className="min-w-0 flex-1 truncate text-left">{copy.frame.findSetting}</span>
+            {showKeycap ? (
+                <Kbd className="border-app-rule bg-app-bg text-app-muted rounded-app-xs h-5 min-w-5 px-1.5">/</Kbd>
+            ) : null}
+        </button>
+    );
 }
 
-// PanelUI has no sidebar nav part, so the frame's metrics are drawn here.
-export function SettingsNav({ list = false }: { list?: boolean }) {
-    const { sections, usage } = useIntlayer("dashboard-settings");
-    const { data: push } = useQuery(pushConfigQuery);
-    const { data: limits } = useQuery(limitsQuery);
-    const { data: banks } = useQuery(bankOverviewQuery);
-    const webhooks = useCachedWebhooks();
-    let tier: ReactNode = null;
-    if (limits !== undefined && limits !== null) {
-        tier = limits.pro ? usage.pro : usage.free;
-    }
-    const failing = webhooks?.endpoints.filter((endpoint) => endpointState(endpoint) === "failing").length ?? 0;
-    const attention = (banks?.accounts.filter((account) => account.status === "relink").length ?? 0) + failing;
-    const valueOf = (key: keyof typeof SECTIONS) => {
-        if (key === "plan" && tier !== null) {
-            return <span className={cn(VALUE, "text-app-muted")}>{tier}</span>;
-        }
-        if (key === "connections" && attention > 0) {
-            return <span className={cn(VALUE, "text-app-warn")}>{attention}</span>;
-        }
-        return null;
-    };
+function RailRow({ hint, id }: { hint?: SettingHint; id: SectionId }) {
+    const { sections } = useIntlayer("dashboard-settings");
+    const { icon: Icon, to } = SECTION_META[id];
     return (
-        <nav className={cn("flex flex-col", list ? "gap-0" : "gap-0.5")}>
-            {GROUPS.map((group, index) => (
-                <div
+        <Link
+            activeOptions={{ exact: false }}
+            activeProps={{ "aria-current": "page", "data-on": "" }}
+            className="app-settings-nav-row text-app-label text-app-muted hover:text-app-ink focus-visible:ring-app-tint/25 group rounded-app-sm relative flex h-[38px] min-w-0 items-center gap-[10px] px-3 font-medium outline-none focus-visible:ring-2"
+            data-setting-section={id}
+            to={to}
+            viewTransition={viewTransition("dissolve")}
+        >
+            <HugeiconsIcon className="relative shrink-0" icon={Icon} size={17} strokeWidth={1.6} />
+            <span className="relative min-w-0 flex-1 wrap-anywhere">{sections[id]}</span>
+            {hint ? (
+                <span
                     className={cn(
-                        "flex flex-col",
-                        list ? "gap-0" : "gap-0.5",
-                        index > 0 && (list ? "mt-6" : "border-app-rule mt-2.5 border-t pt-2.5")
+                        "text-app-caption relative shrink-0 font-normal tabular-nums",
+                        hint.tone === "warn" ? "text-app-warn" : "text-app-muted"
                     )}
-                    key={index}
                 >
-                    {group
-                        .filter((key) => key !== "notifications" || push?.publicKey !== null)
-                        .map((key) => {
-                            const { icon: Icon, to } = SECTIONS[key];
-                            const link = (
-                                <Link
-                                    activeProps={{ "data-on": "" }}
-                                    className={
-                                        list
-                                            ? "border-app-rule text-app-title flex min-h-12 items-center gap-3 border-b py-2.5"
-                                            : "group text-app-muted hover:bg-app-hover hover:text-app-ink data-on:bg-app-rail data-on:text-app-ink text-app-label rounded-app-md flex min-h-9 items-center gap-2.5 px-3 py-1.5 font-medium"
-                                    }
-                                    key={key}
-                                    to={to}
-                                    viewTransition={viewTransition(list ? "push-left" : "dissolve")}
-                                >
-                                    <HugeiconsIcon
-                                        className="text-app-muted group-data-on:text-app-tint size-4.5 shrink-0"
-                                        icon={Icon}
-                                    />
-                                    <span className="min-w-0 flex-1 wrap-anywhere">{sections[key]}</span>
-                                    {valueOf(key)}
-                                    {list ? (
-                                        <HugeiconsIcon className="text-app-muted size-4.5" icon={ArrowRight01Icon} />
-                                    ) : null}
-                                </Link>
-                            );
-                            return key === "notifications" && push === undefined ? (
-                                <Skeleton key={key} loading>
-                                    {link}
-                                </Skeleton>
-                            ) : (
-                                link
-                            );
-                        })}
+                    {hint.label}
+                </span>
+            ) : null}
+        </Link>
+    );
+}
+
+function keepActiveInView(root: HTMLElement | null) {
+    const frame = requestAnimationFrame(() => {
+        root?.querySelector<HTMLElement>("[data-on]")?.scrollIntoView({ block: "nearest" });
+    });
+    return () => cancelAnimationFrame(frame);
+}
+
+export function SettingsNav({ list = false }: { list?: boolean }) {
+    const { title } = useIntlayer("dashboard-settings");
+    const live = useSettingsLive();
+    const pathname = useLocation({ select: (location) => location.pathname });
+    const nav = useRef<HTMLElement>(null);
+    useOnMount(() => keepActiveInView(nav.current));
+    useOnChange([pathname], () => keepActiveInView(nav.current));
+    if (list) {
+        return <SettingsHubList />;
+    }
+    return (
+        <nav aria-label={title.value} className="flex flex-col" ref={nav}>
+            {SECTION_GROUPS.map((group, index) => (
+                <div
+                    className={cn("flex flex-col gap-0.5", index > 0 && "border-app-rule mt-2 border-t pt-2")}
+                    key={group[0]}
+                >
+                    {group.map((id) => (
+                        <RailRow hint={live.hints[id]} id={id} key={id} />
+                    ))}
+                </div>
+            ))}
+        </nav>
+    );
+}
+
+export function SettingsHubList() {
+    const { sections, title } = useIntlayer("dashboard-settings");
+    const live = useSettingsLive();
+    return (
+        <nav aria-label={title.value} className="flex flex-col">
+            {SECTION_GROUPS.map((group, index) => (
+                <div className={cn("flex flex-col", index > 0 && "border-app-rule mt-2 border-t pt-2")} key={group[0]}>
+                    {group.map((id) => {
+                        const { icon: Icon, to } = SECTION_META[id];
+                        const hint = live.hints[id];
+                        return (
+                            <Link
+                                className="text-app-body text-app-ink hover:bg-app-hover focus-visible:ring-app-tint/25 rounded-app-sm flex min-h-11 items-center gap-3 px-1 outline-none focus-visible:ring-2"
+                                data-setting-section={id}
+                                key={id}
+                                to={to}
+                                viewTransition={viewTransition("push-left")}
+                            >
+                                <HugeiconsIcon
+                                    className="text-app-muted size-[18px] shrink-0"
+                                    icon={Icon}
+                                    strokeWidth={1.6}
+                                />
+                                <span className="min-w-0 flex-1 font-medium wrap-anywhere">{sections[id]}</span>
+                                {hint ? (
+                                    <span
+                                        className={cn(
+                                            "text-app-label shrink-0 text-right font-normal",
+                                            hint.tone === "warn" ? "text-app-warn" : "text-app-muted"
+                                        )}
+                                    >
+                                        {hint.label}
+                                    </span>
+                                ) : null}
+                            </Link>
+                        );
+                    })}
                 </div>
             ))}
         </nav>

@@ -1,65 +1,28 @@
-import { wall } from "@outlayr/money/ledger-zone";
+import { REFERRAL_YEARLY_CAP } from "@outlayr/money/contract";
 import { formatWait, projectLimit } from "@outlayr/money/limit-projection";
 import { earnedThisYear } from "@outlayr/money/referrals";
-import { LANGUAGES } from "@outlayr/shared/i18n";
 import { useQuery } from "@tanstack/react-query";
-import { Kpi } from "panelui-web/kpi";
-import { Table } from "panelui-web/table";
 import { useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
-import { useIntlayer, useLocale } from "react-intlayer";
-import { Skeleton } from "skullet/react";
+import { useIntlayer } from "react-intlayer";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
-import { limitsQuery, referralsQuery } from "@/lib/account-state";
+import { Button } from "@/components/ui/button";
+import { StaleLine } from "@/components/ui/load-error";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { limitsQuery, planQuery, referralsQuery } from "@/lib/account-state";
 import { FREE_AUTO_LOG, FREE_LIMITS } from "@/lib/free-limits";
-import { useDisplayFormat } from "@/lib/ledger-settings";
 import { cn } from "@/lib/utils";
 
 import { currentMinute, subscribeMinute } from "./minute";
-import { SectionHead, SettingsCard, Tray } from "./parts";
+import { SectionHead, SettingRow, SettingsSection, StatStrip } from "./parts";
+import { UsageDowngrade } from "./plan-usage-table";
 
-const MONTHS_A_YEAR = 12;
 const DAY_MS = 86_400_000;
-const SAMPLE_BUCKET = { capacity: 1, kind: "token bucket", period: 1, rate: 1, ts: 0, value: 1 } as const;
-const SAMPLE_LIMITS = {
-    captures: SAMPLE_BUCKET,
-    csvImport: SAMPLE_BUCKET,
-    enrichment: SAMPLE_BUCKET,
-    pro: true,
-    receiptScan: SAMPLE_BUCKET,
-    voiceEntry: SAMPLE_BUCKET,
-};
+const PAGE = "flex min-w-0 flex-col gap-6 pb-8 max-sm:gap-5";
+const SKELETON_ROWS = [0, 1, 2, 3];
 
-// PanelUI meters drag or live in a popover; the bars in this table are static.
-export function Stat({
-    label,
-    note,
-    status = false,
-    unit,
-    value,
-}: {
-    label: ReactNode;
-    note: ReactNode;
-    status?: boolean;
-    unit?: ReactNode;
-    value: ReactNode;
-}) {
-    return (
-        <Kpi className="min-w-0 wrap-anywhere">
-            <Kpi.Header>
-                <Kpi.Title className="text-app-label text-app-muted whitespace-normal">{label}</Kpi.Title>
-            </Kpi.Header>
-            <Kpi.Value className={cn("font-semibold", status ? "text-app-compact" : "dash-figure text-app-figure")}>
-                {value}
-                {unit ? <span className="text-app-muted text-app-body ml-1.5 font-medium">{unit}</span> : null}
-            </Kpi.Value>
-            <p className="text-app-muted text-app-label">{note}</p>
-        </Kpi>
-    );
-}
-
-/** The server's instant is the first value, so the first paint and the browser agree until the next minute. */
 const useMinute = (seed: number) =>
     useSyncExternalStore(
         subscribeMinute,
@@ -67,21 +30,116 @@ const useMinute = (seed: number) =>
         () => seed
     );
 
-const clockAt = (at: number, offsetAt: (instant: number) => number) => {
-    const date = wall(at, offsetAt(at));
-    return `${String(date.getUTCHours()).padStart(2, "0")}:${String(date.getUTCMinutes()).padStart(2, "0")}`;
-};
+function MutedCount({ children }: { children: ReactNode }) {
+    return <span className="font-mono tabular-nums">{children}</span>;
+}
 
 export function Usage() {
     const copy = useIntlayer("dashboard-settings");
-    const { usage: text } = copy;
-    const { locale } = useLocale();
-    const { clockTime } = useDisplayFormat();
-    const { data } = useQuery(limitsQuery);
-    const { data: referrals, isPending: countingFriends } = useQuery(referralsQuery);
+    const inviteCopy = useIntlayer("dashboard-invite");
+    const { usage: text, account, frame } = copy;
+    const limitsResult = useQuery(limitsQuery);
+    const referralsResult = useQuery(referralsQuery);
+    const plan = useQuery(planQuery);
     const { ledger } = useDashboard();
     const now = useMinute(ledger.now);
-    const limits = data ?? SAMPLE_LIMITS;
+    const limitsData = limitsResult.data;
+    const referrals = referralsResult.data;
+    const planState = plan.data?.state ?? null;
+    let firstError: Error | null = null;
+    if (limitsData === undefined && limitsResult.isError) {
+        firstError = limitsResult.error;
+    } else if (referrals === undefined && referralsResult.isError) {
+        firstError = referralsResult.error;
+    }
+    const loading = limitsData === undefined || referrals === undefined;
+    if (firstError !== null) {
+        return (
+            <div className={PAGE}>
+                <SectionHead title={copy.sections.usage} />
+                <SettingsSection title={text.thisHour}>
+                    <SettingRow label={text.loadFailed}>
+                        <Button
+                            aria-busy={limitsResult.isFetching || referralsResult.isFetching}
+                            data-setting-control=""
+                            disabled={limitsResult.isFetching || referralsResult.isFetching}
+                            onClick={() => {
+                                void limitsResult.refetch();
+                                void referralsResult.refetch();
+                            }}
+                            size="sm"
+                            type="button"
+                            variant="outline"
+                        >
+                            {frame.retry}
+                        </Button>
+                    </SettingRow>
+                </SettingsSection>
+            </div>
+        );
+    }
+    if (loading) {
+        return (
+            <div className={PAGE}>
+                <SectionHead title={copy.sections.usage} />
+                <div className="border-app-rule grid grid-cols-2 border-b sm:grid-cols-4">
+                    {SKELETON_ROWS.map((item) => (
+                        <div className="flex min-h-[92px] flex-col gap-2 px-4 py-3 first:pl-0" key={item}>
+                            <Skeleton className="h-3 w-20" />
+                            <Skeleton className="h-6 w-24" />
+                            <Skeleton className="h-3 w-16" />
+                        </div>
+                    ))}
+                </div>
+                <SettingsSection title={text.thisHour}>
+                    <div className="flex flex-col gap-3 py-3">
+                        {SKELETON_ROWS.map((row) => (
+                            <div className="flex items-center gap-6" key={row}>
+                                <Skeleton className="h-4 flex-1" />
+                                <Skeleton className="h-4 w-16" />
+                            </div>
+                        ))}
+                    </div>
+                </SettingsSection>
+                <SettingsSection title={text.yourLimits}>
+                    <div className="flex flex-col gap-3 py-3">
+                        {SKELETON_ROWS.map((row) => (
+                            <div className="flex items-center gap-6" key={row}>
+                                <Skeleton className="h-4 flex-1" />
+                                <Skeleton className="h-4 w-10" />
+                                <Skeleton className="h-4 w-16" />
+                            </div>
+                        ))}
+                    </div>
+                </SettingsSection>
+            </div>
+        );
+    }
+    if (limitsData === null) {
+        return (
+            <div className={PAGE}>
+                <SectionHead title={copy.sections.usage} />
+                <SettingsSection title={text.thisHour}>
+                    <SettingRow label={text.loadFailed}>
+                        <Button
+                            aria-busy={limitsResult.isFetching}
+                            data-setting-control=""
+                            disabled={limitsResult.isFetching}
+                            onClick={() => {
+                                void limitsResult.refetch();
+                            }}
+                            size="sm"
+                            type="button"
+                            variant="outline"
+                        >
+                            {frame.retry}
+                        </Button>
+                    </SettingRow>
+                </SettingsSection>
+            </div>
+        );
+    }
+    const limits = limitsData;
     const captures = limits.pro ? null : projectLimit(limits.captures, now);
     const months = earnedThisYear(referrals?.friends ?? [], now);
     const buckets = [
@@ -89,188 +147,214 @@ export function Usage() {
         { bucket: limits.voiceEntry, label: text.voice },
         { bucket: limits.enrichment, label: text.suggestions },
         ...(limits.csvImport ? [{ bucket: limits.csvImport, label: text.imports }] : []),
-    ];
-    const rows: readonly { free: ReactNode; label: ReactNode; pro: ReactNode }[] = [
-        { free: String(FREE_LIMITS.accounts), label: text.accounts, pro: text.unlimited },
-        { free: String(FREE_LIMITS.budgets), label: text.budgets, pro: text.unlimited },
-        { free: String(FREE_LIMITS.currencies), label: text.currencies, pro: text.everyOne },
-        { free: String(FREE_LIMITS.installmentApps), label: text.installmentApps, pro: text.unlimited },
-        { free: String(FREE_LIMITS.payoffPlans), label: text.payoffPlans, pro: text.unlimited },
-        { free: String(FREE_AUTO_LOG), label: text.autoLogMonth, pro: text.unlimited },
-        { free: text.no, label: text.syncBackup, pro: text.yes },
-    ];
-    const resetDay = new Intl.DateTimeFormat(LANGUAGES[locale].date, {
-        day: "numeric",
-        month: "short",
-        timeZone: "UTC",
-    });
-    const refillAt = buckets.reduce<number | null>((earliest, { bucket }) => {
-        const { nextAt } = projectLimit(bucket, now);
-        if (nextAt === null) {
-            return earliest;
-        }
-        return earliest === null || nextAt < earliest ? nextAt : earliest;
-    }, null);
-    const refill = refillAt === null ? null : clockTime(clockAt(refillAt, ledger.offsetAt));
+    ].filter(({ bucket }) => bucket.capacity > 0);
+    const captureValue =
+        captures === null
+            ? text.unlimited
+            : account.of({
+                  count: <MutedCount>{captures.left}</MutedCount>,
+                  total: <MutedCount>{captures.capacity}</MutedCount>,
+              });
     let refillValue: ReactNode = text.noRefill;
     if (captures !== null) {
-        refillValue = captures.fullAt === null ? text.refilled : Math.ceil((captures.fullAt - now) / DAY_MS);
+        refillValue =
+            captures.fullAt === null
+                ? text.full
+                : text.inDays({
+                      count: (
+                          <span className="font-mono tabular-nums">{Math.ceil((captures.fullAt - now) / DAY_MS)}</span>
+                      ),
+                  });
+    }
+    const statItems = [
+        {
+            caption: text.capturesKinds,
+            field: "usage.captures",
+            label: text.capturesLeft,
+            value: captureValue,
+        },
+        {
+            field: "usage.resets",
+            label: text.resets,
+            value: refillValue,
+        },
+        {
+            caption: text.autoLogKinds,
+            field: "usage.autoLog",
+            label: text.autoLog,
+            value: limits.pro ? text.unlimited : <MutedCount>{FREE_AUTO_LOG}</MutedCount>,
+        },
+        {
+            caption: text.thisYear,
+            field: "usage.friends",
+            label: text.friends,
+            value: account.of({
+                count: <MutedCount>{months}</MutedCount>,
+                total: <MutedCount>{REFERRAL_YEARLY_CAP}</MutedCount>,
+            }),
+        },
+    ];
+    const limitRows: readonly { free: ReactNode; label: ReactNode; pro: ReactNode }[] = [
+        {
+            free: <MutedCount>{FREE_LIMITS.accounts}</MutedCount>,
+            label: text.accounts,
+            pro: text.unlimited,
+        },
+        {
+            free: <MutedCount>{FREE_LIMITS.budgets}</MutedCount>,
+            label: text.budgets,
+            pro: text.unlimited,
+        },
+        {
+            free: <MutedCount>{FREE_LIMITS.currencies}</MutedCount>,
+            label: text.currencies,
+            pro: text.everyOne,
+        },
+        {
+            free: <MutedCount>{FREE_LIMITS.installmentApps}</MutedCount>,
+            label: text.installmentApps,
+            pro: text.unlimited,
+        },
+        {
+            free: <MutedCount>{FREE_LIMITS.payoffPlans}</MutedCount>,
+            label: text.payoffPlans,
+            pro: text.unlimited,
+        },
+        {
+            free: <MutedCount>{FREE_AUTO_LOG}</MutedCount>,
+            label: text.autoLogMonth,
+            pro: text.unlimited,
+        },
+        { free: text.no, label: text.syncBackup, pro: text.yes },
+    ];
+    let staleError: Error | null = null;
+    if (limitsResult.isError) {
+        staleError = limitsResult.error;
+    } else if (referralsResult.isError) {
+        staleError = referralsResult.error;
     }
     return (
-        <Tray>
+        <div className={PAGE}>
             <SectionHead title={copy.sections.usage} />
-            <Skeleton loading={!data || countingFriends}>
-                <div className="flex flex-col gap-4">
-                    <div className="rounded-app-xl border-app-rule bg-app-rule [&>*]:bg-app-group grid grid-cols-1 gap-px overflow-hidden border @sm:grid-cols-2 @4xl:grid-cols-4 [&>*]:p-4 sm:[&>*]:p-5">
-                        <Stat
-                            label={text.capturesLeft}
-                            note={text.capturesKinds}
-                            status={captures === null}
-                            unit={captures === null ? undefined : text.ofCapacity({ count: captures.capacity })}
-                            value={captures === null ? text.unlimited : captures.left}
-                        />
-                        <Stat
-                            label={text.resets}
-                            note={
-                                captures === null || captures.fullAt === null
-                                    ? null
-                                    : resetDay.format(wall(captures.fullAt, ledger.offsetAt(captures.fullAt)))
-                            }
-                            status={captures === null || captures.fullAt === null}
-                            unit={captures === null || captures.fullAt === null ? undefined : text.days}
-                            value={refillValue}
-                        />
-                        <Stat
-                            label={text.autoLog}
-                            note={text.autoLogKinds}
-                            status={limits.pro}
-                            value={limits.pro ? text.unlimited : FREE_AUTO_LOG}
-                        />
-                        <Stat
-                            label={text.friends}
-                            note={text.thisYear}
-                            unit={text.ofCapacity({ count: MONTHS_A_YEAR })}
-                            value={months}
-                        />
-                    </div>
-                    <SettingsCard
-                        action={
-                            refill === null ? null : (
-                                <span className="text-app-muted text-app-caption font-app-mono tabular-nums">
-                                    {text.refillsAt({ time: refill })}
-                                </span>
-                            )
-                        }
-                        title={text.thisHour}
-                    >
-                        <Table aria-label={text.thisHour.value} data-rows-enter maxHeight="none">
-                            <Table.Header className="in-data-[sticky]:bg-card">
-                                <Table.Row>
-                                    <Table.Head>{text.feature}</Table.Head>
-                                    <Table.Head>{text.left}</Table.Head>
-                                    <Table.Head align="end">{text.fullIn}</Table.Head>
-                                </Table.Row>
-                            </Table.Header>
-                            <Table.Body>
-                                {buckets.map(({ bucket, label }, index) => {
-                                    const projection = projectLimit(bucket, now);
-                                    const empty = projection.left === 0;
-                                    return (
-                                        <Table.Row className={empty ? "text-app-warn" : undefined} key={label.value}>
-                                            <Table.Cell className="font-medium whitespace-nowrap">{label}</Table.Cell>
-                                            <Table.Cell>
-                                                <span className="flex items-center gap-3">
-                                                    <span className="dash-figure whitespace-nowrap">
-                                                        {projection.left}{" "}
-                                                        <span className="text-app-muted">
-                                                            {text.ofCapacity({ count: projection.capacity })}
-                                                        </span>
+            {staleError ? (
+                <StaleLine
+                    at={Math.max(limitsResult.dataUpdatedAt, referralsResult.dataUpdatedAt)}
+                    error={staleError}
+                    onRetry={() => {
+                        void limitsResult.refetch();
+                        void referralsResult.refetch();
+                    }}
+                    retrying={limitsResult.isFetching || referralsResult.isFetching}
+                />
+            ) : null}
+            <StatStrip items={statItems} />
+            {planState === "ends" ? (
+                <UsageDowngrade />
+            ) : (
+                <>
+                    <SettingsSection field="usage.thisHour" title={text.thisHour}>
+                        {buckets.length === 0 ? (
+                            <p className="text-app-body text-app-ink py-10 text-center font-medium">
+                                {text.noCaptures}
+                            </p>
+                        ) : (
+                            <Table aria-label={text.thisHour.value} className="max-sm:text-app-label">
+                                <TableHeader>
+                                    <TableRow className="hover:bg-transparent">
+                                        <TableHead className="ps-0">{text.feature}</TableHead>
+                                        <TableHead align="end" className="w-16 max-sm:w-14">
+                                            {text.left}
+                                        </TableHead>
+                                        <TableHead align="end" className="w-24 pe-0 max-sm:w-20">
+                                            {text.fullIn}
+                                        </TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {buckets.map(({ bucket, label }) => {
+                                        const projection = projectLimit(bucket, now);
+                                        return (
+                                            <TableRow key={label.value}>
+                                                <TableCell className="ps-0 font-medium wrap-anywhere">
+                                                    {label}
+                                                </TableCell>
+                                                <TableCell align="end">
+                                                    <span className="font-mono tabular-nums">{projection.left}</span>
+                                                </TableCell>
+                                                <TableCell align="end" className="pe-0">
+                                                    <span className="text-app-muted whitespace-nowrap">
+                                                        {projection.fullAt === null
+                                                            ? text.full
+                                                            : formatWait(projection.fullAt - now)}
                                                     </span>
-                                                    <span className="bg-app-fill h-1 w-16 overflow-hidden rounded-full max-sm:hidden">
-                                                        <span
-                                                            className="app-segment-in bg-app-ink block h-full rounded-full"
-                                                            style={{
-                                                                "--i": index,
-                                                                width: `${(projection.left / projection.capacity) * 100}%`,
-                                                            }}
-                                                        />
-                                                    </span>
-                                                </span>
-                                            </Table.Cell>
-                                            <Table.Cell align="end">
-                                                <span
-                                                    className={cn(
-                                                        "whitespace-nowrap",
-                                                        projection.fullAt === null
-                                                            ? "text-app-muted"
-                                                            : "dash-figure text-app-muted"
-                                                    )}
-                                                >
-                                                    {projection.fullAt === null
-                                                        ? text.full
-                                                        : formatWait(projection.fullAt - now)}
-                                                </span>
-                                            </Table.Cell>
-                                        </Table.Row>
-                                    );
-                                })}
-                            </Table.Body>
-                        </Table>
-                    </SettingsCard>
-                    <SettingsCard
-                        action={
-                            <span className="text-app-muted text-app-caption font-app-mono tabular-nums">
-                                {limits.pro ? text.onPro : text.onFree}
-                            </span>
-                        }
-                        title={text.yourLimits}
-                    >
-                        <Table
-                            aria-label={text.yourLimits.value}
-                            className="max-sm:text-app-label max-sm:[&_td]:px-1 max-sm:[&_th]:px-1"
-                            data-rows-enter
-                            maxHeight="none"
-                        >
-                            <Table.Header className="in-data-[sticky]:bg-card">
-                                <Table.Row>
-                                    <Table.Head>{text.limit}</Table.Head>
-                                    <Table.Head align="end" className={limits.pro ? "text-app-muted" : "text-app-ink"}>
+                                                </TableCell>
+                                            </TableRow>
+                                        );
+                                    })}
+                                </TableBody>
+                            </Table>
+                        )}
+                    </SettingsSection>
+                    <SettingsSection field="usage.limits" title={text.yourLimits}>
+                        <Table aria-label={text.yourLimits.value} className="max-sm:text-app-label">
+                            <TableHeader>
+                                <TableRow className="hover:bg-transparent">
+                                    <TableHead className="ps-0">{text.limit}</TableHead>
+                                    <TableHead
+                                        align="end"
+                                        className={cn("w-14", limits.pro ? "text-app-muted" : "text-app-ink")}
+                                    >
                                         {text.free}
-                                    </Table.Head>
-                                    <Table.Head align="end" className={limits.pro ? "text-app-ink" : "text-app-muted"}>
+                                    </TableHead>
+                                    <TableHead
+                                        align="end"
+                                        className={cn("w-24 pe-0", limits.pro ? "text-app-ink" : "text-app-muted")}
+                                    >
                                         {text.pro}
-                                    </Table.Head>
-                                </Table.Row>
-                            </Table.Header>
-                            <Table.Body>
-                                {rows.map(({ free, label, pro }, index) => (
-                                    <Table.Row key={index}>
-                                        <Table.Cell className="font-medium wrap-anywhere">{label}</Table.Cell>
-                                        <Table.Cell
+                                    </TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {limitRows.map(({ free, label, pro }, index) => (
+                                    <TableRow key={index}>
+                                        <TableCell className="ps-0 font-medium wrap-anywhere">{label}</TableCell>
+                                        <TableCell
                                             align="end"
                                             className={cn(
-                                                "dash-figure",
+                                                "whitespace-nowrap",
                                                 limits.pro ? "text-app-muted" : "text-app-ink"
                                             )}
                                         >
                                             {free}
-                                        </Table.Cell>
-                                        <Table.Cell
+                                        </TableCell>
+                                        <TableCell
                                             align="end"
                                             className={cn(
-                                                "dash-figure",
+                                                "pe-0 whitespace-nowrap",
                                                 limits.pro ? "text-app-ink" : "text-app-muted"
                                             )}
                                         >
                                             {pro}
-                                        </Table.Cell>
-                                    </Table.Row>
+                                        </TableCell>
+                                    </TableRow>
                                 ))}
-                            </Table.Body>
+                            </TableBody>
                         </Table>
-                    </SettingsCard>
-                </div>
-            </Skeleton>
-        </Tray>
+                    </SettingsSection>
+                    {months >= REFERRAL_YEARLY_CAP ? (
+                        <SettingsSection title={copy.sections.invite}>
+                            <SettingRow hint={inviteCopy.yearlyLimit} label={text.friends}>
+                                <span className="text-app-body">
+                                    {account.of({
+                                        count: <MutedCount>{months}</MutedCount>,
+                                        total: <MutedCount>{REFERRAL_YEARLY_CAP}</MutedCount>,
+                                    })}
+                                </span>
+                            </SettingRow>
+                        </SettingsSection>
+                    ) : null}
+                </>
+            )}
+        </div>
     );
 }

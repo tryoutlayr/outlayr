@@ -1,9 +1,6 @@
 import Home01Icon from "@hugeicons/core-free-icons/Home01Icon";
-import PlusSignIcon from "@hugeicons/core-free-icons/PlusSignIcon";
-import Settings02Icon from "@hugeicons/core-free-icons/Settings02Icon";
 import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import UnfoldMoreIcon from "@hugeicons/core-free-icons/UnfoldMoreIcon";
-import UserAdd01Icon from "@hugeicons/core-free-icons/UserAdd01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useQuery } from "@tanstack/react-query";
 import { useMatch, useNavigate } from "@tanstack/react-router";
@@ -12,6 +9,7 @@ import type { ReactElement } from "react";
 import { useIntlayer } from "react-intlayer";
 import { toast } from "sonner";
 
+import { useDraftGuard } from "@/components/dashboard/settings/draft-guard";
 import { Button } from "@/components/ui/button";
 import {
     DropdownMenu,
@@ -24,12 +22,11 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useFreePlan } from "@/lib/account-state";
 import { openPaywall } from "@/lib/paywall-trigger";
-import { activeProfileOf, profileLook, profilesOf, profilesQuery } from "@/lib/profile-registry";
-import { joinedLook, joinedProfileOf, useJoinedProfiles, useProfileSharingEnabled } from "@/lib/profile-sharing";
+import { activeProfileOf, profilesOf, profilesQuery } from "@/lib/profile-registry";
+import { joinedProfileOf, useJoinedProfiles } from "@/lib/profile-sharing";
 import { switchToProfile } from "@/lib/profile-switch";
 
 import { ProfileEditor } from "./editor";
-import { PERSONAL_LOOK, ProfileTile } from "./tile";
 
 /** `render` swaps the default ghost button, as the sidebar does with its own menu button. */
 export function ProfileSwitcher({ render }: { render?: ReactElement }) {
@@ -39,8 +36,8 @@ export function ProfileSwitcher({ render }: { render?: ReactElement }) {
     const registry = useQuery(profilesQuery);
     const free = useFreePlan();
     const navigate = useNavigate();
+    const draft = useDraftGuard();
     const joinedProfiles = useJoinedProfiles();
-    const sharing = useProfileSharingEnabled();
     const [creating, setCreating] = useState(false);
     // Derived after the last hook: a value built across a hook call gets no cache slot.
     const profileId = loaded?.profileId ?? null;
@@ -65,12 +62,24 @@ export function ProfileSwitcher({ render }: { render?: ReactElement }) {
         }
     };
 
+    const requestSwitch = (next: string | null) => {
+        draft.guard(() => {
+            void switchTo(next);
+        });
+    };
+
     const newProfile = () => {
         if (free) {
             openPaywall("profiles");
             return;
         }
-        setCreating(true);
+        draft.guard(() => setCreating(true));
+    };
+
+    const openSettings = () => {
+        draft.guard(() => {
+            void navigate({ to: "/settings/profile" });
+        });
     };
 
     return (
@@ -88,20 +97,19 @@ export function ProfileSwitcher({ render }: { render?: ReactElement }) {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start" className="w-64" side="bottom" sideOffset={6}>
                     <DropdownMenuGroup>
-                        <DropdownMenuLabel>{copy.title}</DropdownMenuLabel>
-                        <DropdownMenuItem onClick={() => switchTo(null).catch(() => undefined)}>
-                            <ProfileTile look={PERSONAL_LOOK} size="sm" />
+                        <DropdownMenuLabel>{copy.a11ySwitch}</DropdownMenuLabel>
+                        <DropdownMenuItem onClick={() => requestSwitch(null)}>
                             <span className="min-w-0 flex-1">{copy.personal}</span>
-                            {profileId === null ? <HugeiconsIcon icon={Tick02Icon} size={15} /> : null}
+                            {profileId === null ? (
+                                <HugeiconsIcon icon={Tick02Icon} size={15} strokeWidth={1.8} />
+                            ) : null}
                         </DropdownMenuItem>
                         {profiles.map((profile) => (
-                            <DropdownMenuItem
-                                key={profile.id}
-                                onClick={() => switchTo(profile.id).catch(() => undefined)}
-                            >
-                                <ProfileTile look={profileLook(profile)} size="sm" />
-                                <span className="min-w-0 flex-1">{profile.name}</span>
-                                {profile.id === profileId ? <HugeiconsIcon icon={Tick02Icon} size={15} /> : null}
+                            <DropdownMenuItem key={profile.id} onClick={() => requestSwitch(profile.id)}>
+                                <span className="min-w-0 flex-1 wrap-anywhere">{profile.name}</span>
+                                {profile.id === profileId ? (
+                                    <HugeiconsIcon icon={Tick02Icon} size={15} strokeWidth={1.8} />
+                                ) : null}
                             </DropdownMenuItem>
                         ))}
                     </DropdownMenuGroup>
@@ -113,11 +121,10 @@ export function ProfileSwitcher({ render }: { render?: ReactElement }) {
                                 {joinedProfiles.map((profile) => (
                                     <DropdownMenuItem
                                         key={profile.profileId}
-                                        onClick={() => switchTo(profile.profileId).catch(() => undefined)}
+                                        onClick={() => requestSwitch(profile.profileId)}
                                     >
-                                        <ProfileTile look={joinedLook(profile)} size="sm" />
                                         <span className="flex min-w-0 flex-1 flex-col">
-                                            <span>{profile.look.name}</span>
+                                            <span className="wrap-anywhere">{profile.look.name}</span>
                                             {profile.ownerName === null ? null : (
                                                 <span className="text-app-caption text-app-muted">
                                                     {shareCopy.ownerOf({ name: profile.ownerName })}
@@ -125,7 +132,7 @@ export function ProfileSwitcher({ render }: { render?: ReactElement }) {
                                             )}
                                         </span>
                                         {profile.profileId === profileId ? (
-                                            <HugeiconsIcon icon={Tick02Icon} size={15} />
+                                            <HugeiconsIcon icon={Tick02Icon} size={15} strokeWidth={1.8} />
                                         ) : null}
                                     </DropdownMenuItem>
                                 ))}
@@ -133,27 +140,17 @@ export function ProfileSwitcher({ render }: { render?: ReactElement }) {
                         </>
                     ) : null}
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem onClick={newProfile}>
-                        <HugeiconsIcon icon={PlusSignIcon} strokeWidth={2} />
-                        {copy.newProfile}
-                    </DropdownMenuItem>
-                    {sharing && active ? (
-                        <DropdownMenuItem onClick={() => navigate({ to: "/settings/profile" }).catch(() => undefined)}>
-                            <HugeiconsIcon icon={UserAdd01Icon} strokeWidth={2} />
-                            {shareCopy.inviteTo({ name: active.name })}
-                        </DropdownMenuItem>
-                    ) : null}
-                    <DropdownMenuItem onClick={() => navigate({ to: "/settings/profile" }).catch(() => undefined)}>
-                        <HugeiconsIcon icon={Settings02Icon} strokeWidth={2} />
-                        {copy.profileSettings}
-                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={newProfile}>{copy.newProfile}</DropdownMenuItem>
+                    <DropdownMenuItem onClick={openSettings}>{copy.profileSettings}</DropdownMenuItem>
                 </DropdownMenuContent>
             </DropdownMenu>
             {creating ? (
                 <ProfileEditor
                     key="new"
                     onClose={() => setCreating(false)}
-                    onCreated={(id) => switchTo(id).catch(() => undefined)}
+                    onCreated={(id) => {
+                        void switchTo(id);
+                    }}
                     open
                     profiles={profiles}
                     target={null}

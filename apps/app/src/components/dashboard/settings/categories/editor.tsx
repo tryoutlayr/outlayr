@@ -1,27 +1,31 @@
+import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
+import { Cancel01Icon } from "@hugeicons/core-free-icons";
 import PlusSignIcon from "@hugeicons/core-free-icons/PlusSignIcon";
 import Search01Icon from "@hugeicons/core-free-icons/Search01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { firstAvailableColor, CATEGORY_PALETTE } from "@outlayr/money/category-rules";
-import { Alert } from "panelui-web/alert";
-import { Button } from "panelui-web/button";
-import { ChoiceCards } from "panelui-web/choice-cards";
-import { Dialog } from "panelui-web/dialog";
-import { Field } from "panelui-web/field";
-import { Input } from "panelui-web/input";
-import { Label } from "panelui-web/label";
-import { Select } from "panelui-web/select";
-import { useId, useState } from "react";
-import type { ComponentProps, FormEvent, MouseEvent, ReactNode } from "react";
+import { useId, useRef, useState } from "react";
+import type { FormEvent, MouseEvent, ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { CATEGORY_ICONS } from "@/components/ledger/category-icons";
 import { LookTile } from "@/components/ledger/tiles";
-import { DialogContent } from "@/components/ui/dialog-content";
-import { SelectContent } from "@/components/ui/select-content";
+import { Button } from "@/components/ui/button";
+import "@/components/ui/close-press";
+import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { FormError } from "@/components/ui/form-error";
+import { Input } from "@/components/ui/input";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { OverlayHotkeys } from "@/components/ui/overlay-hotkeys";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Select, SelectContent, SelectIcon, SelectItem, SelectTrigger } from "@/components/ui/select";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { liveCategories } from "@/lib/category-writes";
+import { useViewport } from "@/lib/viewport";
 
-import { Choice, Swatches } from "../parts";
+import { SettingsDialogFooter, SettingsDialogFrame } from "../dialog-footer";
+import { useDraftGuard, useDirtyGuard } from "../draft-guard";
 import { DeleteCategoryDialog } from "./delete-dialog";
 import { categoryProblem, categoryTree, INCOME_COLOR, MAX_EXPENSE_CATEGORIES } from "./model";
 import type { Category } from "./model";
@@ -144,7 +148,6 @@ const EMOJI = [
 ];
 const NO_PARENT = "none";
 const SYMBOL_GRID = "grid max-h-75 grid-cols-[repeat(auto-fill,minmax(44px,1fr))] gap-1 overflow-y-auto p-1";
-const SYMBOL_CELL = "[&_[data-slot=choice-cards-check]]:hidden";
 
 export type EditorTarget = { doc: Category } | { income: boolean; parentId: string | null };
 
@@ -153,15 +156,125 @@ interface CategorySymbol {
     icon: string | null;
 }
 
-function SymbolPicker({
+function EditorSurface({
+    children,
+    closeLabel,
+    footer,
+    onOpenChange,
+    open,
+    title,
+}: {
+    children: ReactNode;
+    closeLabel: string;
+    footer: ReactNode;
+    onOpenChange: (open: boolean) => void;
+    open: boolean;
+    title: ReactNode;
+}) {
+    const wide = useViewport({ atLeast: 40 });
+    const opener = useRef<HTMLElement | null>(null);
+    const restore = () => {
+        const from = opener.current;
+        opener.current = null;
+        if (!from?.isConnected) {
+            return null;
+        }
+        const active = document.activeElement;
+        return active === document.body || active?.closest("[data-slot=dialog-content]") ? from : false;
+    };
+    if (wide) {
+        return (
+            <SettingsDialogFrame footer={footer} onOpenChange={onOpenChange} open={open} showCloseButton title={title}>
+                {children}
+            </SettingsDialogFrame>
+        );
+    }
+    return (
+        <DialogPrimitive.Root onOpenChange={onOpenChange} open={open}>
+            <DialogPrimitive.Portal>
+                <DialogPrimitive.Backdrop
+                    className="fixed inset-0 z-50 bg-[color-mix(in_srgb,var(--color-app-scrim)_20%,transparent)] transition-opacity duration-[220ms] ease-(--ease-app-dissolve) data-ending-style:opacity-0 data-ending-style:duration-[160ms] data-ending-style:ease-(--ease-app-exit) data-starting-style:opacity-0 motion-reduce:transition-none"
+                    data-slot="sheet-overlay"
+                />
+                <DialogPrimitive.Popup
+                    className="app-shell ph-no-capture bg-app-group text-app-ink border-app-rule fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] flex-col overflow-hidden rounded-t-[24px] border-t pb-[env(safe-area-inset-bottom)] shadow-(--shadow-app-dialog) outline-hidden transition-[translate,transform] duration-[220ms] ease-(--ease-app-slide-soft) data-ending-style:translate-y-full data-ending-style:duration-[160ms] data-ending-style:ease-(--ease-app-exit) data-starting-style:translate-y-full motion-reduce:transition-none"
+                    data-slot="dialog-content"
+                    finalFocus={restore}
+                    onFocusCapture={(event) => {
+                        const from = event.relatedTarget;
+                        if (
+                            opener.current === null &&
+                            from instanceof HTMLElement &&
+                            !event.currentTarget.contains(from)
+                        ) {
+                            opener.current = from;
+                        }
+                    }}
+                >
+                    <OverlayHotkeys>
+                        <div className="flex shrink-0 items-center gap-2 px-5 pt-5 pb-2">
+                            <DialogPrimitive.Title className="text-app-title min-w-0 flex-1 font-semibold wrap-anywhere">
+                                {title}
+                            </DialogPrimitive.Title>
+                            <DialogPrimitive.Close
+                                aria-label={closeLabel}
+                                className="text-app-muted bg-app-fill hover:bg-app-hover hover:text-app-ink focus-visible:ring-app-tint/25 grid size-11 place-items-center rounded-full transition-colors outline-none focus-visible:ring-3"
+                                type="button"
+                            >
+                                <HugeiconsIcon icon={Cancel01Icon} size={16} strokeWidth={2} />
+                            </DialogPrimitive.Close>
+                        </div>
+                        <div className="flex min-h-0 flex-1 [scrollbar-width:thin] flex-col gap-4 overflow-y-auto px-5 pt-2 pb-5">
+                            {children}
+                        </div>
+                        <SettingsDialogFooter>{footer}</SettingsDialogFooter>
+                    </OverlayHotkeys>
+                </DialogPrimitive.Popup>
+            </DialogPrimitive.Portal>
+        </DialogPrimitive.Root>
+    );
+}
+
+function SymbolButton({
+    color,
+    invalid,
+    onClick,
+    symbol,
+}: {
+    color: string;
+    invalid?: boolean;
+    onClick: () => void;
+    symbol: CategorySymbol;
+}) {
+    const copy = useIntlayer("dashboard-categories");
+    return (
+        <Button
+            aria-invalid={invalid || undefined}
+            aria-label={copy.symbol.value}
+            className="rounded-app-md size-10 shrink-0 border-dashed p-0 max-sm:size-11"
+            onClick={onClick}
+            size="icon"
+            type="button"
+            variant="outline"
+        >
+            {symbol.emoji ? <span className="text-app-title leading-none">{symbol.emoji}</span> : null}
+            {symbol.icon ? <LookTile look={{ ...symbol, color }} size="lg" /> : null}
+            {symbol.emoji || symbol.icon ? null : <HugeiconsIcon icon={PlusSignIcon} size={20} />}
+        </Button>
+    );
+}
+
+function SymbolDialog({
     color,
     onClose,
     onPick,
+    open,
     value,
 }: {
     color: string;
     onClose: () => void;
     onPick: (symbol: CategorySymbol) => void;
+    open: boolean;
     value: CategorySymbol;
 }) {
     const copy = useIntlayer("dashboard-categories");
@@ -175,121 +288,105 @@ function SymbolPicker({
             onClose();
         }
     };
+    const current = (tab === "icons" ? value.icon : value.emoji) ?? "";
+    const itemClass =
+        "size-full aspect-square rounded-app-sm border-transparent bg-transparent p-0 focus-visible:ring-app-tint/25 data-checked:border-app-tint data-checked:bg-transparent data-checked:ring-2 data-checked:ring-app-tint/30 [&_[data-slot=radio-group-indicator]]:hidden";
     return (
-        <>
-            <Dialog.Header>
-                <Dialog.Title>{copy.symbol}</Dialog.Title>
-            </Dialog.Header>
-            <Dialog.Body className="flex flex-col gap-3">
-                <div className="flex items-center gap-2 max-sm:flex-wrap">
-                    {tab === "icons" ? (
-                        <Input.Group className="min-w-0 flex-1">
-                            <Input.Addon>
-                                <HugeiconsIcon icon={Search01Icon} size={15} />
-                            </Input.Addon>
-                            <Input
-                                aria-label={copy.searchSymbols.value}
-                                className="max-sm:text-base"
-                                onChange={(event) => setQuery(event.target.value)}
-                                placeholder={copy.searchSymbols.value}
-                                value={query}
-                            />
-                        </Input.Group>
-                    ) : (
-                        <span className="flex-1" />
-                    )}
-                    <Choice
-                        label={copy.symbol.value}
-                        onChange={setTab}
-                        options={[
-                            { label: copy.icons, value: "icons" },
-                            { label: copy.emoji, value: "emoji" },
-                        ]}
-                        value={tab}
-                    />
-                </div>
-                <ChoiceCards
-                    aria-label={copy.symbol.value}
-                    aspect="1 / 1"
-                    className={SYMBOL_GRID}
-                    onValueChange={(next) =>
-                        onPick(tab === "icons" ? { emoji: null, icon: next } : { emoji: next, icon: null })
+        <EditorSurface
+            closeLabel={copy.close.value}
+            footer={
+                <>
+                    <Button
+                        onClick={() => {
+                            onPick({ emoji: null, icon: null });
+                            onClose();
+                        }}
+                        type="button"
+                        variant="ghost"
+                    >
+                        {copy.remove}
+                    </Button>
+                    <Button variant="default" onClick={onClose} type="button">
+                        {copy.done}
+                    </Button>
+                </>
+            }
+            onOpenChange={(next) => (next ? undefined : onClose())}
+            open={open}
+            title={copy.symbol}
+        >
+            <ToggleGroup
+                variant="segmented"
+                aria-label={copy.symbol.value}
+                className="w-full auto-cols-fr grid-flow-col"
+                onValueChange={(next) => {
+                    const [picked] = next;
+                    if (picked === "icons" || picked === "emoji") {
+                        setTab(picked);
                     }
-                    value={(tab === "icons" ? value.icon : value.emoji) ?? ""}
+                }}
+                value={[tab]}
+            >
+                <ToggleGroupItem className="max-sm:h-11" value="icons">
+                    {copy.icons}
+                </ToggleGroupItem>
+                <ToggleGroupItem className="max-sm:h-11" value="emoji">
+                    {copy.emoji}
+                </ToggleGroupItem>
+            </ToggleGroup>
+            {tab === "icons" ? (
+                <InputGroup variant="spaced" className="max-sm:h-11">
+                    <InputGroupAddon>
+                        <HugeiconsIcon icon={Search01Icon} size={15} />
+                    </InputGroupAddon>
+                    <InputGroupInput
+                        aria-label={copy.searchSymbols.value}
+                        className="max-sm:text-base"
+                        onChange={(event) => setQuery(event.target.value)}
+                        placeholder={copy.searchSymbols.value}
+                        value={query}
+                    />
+                </InputGroup>
+            ) : null}
+            {tab === "icons" && keys.length === 0 ? (
+                <output className="text-app-muted text-app-label block py-8 text-center">{copy.noSymbols}</output>
+            ) : (
+                <RadioGroup
+                    aria-label={copy.symbol.value}
+                    className={SYMBOL_GRID}
+                    onValueChange={(next) => {
+                        if (next !== "") {
+                            onPick(tab === "icons" ? { emoji: null, icon: next } : { emoji: next, icon: null });
+                        }
+                    }}
+                    value={current}
                 >
                     {tab === "icons"
                         ? keys.map((key) => (
-                              <ChoiceCards.Item
+                              <RadioGroupItem
                                   aria-label={key}
-                                  className={SYMBOL_CELL}
+                                  className={itemClass}
                                   key={key}
                                   onClick={closeOnPointer}
                                   value={key}
                               >
-                                  <ChoiceCards.Media>
-                                      <LookTile look={{ color, emoji: null, icon: key }} />
-                                  </ChoiceCards.Media>
-                              </ChoiceCards.Item>
+                                  <LookTile look={{ color, emoji: null, icon: key }} />
+                              </RadioGroupItem>
                           ))
                         : EMOJI.map((emoji) => (
-                              <ChoiceCards.Item
+                              <RadioGroupItem
                                   aria-label={emoji}
-                                  className={SYMBOL_CELL}
+                                  className={itemClass}
                                   key={emoji}
                                   onClick={closeOnPointer}
                                   value={emoji}
                               >
-                                  <ChoiceCards.Media>
-                                      <span className="text-app-heading">{emoji}</span>
-                                  </ChoiceCards.Media>
-                              </ChoiceCards.Item>
+                                  <span className="text-app-title leading-none">{emoji}</span>
+                              </RadioGroupItem>
                           ))}
-                </ChoiceCards>
-            </Dialog.Body>
-            <Dialog.Footer>
-                <Button
-                    onClick={() => {
-                        onPick({ emoji: null, icon: null });
-                        onClose();
-                    }}
-                    type="button"
-                    variant="outline"
-                >
-                    {copy.remove}
-                </Button>
-                <Button onClick={onClose} type="button">
-                    {copy.done}
-                </Button>
-            </Dialog.Footer>
-        </>
-    );
-}
-
-function SymbolDialog({ open, ...picker }: { open: boolean } & ComponentProps<typeof SymbolPicker>) {
-    return (
-        <Dialog onOpenChange={(next) => next || picker.onClose()} open={open}>
-            <DialogContent size="lg">
-                <SymbolPicker {...picker} />
-            </DialogContent>
-        </Dialog>
-    );
-}
-
-function SymbolButton({ color, onClick, symbol }: { color: string; onClick: () => void; symbol: CategorySymbol }) {
-    const copy = useIntlayer("dashboard-categories");
-    return (
-        <Button
-            aria-label={copy.symbol.value}
-            className="rounded-app-xl size-16 shrink-0 border-dashed"
-            onClick={onClick}
-            size="icon-lg"
-            type="button"
-            variant="outline"
-        >
-            {symbol.emoji ? <span className="text-app-figure leading-none">{symbol.emoji}</span> : null}
-            {symbol.icon ? <LookTile look={{ ...symbol, color }} size="lg" /> : null}
-            {symbol.emoji || symbol.icon ? null : <HugeiconsIcon icon={PlusSignIcon} size={22} />}
-        </Button>
+                </RadioGroup>
+            )}
+        </EditorSurface>
     );
 }
 
@@ -303,30 +400,26 @@ function ParentField({
     value: string | null;
 }) {
     const copy = useIntlayer("dashboard-categories");
+    const id = useId();
+    const selected = value === null ? null : (parents.find((row) => row.localId === value) ?? null);
     return (
-        <Field>
-            <Field.Label>{copy.parent}</Field.Label>
+        <Field className="min-w-0 gap-1.5" data-setting-field="categories.parent">
+            <FieldLabel htmlFor={id}>{copy.parent}</FieldLabel>
             <Select
-                items={[
-                    { label: copy.none.value, value: NO_PARENT },
-                    ...parents.map((row) => ({ label: row.name ?? "", value: row.localId })),
-                ]}
+                variant="spacious"
                 onValueChange={(next) => onChange(!next || next === NO_PARENT ? null : next)}
                 value={value ?? NO_PARENT}
             >
-                <Select.Trigger className="h-auto min-h-9 w-full py-1.5">
-                    <Select.Value className="wrap-anywhere whitespace-normal" />
-                </Select.Trigger>
-                <SelectContent className="w-(--anchor-width)">
-                    <Select.Item value={NO_PARENT}>{copy.none}</Select.Item>
+                <SelectTrigger className="w-full max-sm:h-11" id={id}>
+                    <span className="min-w-0 flex-1 wrap-anywhere">{selected?.name ?? copy.none}</span>
+                    <SelectIcon />
+                </SelectTrigger>
+                <SelectContent>
+                    <SelectItem value={NO_PARENT}>{copy.none}</SelectItem>
                     {parents.map((row) => (
-                        <Select.Item
-                            className="[&_.truncate]:wrap-anywhere [&_.truncate]:whitespace-normal"
-                            key={row.localId}
-                            value={row.localId}
-                        >
+                        <SelectItem key={row.localId} value={row.localId}>
                             {row.name}
-                        </Select.Item>
+                        </SelectItem>
                     ))}
                 </SelectContent>
             </Select>
@@ -337,16 +430,25 @@ function ParentField({
 function ColorField({ onPick, value }: { onPick: (hex: string) => void; value: string }) {
     const copy = useIntlayer("dashboard-categories");
     return (
-        <div className="flex flex-col gap-1.5">
-            <Label render={<span />}>{copy.color}</Label>
-            <Swatches
-                className="grid grid-cols-[repeat(auto-fill,1.75rem)] gap-2"
-                label={copy.color.value}
-                onChange={onPick}
-                options={CATEGORY_PALETTE.map((hex) => ({ color: hex, label: hex, value: hex }))}
+        <Field className="min-w-0 gap-1.5" data-setting-field="categories.color">
+            <FieldLabel>{copy.color}</FieldLabel>
+            <RadioGroup
+                aria-label={copy.color.value}
+                className="flex flex-row flex-wrap items-center gap-2"
+                onValueChange={onPick}
                 value={value}
-            />
-        </div>
+            >
+                {CATEGORY_PALETTE.map((hex) => (
+                    <RadioGroupItem
+                        aria-label={hex}
+                        className="data-checked:outline-app-tint size-7 rounded-full border-transparent p-0 data-checked:outline-2 data-checked:outline-offset-2 [&_[data-slot=radio-group-indicator]]:hidden"
+                        key={hex}
+                        style={{ backgroundColor: hex }}
+                        value={hex}
+                    />
+                ))}
+            </RadioGroup>
+        </Field>
     );
 }
 
@@ -382,44 +484,66 @@ function editorMode(doc: Category | null, startParent: string | null, forcedInco
     return forcedIncome ? "newIncome" : "newCategory";
 }
 
-function DeleteButton({ id, onDeleted }: { id: string; onDeleted: () => void }) {
-    const copy = useIntlayer("dashboard-categories");
-    const [deleting, setDeleting] = useState(false);
+function hasNameProblem(problem: ReturnType<typeof categoryProblem>) {
     return (
-        <>
-            <Button
-                className="text-destructive mr-auto"
-                onClick={() => setDeleting(true)}
-                type="button"
-                variant="ghost"
-            >
-                {copy.delete}
-            </Button>
-            <DeleteCategoryDialog
-                id={deleting ? id : null}
-                onClose={() => setDeleting(false)}
-                onDeleted={() => {
-                    setDeleting(false);
-                    onDeleted();
-                }}
-            />
-        </>
+        problem === "missingName" || problem === "duplicateName" || problem === "duplicate" || problem === "incomplete"
     );
 }
 
-function CategoryEditorBody({ onClose, target }: { onClose: () => void; target: EditorTarget }) {
-    const copy = useIntlayer("dashboard-categories");
-    const { ledger } = useDashboard();
-    const writes = useCategoryWrites();
-    const rows = ledger.books.categories;
-    const live = liveCategories(rows);
-    const doc = "doc" in target ? target.doc : null;
-    const formId = useId();
+function hasSymbolProblem(problem: ReturnType<typeof categoryProblem>) {
+    return (
+        problem === "missingIcon" ||
+        problem === "duplicateIcon" ||
+        problem === "duplicateEmoji" ||
+        problem === "duplicate"
+    );
+}
 
+function editorSeed(target: EditorTarget, live: readonly Category[]) {
+    const doc = "doc" in target ? target.doc : null;
     const start = doc ?? target;
     const startParent = "parentId" in start ? start.parentId : null;
     const startIncome = "income" in start && start.income;
     const expenseCount = live.filter((row) => !row.income).length;
+    return { doc, expenseCount, startIncome, startParent };
+}
+
+function editorDirty({
+    doc,
+    formIncome,
+    forcedIncome,
+    name,
+    parentId,
+    picked,
+    startIncome,
+    startParent,
+    symbol,
+}: {
+    doc: Category | null;
+    formIncome: boolean;
+    forcedIncome: boolean;
+    name: string;
+    parentId: string | null;
+    picked: string | null;
+    startIncome: boolean;
+    startParent: string | null;
+    symbol: CategorySymbol;
+}) {
+    return (
+        name !== (doc?.name ?? "") ||
+        symbol.emoji !== (doc?.emoji ?? null) ||
+        symbol.icon !== (doc?.icon ?? null) ||
+        formIncome !== (startIncome || forcedIncome) ||
+        parentId !== startParent ||
+        picked !== (doc?.color ?? null)
+    );
+}
+
+function useEditorValues(target: EditorTarget, open: boolean) {
+    const { ledger } = useDashboard();
+    const rows = ledger.books.categories;
+    const live = liveCategories(rows);
+    const { doc, expenseCount, startIncome, startParent } = editorSeed(target, live);
     const [openedAtLimit] = useState(expenseCount >= MAX_EXPENSE_CATEGORIES);
     const forcedIncome = !doc && startParent === null && openedAtLimit;
 
@@ -428,34 +552,83 @@ function CategoryEditorBody({ onClose, target }: { onClose: () => void; target: 
     const [formIncome, setIncome] = useState(startIncome || forcedIncome);
     const [parentId, setParentId] = useState(startParent);
     const [picked, setPicked] = useState(doc?.color ?? null);
-    const [picking, setPicking] = useState(false);
-    const [problem, setProblem] = useState<ReturnType<typeof categoryProblem>>(null);
 
     const parent = live.find((row) => row.localId === parentId) ?? null;
     const income = parent ? parent.income : formIncome;
     const color = resolvedColor({ doc, income, live, parent, picked });
-    const hasChildren = Boolean(doc && live.some((row) => row.parentId === doc.localId));
+    const children = doc ? live.filter((row) => row.parentId === doc.localId) : [];
     const parents = categoryTree(rows, income).filter((row) => row.localId !== doc?.localId);
+    const isLast = doc ? live.filter((row) => row.income === doc.income).length <= 1 : false;
+    const dirty = editorDirty({
+        doc,
+        formIncome,
+        forcedIncome,
+        name,
+        parentId,
+        picked,
+        startIncome,
+        startParent,
+        symbol,
+    });
+    useDirtyGuard({ dirty: open && dirty, field: "categories.name", name: name.trim() || doc?.name || undefined });
 
-    const mode = editorMode(doc, startParent, forcedIncome);
-    const titles = {
-        editCategory: copy.editCategory,
-        editSubcategory: copy.editSubcategory,
-        newCategory: copy.newCategory,
-        newIncome: copy.newIncome,
-        newSubcategory: copy.newSubcategory,
+    return {
+        children,
+        color,
+        doc,
+        expenseCount,
+        forcedIncome,
+        formIncome,
+        hasChildren: children.length > 0,
+        income,
+        isLast,
+        live,
+        name,
+        parent,
+        parentId,
+        parents,
+        picked,
+        rows,
+        setName,
+        setIncome,
+        setParentId,
+        setPicked,
+        setSymbol,
+        startParent,
+        symbol,
     };
-    let submitLabel: ReactNode = copy.add;
-    if (doc) {
-        submitLabel = copy.save;
-    } else if (startParent !== null) {
-        submitLabel = copy.addSub;
-    }
+}
 
-    const submit = (event: FormEvent) => {
+function useEditorSubmit({
+    color,
+    doc,
+    hasChildren,
+    income,
+    name,
+    parent,
+    problemSet,
+    rows,
+    symbol,
+    onClose,
+    onFailure,
+}: {
+    color: string;
+    doc: Category | null;
+    hasChildren: boolean;
+    income: boolean;
+    name: string;
+    parent: Category | null;
+    problemSet: (problem: ReturnType<typeof categoryProblem>) => void;
+    rows: readonly Category[];
+    symbol: CategorySymbol;
+    onClose: () => void;
+    onFailure: () => void;
+}) {
+    const writes = useCategoryWrites();
+    return (event: FormEvent) => {
         event.preventDefault();
         const found = categoryProblem(rows, { ...symbol, income, name }, doc);
-        setProblem(found);
+        problemSet(found);
         if (found) {
             return;
         }
@@ -467,87 +640,253 @@ function CategoryEditorBody({ onClose, target }: { onClose: () => void; target: 
             parentId: hasChildren ? null : (parent?.localId ?? null),
             preset: doc?.preset ?? null,
         };
-        if (doc) {
-            writes.update(doc, draft);
-        } else {
-            writes.add(draft);
-        }
+        const done = doc ? writes.update(doc, draft, true) : writes.add(draft, true).done;
         onClose();
+        void done.then((ok) => {
+            if (!ok) {
+                onFailure();
+            }
+        });
     };
+}
+
+function EditorNameField({
+    color,
+    formId,
+    name,
+    onChange,
+    onOpenSymbols,
+    problem,
+    symbol,
+}: {
+    color: string;
+    formId: string;
+    name: string;
+    onChange: (value: string) => void;
+    onOpenSymbols: () => void;
+    problem: ReturnType<typeof categoryProblem>;
+    symbol: CategorySymbol;
+}) {
+    const copy = useIntlayer("dashboard-categories");
+    return (
+        <Field
+            className="min-w-0 gap-1.5"
+            data-setting-field="categories.name"
+            data-invalid={problem !== null || undefined}
+        >
+            <FieldLabel htmlFor={`${formId}-name`}>{copy.name}</FieldLabel>
+            <div className="flex items-start gap-2">
+                <span className="inline-flex" data-setting-field="categories.symbol">
+                    <SymbolButton
+                        color={color}
+                        invalid={hasSymbolProblem(problem)}
+                        onClick={onOpenSymbols}
+                        symbol={symbol}
+                    />
+                </span>
+                <Input
+                    aria-invalid={hasNameProblem(problem) || undefined}
+                    autoFocus
+                    className="max-sm:h-11 max-sm:text-base"
+                    id={`${formId}-name`}
+                    name="name"
+                    onChange={(event) => onChange(event.target.value)}
+                    value={name}
+                />
+            </div>
+            {problem ? <FieldError className="text-app-label">{copy.problems[problem]}</FieldError> : null}
+        </Field>
+    );
+}
+
+function EditorTypeField({ income, onIncome }: { income: boolean; onIncome: (income: boolean) => void }) {
+    const copy = useIntlayer("dashboard-categories");
+    return (
+        <Field className="min-w-0 gap-1.5" data-setting-field="categories.type">
+            <FieldLabel>{copy.type}</FieldLabel>
+            <ToggleGroup
+                variant="segmented"
+                aria-label={copy.type.value}
+                className="w-full auto-cols-fr grid-flow-col"
+                onValueChange={(next) => {
+                    const [value] = next;
+                    if (value === "expense" || value === "income") {
+                        onIncome(value === "income");
+                    }
+                }}
+                value={[income ? "income" : "expense"]}
+            >
+                <ToggleGroupItem className="max-sm:h-11" value="expense">
+                    {copy.expense}
+                </ToggleGroupItem>
+                <ToggleGroupItem className="max-sm:h-11" value="income">
+                    {copy.income}
+                </ToggleGroupItem>
+            </ToggleGroup>
+        </Field>
+    );
+}
+
+function EditorDeleteRow({ childLabel, onDelete }: { childLabel: ReactNode; onDelete: (() => void) | null }) {
+    const copy = useIntlayer("dashboard-categories");
+    if (onDelete === null) {
+        return null;
+    }
+    return (
+        <div className="border-app-rule flex flex-wrap items-center justify-between gap-3 border-t pt-3">
+            <Button onClick={onDelete} size="sm" type="button" variant="destructive">
+                {copy.delete}
+            </Button>
+            {childLabel}
+        </div>
+    );
+}
+
+function CategoryEditorBody({
+    onClose: close,
+    open: requested,
+    target,
+}: {
+    onClose: () => void;
+    open: boolean;
+    target: EditorTarget;
+}) {
+    const copy = useIntlayer("dashboard-categories");
+    const settings = useIntlayer("dashboard-settings");
+    const draftGuard = useDraftGuard();
+    const formId = useId();
+    // The closed editor keeps its draft until a new target replaces it.
+    const [failed, setFailed] = useState(false);
+    const open = requested || failed;
+    const onClose = () => {
+        setFailed(false);
+        close();
+    };
+    const values = useEditorValues(target, open);
+    const [picking, setPicking] = useState(false);
+    const [deleting, setDeleting] = useState(false);
+    const [problem, setProblem] = useState<ReturnType<typeof categoryProblem>>(null);
+    const submit = useEditorSubmit({
+        color: values.color,
+        doc: values.doc,
+        hasChildren: values.hasChildren,
+        income: values.income,
+        name: values.name,
+        parent: values.parent,
+        problemSet: setProblem,
+        rows: values.rows,
+        symbol: values.symbol,
+        onClose,
+        onFailure: () => setFailed(true),
+    });
+
+    const mode = editorMode(values.doc, values.startParent, values.forcedIncome);
+    const titles = {
+        editCategory: copy.editCategory,
+        editSubcategory: copy.editSubcategory,
+        newCategory: copy.newCategory,
+        newIncome: copy.newIncome,
+        newSubcategory: copy.newSubcategory,
+    };
+    let submitLabel: ReactNode = copy.add;
+    if (values.doc) {
+        submitLabel = copy.save;
+    } else if (values.startParent !== null) {
+        submitLabel = copy.addSub;
+    }
+    let childLabel: ReactNode = null;
+    if (values.children.length === 1) {
+        childLabel = settings.frame.subcategoryOne;
+    } else if (values.children.length > 1) {
+        childLabel = settings.frame.subcategoryMany({ count: String(values.children.length) });
+    }
+    const requestClose = () => {
+        draftGuard.guard(onClose);
+    };
+    const showType = !values.forcedIncome && values.startParent === null && !values.doc;
 
     return (
         <>
-            <Dialog.Header>
-                <Dialog.Title>{titles[mode]}</Dialog.Title>
-            </Dialog.Header>
-            <Dialog.Body>
-                <form className="flex flex-col gap-4" id={formId} onSubmit={submit}>
-                    {forcedIncome ? (
-                        <Alert variant="plain">
-                            <Alert.Description>
-                                {copy.atLimit({ max: MAX_EXPENSE_CATEGORIES, used: expenseCount })}
-                            </Alert.Description>
-                        </Alert>
-                    ) : null}
-                    <div className="flex items-start gap-3">
-                        <SymbolButton color={color} onClick={() => setPicking(true)} symbol={symbol} />
-                        <Field className="min-w-0 flex-1" invalid={problem !== null}>
-                            <Field.Label>{copy.name}</Field.Label>
-                            <Input
-                                autoFocus
-                                className="max-sm:text-base"
-                                name="name"
-                                onChange={(event) => setName(event.target.value)}
-                                value={name}
-                            />
-                            {problem ? <Field.Error match>{copy.problems[problem]}</Field.Error> : null}
-                        </Field>
-                    </div>
-                    {forcedIncome || startParent !== null || doc ? null : (
-                        <div className="flex flex-col gap-1.5">
-                            <Label render={<span />}>{copy.type}</Label>
-                            <div>
-                                <Choice
-                                    label={copy.type.value}
-                                    onChange={(value) => {
-                                        setIncome(value === "income");
-                                        setParentId(null);
-                                    }}
-                                    options={[
-                                        { label: copy.expense, value: "expense" },
-                                        { label: copy.income, value: "income" },
-                                    ]}
-                                    value={income ? "income" : "expense"}
-                                />
-                            </div>
-                        </div>
-                    )}
-                    {hasChildren || forcedIncome ? null : (
-                        <ParentField onChange={setParentId} parents={parents} value={parentId} />
-                    )}
-                    {parent ? (
-                        <p className="text-muted-foreground text-app-label wrap-anywhere">
-                            {copy.inheritsColor({ parent: parent.name ?? "" })}
+            <EditorSurface
+                closeLabel={copy.close.value}
+                footer={
+                    <>
+                        <Button onClick={onClose} type="button" variant="ghost">
+                            {copy.cancel}
+                        </Button>
+                        <Button variant="default" form={formId} type="submit">
+                            {submitLabel}
+                        </Button>
+                    </>
+                }
+                onOpenChange={(next) => (next ? undefined : requestClose())}
+                open={open}
+                title={titles[mode]}
+            >
+                <form className="flex flex-col gap-4" id={formId} noValidate onSubmit={submit}>
+                    {values.forcedIncome ? (
+                        <p className="text-app-muted text-app-label">
+                            {copy.atLimit({ max: MAX_EXPENSE_CATEGORIES, used: values.expenseCount })}
                         </p>
                     ) : null}
-                    {income || parent ? null : <ColorField onPick={setPicked} value={color} />}
+                    <FieldGroup className="gap-4">
+                        <EditorNameField
+                            color={values.color}
+                            formId={formId}
+                            name={values.name}
+                            onChange={values.setName}
+                            onOpenSymbols={() => setPicking(true)}
+                            problem={problem}
+                            symbol={values.symbol}
+                        />
+                        {showType ? (
+                            <EditorTypeField
+                                income={values.income}
+                                onIncome={(next) => {
+                                    values.setIncome(next);
+                                    values.setParentId(null);
+                                }}
+                            />
+                        ) : null}
+                        {values.hasChildren || values.forcedIncome ? null : (
+                            <ParentField
+                                onChange={values.setParentId}
+                                parents={values.parents}
+                                value={values.parentId}
+                            />
+                        )}
+                        {values.parent ? (
+                            <p className="text-app-muted text-app-label wrap-anywhere">
+                                {copy.inheritsColor({ parent: values.parent.name ?? "" })}
+                            </p>
+                        ) : null}
+                        {values.income || values.parent ? null : (
+                            <ColorField onPick={values.setPicked} value={values.color} />
+                        )}
+                    </FieldGroup>
+                    {failed ? <FormError>{copy.failed}</FormError> : null}
+                    <EditorDeleteRow
+                        childLabel={childLabel}
+                        onDelete={values.doc && !values.isLast ? () => setDeleting(true) : null}
+                    />
                 </form>
-            </Dialog.Body>
-            <Dialog.Footer className="max-sm:flex-wrap max-sm:*:basis-auto">
-                {doc ? <DeleteButton id={doc.localId} onDeleted={onClose} /> : null}
-                <Button onClick={onClose} type="button" variant="outline">
-                    {copy.cancel}
-                </Button>
-                <Button className="h-auto min-h-9 max-w-full py-2 whitespace-normal" form={formId} type="submit">
-                    {submitLabel}
-                </Button>
-            </Dialog.Footer>
+            </EditorSurface>
+            {values.doc ? (
+                <DeleteCategoryDialog
+                    id={deleting ? values.doc.localId : null}
+                    onClose={() => setDeleting(false)}
+                    onDeleted={() => {
+                        setDeleting(false);
+                        onClose();
+                    }}
+                />
+            ) : null}
             <SymbolDialog
-                color={color}
+                color={values.color}
                 onClose={() => setPicking(false)}
-                onPick={setSymbol}
+                onPick={values.setSymbol}
                 open={picking}
-                value={symbol}
+                value={values.symbol}
             />
         </>
     );
@@ -562,9 +901,17 @@ export function CategoryEditor({
     open: boolean;
     target: EditorTarget | null;
 }) {
-    return (
-        <Dialog onOpenChange={(next) => next || onClose()} open={open}>
-            <DialogContent>{target ? <CategoryEditorBody onClose={onClose} target={target} /> : null}</DialogContent>
-        </Dialog>
-    );
+    const [seenOpen, setSeenOpen] = useState(open);
+    const [round, setRound] = useState(0);
+    if (open && !seenOpen) {
+        setSeenOpen(true);
+        setRound((count) => count + 1);
+    }
+    if (!open && seenOpen) {
+        setSeenOpen(false);
+    }
+    if (target === null) {
+        return null;
+    }
+    return <CategoryEditorBody key={round} onClose={onClose} open={open} target={target} />;
 }

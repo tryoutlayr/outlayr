@@ -4,16 +4,16 @@ import { api } from "@outlayr/backend/convex/_generated/api";
 import { FREE_CAPTURES } from "@outlayr/money/capture-allowance";
 import { useEventListener, useOnUnmount } from "@outlayr/shared/lifecycle";
 import { useMutation } from "@tanstack/react-query";
-import { AlertDialog } from "panelui-web/alert-dialog";
-import type { ReactNode } from "react";
 import { useRef } from "react";
+import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
-import { AlertDialogContent } from "@/components/ui/alert-dialog-content";
+import { Button } from "@/components/ui/button";
 import { FormError } from "@/components/ui/form-error";
 import { convexClient } from "@/lib/convex";
 import { FREE_AUTO_LOG, FREE_LIMITS } from "@/lib/free-limits";
 
+import { SettingsDialogFrame } from "./dialog-footer";
 import { Figure, useFormat } from "./plan-parts";
 
 function CompareRow({ free, label, now }: { free: ReactNode; label: ReactNode; now: ReactNode }) {
@@ -27,8 +27,6 @@ function CompareRow({ free, label, now }: { free: ReactNode; label: ReactNode; n
         </tr>
     );
 }
-
-type CancelPortal = ReturnType<typeof useCancelPortal>;
 
 /** Opens the Stripe portal, failing in the dialog instead of a toast, and never once the dialog is dismissed. */
 function useCancelPortal() {
@@ -86,9 +84,21 @@ function useCancelPortal() {
     return { drop, failed: portal.isError, leaving: portal.isPending || portal.isSuccess, start };
 }
 
-function ConfirmCancelBody({ expiresAtMs, portal }: { expiresAtMs: number; portal: CancelPortal }) {
+export function ConfirmCancel({
+    expiresAtMs,
+    finalFocus,
+    onClose,
+    open,
+}: {
+    expiresAtMs: number | null;
+    finalFocus: () => HTMLElement | null;
+    onClose: () => void;
+    open: boolean;
+}) {
     const { confirm, failed, keepPro, opening, use } = useIntlayer("plan");
     const { date } = useFormat();
+    const portal = useCancelPortal();
+    const cancel = useRef<HTMLButtonElement>(null);
     const { leaving } = portal;
     const combined = FREE_AUTO_LOG === FREE_CAPTURES;
     const allowances = combined
@@ -97,16 +107,50 @@ function ConfirmCancelBody({ expiresAtMs, portal }: { expiresAtMs: number; porta
               { free: FREE_AUTO_LOG, label: use.autoLog },
               { free: FREE_CAPTURES, label: use.captures },
           ];
+    const close = () => {
+        portal.drop();
+        onClose();
+    };
+    const shown = open && expiresAtMs !== null;
     return (
-        <>
-            <AlertDialog.Title>{confirm.title}</AlertDialog.Title>
-            <AlertDialog.Description className="text-wrap">
-                {confirm.body({
-                    date: <span className="text-foreground font-mono font-medium">{date(expiresAtMs)}</span>,
-                })}
-            </AlertDialog.Description>
+        <SettingsDialogFrame
+            description={confirm.body({
+                date: (
+                    <span className="text-app-ink font-mono font-medium">
+                        {expiresAtMs === null ? "" : date(expiresAtMs)}
+                    </span>
+                ),
+            })}
+            finalFocus={finalFocus}
+            footer={
+                <>
+                    {/* Full ink, not the muted default, so the safe answer reads as clearly as the primary one. */}
+                    <Button onClick={close} ref={cancel} type="button" variant="ghost">
+                        {keepPro}
+                    </Button>
+                    {/* aria-disabled, not disabled, so focus stays on it for the retry. */}
+                    <Button
+                        aria-busy={leaving}
+                        aria-disabled={leaving}
+                        className="aria-disabled:opacity-50"
+                        onClick={portal.start}
+                        type="button"
+                        variant="default"
+                    >
+                        {leaving ? opening : confirm.toStripe}
+                        {leaving ? null : <HugeiconsIcon icon={ArrowUpRight01Icon} size={16} strokeWidth={2} />}
+                    </Button>
+                </>
+            }
+            initialFocus={cancel}
+            onOpenChange={(next) => next || close()}
+            open={shown}
+            role="alertdialog"
+            showCloseButton={false}
+            title={confirm.title}
+        >
             <table className="text-app-label mt-2 w-full border-collapse">
-                <thead className="text-app-caption text-muted-foreground">
+                <thead className="text-app-caption text-app-muted">
                     <tr>
                         <td aria-hidden="true" className="pb-2" />
                         <th className="ps-2 pb-2 text-end font-medium" scope="col">
@@ -135,51 +179,6 @@ function ConfirmCancelBody({ expiresAtMs, portal }: { expiresAtMs: number; porta
                 </tbody>
             </table>
             {portal.failed ? <FormError className="app-rise-in">{failed}</FormError> : null}
-            <AlertDialog.Footer className="max-sm:grid max-sm:gap-2">
-                {/* Full ink, not the muted default, so the safe answer reads as clearly as the primary one. */}
-                <AlertDialog.Cancel autoFocus className="text-foreground">
-                    {keepPro}
-                </AlertDialog.Cancel>
-                {/* Not the Action's own promise handling: it draws a spinner and holds the dialog shut.
-                    aria-disabled, not disabled, so focus stays on it for the retry. */}
-                <AlertDialog.Action
-                    aria-busy={leaving}
-                    aria-disabled={leaving}
-                    className="aria-disabled:opacity-50"
-                    onClick={(event) => {
-                        event.preventDefault();
-                        portal.start();
-                    }}
-                >
-                    {leaving ? opening : confirm.toStripe}
-                    {leaving ? null : <HugeiconsIcon icon={ArrowUpRight01Icon} size={16} strokeWidth={2} />}
-                </AlertDialog.Action>
-            </AlertDialog.Footer>
-        </>
-    );
-}
-
-export function ConfirmCancel({
-    expiresAtMs,
-    finalFocus,
-    onClose,
-    open,
-}: {
-    expiresAtMs: number | null;
-    finalFocus: () => HTMLElement | null;
-    onClose: () => void;
-    open: boolean;
-}) {
-    const portal = useCancelPortal();
-    const close = () => {
-        portal.drop();
-        onClose();
-    };
-    return (
-        <AlertDialog onOpenChange={(next) => next || close()} open={open && expiresAtMs !== null}>
-            <AlertDialogContent className="max-w-[448px]" finalFocus={finalFocus}>
-                {expiresAtMs === null ? null : <ConfirmCancelBody expiresAtMs={expiresAtMs} portal={portal} />}
-            </AlertDialogContent>
-        </AlertDialog>
+        </SettingsDialogFrame>
     );
 }

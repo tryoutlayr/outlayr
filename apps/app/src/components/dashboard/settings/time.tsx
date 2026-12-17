@@ -1,4 +1,6 @@
+import AlertCircleIcon from "@hugeicons/core-free-icons/AlertCircleIcon";
 import ChevronDownIcon from "@hugeicons/core-free-icons/ChevronDownIcon";
+import Search01Icon from "@hugeicons/core-free-icons/Search01Icon";
 import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { BUDGET_TYPE, periodEnd, startOfPeriod } from "@outlayr/money/budget-window";
@@ -8,27 +10,39 @@ import { isoWeek, monthGrid, weekDays, weekdayOrder } from "@outlayr/money/time-
 import { zoneChoices, zoneCity } from "@outlayr/money/zone-choices";
 import { LANGUAGES } from "@outlayr/shared/i18n";
 import { useDbClient } from "@tanstack/react-db";
-import { Button } from "panelui-web/button";
-import { Command } from "panelui-web/command";
-import { Select } from "panelui-web/select";
+import { useQuery } from "@tanstack/react-query";
+import { Dialog } from "panelui-web/dialog";
 import { useContext, useId, useState, useSyncExternalStore } from "react";
+import type { ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
-import { SkeletonBox } from "skullet/react";
+import { Skeleton } from "skullet/react";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { SelectContent } from "@/components/ui/select-content";
-import { LedgerSettingsContext, useDisplayFormat } from "@/lib/ledger-settings";
+import { Button } from "@/components/ui/button";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { LoadError, useKeptFailure } from "@/components/ui/load-error";
+import { Select, SelectContent, SelectIcon, SelectItem, SelectTrigger } from "@/components/ui/select";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { LedgerSettingsContext } from "@/lib/ledger-settings";
 import { profileOf } from "@/lib/ledger-write";
-import { useLedgerProfiles } from "@/lib/profile-registry";
+import { profilesOf, profilesQuery } from "@/lib/profile-registry";
+import { cn } from "@/lib/utils";
 
+import { SettingsDialogContent } from "./dialog-content";
+import { SettingsDialogFooter } from "./dialog-footer";
+import { instantStatusText, useInstantSetting } from "./instant-save";
 import { currentMinute, subscribeMinute } from "./minute";
-import { Choice, Row, SectionHead, SettingsCard, Tray, useSaveSettings } from "./parts";
+import { SectionHead, SettingRow, SettingsSection } from "./parts";
+import { ClockRow } from "./quick-controls";
+import { SETTING_FIELD_IDS } from "./registry";
 
 const SUNDAY = 1;
 const MONDAY = 2;
 const LAST_MONTH_DAY = 28;
 const MONTH_DAYS = Array.from({ length: LAST_MONTH_DAY }, (_, index) => String(index + 1));
+const PAGE = "flex min-w-0 flex-col gap-6 pb-8 max-sm:gap-5";
+const SELECTED =
+    "bg-[color-mix(in_oklab,var(--color-app-ink)_11%,var(--color-app-float))] shadow-(--shadow-app-segment)";
 
 function useRange(type: number) {
     const { firstDayOfMonth, firstWeekday } = useContext(LedgerSettingsContext);
@@ -48,99 +62,116 @@ function useRange(type: number) {
 
 export function Time() {
     const copy = useIntlayer("dashboard-settings");
-    const { firstDayOfMonth, firstWeekday, timeZone, use24HourClock } = useContext(LedgerSettingsContext);
-    const save = useSaveSettings();
+    const { firstDayOfMonth, firstWeekday, timeZone } = useContext(LedgerSettingsContext);
     const week = useRange(BUDGET_TYPE.week);
     const month = useRange(BUDGET_TYPE.month);
     const dayId = useId();
-    const { time } = copy;
-    const { clockTime } = useDisplayFormat();
-    const clock = useSyncExternalStore<string | null>(subscribeMinute, nowClock, serverClock);
+    const { time, frame } = copy;
     const now = useSyncExternalStore(subscribeMinute, currentMinute, serverMinute);
     const activeProfile = profileOf(useDbClient());
-    const profiles = useLedgerProfiles();
-    const ownLedger = activeProfile === null || profiles.some((profile) => profile.id === activeProfile);
+    const profiles = useQuery(profilesQuery);
+    const list = profilesOf(profiles.data);
+    const ownLedger = activeProfile === null || list.some((profile) => profile.id === activeProfile);
+    const ownershipPending = activeProfile !== null && profiles.isPending;
+    const ownershipFailure = useKeptFailure(profiles.error, profiles.isPending);
+    const ownershipError =
+        activeProfile !== null && ownershipFailure.error !== null && profiles.data === undefined
+            ? ownershipFailure.error
+            : null;
     const browserZone = useSyncExternalStore<string | null>(noSubscribe, browserTimeZone, serverZone);
     const { today } = useDashboard().ledger;
+    const weekInstant = useInstantSetting("firstWeekday", String(firstWeekday === MONDAY ? MONDAY : SUNDAY));
+    const weekday = Number(weekInstant.value) === MONDAY ? MONDAY : SUNDAY;
+    const monthInstant = useInstantSetting("firstDayOfMonth", String(firstDayOfMonth));
+    const day = Number(monthInstant.value) > 0 ? Number(monthInstant.value) : firstDayOfMonth;
     return (
-        <Tray>
+        <div className={PAGE}>
             <SectionHead title={copy.sections.time} />
-            <SettingsCard title={time.starts}>
-                <Row hint={<span className="font-app-mono">{time.weekNote({ range: week })}</span>} label={time.week}>
-                    <Choice
-                        label={time.week.value}
-                        onChange={(next) => save({ firstWeekday: String(next) })}
-                        options={[
-                            { label: time.sunday.value, value: SUNDAY },
-                            { label: time.monday.value, value: MONDAY },
-                        ]}
-                        value={firstWeekday === MONDAY ? MONDAY : SUNDAY}
-                    />
-                </Row>
-                <Row
-                    hint={<span className="font-app-mono">{time.monthNote({ range: month })}</span>}
+            <SettingsSection title={time.starts}>
+                <SettingRow
+                    field={SETTING_FIELD_IDS.timeWeek}
+                    hint={time.weekNote({ range: week })}
+                    label={time.week}
+                    restoring={weekInstant.restoring}
+                    status={instantStatusText(weekInstant.status, frame.saving.value, frame.saved.value)}
+                >
+                    <ToggleGroup
+                        variant="segmented"
+                        aria-label={time.week.value}
+                        className="w-[220px] max-w-full"
+                        data-setting-control=""
+                        onValueChange={(next) => {
+                            const [picked] = next;
+                            if (picked === String(SUNDAY) || picked === String(MONDAY)) {
+                                weekInstant.set(picked);
+                            }
+                        }}
+                        value={[String(weekday)]}
+                    >
+                        <ToggleGroupItem value={String(SUNDAY)}>{time.sunday}</ToggleGroupItem>
+                        <ToggleGroupItem value={String(MONDAY)}>{time.monday}</ToggleGroupItem>
+                    </ToggleGroup>
+                </SettingRow>
+                <SettingRow
+                    field={SETTING_FIELD_IDS.timeMonth}
+                    hint={time.monthNote({ range: month })}
                     label={time.month}
                     labelFor={dayId}
+                    restoring={monthInstant.restoring}
+                    status={instantStatusText(monthInstant.status, frame.saving.value, frame.saved.value)}
                 >
-                    <Select
-                        items={MONTH_DAYS.map((day) => ({ label: time.day({ day }).value, value: day }))}
-                        onValueChange={(day) => day && save({ firstDayOfMonth: day })}
-                        value={String(firstDayOfMonth)}
-                    >
-                        <Select.Trigger className="w-28" id={dayId}>
-                            <Select.Value />
-                        </Select.Trigger>
-                        <SelectContent>
-                            {MONTH_DAYS.map((day) => (
-                                <Select.Item key={day} value={day}>
-                                    {time.day({ day })}
-                                </Select.Item>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                </Row>
-            </SettingsCard>
-            <SettingsCard title={time.format}>
-                <Row
-                    hint={
-                        clock === null ? (
-                            <SkeletonBox className="inline-block h-3.5 w-36 align-middle" />
-                        ) : (
-                            <span className="font-app-mono">{time.now({ time: clockTime(clock) })}</span>
-                        )
-                    }
-                    label={time.clock}
-                >
-                    <Choice
-                        label={time.clock.value}
-                        onChange={(next) => save({ use24HourClock: String(next === "24") })}
-                        options={[
-                            { label: time.twelveHour.value, value: "12" },
-                            { label: time.twentyFourHour.value, value: "24" },
-                        ]}
-                        value={use24HourClock ? "24" : "12"}
+                    <div className="max-w-full min-w-0" data-setting-control="">
+                        <Select
+                            variant="spacious"
+                            onValueChange={(next) => {
+                                if (next !== null) {
+                                    monthInstant.set(next);
+                                }
+                            }}
+                            value={String(day)}
+                        >
+                            <SelectTrigger className="w-32 min-w-28" id={dayId}>
+                                <span className="min-w-0 flex-1">{time.day({ day: String(day) })}</span>
+                                <SelectIcon />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {MONTH_DAYS.map((value) => (
+                                    <SelectItem key={value} label={time.day({ day: value }).value} value={value}>
+                                        {time.day({ day: value })}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                </SettingRow>
+            </SettingsSection>
+            <SettingsSection title={time.format}>
+                <ClockRow />
+            </SettingsSection>
+            <SettingsSection title={time.timeZone}>
+                {ownershipError === null ? (
+                    <Skeleton loading={ownershipPending}>
+                        <HomeZone browserZone={browserZone} disabled={!ownLedger} home={timeZone} now={now} />
+                    </Skeleton>
+                ) : (
+                    <LoadError
+                        error={ownershipError}
+                        kind="panel"
+                        onRetry={() => profiles.refetch()}
+                        retrying={ownershipFailure.retrying}
+                        title={time.loadFailed}
                     />
-                </Row>
-            </SettingsCard>
-            <SettingsCard title={time.timeZone}>
-                <HomeZone
-                    browserZone={browserZone}
-                    disabled={!ownLedger}
-                    home={timeZone}
-                    now={now}
-                    onPick={(zone) => save({ homeTimeZone: zone })}
-                />
-            </SettingsCard>
-            <Calendar firstWeekday={firstWeekday === MONDAY ? MONDAY : SUNDAY} today={today} />
-        </Tray>
+                )}
+            </SettingsSection>
+            <Calendar firstWeekday={weekday} today={today} />
+        </div>
     );
 }
 
 const noSubscribe = () => () => undefined;
 
-// The list runs west to east, so the current zone can open far below the fold.
 const revealCurrent = (list: HTMLDivElement | null) => {
-    list?.querySelector("[aria-current='true']")?.scrollIntoView({ block: "center" });
+    list?.querySelector("[data-current='true']")?.scrollIntoView({ block: "center" });
 };
 
 const browserTimeZone = () => {
@@ -152,143 +183,205 @@ const serverZone = () => null;
 
 const two = (value: number) => String(value).padStart(2, "0");
 
-const localDay = (at: number) => {
-    const date = new Date(at);
-    return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
+const offsetText = (minutes: number) => {
+    const sign = minutes < 0 ? "-" : "+";
+    const absolute = Math.abs(minutes);
+    return `UTC${sign}${two(Math.floor(absolute / 60))}:${two(absolute % 60)}`;
 };
+
+const fold = (value: string) =>
+    value
+        .normalize("NFD")
+        .replaceAll(/[\u0300-\u036F]/gu, "")
+        .toLocaleLowerCase();
 
 function HomeZone({
     browserZone,
     disabled,
     home,
     now,
-    onPick,
 }: {
     browserZone: string | null;
     disabled: boolean;
     home: string | null;
     now: number;
-    onPick: (zone: string) => void;
 }) {
-    const { time } = useIntlayer("dashboard-settings");
-    const { locale } = useLocale();
-    const { date } = LANGUAGES[locale];
-    const { clockTime } = useDisplayFormat();
+    const full = useIntlayer("dashboard-settings");
+    const { time, account, frame } = full;
+    const instant = useInstantSetting("homeTimeZone", home ?? "");
+    const current = instant.value === "" ? null : instant.value;
     const [open, setOpen] = useState(false);
-    const weekday = new Intl.DateTimeFormat(date, { timeZone: "UTC", weekday: "short" });
-    const homeOffset = home === null ? null : zoneOffsets(home);
+    const [query, setQuery] = useState("");
+    const homeOffset = current === null ? null : zoneOffsets(current);
     const browserOffset = browserZone === null ? null : zoneOffsets(browserZone);
-    const browserDiffers = homeOffset !== null && browserOffset !== null && homeOffset(now) !== browserOffset(now);
-    const label =
-        home === null ? (
-            time.notSet
-        ) : (
+    const browserDiffers =
+        homeOffset !== null && browserOffset !== null && current !== null && browserZone !== null
+            ? homeOffset(now) !== browserOffset(now)
+            : false;
+    let hint: ReactNode;
+    if (disabled) {
+        hint = time.sharedProfileHint;
+    } else if (current === null) {
+        hint = browserZone === null ? undefined : time.timeZoneHint;
+    } else {
+        hint = time.homeZoneHint;
+    }
+    let shown: ReactNode;
+    if (current === null) {
+        shown = browserZone === null ? time.notSet : time.thisDevice;
+    } else {
+        shown = (
             <>
-                {zoneCity(home)}, <span className="font-app-mono tabular-nums">{zoneLabel(home)}</span>
+                {zoneCity(current)}, <span className="tabular-nums">{zoneLabel(current)}</span>
             </>
         );
-    const browserDay = localDay(now);
-    const all = open ? zoneChoices(now, [home, browserZone]) : [];
-    const browserChoice = browserZone === null ? null : (all.find((choice) => choice.id === browserZone) ?? null);
-    const choices = all.filter((choice) => choice.id !== browserZone);
-    const row = (choice: { id: string; city: string; offsetMinutes: number }, browser: boolean) => {
-        const selected = home === choice.id;
-        const wall = new Date(now + choice.offsetMinutes * 60_000);
-        const clock = clockTime(`${two(wall.getUTCHours())}:${two(wall.getUTCMinutes())}`);
-        const day = wall.toISOString().slice(0, 10);
-        const timeLabel = day === browserDay ? clock : `${weekday.format(wall)} ${clock}`;
-        return (
-            <Command.Item
-                aria-current={selected}
-                key={browser ? "browser" : choice.id}
-                kind={
-                    <span className="flex items-center gap-1.5">
-                        <span className="font-app-mono tabular-nums">{timeLabel}</span>
-                        <span className="flex size-3.5 items-center justify-center">
-                            {selected ? <HugeiconsIcon className="text-app-tint" icon={Tick02Icon} size={14} /> : null}
-                        </span>
-                    </span>
-                }
-                onSelect={() => {
-                    onPick(choice.id);
-                    setOpen(false);
-                }}
-                textValue={
-                    browser ? `${choice.city} ${choice.id} ${time.thisBrowser.value}` : `${choice.city} ${choice.id}`
-                }
-                value={browser ? `browser:${choice.id}` : choice.id}
-            >
-                <span className={selected ? "font-semibold" : undefined}>
-                    {choice.city}
-                    {browser ? (
-                        <span className="text-app-muted">
-                            {" · "}
-                            {time.thisBrowser}
-                        </span>
-                    ) : null}
-                </span>
-            </Command.Item>
-        );
+    }
+    const choices = zoneChoices(now, [current, browserZone]);
+    const needle = fold(query.trim());
+    const visible =
+        needle === ""
+            ? choices
+            : choices.filter((choice) => {
+                  const text = `${choice.city} ${choice.id} ${offsetText(choice.offsetMinutes)}`;
+                  return fold(text).includes(needle);
+              });
+    const close = () => {
+        setOpen(false);
+        setQuery("");
+    };
+    const pick = (zone: string) => {
+        instant.set(zone);
+        close();
     };
     return (
-        <Row
-            hint={
-                <>
-                    <span className="block">{time.homeZoneHint}</span>
-                    {!disabled && browserDiffers && browserZone !== null ? (
-                        <span className="block">
-                            {time.browserZone({ city: zoneCity(browserZone) })}{" "}
-                            <button
-                                className="text-app-tint rounded-app-xs focus-visible:ring-ring font-medium outline-none hover:underline focus-visible:ring-2"
-                                onClick={() => onPick(browserZone)}
-                                type="button"
-                            >
-                                {time.useBrowserZone}
-                            </button>
-                        </span>
-                    ) : null}
-                </>
-            }
-            label={time.homeTimeZone}
-        >
-            <Popover onOpenChange={setOpen} open={open}>
-                <PopoverTrigger
-                    disabled={disabled}
-                    render={<Button className="gap-1.5" disabled={disabled} size="sm" variant="outline" />}
-                >
-                    <span>{label}</span>
-                    <HugeiconsIcon className="text-app-muted" icon={ChevronDownIcon} size={14} />
-                </PopoverTrigger>
-                <PopoverContent align="end" className="w-80 p-2.5" sideOffset={4}>
-                    <Command
-                        className="-mx-2 w-auto border-0 bg-transparent shadow-none"
-                        label={time.homeTimeZone.value}
-                        variant="compact"
+        <>
+            <SettingRow
+                field={SETTING_FIELD_IDS.timeHomeTimeZone}
+                hint={hint}
+                label={time.homeTimeZone}
+                restoring={instant.restoring}
+                status={instantStatusText(instant.status, frame.saving.value, frame.saved.value)}
+            >
+                {disabled ? (
+                    <span className="text-app-body text-app-ink">
+                        {current === null ? time.notSet : zoneCity(current)}
+                    </span>
+                ) : (
+                    <Button
+                        className="h-auto min-h-7 max-w-full gap-1.5 py-1 whitespace-normal"
+                        data-setting-control=""
+                        onClick={() => setOpen(true)}
+                        size="sm"
+                        variant="outline"
                     >
-                        <Command.Input autoFocus className="max-sm:text-base" placeholder={time.searchZone.value} />
-                        <Command.List className="max-h-80 flex-none overflow-y-auto" ref={revealCurrent}>
-                            <Command.Empty>{time.zoneNone}</Command.Empty>
-                            {browserChoice ? (
-                                <>
-                                    {row(browserChoice, true)}
-                                    <Command.Separator />
-                                </>
-                            ) : null}
-                            {choices.map((choice) => row(choice, false))}
-                        </Command.List>
-                    </Command>
-                </PopoverContent>
-            </Popover>
-        </Row>
+                        <span className="min-w-0 wrap-anywhere">{shown}</span>
+                        <HugeiconsIcon className="text-app-muted shrink-0" icon={ChevronDownIcon} size={14} />
+                    </Button>
+                )}
+            </SettingRow>
+            {!disabled && browserDiffers && browserZone !== null ? (
+                <SettingRow label={time.browserZone({ city: zoneCity(browserZone) })}>
+                    <Button
+                        data-setting-control=""
+                        onClick={() => instant.set(browserZone)}
+                        size="sm"
+                        variant="outline"
+                    >
+                        {time.useBrowserZone}
+                    </Button>
+                </SettingRow>
+            ) : null}
+            <Dialog
+                onOpenChange={(next) => {
+                    if (next) {
+                        setOpen(true);
+                    } else {
+                        close();
+                    }
+                }}
+                open={open}
+            >
+                <SettingsDialogContent className="sm:max-w-md">
+                    <Dialog.Header>
+                        <Dialog.Title>{time.homeTimeZone}</Dialog.Title>
+                    </Dialog.Header>
+                    <Dialog.Body>
+                        <InputGroup variant="spaced" className="h-10">
+                            <InputGroupAddon>
+                                <HugeiconsIcon icon={Search01Icon} size={16} />
+                            </InputGroupAddon>
+                            <InputGroupInput
+                                aria-label={time.searchZone.value}
+                                autoFocus
+                                className="max-sm:text-base"
+                                onChange={(event) => setQuery(event.target.value)}
+                                placeholder={time.searchZone.value}
+                                value={query}
+                            />
+                        </InputGroup>
+                        {visible.length === 0 ? (
+                            <div className="flex items-center gap-2 py-2">
+                                <HugeiconsIcon className="text-app-warn shrink-0" icon={AlertCircleIcon} size={16} />
+                                <span className="text-app-body min-w-0 flex-1 wrap-anywhere">{time.zoneNone}</span>
+                                <Button onClick={() => setQuery("")} size="sm" variant="outline">
+                                    {frame.clearHint}
+                                </Button>
+                            </div>
+                        ) : (
+                            <div
+                                className="flex max-h-72 flex-col overflow-y-auto"
+                                ref={query.trim() === "" ? revealCurrent : undefined}
+                            >
+                                {visible.map((choice) => {
+                                    const selected = current === choice.id;
+                                    return (
+                                        <button
+                                            aria-current={selected ? "true" : undefined}
+                                            className={cn(
+                                                "hover:bg-app-hover focus-visible:bg-app-hover focus-visible:ring-app-tint/25 rounded-app-sm flex min-h-11 w-full items-center gap-3 px-2 py-2 text-left outline-none focus-visible:ring-2",
+                                                selected && SELECTED
+                                            )}
+                                            data-current={selected ? "true" : undefined}
+                                            key={choice.id}
+                                            onClick={() => pick(choice.id)}
+                                            type="button"
+                                        >
+                                            <span className="flex min-w-0 flex-1 flex-col">
+                                                <span className="text-app-body text-app-ink font-medium wrap-anywhere">
+                                                    {choice.city}
+                                                    {choice.id === browserZone ? (
+                                                        <span className="text-app-muted font-normal">
+                                                            {" · "}
+                                                            {time.thisBrowser}
+                                                        </span>
+                                                    ) : null}
+                                                </span>
+                                                <span className="text-app-muted text-app-label tabular-nums">
+                                                    {offsetText(choice.offsetMinutes)}
+                                                </span>
+                                            </span>
+                                            {selected ? (
+                                                <HugeiconsIcon
+                                                    className="text-app-ink shrink-0"
+                                                    icon={Tick02Icon}
+                                                    size={16}
+                                                />
+                                            ) : null}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        )}
+                    </Dialog.Body>
+                    <SettingsDialogFooter>
+                        <Dialog.Close render={<Button variant="ghost" />}>{account.cancel}</Dialog.Close>
+                    </SettingsDialogFooter>
+                </SettingsDialogContent>
+            </Dialog>
+        </>
     );
 }
 
-const nowClock = () => {
-    const now = new Date();
-    return `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-};
-
-const serverClock = () => null;
 const serverMinute = () => 0;
 
 function zoneLabel(timeZone: string) {
@@ -304,7 +397,6 @@ function zoneLabel(timeZone: string) {
     }
 }
 
-// PanelUI has no month calendar: day-grid draws dots sized by activity, not dated cells.
 function Calendar({ firstWeekday, today }: { firstWeekday: number; today: string }) {
     const { time } = useIntlayer("dashboard-settings");
     const { locale } = useLocale();
@@ -315,20 +407,17 @@ function Calendar({ firstWeekday, today }: { firstWeekday: number; today: string
     );
     const weekday = new Intl.DateTimeFormat(date, { timeZone: "UTC", weekday: "narrow" });
     return (
-        <SettingsCard
+        <SettingsSection
             action={
-                <span className="text-app-muted text-app-label font-mono">
+                <span className="text-app-muted text-app-label tabular-nums">
                     {time.weekNumber({ week: isoWeek(today) })}
                 </span>
             }
             title={<span className="capitalize">{title}</span>}
         >
-            <div className="text-app-label grid grid-cols-7 gap-1 pt-1 text-center font-mono">
+            <div className="text-app-label grid grid-cols-7 pt-2 text-center">
                 {weekdayOrder(firstWeekday).map((day) => (
-                    <span
-                        className="text-app-muted text-app-caption flex h-8 items-center justify-center font-sans"
-                        key={day}
-                    >
+                    <span className="text-app-muted text-app-caption flex h-8 items-center justify-center" key={day}>
                         {weekday.format(new Date(`${day}T12:00:00Z`))}
                     </span>
                 ))}
@@ -338,13 +427,15 @@ function Calendar({ firstWeekday, today }: { firstWeekday: number; today: string
                     }
                     const isToday = cell.day === today;
                     const inWeek = week.has(cell.day);
-                    const weekTint = inWeek ? "bg-app-tint/15" : "";
                     return (
                         <span
                             aria-current={isToday ? "date" : undefined}
-                            className={`rounded-app-sm flex h-9 items-center justify-center ${
-                                isToday ? "bg-app-tint text-app-on-tint" : weekTint
-                            } ${cell.inMonth || inWeek ? "" : "text-app-muted"}`}
+                            className={cn(
+                                "flex h-9 items-center justify-center",
+                                inWeek && "bg-app-fill",
+                                isToday && "text-app-ink font-semibold",
+                                !cell.inMonth && !inWeek && "text-app-muted"
+                            )}
                             key={cell.day}
                         >
                             {Number(cell.day.slice(8))}
@@ -352,6 +443,6 @@ function Calendar({ firstWeekday, today }: { firstWeekday: number; today: string
                     );
                 })}
             </div>
-        </SettingsCard>
+        </SettingsSection>
     );
 }

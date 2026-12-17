@@ -7,7 +7,7 @@ import { createContext, useContext } from "react";
 
 import { useNumberLocale } from "./exchange-locale";
 import { clockTime, money, moneyFormat, moneyGroups } from "./ledger";
-import { ledgerCollections, saveMeta, useRows } from "./ledger-db";
+import { ledgerCollections, saveMeta, showMeta, useRows } from "./ledger-db";
 import type { MetaRow } from "./ledger-db";
 
 export const LedgerSettingsContext = createContext<LedgerSettings>(settingsOf([]));
@@ -35,7 +35,6 @@ export const metaFlag = (meta: ReadonlyMap<string, string | null>, key: string, 
 };
 
 export function writeSettings(db: DbClient, changes: Readonly<Record<string, string>>) {
-    const meta = db.collection(ledgerCollections.appMeta);
     const updatedAt = Date.now();
     // One transaction, so every setting reaches the server in one push and a refusal rolls back together.
     const transaction = createTransaction<MetaRow>({
@@ -45,14 +44,7 @@ export function writeSettings(db: DbClient, changes: Readonly<Record<string, str
     });
     transaction.mutate(() => {
         for (const [key, value] of Object.entries(changes)) {
-            if (meta.has(key)) {
-                meta.update(key, (draft) => {
-                    draft.value = value;
-                    draft.updatedAt = updatedAt;
-                });
-            } else {
-                meta.insert({ key, updatedAt, value });
-            }
+            showMeta(db, { key, updatedAt, value });
         }
     });
     return transaction.when("settled");

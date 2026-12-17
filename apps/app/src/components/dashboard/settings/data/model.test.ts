@@ -4,6 +4,7 @@ import { fixedOffset, isoDay } from "@outlayr/money/ledger-zone";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+    archiveProblem,
     archivePushes,
     buildArchive,
     deletedEntries,
@@ -155,6 +156,11 @@ describe("parseArchive", () => {
     });
 
     it("reads a missing table as empty", () => {
+        expect(archiveProblem("not json")).toBe("wrong");
+        expect(
+            archiveProblem(JSON.stringify({ format: ARCHIVE_FORMAT, tables: {}, version: ARCHIVE_VERSION + 1 }))
+        ).toBe("newer");
+        expect(archiveProblem(JSON.stringify({ format: ARCHIVE_FORMAT, tables: {}, version: 1 }))).toBe("empty");
         const parsed = parseArchive(JSON.stringify({ format: ARCHIVE_FORMAT, tables: {}, version: 1 }));
         expect(SYNCED_TABLES.every((table) => parsed?.tables[table].length === 0)).toBe(true);
     });

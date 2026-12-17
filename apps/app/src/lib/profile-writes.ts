@@ -3,7 +3,7 @@ import { api } from "@outlayr/backend/convex/_generated/api";
 
 import { categoryPush, seededCategories } from "./category-writes";
 import { convexClient } from "./convex";
-import { webDeviceId } from "./ledger-write";
+import { settingsRows, webDeviceId } from "./ledger-write";
 import type { LedgerProfile } from "./profile-registry";
 import { answerOrThrow } from "./sync-answer";
 
@@ -19,15 +19,6 @@ const pushProfileRow = async (row: ProfileRow) => {
     const pushed = await convexClient().mutation(api.sync.pushV2, { deviceId: webDeviceId(), rows: [row] });
     answerOrThrow(pushed);
 };
-
-const settingsRows = (settings: Readonly<Record<string, string>>, updatedAt: number): PushRow[] =>
-    Object.entries(settings).map(([localId, value]) => ({
-        deletedAt: null,
-        fields: { value },
-        localId,
-        table: "appMeta",
-        updatedAt,
-    }));
 
 const pushProfileRows = async (profileId: string, rows: PushRow[]) => {
     const pushed = await convexClient().mutation(api.sync.pushV2, { deviceId: webDeviceId(), profileId, rows });

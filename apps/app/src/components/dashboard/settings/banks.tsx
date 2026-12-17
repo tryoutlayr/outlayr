@@ -1,34 +1,36 @@
 import BankIcon from "@hugeicons/core-free-icons/BankIcon";
 import Invoice01Icon from "@hugeicons/core-free-icons/Invoice01Icon";
 import LockIcon from "@hugeicons/core-free-icons/LockIcon";
-import MoreVerticalIcon from "@hugeicons/core-free-icons/MoreVerticalIcon";
-import Unlink01Icon from "@hugeicons/core-free-icons/Unlink01Icon";
+import MoreHorizontalIcon from "@hugeicons/core-free-icons/MoreHorizontalIcon";
+import Search01Icon from "@hugeicons/core-free-icons/Search01Icon";
+import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import type { IconSvgElement } from "@hugeicons/react";
 import { api } from "@outlayr/backend/convex/_generated/api";
 import { isPerson } from "@outlayr/money/account-kind";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Button } from "panelui-web/button";
-import { Combobox } from "panelui-web/combobox";
-import { Dialog } from "panelui-web/dialog";
-import { Menu } from "panelui-web/menu";
-import { Select } from "panelui-web/select";
-import { Table } from "panelui-web/table";
 import { useState } from "react";
-import type { ComponentType, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
-import { Skeleton } from "skullet/react";
 import { toast } from "sonner";
 
+import { Empty } from "@/components/dashboard/home/empty";
 import { timeOfDay } from "@/components/dashboard/home/format";
 import { useEntryDay } from "@/components/dashboard/import/file-parts";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { SiteLink } from "@/components/site-link";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { DialogContent } from "@/components/ui/dialog-content";
+import { Button } from "@/components/ui/button";
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { FormError } from "@/components/ui/form-error";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { LoadError, StaleLine, useKeptFailure } from "@/components/ui/load-error";
-import { MenuContent } from "@/components/ui/menu-content";
-import { SelectContent } from "@/components/ui/select-content";
+import { Select, SelectContent, SelectIcon, SelectItem, SelectTrigger } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
 import { bankOverviewQuery, bankSearchQuery } from "@/lib/account-state";
 import { BANKING_PROVIDERS, BANKING_READY } from "@/lib/banking-providers";
 import { convexClient } from "@/lib/convex";
@@ -38,10 +40,9 @@ import { BANK_PROVIDER_NAMES, byInstitution, linkBank } from "@/lib/linked-banks
 import type { BankInstitution, BankLinkOutcome, InstitutionGroup, LinkedBankAccount } from "@/lib/linked-banks";
 import { cn } from "@/lib/utils";
 
-import { Row, SettingsCard, Tray } from "./parts";
+import { SettingsConfirmDialog, SettingsDialogFrame } from "./dialog-footer";
+import { SettingsSection } from "./parts";
 
-const NOOP = () => undefined;
-const DIALOG_SIZE = { failed: "sm", link: "md", result: "lg" } as const;
 const SAMPLE_GROUP = {
     accounts: [
         {
@@ -69,14 +70,15 @@ const SAMPLE_GROUP = {
 } as const;
 
 type Shown = Omit<LinkedBankAccount, "id"> & { readonly id: string };
-type Failure = "canceled" | "expired" | "failed" | "retired";
+type Failure = "canceled" | "expired" | "failed" | "retired" | "unavailable";
 interface LinkRequest {
     query: string;
     repair: LinkedBankAccount["id"] | null;
 }
 type Step =
-    | { kind: "failed"; bank: string; failure: Failure; request: LinkRequest; institution: BankInstitution }
+    | { kind: "failed"; bank: string; failure: Failure; institution: BankInstitution; request: LinkRequest }
     | { kind: "link"; request: LinkRequest }
+    | { kind: "consent"; institution: BankInstitution; request: LinkRequest }
     | { kind: "result"; added: ReadonlySet<string>; bank: string };
 
 function Last4({ last4 }: { last4: string | null }) {
@@ -109,34 +111,139 @@ function FilesInto({ account, onFile }: { account: Shown; onFile: (accountId: st
     const targets = useFilingTargets(account.filesInto);
     const current = targets.find((target) => target.value === account.filesInto) ?? null;
     if (account.status === "disconnected") {
-        return <span>{current?.label}</span>;
+        return <span className="text-app-body">{current?.label}</span>;
     }
     return (
         <Select
-            items={targets}
+            variant="spacious"
             onValueChange={(next) => {
-                if (next !== null && next !== current?.value) {
-                    onFile(next);
+                if (next === null) {
+                    return;
+                }
+                const value = String(next);
+                if (value !== current?.value) {
+                    onFile(value);
                 }
             }}
             value={current?.value ?? null}
         >
-            <Select.Trigger
+            <SelectTrigger
                 aria-label={copy.filesInto.value}
-                className={current ? "-ml-2 max-w-full" : "text-app-warn -ml-2 max-w-full"}
-                size="sm"
-                variant="ghost"
+                className={cn("max-w-full max-sm:h-11", !current && "text-app-warn")}
             >
-                <Select.Value placeholder={copy.chooseAccount.value} />
-            </Select.Trigger>
+                <span className="text-app-body min-w-0 flex-1 truncate">{current?.label ?? copy.chooseAccount}</span>
+                <SelectIcon />
+            </SelectTrigger>
             <SelectContent>
                 {targets.map((target) => (
-                    <Select.Item key={target.value} value={target.value}>
+                    <SelectItem key={target.value} value={target.value}>
                         {target.label}
-                    </Select.Item>
+                    </SelectItem>
                 ))}
             </SelectContent>
         </Select>
+    );
+}
+
+function StatusText({ account }: { account: Shown }) {
+    const copy = useIntlayer("dashboard-banks");
+    if (account.status === "active") {
+        return (
+            <span className="inline-flex items-center gap-1.5">
+                <span className="bg-app-muted size-1.5 rounded-full" />
+                {copy.statuses.active}
+            </span>
+        );
+    }
+    if (account.status === "relink") {
+        return <span className="text-app-warn">{copy.statuses.relink}</span>;
+    }
+    return <span className="text-app-muted">{copy.statuses.disconnected}</span>;
+}
+
+function BankAccountRow({
+    canSignIn,
+    account,
+    group,
+    onFile,
+    onSignIn,
+    onUnlink,
+}: {
+    canSignIn: boolean;
+    account: Shown;
+    group: { readonly institution: string };
+    onFile: (account: Shown, accountId: string) => void;
+    onSignIn: (account: Shown) => void;
+    onUnlink: (account: Shown) => void;
+}) {
+    const copy = useIntlayer("dashboard-banks");
+    const { when } = usePulledAt();
+    const gone = account.status === "disconnected";
+    return (
+        <div
+            className={cn(
+                "border-app-rule flex min-w-0 flex-col gap-2 border-b py-3 last:border-b-0",
+                gone && "text-app-muted"
+            )}
+        >
+            <div className="flex min-w-0 flex-wrap items-start gap-x-3 gap-y-2">
+                <span className="flex min-w-0 flex-1 items-center gap-2.5">
+                    <span className="bg-app-fill text-app-muted rounded-app-sm grid size-8 shrink-0 place-items-center">
+                        <HugeiconsIcon icon={BankIcon} size={16} />
+                    </span>
+                    <span className="min-w-0">
+                        <span className="ph-no-capture flex flex-wrap items-center gap-1 font-medium">
+                            <span className="min-w-0 wrap-anywhere">{account.name}</span>
+                            <Last4 last4={account.last4} />
+                        </span>
+                        <span className="text-app-muted text-app-label block wrap-anywhere">
+                            {group.institution} · {copy.kinds[account.kind]} · <StatusText account={account} />
+                        </span>
+                    </span>
+                </span>
+                <span className="flex shrink-0 items-center gap-1.5">
+                    {account.status === "relink" && canSignIn ? (
+                        <Button className="max-sm:h-11" onClick={() => onSignIn(account)} size="sm" variant="outline">
+                            {copy.signInAgain}
+                        </Button>
+                    ) : null}
+                    <DropdownMenu>
+                        <DropdownMenuTrigger
+                            render={
+                                <Button
+                                    aria-label={copy.more({ name: account.name }).value}
+                                    className="text-app-muted max-sm:size-11"
+                                    size="icon-sm"
+                                    type="button"
+                                    variant="ghost"
+                                />
+                            }
+                        >
+                            <HugeiconsIcon icon={MoreHorizontalIcon} size={17} />
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-60" sideOffset={4}>
+                            <DropdownMenuItem onClick={() => onUnlink(account)} variant="destructive">
+                                {copy.unlink}
+                            </DropdownMenuItem>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                </span>
+            </div>
+            <div className="flex min-w-0 flex-col">
+                <div className="flex min-h-9 min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                    <span className="text-app-body min-w-0 flex-1 font-medium">{copy.filesInto}</span>
+                    <span className="ph-no-capture max-w-full min-w-0">
+                        <FilesInto account={account} onFile={(accountId) => onFile(account, accountId)} />
+                    </span>
+                </div>
+                <div className="flex min-h-9 min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                    <span className="text-app-body min-w-0 flex-1 font-medium">{copy.lastPulled}</span>
+                    <span className="text-app-muted text-app-body text-end">
+                        {account.pulledAt === null ? copy.notPulled : when(account.pulledAt)}
+                    </span>
+                </div>
+            </div>
+        </div>
     );
 }
 
@@ -153,111 +260,20 @@ function BankGroup({
     onSignIn: (account: Shown) => void;
     onUnlink: (account: Shown) => void;
 }) {
-    const copy = useIntlayer("dashboard-banks");
-    const { day, when } = usePulledAt();
-    const statusOf = (account: Shown) => {
-        if (account.status === "active") {
-            return (
-                <span className="flex items-center gap-2">
-                    <span className="bg-app-muted size-1.5 rounded-full" />
-                    {copy.statuses.active}
-                </span>
-            );
-        }
-        if (account.status === "relink") {
-            return (
-                <span className="flex flex-wrap items-center gap-2">
-                    <span className="text-app-warn">{copy.statuses.relink}</span>
-                    {canSignIn ? (
-                        <Button onClick={() => onSignIn(account)} size="sm" variant="outline">
-                            {copy.signInAgain}
-                        </Button>
-                    ) : null}
-                </span>
-            );
-        }
-        return <span className="text-app-muted">{copy.statuses.disconnected}</span>;
-    };
     return (
         <>
-            {group.accounts.map((account) => {
-                const gone = account.status === "disconnected";
-                return (
-                    <Table.Row
-                        className={cn(
-                            "@max-4xl:grid @max-4xl:grid-cols-[minmax(0,1fr)_auto] @max-4xl:gap-y-2 @max-4xl:py-3 @max-4xl:*:px-0",
-                            gone && "text-muted-foreground"
-                        )}
-                        key={account.id}
-                    >
-                        <Table.Cell className="ph-no-capture @4xl:min-w-54 @4xl:py-2">
-                            <span className="flex min-w-0 items-center gap-2.5">
-                                <span className="bg-app-fill text-app-muted rounded-app-sm grid size-8 shrink-0 place-items-center">
-                                    <HugeiconsIcon icon={BankIcon} size={16} />
-                                </span>
-                                <span className="min-w-0">
-                                    <span className="flex flex-wrap items-center gap-1 font-medium">
-                                        <span className="min-w-0 wrap-anywhere">{account.name}</span>
-                                        <Last4 last4={account.last4} />
-                                    </span>
-                                    <span className="text-app-caption text-app-muted block wrap-anywhere">
-                                        {group.institution} · {copy.linkedOn({ date: day(account.linkedAt) })}
-                                        <span className="block @4xl:hidden">
-                                            {copy.kinds[account.kind]} · {copy.lastPulled}{" "}
-                                            {account.pulledAt === null ? copy.notPulled : when(account.pulledAt)}
-                                        </span>
-                                    </span>
-                                </span>
-                            </span>
-                        </Table.Cell>
-                        <Table.Cell className="@max-4xl:hidden">{copy.kinds[account.kind]}</Table.Cell>
-                        <Table.Cell className="ph-no-capture @max-4xl:col-span-full @4xl:max-w-56 @4xl:min-w-36">
-                            <span className="text-app-muted text-app-caption block @4xl:hidden">{copy.filesInto}</span>
-                            <FilesInto account={account} onFile={(accountId) => onFile(account, accountId)} />
-                        </Table.Cell>
-                        <Table.Cell className="@max-4xl:col-span-full">{statusOf(account)}</Table.Cell>
-                        <Table.Cell className="font-app-mono @max-4xl:hidden">
-                            {account.pulledAt === null ? copy.notPulled : when(account.pulledAt)}
-                        </Table.Cell>
-                        <Table.Cell className="w-10 text-right @max-4xl:col-start-2 @max-4xl:row-start-1">
-                            <Menu>
-                                <Menu.Trigger
-                                    aria-label={copy.more({ name: account.name }).value}
-                                    render={<Button className="text-muted-foreground" size="icon-sm" variant="ghost" />}
-                                >
-                                    <HugeiconsIcon icon={MoreVerticalIcon} size={17} />
-                                </Menu.Trigger>
-                                <MenuContent align="end" className="w-60" sideOffset={4}>
-                                    <Menu.Item onClick={() => onUnlink(account)} variant="destructive">
-                                        <HugeiconsIcon icon={Unlink01Icon} size={16} />
-                                        {copy.unlink}
-                                    </Menu.Item>
-                                </MenuContent>
-                            </Menu>
-                        </Table.Cell>
-                    </Table.Row>
-                );
-            })}
+            {group.accounts.map((account) => (
+                <BankAccountRow
+                    account={account}
+                    canSignIn={canSignIn}
+                    group={group}
+                    key={account.id}
+                    onFile={onFile}
+                    onSignIn={onSignIn}
+                    onUnlink={onUnlink}
+                />
+            ))}
         </>
-    );
-}
-
-function BankTable({ children }: { children: ReactNode }) {
-    const copy = useIntlayer("dashboard-banks");
-    return (
-        <Table aria-label={copy.banks.value} className="@max-4xl:table-fixed" data-rows-enter maxHeight="none">
-            <Table.Header className="in-data-[sticky]:bg-card @max-4xl:sr-only">
-                <Table.Row>
-                    <Table.Head>{copy.account}</Table.Head>
-                    <Table.Head className="w-28 max-sm:hidden">{copy.kind}</Table.Head>
-                    <Table.Head className="w-52">{copy.filesInto}</Table.Head>
-                    <Table.Head className="w-36">{copy.status}</Table.Head>
-                    <Table.Head className="w-32 max-sm:hidden">{copy.lastPulled}</Table.Head>
-                    <Table.Head />
-                </Table.Row>
-            </Table.Header>
-            <Table.Body>{children}</Table.Body>
-        </Table>
     );
 }
 
@@ -292,27 +308,28 @@ function searchProviders(repair: string | null, accounts: readonly Shown[]): rea
 function Assurance({ icon, text }: { icon: IconSvgElement; text: ReactNode }) {
     return (
         <li className="flex items-start gap-3">
-            <HugeiconsIcon className="text-muted-foreground mt-0.5 shrink-0" icon={icon} size={18} />
-            <span>{text}</span>
+            <HugeiconsIcon className="text-app-muted mt-0.5 shrink-0" icon={icon} size={18} />
+            <span className="text-app-body min-w-0">{text}</span>
         </li>
     );
 }
 
-function LinkBody({
+function LinkDialog({
+    accounts,
     onCancel,
     onContinue,
-    providers,
     request,
 }: {
+    accounts: readonly Shown[];
     onCancel: () => void;
     onContinue: (institution: BankInstitution) => void;
-    providers: readonly BankInstitution["provider"][];
     request: LinkRequest;
 }) {
     const copy = useIntlayer("dashboard-banks");
     const labelOf = useCatchAllLabel();
     const [query, setQuery] = useState(request.query);
     const [picked, setPicked] = useState<BankInstitution | null>(null);
+    const providers = searchProviders(request.repair, accounts);
     const unavailable = providers.length === 0;
     // The privacy policy sends only the phone's region with a bank search, so the web sends none.
     const found = useQuery({
@@ -323,157 +340,264 @@ function LinkBody({
     const rows = found.data ?? [];
     const noMatch = found.data !== undefined && query.trim() !== "" && !rows.some((row) => !row.catchAll);
     const provider = picked ? BANK_PROVIDER_NAMES[picked.provider] : null;
+    let results: ReactNode = null;
+    if (found.isError) {
+        results = (
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <FormError>{copy.searchFailed}</FormError>
+                <Button onClick={() => found.refetch()} size="sm" variant="ghost">
+                    {copy.tryAgain}
+                </Button>
+            </div>
+        );
+    } else if (found.data === undefined) {
+        results = <span className="text-app-muted text-app-label py-3">{copy.searching}</span>;
+    } else if (rows.length === 0 || (noMatch && rows.every((row) => row.catchAll))) {
+        results = <span className="text-app-muted text-app-label py-3">{copy.noMatch({ query })}</span>;
+    } else {
+        results = (
+            <ul className="border-app-rule rounded-app-sm max-h-72 min-w-0 overflow-y-auto border">
+                {rows.map((row) => {
+                    const { description, label } = labelOf(row);
+                    const on = picked?.id === row.id;
+                    return (
+                        <li className="border-app-rule border-b last:border-b-0" key={row.id}>
+                            <button
+                                aria-pressed={on}
+                                className="hover:bg-app-hover focus-visible:ring-app-tint/25 flex min-h-11 w-full min-w-0 items-center gap-3 px-3 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset"
+                                onClick={() => setPicked(row)}
+                                type="button"
+                            >
+                                {row.logo ? (
+                                    <img
+                                        alt=""
+                                        className="rounded-app-sm size-6.5 shrink-0"
+                                        loading="lazy"
+                                        src={row.logo}
+                                    />
+                                ) : (
+                                    <span className="bg-app-fill text-app-muted rounded-app-sm grid size-6.5 shrink-0 place-items-center">
+                                        <HugeiconsIcon icon={BankIcon} size={15} />
+                                    </span>
+                                )}
+                                <span className="min-w-0 flex-1">
+                                    <span className="text-app-body block font-medium wrap-anywhere">{label}</span>
+                                    {description ? (
+                                        <span className="text-app-muted text-app-label block leading-[1.45]">
+                                            {description}
+                                        </span>
+                                    ) : null}
+                                </span>
+                                {on ? (
+                                    <HugeiconsIcon className="text-app-ink shrink-0" icon={Tick02Icon} size={16} />
+                                ) : null}
+                            </button>
+                        </li>
+                    );
+                })}
+            </ul>
+        );
+    }
     return (
-        <>
-            <Dialog.Header>
-                <Dialog.Title>{copy.link}</Dialog.Title>
-            </Dialog.Header>
-            <Dialog.Body className="flex flex-col gap-4">
-                {unavailable ? (
-                    <p className="text-app-body">{copy.repairUnavailable}</p>
-                ) : (
-                    <div className="flex flex-col gap-1.5">
-                        <Combobox
-                            emptyMessage={found.isError ? copy.searchFailed.value : copy.noMatch({ query }).value}
-                            filter={false}
-                            inputValue={query}
-                            loading={found.data === undefined && !found.isError}
-                            loadingMessage={copy.searching.value}
-                            onInputValueChange={(next) => {
+        <SettingsDialogFrame
+            footer={
+                <>
+                    <Button onClick={onCancel} type="button" variant="ghost">
+                        {copy.cancel}
+                    </Button>
+                    <Button
+                        variant="default"
+                        disabled={picked === null}
+                        onClick={() => picked && onContinue(picked)}
+                        type="button"
+                    >
+                        {provider ? copy.continueTo({ provider }) : copy.continue}
+                    </Button>
+                </>
+            }
+            onOpenChange={(next) => next || onCancel()}
+            open
+            title={copy.link}
+        >
+            {unavailable ? (
+                <p className="text-app-body">{copy.repairUnavailable}</p>
+            ) : (
+                <div className="flex min-w-0 flex-col gap-2">
+                    <InputGroup variant="spaced">
+                        <InputGroupAddon>
+                            <HugeiconsIcon icon={Search01Icon} size={16} />
+                        </InputGroupAddon>
+                        <InputGroupInput
+                            aria-label={copy.search.value}
+                            autoFocus
+                            onChange={(event) => {
+                                const next = event.target.value;
                                 setQuery(next);
                                 setPicked((current) => (current && labelOf(current).label === next ? current : null));
                             }}
-                            onValueChange={(id) => setPicked(rows.find((row) => row.id === id) ?? null)}
                             placeholder={copy.search.value}
-                            presentation="inline"
-                            value={picked?.id}
-                        >
-                            {rows.map((row) => {
-                                const { description, label } = labelOf(row);
-                                return (
-                                    <Combobox.Item
-                                        description={description}
-                                        key={row.id}
-                                        label={label}
-                                        start={
-                                            row.logo ? (
-                                                <img
-                                                    alt=""
-                                                    className="rounded-app-sm size-6.5"
-                                                    loading="lazy"
-                                                    src={row.logo}
-                                                />
-                                            ) : (
-                                                <span className="bg-app-fill text-muted-foreground rounded-app-sm grid size-6.5 place-items-center">
-                                                    <HugeiconsIcon icon={BankIcon} size={15} />
-                                                </span>
-                                            )
-                                        }
-                                        value={row.id}
-                                    />
-                                );
-                            })}
-                        </Combobox>
-                        {noMatch ? (
-                            <p className="text-muted-foreground text-app-label">{copy.noMatch({ query })}</p>
-                        ) : null}
-                    </div>
-                )}
-                <ul className="text-app-body flex flex-col gap-3">
-                    <Assurance
-                        icon={LockIcon}
-                        text={provider ? copy.consentLoginBy({ provider }) : copy.consentLogin}
-                    />
-                    <Assurance icon={BankIcon} text={copy.consentKeep} />
-                    <Assurance icon={Invoice01Icon} text={copy.consentEntries} />
-                </ul>
-                <SiteLink className="text-foreground w-fit underline underline-offset-2" target="_blank" to="/privacy">
-                    {copy.privacyPolicy}
-                </SiteLink>
-            </Dialog.Body>
-            <Dialog.Footer>
-                <Button className="flex-1" onClick={onCancel} variant="secondary">
-                    {copy.cancel}
-                </Button>
-                <Button className="flex-1" disabled={picked === null} onClick={() => picked && onContinue(picked)}>
-                    {provider ? copy.continueTo({ provider }) : copy.continue}
-                </Button>
-            </Dialog.Footer>
-        </>
+                            value={query}
+                        />
+                    </InputGroup>
+                    {results}
+                    {noMatch && rows.some((row) => !row.catchAll) ? (
+                        <p className="text-app-muted text-app-label">{copy.noMatch({ query })}</p>
+                    ) : null}
+                </div>
+            )}
+        </SettingsDialogFrame>
     );
 }
 
-function ResultBody({
+function ConsentDialog({
+    bank,
+    institution,
+    onCancel,
+    onContinue,
+}: {
+    bank: string;
+    institution: BankInstitution;
+    onCancel: () => void;
+    onContinue: () => void;
+}) {
+    const copy = useIntlayer("dashboard-banks");
+    const provider = BANK_PROVIDER_NAMES[institution.provider];
+    return (
+        <SettingsDialogFrame
+            footer={
+                <>
+                    <Button onClick={onCancel} type="button" variant="ghost">
+                        {copy.cancel}
+                    </Button>
+                    <Button variant="default" onClick={onContinue} type="button">
+                        {copy.continueTo({ provider })}
+                    </Button>
+                </>
+            }
+            onOpenChange={(next) => next || onCancel()}
+            open
+            title={bank}
+        >
+            <ul className="flex min-w-0 flex-col gap-3">
+                <Assurance icon={LockIcon} text={copy.consentLoginBy({ provider })} />
+                <Assurance icon={BankIcon} text={copy.consentKeep} />
+                <Assurance icon={Invoice01Icon} text={copy.consentEntries} />
+            </ul>
+            <SiteLink className="text-app-ink w-fit underline underline-offset-2" target="_blank" to="/privacy">
+                {copy.privacyPolicy}
+            </SiteLink>
+        </SettingsDialogFrame>
+    );
+}
+
+function ResultDialog({
     accounts,
     bank,
     expected,
     onFile,
+    onDone,
 }: {
     accounts: readonly Shown[];
     bank: string;
     expected: number;
     onFile: FileHandler;
+    onDone: () => void;
 }) {
     const copy = useIntlayer("dashboard-banks");
     const arriving = accounts.length < expected;
     const shown = arriving ? SAMPLE_GROUP.accounts : accounts;
     return (
-        <>
-            <Dialog.Header>
-                <Dialog.Title>{copy.resultTitle({ bank })}</Dialog.Title>
-                <Dialog.Description>{copy.resultBody}</Dialog.Description>
-            </Dialog.Header>
-            <Dialog.Body className="flex flex-col gap-3">
-                <Skeleton loading={arriving}>
-                    <ul>
-                        {shown.map((account) => (
-                            <li
-                                className="border-app-rule flex items-center gap-3 border-t py-2.5 first:border-t-0"
-                                key={account.id}
-                            >
-                                <span className="min-w-0 flex-1">
-                                    <b className="ph-no-capture block font-medium wrap-anywhere">
-                                        {account.name}
-                                        <Last4 last4={account.last4} />
-                                    </b>
-                                    <span className="text-muted-foreground text-app-label">
-                                        {copy.kinds[account.kind]}
-                                    </span>
-                                </span>
-                                <span className="ph-no-capture w-56 shrink-0">
-                                    <FilesInto account={account} onFile={(accountId) => onFile(account, accountId)} />
-                                </span>
-                            </li>
-                        ))}
-                    </ul>
-                </Skeleton>
-            </Dialog.Body>
-            <Dialog.Footer>
-                <Dialog.Close render={<Button />}>{copy.done}</Dialog.Close>
-            </Dialog.Footer>
-        </>
+        <SettingsDialogFrame
+            description={copy.resultBody}
+            footer={
+                <Button variant="default" onClick={onDone} type="button">
+                    {copy.done}
+                </Button>
+            }
+            onOpenChange={(next) => next || onDone()}
+            open
+            title={copy.resultTitle({ bank })}
+        >
+            {arriving ? (
+                <Skeleton className="rounded-app-sm h-20 w-full" />
+            ) : (
+                <ul className="border-app-rule rounded-app-sm min-w-0 border">
+                    {shown.map((account) => (
+                        <li
+                            className="border-app-rule flex min-w-0 flex-wrap items-center gap-3 border-b px-3 py-2.5 last:border-b-0"
+                            key={account.id}
+                        >
+                            <span className="min-w-28 flex-1">
+                                <b className="ph-no-capture block font-medium wrap-anywhere">
+                                    {account.name}
+                                    <Last4 last4={account.last4} />
+                                </b>
+                                <span className="text-app-muted text-app-label">{copy.kinds[account.kind]}</span>
+                            </span>
+                            <span className="ph-no-capture max-w-full min-w-0">
+                                <FilesInto account={account} onFile={(accountId) => onFile(account, accountId)} />
+                            </span>
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </SettingsDialogFrame>
     );
 }
 
-function FailedBody({ failure, bank, onRetry }: { bank: string; failure: Failure; onRetry: () => void }) {
+function FailedDialog({
+    bank,
+    failure,
+    onClose,
+    onRetry,
+}: {
+    bank: string;
+    failure: Failure;
+    onClose: () => void;
+    onRetry: () => void;
+}) {
     const copy = useIntlayer("dashboard-banks");
     return (
-        <>
-            <Dialog.Header>
-                <Dialog.Title>{copy.failedTitle({ bank })}</Dialog.Title>
-                <Dialog.Description>{copy.failures[failure]}</Dialog.Description>
-            </Dialog.Header>
-            <Dialog.Footer>
-                <Dialog.Close render={<Button variant="secondary" />}>{copy.notNow}</Dialog.Close>
-                <Button onClick={onRetry}>{copy.tryAgain}</Button>
-            </Dialog.Footer>
-        </>
+        <SettingsDialogFrame
+            description={copy.failures[failure]}
+            footer={
+                <>
+                    <Button onClick={onClose} type="button" variant="ghost">
+                        {copy.notNow}
+                    </Button>
+                    <Button variant="default" onClick={onRetry} type="button">
+                        {copy.tryAgain}
+                    </Button>
+                </>
+            }
+            onOpenChange={(next) => next || onClose()}
+            open
+            title={copy.failedTitle({ bank })}
+        >
+            {null}
+        </SettingsDialogFrame>
     );
 }
 
-type FileHandler = (account: Shown, accountId: string) => void;
+export type FileHandler = (account: Shown, accountId: string) => void;
 
-function useBankLink(accounts: readonly LinkedBankAccount[]) {
+export function useBankFiling(): FileHandler {
+    const copy = useIntlayer("dashboard-banks");
+    return async (shown, accountId) => {
+        try {
+            // SAFETY: account ids come from BankAccountView rows, so the string is the table's branded id.
+            const id = shown.id as LinkedBankAccount["id"];
+            const saved = await convexClient().mutation(api.banking.setFilesInto, { accountId, id });
+            if (!saved) {
+                toast.error(copy.filingFailed.value);
+            }
+        } catch {
+            toast.error(copy.filingFailed.value);
+        }
+    };
+}
+
+export function useBankLink(accounts: readonly LinkedBankAccount[]) {
     const copy = useIntlayer("dashboard-banks");
     const { locale } = useLocale();
     const labelOf = useCatchAllLabel();
@@ -495,7 +619,7 @@ function useBankLink(accounts: readonly LinkedBankAccount[]) {
                 } else if (stillExpired) {
                     fail("expired");
                 } else {
-                    toast(copy.signedInAgain({ bank }).value);
+                    toast.success(copy.signedInAgain({ bank }).value);
                 }
                 return;
             }
@@ -506,7 +630,7 @@ function useBankLink(accounts: readonly LinkedBankAccount[]) {
                 return;
             }
             default: {
-                fail("failed");
+                fail("unavailable");
             }
         }
     };
@@ -529,7 +653,87 @@ function useBankLink(accounts: readonly LinkedBankAccount[]) {
     };
 }
 
-export function Banks({ children, header }: { children?: ReactNode; header?: ComponentType<{ action: ReactNode }> }) {
+export function BankLinkDialogs({
+    accounts,
+    link,
+    onFile,
+}: {
+    accounts: readonly LinkedBankAccount[];
+    link: ReturnType<typeof useBankLink>;
+    onFile: FileHandler;
+}) {
+    const { step } = link;
+    const fresh = step?.kind === "result" ? accounts.filter((account) => step.added.has(account.id)) : [];
+    if (step === null) {
+        return null;
+    }
+    if (step.kind === "link") {
+        return (
+            <LinkDialog
+                accounts={accounts}
+                onCancel={() => link.setStep(null)}
+                onContinue={(institution) => link.setStep({ institution, kind: "consent", request: step.request })}
+                request={step.request}
+            />
+        );
+    }
+    if (step.kind === "consent") {
+        const bank =
+            accounts.find((account) => account.id === step.request.repair)?.institution ?? step.institution.name;
+        return (
+            <ConsentDialog
+                bank={bank}
+                institution={step.institution}
+                onCancel={() => link.setStep(null)}
+                onContinue={() => {
+                    void link.run(step.institution, step.request);
+                }}
+            />
+        );
+    }
+    if (step.kind === "result") {
+        return (
+            <ResultDialog
+                accounts={fresh}
+                bank={step.bank}
+                expected={step.added.size}
+                onDone={() => link.setStep(null)}
+                onFile={onFile}
+            />
+        );
+    }
+    return (
+        <FailedDialog
+            bank={step.bank}
+            failure={step.failure}
+            onClose={() => link.setStep(null)}
+            onRetry={() => {
+                if (step.failure === "retired" || step.failure === "unavailable") {
+                    link.open(step.request);
+                    return;
+                }
+                void link.run(step.institution, step.request);
+            }}
+        />
+    );
+}
+
+function BankPlaceholder() {
+    return (
+        <div className="border-app-rule flex min-w-0 flex-col gap-2 border-b py-3 last:border-b-0">
+            <div className="flex items-center gap-2.5">
+                <Skeleton className="rounded-app-sm size-8 shrink-0" />
+                <div className="flex flex-col gap-1.5">
+                    <Skeleton className="h-4 w-32" />
+                    <Skeleton className="h-3 w-24" />
+                </div>
+            </div>
+            <Skeleton className="rounded-app-sm h-8 w-full" />
+        </div>
+    );
+}
+
+export function Banks() {
     const copy = useIntlayer("dashboard-banks");
     const query = useQuery(bankOverviewQuery);
     const { data } = query;
@@ -537,42 +741,20 @@ export function Banks({ children, header }: { children?: ReactNode; header?: Com
     const failure = firstLoad.error ?? new Error("The banks did not load");
     const failed = query.isError;
     const firstLoadFailed = firstLoad.error !== null && data === undefined;
+    const unavailable = !BANKING_READY || data?.access === "unavailable" || (data === null && !query.isPending);
+    const loading = (data === undefined || (data === null && query.isPending)) && !firstLoadFailed;
     const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
     const [unlinking, setUnlinking] = useState<Shown | null>(null);
     const [unlinkOpen, setUnlinkOpen] = useState(false);
     const accounts = (data?.accounts ?? []).filter(({ id }) => !gone.has(id));
     const link = useBankLink(accounts);
-    const Header = header;
+    const file = useBankFiling();
 
-    if (!BANKING_READY || data === null || data?.access === "unavailable") {
-        return (
-            <Tray>
-                {Header ? <Header action={null} /> : null}
-                {children}
-            </Tray>
-        );
-    }
     const canLink = data?.access === "allowed";
     const groups: readonly InstitutionGroup[] = byInstitution(accounts);
-    const real = (shown: Shown) => accounts.find((account) => account.id === shown.id);
-
-    const file: FileHandler = async (shown, accountId) => {
-        const account = real(shown);
-        if (!account) {
-            return;
-        }
-        try {
-            const saved = await convexClient().mutation(api.banking.setFilesInto, { accountId, id: account.id });
-            if (!saved) {
-                toast.error(copy.filingFailed.value);
-            }
-        } catch {
-            toast.error(copy.filingFailed.value);
-        }
-    };
 
     const unlink = async (shown: Shown) => {
-        const account = real(shown);
+        const account = accounts.find((row) => row.id === shown.id);
         setUnlinkOpen(false);
         if (!account) {
             return;
@@ -589,171 +771,130 @@ export function Banks({ children, header }: { children?: ReactNode; header?: Com
             .action(api.banking.unlink, { id: account.id })
             .catch(() => false);
         if (unlinked) {
-            toast(copy.unlinked({ account: name }).value);
+            toast.success(copy.unlinked({ account: name }).value);
             return;
         }
         restore();
         toast.error(copy.unlinkFailed({ account: name }).value);
     };
 
-    const linkButton = (variant: "default" | "outline") =>
-        canLink ? (
-            <Button
-                disabled={link.busy}
-                onClick={() => link.open({ query: "", repair: null })}
-                size="sm"
-                variant={variant}
-            >
-                {variant === "outline" ? <HugeiconsIcon icon={BankIcon} size={15} /> : null}
-                {link.busy ? copy.linking : copy.link}
-            </Button>
-        ) : null;
+    const linkButton = (
+        <Button
+            className="max-sm:h-11"
+            disabled={link.busy}
+            onClick={() => link.open({ query: "", repair: null })}
+            size="sm"
+            variant="outline"
+        >
+            {link.busy ? copy.linking : copy.link}
+        </Button>
+    );
 
-    const { step } = link;
-    const fresh = step?.kind === "result" ? accounts.filter((account) => step.added.has(account.id)) : [];
-    let headerAction: ReactNode = null;
-    if (!firstLoadFailed && (accounts.length > 0 || data === undefined)) {
-        headerAction = linkButton("default");
+    const action =
+        unavailable || firstLoadFailed ? null : (
+            <span className="flex items-center gap-2">
+                {loading || accounts.length === 0 ? null : (
+                    <span className="font-app-mono tabular-nums">{copy.accountsCount({ count: accounts.length })}</span>
+                )}
+                {canLink ? linkButton : null}
+            </span>
+        );
+
+    let bankBody: ReactNode = null;
+    if (firstLoadFailed) {
+        bankBody = (
+            <LoadError
+                error={failure}
+                kind="dock"
+                onRetry={() => query.refetch()}
+                retrying={firstLoad.retrying}
+                title={copy.searchFailed}
+                works={copy.works}
+            />
+        );
+    } else if (unavailable) {
+        bankBody = (
+            <div className="py-3">
+                <span className="text-app-body block font-medium">{copy.noAccessTitle}</span>
+                <span className="text-app-muted text-app-label mt-0.5 block leading-[1.45]">{copy.noAccessBody}</span>
+            </div>
+        );
+    } else if (loading) {
+        bankBody = (
+            <div>
+                <BankPlaceholder />
+                <BankPlaceholder />
+            </div>
+        );
+    } else if (accounts.length === 0) {
+        bankBody = (
+            <Empty
+                action={canLink ? linkButton : undefined}
+                body={copy.emptyBody}
+                kind="dock"
+                title={copy.emptyTitle}
+            />
+        );
+    } else {
+        bankBody = (
+            <div>
+                {groups.map((group) => (
+                    <BankGroup
+                        canSignIn={canLink && !link.busy}
+                        group={group}
+                        key={group.institution}
+                        onFile={file}
+                        onSignIn={(account) => {
+                            const target = accounts.find((row) => row.id === account.id);
+                            if (target) {
+                                link.open({
+                                    query: group.institution,
+                                    repair: target.id,
+                                });
+                            }
+                        }}
+                        onUnlink={(account) => {
+                            setUnlinking(account);
+                            setUnlinkOpen(true);
+                        }}
+                    />
+                ))}
+            </div>
+        );
     }
 
     return (
         <>
-            <Tray>
-                {Header ? <Header action={headerAction} /> : null}
-                <Skeleton loading={data === undefined && !firstLoadFailed}>
-                    <SettingsCard
-                        action={
-                            data === undefined ? null : (
-                                <span className="text-app-muted text-app-caption font-app-mono tabular-nums">
-                                    {copy.accountsCount({ count: accounts.length })}
-                                </span>
-                            )
-                        }
-                        footer={
-                            accounts.length > 0 ? (
-                                <span className="flex w-full flex-wrap items-center justify-between gap-2">
-                                    <span className="text-app-muted">{copy.footer}</span>
-                                    <SiteLink
-                                        className="text-foreground underline underline-offset-2"
-                                        target="_blank"
-                                        to="/privacy"
-                                    >
-                                        {copy.privacy}
-                                    </SiteLink>
-                                </span>
-                            ) : null
-                        }
-                        title={copy.banks}
-                    >
-                        {firstLoadFailed ? (
-                            <LoadError
-                                error={failure}
-                                kind="dock"
-                                onRetry={() => query.refetch()}
-                                retrying={firstLoad.retrying}
-                                title={copy.searchFailed}
-                                works={copy.works}
-                            />
-                        ) : (
-                            <>
-                                {failed ? (
-                                    <StaleLine
-                                        at={query.dataUpdatedAt}
-                                        error={failure}
-                                        onRetry={() => query.refetch()}
-                                        retrying={query.isFetching}
-                                        works={copy.works}
-                                    />
-                                ) : null}
-                                <div>
-                                    {data !== undefined && accounts.length === 0 ? (
-                                        <Row
-                                            hint={copy.emptyBody}
-                                            label={copy.emptyTitle}
-                                            leading={
-                                                <span className="bg-app-fill text-muted-foreground rounded-app-sm grid size-8 shrink-0 place-items-center">
-                                                    <HugeiconsIcon icon={BankIcon} size={16} />
-                                                </span>
-                                            }
-                                        >
-                                            {linkButton("default")}
-                                        </Row>
-                                    ) : (
-                                        <BankTable>
-                                            {data === undefined ? (
-                                                <BankGroup
-                                                    canSignIn={false}
-                                                    group={SAMPLE_GROUP}
-                                                    onFile={NOOP}
-                                                    onSignIn={NOOP}
-                                                    onUnlink={NOOP}
-                                                />
-                                            ) : (
-                                                groups.map((group) => (
-                                                    <BankGroup
-                                                        canSignIn={canLink && !link.busy}
-                                                        group={group}
-                                                        key={group.institution}
-                                                        onFile={file}
-                                                        onSignIn={(account) => {
-                                                            const target = real(account);
-                                                            if (target) {
-                                                                link.open({
-                                                                    query: group.institution,
-                                                                    repair: target.id,
-                                                                });
-                                                            }
-                                                        }}
-                                                        onUnlink={(account) => {
-                                                            setUnlinking(account);
-                                                            setUnlinkOpen(true);
-                                                        }}
-                                                    />
-                                                ))
-                                            )}
-                                        </BankTable>
-                                    )}
-                                </div>
-                            </>
-                        )}
-                    </SettingsCard>
-                </Skeleton>
-                {children}
-            </Tray>
-            <Dialog onOpenChange={(next) => next || link.setStep(null)} open={step !== null}>
-                <DialogContent size={DIALOG_SIZE[step?.kind ?? "link"]}>
-                    {step?.kind === "link" ? (
-                        <LinkBody
-                            onCancel={() => link.setStep(null)}
-                            onContinue={(institution) => link.run(institution, step.request)}
-                            providers={searchProviders(step.request.repair, accounts)}
-                            request={step.request}
-                        />
-                    ) : null}
-                    {step?.kind === "result" ? (
-                        <ResultBody accounts={fresh} bank={step.bank} expected={step.added.size} onFile={file} />
-                    ) : null}
-                    {step?.kind === "failed" ? (
-                        <FailedBody
-                            bank={step.bank}
-                            failure={step.failure}
-                            onRetry={() =>
-                                step.failure === "retired"
-                                    ? link.open(step.request)
-                                    : link.run(step.institution, step.request)
-                            }
-                        />
-                    ) : null}
-                </DialogContent>
-            </Dialog>
-            <ConfirmDialog
+            <SettingsSection action={action} field="connections.banks" title={copy.banks}>
+                {failed && !firstLoadFailed && !unavailable ? (
+                    <StaleLine
+                        at={query.dataUpdatedAt}
+                        error={failure}
+                        onRetry={() => query.refetch()}
+                        retrying={query.isFetching}
+                        works={copy.works}
+                    />
+                ) : null}
+                {bankBody}
+                {!firstLoadFailed && !unavailable && !loading && accounts.length > 0 ? (
+                    <div className="border-app-rule text-app-muted text-app-label flex flex-wrap items-center justify-between gap-2 border-t py-3 leading-[1.45]">
+                        <span className="min-w-0">{copy.footer}</span>
+                        <SiteLink className="text-app-ink underline underline-offset-2" target="_blank" to="/privacy">
+                            {copy.privacy}
+                        </SiteLink>
+                    </div>
+                ) : null}
+            </SettingsSection>
+            <BankLinkDialogs accounts={accounts} link={link} onFile={file} />
+            <SettingsConfirmDialog
                 action={copy.unlinkAction}
                 body={copy.unlinkBody}
                 cancel={copy.cancel}
                 onAction={() => {
                     if (unlinking) {
-                        void unlink(unlinking);
+                        return unlink(unlinking);
                     }
+                    return undefined;
                 }}
                 onOpenChange={(next) => next || setUnlinkOpen(false)}
                 open={unlinkOpen}

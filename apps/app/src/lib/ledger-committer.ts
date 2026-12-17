@@ -2,7 +2,7 @@ import type { PushRow } from "@outlayr/backend/confect/sync";
 import { createTransaction } from "@tanstack/react-db";
 import type { DbClient } from "@tanstack/react-db";
 
-import { ledgerCollections, ledgerSync } from "./ledger-db";
+import { ledgerCollections, ledgerSync, showMeta } from "./ledger-db";
 import { profileOf, pushRows } from "./ledger-write";
 import { limitTriggerOf, openPaywall } from "./paywall-trigger";
 import { unsentKeys, unsentPrefix, keepUnsent, onUnsentStop, unsentWritesStopped } from "./unsent";
@@ -229,7 +229,9 @@ function createCommitter(db: DbClient, userId: string | undefined): LedgerCommit
         const show = (shown: readonly PushRow[]) => {
             transaction.mutate(() => {
                 for (const row of shown) {
-                    if (isShown(row)) {
+                    if (row.table === "appMeta") {
+                        showMeta(db, { key: row.localId, updatedAt: row.updatedAt, value: row.fields.value });
+                    } else if (isShown(row)) {
                         showRow(db, row);
                     }
                 }

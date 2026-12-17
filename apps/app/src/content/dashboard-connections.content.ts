@@ -260,6 +260,19 @@ const dashboardConnections = {
                 ko: "{{name}} 연결을 해제했어요",
             })
         ),
+        disconnecting: t({
+            en: "Disconnecting…",
+            de: "Wird getrennt…",
+            es: "Desconectando…",
+            "es-ES": "Desconectando…",
+            fr: "Déconnexion…",
+            pt: "Desconectando…",
+            "pt-PT": "A desligar…",
+            it: "Disconnessione…",
+            nl: "Loskoppelen…",
+            ja: "切断しています…",
+            ko: "연결 해제 중…",
+        }),
         disconnectFailed: t({
             en: "Couldn't disconnect. Try again.",
             de: "Trennen hat nicht geklappt. Versuch es noch mal.",

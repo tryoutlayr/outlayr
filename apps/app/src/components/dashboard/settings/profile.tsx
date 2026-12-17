@@ -1,12 +1,9 @@
 import Copy01Icon from "@hugeicons/core-free-icons/Copy01Icon";
 import DoorOpenIcon from "@hugeicons/core-free-icons/DoorOpenIcon";
-import Link01Icon from "@hugeicons/core-free-icons/Link01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { api } from "@outlayr/backend/convex/_generated/api";
 import { useMirror } from "@outlayr/shared/lifecycle";
 import { useMatch } from "@tanstack/react-router";
-import { Avatar } from "panelui-web/avatar";
-import { Button } from "panelui-web/button";
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
@@ -14,19 +11,17 @@ import { toast } from "sonner";
 
 import { figureOf, foldFees } from "@/components/dashboard/home/rows";
 import { ProfileEditor } from "@/components/dashboard/profile/editor";
-import { PERSONAL_LOOK, ProfileTile } from "@/components/dashboard/profile/tile";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Button } from "@/components/ui/button";
 import { convexClient } from "@/lib/convex";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { authorBucket, authorId, FORMER_AUTHORS, unsentOf } from "@/lib/profile-authors";
 import { noteProfileDeleted } from "@/lib/profile-loss";
-import { activeProfileOf, profileLook, useLedgerProfiles } from "@/lib/profile-registry";
-import type { LedgerProfile, ProfileLook } from "@/lib/profile-registry";
+import { activeProfileOf, useLedgerProfiles } from "@/lib/profile-registry";
+import type { LedgerProfile } from "@/lib/profile-registry";
 import {
     PROFILE_SEAT_LIMIT,
-    joinedLook,
     joinedProfileOf,
     ownerOf,
     profileInviteLink,
@@ -41,7 +36,9 @@ import { deleteProfile } from "@/lib/profile-writes";
 import { settleJob } from "@/lib/settle";
 import { cn } from "@/lib/utils";
 
-import { Row, SectionHead, SettingsCard, Tray } from "./parts";
+import { SettingsConfirmDialog } from "./dialog-footer";
+import { SectionHead, SettingRow, SettingsSection } from "./parts";
+import { SETTING_FIELD_IDS } from "./registry";
 
 const formatDay = (locale: string, ms: number) =>
     new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(ms));
@@ -50,16 +47,6 @@ const formatMonth = (locale: string, day: string) =>
     new Intl.DateTimeFormat(locale, { month: "long", timeZone: "UTC" }).format(
         new Date(`${day.slice(0, 7)}-01T00:00:00Z`)
     );
-
-const lookOf = (active: LedgerProfile | null, joined: JoinedProfile | null): ProfileLook => {
-    if (active !== null) {
-        return profileLook(active);
-    }
-    if (joined !== null) {
-        return joinedLook(joined);
-    }
-    return PERSONAL_LOOK;
-};
 
 /** A member's net for the month: kept money reads income, overspending reads spend. */
 const splitTone = (total: number) => {
@@ -75,57 +62,101 @@ const splitTone = (total: number) => {
 const nameOf = (active: LedgerProfile | null, joined: JoinedProfile | null, personal: string) =>
     active?.name ?? joined?.look.name ?? personal;
 
+const DANGER_TEXT =
+    "text-destructive hover:text-destructive h-auto px-0 text-app-label font-medium hover:bg-transparent hover:underline";
+
+async function copyText(text: string) {
+    try {
+        await navigator.clipboard.writeText(text);
+        return true;
+    } catch {
+        return false;
+    }
+}
+
 function InviteCard({
     code,
     expiresAt,
     failed,
     full,
-    link,
-    onCopy,
+    name,
+    onRetry,
     seats,
 }: {
     code: string | null;
     expiresAt: number | null;
     failed: boolean;
     full: boolean;
-    link: string;
-    onCopy: () => void;
+    name: string;
+    onRetry: () => void;
     seats: number;
 }) {
     const copy = useIntlayer("profile-sharing");
+    const { retry } = useIntlayer("dashboard-settings").frame;
     const { locale } = useLocale();
+    const [copyFailed, setCopyFailed] = useState(false);
     if (full) {
         return (
-            <SettingsCard title={copy.invite.title}>
-                <Row hint={copy.invite.full({ limit: String(PROFILE_SEAT_LIMIT) })} label={copy.invite.title} />
-            </SettingsCard>
+            <SettingsSection title={copy.invite.title}>
+                <SettingRow hint={copy.invite.full({ limit: String(PROFILE_SEAT_LIMIT) })} label={copy.invite.title} />
+            </SettingsSection>
         );
     }
     const expires = expiresAt === null ? null : copy.invite.expires({ date: formatDay(locale, expiresAt) }).value;
     const left = copy.invite.seatsLeft({ count: String(seats) }).value;
-    const shown = link.replace(/^https?:\/\//u, "");
+    const hint = `${expires === null ? "" : `${expires} · `}${left}. ${copy.invite.anyone.value}`;
+    const copyLink = () => {
+        if (code === null) {
+            return;
+        }
+        setCopyFailed(false);
+        void copyText(profileInviteLink(code)).then((ok) => {
+            if (ok) {
+                toast.success(copy.invite.copied.value);
+                return;
+            }
+            setCopyFailed(true);
+            toast.error(copy.invite.copyFailed.value);
+        });
+    };
     return (
-        <SettingsCard title={copy.invite.title}>
-            <Row
-                hint={`${expires === null ? "" : `${expires} · `}${left}. ${copy.invite.anyone.value}`}
-                label={
-                    <span className="flex min-w-0 items-start gap-2">
-                        <HugeiconsIcon
-                            className="text-muted-foreground mt-0.5 shrink-0"
-                            icon={Link01Icon}
-                            strokeWidth={2}
-                        />
-                        <span className="text-app-label min-w-0 font-mono wrap-anywhere">{shown || "-"}</span>
-                    </span>
+        <SettingsSection title={copy.invite.title}>
+            <SettingRow
+                hint={
+                    <>
+                        <span className="block">{hint}</span>
+                        {failed ? (
+                            <span className="text-destructive mt-1 block" role="alert">
+                                {copy.invite.failed}
+                            </span>
+                        ) : null}
+                        {copyFailed ? (
+                            <span className="text-destructive mt-1 block" role="alert">
+                                {copy.invite.copyFailed}
+                            </span>
+                        ) : null}
+                    </>
                 }
+                label={copy.inviteTo({ name })}
             >
-                <Button disabled={code === null} onClick={onCopy} size="sm" variant="outline">
-                    <HugeiconsIcon icon={Copy01Icon} strokeWidth={2} />
+                {failed ? (
+                    <Button onClick={onRetry} size="sm" variant="outline">
+                        {retry}
+                    </Button>
+                ) : null}
+                <Button
+                    className="ms-1"
+                    data-setting-control=""
+                    disabled={code === null}
+                    onClick={copyLink}
+                    size="sm"
+                    variant="outline"
+                >
+                    <HugeiconsIcon icon={Copy01Icon} size={15} strokeWidth={2} />
                     {copy.invite.copy}
                 </Button>
-            </Row>
-            {failed ? <Row hint={copy.invite.failed} label={copy.invite.title} /> : null}
-        </SettingsCard>
+            </SettingRow>
+        </SettingsSection>
     );
 }
 
@@ -140,13 +171,13 @@ function MemberView({ member, onRemove, you }: { member: ProfileMember; onRemove
         hint = copy.members.joined({ date: formatDay(locale, member.joinedAt) }).value;
     }
     return (
-        <Row hint={hint} label={you ? copy.members.you.value : name} leading={<Avatar name={name} size="sm" />}>
+        <SettingRow hint={hint} label={you ? copy.members.you.value : name}>
             {onRemove ? (
-                <Button onClick={onRemove} size="sm" variant="destructive">
+                <Button data-setting-control="" onClick={onRemove} size="sm" variant="outline">
                     {copy.members.remove}
                 </Button>
             ) : null}
-        </Row>
+        </SettingRow>
     );
 }
 
@@ -190,28 +221,27 @@ function MonthSplit({ members, viewerId }: { members: ProfileMembersView; viewer
             : []),
     ];
     return (
-        <SettingsCard title={copy.month.title({ month: formatMonth(locale, ledger.today) })}>
+        <SettingsSection title={copy.month.title({ month: formatMonth(locale, ledger.today) })}>
             {splits.map((split) => {
                 const name = split.name ?? copy.memberUnknown.value;
                 return (
-                    <Row
+                    <SettingRow
                         hint={copy.month.entries({ count: split.count })}
                         key={split.id}
                         label={split.id === viewerId ? copy.members.you : name}
-                        leading={<Avatar name={name} size="sm" />}
                     >
                         <span
                             className={cn(
-                                "font-mono font-medium whitespace-nowrap tabular-nums",
+                                "font-app-mono font-medium whitespace-nowrap tabular-nums",
                                 splitTone(split.total)
                             )}
                         >
                             {money(split.total, ledger.currency, "always")}
                         </span>
-                    </Row>
+                    </SettingRow>
                 );
             })}
-        </SettingsCard>
+        </SettingsSection>
     );
 }
 
@@ -219,7 +249,6 @@ function DetailsCard({
     active,
     joined,
     name,
-    look,
     ownerId,
     viewerId,
     onEdit,
@@ -227,7 +256,6 @@ function DetailsCard({
     active: LedgerProfile | null;
     joined: JoinedProfile | null;
     name: string;
-    look: ProfileLook;
     ownerId: string | null;
     viewerId: string | null;
     onEdit: () => void;
@@ -248,80 +276,64 @@ function DetailsCard({
     }
     if (active === null && joined === null) {
         return (
-            <SettingsCard title={copy.details}>
-                <Row
-                    hint={copy.personalLocked}
-                    label={copy.personal}
-                    leading={<ProfileTile look={PERSONAL_LOOK} size="xl" />}
-                />
-            </SettingsCard>
+            <SettingsSection title={copy.details}>
+                <SettingRow field={SETTING_FIELD_IDS.profileName} hint={copy.personalLocked} label={copy.personal} />
+                <SettingRow label={sharing.details.currency}>
+                    <span className="text-app-body">{ledger.currency}</span>
+                </SettingRow>
+                <SettingRow label={sharing.details.owner}>
+                    <span className="text-app-body">{sharing.details.you}</span>
+                </SettingRow>
+            </SettingsSection>
         );
     }
     return (
-        <SettingsCard
-            action={
-                active === null ? null : (
-                    <Button onClick={onEdit} size="sm" variant="outline">
+        <SettingsSection title={copy.details}>
+            <SettingRow field={SETTING_FIELD_IDS.profileName} label={name}>
+                {active === null ? null : (
+                    <Button data-setting-control="" onClick={onEdit} size="sm" variant="outline">
                         {copy.edit}
                     </Button>
-                )
-            }
-            title={copy.details}
-        >
-            <Row label={name} leading={<ProfileTile look={look} size="xl" />} />
-            <Row label={sharing.details.currency}>
-                <span className="text-app-label font-mono tabular-nums">{ledger.currency}</span>
-            </Row>
-            {active === null ? null : (
-                <>
-                    <Row label={sharing.details.owner}>
-                        <span className="text-app-label">{sharing.details.you}</span>
-                    </Row>
-                    <Row label={sharing.details.created}>
-                        <span className="text-app-label font-mono tabular-nums">
-                            {formatDay(locale, active.dateCreated)}
-                        </span>
-                    </Row>
-                </>
+                )}
+            </SettingRow>
+            <SettingRow label={sharing.details.currency}>
+                <span className="text-app-body">{ledger.currency}</span>
+            </SettingRow>
+            <SettingRow label={sharing.details.owner}>
+                <span className="text-app-body">
+                    {active === null ? (owner ?? sharing.memberUnknown) : sharing.details.you}
+                </span>
+            </SettingRow>
+            {active === null ? (
+                <SettingRow label={sharing.details.logged({ count: ownEntries })} />
+            ) : (
+                <SettingRow label={sharing.details.created}>
+                    <span className="text-app-body">{formatDay(locale, active.dateCreated)}</span>
+                </SettingRow>
             )}
-            {joined === null ? null : (
-                <>
-                    <Row label={sharing.details.owner}>
-                        <span className="text-app-label">{owner ?? sharing.memberUnknown}</span>
-                    </Row>
-                    <Row label={sharing.details.logged({ count: ownEntries })} />
-                </>
-            )}
-        </SettingsCard>
+        </SettingsSection>
     );
 }
 
-function SharingSection({
+function InviteSection({
     active,
     enabled,
     members,
-    profileId,
-    viewerId,
 }: {
     active: LedgerProfile | null;
     enabled: boolean;
     members: ProfileMembersView | null | undefined;
-    profileId: string | null;
-    viewerId: string | null;
 }) {
-    const copy = useIntlayer("profiles");
     const sharing = useIntlayer("profile-sharing");
     const [issued, setIssued] = useState<{ code: string; expiresAt: number } | null>(null);
     const [inviteFailed, setInviteFailed] = useState(false);
-    const [removing, setRemoving] = useState<ProfileMember | null>(null);
-    const [busy, setBusy] = useState(false);
     const issuing = useRef(false);
     const seats = seatCountOf(members);
     const full = seats >= PROFILE_SEAT_LIMIT;
     const liveCode = members?.invite?.code ?? null;
     const invite = !full && issued !== null && issued.code === liveCode ? issued : null;
-    const inviteLink = invite === null ? "" : profileInviteLink(invite.code);
     const canInvite = enabled && active !== null && !full;
+    const profileName = active?.name ?? sharing.memberUnknown.value;
 
     const issue = () => {
         if (active === null || issuing.current) {
@@ -354,103 +366,39 @@ function SharingSection({
         }
     });
 
-    const copyLink = async () => {
-        if (inviteLink === "") {
-            return;
-        }
-        try {
-            await navigator.clipboard.writeText(inviteLink);
-            toast.success(sharing.invite.copied.value);
-        } catch {
-            toast.error(sharing.invite.copyFailed.value);
-        }
-    };
-
-    const remove = () => {
-        if (removing === null || profileId === null || busy) {
-            return;
-        }
-        setBusy(true);
-        return settleJob(
-            async () => {
-                await convexClient().mutation(api.profileSharing.removeMember, {
-                    memberId: removing.id,
-                    profileId,
-                });
-                setRemoving(null);
-            },
-            {
-                done: () => setBusy(false),
-                failed: () => toast.error(sharing.members.removeFailed.value),
-            }
-        );
-    };
-
-    const role = members?.role ?? "member";
-    const showMembers = profileId !== null && members != null && (enabled || members.role === "member");
-    return (
-        <>
-            {showMembers ? (
-                <SettingsCard
-                    action={
-                        <span className="text-muted-foreground font-mono text-sm">
-                            {sharing.members.count({ count: String(seats), limit: String(PROFILE_SEAT_LIMIT) })}
-                        </span>
-                    }
-                    title={sharing.members.title}
-                >
-                    {members.members.map((member) => (
-                        <MemberView
-                            key={member.id}
-                            member={member}
-                            onRemove={role === "owner" && !member.owner ? () => setRemoving(member) : null}
-                            you={member.id === viewerId}
-                        />
-                    ))}
-                </SettingsCard>
-            ) : null}
-            {canInvite ? (
-                <InviteCard
-                    code={invite?.code ?? null}
-                    expiresAt={invite?.expiresAt ?? null}
-                    failed={inviteFailed}
-                    full={false}
-                    link={inviteLink}
-                    onCopy={() => copyLink().catch(() => undefined)}
-                    seats={PROFILE_SEAT_LIMIT - seats}
-                />
-            ) : null}
-            {enabled && active !== null && full ? (
-                <InviteCard
-                    code={null}
-                    expiresAt={null}
-                    failed={false}
-                    full
-                    link=""
-                    onCopy={() => undefined}
-                    seats={0}
-                />
-            ) : null}
-            {enabled && members != null && members.members.length > 1 ? (
-                <MonthSplit members={members} viewerId={viewerId} />
-            ) : null}
-            <ConfirmDialog
-                action={sharing.members.remove}
-                body={sharing.members.removeBody}
-                cancel={copy.cancel}
-                onAction={remove}
-                onOpenChange={(next) => (busy ? undefined : setRemoving(next ? removing : null))}
-                open={removing !== null}
-                title={sharing.members.removeTitle({ name: removing?.name ?? sharing.memberUnknown.value })}
-                tone="destructive"
+    if (canInvite) {
+        return (
+            <InviteCard
+                code={invite?.code ?? null}
+                expiresAt={invite?.expiresAt ?? null}
+                failed={inviteFailed}
+                full={false}
+                name={profileName}
+                onRetry={() => issue()}
+                seats={PROFILE_SEAT_LIMIT - seats}
             />
-        </>
-    );
+        );
+    }
+    if (enabled && active !== null && full) {
+        return (
+            <InviteCard
+                code={null}
+                expiresAt={null}
+                failed={false}
+                full
+                name={profileName}
+                onRetry={() => undefined}
+                seats={0}
+            />
+        );
+    }
+    return null;
 }
 
 export function ProfileSettings() {
     const copy = useIntlayer("profiles");
     const sharing = useIntlayer("profile-sharing");
+    const { sections } = useIntlayer("dashboard-settings");
     const loaded = useMatch({ from: "/_account/_app", select: (match) => match.loaderData, shouldThrow: false });
     const profileId = loaded?.profileId ?? null;
     const viewerId = loaded?.userId ?? null;
@@ -466,8 +414,11 @@ export function ProfileSettings() {
     const [confirming, setConfirming] = useState(false);
     const [leaving, setLeaving] = useState(false);
     const [busy, setBusy] = useState(false);
+    const [removing, setRemoving] = useState<ProfileMember | null>(null);
+    const [removingBusy, setRemovingBusy] = useState(false);
+    const [deleteFailed, setDeleteFailed] = useState(false);
+    const [leaveFailed, setLeaveFailed] = useState(false);
     const name = nameOf(active, joined, copy.personal.value);
-    const look = lookOf(active, joined);
     const memberCount = members?.members.length ?? 1;
     const ownerId = ownerOf(members)?.id ?? viewerId;
 
@@ -476,21 +427,22 @@ export function ProfileSettings() {
             return;
         }
         setBusy(true);
+        setDeleteFailed(false);
         try {
             await deleteProfile(active);
         } catch {
-            toast.error(copy.deleteFailed.value);
-            setConfirming(false);
+            setDeleteFailed(true);
             setBusy(false);
-            return;
+            toast.error(copy.deleteFailed.value);
+            throw new Error("delete failed");
         }
         noteProfileDeleted(active.id);
         try {
             await removeProfileAndSwitch(active.id);
         } catch {
-            toast.error(copy.switchFailed.value);
-            setConfirming(false);
             setBusy(false);
+            toast.error(copy.switchFailed.value);
+            throw new Error("switch failed");
         }
     };
 
@@ -499,76 +451,151 @@ export function ProfileSettings() {
             return;
         }
         setBusy(true);
+        setLeaveFailed(false);
         if (!(await committer.flushAll())) {
             toast.error(sharing.leave.unsynced.value);
-            setLeaving(false);
+            setLeaveFailed(true);
             setBusy(false);
-            return;
+            throw new Error("unsynced");
         }
         try {
             await convexClient().mutation(api.profileSharing.leave, { profileId });
         } catch {
             toast.error(sharing.leave.failed.value);
-            setLeaving(false);
+            setLeaveFailed(true);
             setBusy(false);
-            return;
+            throw new Error("leave failed");
         }
         try {
             await removeProfileAndSwitch(profileId);
         } catch {
             toast.error(copy.switchFailed.value);
-            setLeaving(false);
+            setLeaveFailed(true);
             setBusy(false);
+            throw new Error("switch failed");
         }
     };
 
+    const removeMember = () => {
+        if (removing === null || profileId === null || removingBusy) {
+            return;
+        }
+        setRemovingBusy(true);
+        return convexClient()
+            .mutation(api.profileSharing.removeMember, {
+                memberId: removing.id,
+                profileId,
+            })
+            .then(() => {
+                setRemoving(null);
+            })
+            .catch(() => {
+                toast.error(sharing.members.removeFailed.value);
+                throw new Error("remove failed");
+            })
+            .finally(() => setRemovingBusy(false));
+    };
+
+    const role = members?.role ?? "member";
+    const showingMembers = profileId !== null && members != null && (enabled || members.role === "member");
+    const showingMonth = enabled && members != null && members.members.length > 1;
+    const seats = seatCountOf(members);
     return (
         <>
-            <Tray>
-                <SectionHead title={copy.title} />
+            <div className="flex min-w-0 flex-col gap-6 pb-8 max-sm:gap-5">
+                <SectionHead title={sections.profile} />
                 <DetailsCard
                     active={active}
                     joined={joined}
-                    look={look}
                     name={name}
                     onEdit={() => setEditing(true)}
                     ownerId={ownerId}
                     viewerId={viewerId}
                 />
-                <SharingSection
-                    active={active}
-                    enabled={enabled}
-                    members={members}
-                    profileId={profileId}
-                    viewerId={viewerId}
-                />
+                {showingMembers || showingMonth ? (
+                    <div className="grid min-w-0 gap-6 @3xl:grid-cols-2">
+                        {showingMembers && members != null ? (
+                            <SettingsSection
+                                action={sharing.members.count({
+                                    count: String(seats),
+                                    limit: String(PROFILE_SEAT_LIMIT),
+                                })}
+                                title={sharing.members.title}
+                            >
+                                {members.members.map((member) => (
+                                    <MemberView
+                                        key={member.id}
+                                        member={member}
+                                        onRemove={role === "owner" && !member.owner ? () => setRemoving(member) : null}
+                                        you={member.id === viewerId}
+                                    />
+                                ))}
+                            </SettingsSection>
+                        ) : null}
+                        {showingMonth ? <MonthSplit members={members} viewerId={viewerId} /> : null}
+                    </div>
+                ) : null}
+                <InviteSection active={active} enabled={enabled} members={members} />
                 {active === null ? null : (
-                    <SettingsCard title={copy.deleteProfile}>
-                        <Row
+                    <SettingsSection title={copy.deleteProfile}>
+                        <SettingRow
                             hint={
-                                memberCount > 1
-                                    ? sharing.deleteSharedBody({ count: String(memberCount) })
-                                    : copy.deleteBody
+                                <>
+                                    <span className="block">
+                                        {memberCount > 1
+                                            ? sharing.deleteSharedBody({ count: String(memberCount) })
+                                            : copy.deleteBody}
+                                    </span>
+                                    {deleteFailed ? (
+                                        <span className="text-destructive mt-1 block" role="alert">
+                                            {copy.deleteFailed}
+                                        </span>
+                                    ) : null}
+                                </>
                             }
                             label={copy.deleteProfile}
                         >
-                            <Button onClick={() => setConfirming(true)} size="sm" variant="destructive">
+                            <Button
+                                className={DANGER_TEXT}
+                                data-setting-control=""
+                                disabled={busy}
+                                onClick={() => setConfirming(true)}
+                                variant="ghost"
+                            >
                                 {copy.delete}
                             </Button>
-                        </Row>
-                    </SettingsCard>
+                        </SettingRow>
+                    </SettingsSection>
                 )}
                 {joined === null ? null : (
-                    <SettingsCard title={sharing.leave.label}>
-                        <Row hint={sharing.leave.hint} label={sharing.leave.label}>
-                            <Button onClick={() => setLeaving(true)} size="sm" variant="destructive">
-                                <HugeiconsIcon icon={DoorOpenIcon} strokeWidth={2} />
+                    <SettingsSection title={sharing.leave.label}>
+                        <SettingRow
+                            hint={
+                                <>
+                                    <span className="block">{sharing.leave.hint}</span>
+                                    {leaveFailed ? (
+                                        <span className="text-destructive mt-1 block" role="alert">
+                                            {sharing.leave.failed}
+                                        </span>
+                                    ) : null}
+                                </>
+                            }
+                            label={sharing.leave.label}
+                        >
+                            <Button
+                                className={DANGER_TEXT}
+                                data-setting-control=""
+                                disabled={busy}
+                                onClick={() => setLeaving(true)}
+                                variant="ghost"
+                            >
+                                <HugeiconsIcon icon={DoorOpenIcon} size={15} strokeWidth={2} />
                                 {sharing.leave.action}
                             </Button>
-                        </Row>
-                    </SettingsCard>
+                        </SettingRow>
+                    </SettingsSection>
                 )}
-            </Tray>
+            </div>
 
             {active && editing ? (
                 <ProfileEditor
@@ -580,7 +607,7 @@ export function ProfileSettings() {
                 />
             ) : null}
 
-            <ConfirmDialog
+            <SettingsConfirmDialog
                 action={copy.delete}
                 body={
                     <span className="flex flex-col gap-2">
@@ -590,25 +617,35 @@ export function ProfileSettings() {
                                 : copy.deleteBody}
                         </span>
                         <span className="text-app-muted">
-                            {copy.entries}: <span className="font-mono tabular-nums">{ledger.rows.length}</span>
+                            {copy.entries}: <span className="font-app-mono tabular-nums">{ledger.rows.length}</span>
                         </span>
                     </span>
                 }
                 cancel={copy.cancel}
-                onAction={() => removeProfile().catch(() => undefined)}
+                onAction={() => removeProfile()}
                 onOpenChange={(next) => (busy ? undefined : setConfirming(next))}
                 open={confirming}
                 title={copy.deleteTitle}
                 tone="destructive"
             />
-            <ConfirmDialog
+            <SettingsConfirmDialog
                 action={sharing.leave.action}
                 body={sharing.leave.body}
                 cancel={copy.cancel}
-                onAction={() => leave().catch(() => undefined)}
+                onAction={() => leave()}
                 onOpenChange={(next) => (busy ? undefined : setLeaving(next))}
                 open={leaving}
                 title={sharing.leave.title({ name })}
+                tone="destructive"
+            />
+            <SettingsConfirmDialog
+                action={sharing.members.remove}
+                body={sharing.members.removeBody}
+                cancel={copy.cancel}
+                onAction={removeMember}
+                onOpenChange={(next) => (removingBusy ? undefined : setRemoving(next ? removing : null))}
+                open={removing !== null}
+                title={sharing.members.removeTitle({ name: removing?.name ?? sharing.memberUnknown.value })}
                 tone="destructive"
             />
         </>

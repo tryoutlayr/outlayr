@@ -1,129 +1,156 @@
-import { ACCENT_PALETTE } from "@outlayr/money/accent";
+import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
+import ArrowUpRight01Icon from "@hugeicons/core-free-icons/ArrowUpRight01Icon";
+import { HugeiconsIcon } from "@hugeicons/react";
 import { chooseConsent, readConsent, subscribeConsent } from "@outlayr/shared/analytics";
 import { LANGUAGES } from "@outlayr/shared/i18n";
-import { chooseTheme, readTheme, subscribeTheme, THEMES } from "@outlayr/shared/theme";
-import { useContext, useId, useState, useSyncExternalStore } from "react";
+import { useId, useState, useSyncExternalStore } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
 import { SiteLink } from "@/components/site-link";
-import { Pick } from "@/components/ui/pick";
+import { Select, SelectContent, SelectIcon, SelectItem, SelectTrigger } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { chooseAiConsent, useAnyAiConsent } from "@/lib/ai-consent";
 import { DASHBOARD_LOCALES, chooseDashboardLocale } from "@/lib/dashboard-locale";
-import { LedgerSettingsContext, metaFlag, useDisplayFormat, useMeta } from "@/lib/ledger-settings";
+import { metaFlag, useMeta } from "@/lib/ledger-settings";
 
 import { SuggestDialog } from "./about/suggest";
-import { Choice, Row, SectionHead, SettingsCard, Swatches, ToggleRow, Tray, useSaveSettings } from "./parts";
+import { instantStatusText, useInstantSetting } from "./instant-save";
+import { SectionHead, SettingRow, SettingsSection } from "./parts";
+import { AccentRow, AnimatedChartsRow, IncomeTrackingRow, ShowCentsRow, ThemeRow } from "./quick-controls";
+import { SETTING_FIELD_IDS } from "./registry";
 
-const SAMPLE_AMOUNT = 1284;
+const PAGE = "flex min-w-0 flex-col gap-6 pb-8 max-sm:gap-5";
+const STACK = "flex min-w-0 flex-col gap-6 max-sm:gap-5";
+const LINK_ROW =
+    "border-app-rule hover:bg-app-hover focus-visible:bg-app-hover focus-visible:ring-app-tint/25 text-app-body text-app-ink flex min-h-11 w-full items-center gap-3 py-2 text-left font-medium outline-none focus-visible:ring-2";
 
 export function Preferences() {
     const copy = useIntlayer("dashboard-settings");
     return (
-        <Tray>
+        <div className={PAGE}>
             <SectionHead title={copy.sections.preferences} />
-            <MoneyCard />
-            <AppearanceCard />
-            <UpcomingCard />
-            <PrivacyCard />
-            <HelpCard />
-        </Tray>
+            <div className="grid min-w-0 gap-6 @3xl:grid-cols-2 @3xl:gap-8">
+                <div className={STACK}>
+                    <MoneySection />
+                    <AppearanceSection />
+                    <UpcomingSection />
+                </div>
+                <div className={STACK}>
+                    <PrivacySection />
+                    <HelpSection />
+                </div>
+            </div>
+        </div>
     );
 }
 
-function MoneyCard() {
+function MoneySection() {
     const { money: copy } = useIntlayer("dashboard-settings");
-    const { currency, incomeTracking, showCents } = useContext(LedgerSettingsContext);
-    const { money } = useDisplayFormat();
-    const save = useSaveSettings();
     return (
-        <SettingsCard
-            action={
-                <span className="text-app-muted text-app-label font-app-mono tabular-nums">
-                    {money(SAMPLE_AMOUNT, currency)}
-                </span>
-            }
-            title={copy.title}
-        >
-            <ToggleRow
-                checked={showCents}
-                label={copy.showCents.value}
-                onChange={(next) => save({ showCents: String(next) })}
-            />
-            <ToggleRow
-                checked={incomeTracking}
-                label={copy.incomeTracking.value}
-                onChange={(next) => save({ incomeTracking: String(next) })}
-            />
-        </SettingsCard>
+        <SettingsSection title={copy.title}>
+            <ShowCentsRow />
+            <IncomeTrackingRow />
+        </SettingsSection>
     );
 }
 
-function AppearanceCard() {
+function AppearanceSection() {
     const { appearance: copy } = useIntlayer("dashboard-settings");
-    const { accent, animatedCharts } = useContext(LedgerSettingsContext);
-    const theme = useSyncExternalStore(subscribeTheme, readTheme, () => "system" as const);
-    const save = useSaveSettings();
     return (
-        <SettingsCard title={copy.title}>
-            <Row hint={copy.themeHint} label={copy.theme}>
-                <Choice
-                    label={copy.theme.value}
-                    onChange={chooseTheme}
-                    options={THEMES.map((value) => ({ label: copy[value].value, value }))}
-                    value={theme}
-                />
-            </Row>
-            <Row hint={copy.accents[accent.key]} label={copy.accent}>
-                <Swatches
-                    className="flex w-fit shrink-0 gap-2"
-                    label={copy.accent.value}
-                    onChange={(next) => {
-                        const picked = ACCENT_PALETTE.find((option) => option.key === next);
-                        if (picked) {
-                            save({ accentColor: String(picked.value) });
-                        }
-                    }}
-                    options={ACCENT_PALETTE.map((option) => ({
-                        color: `light-dark(${option.light}, ${option.dark})`,
-                        label: copy.accents[option.key].value,
-                        value: option.key,
-                    }))}
-                    value={accent.key}
-                />
-            </Row>
-            <LanguageRow />
-            <ToggleRow
-                checked={animatedCharts}
-                label={copy.animatedCharts.value}
-                onChange={(next) => save({ animatedCharts: String(next) })}
-            />
-        </SettingsCard>
+        <SettingsSection title={copy.title}>
+            <ThemeRow />
+            <AccentRow />
+            <AnimatedChartsRow />
+        </SettingsSection>
     );
 }
 
-function UpcomingCard() {
-    const { upcoming: copy } = useIntlayer("dashboard-settings");
+function UpcomingSection() {
+    const full = useIntlayer("dashboard-settings");
+    const copy = full.upcoming;
     const meta = useMeta();
-    const show = metaFlag(meta, "showUpcoming", true);
-    const save = useSaveSettings();
+    const show = useInstantSetting("showUpcoming", String(metaFlag(meta, "showUpcoming", true)), (value) =>
+        value === "true"
+            ? { showUpcoming: "true", showUpcomingSoon: String(metaFlag(meta, "showUpcomingSoon", false)) }
+            : { showUpcoming: "false", showUpcomingSoon: "false" }
+    );
+    const soon = useInstantSetting("showUpcomingSoon", String(metaFlag(meta, "showUpcomingSoon", false)));
+    const shown = show.value === "true";
     return (
-        <SettingsCard title={copy.title}>
-            <ToggleRow
-                checked={show}
+        <SettingsSection title={copy.title}>
+            <SettingRow
+                field={SETTING_FIELD_IDS.preferencesUpcomingShow}
                 hint={copy.showHint}
-                label={copy.show.value}
-                onChange={(next) =>
-                    save(next ? { showUpcoming: "true" } : { showUpcoming: "false", showUpcomingSoon: "false" })
-                }
-            />
-            {show ? (
-                <ToggleRow
-                    checked={metaFlag(meta, "showUpcomingSoon", false)}
-                    label={copy.soon.value}
-                    onChange={(next) => save({ showUpcomingSoon: String(next) })}
+                label={copy.show}
+                restoring={show.restoring}
+                status={instantStatusText(show.status, full.frame.saving.value, full.frame.saved.value)}
+            >
+                <Switch
+                    aria-label={copy.show.value}
+                    checked={shown}
+                    data-setting-control=""
+                    onCheckedChange={(next) => show.set(String(next))}
                 />
+            </SettingRow>
+            {shown ? (
+                <SettingRow
+                    field={SETTING_FIELD_IDS.preferencesUpcomingSoon}
+                    label={copy.soon}
+                    restoring={soon.restoring}
+                    status={instantStatusText(soon.status, full.frame.saving.value, full.frame.saved.value)}
+                >
+                    <Switch
+                        aria-label={copy.soon.value}
+                        checked={soon.value === "true"}
+                        data-setting-control=""
+                        onCheckedChange={(next) => soon.set(String(next))}
+                    />
+                </SettingRow>
             ) : null}
-        </SettingsCard>
+        </SettingsSection>
+    );
+}
+
+function PrivacySection() {
+    const full = useIntlayer("dashboard-settings");
+    const copy = full.privacy;
+    const meta = useMeta();
+    const consent = useSyncExternalStore(subscribeConsent, readConsent, () => null);
+    const aiConsent = useAnyAiConsent();
+    const smartFill = useInstantSetting("aiEnrichment", String(metaFlag(meta, "aiEnrichment", true)));
+    return (
+        <SettingsSection title={copy.title}>
+            <SettingRow field={SETTING_FIELD_IDS.preferencesAnalytics} label={copy.analytics}>
+                <Switch
+                    aria-label={copy.analytics.value}
+                    checked={consent === "granted"}
+                    data-setting-control=""
+                    onCheckedChange={chooseConsent}
+                />
+            </SettingRow>
+            <SettingRow
+                field={SETTING_FIELD_IDS.preferencesSmartFill}
+                hint={copy.smartFillHint}
+                label={copy.smartFill}
+                restoring={smartFill.restoring}
+                status={instantStatusText(smartFill.status, full.frame.saving.value, full.frame.saved.value)}
+            >
+                <Switch
+                    aria-label={copy.smartFill.value}
+                    checked={smartFill.value === "true"}
+                    data-setting-control=""
+                    onCheckedChange={(next) => smartFill.set(String(next))}
+                />
+            </SettingRow>
+            <SettingRow field={SETTING_FIELD_IDS.preferencesSendToAi} hint={copy.sendToAiHint} label={copy.sendToAi}>
+                <Switch
+                    aria-label={copy.sendToAi.value}
+                    checked={aiConsent}
+                    data-setting-control=""
+                    onCheckedChange={chooseAiConsent}
+                />
+            </SettingRow>
+        </SettingsSection>
     );
 }
 
@@ -132,68 +159,71 @@ function LanguageRow() {
     const { locale } = useLocale();
     const id = useId();
     return (
-        <Row label={language} labelFor={id}>
-            <Pick
-                className="w-42"
-                id={id}
-                onPick={(next) => {
-                    const picked = DASHBOARD_LOCALES.find((each) => each === next);
-                    if (picked) {
-                        chooseDashboardLocale(picked);
-                    }
-                }}
-                options={DASHBOARD_LOCALES.map((value) => ({
-                    label: LANGUAGES[value].name,
-                    lang: LANGUAGES[value].lang,
-                    value,
-                }))}
-                value={locale}
-            />
-        </Row>
+        <SettingRow field={SETTING_FIELD_IDS.preferencesLanguage} label={language} labelFor={id}>
+            <div className="max-w-full min-w-0" data-setting-control="">
+                <Select
+                    variant="spacious"
+                    onValueChange={(next) => {
+                        const picked = DASHBOARD_LOCALES.find((each) => each === next);
+                        if (picked) {
+                            chooseDashboardLocale(picked);
+                        }
+                    }}
+                    value={locale}
+                >
+                    <SelectTrigger
+                        className="min-h-app-control h-auto w-52 max-w-full min-w-40 py-1.5 text-left whitespace-normal"
+                        id={id}
+                    >
+                        <span className="min-w-0 flex-1 wrap-anywhere">{LANGUAGES[locale].name}</span>
+                        <SelectIcon />
+                    </SelectTrigger>
+                    <SelectContent align="end" className="max-w-[calc(100vw-2rem)] min-w-52">
+                        {DASHBOARD_LOCALES.map((value) => (
+                            <SelectItem key={value} label={LANGUAGES[value].name} value={value}>
+                                <span lang={LANGUAGES[value].lang}>{LANGUAGES[value].name}</span>
+                            </SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
+            </div>
+        </SettingRow>
     );
 }
 
-function PrivacyCard() {
-    const { privacy: copy } = useIntlayer("dashboard-settings");
-    const meta = useMeta();
-    const save = useSaveSettings();
-    const consent = useSyncExternalStore(subscribeConsent, readConsent, () => null);
-    const aiConsent = useAnyAiConsent();
-    return (
-        <SettingsCard title={copy.title}>
-            <ToggleRow checked={consent === "granted"} label={copy.analytics.value} onChange={chooseConsent} />
-            <ToggleRow
-                checked={metaFlag(meta, "aiEnrichment", true)}
-                hint={copy.smartFillHint}
-                label={copy.smartFill.value}
-                onChange={(next) => save({ aiEnrichment: String(next) })}
-            />
-            <ToggleRow
-                checked={aiConsent}
-                hint={copy.sendToAiHint}
-                label={copy.sendToAi.value}
-                onChange={chooseAiConsent}
-            />
-        </SettingsCard>
-    );
-}
-
-const HELP_ROW =
-    "border-app-rule hover:bg-app-hover min-h-11 text-app-body flex w-full items-center gap-3 border-t py-3.5 text-left font-medium first:border-t-0";
-
-function HelpCard() {
+function HelpSection() {
     const { help: copy } = useIntlayer("dashboard-settings");
     const about = useIntlayer("dashboard-about");
     const [suggesting, setSuggesting] = useState(false);
     return (
-        <SettingsCard title={copy.title}>
-            <SiteLink className={HELP_ROW} rel="noreferrer" target="_blank" to="/support">
-                {copy.contact}
-            </SiteLink>
-            <button className={HELP_ROW} onClick={() => setSuggesting(true)} type="button">
-                {about.suggest}
-            </button>
+        <>
+            <SettingsSection title={copy.title}>
+                <LanguageRow />
+                <div className="border-app-rule border-b" data-setting-field={SETTING_FIELD_IDS.preferencesHelp}>
+                    <SiteLink
+                        className={LINK_ROW}
+                        data-setting-control=""
+                        rel="noreferrer"
+                        target="_blank"
+                        to="/support"
+                    >
+                        <span className="min-w-0 flex-1 wrap-anywhere">{copy.contact}</span>
+                        <HugeiconsIcon className="text-app-muted size-4 shrink-0" icon={ArrowUpRight01Icon} />
+                    </SiteLink>
+                </div>
+                <div data-setting-field={SETTING_FIELD_IDS.preferencesSuggest}>
+                    <button
+                        className={LINK_ROW}
+                        data-setting-control=""
+                        onClick={() => setSuggesting(true)}
+                        type="button"
+                    >
+                        <span className="min-w-0 flex-1 wrap-anywhere">{about.suggest}</span>
+                        <HugeiconsIcon className="text-app-muted size-4 shrink-0" icon={ArrowRight01Icon} />
+                    </button>
+                </div>
+            </SettingsSection>
             <SuggestDialog onClose={() => setSuggesting(false)} open={suggesting} />
-        </SettingsCard>
+        </>
     );
 }

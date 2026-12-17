@@ -581,6 +581,19 @@ export default {
             }),
         },
         notifications: {
+            allCaughtUp: t({
+                en: "You're all caught up",
+                de: "Alles erledigt",
+                es: "Estás al día",
+                "es-ES": "Estás al día",
+                fr: "Vous êtes à jour",
+                pt: "Tudo em dia",
+                "pt-PT": "Está tudo em dia",
+                it: "Sei in pari",
+                nl: "Je bent bij",
+                ja: "確認するものはありません",
+                ko: "모두 확인했어요",
+            }),
             back: t({
                 en: "Back",
                 de: "Zurück",

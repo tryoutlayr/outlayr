@@ -209,8 +209,19 @@ export function deletionRows(deletion: Deletion, plans: readonly PlanRow[], now:
     ];
 }
 
-export function reorderedCategories(rows: readonly Category[], orderedIds: readonly string[], now: number) {
-    const byId = new Map(rows.map((row) => [row.localId, row]));
+export function reorderedCategories(
+    rows: readonly Category[],
+    scope: Pick<Category, "income" | "parentId">,
+    orderedIds: readonly string[],
+    now: number
+) {
+    const siblings = liveCategories(rows).filter(
+        (row) => row.income === scope.income && row.parentId === scope.parentId
+    );
+    const byId = new Map(siblings.map((row) => [row.localId, row]));
+    if (byId.size !== orderedIds.length || orderedIds.some((id) => !byId.has(id))) {
+        return null;
+    }
     return orderedIds.flatMap((id, sortOrder) => {
         const doc = byId.get(id);
         return doc && doc.sortOrder !== sortOrder ? [categoryPush({ ...doc, sortOrder, updatedAt: now })] : [];

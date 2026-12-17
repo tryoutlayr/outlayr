@@ -1,23 +1,15 @@
 import AlertCircleIcon from "@hugeicons/core-free-icons/AlertCircleIcon";
 import Download04Icon from "@hugeicons/core-free-icons/Download04Icon";
 import FolderOpenIcon from "@hugeicons/core-free-icons/FolderOpenIcon";
-import Undo02Icon from "@hugeicons/core-free-icons/Undo02Icon";
+import Upload04Icon from "@hugeicons/core-free-icons/Upload04Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { isoDay, wallNoon } from "@outlayr/money/ledger-zone";
 import { transactionsToCsv } from "@outlayr/money/transaction-csv";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate, useRouteContext, useSearch } from "@tanstack/react-router";
-import { Badge } from "panelui-web/badge";
-import { Button } from "panelui-web/button";
-import { Dialog } from "panelui-web/dialog";
-import { Field } from "panelui-web/field";
-import { Input } from "panelui-web/input";
-import { Table } from "panelui-web/table";
-import { Tabs } from "panelui-web/tabs";
+import { Link, useNavigate, useRouteContext, useSearch } from "@tanstack/react-router";
 import { useId, useRef, useState } from "react";
-import type { DragEvent } from "react";
+import type { DragEvent, ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
-import { Skeleton } from "skullet/react";
 import { toast } from "sonner";
 
 import { Empty } from "@/components/dashboard/home/empty";
@@ -25,12 +17,18 @@ import { useDateFormat } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
 import { MerchantTile } from "@/components/ledger/tiles";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { DateRangeField } from "@/components/ui/date-range-field";
-import type { DateRangePreset } from "@/components/ui/date-range-field";
-import { DialogContent } from "@/components/ui/dialog-content";
+import { Button } from "@/components/ui/button";
+import { DateField } from "@/components/ui/date-field";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { FormError } from "@/components/ui/form-error";
+import { Input } from "@/components/ui/input";
 import { LoadError, StaleLine, useKeptFailure } from "@/components/ui/load-error";
-import { RadioGroup } from "@/components/ui/radio";
+import { Progress } from "@/components/ui/progress";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Select, SelectContent, SelectIcon, SelectItem, SelectTrigger } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { shiftPeriodKey } from "@/lib/dashboard-series-period";
 import { addDays } from "@/lib/ledger";
 import { useDisplayFormat } from "@/lib/ledger-settings";
@@ -38,9 +36,11 @@ import { pushRows } from "@/lib/ledger-write";
 import { settleJob } from "@/lib/settle";
 
 import { settingsNotices } from "../categories/write";
-import { ChoiceRow, Row, SectionHead, SettingsCard, Tray } from "../parts";
+import { SettingsConfirmDialog, SettingsDialogFrame } from "../dialog-footer";
+import { SectionHead, SettingRow, SettingsSection, Tray } from "../parts";
 import {
     archiveFileName,
+    archiveProblem,
     archivePushes,
     archiveRowCount,
     buildArchive,
@@ -52,7 +52,7 @@ import {
     restoreEntryRows,
     serializeArchive,
 } from "./model";
-import type { ArchiveDocument, EraseScope, PulledRow, Range, RangeKey } from "./model";
+import type { ArchiveDocument, ArchiveProblem, EraseScope, PulledRow, Range, RangeKey } from "./model";
 import { DATA_TABS } from "./tabs";
 import { download, pullRows } from "./write";
 
@@ -64,8 +64,6 @@ const DELETED_TABLES = [
     "installmentAllocations",
 ] as const;
 const DELETED_KEY = ["settings.deletedEntries"];
-const CELL = "whitespace-nowrap";
-const WIDE = "max-md:hidden";
 const nowMs = () => Date.now();
 const monthLabel = (key: string) =>
     new Intl.DateTimeFormat(undefined, { month: "long", timeZone: "UTC" }).format(wallNoon(`${key}-15`));
@@ -84,18 +82,23 @@ const useLiveEntries = () => {
 };
 
 const FileTile = () => (
-    <span className="bg-muted text-muted-foreground rounded-app-sm flex size-7 shrink-0 items-center justify-center">
+    <span className="bg-app-fill text-app-muted rounded-app-sm flex size-7 shrink-0 items-center justify-center">
         <HugeiconsIcon icon={FolderOpenIcon} size={16} />
     </span>
 );
 
+function RadioRow({ hint, label, value }: { hint?: ReactNode; label: ReactNode; value: string }) {
+    const id = useId();
+    return <SettingRow hint={hint} label={label} labelFor={id} leading={<RadioGroupItem id={id} value={value} />} />;
+}
+
 /** Its own hook so switching between CSV and archive doesn't refilter and reserialize every entry. */
-function useExportCsv(entries: ReturnType<typeof useLiveEntries>, from: string, to: string) {
+function useExportCsv(entries: ReturnType<typeof useLiveEntries>, range: Range) {
     const { ledger } = useDashboard();
     const { today } = ledger;
     const nameOf = new Map(ledger.books.categories.map((row) => [row.localId, row.name]));
-    const picked = entries
-        .filter((row) => inRange(row.date, { from, key: "custom", to }, today, ledger.offsetAt))
+    const complete = range.key !== "custom" || (range.from !== "" && range.to !== "" && range.from <= range.to);
+    const picked = (complete ? entries.filter((row) => inRange(row.date, range, today, ledger.offsetAt)) : [])
         .toSorted((a, b) => b.date - a.date)
         .map((row) => ({
             amount: row.amount,
@@ -115,6 +118,200 @@ function useExportCsv(entries: ReturnType<typeof useLiveEntries>, from: string, 
     };
 }
 
+const RANGE_KEYS = ["all", "year", "month", "lastMonth", "custom"] as const;
+const isRangeKey = (value: string): value is RangeKey => RANGE_KEYS.some((key) => key === value);
+
+interface RangePreset {
+    from: string;
+    key: RangeKey;
+    label: string;
+    to: string;
+}
+
+function RangeSettings({
+    ceiling,
+    csvFirst,
+    csvLast,
+    earliest,
+    fromInvalid,
+    isArchive,
+    onFrom,
+    onKey,
+    onTo,
+    presets,
+    range,
+    reversed,
+    setFromInvalid,
+    setToInvalid,
+    toInvalid,
+    today,
+}: {
+    ceiling: string;
+    csvFirst: number | undefined;
+    csvLast: number | undefined;
+    earliest: string;
+    fromInvalid: boolean;
+    isArchive: boolean;
+    onFrom: (day: string) => void;
+    onKey: (key: string) => void;
+    onTo: (day: string) => void;
+    presets: readonly RangePreset[];
+    range: Range;
+    reversed: boolean;
+    setFromInvalid: (invalid: boolean) => void;
+    setToInvalid: (invalid: boolean) => void;
+    toInvalid: boolean;
+    today: string;
+}) {
+    const copy = useIntlayer("dashboard-data").export;
+    const { ledger } = useDashboard();
+    const date = useDateFormat();
+    let currentLabel: string = copy.allTime.value;
+    if (range.key === "custom") {
+        currentLabel = copy.custom.value;
+    } else {
+        const preset = presets.find((each) => each.key === range.key);
+        if (preset) {
+            currentLabel = preset.label;
+        }
+    }
+    let rangeAction: ReactNode = null;
+    if (!isArchive && csvFirst !== undefined && csvLast !== undefined) {
+        rangeAction = (
+            <span className="font-app-mono tabular-nums">
+                {date.day(isoDay(csvFirst, ledger.offsetAt(csvFirst)))} -{" "}
+                {date.day(isoDay(csvLast, ledger.offsetAt(csvLast)))}
+            </span>
+        );
+    }
+    return (
+        <SettingsSection action={rangeAction} title={isArchive ? copy.archive : copy.range}>
+            {isArchive ? (
+                <SettingRow
+                    hint={
+                        <>
+                            <span className="block">{copy.wholeLedger}</span>
+                            <span className="block">{copy.photosOut}</span>
+                        </>
+                    }
+                    label={copy.archive}
+                    leading={<FileTile />}
+                />
+            ) : (
+                <>
+                    <SettingRow field="data.range" label={copy.range}>
+                        <Select
+                            variant="spacious"
+                            onValueChange={(next) => {
+                                if (next !== null) {
+                                    onKey(String(next));
+                                }
+                            }}
+                            value={range.key}
+                        >
+                            <SelectTrigger aria-label={copy.range.value} className="max-w-full min-w-36 max-sm:h-11">
+                                <span className="text-app-body min-w-0 flex-1 truncate">{currentLabel}</span>
+                                <SelectIcon />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {presets.map((preset) => (
+                                    <SelectItem key={preset.key} value={preset.key}>
+                                        {preset.label}
+                                    </SelectItem>
+                                ))}
+                                <SelectItem value="custom">{copy.custom}</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </SettingRow>
+                    {range.key === "custom" ? (
+                        <>
+                            <SettingRow label={copy.from}>
+                                <div className="w-44 max-sm:w-full">
+                                    <DateField
+                                        ariaLabel={copy.from.value}
+                                        invalid={fromInvalid}
+                                        max={ceiling}
+                                        min={earliest}
+                                        onInvalid={setFromInvalid}
+                                        onValue={onFrom}
+                                        rail={false}
+                                        value={range.from || today}
+                                    />
+                                </div>
+                            </SettingRow>
+                            <SettingRow label={copy.to}>
+                                <div className="w-44 max-sm:w-full">
+                                    <DateField
+                                        ariaLabel={copy.to.value}
+                                        invalid={toInvalid}
+                                        max={ceiling}
+                                        min={earliest}
+                                        onInvalid={setToInvalid}
+                                        onValue={onTo}
+                                        rail={false}
+                                        value={range.to || today}
+                                    />
+                                </div>
+                            </SettingRow>
+                            {reversed ? (
+                                <div className="border-app-rule border-b py-2.5">
+                                    <FormError>{copy.invalidRange}</FormError>
+                                </div>
+                            ) : null}
+                        </>
+                    ) : null}
+                </>
+            )}
+        </SettingsSection>
+    );
+}
+
+function ExportActions({
+    busy,
+    count,
+    disabled,
+    failed,
+    isArchive,
+    now,
+    onSave,
+}: {
+    busy: boolean;
+    count: number;
+    disabled: boolean;
+    failed: boolean;
+    isArchive: boolean;
+    now: Date;
+    onSave: () => void;
+}) {
+    const copy = useIntlayer("dashboard-data").export;
+    let label: ReactNode = isArchive ? copy.exportArchive : copy.exportCsv;
+    if (busy) {
+        label = copy.preparing;
+    }
+    return (
+        <div className="border-app-rule flex min-w-0 flex-wrap items-center justify-between gap-3 border-t py-3">
+            <span className="text-app-muted text-app-label min-w-0">
+                {isArchive ? <span className="break-all">{archiveFileName(now)}</span> : copy.entries({ count })}
+            </span>
+            <span className="flex min-w-0 flex-wrap items-center justify-end gap-2">
+                {failed ? <FormError>{copy.failed}</FormError> : null}
+                <Button
+                    aria-busy={busy || undefined}
+                    className="max-sm:h-11"
+                    disabled={busy || disabled}
+                    onClick={onSave}
+                    size="sm"
+                    type="button"
+                    variant="default"
+                >
+                    <HugeiconsIcon icon={Download04Icon} size={16} />
+                    {label}
+                </Button>
+            </span>
+        </div>
+    );
+}
+
 function ExportTab() {
     const copy = useIntlayer("dashboard-data").export;
     const { ledger } = useDashboard();
@@ -122,7 +319,9 @@ function ExportTab() {
     const [format, setFormat] = useState("csv");
     const [range, setRange] = useState<Range>({ from: "", key: "all", to: "" });
     const [busy, setBusy] = useState(false);
-    const date = useDateFormat();
+    const [failed, setFailed] = useState(false);
+    const [fromInvalid, setFromInvalid] = useState(false);
+    const [toInvalid, setToInvalid] = useState(false);
     const [now] = useState(() => new Date());
     const { today } = ledger;
     const year = today.slice(0, 4);
@@ -142,8 +341,8 @@ function ExportTab() {
     const latest = latestAt === null ? today : isoDay(latestAt, ledger.offsetAt(latestAt));
     const ceiling = latest > today ? latest : today;
     const nextMonthStart = `${shiftPeriodKey(monthKey, 1)}-01`;
-    const presets: readonly DateRangePreset<RangeKey>[] = [
-        { from: "", key: "all", label: copy.allTime, to: "" },
+    const presets: readonly RangePreset[] = [
+        { from: "", key: "all", label: copy.allTime.value, to: "" },
         { from: `${year}-01-01`, key: "year", label: year, to: `${year}-12-31` },
         { from: monthStart, key: "month", label: monthLabel(monthKey), to: addDays(nextMonthStart, -1) },
         {
@@ -153,98 +352,115 @@ function ExportTab() {
             to: addDays(monthStart, -1),
         },
     ];
-    const rangePreset = range.key === "custom" ? undefined : presets.find((preset) => preset.key === range.key);
-    const rangeValue = {
-        from: range.key === "custom" ? range.from : (rangePreset?.from ?? ""),
-        key: range.key,
-        to: range.key === "custom" ? range.to : (rangePreset?.to ?? ""),
-    };
-    const csv = useExportCsv(entries, rangeValue.from, rangeValue.to);
+    const csvRange: Range =
+        range.key === "custom"
+            ? range
+            : {
+                  from: presets.find((preset) => preset.key === range.key)?.from ?? "",
+                  key: range.key,
+                  to: presets.find((preset) => preset.key === range.key)?.to ?? "",
+              };
+    const csv = useExportCsv(entries, csvRange);
     const isArchive = format === "archive";
-    const exportLabel = isArchive ? copy.exportArchive : copy.exportCsv;
-    const save = () => {
-        if (!isArchive) {
-            download(csvFileName(now), csv.body, "text/csv;charset=utf-8");
+    const reversed = range.key === "custom" && range.from !== "" && range.to !== "" && range.from > range.to;
+    const rangeInvalid = reversed || fromInvalid || toInvalid;
+    const disabled = !isArchive && (csv.count === 0 || rangeInvalid);
+    const setKey = (next: string) => {
+        if (!isRangeKey(next)) {
             return;
         }
-        setBusy(true);
-        return settleJob(
-            async () => {
-                const document = buildArchive(await pullRows(), nowMs());
-                download(archiveFileName(now), serializeArchive(document), "application/json");
-            },
-            {
-                done: () => setBusy(false),
-                failed: () => toast.error(copy.failed.value),
-            }
-        );
+        setFailed(false);
+        setFromInvalid(false);
+        setToInvalid(false);
+        if (next === "custom") {
+            setRange((current) => ({
+                from: current.from || monthStart,
+                key: "custom",
+                to: current.to || today,
+            }));
+            return;
+        }
+        setRange({ from: "", key: next, to: "" });
     };
-    const footer = (
-        <div className="flex w-full flex-wrap items-center justify-between gap-2">
-            <span className="text-app-muted text-app-label">
-                {isArchive ? (
-                    <span className="font-app-mono">{archiveFileName(now)}</span>
-                ) : (
-                    copy.entries({ count: csv.count })
-                )}
-            </span>
-            <Button aria-busy={busy} disabled={busy} onClick={save}>
-                <HugeiconsIcon icon={Download04Icon} size={16} />
-                {busy ? copy.preparing : exportLabel}
-            </Button>
-        </div>
-    );
+    const save = () => {
+        if (isArchive) {
+            if (busy) {
+                return;
+            }
+            setBusy(true);
+            setFailed(false);
+            return settleJob(
+                async () => {
+                    const document = buildArchive(await pullRows(), nowMs());
+                    download(archiveFileName(now), serializeArchive(document), "application/json");
+                },
+                {
+                    done: () => setBusy(false),
+                    failed: () => {
+                        setFailed(true);
+                        toast.error(copy.failed.value);
+                    },
+                }
+            );
+        }
+        if (disabled) {
+            return;
+        }
+        setFailed(false);
+        download(csvFileName(now), csv.body, "text/csv;charset=utf-8");
+    };
     return (
         <Tray>
-            <SettingsCard title={copy.format}>
-                <RadioGroup aria-label={copy.format.value} className="gap-0" onValueChange={setFormat} value={format}>
-                    <ChoiceRow hint={copy.csvHint} label={copy.csv} value="csv" />
-                    <ChoiceRow hint={copy.archiveHint} label={copy.archive} value="archive" />
+            <SettingsSection field="data.format" title={copy.format}>
+                <RadioGroup
+                    aria-label={copy.format.value}
+                    className="gap-0"
+                    onValueChange={(next) => {
+                        setFailed(false);
+                        setFormat(next);
+                    }}
+                    value={format}
+                >
+                    <RadioRow hint={copy.csvHint} label={copy.csv} value="csv" />
+                    <RadioRow hint={copy.archiveHint} label={copy.archive} value="archive" />
                 </RadioGroup>
-            </SettingsCard>
-            <SettingsCard
-                action={
-                    isArchive || csv.first === undefined || csv.last === undefined ? null : (
-                        <span className="dash-figure text-app-muted text-app-label">
-                            {date.day(isoDay(csv.first, ledger.offsetAt(csv.first)))} -{" "}
-                            {date.day(isoDay(csv.last, ledger.offsetAt(csv.last)))}
-                        </span>
-                    )
-                }
-                footer={footer}
-                title={isArchive ? copy.archive : copy.range}
-            >
-                {isArchive ? (
-                    <Row
-                        hint={
-                            <>
-                                <span className="block">{copy.wholeLedger}</span>
-                                <span className="block">{copy.photosOut}</span>
-                            </>
-                        }
-                        label={copy.archive}
-                    />
-                ) : (
-                    <div className="py-1">
-                        <DateRangeField
-                            max={ceiling}
-                            min={earliest}
-                            onValue={(next) =>
-                                setRange(
-                                    next.key === "custom"
-                                        ? { from: next.from, key: next.key, to: next.to }
-                                        : { from: "", key: next.key, to: "" }
-                                )
-                            }
-                            presets={presets}
-                            value={rangeValue}
-                        />
-                    </div>
-                )}
-            </SettingsCard>
+            </SettingsSection>
+            <RangeSettings
+                ceiling={ceiling}
+                csvFirst={csv.first}
+                csvLast={csv.last}
+                earliest={earliest}
+                fromInvalid={fromInvalid}
+                isArchive={isArchive}
+                onFrom={(next) => {
+                    setFailed(false);
+                    setRange((current) => ({ ...current, from: next }));
+                }}
+                onKey={setKey}
+                onTo={(next) => {
+                    setFailed(false);
+                    setRange((current) => ({ ...current, to: next }));
+                }}
+                presets={presets}
+                range={range}
+                reversed={reversed}
+                setFromInvalid={setFromInvalid}
+                setToInvalid={setToInvalid}
+                toInvalid={toInvalid}
+                today={today}
+            />
+            <ExportActions
+                busy={busy}
+                count={csv.count}
+                disabled={disabled}
+                failed={failed}
+                isArchive={isArchive}
+                now={now}
+                onSave={save}
+            />
             {isArchive ? null : (
-                <SettingsCard title={copy.notInFile}>
-                    <Row label={copy.leftOut} />
+                <SettingsSection title={copy.notInFile}>
+                    <SettingRow label={copy.leftOut} />
                     {(
                         [
                             [copy.leftNotes, copy.inArchive],
@@ -253,11 +469,11 @@ function ExportTab() {
                             [copy.leftSchedules, copy.inArchive],
                         ] as const
                     ).map(([label, note]) => (
-                        <Row key={label.value} label={label}>
-                            <span className="text-app-muted text-app-caption">{note}</span>
-                        </Row>
+                        <SettingRow key={label.value} label={label}>
+                            <span className="text-app-muted text-app-label text-end">{note}</span>
+                        </SettingRow>
                     ))}
-                </SettingsCard>
+                </SettingsSection>
             )}
         </Tray>
     );
@@ -272,48 +488,60 @@ function RestoreTab({ onExport }: { onExport: () => void }) {
     const { books } = ledger;
     const entries = useLiveEntries();
     const input = useRef<HTMLInputElement>(null);
-    const [badName, setBadName] = useState<string | null>(null);
+    const [problem, setProblem] = useState<{ kind: ArchiveProblem; name: string } | null>(null);
     const [picked, setPicked] = useState<{ document: ArchiveDocument; name: string } | null>(null);
     const [confirming, setConfirming] = useState(false);
     const [restoring, setRestoring] = useState(false);
+    const [failed, setFailed] = useState(false);
+    const [completed, setCompleted] = useState(false);
+    const [over, setOver] = useState(false);
     const [progress, setProgress] = useState({ done: 0, total: 0 });
 
     const read = async (file: File | undefined) => {
         if (!file) {
             return;
         }
-        const document = parseArchive(await file.text());
-        setBadName(document === null ? file.name : null);
-        setPicked(document && { document, name: file.name });
-        setConfirming(document !== null);
+        const text = await file.text();
+        const nextProblem = archiveProblem(text);
+        const document = nextProblem === null ? parseArchive(text) : null;
+        setFailed(false);
+        setProblem(nextProblem ? { kind: nextProblem, name: file.name } : null);
+        setPicked(document && nextProblem === null ? { document, name: file.name } : null);
+        setConfirming(false);
     };
     const onDrop = (event: DragEvent) => {
         event.preventDefault();
-        read(event.dataTransfer.files[0]);
+        setOver(false);
+        void read(event.dataTransfer.files[0]);
     };
     const replace = () => {
-        if (!picked) {
+        if (!picked || restoring) {
             return;
         }
         setConfirming(false);
         setRestoring(true);
+        setFailed(false);
         return settleJob(
             async () => {
                 const pushes = archivePushes(picked.document, await pullRows(), nowMs());
                 if (pushes === null) {
-                    setBadName(picked.name);
+                    setProblem({ kind: "wrong", name: picked.name });
                     setPicked(null);
                     return;
                 }
                 setProgress({ done: 0, total: pushes.length });
                 await pushRows(dbClient, pushes, (done) => setProgress({ done, total: pushes.length }));
-                queryClient.removeQueries({ queryKey: DELETED_KEY });
+                await queryClient.invalidateQueries({ queryKey: DELETED_KEY });
                 setPicked(null);
-                toast(copy.done.value);
+                setCompleted(true);
+                toast.success(copy.done.value);
             },
             {
                 done: () => setRestoring(false),
-                failed: () => toast.error(copy.failed.value),
+                failed: () => {
+                    setFailed(true);
+                    toast.error(copy.failed.value);
+                },
             }
         );
     };
@@ -323,7 +551,7 @@ function RestoreTab({ onExport }: { onExport: () => void }) {
             aria-label={copy.choose.value}
             className="hidden"
             onChange={(event) => {
-                read(event.target.files?.[0]);
+                void read(event.target.files?.[0]);
                 event.target.value = "";
             }}
             ref={input}
@@ -336,111 +564,145 @@ function RestoreTab({ onExport }: { onExport: () => void }) {
         [copy.budgets, books.budgets.filter((row) => row.deletedAt === null).length],
         [copy.accounts, books.accounts.filter((row) => row.deletedAt === null).length],
     ] as const;
-    const restoreFooter = badName ? (
-        <div className="flex w-full flex-wrap items-center justify-between gap-2">
-            <span className="dash-figure text-muted-foreground text-app-label break-all">{badName}</span>
-            <Button onClick={() => input.current?.click()} size="sm" variant="outline">
-                {copy.another}
-            </Button>
-        </div>
-    ) : (
-        restoring && <span className="text-muted-foreground text-app-label">{copy.keepOpen}</span>
-    );
-    const ledgerStatus = badName ? copy.notChanged : copy.replaced;
+    let problemText: { body: ReactNode; title: ReactNode } | null = null;
+    if (problem !== null) {
+        if (problem.kind === "newer") {
+            problemText = { body: copy.newerBody, title: copy.newerTitle };
+        } else if (problem.kind === "empty") {
+            problemText = { body: copy.emptyArchiveBody, title: copy.emptyArchiveTitle };
+        } else {
+            problemText = { body: copy.badBody, title: copy.badTitle };
+        }
+    }
+    const percent = progress.total > 0 ? Math.round((progress.done / progress.total) * 100) : 0;
+    let ledgerStatus: ReactNode = copy.notChanged;
+    if (restoring) {
+        ledgerStatus = copy.beingReplaced;
+    } else if (completed) {
+        ledgerStatus = copy.replaced;
+    }
+    const showDrop = problem === null && picked === null && !restoring;
     return (
         <>
             <Tray>
-                <SettingsCard footer={restoreFooter} title={copy.title}>
-                    <p className="text-muted-foreground text-app-label py-2">{copy.intro}</p>
+                <SettingsSection field="data.restoreEverything" title={copy.title}>
                     {chooser}
-                    {badName ? (
-                        <Row
-                            hint={copy.badBody}
-                            label={copy.badTitle}
-                            leading={
-                                <span className="bg-destructive/10 text-destructive rounded-app-sm flex size-7 shrink-0 items-center justify-center">
-                                    <HugeiconsIcon icon={AlertCircleIcon} size={16} />
+                    {problem && problemText ? (
+                        <SettingRow
+                            hint={problemText.body}
+                            label={
+                                <span className="flex min-w-0 flex-col">
+                                    <span className="text-app-warn flex items-center gap-1.5">
+                                        <HugeiconsIcon icon={AlertCircleIcon} size={15} />
+                                        {problemText.title}
+                                    </span>
+                                    <span className="text-app-muted text-app-label mt-0.5 font-normal break-all">
+                                        {problem.name}
+                                    </span>
                                 </span>
                             }
-                        />
-                    ) : null}
-                    {restoring ? (
-                        <Row
-                            hint={
-                                <>
-                                    <span className="flex items-baseline justify-between gap-2">
-                                        <span className="min-w-0 font-mono break-all">{picked?.name}</span>
-                                        <span className="dash-figure">
-                                            {progress.done} / {progress.total}
-                                        </span>
-                                    </span>
-                                    {/* PanelUI has no progress part. */}
-                                    <span className="bg-muted mt-1.5 block h-1 overflow-hidden rounded-full">
-                                        <span
-                                            className="bg-primary block h-full rounded-full"
-                                            style={{ width: `${(progress.done / Math.max(progress.total, 1)) * 100}%` }}
-                                        />
-                                    </span>
-                                </>
-                            }
-                            label={copy.restoringRows({ count: picked ? archiveRowCount(picked.document) : 0 })}
-                            leading={<FileTile />}
-                        />
-                    ) : null}
-                    {!badName && picked && !restoring ? (
-                        <Row
-                            hint={`${archiveRowCount(picked.document)} ${copy.rows.value}`}
-                            label={<span className="font-mono">{picked.name}</span>}
-                            leading={<FileTile />}
                         >
-                            <Button onClick={() => input.current?.click()} size="sm" variant="outline">
+                            <Button
+                                className="max-sm:h-11"
+                                onClick={() => input.current?.click()}
+                                size="sm"
+                                variant="outline"
+                            >
                                 {copy.another}
                             </Button>
-                        </Row>
+                        </SettingRow>
                     ) : null}
-                    {badName || picked || restoring ? null : (
-                        // PanelUI has no file drop target.
+                    {restoring ? (
+                        <div className="border-app-rule flex min-w-0 flex-col gap-2 border-b py-3">
+                            <span className="flex flex-wrap items-baseline justify-between gap-2">
+                                <span className="text-app-body min-w-0 font-medium break-all">
+                                    {copy.restoringRows({ count: picked ? archiveRowCount(picked.document) : 0 })}
+                                </span>
+                                <span className="font-app-mono tabular-nums">
+                                    {progress.done} / {progress.total}
+                                </span>
+                            </span>
+                            <Progress aria-label={copy.beingReplaced.value} className="w-full" value={percent} />
+                            <span className="text-app-muted text-app-label">{copy.keepOpen}</span>
+                        </div>
+                    ) : null}
+                    {picked && !restoring ? (
+                        <>
+                            <SettingRow
+                                hint={`${archiveRowCount(picked.document)} ${copy.rows.value}`}
+                                label={<span className="break-all">{picked.name}</span>}
+                                leading={<FileTile />}
+                            >
+                                <Button
+                                    className="max-sm:h-11"
+                                    onClick={() => input.current?.click()}
+                                    size="sm"
+                                    variant="outline"
+                                >
+                                    {copy.another}
+                                </Button>
+                                <Button
+                                    className="max-sm:h-11"
+                                    disabled={restoring}
+                                    onClick={() => setConfirming(true)}
+                                    size="sm"
+                                    variant="destructive"
+                                >
+                                    {copy.replace}
+                                </Button>
+                            </SettingRow>
+                            {failed ? (
+                                <div className="border-app-rule border-b py-2.5">
+                                    <FormError>{copy.failed}</FormError>
+                                </div>
+                            ) : null}
+                        </>
+                    ) : null}
+                    {showDrop ? (
                         <div
-                            className="border-border rounded-app-lg mt-1 flex flex-col items-center gap-1 border border-dashed px-4 py-8 text-center"
-                            onDragOver={(event) => event.preventDefault()}
+                            className={`rounded-app-md mt-1 flex flex-col items-center gap-1 border border-dashed px-4 py-8 text-center transition-colors duration-150 ${
+                                over ? "border-app-tint bg-app-fill/60" : "border-app-strong"
+                            }`}
+                            onDragLeave={() => setOver(false)}
+                            onDragOver={(event) => {
+                                event.preventDefault();
+                                setOver(true);
+                            }}
                             onDrop={onDrop}
                         >
-                            <HugeiconsIcon className="text-muted-foreground mb-1" icon={FolderOpenIcon} size={20} />
-                            <b className="text-app-body font-medium">{copy.action}</b>
-                            <span className="text-muted-foreground text-app-label mb-3">{copy.drop}</span>
-                            <Button onClick={() => input.current?.click()} size="sm">
+                            <HugeiconsIcon className="text-app-muted mb-1" icon={Upload04Icon} size={20} />
+                            <span className="text-app-body text-app-ink font-medium">{copy.drop}</span>
+                            <Button
+                                className="mt-2 max-sm:h-11"
+                                data-setting-field="data.restoreChoose"
+                                onClick={() => input.current?.click()}
+                                size="sm"
+                                type="button"
+                            >
                                 {copy.choose}
                             </Button>
+                            <span className="text-app-muted text-app-label mt-1 max-w-md leading-[1.45]">
+                                {copy.intro}
+                            </span>
                         </div>
-                    )}
-                </SettingsCard>
-                <SettingsCard
-                    action={
-                        <span className="dash-figure text-muted-foreground text-app-label">
-                            {restoring ? copy.beingReplaced : ledgerStatus}
-                        </span>
-                    }
-                    footer={
-                        restoring || badName ? null : (
-                            <div className="flex w-full flex-wrap items-center justify-between gap-2">
-                                <span className="text-muted-foreground text-app-label">{copy.exportFirst}</span>
-                                <Button onClick={onExport} size="sm" variant="outline">
-                                    <HugeiconsIcon icon={Download04Icon} size={16} />
-                                    {exportLabel}
-                                </Button>
-                            </div>
-                        )
-                    }
-                    title={copy.ledger}
-                >
+                    ) : null}
+                </SettingsSection>
+                <SettingsSection action={ledgerStatus} title={copy.ledger}>
                     {counts.map(([label, count]) => (
-                        <Row key={label.value} label={label}>
-                            <span className="dash-figure text-app-body">{count}</span>
-                        </Row>
+                        <SettingRow key={label.value} label={label}>
+                            <span className="font-app-mono tabular-nums">{count}</span>
+                        </SettingRow>
                     ))}
-                </SettingsCard>
+                    <div className="border-app-rule flex flex-wrap items-center justify-between gap-3 border-t py-3">
+                        <span className="text-app-muted text-app-label min-w-0">{copy.exportFirst}</span>
+                        <Button className="max-sm:h-11" onClick={onExport} size="sm" variant="outline">
+                            <HugeiconsIcon icon={Download04Icon} size={16} />
+                            {exportLabel}
+                        </Button>
+                    </div>
+                </SettingsSection>
             </Tray>
-            <ConfirmDialog
+            <SettingsConfirmDialog
                 action={copy.replace}
                 body={copy.confirmBody({ count: picked ? archiveRowCount(picked.document) : 0 })}
                 cancel={copy.cancel}
@@ -464,25 +726,37 @@ function DeletedTab() {
     const query = useDeletedRows();
     const accounts = useDeletedAccounts();
     const firstLoad = useKeptFailure(query.error, query.isPending);
+    const [busyId, setBusyId] = useState<string | null>(null);
     const list = deletedEntries(query.data ?? [], accounts);
     const categoryNames = new Map(ledger.books.categories.map((row) => [row.localId, row.name]));
     const restore = async (id: string) => {
+        if (busyId !== null) {
+            return;
+        }
         const rows = query.data ?? [];
         const push = restoreEntryRows(rows, id, accounts, nowMs());
         if (push.length === 0) {
+            toast.error(copy.failed.value);
             return;
         }
+        setBusyId(id);
         const lifted = new Set(push.map((row) => `${row.table}:${row.localId}`));
+        const saved = await committer.commit(push, { failed: copy.failed.value });
+        if (!saved) {
+            setBusyId(null);
+            return;
+        }
         queryClient.setQueryData<readonly PulledRow[]>(DELETED_KEY, (current) =>
             current?.filter((row) => !lifted.has(`${row.table}:${row.localId}`))
         );
-        await committer.commit(push, { failed: copy.failed.value });
-        queryClient.invalidateQueries({ queryKey: DELETED_KEY });
+        toast.success(copy.restored.value);
+        setBusyId(null);
+        void queryClient.invalidateQueries({ queryKey: DELETED_KEY });
     };
     const failure = query.error ?? new Error("The deleted entries did not load");
     if (query.data === undefined && firstLoad.error) {
         return (
-            <SettingsCard title={copy.title}>
+            <SettingsSection title={copy.title}>
                 <LoadError
                     error={firstLoad.error}
                     kind="dock"
@@ -491,19 +765,15 @@ function DeletedTab() {
                     title={copy.loadFailed}
                     works={copy.works}
                 />
-            </SettingsCard>
+            </SettingsSection>
         );
     }
     const loading = query.isPending;
+    const rows = loading ? PLACEHOLDER_ROWS : list;
     return (
-        <SettingsCard
+        <SettingsSection
             action={
-                list.length === 0 ? null : (
-                    <span className="dash-figure text-muted-foreground text-app-label">{list.length}</span>
-                )
-            }
-            footer={
-                list.length > 0 ? <span className="text-muted-foreground text-app-label">{copy.footer}</span> : null
+                loading || list.length === 0 ? null : <span className="font-app-mono tabular-nums">{list.length}</span>
             }
             title={copy.title}
         >
@@ -516,109 +786,126 @@ function DeletedTab() {
                     works={copy.works}
                 />
             ) : null}
-            <div>
-                {list.length === 0 && !loading ? (
-                    <Empty body={copy.emptyBody} kind="list" title={copy.emptyTitle} />
-                ) : (
-                    <Skeleton loading={loading}>
-                        <Table aria-label={copy.title.value} maxHeight="none">
-                            <Table.Header className="in-data-[sticky]:bg-card">
-                                <Table.Row>
-                                    <Table.Head>{copy.merchant}</Table.Head>
-                                    <Table.Head className="@max-4xl:hidden">{copy.category}</Table.Head>
-                                    <Table.Head className={WIDE}>{copy.account}</Table.Head>
-                                    <Table.Head className={WIDE}>{copy.date}</Table.Head>
-                                    <Table.Head className={WIDE}>{copy.deletedOn}</Table.Head>
-                                    <Table.Head align="end" className="max-sm:hidden">
-                                        {copy.amount}
-                                    </Table.Head>
-                                    <Table.Head />
-                                </Table.Row>
-                            </Table.Header>
-                            <Table.Body>
-                                {(loading ? PLACEHOLDER_ROWS : list).map((row) => {
-                                    const note = String(row.fields.note ?? "");
-                                    const category = categoryNames.get(String(row.fields.categoryId));
-                                    const amount = money(
-                                        Number(row.fields.amount),
-                                        String(row.fields.currency ?? ledger.currency)
-                                    );
-                                    const signed = (
-                                        <span className={row.fields.income ? "text-app-income" : "text-app-spend"}>
-                                            {row.fields.income ? amount : `-${amount}`}
-                                        </span>
-                                    );
-                                    return (
-                                        <Table.Row key={row.localId}>
-                                            <Table.Cell className="max-w-56 min-w-32 py-2 font-medium">
-                                                <span className="flex min-w-0 items-center gap-2.5">
-                                                    <MerchantTile name={note} />
-                                                    <span className="min-w-0 wrap-anywhere">
-                                                        {note}
-                                                        <span className="text-app-caption text-app-muted block font-normal @4xl:hidden">
-                                                            {category}
-                                                        </span>
-                                                        <span className="dash-figure block whitespace-nowrap sm:hidden">
-                                                            {signed}
-                                                        </span>
-                                                    </span>
+            {list.length === 0 && !loading ? (
+                <Empty body={copy.emptyBody} kind="list" title={copy.emptyTitle} />
+            ) : (
+                <Table aria-label={copy.title.value} className="max-md:table-fixed">
+                    <TableHeader>
+                        <TableRow className="hover:bg-transparent">
+                            <TableHead className="ps-0">{copy.merchant}</TableHead>
+                            <TableHead className="max-md:hidden">{copy.category}</TableHead>
+                            <TableHead className="max-lg:hidden">{copy.account}</TableHead>
+                            <TableHead className="max-lg:hidden">{copy.date}</TableHead>
+                            <TableHead className="max-md:hidden">{copy.deletedOn}</TableHead>
+                            <TableHead align="end" className="max-sm:hidden">
+                                {copy.amount}
+                            </TableHead>
+                            <TableHead className="w-24 pe-0" />
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {rows.map((row) => {
+                            if (loading) {
+                                return (
+                                    <TableRow className="hover:bg-transparent" key={row.localId}>
+                                        <TableCell className="ps-0">
+                                            <span className="flex items-center gap-2.5">
+                                                <Skeleton className="rounded-app-sm size-8 shrink-0" />
+                                                <Skeleton className="h-4 w-24" />
+                                            </span>
+                                        </TableCell>
+                                        <TableCell className="max-md:hidden">
+                                            <Skeleton className="h-4 w-16" />
+                                        </TableCell>
+                                        <TableCell className="max-lg:hidden">
+                                            <Skeleton className="h-4 w-16" />
+                                        </TableCell>
+                                        <TableCell className="max-lg:hidden">
+                                            <Skeleton className="h-4 w-14" />
+                                        </TableCell>
+                                        <TableCell className="max-md:hidden">
+                                            <Skeleton className="h-4 w-14" />
+                                        </TableCell>
+                                        <TableCell align="end" className="max-sm:hidden">
+                                            <Skeleton className="ms-auto h-4 w-14" />
+                                        </TableCell>
+                                        <TableCell className="pe-0" />
+                                    </TableRow>
+                                );
+                            }
+                            const note = String(row.fields.note ?? "");
+                            const category = categoryNames.get(String(row.fields.categoryId));
+                            const amount = money(
+                                Number(row.fields.amount),
+                                String(row.fields.currency ?? ledger.currency)
+                            );
+                            const signed = (
+                                <span
+                                    className={`font-app-mono tabular-nums ${row.fields.income ? "text-app-income" : "text-app-spend"}`}
+                                >
+                                    {row.fields.income ? amount : `-${amount}`}
+                                </span>
+                            );
+                            const busy = busyId === row.localId;
+                            return (
+                                <TableRow className="h-12 max-sm:h-auto" key={row.localId}>
+                                    <TableCell className="ps-0 align-middle">
+                                        <span className="flex min-w-0 items-center gap-2.5">
+                                            <MerchantTile name={note} />
+                                            <span className="min-w-0">
+                                                <span className="block font-medium wrap-anywhere">{note}</span>
+                                                <span className="text-app-muted text-app-caption block md:hidden">
+                                                    {copy.deletedOn}{" "}
+                                                    {date.day(
+                                                        isoDay(row.deletedAt ?? 0, ledger.offsetAt(row.deletedAt ?? 0))
+                                                    )}
                                                 </span>
-                                            </Table.Cell>
-                                            <Table.Cell className="text-app-muted max-w-44 min-w-28 wrap-anywhere @max-4xl:hidden">
-                                                {category}
-                                            </Table.Cell>
-                                            <Table.Cell
-                                                className={`${WIDE} text-app-muted max-w-44 min-w-28 wrap-anywhere`}
-                                            >
-                                                {ledger.accounts.get(String(row.fields.accountId))?.name}
-                                            </Table.Cell>
-                                            <Table.Cell className={`${CELL} ${WIDE} dash-figure text-muted-foreground`}>
-                                                {date.day(
-                                                    isoDay(
-                                                        Number(row.fields.date),
-                                                        ledger.offsetAt(Number(row.fields.date))
-                                                    )
-                                                )}
-                                            </Table.Cell>
-                                            <Table.Cell className={`${CELL} ${WIDE} dash-figure text-muted-foreground`}>
-                                                {date.day(
-                                                    isoDay(row.deletedAt ?? 0, ledger.offsetAt(row.deletedAt ?? 0))
-                                                )}
-                                            </Table.Cell>
-                                            <Table.Cell
-                                                align="end"
-                                                className={`${CELL} dash-figure font-medium max-sm:hidden`}
-                                            >
-                                                {signed}
-                                            </Table.Cell>
-                                            <Table.Cell align="end" className={CELL}>
-                                                {loading ? null : (
-                                                    <Button
-                                                        aria-label={`${copy.restore.value} ${note}`}
-                                                        className="@max-4xl:w-9 @max-4xl:px-0"
-                                                        onClick={() => restore(row.localId)}
-                                                        size="sm"
-                                                        title={copy.restore.value}
-                                                        variant="outline"
-                                                    >
-                                                        <HugeiconsIcon
-                                                            className="@4xl:hidden"
-                                                            icon={Undo02Icon}
-                                                            size={16}
-                                                        />
-                                                        <span className="@max-4xl:sr-only">{copy.restore}</span>
-                                                    </Button>
-                                                )}
-                                            </Table.Cell>
-                                        </Table.Row>
-                                    );
-                                })}
-                            </Table.Body>
-                        </Table>
-                    </Skeleton>
-                )}
-            </div>
-        </SettingsCard>
+                                                <span className="block sm:hidden">{signed}</span>
+                                            </span>
+                                        </span>
+                                    </TableCell>
+                                    <TableCell className="text-app-muted max-md:hidden">{category}</TableCell>
+                                    <TableCell className="text-app-muted max-lg:hidden">
+                                        {ledger.accounts.get(String(row.fields.accountId))?.name}
+                                    </TableCell>
+                                    <TableCell className="text-app-muted max-lg:hidden">
+                                        {date.day(
+                                            isoDay(Number(row.fields.date), ledger.offsetAt(Number(row.fields.date)))
+                                        )}
+                                    </TableCell>
+                                    <TableCell className="text-app-muted max-md:hidden">
+                                        {date.day(isoDay(row.deletedAt ?? 0, ledger.offsetAt(row.deletedAt ?? 0)))}
+                                    </TableCell>
+                                    <TableCell align="end" className="max-sm:hidden">
+                                        {signed}
+                                    </TableCell>
+                                    <TableCell align="end" className="pe-0">
+                                        <Button
+                                            aria-label={`${copy.restore.value} ${note}`}
+                                            className="max-sm:h-11"
+                                            disabled={busyId !== null}
+                                            onClick={() => {
+                                                void restore(row.localId);
+                                            }}
+                                            size="sm"
+                                            type="button"
+                                            variant="ghost"
+                                        >
+                                            {busy ? copy.restoring : copy.restore}
+                                        </Button>
+                                    </TableCell>
+                                </TableRow>
+                            );
+                        })}
+                    </TableBody>
+                </Table>
+            )}
+            {list.length > 0 ? (
+                <p className="border-app-rule text-app-muted text-app-label border-t py-3 leading-[1.45]">
+                    {copy.footer}
+                </p>
+            ) : null}
+        </SettingsSection>
     );
 }
 
@@ -638,69 +925,87 @@ function EraseBody({
     const queryClient = useQueryClient();
     const count = useLiveEntries().length;
     const [typed, setTyped] = useState("");
+    const [failed, setFailed] = useState(false);
     const formId = useId();
+    const cancel = useRef<HTMLButtonElement>(null);
     const word = copy.word.value;
     const erase = async () => {
+        if (busy) {
+            return;
+        }
         onBusy(true);
+        setFailed(false);
         const rows = await pullRows().catch(() => null);
         if (rows === null || !(await committer.commit(eraseRows(rows, scope, nowMs())))) {
             committer.notify({ failed: true, text: copy.failed.value });
+            setFailed(true);
             onBusy(false);
             return;
         }
-        queryClient.removeQueries({ queryKey: DELETED_KEY });
+        void queryClient.invalidateQueries({ queryKey: DELETED_KEY });
+        toast.success(copy.erased.value);
         onClose();
     };
+    const actionLabel = scope === "everything" ? copy.eraseEverythingAction : copy.confirmAction({ count });
     return (
-        <>
-            <Dialog.Header>
-                <Dialog.Title>
-                    {scope === "everything" ? copy.confirmEverythingTitle : copy.confirmTransactionsTitle}
-                </Dialog.Title>
-                <Dialog.Description>
-                    {scope === "everything" ? copy.confirmEverythingBody : copy.confirmTransactionsBody}
-                </Dialog.Description>
-            </Dialog.Header>
-            <Dialog.Body>
-                <form
-                    id={formId}
-                    onSubmit={(event) => {
-                        event.preventDefault();
-                        if (typed === word && !busy) {
-                            erase();
-                        }
-                    }}
-                >
-                    <Field>
-                        <Field.Label>
+        <SettingsDialogFrame
+            description={scope === "everything" ? copy.confirmEverythingBody : copy.confirmTransactionsBody}
+            footer={
+                <>
+                    <Button disabled={busy} onClick={onClose} ref={cancel} type="button" variant="ghost">
+                        {restoreCopy.cancel}
+                    </Button>
+                    <Button
+                        aria-busy={busy || undefined}
+                        disabled={typed !== word || busy}
+                        form={formId}
+                        type="submit"
+                        variant="destructive"
+                    >
+                        {busy ? copy.erasing : actionLabel}
+                    </Button>
+                </>
+            }
+            initialFocus={cancel}
+            onOpenChange={(next) => {
+                if (!next && !busy) {
+                    onClose();
+                }
+            }}
+            open
+            role="alertdialog"
+            showCloseButton={false}
+            title={scope === "everything" ? copy.confirmEverythingTitle : copy.confirmTransactionsTitle}
+        >
+            <form
+                className="flex min-w-0 flex-col gap-3"
+                id={formId}
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    if (typed === word && !busy) {
+                        void erase();
+                    }
+                }}
+            >
+                <div data-setting-field="data.erase.word">
+                    <Field className="min-w-0 gap-1.5" data-invalid={(typed !== "" && typed !== word) || undefined}>
+                        <FieldLabel htmlFor={`${formId}-word`}>
                             <span>
                                 {copy.typeBefore} <span className="text-destructive">{word}</span> {copy.typeAfter}
                             </span>
-                        </Field.Label>
+                        </FieldLabel>
                         <Input
                             autoComplete="off"
+                            id={`${formId}-word`}
                             onChange={(event) => setTyped(event.target.value)}
                             placeholder={word}
                             value={typed}
                         />
                     </Field>
-                </form>
-            </Dialog.Body>
-            <Dialog.Footer>
-                <Dialog.Close disabled={busy} render={<Button variant="secondary" />}>
-                    {restoreCopy.cancel}
-                </Dialog.Close>
-                <Button
-                    aria-busy={busy}
-                    disabled={typed !== word || busy}
-                    form={formId}
-                    type="submit"
-                    variant="destructive"
-                >
-                    {busy ? copy.erasing : copy.confirmAction({ count })}
-                </Button>
-            </Dialog.Footer>
-        </>
+                </div>
+                {failed ? <FormError>{copy.failed}</FormError> : null}
+            </form>
+        </SettingsDialogFrame>
     );
 }
 
@@ -715,68 +1020,76 @@ function EraseDialog({
     onBusy: (busy: boolean) => void;
     onClose: () => void;
     open: boolean;
-    scope: EraseScope | null;
+    scope: EraseScope;
 }) {
-    return (
-        <Dialog onOpenChange={(next) => next || busy || onClose()} open={open}>
-            <DialogContent>
-                {scope ? <EraseBody busy={busy} onBusy={onBusy} onClose={onClose} scope={scope} /> : null}
-            </DialogContent>
-        </Dialog>
-    );
+    if (!open) {
+        return null;
+    }
+    return <EraseBody busy={busy} onBusy={onBusy} onClose={onClose} scope={scope} />;
 }
 
 function EraseTab({ onExport }: { onExport: () => void }) {
-    const { erase: copy, export: exportCopy } = useIntlayer("dashboard-data");
+    const { erase: copy } = useIntlayer("dashboard-data");
     const count = useLiveEntries().length;
-    const [scope, setScope] = useState<EraseScope | null>(null);
+    const [scope, setScope] = useState<EraseScope>("transactions");
     const [open, setOpen] = useState(false);
     const [busy, setBusy] = useState(false);
-    const show = (next: EraseScope) => {
-        setScope(next);
-        setBusy(false);
-        setOpen(true);
-    };
+    const actionLabel = scope === "everything" ? copy.eraseEverythingAction : copy.confirmAction({ count });
     return (
         <>
             <Tray>
-                <SettingsCard
+                <SettingsSection
                     action={
-                        <span className="dash-figure text-app-muted text-app-label">
-                            {count} {copy.logged}
+                        <span className="flex items-center gap-1.5">
+                            <span className="font-app-mono tabular-nums">{count}</span>
+                            {copy.logged}
                         </span>
                     }
-                    footer={<span className="text-app-muted text-app-label">{copy.footer}</span>}
                     title={copy.title}
                 >
-                    <Row hint={copy.transactionsOnlyHint} label={copy.transactionsOnly}>
-                        <Button onClick={() => show("transactions")} size="sm" variant="outline">
-                            <span className="text-destructive">{copy.action}</span>
-                        </Button>
-                    </Row>
-                    <Row hint={copy.everythingHint} label={copy.everything}>
-                        <Button onClick={() => show("everything")} size="sm" variant="outline">
-                            <span className="text-destructive">{copy.action}</span>
-                        </Button>
-                    </Row>
-                </SettingsCard>
-                <SettingsCard title={copy.before}>
-                    <Row
-                        hint={
-                            <>
-                                <span className="block">{copy.archiveHint}</span>
-                                <span className="block">{exportCopy.photosOut}</span>
-                            </>
-                        }
-                        label={copy.archive}
-                        leading={<FileTile />}
+                    <RadioGroup
+                        aria-label={copy.title.value}
+                        className="gap-0"
+                        onValueChange={(next) => {
+                            if (next === "transactions" || next === "everything") {
+                                setScope(next);
+                            }
+                        }}
+                        value={scope}
                     >
-                        <Button onClick={onExport} size="sm" variant="outline">
+                        <RadioRow hint={copy.transactionsOnlyHint} label={copy.transactionsOnly} value="transactions" />
+                        <RadioRow hint={copy.everythingHint} label={copy.everything} value="everything" />
+                    </RadioGroup>
+                    <p className="border-app-rule text-app-muted text-app-label border-t py-3 leading-[1.45]">
+                        {copy.footer}
+                    </p>
+                </SettingsSection>
+                <SettingsSection title={copy.before}>
+                    <SettingRow hint={copy.archiveHint} label={copy.archive} leading={<FileTile />}>
+                        <Button className="max-sm:h-11" onClick={onExport} size="sm" variant="outline">
                             <HugeiconsIcon icon={Download04Icon} size={16} />
                             {copy.export}
                         </Button>
-                    </Row>
-                </SettingsCard>
+                    </SettingRow>
+                    <div className="border-app-rule flex flex-wrap items-center justify-between gap-3 border-t py-3">
+                        <span className="text-app-body min-w-0 font-medium">
+                            {scope === "everything" ? copy.everything : copy.transactionsOnly}
+                        </span>
+                        <Button
+                            className="max-sm:h-11"
+                            disabled={scope === "transactions" && count === 0}
+                            onClick={() => {
+                                setBusy(false);
+                                setOpen(true);
+                            }}
+                            size="sm"
+                            type="button"
+                            variant="destructive"
+                        >
+                            {actionLabel}
+                        </Button>
+                    </div>
+                </SettingsSection>
             </Tray>
             <EraseDialog busy={busy} onBusy={setBusy} onClose={() => setOpen(false)} open={open} scope={scope} />
         </>
@@ -791,34 +1104,56 @@ function useDeletedAccounts() {
 }
 
 export function DataSettings() {
-    const { sections } = useIntlayer("dashboard-settings");
-    const { tabs } = useIntlayer("dashboard-data");
+    const settingsCopy = useIntlayer("dashboard-settings");
+    const dataCopy = useIntlayer("dashboard-data");
+    const { tabs } = dataCopy;
     const search: { tab?: (typeof DATA_TABS)[number] } = useSearch({ strict: false });
     const navigate = useNavigate();
     const tab = search.tab ?? "export";
     const open = (next: (typeof DATA_TABS)[number]) =>
         navigate({ replace: true, search: { tab: next }, to: "/settings/data" });
-    const deleted = useDeletedRows();
-    const accounts = useDeletedAccounts();
-    const held = deletedEntries(deleted.data ?? [], accounts).length;
     return (
         <Tray>
-            <SectionHead title={sections.data} />
-            <Tabs onValueChange={(next) => open(next)} value={tab} variant="underline">
-                <div className="overflow-x-auto">
-                    <Tabs.List aria-label={sections.data.value}>
-                        {DATA_TABS.map((name) => (
-                            <Tabs.Trigger key={name} value={name}>
-                                {tabs[name]}
-                                {name === "deleted" && held > 0 ? (
-                                    <Badge className="ms-1.5" variant="secondary">
-                                        {held}
-                                    </Badge>
-                                ) : null}
-                            </Tabs.Trigger>
-                        ))}
-                    </Tabs.List>
-                </div>
+            <SectionHead
+                action={
+                    <Button
+                        className="max-sm:h-11"
+                        nativeButton={false}
+                        render={<Link search={{ from: "data" }} to="/import/file" />}
+                        size="sm"
+                        variant="outline"
+                    >
+                        {dataCopy.import}
+                    </Button>
+                }
+                title={settingsCopy.sections.data}
+            />
+            <Tabs
+                className="min-w-0"
+                onValueChange={(next) => {
+                    const found = DATA_TABS.find((name) => name === next);
+                    if (found) {
+                        open(found);
+                    }
+                }}
+                value={tab}
+            >
+                <TabsList
+                    aria-label={settingsCopy.sections.data.value}
+                    className="border-app-rule flex w-full flex-wrap justify-start gap-x-5 rounded-none border-b bg-transparent p-0 shadow-none sm:gap-6"
+                    variant="line"
+                >
+                    {DATA_TABS.map((name) => (
+                        <TabsTrigger
+                            className="text-app-label text-app-muted data-active:text-app-ink after:bg-app-ink hover:text-app-ink h-10 w-auto flex-none rounded-none border-0 bg-transparent px-0 font-medium shadow-none after:h-0.5 group-data-horizontal/tabs:after:bottom-0"
+                            data-setting-field={`data.${name}`}
+                            key={name}
+                            value={name}
+                        >
+                            {tabs[name]}
+                        </TabsTrigger>
+                    ))}
+                </TabsList>
             </Tabs>
             <div data-motion="dissolve" key={tab}>
                 {tab === "export" ? <ExportTab /> : null}

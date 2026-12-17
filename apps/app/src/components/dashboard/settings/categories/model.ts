@@ -117,6 +117,28 @@ export interface CategoryLine {
     spent: number;
 }
 
+export interface BudgetProgress {
+    base: number;
+    overflow: number;
+    percent: number;
+}
+
+/** Widths in percent, from the same minor units as the bar, with any excess split out as overflow. */
+export function budgetProgress(limit: number, spent: number): BudgetProgress {
+    if (limit <= 0) {
+        return { base: 0, overflow: 0, percent: 0 };
+    }
+    if (spent > limit) {
+        return {
+            base: (limit / spent) * 100,
+            overflow: ((spent - limit) / spent) * 100,
+            percent: (spent / limit) * 100,
+        };
+    }
+    const used = Math.max(0, spent);
+    return { base: (used / limit) * 100, overflow: 0, percent: (used / limit) * 100 };
+}
+
 export function categoryLines(ledger: Ledger, income: boolean, period: Period) {
     const lines = new Map<string, { ids: Set<string>; entries: number; rows: LedgerRow[] }>();
     const add = (id: string, row: LedgerRow) => {
@@ -165,6 +187,7 @@ export function categoryDeleteCheck(books: Parameters<typeof deletionOf>[0], id:
         ...children.map((row) => `c:${row.localId}`).toSorted(),
         ...budgets.map((row) => `b:${row.localId}`).toSorted(),
     ].join("|");
+    const sameSide = liveCategories(books.categories).filter((row) => row.income === target.income).length;
     return {
         budget: budgets.length > 0,
         children: children.length,
@@ -173,6 +196,7 @@ export function categoryDeleteCheck(books: Parameters<typeof deletionOf>[0], id:
         // Transactions filters by top-level category: a subcategory's entries list under its parent, or under
         // Uncategorized when that parent is gone, as the ledger files them.
         filterId: parent?.localId ?? (target.parentId ? UNCATEGORIZED_ID : target.localId),
+        last: sameSide <= 1,
         linked,
         parent: parent ?? null,
         stamp,

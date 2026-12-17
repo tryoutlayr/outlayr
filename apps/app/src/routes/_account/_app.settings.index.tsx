@@ -1,43 +1,9 @@
-import { Navigate, createFileRoute, redirect } from "@tanstack/react-router";
-import { useSyncExternalStore } from "react";
-import { useIntlayer } from "react-intlayer";
+import { createFileRoute } from "@tanstack/react-router";
 
-import { SettingsNav } from "@/components/dashboard/settings/nav";
+import { SettingsOverview } from "@/components/dashboard/settings/overview";
 import { pageHead } from "@/lib/route-title";
-
-const DESKTOP = "(min-width: 64rem)";
-
-const onWidthChange = (onChange: () => void) => {
-    const query = matchMedia(DESKTOP);
-    query.addEventListener("change", onChange);
-    return () => query.removeEventListener("change", onChange);
-};
 
 export const Route = createFileRoute("/_account/_app/settings/")({
     head: pageHead("settings"),
-    beforeLoad: () => {
-        if (!import.meta.env.SSR && matchMedia(DESKTOP).matches) {
-            throw redirect({ replace: true, to: "/settings/account" });
-        }
-    },
-    component: SettingsIndex,
+    component: SettingsOverview,
 });
-
-// The server cannot see the width, so a desktop load of this page moves on once it hydrates.
-function SettingsIndex() {
-    const { title } = useIntlayer("dashboard-settings");
-    const desktop = useSyncExternalStore(
-        onWidthChange,
-        () => matchMedia(DESKTOP).matches,
-        () => false
-    );
-    if (desktop) {
-        return <Navigate replace to="/settings/account" />;
-    }
-    return (
-        <div className="pb-6 lg:hidden">
-            <h1 className="sr-only">{title}</h1>
-            <SettingsNav list />
-        </div>
-    );
-}

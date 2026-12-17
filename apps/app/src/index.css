@@ -14,8 +14,6 @@
 @source "../node_modules/panelui-web/dist/components/button/index.js";
 @source "../node_modules/panelui-web/dist/components/chip/index.js";
 @source "../node_modules/panelui-web/dist/components/choice-cards/index.js";
-@source "../node_modules/panelui-web/dist/components/combobox/index.js";
-@source "../node_modules/panelui-web/dist/components/command/index.js";
 @source "../node_modules/panelui-web/dist/components/day-grid/index.js";
 @source "../node_modules/panelui-web/dist/components/dialog/index.js";
 @source "../node_modules/panelui-web/dist/components/exchange/index.js";
@@ -31,7 +29,6 @@
 @source "../node_modules/panelui-web/dist/components/scroll-area/index.js";
 @source "../node_modules/panelui-web/dist/components/select/index.js";
 @source "../node_modules/panelui-web/dist/components/sheet/index.js";
-@source "../node_modules/panelui-web/dist/components/spinner/index.js";
 @source "../node_modules/panelui-web/dist/components/table/index.js";
 @source "../node_modules/panelui-web/dist/components/tabs/index.js";
 /* A group-has rule makes Chrome restyle the whole page on any DOM change, 20ms a frame while a toast types its
@@ -146,6 +143,7 @@
     --color-app-on-count: color-mix(in oklab, var(--color-app-tint), var(--color-app-ink) 35%);
     --color-app-highlight: color-mix(in oklab, var(--color-app-ink) 6%, transparent);
     --color-app-highlight-spend: color-mix(in oklab, var(--color-app-spend) 9%, transparent);
+    --color-app-danger: oklch(0.56 0.218 21);
     /* The floating sidebar stays on the dark palette in both themes. */
     --color-sidebar: #151411;
     --color-sidebar-foreground: #fafaf9;
@@ -831,6 +829,13 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
     margin-top: -1rem;
 }
 
+/* Settings hides the title row below lg, so the pull-up would slide the first card under the phone section bar. */
+@media (width < 64rem) {
+    .app-tray > .max-lg\:hidden:has(h1) + * {
+        margin-top: 0;
+    }
+}
+
 /* Settings cards arrive top to bottom under their title row. Each card owns its
    animation, so a nested tray cannot run the same card twice. */
 .app-tray > :nth-child(2) {
@@ -1268,5 +1273,209 @@ div:has(> .app-sheet-phone[data-swipe-direction="down"]) {
         animation: none;
         transition: none;
         transform: none;
+    }
+}
+
+/* Settings frame motion: finite, CSS-first, and reduced-motion safe. */
+:root {
+    --ease-app-exit: cubic-bezier(0.4, 0, 1, 1);
+    --ease-app-slide-soft: cubic-bezier(0.22, 0.7, 0.2, 1);
+}
+
+.app-settings-nav-row {
+    isolation: isolate;
+}
+
+.app-settings-nav-row::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: var(--radius-app-sm);
+    background-color: color-mix(in oklab, var(--color-app-ink) 11%, var(--color-app-float));
+    box-shadow: var(--shadow-app-segment);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 140ms var(--ease-app-dissolve);
+}
+
+.app-settings-nav-row[data-on] {
+    color: var(--color-app-ink);
+}
+
+.app-settings-nav-row[data-on]::before {
+    opacity: 1;
+}
+
+.app-settings-pane {
+    animation: app-settings-pane-in 180ms var(--ease-app-dissolve) both;
+}
+
+.app-settings-search {
+    animation: app-settings-search-in 160ms var(--ease-app-dissolve) both;
+}
+
+.app-settings-status {
+    animation: app-settings-status-in 140ms var(--ease-app-dissolve) both;
+}
+
+/* Settings tabs are neutral: the accent is kept for primary actions. */
+.app-settings-pane
+    [data-slot="tabs"][data-variant="underline"]
+    > [data-slot="tabs-list"]
+    > [data-slot="tabs-indicator"] {
+    background-color: var(--color-app-ink);
+}
+
+.app-settings-pane
+    [data-slot="tabs"][data-variant="underline"]
+    > [data-slot="tabs-list"]
+    > [data-slot="tabs-trigger"][data-active] {
+    color: var(--color-app-ink);
+}
+
+.app-settings-pane [data-setting-marked] {
+    position: relative;
+    animation: app-settings-reveal 180ms var(--ease-app-dissolve) both;
+}
+
+.app-settings-pane [data-setting-marked]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    border-radius: var(--radius-app-sm);
+    background-color: color-mix(in oklab, var(--color-app-ink) 9%, transparent);
+    pointer-events: none;
+    animation: app-settings-mark-fade 680ms linear both;
+}
+
+[data-restoring] [data-slot="switch-thumb"] {
+    transition-duration: 180ms;
+    transition-timing-function: var(--ease-app-dissolve);
+}
+
+[data-restoring] [data-slot="toggle-group-item"] {
+    transition-duration: 180ms;
+    transition-timing-function: var(--ease-app-dissolve);
+}
+
+/* Settings dialogs and the license sheet use the flat Settings surface and its own timings. */
+.app-settings-dialog {
+    border-radius: var(--radius-app-2xl);
+    border-color: var(--color-app-rule);
+    background-color: var(--color-app-group);
+    box-shadow: var(--shadow-app-dialog);
+    transition-property: opacity, scale, translate;
+    transition-duration: 180ms;
+    transition-timing-function: var(--ease-app-dissolve);
+}
+
+.app-settings-dialog[data-starting-style],
+.app-settings-dialog[data-ending-style] {
+    opacity: 0;
+    scale: 0.97;
+    translate: 0 8px;
+}
+
+.app-settings-dialog[data-ending-style] {
+    transition-duration: 120ms;
+    transition-timing-function: var(--ease-app-exit);
+}
+
+.app-settings-sheet {
+    transition-duration: 220ms;
+    transition-timing-function: var(--ease-app-slide-soft);
+}
+
+.app-settings-sheet[data-ending-style] {
+    transition-duration: 160ms;
+    transition-timing-function: var(--ease-app-exit);
+}
+
+.app-settings-pane [data-rows-enter] tbody tr {
+    transition:
+        opacity 160ms var(--ease-app-dissolve),
+        transform 160ms var(--ease-app-dissolve);
+}
+
+@starting-style {
+    .app-settings-pane [data-rows-enter] tbody tr {
+        opacity: 0;
+        transform: translateY(4px);
+    }
+}
+
+/* Reorder lifts in at 140ms and settles to its dropped slot at 180ms. */
+.app-reorder-row {
+    transition:
+        translate 180ms var(--ease-app-slide-soft),
+        transform 180ms var(--ease-app-slide-soft),
+        background-color 140ms var(--ease-app-dissolve),
+        box-shadow 140ms var(--ease-app-dissolve);
+}
+
+.app-reorder-row[data-dragging] {
+    transition-duration: 140ms;
+    transition-timing-function: var(--ease-app-dissolve);
+}
+
+@keyframes app-settings-pane-in {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+}
+
+@keyframes app-settings-search-in {
+    from {
+        opacity: 0;
+        transform: translateY(-5px) scale(0.98);
+    }
+}
+
+@keyframes app-settings-status-in {
+    from {
+        opacity: 0;
+    }
+}
+
+@keyframes app-settings-reveal {
+    from {
+        opacity: 0;
+        transform: translateY(14px);
+    }
+}
+
+@keyframes app-settings-mark-fade {
+    from {
+        opacity: 1;
+    }
+    to {
+        opacity: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .app-settings-pane,
+    .app-settings-search,
+    .app-settings-status,
+    .app-settings-pane [data-setting-marked],
+    .app-settings-dialog,
+    .app-settings-sheet,
+    .app-reorder-row,
+    .app-settings-pane [data-rows-enter] tbody tr,
+    [data-restoring] [data-slot="switch-thumb"],
+    [data-restoring] [data-slot="toggle-group-item"],
+    .app-settings-nav-row::before {
+        animation: none;
+        transition: none;
+        transform: none;
+        translate: none;
+    }
+
+    .app-settings-pane [data-setting-marked]::after {
+        animation: none !important;
+        opacity: 1;
     }
 }

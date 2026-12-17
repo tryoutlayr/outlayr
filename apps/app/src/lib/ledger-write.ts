@@ -14,6 +14,15 @@ export interface LedgerPusher {
 
 export { PUSHER } from "./db-keys";
 
+export const settingsRows = (settings: Readonly<Record<string, string>>, updatedAt: number): PushRow[] =>
+    Object.entries(settings).map(([localId, value]) => ({
+        deletedAt: null,
+        fields: { value },
+        localId,
+        table: "appMeta",
+        updatedAt,
+    }));
+
 const BATCH = 100;
 const DEVICE_KEY = "outlayr-device-id";
 

@@ -20,7 +20,7 @@ import { answerOrThrow } from "@/lib/sync-answer";
 import { categoryDeleteCheck } from "./model";
 import type { Category } from "./model";
 
-export type RemoveOutcome = "changed" | "deleted" | "gone" | "linked";
+export type RemoveOutcome = "changed" | "deleted" | "gone" | "last" | "linked";
 
 export const settingsNotices: ToastSurface = { holdMs: 10_000 };
 
@@ -61,22 +61,31 @@ export function useCategoryWrites() {
     const copy = useIntlayer("dashboard-categories");
     const rows = ledger.books.categories;
 
-    const add = (draft: CategoryDraft) => {
+    const add = (draft: CategoryDraft, quiet = false) => {
         const made = newCategory(rows, draft, crypto.randomUUID(), Date.now());
-        void committer.commit([categoryPush(made)], { failed: copy.failed.value });
-        return made.localId;
+        const done = committer.commit([categoryPush(made)], quiet ? {} : { failed: copy.failed.value });
+        return { done, id: made.localId };
     };
 
-    const update = (doc: Category, draft: CategoryDraft) => {
-        const edited = categoryPush(editedCategory(rows, doc, draft, Date.now()));
-        void committer.commit([edited], { failed: copy.failed.value });
-    };
+    const update = (doc: Category, draft: CategoryDraft, quiet = false) =>
+        committer.commit(
+            [categoryPush(editedCategory(rows, doc, draft, Date.now()))],
+            quiet ? {} : { failed: copy.failed.value }
+        );
 
     const reorder = (orderedIds: readonly string[]) => {
-        const changed = reorderedCategories(rows, orderedIds, Date.now());
-        if (changed.length > 0) {
-            void committer.commit(changed, { failed: copy.failed.value });
+        const scope = rows.find((row) => row.localId === orderedIds[0]);
+        if (!scope) {
+            return null;
         }
+        const changed = reorderedCategories(committer.current().books.categories, scope, orderedIds, Date.now());
+        if (!changed) {
+            return null;
+        }
+        if (changed.length === 0) {
+            return Promise.resolve(true);
+        }
+        return committer.commit(changed, {});
     };
 
     /** Deletes only what `stamp` described, and never a category with entries filed under it. */
@@ -85,6 +94,9 @@ export function useCategoryWrites() {
         const check = categoryDeleteCheck(committer.current().books, id);
         if (!check) {
             return "gone";
+        }
+        if (check.last) {
+            return "last";
         }
         if (check.linked > 0) {
             return "linked";

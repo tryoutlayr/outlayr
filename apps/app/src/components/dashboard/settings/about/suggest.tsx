@@ -1,22 +1,23 @@
-import Idea01Icon from "@hugeicons/core-free-icons/Idea01Icon";
-import { HugeiconsIcon } from "@hugeicons/react";
 import type { KnownFeature } from "@outlayr/backend/confect/featureFinder";
 import { api } from "@outlayr/backend/convex/_generated/api";
 import { useNavigate } from "@tanstack/react-router";
-import { Alert } from "panelui-web/alert";
-import { Button } from "panelui-web/button";
 import { Dialog } from "panelui-web/dialog";
-import { useId, useState } from "react";
-import type { FormEvent } from "react";
+import { useId, useRef, useState } from "react";
+import type { FormEvent, ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
-import { Checkbox } from "@/components/ui/checkbox";
-import { DialogContent } from "@/components/ui/dialog-content";
-import { TextField } from "@/components/ui/text-field";
+import { useDirtyGuard } from "@/components/dashboard/settings/draft-guard";
+import { Button } from "@/components/ui/button";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { FormError } from "@/components/ui/form-error";
+import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { convexClient } from "@/lib/convex";
 import { settleJob } from "@/lib/settle";
 
 import packageJson from "../../../../../../native/package.json";
+import { SettingsDialogContent } from "../dialog-content";
+import { SettingsDialogFooter } from "../dialog-footer";
 
 const MAX_TEXT = 1000;
 
@@ -51,17 +52,43 @@ export function browserName(userAgent: string) {
     return userAgent.includes("Safari/") ? "Safari" : "Browser";
 }
 
+function NotifyControl({
+    disabled = false,
+    notify,
+    onChange,
+}: {
+    disabled?: boolean;
+    notify: boolean;
+    onChange: (next: boolean) => void;
+}) {
+    const copy = useIntlayer("dashboard-about");
+    return (
+        <label className="text-app-body flex items-center justify-between gap-3 font-medium">
+            {copy.notify}
+            <Switch checked={notify} disabled={disabled} onCheckedChange={onChange} />
+        </label>
+    );
+}
+
 function SuggestForm({ answerKnown, onClose }: { answerKnown: boolean; onClose: () => void }) {
     const copy = useIntlayer("dashboard-about");
     const { locale } = useLocale();
     const navigate = useNavigate();
     const formId = useId();
+    const wishInput = useRef<HTMLInputElement>(null);
     const [submissionId] = useState(() => crypto.randomUUID());
+    const [wish, setWish] = useState("");
+    const [reason, setReason] = useState("");
+    const [wishError, setWishError] = useState<ReactNode>(null);
     const [notify, setNotify] = useState(true);
     const [busy, setBusy] = useState(false);
     const [failure, setFailure] = useState<string | null>(null);
     const [sent, setSent] = useState<Sent | null>(null);
     const [match, setMatch] = useState<{ entry: Sent; feature: WebFeature } | null>(null);
+    useDirtyGuard({
+        dirty: sent === null && match === null && (wish !== "" || reason !== ""),
+        name: copy.suggest.value,
+    });
     const featureCopy = {
         debtDueDate: { detail: copy.debtDueDateDetail, title: copy.debtDueDateTitle },
         entryAccount: { detail: copy.entryAccountDetail, title: copy.entryAccountTitle },
@@ -71,10 +98,17 @@ function SuggestForm({ answerKnown, onClose }: { answerKnown: boolean; onClose: 
     } satisfies Record<WebFeature, { detail: string; title: string }>;
     const submit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
-        const data = new FormData(event.currentTarget);
-        const wish = String(data.get("wish") ?? "").trim();
-        const reason = String(data.get("reason") ?? "").trim();
-        const entry = { reason, wish };
+        if (busy) {
+            return;
+        }
+        const wishText = wish.trim();
+        if (wishText === "") {
+            setWishError(copy.wishRequired);
+            wishInput.current?.focus();
+            return;
+        }
+        const entry = { reason: reason.trim(), wish: wishText };
+        setWishError(null);
         setBusy(true);
         setFailure(null);
         return settleJob(
@@ -85,9 +119,9 @@ function SuggestForm({ answerKnown, onClose }: { answerKnown: boolean; onClose: 
                     notify,
                     osName: "Web",
                     osVersion: browserName(navigator.userAgent),
-                    reason,
+                    reason: entry.reason,
                     submissionId,
-                    wish,
+                    wish: entry.wish,
                 });
                 if (result.status !== "ok") {
                     setFailure(result.status === "rateLimited" ? copy.rateLimited.value : copy.failed.value);
@@ -125,14 +159,17 @@ function SuggestForm({ answerKnown, onClose }: { answerKnown: boolean; onClose: 
                         <p className="text-app-body font-medium">{featureCopy[feature].title}</p>
                         <p className="text-app-muted text-app-body">{featureCopy[feature].detail}</p>
                     </div>
-                    <p className="text-app-muted text-app-label mt-4">{copy.knownFootnote}</p>
+                    <NotifyControl disabled notify={notify} onChange={setNotify} />
+                    <p className="text-app-muted text-app-label">{copy.knownFootnote}</p>
                 </Dialog.Body>
-                <Dialog.Footer>
-                    <Button onClick={dismissMatch} variant="secondary">
+                <SettingsDialogFooter className="max-sm:flex-wrap">
+                    <Button onClick={dismissMatch} variant="ghost">
                         {copy.knownNo}
                     </Button>
-                    <Button onClick={showMatch}>{copy.knownYes}</Button>
-                </Dialog.Footer>
+                    <Button variant="default" onClick={showMatch}>
+                        {copy.knownYes}
+                    </Button>
+                </SettingsDialogFooter>
             </>
         );
     }
@@ -151,10 +188,13 @@ function SuggestForm({ answerKnown, onClose }: { answerKnown: boolean; onClose: 
                             }).value
                         }
                     </p>
+                    <NotifyControl disabled notify={notify} onChange={setNotify} />
                 </Dialog.Body>
-                <Dialog.Footer>
-                    <Button onClick={onClose}>{copy.done}</Button>
-                </Dialog.Footer>
+                <SettingsDialogFooter>
+                    <Button variant="default" onClick={onClose}>
+                        {copy.done}
+                    </Button>
+                </SettingsDialogFooter>
             </>
         );
     }
@@ -164,27 +204,48 @@ function SuggestForm({ answerKnown, onClose }: { answerKnown: boolean; onClose: 
                 <Dialog.Title>{copy.suggest}</Dialog.Title>
             </Dialog.Header>
             <Dialog.Body>
-                <form className="flex flex-col gap-4" id={formId} onSubmit={submit}>
-                    <TextField autoFocus label={copy.wish} maxLength={MAX_TEXT} name="wish" required />
-                    <TextField label={copy.reason} maxLength={MAX_TEXT} name="reason" />
-                    <label className="text-app-label flex items-center gap-2 font-medium">
-                        <Checkbox checked={notify} onCheckedChange={setNotify} />
-                        {copy.notify}
-                    </label>
+                <form className="flex flex-col gap-4" id={formId} noValidate onSubmit={submit}>
+                    <Field className="min-w-0 gap-1.5" data-invalid={Boolean(wishError) || undefined}>
+                        <FieldLabel htmlFor={`${formId}-wish`}>{copy.wish}</FieldLabel>
+                        <Input
+                            aria-describedby={wishError ? `${formId}-wish-error` : undefined}
+                            aria-invalid={wishError ? true : undefined}
+                            autoFocus
+                            id={`${formId}-wish`}
+                            maxLength={MAX_TEXT}
+                            onChange={(event) => {
+                                setWish(event.target.value);
+                                setWishError(null);
+                            }}
+                            ref={wishInput}
+                            value={wish}
+                        />
+                        {wishError ? (
+                            <FieldError className="text-app-label" id={`${formId}-wish-error`}>
+                                {wishError}
+                            </FieldError>
+                        ) : null}
+                    </Field>
+                    <Field className="min-w-0 gap-1.5">
+                        <FieldLabel htmlFor={`${formId}-reason`}>{copy.reason}</FieldLabel>
+                        <Input
+                            id={`${formId}-reason`}
+                            maxLength={MAX_TEXT}
+                            onChange={(event) => setReason(event.target.value)}
+                            value={reason}
+                        />
+                    </Field>
+                    <NotifyControl notify={notify} onChange={setNotify} />
                     <p className="text-app-muted text-app-label">{copy.privacy}</p>
-                    {failure ? (
-                        <Alert tone="destructive" variant="plain">
-                            <Alert.Description>{failure}</Alert.Description>
-                        </Alert>
-                    ) : null}
+                    {failure ? <FormError>{failure}</FormError> : null}
                 </form>
             </Dialog.Body>
-            <Dialog.Footer>
-                <Dialog.Close render={<Button variant="secondary" />}>{copy.cancel}</Dialog.Close>
-                <Button aria-busy={busy} disabled={busy} form={formId} type="submit">
+            <SettingsDialogFooter className="max-sm:flex-wrap">
+                <Dialog.Close render={<Button disabled={busy} variant="ghost" />}>{copy.cancel}</Dialog.Close>
+                <Button variant="default" aria-busy={busy} disabled={busy} form={formId} type="submit">
                     {busy ? copy.sending : copy.send}
                 </Button>
-            </Dialog.Footer>
+            </SettingsDialogFooter>
         </>
     );
 }
@@ -200,9 +261,9 @@ function SuggestDialog({
 }) {
     return (
         <Dialog onOpenChange={(next) => next || onClose()} open={open}>
-            <DialogContent>
+            <SettingsDialogContent>
                 <SuggestForm answerKnown={answerKnown} onClose={onClose} />
-            </DialogContent>
+            </SettingsDialogContent>
         </Dialog>
     );
 }
@@ -212,9 +273,8 @@ export function SuggestButton() {
     const [open, setOpen] = useState(false);
     return (
         <>
-            <Button onClick={() => setOpen(true)} size="sm" variant="outline">
-                <HugeiconsIcon icon={Idea01Icon} size={16} />
-                <span className="max-sm:sr-only">{copy.suggest}</span>
+            <Button data-setting-control="" onClick={() => setOpen(true)} size="sm" variant="outline">
+                {copy.suggest}
             </Button>
             <SuggestDialog onClose={() => setOpen(false)} open={open} />
         </>

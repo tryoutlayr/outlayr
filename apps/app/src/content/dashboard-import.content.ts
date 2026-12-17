@@ -3,6 +3,19 @@ import type { Dictionary } from "intlayer";
 
 const dashboardImport = {
     content: {
+        backToData: t({
+            en: "Back to Data",
+            de: "Zurück zu Daten",
+            es: "Volver a Datos",
+            "es-ES": "Volver a Datos",
+            fr: "Retour aux données",
+            pt: "Voltar para Dados",
+            "pt-PT": "Voltar para Dados",
+            it: "Torna ai dati",
+            nl: "Terug naar gegevens",
+            ja: "データに戻る",
+            ko: "데이터로 돌아가기",
+        }),
         back: t({
             en: "Back",
             de: "Zurück",

@@ -5,7 +5,7 @@ type Path = Exclude<FileRouteTypes["to"], `${string}$${string}`>;
 
 type Selector = `label="${string}"` | `text="${string}"`;
 
-export type Step = { readonly press: Selector } | { readonly see: string };
+export type Step = { readonly press: Selector } | { readonly see: string } | { readonly type: string };
 
 export interface Feature {
     readonly says: readonly string[];
@@ -52,6 +52,19 @@ export const features = {
         proves: "Import offers files and other apps, and opening Bluecoins asks for its backup.",
         says: ["import", "bring my data from another app", "upload a file"],
         steps: [{ see: "From another app" }, { press: 'text="Bluecoins"' }, { see: "Drop the backup here" }],
+    },
+    settings: {
+        link: "/settings",
+        proves: 'Settings opens on the Overview hub, the search finds Month from "month", and picking it opens the Time page.',
+        says: ["settings", "change a setting", "where do I set the start of the month"],
+        steps: [
+            { see: "Appearance" },
+            { press: 'text="Find a setting"' },
+            { type: "month" },
+            { see: "Month" },
+            { press: 'text="Month"' },
+            { see: "Starts on" },
+        ],
     },
 } as const satisfies Record<string, Feature>;
 

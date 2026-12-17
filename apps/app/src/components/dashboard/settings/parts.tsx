@@ -3,20 +3,220 @@ import { Link, useRouteContext } from "@tanstack/react-router";
 import { ChoiceCards } from "panelui-web/choice-cards";
 import { Frame } from "panelui-web/frame";
 import { Label } from "panelui-web/label";
-import { Tabs } from "panelui-web/tabs";
-import { createContext, useContext, useId } from "react";
+import { createContext, useContext } from "react";
 import type { ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useIntlayer } from "react-intlayer";
 import { toast } from "sonner";
 
 import { IconButton } from "@/components/ui/icon-button";
-import { Radio } from "@/components/ui/radio";
-import { Switch } from "@/components/ui/switch";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { writeSettings } from "@/lib/ledger-settings";
 import { viewTransition } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 import { StatusBars } from "../shell/status-bars";
+import type { SettingsPath } from "./directory";
+import { useSettingsFrame } from "./frame-context";
+
+export function PageHeader({ action, className, title }: { action?: ReactNode; className?: string; title: ReactNode }) {
+    return (
+        <div
+            className={cn(
+                "flex min-h-[58px] min-w-0 flex-wrap items-center gap-x-3 gap-y-2 pb-2 sm:flex-nowrap",
+                className
+            )}
+        >
+            <h1
+                className="text-app-heading mr-auto min-w-0 font-semibold wrap-anywhere"
+                data-settings-heading
+                tabIndex={-1}
+            >
+                {title}
+            </h1>
+            {action ? <div className="flex max-w-full flex-wrap items-center justify-end gap-2">{action}</div> : null}
+        </div>
+    );
+}
+
+export function SettingsSection({
+    action,
+    children,
+    className,
+    field,
+    title,
+}: {
+    action?: ReactNode;
+    children?: ReactNode;
+    className?: string;
+    field?: string;
+    title: ReactNode;
+}) {
+    return (
+        <section className={cn("min-w-0", className)} data-setting-field={field}>
+            <header className="border-app-rule flex min-h-11 min-w-0 items-center gap-2.5 border-b">
+                <h2 className="text-app-title min-w-0 flex-1 font-semibold wrap-anywhere">{title}</h2>
+                {action ? <div className="text-app-label ms-auto shrink-0 font-medium">{action}</div> : null}
+            </header>
+            {children ? <div className="flex min-w-0 flex-col">{children}</div> : null}
+        </section>
+    );
+}
+
+export function SettingRow({
+    children,
+    className,
+    field,
+    hint,
+    label,
+    labelFor,
+    leading,
+    restoring,
+    status,
+}: {
+    children?: ReactNode;
+    className?: string;
+    field?: string;
+    hint?: ReactNode;
+    label: ReactNode;
+    labelFor?: string;
+    leading?: ReactNode;
+    restoring?: boolean;
+    status?: ReactNode;
+}) {
+    // Without a hint the reserved status line would push the label above the control, so it sits beside the control.
+    const beside = status !== undefined && !hint;
+    const statusLine = (
+        <span
+            aria-atomic="true"
+            aria-live="polite"
+            className="app-settings-status text-app-caption text-app-muted min-h-4 min-w-14 text-end"
+        >
+            {status}
+        </span>
+    );
+    const body = (
+        <>
+            <span className="text-app-body text-app-ink block font-medium wrap-anywhere">{label}</span>
+            {hint ? (
+                <span className="text-app-muted text-app-label mt-0.5 block leading-[1.45] font-normal">{hint}</span>
+            ) : null}
+            {status === undefined || beside ? null : (
+                <span
+                    aria-atomic="true"
+                    aria-live="polite"
+                    className="app-settings-status text-app-caption text-app-muted mt-0.5 block min-h-4"
+                >
+                    {status}
+                </span>
+            )}
+        </>
+    );
+    return (
+        <div
+            className={cn(
+                "border-app-rule flex min-h-11 min-w-0 flex-wrap items-center gap-x-3 gap-y-2 border-b py-2 last:border-b-0",
+                className
+            )}
+            data-restoring={restoring || undefined}
+            data-setting-field={field}
+        >
+            {leading}
+            {labelFor ? (
+                <label className="min-w-0 flex-1 basis-28 cursor-pointer" htmlFor={labelFor}>
+                    {body}
+                </label>
+            ) : (
+                <div className="min-w-0 flex-1 basis-28">{body}</div>
+            )}
+            {children ? (
+                <div className="ms-auto flex max-w-full flex-wrap items-center justify-end gap-2">
+                    {beside ? statusLine : null}
+                    {children}
+                </div>
+            ) : null}
+        </div>
+    );
+}
+
+export interface StatItem {
+    caption?: ReactNode;
+    field?: string;
+    label: ReactNode;
+    to?: SettingsPath;
+    value: ReactNode;
+}
+
+export function StatStrip({ items }: { items: readonly StatItem[] }) {
+    return (
+        <div className="border-app-rule grid grid-cols-2 border-b sm:grid-cols-4">
+            {items.map((item, index) => {
+                const content = (
+                    <>
+                        <span className="text-app-label text-app-muted block">{item.label}</span>
+                        <span className="text-app-figure block font-semibold tracking-[-0.03em] wrap-anywhere">
+                            {item.value}
+                        </span>
+                        <span className="text-app-label text-app-muted block min-h-4 wrap-anywhere">
+                            {item.caption}
+                        </span>
+                    </>
+                );
+                const cellClass = cn(
+                    "flex min-h-[92px] min-w-0 flex-col gap-0.5 px-4 py-3 first:pl-0",
+                    index > 0 && "border-app-rule border-l",
+                    index === 2 && "max-sm:border-l-0 max-sm:pl-0",
+                    index === 3 && "max-sm:border-l",
+                    index >= 2 && "max-sm:border-t max-sm:pt-3"
+                );
+                return item.to ? (
+                    <Link
+                        className={cn(
+                            cellClass,
+                            "hover:bg-app-hover focus-visible:outline-app-tint -outline-offset-2 focus-visible:outline-2"
+                        )}
+                        data-setting-field={item.field}
+                        key={index}
+                        to={item.to}
+                        viewTransition={viewTransition("dissolve")}
+                    >
+                        {content}
+                    </Link>
+                ) : (
+                    <div className={cellClass} data-setting-field={item.field} key={index}>
+                        {content}
+                    </div>
+                );
+            })}
+        </div>
+    );
+}
+
+export function ParentRow({
+    action,
+    backLabel,
+    backTo,
+    title,
+}: {
+    action?: ReactNode;
+    backLabel?: string;
+    backTo: "/settings" | "/settings/connections" | "/settings/categories";
+    title: ReactNode;
+}) {
+    const { frame } = useIntlayer("dashboard-settings");
+    return (
+        <div className="border-app-rule flex min-h-12 min-w-0 items-center gap-2 border-b">
+            <IconButton
+                className="-ms-2"
+                icon={ArrowLeft01Icon}
+                label={backLabel ?? frame.back.value}
+                render={<Link to={backTo} viewTransition={viewTransition("push-left", { back: true })} />}
+            />
+            <span className="text-app-title min-w-0 flex-1 font-semibold wrap-anywhere">{title}</span>
+            {action ? <div className="ms-auto flex items-center gap-2">{action}</div> : null}
+        </div>
+    );
+}
 
 export function SectionHead({
     action,
@@ -27,27 +227,27 @@ export function SectionHead({
     backTo?: "/settings" | "/settings/connections";
     title: ReactNode;
 }) {
-    const { sections, title: settings } = useIntlayer("dashboard-settings");
+    const { sections } = useIntlayer("dashboard-settings");
+    const { actionSlot } = useSettingsFrame();
+    const nested = backTo !== "/settings";
     return (
-        <div>
-            <div className="flex min-h-14 flex-wrap items-center gap-2 pb-4">
-                <IconButton
-                    className={cn("-ml-2.5", backTo === "/settings" && "lg:hidden")}
-                    icon={ArrowLeft01Icon}
-                    label={backTo === "/settings/connections" ? sections.connections.value : settings.value}
-                    render={<Link to={backTo} viewTransition={viewTransition("push-left", { back: true })} />}
-                />
-                <h1 className="text-app-heading max-sm:text-app-compact mr-auto min-w-0 font-semibold wrap-anywhere">
-                    {title}
-                </h1>
-                {action ? (
-                    <div className="flex max-w-full flex-wrap items-center justify-end gap-2 max-sm:w-full">
-                        {action}
-                    </div>
-                ) : null}
+        <>
+            <div className="max-lg:hidden">
+                <PageHeader action={action} title={title} />
             </div>
+            {nested ? (
+                <div className="lg:hidden">
+                    <ParentRow
+                        action={action}
+                        backLabel={backTo === "/settings/connections" ? sections.connections.value : undefined}
+                        backTo={backTo}
+                        title={title}
+                    />
+                </div>
+            ) : null}
+            {!nested && action !== undefined && actionSlot !== null ? createPortal(action, actionSlot) : null}
             <StatusBars />
-        </div>
+        </>
     );
 }
 
@@ -108,12 +308,14 @@ export function SettingsCard({
 
 export function Row({
     children,
+    field,
     hint,
     label,
     labelFor,
     leading,
 }: {
     children?: ReactNode;
+    field?: string;
     hint?: ReactNode;
     label: ReactNode;
     leading?: ReactNode;
@@ -127,6 +329,7 @@ export function Row({
                 "border-app-rule min-h-app-row flex items-center gap-3 border-t first:border-t-0 max-sm:gap-y-2",
                 settings ? "min-w-0 flex-wrap py-3.5 wrap-anywhere" : "px-4 py-2 max-sm:flex-wrap"
             )}
+            data-setting-field={field}
         >
             {leading}
             {labelFor ? (
@@ -155,47 +358,6 @@ export function Row({
     );
 }
 
-/** The label points at the radio, so the whole row picks the option while arrows still move the group. */
-export function ChoiceRow({
-    children,
-    hint,
-    label,
-    value,
-}: {
-    children?: ReactNode;
-    hint: ReactNode;
-    label: ReactNode;
-    value: string;
-}) {
-    const id = useId();
-    return (
-        <Row hint={hint} label={label} labelFor={id} leading={<Radio id={id} value={value} />}>
-            {children}
-        </Row>
-    );
-}
-
-export function ToggleRow({
-    checked,
-    disabled,
-    hint,
-    label,
-    onChange,
-}: {
-    checked: boolean;
-    disabled?: boolean;
-    hint?: ReactNode;
-    label: string;
-    onChange: (next: boolean) => void;
-}) {
-    const id = useId();
-    return (
-        <Row hint={hint} label={label} labelFor={id}>
-            <Switch checked={checked} disabled={disabled} id={id} onCheckedChange={onChange} />
-        </Row>
-    );
-}
-
 export function Choice<Value extends string | number>({
     label,
     onChange,
@@ -207,24 +369,26 @@ export function Choice<Value extends string | number>({
     options: readonly { label: ReactNode; value: Value }[];
     value: Value;
 }) {
+    const picked = String(value);
     return (
-        <Tabs
+        <ToggleGroup
+            variant="segmented"
+            aria-label={label}
             onValueChange={(next) => {
-                const picked = options.find((option) => option.value === next);
-                if (picked) {
-                    onChange(picked.value);
+                const [key] = next;
+                const option = options.find((each) => String(each.value) === key);
+                if (option) {
+                    onChange(option.value);
                 }
             }}
-            value={value}
+            value={[picked]}
         >
-            <Tabs.List aria-label={label}>
-                {options.map((option) => (
-                    <Tabs.Trigger key={option.value} value={option.value}>
-                        {option.label}
-                    </Tabs.Trigger>
-                ))}
-            </Tabs.List>
-        </Tabs>
+            {options.map((option) => (
+                <ToggleGroupItem key={String(option.value)} value={String(option.value)}>
+                    {option.label}
+                </ToggleGroupItem>
+            ))}
+        </ToggleGroup>
     );
 }
 

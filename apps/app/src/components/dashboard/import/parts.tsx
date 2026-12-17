@@ -1,4 +1,5 @@
 import AlertCircleIcon from "@hugeicons/core-free-icons/AlertCircleIcon";
+import ArrowLeft01Icon from "@hugeicons/core-free-icons/ArrowLeft01Icon";
 import CheckmarkCircle02Icon from "@hugeicons/core-free-icons/CheckmarkCircle02Icon";
 import DatabaseBackupIcon from "@hugeicons/core-free-icons/DatabaseBackupIcon";
 import Download04Icon from "@hugeicons/core-free-icons/Download04Icon";
@@ -11,8 +12,9 @@ import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import Upload04Icon from "@hugeicons/core-free-icons/Upload04Icon";
 import Wallet01Icon from "@hugeicons/core-free-icons/Wallet01Icon";
 import type { IconSvgElement } from "@hugeicons/react";
+import { Link } from "@tanstack/react-router";
 import { Frame } from "panelui-web/frame";
-import { useRef, useState } from "react";
+import { createContext, useContext, useRef, useState } from "react";
 import type { DragEvent, ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
@@ -71,6 +73,8 @@ export function Stepper({ step, ticked }: { step: Step; ticked?: Step }) {
     );
 }
 
+export const ImportOriginContext = createContext(false);
+
 export function ImportBar({
     back,
     children,
@@ -89,8 +93,20 @@ export function ImportBar({
     title?: ReactNode;
 }) {
     const copy = useIntlayer("dashboard-import");
+    const fromData = useContext(ImportOriginContext);
     return (
         <div>
+            {fromData ? (
+                <div className="border-app-rule flex min-h-12 min-w-0 items-center gap-2 border-b">
+                    <Link
+                        className="text-app-body text-app-muted hover:text-app-ink focus-visible:ring-app-tint/25 rounded-app-sm flex min-h-11 items-center gap-1.5 outline-none focus-visible:ring-2"
+                        to="/settings/data"
+                    >
+                        <Glyph icon={ArrowLeft01Icon} size={16} />
+                        {copy.backToData}
+                    </Link>
+                </div>
+            ) : null}
             <div className="flex min-h-16 flex-wrap items-center gap-x-6 gap-y-2 py-3">
                 {back}
                 <h1 className="text-app-heading min-w-0 leading-6 font-semibold wrap-anywhere">

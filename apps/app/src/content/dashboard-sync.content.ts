@@ -244,6 +244,19 @@ const dashboardSync = {
                 ko: "{{total}}개 중 {{done}}개",
             })
         ),
+        viewAccount: t({
+            en: "View account",
+            de: "Konto ansehen",
+            es: "Ver cuenta",
+            "es-ES": "Ver cuenta",
+            fr: "Voir le compte",
+            pt: "Ver conta",
+            "pt-PT": "Ver conta",
+            it: "Vedi conto",
+            nl: "Rekening bekijken",
+            ja: "アカウントを見る",
+            ko: "계정 보기",
+        }),
         account: t({
             en: "Account",
             de: "Konto",

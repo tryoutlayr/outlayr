@@ -79,7 +79,7 @@ export function SyncCard() {
     const done = peak - waiting;
     return (
         <output className={CARD}>
-            <HugeiconsIcon className="text-app-tint shrink-0" icon={DatabaseSync01Icon} size={16} />
+            <HugeiconsIcon className="text-app-muted shrink-0" icon={DatabaseSync01Icon} size={16} />
             <span className="font-medium">{copy.syncing}</span>
             <span className="bg-app-fill h-1 min-w-0 flex-1 overflow-hidden rounded-full">
                 <span className="bg-foreground block h-full" style={{ width: `${(done / peak) * 100}%` }} />

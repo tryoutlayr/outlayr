@@ -313,6 +313,18 @@ export const ledgerCollections = {
     transfers: ledgerTable(docs("transfers", false)),
 } satisfies Record<keyof LedgerBooks | RecordTable | TagTable, { id: string }>;
 
+export function showMeta(db: DbClient, { key, updatedAt, value }: MetaRow) {
+    const meta = db.collection(ledgerCollections.appMeta);
+    if (meta.has(key)) {
+        meta.update(key, (draft) => {
+            draft.value = value;
+            draft.updatedAt = updatedAt;
+        });
+    } else {
+        meta.insert({ key, updatedAt, value });
+    }
+}
+
 export type ExchangeRate = LedgerBooks["exchangeRates"][number];
 
 export function useMissingRates(books: LedgerBooks) {

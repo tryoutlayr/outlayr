@@ -1,13 +1,8 @@
 import ArrowLeft01Icon from "@hugeicons/core-free-icons/ArrowLeft01Icon";
 import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
-import PencilEdit02Icon from "@hugeicons/core-free-icons/PencilEdit02Icon";
-import PlusSignIcon from "@hugeicons/core-free-icons/PlusSignIcon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Link } from "@tanstack/react-router";
 import { BarChart } from "panelui-web/bar-chart";
-import { Button } from "panelui-web/button";
-import { Kpi } from "panelui-web/kpi";
-import { Table } from "panelui-web/table";
 import { useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
@@ -16,7 +11,8 @@ import { Empty } from "@/components/dashboard/home/empty";
 import { useDateFormat, usePeriodTitle } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { StatusBars } from "@/components/dashboard/shell/status-bars";
-import { LookTile } from "@/components/ledger/tiles";
+import { Button } from "@/components/ui/button";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { liveCategories } from "@/lib/category-writes";
 import { useChartMotion } from "@/lib/chart-motion";
 import { spokenRow } from "@/lib/chart-speech";
@@ -26,40 +22,59 @@ import { useNumberLocale } from "@/lib/exchange-locale";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { viewTransition } from "@/lib/motion";
 import { wholePercentFormat } from "@/lib/percent-format";
+import { useViewport } from "@/lib/viewport";
 
-import { SettingsCard } from "../parts";
+import { PageHeader, ParentRow, StatStrip, Tray, SettingsSection } from "../parts";
 import { CategoryEditor } from "./editor";
 import type { EditorTarget } from "./editor";
-import { categoryFigures } from "./model";
+import { budgetProgress, categoryFigures } from "./model";
 
 const ENTRIES_SHOWN = 10;
 const CELL = "whitespace-nowrap";
-const FIGURE_NOTE = "text-app-muted text-app-label min-w-0 wrap-anywhere";
+const NUMERIC = "font-app-mono tabular-nums";
 
-function Figure({
-    children,
+function PeriodNav({
+    disabledNext,
     label,
-    quiet,
-    value,
+    onNext,
+    onPrev,
 }: {
-    children?: ReactNode;
-    label: ReactNode;
-    quiet?: boolean;
-    value: ReactNode;
+    disabledNext: boolean;
+    label: string;
+    onNext: () => void;
+    onPrev: () => void;
 }) {
+    const copy = useIntlayer("dashboard-categories");
     return (
-        <Kpi className="bg-app-group min-w-0 p-4 sm:p-5">
-            <Kpi.Header>
-                <Kpi.Title className="wrap-anywhere whitespace-normal">{label}</Kpi.Title>
-            </Kpi.Header>
-            <Kpi.Value
-                className={`dash-figure text-app-compact @4xl:text-app-figure font-semibold wrap-anywhere ${quiet ? "text-muted-foreground" : ""}`}
+        <div className="flex items-center gap-1">
+            <Button
+                aria-label={copy.previousMonth.value}
+                className="max-sm:size-11"
+                onClick={onPrev}
+                size="icon-sm"
+                type="button"
+                variant="ghost"
             >
-                {value}
-            </Kpi.Value>
-            <p className={FIGURE_NOTE}>{children}</p>
-        </Kpi>
+                <HugeiconsIcon icon={ArrowLeft01Icon} size={18} />
+            </Button>
+            <span className="text-app-label font-medium whitespace-nowrap">{label}</span>
+            <Button
+                aria-label={copy.nextMonth.value}
+                className="max-sm:size-11"
+                disabled={disabledNext}
+                onClick={onNext}
+                size="icon-sm"
+                type="button"
+                variant="ghost"
+            >
+                <HugeiconsIcon icon={ArrowRight01Icon} size={18} />
+            </Button>
+        </div>
     );
+}
+
+function Money({ children, muted = false }: { children: ReactNode; muted?: boolean }) {
+    return <span className={muted ? `${NUMERIC} text-app-muted` : NUMERIC}>{children}</span>;
 }
 
 export function CategoryDetail({ categoryId }: { categoryId: string }) {
@@ -69,6 +84,7 @@ export function CategoryDetail({ categoryId }: { categoryId: string }) {
     const percent = wholePercentFormat(useNumberLocale());
     const date = useDateFormat();
     const chartMotion = useChartMotion();
+    const wide = useViewport({ atLeast: 64 });
     const periodTitle = usePeriodTitle(ledger.firstDayOfMonth, filters.currentKey);
     const [key, setKey] = useState(filters.currentKey);
     const [editing, setEditing] = useState<EditorTarget | null>(null);
@@ -82,29 +98,35 @@ export function CategoryDetail({ categoryId }: { categoryId: string }) {
     const live = liveCategories(ledger.books.categories);
     const category = live.find((row) => row.localId === categoryId);
     const figures = category ? categoryFigures(ledger, category, period) : null;
-    const parent = live.find((row) => row.localId === category?.parentId);
 
-    const back = (
-        <Button
-            aria-label={parent?.name ?? copy.title.value}
-            className="text-app-muted -ml-2 h-auto min-h-8 max-w-full whitespace-normal"
-            render={<Link to="/settings/categories" viewTransition={viewTransition("push-left", { back: true })} />}
-            size="sm"
-            variant="ghost"
-        >
-            <HugeiconsIcon icon={ArrowLeft01Icon} size={18} />
-            <span className="min-w-0 text-left wrap-anywhere max-sm:sr-only">{parent?.name ?? copy.title}</span>
-        </Button>
-    );
     if (!category || !figures) {
         return (
-            <>
-                <div>
-                    <div className="flex min-h-16 items-center">{back}</div>
-                    <StatusBars />
-                </div>
-                <h1 className="text-muted-foreground text-app-body py-8 text-center">{copy.notFound}</h1>
-            </>
+            <Tray>
+                {wide ? (
+                    <PageHeader title={copy.title} />
+                ) : (
+                    <ParentRow backTo="/settings/categories" title={copy.title} />
+                )}
+                <StatusBars />
+                <Empty
+                    action={
+                        <Button
+                            render={
+                                <Link
+                                    to="/settings/categories"
+                                    viewTransition={viewTransition("push-left", { back: true })}
+                                />
+                            }
+                            size="sm"
+                            variant="outline"
+                        >
+                            {copy.title}
+                        </Button>
+                    }
+                    kind="list"
+                    title={copy.notFound}
+                />
+            </Tray>
         );
     }
 
@@ -129,81 +151,143 @@ export function CategoryDetail({ categoryId }: { categoryId: string }) {
     } as CSSProperties;
     const shown = figures.rows.slice(0, ENTRIES_SHOWN);
     const names = ledger.categories;
+    const progress = budget ? budgetProgress(budget.effectiveLimit, budget.spent) : null;
+    const budgetAmount = budget ? money(Math.abs(budget.remaining), ledger.currency) : "";
+    let limitCaption: ReactNode = undefined;
+    if (budget) {
+        limitCaption = budget.overBudget ? copy.over({ amount: budgetAmount }) : copy.under({ amount: budgetAmount });
+    }
+    const editButton = (
+        <span className="inline-flex" data-setting-field="categories.edit">
+            <Button
+                className="max-sm:h-11"
+                onClick={() => edit({ doc: category })}
+                size="sm"
+                type="button"
+                variant="ghost"
+            >
+                {copy.edit}
+            </Button>
+        </span>
+    );
+    const nav = (
+        <PeriodNav
+            disabledNext={key >= filters.currentKey}
+            label={periodTitle(period)}
+            onNext={() => setKey(shiftPeriodKey(key, 1))}
+            onPrev={() => setKey(shiftPeriodKey(key, -1))}
+        />
+    );
 
     return (
         <>
-            <div>
-                <div className="flex min-h-10 flex-wrap items-center gap-x-2 gap-y-2 py-1 max-lg:min-h-12">
-                    {back}
-                    <LookTile look={category} size="lg" />
-                    <h1 className="text-app-heading max-sm:text-app-compact min-w-0 flex-1 basis-36 font-semibold wrap-anywhere">
-                        {category.name}
-                    </h1>
-                    <div className="flex items-center gap-1">
-                        <Button
-                            aria-label={copy.previousMonth.value}
-                            onClick={() => setKey(shiftPeriodKey(key, -1))}
-                            size="icon-sm"
-                            variant="ghost"
-                        >
-                            <HugeiconsIcon icon={ArrowLeft01Icon} size={18} />
-                        </Button>
-                        <span className="dash-figure text-app-label font-medium whitespace-nowrap">
-                            {periodTitle(period)}
-                        </span>
-                        <Button
-                            aria-label={copy.nextMonth.value}
-                            disabled={key >= filters.currentKey}
-                            onClick={() => setKey(shiftPeriodKey(key, 1))}
-                            size="icon-sm"
-                            variant="ghost"
-                        >
-                            <HugeiconsIcon icon={ArrowRight01Icon} size={18} />
-                        </Button>
-                    </div>
-                    <Button onClick={() => edit({ doc: category })} size="sm" variant="outline">
-                        <HugeiconsIcon icon={PencilEdit02Icon} size={16} />
-                        {copy.edit}
-                    </Button>
-                </div>
-                <StatusBars />
-            </div>
-            <div className="mt-4 flex flex-col gap-4.5">
-                <div className="rounded-app-xl border-app-rule bg-app-rule grid grid-cols-1 gap-px overflow-hidden border @md:grid-cols-2 @4xl:grid-cols-4">
-                    <Figure
-                        label={category.income ? copy.earned : copy.spent}
-                        value={money(figures.spent, ledger.currency)}
-                    >
-                        {copy.ofSpending({ percent: percent(figures.share) })}
-                    </Figure>
-                    <Figure
-                        label={copy.limit}
-                        quiet={!budget}
-                        value={budget ? money(budget.limit, ledger.currency) : copy.noLimit.value}
-                    >
-                        {budget
-                            ? (budget.overBudget ? copy.over : copy.under)({
-                                  amount: money(Math.abs(budget.remaining), ledger.currency),
-                              })
-                            : null}
-                    </Figure>
-                    <Figure
-                        label={copy.typical}
-                        value={figures.typical === null ? "-" : money(figures.typical, ledger.currency)}
-                    >
-                        {copy.typicalHint}
-                    </Figure>
-                    <Figure label={copy.entries} value={String(figures.count)}>
-                        {copy.allTime({ count: figures.allTime })}
-                    </Figure>
+            <Tray>
+                {wide ? (
+                    <>
+                        <PageHeader action={editButton} title={category.name} />
+                        <StatusBars />
+                        <div className="border-app-rule flex min-h-12 items-center justify-between gap-3 border-b">
+                            <Link
+                                className="text-app-title focus-visible:ring-app-tint/25 rounded-app-xs inline-flex min-w-0 items-center gap-2 font-semibold outline-none"
+                                to="/settings/categories"
+                                viewTransition={viewTransition("push-left", { back: true })}
+                            >
+                                <HugeiconsIcon icon={ArrowLeft01Icon} size={18} />
+                                <span className="wrap-anywhere">{copy.title}</span>
+                            </Link>
+                            {nav}
+                        </div>
+                    </>
+                ) : (
+                    <>
+                        <ParentRow
+                            action={
+                                <>
+                                    {nav}
+                                    {editButton}
+                                </>
+                            }
+                            backTo="/settings/categories"
+                            title={category.name}
+                        />
+                        <StatusBars />
+                    </>
+                )}
+                <div>
+                    <StatStrip
+                        items={[
+                            {
+                                caption: (category.income ? copy.ofIncome : copy.ofSpending)({
+                                    percent: percent(figures.share),
+                                }),
+                                label: category.income ? copy.earned : copy.spent,
+                                value: <Money>{money(figures.spent, ledger.currency)}</Money>,
+                            },
+                            {
+                                caption: limitCaption,
+                                label: copy.limit,
+                                value: budget ? (
+                                    <Money>{money(budget.limit, ledger.currency)}</Money>
+                                ) : (
+                                    <span className="text-app-muted font-normal">{copy.noLimit}</span>
+                                ),
+                            },
+                            {
+                                caption: copy.typicalHint,
+                                label: copy.typical,
+                                value: (
+                                    <Money>
+                                        {figures.typical === null ? "-" : money(figures.typical, ledger.currency)}
+                                    </Money>
+                                ),
+                            },
+                            {
+                                caption: copy.allTime({ count: figures.allTime }),
+                                label: copy.entries,
+                                value: <Money>{String(figures.count)}</Money>,
+                            },
+                        ]}
+                    />
+                    {budget && progress ? (
+                        <div className="border-app-rule border-b py-3">
+                            <div className="flex items-center justify-between gap-3">
+                                <span className="text-app-muted text-app-label">{copy.monthlyBudget}</span>
+                                <span className="text-app-label font-app-mono tabular-nums">
+                                    {percent(progress.percent / 100)}
+                                </span>
+                            </div>
+                            <div className="relative mt-2">
+                                <progress
+                                    aria-label={copy.monthlyBudget.value}
+                                    aria-valuetext={
+                                        budget.overBudget
+                                            ? copy.over({ amount: budgetAmount }).value
+                                            : copy.under({ amount: budgetAmount }).value
+                                    }
+                                    className="bg-app-fill [&::-moz-progress-bar]:bg-app-ink [&::-webkit-progress-bar]:bg-app-fill [&::-webkit-progress-value]:bg-app-ink block h-1.5 w-full appearance-none overflow-hidden rounded-full [&::-moz-progress-bar]:rounded-full [&::-webkit-progress-bar]:rounded-full [&::-webkit-progress-value]:rounded-full"
+                                    max={Math.max(budget.effectiveLimit, budget.spent)}
+                                    value={Math.min(budget.spent, budget.effectiveLimit)}
+                                />
+                                {progress.overflow > 0 ? (
+                                    <span
+                                        aria-hidden
+                                        className="bg-app-spend pointer-events-none absolute inset-y-0 right-0 rounded-full"
+                                        style={{ width: `${progress.overflow}%` }}
+                                    />
+                                ) : null}
+                            </div>
+                        </div>
+                    ) : null}
                 </div>
                 <div
                     className={
-                        category.parentId === null ? "grid gap-4.5 lg:grid-cols-[minmax(0,1fr)_300px]" : "grid gap-4.5"
+                        category.parentId === null
+                            ? "grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,320px)]"
+                            : "grid gap-5"
                     }
                 >
-                    <SettingsCard title={copy.last5}>
-                        <div className="py-1" style={barColors}>
+                    <SettingsSection title={copy.last5}>
+                        <div className="py-2" style={barColors}>
                             <BarChart
                                 aspectRatio={2.4}
                                 data={months}
@@ -232,113 +316,130 @@ export function CategoryDetail({ categoryId }: { categoryId: string }) {
                                 />
                             </BarChart>
                         </div>
-                    </SettingsCard>
+                    </SettingsSection>
                     {category.parentId === null ? (
-                        <SettingsCard title={copy.subcategories}>
-                            {children.map((child) => (
-                                <Link
-                                    className="border-app-rule text-app-body flex min-h-11 items-center gap-2.5 border-t py-3 first:border-t-0"
-                                    key={child.localId}
-                                    params={{ categoryId: child.localId }}
-                                    to="/settings/categories/$categoryId"
-                                    viewTransition={viewTransition("push-left")}
-                                >
-                                    <LookTile look={child} />
-                                    <span className="min-w-0 flex-1 font-medium wrap-anywhere">{child.name}</span>
-                                    <span className="dash-figure shrink-0 whitespace-nowrap">
-                                        {money(childTotal(child.localId), ledger.currency)}
-                                    </span>
-                                </Link>
-                            ))}
-                            {children.length > 0 ? (
-                                <div className="border-app-rule text-app-muted text-app-label flex min-h-11 items-center justify-between gap-3 border-t py-3">
-                                    <span className="min-w-0">{copy.notInSub}</span>
-                                    <span className="dash-figure shrink-0 whitespace-nowrap">
-                                        {money(unfiled, ledger.currency)}
-                                    </span>
-                                </div>
-                            ) : null}
-                            <Button
-                                className="text-app-muted h-auto min-h-11 w-full justify-start rounded-none px-0 text-left whitespace-normal"
-                                onClick={() => edit({ income: category.income, parentId: category.localId })}
-                                size="sm"
-                                variant="ghost"
-                            >
-                                <HugeiconsIcon icon={PlusSignIcon} size={15} />
-                                {copy.addSubcategory}
-                            </Button>
-                        </SettingsCard>
+                        <SettingsSection
+                            action={
+                                <span className="inline-flex" data-setting-field="categories.addSubcategory">
+                                    <Button
+                                        className="text-app-ink max-sm:h-11"
+                                        onClick={() => edit({ income: category.income, parentId: category.localId })}
+                                        size="sm"
+                                        type="button"
+                                        variant="ghost"
+                                    >
+                                        {copy.addSubcategory}
+                                    </Button>
+                                </span>
+                            }
+                            title={copy.subcategories}
+                        >
+                            {children.length === 0 ? (
+                                <p className="text-app-muted text-app-label py-4 text-center">{copy.noSubcategories}</p>
+                            ) : (
+                                <>
+                                    {children.map((child) => (
+                                        <Link
+                                            className="border-app-rule text-app-body hover:bg-app-hover flex min-h-11 items-center gap-3 border-b py-2.5 outline-none last:border-b-0"
+                                            key={child.localId}
+                                            params={{ categoryId: child.localId }}
+                                            to="/settings/categories/$categoryId"
+                                            viewTransition={viewTransition("push-left")}
+                                        >
+                                            <span className="min-w-0 flex-1 font-medium wrap-anywhere">
+                                                {child.name}
+                                            </span>
+                                            <Money>{money(childTotal(child.localId), ledger.currency)}</Money>
+                                        </Link>
+                                    ))}
+                                    <div className="border-app-rule text-app-muted text-app-label flex min-h-11 items-center justify-between gap-3 border-t py-2.5">
+                                        <span className="min-w-0">{copy.notInSub}</span>
+                                        <Money muted>{money(unfiled, ledger.currency)}</Money>
+                                    </div>
+                                </>
+                            )}
+                        </SettingsSection>
                     ) : null}
                 </div>
-                <SettingsCard
+                <SettingsSection
                     action={
                         <Button
+                            className="text-app-ink max-sm:h-11"
+                            nativeButton={false}
                             render={<Link search={{ category: category.localId }} to="/transactions" />}
                             size="sm"
-                            variant="link"
+                            variant="ghost"
                         >
                             {copy.viewAll}
                         </Button>
                     }
-                    footer={
-                        <div className="flex w-full justify-between">
-                            <span className="dash-figure">
-                                {shown.length} / {figures.count}
-                            </span>
-                            <span className="dash-figure">{money(figures.spent, ledger.currency)}</span>
-                        </div>
-                    }
                     title={copy.entries}
                 >
                     {shown.length === 0 ? (
-                        <Empty kind="list" title={copy.noEntries} />
+                        <Empty
+                            action={
+                                <Button
+                                    className="max-sm:h-11"
+                                    onClick={() => setKey(shiftPeriodKey(key, -1))}
+                                    size="sm"
+                                    type="button"
+                                    variant="outline"
+                                >
+                                    {copy.previousMonth}
+                                </Button>
+                            }
+                            kind="list"
+                            title={copy.noEntries}
+                        />
                     ) : (
-                        <Table aria-label={copy.entries.value} maxHeight="none">
-                            <Table.Header className="in-data-[sticky]:bg-card">
-                                <Table.Row>
-                                    <Table.Head>{copy.merchant}</Table.Head>
-                                    <Table.Head className="max-sm:hidden">{copy.account}</Table.Head>
-                                    <Table.Head className="max-sm:hidden">{copy.date}</Table.Head>
-                                    <Table.Head align="end">{copy.amount}</Table.Head>
-                                </Table.Row>
-                            </Table.Header>
-                            <Table.Body>
+                        <Table aria-label={copy.entries.value} className="max-sm:table-fixed">
+                            <TableHeader>
+                                <TableRow className="hover:bg-transparent">
+                                    <TableHead className="ps-0">{copy.merchant}</TableHead>
+                                    <TableHead className="max-sm:hidden">{copy.account}</TableHead>
+                                    <TableHead className="max-sm:hidden">{copy.date}</TableHead>
+                                    <TableHead align="end" className="pe-0">
+                                        {copy.amount}
+                                    </TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
                                 {shown.map((row) => (
-                                    <Table.Row key={row.id}>
-                                        <Table.Cell className="max-w-64 py-2">
+                                    <TableRow key={row.id}>
+                                        <TableCell className="max-w-64 py-2 ps-0">
                                             <span className="flex min-w-0 flex-col items-start gap-0.5">
                                                 <span className="min-w-0 font-medium wrap-anywhere">
                                                     {row.note.trim() || category.name}
                                                 </span>
                                                 {row.categoryId && row.categoryId !== category.localId ? (
-                                                    <span className="text-muted-foreground text-app-caption min-w-0 wrap-anywhere">
+                                                    <span className="text-app-muted text-app-caption min-w-0 wrap-anywhere">
                                                         {names.get(row.categoryId)?.name}
                                                     </span>
                                                 ) : null}
                                                 <span className="text-app-caption text-app-muted wrap-anywhere sm:hidden">
                                                     {row.accountId ? ledger.accounts.get(row.accountId)?.name : null}
-                                                    <span className="dash-figure block">{date.day(row.day)}</span>
+                                                    <span className="block">{date.day(row.day)}</span>
                                                 </span>
                                             </span>
-                                        </Table.Cell>
-                                        <Table.Cell className="text-app-muted wrap-anywhere max-sm:hidden">
+                                        </TableCell>
+                                        <TableCell className="text-app-muted wrap-anywhere max-sm:hidden">
                                             {row.accountId ? ledger.accounts.get(row.accountId)?.name : null}
-                                        </Table.Cell>
-                                        <Table.Cell
-                                            className={`${CELL} dash-figure text-muted-foreground max-sm:hidden`}
-                                        >
+                                        </TableCell>
+                                        <TableCell className={`${CELL} text-app-muted max-sm:hidden`}>
                                             {date.day(row.day)}
-                                        </Table.Cell>
-                                        <Table.Cell align="end" className={`${CELL} dash-figure font-medium`}>
-                                            <span className="text-app-body">{money(row.amount, ledger.currency)}</span>
-                                        </Table.Cell>
-                                    </Table.Row>
+                                        </TableCell>
+                                        <TableCell align="end" className={`${CELL} pe-0`}>
+                                            <span className="text-app-body">
+                                                <Money>{money(row.amount, ledger.currency)}</Money>
+                                            </span>
+                                        </TableCell>
+                                    </TableRow>
                                 ))}
-                            </Table.Body>
+                            </TableBody>
                         </Table>
                     )}
-                </SettingsCard>
-            </div>
+                </SettingsSection>
+            </Tray>
             <CategoryEditor onClose={() => setEditorOpen(false)} open={editorOpen} target={editing} />
         </>
     );
