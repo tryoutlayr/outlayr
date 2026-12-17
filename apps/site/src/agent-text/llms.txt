@@ -4,11 +4,11 @@
 
 ## Key facts
 
-- Outlayr is the expense tracker that doesn't need your bank: log by sentence, voice, receipt or Apple Pay, in any of 165 currencies.
+- Outlayr is the expense tracker that works with or without your bank: log by sentence, voice, receipt or Apple Pay, in any of 165 currencies.
 - Price: free to start, with no ads on any plan. Outlayr Pro is {price:US:pro_monthly} a month or {price:US:pro_annual} a year in the US, and {price:CA:pro_monthly} a month or {price:CA:pro_annual} a year in Canada. Pro + Banking is {price:US:pro_banking_monthly} a month or {price:US:pro_banking_annual} a year in the US, and {price:CA:pro_banking_monthly} a month or {price:CA:pro_banking_annual} a year in Canada. In Mexico, Outlayr Pro is {price:MX:pro_monthly} a month or {price:MX:pro_annual} a year, and Pro + Banking is {price:MX:pro_banking_monthly} a month or {price:MX:pro_banking_annual} a year.
 - Platforms: iPhone (iOS 18 or later) on the App Store, Android on Google Play, and the web at https://app.tryoutlayr.com.
 - Currencies: 165. Totals convert to your main currency at the rate from the day of each purchase.
-- Bank connection: optional, with Outlayr Pro + Banking (earlier Pro and bank sync add-on plans keep it), for banks in the US and Canada, through Stripe Financial Connections. Outlayr never sees your bank login, and files transactions into your synced ledger as entries.
+- Bank connection: optional, with Outlayr Pro + Banking (earlier Pro and bank sync add-on plans keep it), for banks in the US and Canada, through integrations with Stripe Financial Connections (US and Canada) and Plaid (US). Outlayr never sees your bank login, and files transactions into your synced ledger as entries.
 - Open source: the app is GPL-3.0 and the server is AGPL-3.0, at https://github.com/tryoutlayr/outlayr
 - Languages: English, Spanish, Portuguese, French, and German, plus Italian, Dutch, Japanese, and Korean on the web.
 - Maker: danestves LLC, founded by Daniel Esteves.

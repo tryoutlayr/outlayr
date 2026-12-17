@@ -30,7 +30,7 @@ export default {
                 claim: "Connects to your bank account",
                 ok: true,
                 verdict:
-                    "Only if you choose to, with Pro + Banking, for banks in the US and Canada, through Stripe. Outlayr never sees your bank login",
+                    "Only if you choose to, with Pro + Banking, for banks in the US and Canada, through Stripe Financial Connections or Plaid (US only). Outlayr never sees your bank login",
             },
             {
                 claim: "Gives financial advice",

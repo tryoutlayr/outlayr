@@ -100,7 +100,7 @@
     "bank": {
       "title": "Oder lass es deine Bank machen.",
       "line": "In den USA und Kanada verknüpfst du deine Bank und Abbuchungen kommen von allein. Vorgemerkte werden aktualisiert, sobald sie gebucht sind. Outlayr sieht nie deine Zugangsdaten.",
-      "tag": "Pro + Banking · Stripe Financial Connections",
+      "tag": "Pro + Banking · Stripe Financial Connections · Plaid",
       "linked": "Verknüpft",
       "pending": "Vorgemerkt",
       "posted": "Gebucht",

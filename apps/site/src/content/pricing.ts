@@ -6,7 +6,7 @@ export default {
     capture:
         "Payment notifications, voice entries, receipt scans and installment plan imports share 10 a month on the free plan, and need an account or Pro. Typing a sentence never uses one. Pro has no monthly limit.",
     country: "These are US prices. Your app store shows the final price in your country before you buy.",
-    lead: "Outlayr is the expense tracker that doesn't need your bank: log by sentence, voice, receipt or Apple Pay, in any of 165 currencies.",
+    lead: "Outlayr is the expense tracker that works with or without your bank: log by sentence, voice, receipt or Apple Pay, in any of 165 currencies.",
     localCountry: "These are the prices for {{country}}, the same as in your app store.",
     meta: {
         description:
@@ -33,7 +33,7 @@ export default {
             banking: {
                 features: [
                     "Linked bank accounts in the US and Canada log themselves",
-                    "Through Stripe. Outlayr never sees your bank login",
+                    "Through Stripe or Plaid. Outlayr never sees your bank login",
                 ],
             },
             guest: {

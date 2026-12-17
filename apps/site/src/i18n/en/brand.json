@@ -27,7 +27,7 @@
       {
         "claim": "Connects to your bank account",
         "ok": true,
-        "verdict": "Only if you choose to, with Pro + Banking, for banks in the US and Canada, through Stripe. Outlayr never sees your bank login"
+        "verdict": "Only if you choose to, with Pro + Banking, for banks in the US and Canada, through Stripe Financial Connections or Plaid (US only). Outlayr never sees your bank login"
       },
       {
         "claim": "Gives financial advice",
@@ -58,7 +58,7 @@
   "facts": {
     "copied": "Copied",
     "copy": "Copy as text",
-    "definition": "Outlayr is the expense tracker that doesn't need your bank: log by sentence, voice, receipt or Apple Pay, in any of 165 currencies.",
+    "definition": "Outlayr is the expense tracker that works with or without your bank: log by sentence, voice, receipt or Apple Pay, in any of 165 currencies.",
     "labels": {
       "contact": "Contact",
       "languages": "Languages",

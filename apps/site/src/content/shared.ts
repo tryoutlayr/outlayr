@@ -1,5 +1,5 @@
 export const PRODUCT_DEFINITION =
-    "Outlayr is the expense tracker that doesn't need your bank: log by sentence, voice, receipt or Apple Pay, in any of 165 currencies.";
+    "Outlayr is the expense tracker that works with or without your bank: log by sentence, voice, receipt or Apple Pay, in any of 165 currencies.";
 
 export const OPEN_SOURCE_ANSWER =
     "Yes. The code for the app and its server is public on GitHub at github.com/tryoutlayr/outlayr. The app is licensed under GPL-3.0 and the server under AGPL-3.0.";

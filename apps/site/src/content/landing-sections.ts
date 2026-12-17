@@ -83,7 +83,7 @@ export default {
         bank: {
             title: "Or let your bank do it.",
             line: "In the US and Canada, link your bank and charges arrive on their own. Pending ones update when they post. Outlayr never sees your login.",
-            tag: "Pro + Banking · Stripe Financial Connections",
+            tag: "Pro + Banking · Stripe Financial Connections · Plaid",
             linked: "Linked",
             pending: "Pending",
             posted: "Posted",

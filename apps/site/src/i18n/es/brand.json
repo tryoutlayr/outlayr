@@ -27,7 +27,7 @@
       {
         "claim": "Se conecta a tu cuenta bancaria",
         "ok": true,
-        "verdict": "Solo si quieres, con Pro + Banking, para bancos de Estados Unidos y Canadá, a través de Stripe. Outlayr nunca ve tus datos de acceso al banco"
+        "verdict": "Solo si quieres, con Pro + Banking, para bancos de Estados Unidos y Canadá, a través de Stripe Financial Connections o Plaid (solo en Estados Unidos). Outlayr nunca ve tus datos de acceso al banco"
       },
       {
         "claim": "Da asesoría financiera",
@@ -58,7 +58,7 @@
   "facts": {
     "copied": "Copiado",
     "copy": "Copiar como texto",
-    "definition": "Outlayr es la app de gastos que no necesita tu banco: registra con una frase, tu voz, un recibo o Apple Pay, en cualquiera de 165 monedas.",
+    "definition": "Outlayr es la app de gastos que funciona con o sin tu banco: registra con una frase, tu voz, un recibo o Apple Pay, en cualquiera de 165 monedas.",
     "labels": {
       "contact": "Contacto",
       "languages": "Idiomas",

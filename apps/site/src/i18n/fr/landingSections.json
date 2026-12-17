@@ -100,7 +100,7 @@
     "bank": {
       "title": "Ou laissez votre banque s'en charger.",
       "line": "Aux États-Unis et au Canada, reliez votre banque et les dépenses arrivent toutes seules. Celles en attente se mettent à jour une fois passées. Outlayr ne voit jamais vos identifiants.",
-      "tag": "Pro + Banque · Stripe Financial Connections",
+      "tag": "Pro + Banque · Stripe Financial Connections · Plaid",
       "linked": "Relié",
       "pending": "En attente",
       "posted": "Passé",

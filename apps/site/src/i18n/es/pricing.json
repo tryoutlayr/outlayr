@@ -3,7 +3,7 @@
   "cancel": "Cancela cuando quieras desde tu tienda de apps, o desde la app web si compraste Pro en la web.",
   "capture": "Las notificaciones de pago, las notas de voz, los recibos y las importaciones de planes de cuotas comparten 10 al mes en el plan gratis, y requieren una cuenta o Pro. Escribir una frase nunca gasta una. Pro no tiene límite mensual.",
   "country": "Son precios de Estados Unidos. Tu tienda de apps te muestra el precio final de tu país antes de comprar.",
-  "lead": "Outlayr es la app de gastos que no necesita tu banco: registra con una frase, tu voz, un recibo o Apple Pay, en cualquiera de 165 monedas.",
+  "lead": "Outlayr es la app de gastos que funciona con o sin tu banco: registra con una frase, tu voz, un recibo o Apple Pay, en cualquiera de 165 monedas.",
   "localCountry": "Estos son los precios para {{country}}, los mismos que en tu tienda de apps.",
   "meta": {
     "description": "Outlayr es gratis y sin anuncios. Outlayr Pro cuesta {{monthly}} al mes o {{yearly}} al año en EE. UU.",
@@ -29,7 +29,7 @@
       "banking": {
         "features": [
           "Las cuentas bancarias vinculadas de EE. UU. y Canadá registran sus movimientos automáticamente",
-          "A través de Stripe. Outlayr nunca ve tus datos de acceso al banco"
+          "A través de Stripe o Plaid. Outlayr nunca ve tus datos de acceso al banco"
         ]
       },
       "guest": {

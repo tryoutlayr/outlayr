@@ -100,7 +100,7 @@
     "bank": {
       "title": "Ou deixe o seu banco fazer isso.",
       "line": "Nos EUA e no Canadá, conecte seu banco e as cobranças chegam sozinhas. As pendentes se atualizam quando são lançadas. O Outlayr nunca vê seu login.",
-      "tag": "Pro + Banco · Stripe Financial Connections",
+      "tag": "Pro + Banco · Stripe Financial Connections · Plaid",
       "linked": "Conectado",
       "pending": "Pendente",
       "posted": "Lançado",

@@ -27,7 +27,7 @@
       {
         "claim": "Verbindet sich mit deinem Bankkonto",
         "ok": true,
-        "verdict": "Nur wenn du willst, mit Pro + Banking, für Banken in den USA und Kanada, über Stripe. Outlayr sieht deinen Bank-Login nie"
+        "verdict": "Nur wenn du willst, mit Pro + Banking, für Banken in den USA und Kanada, über Stripe Financial Connections oder Plaid (nur USA). Outlayr sieht deinen Bank-Login nie"
       },
       {
         "claim": "Gibt Finanzberatung",
@@ -58,7 +58,7 @@
   "facts": {
     "copied": "Kopiert",
     "copy": "Als Text kopieren",
-    "definition": "Outlayr ist der Ausgaben-Tracker, der dein Bankkonto nicht braucht: Erfasse per Satz, Sprache, Beleg oder Apple Pay, in jeder von 165 Währungen.",
+    "definition": "Outlayr ist der Ausgaben-Tracker, der mit oder ohne dein Bankkonto funktioniert: Erfasse per Satz, Sprache, Beleg oder Apple Pay, in jeder von 165 Währungen.",
     "labels": {
       "contact": "Kontakt",
       "languages": "Sprachen",
