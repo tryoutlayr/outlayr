@@ -381,7 +381,7 @@ export interface MoverChartProps {
     formatMonth: (period: Period) => string;
     labelOf: (series: RankSeries) => string;
     mode: ChartMode;
-    onSelect: (id: string) => void;
+    onSelect: (id: string, column?: string) => void;
     selectedId: string | null;
 }
 
@@ -593,7 +593,7 @@ export function MoverChart({
         });
     const choose = (id: string) => {
         setCursorId(null);
-        onSelect(id);
+        onSelect(id, scrubColumn?.key);
     };
     const onPointerMove = (event: PointerEvent<Element>) => {
         const element = ref.current;
@@ -888,7 +888,7 @@ export interface RemainingListProps {
     colorOf: (series: RankSeries) => string;
     formatAmount: (value: number) => string;
     labelOf: (series: RankSeries) => string;
-    onSelect: (id: string) => void;
+    onSelect: (id: string, column?: string) => void;
     remaining: readonly RankSeries[];
     selectedId: string | null;
 }

@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { UNCATEGORIZED_ID, round } from "@/lib/dashboard-series-ledger";
 import type { LedgerRow } from "@/lib/dashboard-series-ledger";
+import type { Period } from "@/lib/dashboard-series-period";
 import { periodKindOf } from "@/lib/dashboard-series-period";
 import { useTagBooks } from "@/lib/ledger-db";
 import { viewTransition } from "@/lib/motion";
@@ -85,15 +86,16 @@ interface BreakdownEvidenceProps {
     dimension: Dimension;
     metric: Metric;
     row: RankSeries;
+    span: Period;
 }
 
-function BreakdownEvidence({ color, dimension, metric, row }: BreakdownEvidenceProps) {
+function BreakdownEvidence({ color, dimension, metric, row, span }: BreakdownEvidenceProps) {
     const { filters, ledger } = useDashboard();
     const tags = useTagBooks();
     const categoryName = useCategoryName();
     const copy = useIntlayer("dashboard-insights-breakdown");
     const fmt = useInsightsFormat(ledger);
-    const { accounts, category, span } = filters;
+    const { accounts, category } = filters;
     const scope = { accounts };
     const last = ledger.today < span.to ? ledger.today : span.to;
     const query = { category, dimension, metric };
@@ -186,7 +188,7 @@ function BreakdownEvidence({ color, dimension, metric, row }: BreakdownEvidenceP
                 <p className="text-muted-foreground text-app-caption mt-1 leading-4">
                     {spanLabel} · {entryLabel}
                 </p>
-                {row.versus === null ? null : (
+                {span.key !== filters.span.key || row.versus === null ? null : (
                     <p className="text-app-caption mt-2 leading-4">
                         <HeadlineFigure className={versusTone}>{fmt.signed(row.versus)}</HeadlineFigure>{" "}
                         <span className="text-muted-foreground">{copy.panel.vsUsual}</span>
@@ -275,6 +277,7 @@ interface BreakdownInspectorProps {
     onClose: () => void;
     onStep: (by: 1 | -1) => void;
     row: RankSeries | null;
+    span: Period;
     selectedId: string | null;
     step?: "next" | "prev";
 }
@@ -289,6 +292,7 @@ export function BreakdownInspector({
     onStep,
     row,
     selectedId,
+    span,
     step,
 }: BreakdownInspectorProps) {
     const copy = useIntlayer("dashboard-insights-breakdown");
@@ -328,7 +332,13 @@ export function BreakdownInspector({
                             key={`${row.id}:${step ?? "still"}`}
                             style={stepStyle(0)}
                         >
-                            <BreakdownEvidence color={colorOf(row)} dimension={dimension} metric={metric} row={row} />
+                            <BreakdownEvidence
+                                color={colorOf(row)}
+                                dimension={dimension}
+                                metric={metric}
+                                row={row}
+                                span={span}
+                            />
                         </div>
                     )}
                 </>

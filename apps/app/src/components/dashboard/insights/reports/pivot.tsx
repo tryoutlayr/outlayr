@@ -10,6 +10,7 @@ import { stepStyle } from "../parts";
 import type { Report, ReportRow } from "./model";
 import type { Dimension, Grouping } from "./options";
 import type { Reading } from "./reading";
+import { matches, selectionOf } from "./selection";
 import type { ReportSelection } from "./selection";
 
 const SMALL_CHANGE = 0.005;
@@ -44,10 +45,9 @@ interface PivotCellProps {
     ariaLabel?: string;
     children: ReactNode;
     className?: string;
-    columnKey?: string | null;
     onSelect?: (selection: ReportSelection) => void;
     pressed?: boolean;
-    rowId?: string;
+    selection?: ReportSelection;
     selected?: boolean;
 }
 
@@ -55,13 +55,12 @@ function PivotCell({
     ariaLabel,
     children,
     className,
-    columnKey,
     onSelect,
     pressed = false,
-    rowId,
+    selection,
     selected = false,
 }: PivotCellProps) {
-    if (onSelect === undefined || rowId === undefined) {
+    if (onSelect === undefined || selection === undefined) {
         return <TableCell className={className}>{children}</TableCell>;
     }
     return (
@@ -74,7 +73,7 @@ function PivotCell({
                     selected && "bg-app-fill shadow-[inset_0_0_0_1px_var(--color-app-ink)]"
                 )}
                 data-inspected={selected ? "true" : undefined}
-                onClick={() => onSelect({ columnKey: columnKey ?? null, rowId })}
+                onClick={() => onSelect(selection)}
                 type="button"
                 variant="ghost"
             >
@@ -109,15 +108,13 @@ export function Pivot({ averages, grouping, kind, onSelect, report, selected, sl
     const showAverage = averages && grouped;
     const showVersus = compare && last !== undefined;
     const show = (value: number) => words.measureValue(measure, value);
-    const isSelected = (rowId: string, columnKey: string | null) =>
-        selected?.rowId === rowId && selected.columnKey === columnKey;
     const cells = (row: ReportRow, strong: boolean, totalRow: boolean) => {
         const values = slice ? row.values.slice(slice.offset, slice.end) : row.values;
         return values.map((value, index) => {
             const column = visible[index];
             const columnKey = column?.key ?? null;
-            const rowId = totalRow ? "total" : row.label.id;
-            const on = isSelected(rowId, columnKey);
+            const selection = selectionOf(row, columnKey, totalRow);
+            const on = matches(selected ?? null, selection);
             return (
                 <PivotCell
                     ariaLabel={
@@ -126,11 +123,11 @@ export function Pivot({ averages, grouping, kind, onSelect, report, selected, sl
                             : `${totalRow ? copy.table.total.value : words.rowName(row.label, kind)}, ${words.columnName(grouping, column, columns)}, ${show(value)}`
                     }
                     className={cn(CELL, strong ? "font-semibold" : "")}
-                    columnKey={columnKey}
+
                     key={columnKey ?? index}
                     onSelect={onSelect}
                     pressed={on}
-                    rowId={rowId}
+                    selection={selection}
                     selected={on}
                 >
                     {show(value)}
@@ -139,18 +136,18 @@ export function Pivot({ averages, grouping, kind, onSelect, report, selected, sl
         });
     };
     const trailing = (row: ReportRow, strong: boolean, totalRow: boolean) => {
-        const rowId = totalRow ? "total" : row.label.id;
-        const totalOn = isSelected(rowId, null);
+        const selection = selectionOf(row, null, totalRow);
+        const totalOn = matches(selected ?? null, selection);
         return (
             <>
                 {showTotal ? (
                     <PivotCell
                         ariaLabel={`${totalRow ? copy.table.total.value : words.rowName(row.label, kind)}, ${copy.table.total.value}, ${show(row.total)}`}
                         className={cn(CELL, strong ? "font-semibold" : "")}
-                        columnKey={null}
+
                         onSelect={onSelect}
                         pressed={totalOn}
-                        rowId={rowId}
+                        selection={selection}
                         selected={totalOn}
                     >
                         {show(row.total)}
@@ -202,7 +199,7 @@ export function Pivot({ averages, grouping, kind, onSelect, report, selected, sl
                         <TableRow
                             className="hover:bg-app-hover border-app-rule border-t border-b-0"
                             data-report="row"
-                            key={row.label.id}
+                            key={`${row.label.special ?? "row"}:${row.label.id}`}
                             style={stepStyle(index)}
                         >
                             <TableCell className={cn(NAME, NAME_PINNED)}>

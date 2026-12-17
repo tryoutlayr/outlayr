@@ -14,6 +14,12 @@ const TENTHS = 10;
 export const canHideAmounts = (report: Pick<Report, "measure" | "totals">) =>
     (report.measure === "spending" || report.measure === "income") && report.totals.total > 0;
 
+export function sharePrivacy(hideable: boolean, unit?: SharedReport["unit"], picked?: boolean) {
+    const published = unit === "amount";
+    const amounts = picked ?? published;
+    return { amounts, changed: amounts !== published, held: !hideable && !amounts };
+}
+
 interface SnapshotInput {
     amounts: boolean;
     currency: string;

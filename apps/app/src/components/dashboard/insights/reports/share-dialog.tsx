@@ -18,6 +18,7 @@ import { lifetimeOf, sharedUrl } from "./links";
 import type { Lifetime, SharedLink } from "./links";
 import { monthsOf } from "./reading";
 import { SegmentedTabs } from "./segmented";
+import { sharePrivacy } from "./share";
 import type { SharedReport } from "./share";
 import type { ReportWords } from "./words";
 
@@ -35,7 +36,7 @@ export interface ShareOptions {
 }
 
 interface ShareDialogProps {
-    /** False when the measure cannot be read as shares of a whole, so amounts always show. */
+    /** False when the measure cannot be read as shares of a whole, so publishing requires amounts. */
     hideable: boolean;
     link: SharedLink | undefined;
     name: string;
@@ -111,7 +112,7 @@ function SharePreview({ held, hide, lifetime, percent, previewReport, words }: S
                         </span>
                         <span className="dash-figure text-app-label shrink-0 font-medium whitespace-nowrap">
                             {previewReport.unit === "percent"
-                                ? percent.format(row.total / 100)
+                                ? percent.format(row.total)
                                 : words.measureValue(previewReport.measure, row.total)}
                         </span>
                     </li>
@@ -141,18 +142,16 @@ export function ShareDialog({
     const numberLocale = useNumberLocale();
     const timers = useTimers();
     const [tab, setTab] = useState<"privacy" | "preview">("privacy");
-    const [picked, setPicked] = useState<{ hide?: boolean; lifetime?: Lifetime }>({});
+    const [picked, setPicked] = useState<{ amounts?: boolean; lifetime?: Lifetime }>({});
     const [busy, setBusy] = useState(false);
     const [failed, setFailed] = useState(false);
     const [copied, setCopied] = useState(false);
     const amountsId = useId();
     const on = link !== undefined;
-    // New links hide amounts and expire in one week; an existing link keeps what it already published.
-    const defaultHide = link ? link.unit !== "amount" : hideable;
-    const hide = picked.hide ?? defaultHide;
-    const lifetime = picked.lifetime ?? (link ? lifetimeOf(link, now) : "week");
-    const held = !hideable && hide;
-    const amounts = !hide;
+    const { amounts, changed, held } = sharePrivacy(hideable, link?.unit, picked.amounts);
+    const hide = !amounts;
+    const initialLifetime = link ? lifetimeOf(link, now) : "week";
+    const lifetime = picked.lifetime ?? initialLifetime;
     const url = link ? sharedUrl(link.slug, locale) : null;
     const failure = words.copy.sharing.failed;
     const { date } = LANGUAGES[locale];
@@ -192,7 +191,15 @@ export function ShareDialog({
             },
         });
     };
-    const submit = () => run(() => onPublish({ amounts, expires: lifetime }));
+    const submit = () => {
+        if (held || busy) {
+            return;
+        }
+        return run(async () => {
+            await onPublish({ amounts, expires: on && lifetime === initialLifetime ? "keep" : lifetime });
+            setPicked({ amounts });
+        });
+    };
     const copy = async () => {
         if (url === null) {
             return;
@@ -253,7 +260,13 @@ export function ShareDialog({
                             <b className="text-app-body block wrap-anywhere">{name}</b>
                             <div className={cn(NOTE, "mt-0.5")}>{meta}</div>
                         </div>
-                        <Button disabled={busy} onClick={copy} size="sm" type="button" variant="outline">
+                        <Button
+                            disabled={busy || changed || failed}
+                            onClick={copy}
+                            size="sm"
+                            type="button"
+                            variant="outline"
+                        >
                             <Glyph icon={Copy01Icon} size={16} />
                             {copied ? sharing.copied : sharing.copy}
                         </Button>
@@ -278,14 +291,16 @@ export function ShareDialog({
                     <div className="mt-2 flex flex-col">
                         <div className={ROW}>
                             <label className="flex min-w-0 flex-1 flex-col" htmlFor={amountsId}>
-                                <span>{sharing.amounts}</span>
+                                <span>{hideable ? sharing.amounts : sharing.includeAmounts}</span>
                                 <span className={NOTE}>{amountNote}</span>
                             </label>
                             <Switch
-                                checked={hide}
-                                disabled={busy || !hideable}
+                                checked={hideable ? hide : amounts}
+                                disabled={busy}
                                 id={amountsId}
-                                onCheckedChange={(next) => setPicked((before) => ({ ...before, hide: next }))}
+                                onCheckedChange={(next) =>
+                                    setPicked((before) => ({ ...before, amounts: hideable ? !next : next }))
+                                }
                             />
                         </div>
                         <div className={ROW}>
@@ -321,7 +336,9 @@ export function ShareDialog({
                                 </SelectContent>
                             </Select>
                         </div>
-                        <p className={cn(NOTE, "mt-3")}>{hide ? sharing.privacyNote : sharing.privacyNoteAmounts}</p>
+                        <p className={cn(NOTE, "mt-3")}>
+                            {hideable && hide ? sharing.privacyNote : sharing.privacyNoteAmounts}
+                        </p>
                         <p className={cn(NOTE, "mt-3")}>{on ? sharing.changesNote : sharing.draft}</p>
                     </div>
                 ) : (

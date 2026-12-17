@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { Label, Report, ReportRow } from "./model";
-import { reportOf, snapshotOf } from "./share";
+import { reportOf, sharePrivacy, snapshotOf } from "./share";
 
 const label = (name: string): Label => ({ color: "#c2371b", id: name, name, special: null });
 
@@ -43,8 +43,15 @@ describe("a shared copy", () => {
         expect(JSON.stringify(shared)).not.toMatch(/1750|2000|1900|2100|4000/);
     });
 
-    it("makes no copy when amounts are off and the measure has no whole to take shares of", () => {
-        expect(snapshotOf(input("net", false))).toBeNull();
+    it("holds a new net report until amounts are explicitly included", () => {
+        const initial = sharePrivacy(false);
+        expect(initial.held).toBe(true);
+        expect(snapshotOf(input("net", initial.amounts))).toBeNull();
+        const optedIn = sharePrivacy(false, undefined, true);
+        expect(optedIn.held).toBe(false);
+        expect(snapshotOf(input("net", optedIn.amounts))?.unit).toBe("amount");
+        const hidden = sharePrivacy(false, "amount", false);
+        expect(snapshotOf(input("net", hidden.amounts))).toBeNull();
     });
 
     it("reads back as the report it was made from", () => {

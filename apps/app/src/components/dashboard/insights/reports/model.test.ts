@@ -7,6 +7,7 @@ import { prepareLedger } from "../../../../lib/dashboard-series-ledger";
 import { categoryRow, transactionRow, transactionSplitRow } from "../../../../lib/test-ledger";
 import { buildReport, columnsOf } from "./model";
 import type { Definition, TagBooks } from "./model";
+import { entriesOf, selectionOf } from "./selection";
 
 const at = (iso: string) => Date.parse(iso);
 const NOW = at("2026-10-20T15:00:00Z");
@@ -138,6 +139,21 @@ describe("buildReport", () => {
         const { totals } = report({ measure: "average" });
         expect(totals.total).toBe(622.5);
         expect(totals.values).toEqual([975, 200, 340]);
+    });
+
+    it("keeps merchants named Total and Other separate from summaries", () => {
+        const built = report(
+            { rows: "merchant" },
+            {
+                transactions: ["Total", "Other", "Shop"].map((note) =>
+                    entry(note, "2026-10-04T12:00:00Z", 100, "food", { note })
+                ),
+            }
+        );
+        for (const row of built.rows) {
+            expect(entriesOf(built, selectionOf(row, null)).map((each) => each.note)).toEqual([row.label.name]);
+        }
+        expect(entriesOf(built, { kind: "total", columnKey: null })).toHaveLength(3);
     });
 
     it("reads Whole Foods and whole foods as one merchant", () => {

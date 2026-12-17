@@ -48,7 +48,7 @@ export function ChartTotals({ kind, report, words }: { kind: Dimension; report: 
                 {report.rows.map((row, index) => (
                     <li
                         className="border-app-rule flex min-h-10 min-w-0 items-center justify-between gap-3 border-b"
-                        key={row.label.id}
+                        key={`${row.label.special ?? "row"}:${row.label.id}`}
                     >
                         <span className="flex min-w-0 items-center gap-2">
                             <Dot color={rowColor(row, kind, index, colors)} />

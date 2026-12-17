@@ -1,12 +1,10 @@
 import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
-import { merchantKey } from "@outlayr/money/merchant-key";
 import { Link } from "@tanstack/react-router";
 import { useIntlayer } from "react-intlayer";
 
 import { Glyph } from "@/components/dashboard/accounts/glyph";
 import { NO_TAG } from "@/components/dashboard/transactions/options";
 import { Button } from "@/components/ui/button";
-import { foldParts } from "@/lib/dashboard-series-ledger";
 import type { Ledger, LedgerRow } from "@/lib/dashboard-series-ledger";
 import { viewTransition } from "@/lib/motion";
 
@@ -15,14 +13,13 @@ import type { TransactionsLinkSearch } from "../flow/links";
 import { useInsightsFormat } from "../format";
 import { useCategoryLabel } from "../overview/format";
 import { InspectorPane } from "../shell/parts";
-import type { Definition, Report, ReportRow, Source, TagBooks } from "./model";
+import type { Definition, Report } from "./model";
 import { monthsOf } from "./reading";
+import { entriesOf, selectedRow } from "./selection";
 import type { ReportSelection } from "./selection";
 import type { ReportWords } from "./words";
 
 const SHOWN_MERCHANTS = 4;
-
-type PlacedSource = Source & { keys?: readonly string[] };
 
 const transactionTypeOf = (measure: Report["measure"]) => {
     if (measure === "income") {
@@ -30,69 +27,6 @@ const transactionTypeOf = (measure: Report["measure"]) => {
     }
     return measure === "net" ? "all" : "expenses";
 };
-
-const labelKeysOf = (definition: Definition, ledger: Ledger, books: TagBooks, source: Source): readonly string[] => {
-    // SAFETY: a split report stores each placed source as its source row plus the label keys it contributed to.
-    const placed = source as PlacedSource;
-    if (Array.isArray(placed.keys)) {
-        return placed.keys;
-    }
-    const { row } = source;
-    switch (definition.rows) {
-        case "merchant": {
-            const key = merchantKey(row.note);
-            return [key === "" ? "" : key];
-        }
-        case "tag": {
-            const active = new Set(books.tags.filter((tag) => tag.deletedAt === null).map((tag) => tag.localId));
-            const ids = books.links
-                .filter((link) => link.deletedAt === null && link.transactionId === row.id && active.has(link.tagId))
-                .map((link) => link.tagId);
-            return ids.length === 0 ? [""] : ids;
-        }
-        case "account": {
-            return row.accountId === null || !ledger.accounts.has(row.accountId) ? [""] : [row.accountId];
-        }
-        default: {
-            return [row.topId];
-        }
-    }
-};
-
-/** The entries behind one report row and column, with split parts folded back under their entry. */
-export function entriesOf({
-    books,
-    definition,
-    ledger,
-    report,
-    selection,
-}: {
-    books: TagBooks;
-    definition: Definition;
-    ledger: Ledger;
-    report: Report;
-    selection: ReportSelection;
-}): LedgerRow[] {
-    const shown = new Set(report.rows.map((row) => row.label.id));
-    const column =
-        selection.columnKey === null ? null : report.columns.findIndex((each) => each.key === selection.columnKey);
-    const picked = report.sources.filter((source) => {
-        if (column !== null && source.column !== column) {
-            return false;
-        }
-        if (selection.rowId === "total") {
-            return true;
-        }
-        const keys = labelKeysOf(definition, ledger, books, source);
-        if (selection.rowId === "other") {
-            return keys.some((key) => !shown.has(key));
-        }
-        return keys.includes(selection.rowId);
-    });
-    const rows = picked.map((source) => source.row);
-    const split = definition.rows === "category" || definition.rows === "subcategory";
-    return (split ? foldParts(rows) : rows).toSorted((a, b) => b.at - a.at);
-}
 
 function scopeSearchOf({
     definition,
@@ -106,7 +40,7 @@ function scopeSearchOf({
     ledger: Ledger;
     report: Report;
     selection: ReportSelection;
-}): TransactionsLinkSearch {
+}): TransactionsLinkSearch | null {
     const selectedColumn =
         selection.columnKey === null ? undefined : report.columns.find((column) => column.key === selection.columnKey);
     const [first] = report.columns;
@@ -115,44 +49,43 @@ function scopeSearchOf({
     const rawTo = selectedColumn?.to ?? last?.to ?? ledger.today;
     const to = rawTo < ledger.today ? rawTo : ledger.today;
     let accounts: readonly string[] = definition.accounts;
-    let category: string | null | undefined;
+    let category: string | undefined;
     let merchants: readonly string[] | undefined;
-    let tags: string | null | undefined;
-    if (selection.rowId !== "total") {
-        const row = report.rows.find((each) => each.label.id === selection.rowId);
-        if (row !== undefined && row.label.special !== "other") {
-            switch (definition.rows) {
-                case "category": {
-                    if (row.label.id !== "") {
-                        category = row.label.id;
-                    }
-                    break;
+    let tags = definition.tags.join(",");
+    if (selection.kind === "other") {
+        return null;
+    }
+    if (selection.kind === "row") {
+        switch (definition.rows) {
+            case "category": {
+                category = selection.rowId;
+                break;
+            }
+            case "subcategory": {
+                // Transactions matches top-level categories only, including all their children.
+                return null;
+            }
+            case "merchant": {
+                merchants = [...new Set(entries.map((entry) => entry.note.trim()).filter(Boolean))];
+                if (merchants.length === 0) {
+                    return null;
                 }
-                case "subcategory": {
-                    const leaf = ledger.books.categories.find(
-                        (each) => each.deletedAt === null && each.localId === row.label.id
-                    );
-                    const parent = leaf?.parentId ?? null;
-                    category = parent ?? row.label.id;
-                    break;
+                break;
+            }
+            case "tag": {
+                // Transactions can union tags but cannot intersect two independent tag filters.
+                if (definition.tags.length > 0 && !definition.tags.includes(selection.rowId)) {
+                    return null;
                 }
-                case "merchant": {
-                    if (row.label.special === null) {
-                        merchants = [
-                            ...new Set(entries.map((entry) => entry.note.trim()).filter((name) => name !== "")),
-                        ];
-                    }
-                    break;
+                tags = selection.rowId || NO_TAG;
+                break;
+            }
+            default: {
+                if (!selection.rowId) {
+                    return null;
                 }
-                case "tag": {
-                    tags = row.label.special === "untagged" ? NO_TAG : row.label.id;
-                    break;
-                }
-                default: {
-                    if (row.label.special === null) {
-                        accounts = [row.label.id];
-                    }
-                }
+                accounts = [selection.rowId];
+                break;
             }
         }
     }
@@ -183,10 +116,7 @@ function EvidenceBody({ definition, entries, ledger, report, selection, words }:
     const categoryLabel = useCategoryLabel();
     const selectedColumn =
         selection.columnKey === null ? undefined : report.columns.find((column) => column.key === selection.columnKey);
-    const row: ReportRow | null =
-        selection.rowId === "total"
-            ? report.totals
-            : (report.rows.find((each) => each.label.id === selection.rowId) ?? null);
+    const row = selectedRow(report, selection);
     const index =
         selectedColumn === undefined ? -1 : report.columns.findIndex((each) => each.key === selectedColumn.key);
     let figureValue = 0;
@@ -239,7 +169,11 @@ function EvidenceBody({ definition, entries, ledger, report, selection, words }:
     const merchantAmount = (value: number) => (report.measure === "net" ? fmt.signed(value) : fmt.amount(value));
     const rowColor = row?.label.color ?? "var(--color-app-strong)";
     return (
-        <div className="pt-3" data-report="evidence" key={`${selection.rowId}:${selection.columnKey ?? "all"}`}>
+        <div
+            className="pt-3"
+            data-report="evidence"
+            key={`${selection.kind}:${row?.label.id}:${selection.columnKey ?? "all"}`}
+        >
             <div className="pb-5">
                 <div className="text-app-figure text-app-ink font-semibold tabular-nums">
                     {words.measureValue(report.measure, figureValue)}
@@ -302,58 +236,70 @@ function EvidenceBody({ definition, entries, ledger, report, selection, words }:
                             {entries.map((entry, entryIndex) => {
                                 const account =
                                     entry.accountId === null ? "" : (ledger.accounts.get(entry.accountId)?.name ?? "");
+                                const details = (
+                                    <>
+                                        <span
+                                            aria-hidden
+                                            className="inline-block size-[9px] shrink-0 rounded-full"
+                                            style={{ background: rowColor }}
+                                        />
+                                        <span className="min-w-0 flex-1">
+                                            <span className="block truncate font-medium">{nameOf(entry)}</span>
+                                            <span className="text-muted-foreground text-app-caption block truncate">
+                                                {entryMeta(fmt.date(entry.day), account)}
+                                            </span>
+                                        </span>
+                                        <span className="dash-figure text-app-label shrink-0 font-medium whitespace-nowrap">
+                                            {entryAmount(entry)}
+                                        </span>
+                                    </>
+                                );
+                                const className = "flex min-h-12 items-center gap-2.5 py-2";
                                 return (
                                     <li
                                         className="border-app-rule border-b last:border-b-0"
                                         key={`${entry.id}:${entryIndex}`}
                                     >
-                                        <Link
-                                            className="focus-visible:outline-app-tint flex min-h-12 items-center gap-2.5 py-2 outline-none focus-visible:outline-2 focus-visible:outline-offset-2"
-                                            search={{ ...transactions, entry: entry.id }}
-                                            to="/transactions"
-                                            viewTransition={viewTransition("push-left")}
-                                        >
-                                            <span
-                                                aria-hidden
-                                                className="inline-block size-[9px] shrink-0 rounded-full"
-                                                style={{ background: rowColor }}
-                                            />
-                                            <span className="min-w-0 flex-1">
-                                                <span className="block truncate font-medium">{nameOf(entry)}</span>
-                                                <span className="text-muted-foreground text-app-caption block truncate">
-                                                    {entryMeta(fmt.date(entry.day), account)}
-                                                </span>
-                                            </span>
-                                            <span className="dash-figure text-app-label shrink-0 font-medium whitespace-nowrap">
-                                                {entryAmount(entry)}
-                                            </span>
-                                            <Glyph
-                                                className="text-muted-foreground shrink-0"
-                                                icon={ArrowRight01Icon}
-                                                size={14}
-                                            />
-                                        </Link>
+                                        {transactions === null ? (
+                                            <div className={className}>{details}</div>
+                                        ) : (
+                                            <Link
+                                                className={`${className} focus-visible:outline-app-tint outline-none focus-visible:outline-2 focus-visible:outline-offset-2`}
+                                                search={{ ...transactions, entry: entry.id }}
+                                                to="/transactions"
+                                                viewTransition={viewTransition("push-left")}
+                                            >
+                                                {details}
+                                                <Glyph
+                                                    className="text-muted-foreground shrink-0"
+                                                    icon={ArrowRight01Icon}
+                                                    size={14}
+                                                />
+                                            </Link>
+                                        )}
                                     </li>
                                 );
                             })}
                         </ul>
                     </section>
-                    <div className="border-app-rule mt-4 border-t pt-4 pb-2">
-                        <Button
-                            nativeButton={false}
-                            render={
-                                <Link
-                                    search={transactions}
-                                    to="/transactions"
-                                    viewTransition={viewTransition("push-left")}
-                                />
-                            }
-                            type="button"
-                            variant="outline"
-                        >
-                            {copy.evidence.openTransactions}
-                        </Button>
-                    </div>
+                    {transactions === null ? null : (
+                        <div className="border-app-rule mt-4 border-t pt-4 pb-2">
+                            <Button
+                                nativeButton={false}
+                                render={
+                                    <Link
+                                        search={transactions}
+                                        to="/transactions"
+                                        viewTransition={viewTransition("push-left")}
+                                    />
+                                }
+                                type="button"
+                                variant="outline"
+                            >
+                                {copy.evidence.openTransactions}
+                            </Button>
+                        </div>
+                    )}
                 </>
             )}
         </div>
@@ -361,7 +307,6 @@ function EvidenceBody({ definition, entries, ledger, report, selection, words }:
 }
 
 export interface ReportInspectorProps {
-    books: TagBooks;
     definition: Definition;
     ledger: Ledger;
     onClose: () => void;
@@ -371,20 +316,12 @@ export interface ReportInspectorProps {
 }
 
 /** The selected chart segment or pivot cell, docked at xl, a sheet below it, a drawer on phones. */
-export function ReportInspector({
-    books,
-    definition,
-    ledger,
-    onClose,
-    report,
-    selection,
-    words,
-}: ReportInspectorProps) {
+export function ReportInspector({ definition, ledger, onClose, report, selection, words }: ReportInspectorProps) {
     const { copy } = words;
-    const row = selection === null ? null : (report.rows.find((each) => each.label.id === selection.rowId) ?? null);
+    const row = selection === null ? null : selectedRow(report, selection);
     let title = "";
     if (selection !== null) {
-        if (selection.rowId === "total") {
+        if (selection.kind === "total") {
             title = copy.table.total.value;
         } else if (row === null) {
             title = copy.noData.title.value;
@@ -392,7 +329,7 @@ export function ReportInspector({
             title = words.rowName(row.label, definition.rows);
         }
     }
-    const entries = selection === null ? [] : entriesOf({ books, definition, ledger, report, selection });
+    const entries = selection === null ? [] : entriesOf(report, selection);
     return (
         <InspectorPane onClose={onClose} open={selection !== null} title={title}>
             {selection === null ? null : (

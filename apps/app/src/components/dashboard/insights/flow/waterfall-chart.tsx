@@ -168,9 +168,9 @@ export interface WaterfallChartProps {
     incomeLabel: string;
     keptLabel: string;
     onClose: () => void;
-    onSelectCategory: (categoryId: string) => void;
+    onSelect: (bar: WaterfallBar) => void;
     otherLabel: string;
-    selectedCategoryId: string | null;
+    selectedBarId: string | null;
     spentLabel: string;
 }
 
@@ -186,31 +186,31 @@ export function WaterfallChart({
     incomeLabel,
     keptLabel,
     onClose,
-    onSelectCategory,
+    onSelect,
     otherLabel,
-    selectedCategoryId,
+    selectedBarId,
     spentLabel,
 }: WaterfallChartProps) {
     const phone = useViewport({ below: 48 });
     const [ref, box] = useBox<HTMLDivElement>({ height: 0, width: phone ? 320 : 760 });
     const hintId = useId();
     const [hoverId, setHoverId] = useState<string | null>(null);
-    const [cursorId, setCursorId] = useState<string | null>(selectedCategoryId);
-    useMirror([selectedCategoryId], () => {
-        setCursorId(selectedCategoryId);
+    const [cursorId, setCursorId] = useState<string | null>(selectedBarId);
+    useMirror([selectedBarId], () => {
+        setCursorId(selectedBarId);
     });
     const width = Math.max(box.width, phone ? 320 : 560);
     const geometry = geometryOf(flow, width);
     const { compact, height, plotBottom, plotTop, width: chartWidth } = geometry;
-    const activeId = hoverId ?? cursorId ?? (selectedCategoryId === null ? null : `category:${selectedCategoryId}`);
+    const activeId = hoverId ?? cursorId ?? selectedBarId;
     const labelOf = (bar: WaterfallBar) =>
         barLabelOf(bar, categoryName, incomeLabel, keptLabel, spentLabel, otherLabel);
     const selectBar = (bar: WaterfallBar) => {
-        if (bar.kind !== "category" || bar.categoryId === null) {
+        if (bar.kind === "kept") {
             return;
         }
         setCursorId(bar.id);
-        onSelectCategory(bar.categoryId);
+        onSelect(bar);
     };
     const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
         let next: string | null = null;
@@ -233,8 +233,8 @@ export function WaterfallChart({
             }
             case "Enter":
             case " ": {
-                const active = flow.bars.find((bar) => bar.id === activeId);
-                if (active !== undefined && active.kind === "category") {
+                const active = flow.bars.find((bar) => bar.id === activeId) ?? flow.bars[0];
+                if (active !== undefined && active.kind !== "kept") {
                     event.preventDefault();
                     selectBar(active);
                 }
@@ -301,11 +301,11 @@ export function WaterfallChart({
                             const x0 = scale.xOf(bar.start);
                             const x1 = scale.xOf(bar.end);
                             const active = activeId === bar.id;
-                            const selected = bar.kind === "category" && selectedCategoryId === bar.categoryId;
+                            const selected = selectedBarId === bar.id;
                             const endX = scale.xOf(bar.end);
                             const label = labelOf(bar);
                             const amountLabel = barDisplayAmount(bar, formatAmount, formatSigned);
-                            const interactive = bar.kind === "category" && bar.categoryId !== null;
+                            const interactive = bar.kind !== "kept";
                             return (
                                 <g
                                     data-flow-category={
@@ -428,10 +428,10 @@ export function WaterfallChart({
                         const top = Math.min(yStart, yEnd);
                         const barHeight = Math.max(Math.abs(yStart - yEnd), bar.amount === 0 ? 0 : 1.5);
                         const active = activeId === bar.id;
-                        const selected = bar.kind === "category" && selectedCategoryId === bar.categoryId;
+                        const selected = selectedBarId === bar.id;
                         const label = labelOf(bar);
                         const amountLabel = barDisplayAmount(bar, formatAmount, formatSigned);
-                        const interactive = bar.kind === "category" && bar.categoryId !== null;
+                        const interactive = bar.kind !== "kept";
                         const maxChars = Math.max(4, Math.min(16, Math.floor((geometry.barWidth - 4) / 6.4)));
                         const nameLines = labelLinesOf(label, maxChars);
                         return (

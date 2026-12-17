@@ -113,6 +113,9 @@ function validSelectionOf(
     if (selection.kind === "day") {
         return flow.days.some((day) => day.day === selection.day) ? selection : null;
     }
+    if (selection.kind === "bar") {
+        return selection;
+    }
     if (selection.kind === "category") {
         return ledger.categories.has(selection.categoryId) ? selection : null;
     }
@@ -196,9 +199,6 @@ function Flow({ onPatch, selectedRaw }: { onPatch: (patch: FlowPatch) => void; s
     const selectDay = (day: string) => {
         onPatch({ selected: selectionParam({ day, kind: "day" }) });
     };
-    const selectCategory = (categoryId: string) => {
-        onPatch({ selected: selectionParam({ categoryId, kind: "category" }) });
-    };
     const openDrill = (categoryId: string, merchant?: string | null) => {
         onPatch({
             category: categoryId,
@@ -240,9 +240,20 @@ function Flow({ onPatch, selectedRaw }: { onPatch: (patch: FlowPatch) => void; s
                     incomeLabel={incomeTracking ? incomeName : copy.hub.income.value}
                     keptLabel={copy.kept.value}
                     onClose={close}
-                    onSelectCategory={selectCategory}
+                    onSelect={(bar) => {
+                        if (bar.categoryId !== null) {
+                            onPatch({ selected: selectionParam({ kind: "category", categoryId: bar.categoryId }) });
+                        } else if (bar.kind !== "kept") {
+                            onPatch({
+                                selected: selectionParam({
+                                    kind: "bar",
+                                    bar: bar.kind === "category" ? "other" : bar.kind,
+                                }),
+                            });
+                        }
+                    }}
                     otherLabel={copy.everythingElse.value}
-                    selectedCategoryId={validSelection?.kind === "category" ? validSelection.categoryId : null}
+                    selectedBarId={validSelection?.kind === "bar" ? validSelection.bar : selectionParam(validSelection)}
                     spentLabel={copy.hub.spent.value}
                 />
                 <div className="border-app-rule mt-5 grid min-w-0 grid-cols-1 gap-x-10 gap-y-8 border-t pt-2 @[700px]:grid-cols-2">
@@ -328,7 +339,13 @@ function Flow({ onPatch, selectedRaw }: { onPatch: (patch: FlowPatch) => void; s
                 </div>
                 {content}
             </div>
-            <FlowInspector flow={flow} onClose={close} onOpenDrill={openDrill} selection={validSelection} />
+            <FlowInspector
+                incomeTracking={incomeTracking}
+                flow={flow}
+                onClose={close}
+                onOpenDrill={openDrill}
+                selection={validSelection}
+            />
         </div>
     );
 }

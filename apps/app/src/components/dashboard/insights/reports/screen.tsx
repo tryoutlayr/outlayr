@@ -32,6 +32,7 @@ import { PrintSheet } from "./print";
 import { monthsOf } from "./reading";
 import { definitionOf, isBuilding, searchOf } from "./search";
 import type { ReportsPatch, ReportsSearch } from "./search";
+import { selectedRow } from "./selection";
 import type { ReportSelection } from "./selection";
 import { canHideAmounts, snapshotOf } from "./share";
 import { ShareDialog } from "./share-dialog";
@@ -289,7 +290,7 @@ const validSelectionOf = (selected: ReportSelection | null, report: Report): Rep
     if (selected === null) {
         return null;
     }
-    if (selected.rowId !== "total" && !report.rows.some((row) => row.label.id === selected.rowId)) {
+    if (selectedRow(report, selected) === null) {
         return null;
     }
     if (selected.columnKey !== null && !report.columns.some((column) => column.key === selected.columnKey)) {
@@ -384,11 +385,12 @@ function LinkStatus({
 }
 
 function ShareModal({ hideable, now, onClose, onRevoke, sharing, target, words }: ShareModalProps) {
+    const link = target ? sharing.linkOf(target.id) : undefined;
     return (
         <ShareDialog
             hideable={hideable}
-            key={target?.id ?? "share"}
-            link={target ? sharing.linkOf(target.id) : undefined}
+            key={`${target?.id ?? "share"}:${link?.slug ?? "new"}`}
+            link={link}
             name={target?.name ?? ""}
             now={now}
             onClose={onClose}
@@ -820,7 +822,6 @@ export function ReportsScreen() {
         body = (
             <SavedReportView
                 active={active !== undefined}
-                books={books}
                 definition={definition}
                 empty={empty}
                 ledger={ledger}

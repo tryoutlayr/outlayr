@@ -134,11 +134,12 @@ function columnOf(
     };
 }
 
-function rankColumns(columns: readonly ColumnBuild[]): RankedColumn[] {
+function rankColumns(columns: readonly ColumnBuild[], metric: Metric): RankedColumn[] {
+    const score = (amount: number) => (metric === "net" ? amount : Math.abs(amount));
     let previous = new Map<string, number>();
     return columns.map((column) => {
         const items = [...column.cells.values()].toSorted((a, b) => {
-            const size = Math.abs(b.amount) - Math.abs(a.amount);
+            const size = score(b.amount) - score(a.amount);
             if (size !== 0) {
                 return size;
             }
@@ -150,7 +151,7 @@ function rankColumns(columns: readonly ColumnBuild[]): RankedColumn[] {
         let rank = 0;
         let lastSize = Number.NaN;
         for (const [index, cell] of items.entries()) {
-            const size = Math.abs(cell.amount);
+            const size = score(cell.amount);
             if (index === 0 || size !== lastSize) {
                 rank = index + 1;
                 lastSize = size;
@@ -190,7 +191,7 @@ export function rankChartOf(
     }
     const last = builtAll.findLastIndex((column) => column.count > 0);
     const columns = allColumns.slice(first, last + 1);
-    const built = rankColumns(builtAll.slice(first, last + 1));
+    const built = rankColumns(builtAll.slice(first, last + 1), query.metric);
     const count = columns.length;
 
     const byId = new Map<string, RankSeries>();

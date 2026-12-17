@@ -5,6 +5,7 @@ import { distinctColors } from "./model";
 import type { Report } from "./model";
 import type { Dimension, Grouping } from "./options";
 import type { Reading } from "./reading";
+import { matches, selectionOf } from "./selection";
 import type { ReportSelection } from "./selection";
 
 /** The measure sets the one colour a single series wears; categories keep their own. */
@@ -114,18 +115,16 @@ export function ReportPlot({ grouping, kind, label, onSelect, report, selected, 
                                           }
                                           const rowName = words.rowName(row.label, kind);
                                           const color = colors[rowIndex] ?? "var(--chart-1)";
-                                          const isSelected =
-                                              selected?.rowId === row.label.id && selected.columnKey === column.key;
+                                          const isSelected = matches(selected ?? null, selectionOf(row, column.key));
                                           return (
                                               <Segment
                                                   ariaLabel={`${rowName}, ${columnName}, ${words.measureValue(measure, value)}`}
                                                   color={color}
-                                                  key={row.label.id}
+                                                  key={`${row.label.special ?? "row"}:${row.label.id}`}
                                                   onSelect={
                                                       onSelect === undefined
                                                           ? undefined
-                                                          : () =>
-                                                                onSelect({ columnKey: column.key, rowId: row.label.id })
+                                                          : () => onSelect(selectionOf(row, column.key))
                                                   }
                                                   pressed={isSelected}
                                                   selected={isSelected}
@@ -140,7 +139,7 @@ export function ReportPlot({ grouping, kind, label, onSelect, report, selected, 
                                           }
                                           const value = Math.abs(total);
                                           const isSelected =
-                                              selected?.rowId === "total" && selected.columnKey === column.key;
+                                              selected?.kind === "total" && selected.columnKey === column.key;
                                           return (
                                               <Segment
                                                   ariaLabel={`${words.title({ columns: grouping, rows: kind })}, ${columnName}, ${totalLabel}`}
@@ -148,7 +147,7 @@ export function ReportPlot({ grouping, kind, label, onSelect, report, selected, 
                                                   onSelect={
                                                       onSelect === undefined
                                                           ? undefined
-                                                          : () => onSelect({ columnKey: column.key, rowId: "total" })
+                                                          : () => onSelect({ columnKey: column.key, kind: "total" })
                                                   }
                                                   pressed={isSelected}
                                                   selected={isSelected}

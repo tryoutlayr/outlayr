@@ -94,7 +94,7 @@ export interface Report {
     /** The row with the biggest climb from the first column to the last. */
     rise: Rise | null;
     rows: ReportRow[];
-    sources: Source[];
+    sources: Placed[];
     totals: ReportRow;
 }
 
@@ -298,10 +298,8 @@ function labelsOf(
     }
 }
 
-interface Placed {
-    column: number;
+interface Placed extends Source {
     keys: readonly string[];
-    row: LedgerRow;
 }
 
 const add = (sums: Sums, row: LedgerRow) => {
@@ -455,7 +453,7 @@ function assembleReport({ books, definition, ledger }: ReportInput): Report {
         measure,
         rise: riseOf(ledger, rows),
         rows,
-        sources: split ? placed : sources,
+        sources: placed,
         totals: rowOf(ledger, measure, special("total", "", "other"), totalsFrom, columns.length),
     };
 }

@@ -6,7 +6,10 @@ import type { LedgerBooks } from "@/lib/ledger-books";
 import { prepareLedger } from "../../../../lib/dashboard-series-ledger";
 import { periodOf } from "../../../../lib/dashboard-series-period";
 import { categoryRow, transactionRow } from "../../../../lib/test-ledger";
+import { spanLinkOf } from "../flow/links";
+import { selectionFlows } from "./model";
 import { headlineOf, rankChartOf } from "./ranks";
+import { patched, selectionSpan, viewOf } from "./search";
 
 const NOW = Date.parse("2026-04-20T15:00:00Z");
 const NO_TAGS = { links: [], tags: [] };
@@ -54,6 +57,45 @@ const ledgerOf = (entries: [string, string, number, string][], ids: string[]) =>
 const query = { category: null, dimension: "category", metric: "spent" } as const;
 
 describe("rank chart series", () => {
+    it("keeps a scrubbed month in evidence and Transactions after a search round trip", () => {
+        const ledger = ledgerOf(
+            [
+                ["march", "2026-03-10T12:00:00Z", 60, "food"],
+                ["april", "2026-04-10T12:00:00Z", 90, "food"],
+            ],
+            ["food"]
+        );
+        const span = periodOf("2026-04", 1);
+        const chart = rankChartOf(ledger, SCOPE, span, query, NO_TAGS);
+        const view = viewOf(patched({}, { selected: "food", column: "2026-03" }));
+        const selected = selectionSpan(chart.columns, view.column, span);
+        const range = spanLinkOf(selected, ledger.today);
+        expect(range).toEqual({ from: "2026-03-01", to: "2026-03-31" });
+        expect(
+            selectionFlows(ledger, SCOPE, range.from, range.to, query, NO_TAGS, view.selected ?? "").map(
+                ({ row }) => row.id
+            )
+        ).toEqual(["march"]);
+    });
+
+    it("ranks positive net above an equal loss without claiming a shared amount", () => {
+        const ledger = prepareLedger(
+            books(
+                [
+                    entry("spent", "2026-04-01T12:00:00Z", 100, "a"),
+                    { ...entry("earned", "2026-04-02T12:00:00Z", 100, "b"), income: true },
+                ],
+                ["a", "b"].map((id) => categoryRow({ localId: id, name: id }))
+            ),
+            NOW
+        );
+        const chart = rankChartOf(ledger, SCOPE, periodOf("2026-04", 1), { ...query, metric: "net" }, NO_TAGS);
+        expect(chart.series.map((series) => [series.latestAmount, series.latestRank])).toEqual([
+            [100, 1],
+            [-100, 2],
+        ]);
+    });
+
     // Competition ranking has to share a rank on a tie and skip the next one, or Market reads as second.
     it("shares a rank on equal amounts and keeps the prior order for tied reading order", () => {
         const ledger = ledgerOf(

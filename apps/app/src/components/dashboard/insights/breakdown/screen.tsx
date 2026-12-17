@@ -37,7 +37,7 @@ import type { Metric } from "./options";
 import { BreakdownInspector } from "./panel";
 import { focusIdOf, headlineOf, rankChartOf, subcategoriesOf } from "./ranks";
 import type { RankChart, RankSeries, SubRow } from "./ranks";
-import { patched, viewOf } from "./search";
+import { patched, selectionSpan, viewOf } from "./search";
 import type { BreakdownView, ViewPatch } from "./search";
 import { SubcategoryTable } from "./table";
 
@@ -57,7 +57,7 @@ function useView() {
         });
     return {
         close: () => go({ selected: null }, false),
-        select: (selected: string | null) => go({ selected }, false),
+        select: (selected: string, column: string | null) => go({ selected, column }, false),
         setView: (patch: ViewPatch) => go(patch, true),
         view,
     };
@@ -444,10 +444,11 @@ export function BreakdownScreen() {
         return copy.headline.steadySince({ month: fmt.spanShort(headline.since) }).value;
     })();
 
-    const choose = (id: string) => {
+    const selectedSpan = selectionSpan(chart.columns, controls.view.column, span);
+    const choose = (id: string, column?: string) => {
         setStepDir(undefined);
         const current = controls.view.selected;
-        if (current === id) {
+        if (current === id && column === undefined && selectedSpan.key === chart.columns.at(-1)?.key) {
             const series = chart.series.find((each) => each.id === id);
             const rank = series?.latestRank ?? null;
             if (rank !== null) {
@@ -456,13 +457,13 @@ export function BreakdownScreen() {
                     const index = tied.findIndex((each) => each.id === id);
                     const next = tied[(index + 1) % tied.length];
                     if (next !== undefined) {
-                        controls.select(next.id);
+                        controls.select(next.id, null);
                         return;
                     }
                 }
             }
         }
-        controls.select(id);
+        controls.select(id, column ?? null);
     };
     const close = () => {
         setStepDir(undefined);
@@ -484,7 +485,7 @@ export function BreakdownScreen() {
             return;
         }
         setStepDir(by === 1 ? "next" : "prev");
-        controls.select(next.id);
+        controls.select(next.id, selectedSpan.key);
     };
     const linkOf = (row: SubRow): TransactionsLinkSearch => {
         const search: Parameters<typeof transactionsSearchOf>[0] = {
@@ -584,6 +585,7 @@ export function BreakdownScreen() {
                         onClose={close}
                         onStep={step}
                         row={selectedSeries}
+                        span={selectedSpan}
                         selectedId={controls.view.selected}
                         step={stepDir}
                     />

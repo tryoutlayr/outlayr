@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { prepareLedger } from "@/lib/dashboard-series-ledger";
 import { periodOf } from "@/lib/dashboard-series-period";
-import { categoryRow, ledgerBooks, transactionRow, transferRow } from "@/lib/test-ledger";
+import { categoryRow, ledgerBooks, transactionRow, transactionSplitRow, transferRow } from "@/lib/test-ledger";
 
 import { depositGroupsOf, headlineOf, runningNetOf, salaryDepositsOf, waterfallOf } from "./model";
 
@@ -125,6 +125,56 @@ describe("running net", () => {
         expect(b.days.map((day) => day.net)).toEqual(a.days.map((day) => day.net));
     });
 
+    it("credits each split category while showing one purchase on its day", () => {
+        const ledger = prepareLedger(
+            ledgerBooks({
+                categories: [category("food", "Food"), category("travel", "Travel")],
+                transactions: [entry("buy", "2026-11-05T12:00:00Z", 100, "food")],
+                transactionSplits: ["food", "travel"].map((categoryId, sortOrder) =>
+                    transactionSplitRow({
+                        ...envelope(categoryId),
+                        transactionId: "buy",
+                        amount: sortOrder === 0 ? 60 : 40,
+                        categoryId,
+                        sortOrder,
+                    })
+                ),
+            }),
+            NOW
+        );
+        const flow = runningNetOf(ledger, NOVEMBER, ALL);
+        expect(flow.categories.map(({ id, amount }) => [id, amount])).toEqual([
+            ["food", 60],
+            ["travel", 40],
+        ]);
+        expect(waterfallOf(ledger, NOVEMBER, ALL, true).categories).toEqual(flow.categories);
+        expect(flow.days.flatMap((day) => day.entries.map((each) => each.amount))).toEqual([100]);
+    });
+
+    it("keeps the running series when a later refund cancels the entire purchase", () => {
+        const ledger = ledgerOf([
+            entry("buy", "2026-11-03T12:00:00Z", 100, "food"),
+            entry("refund", "2026-11-04T12:00:00Z", -100, "food"),
+        ]);
+        const flow = runningNetOf(ledger, NOVEMBER, ALL);
+        expect(flow.days.slice(2, 4).map((day) => day.net)).toEqual([-100, 0]);
+        for (const incomeTracking of [true, false]) {
+            expect(headlineOf(flow, { incomeTracking, usual: null, view: "net" }).kind).not.toBe("empty");
+        }
+    });
+
+    it("clips Monday weeks to the period and uses the same first week for the headline", () => {
+        const ledger = ledgerOf([
+            entry("sun", "2026-11-01T12:00:00Z", 20, "food"),
+            entry("mon", "2026-11-02T12:00:00Z", 80, "food"),
+        ]);
+        const flow = runningNetOf({ ...ledger, firstWeekday: 2 }, NOVEMBER, ALL);
+        expect(flow.weeks[0]).toMatchObject({ from: "2026-11-01", to: "2026-11-01", spent: 20 });
+        expect(flow.weeks[1]).toMatchObject({ from: "2026-11-02", to: "2026-11-08", spent: 80 });
+        expect(flow.weeks.at(-1)).toMatchObject({ from: "2026-11-30", to: "2026-11-30" });
+        expect(flow.firstWeekShare).toBe(0.2);
+    });
+
     it("nets a refund against spending without counting it as income", () => {
         const ledger = ledgerOf([
             entry("pay", "2026-11-01T12:00:00Z", 100, "salary", { income: true }),
@@ -195,7 +245,7 @@ describe("running net", () => {
             entry("first", "2026-11-01T12:00:00Z", 80, "food"),
             entry("second", "2026-11-08T12:00:00Z", 20, "travel"),
         ]);
-        const flow = runningNetOf(ledger, NOVEMBER, ALL);
+        const flow = runningNetOf({ ...ledger, firstWeekday: 1 }, NOVEMBER, ALL);
 
         expect(flow.hasDeposits).toBe(false);
         expect(flow.days.at(-1)?.cumulativeSpent).toBe(100);

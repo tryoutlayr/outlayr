@@ -14,6 +14,7 @@ export type CashFlowSearch = typeof Search.Type;
 export type FlowView = "net" | "waterfall";
 
 export type FlowSelection =
+    | { kind: "bar"; bar: "income" | "spent" | "other" }
     | { day: string; kind: "day" }
     | { categoryId: string; kind: "category" }
     | { kind: "merchant"; name: string };
@@ -27,6 +28,12 @@ const MERCHANT_PREFIX = "merchant:";
 export const parseSelection = (raw: string | null | undefined): FlowSelection | null => {
     if (raw === null || raw === undefined || raw === "") {
         return null;
+    }
+    if (raw.startsWith("bar:")) {
+        const bar = raw.slice(4);
+        if (bar === "income" || bar === "spent" || bar === "other") {
+            return { kind: "bar", bar };
+        }
     }
     if (raw.startsWith(DAY_PREFIX)) {
         return { day: raw.slice(DAY_PREFIX.length), kind: "day" };
@@ -44,6 +51,9 @@ export const parseSelection = (raw: string | null | undefined): FlowSelection | 
 export const selectionParam = (selection: FlowSelection | null): string | null => {
     if (selection === null) {
         return null;
+    }
+    if (selection.kind === "bar") {
+        return `bar:${selection.bar}`;
     }
     if (selection.kind === "day") {
         return `${DAY_PREFIX}${selection.day}`;

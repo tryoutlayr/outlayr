@@ -8,7 +8,7 @@ import { ReportResults } from "./card";
 import type { ReportView } from "./card";
 import { ReportInspector } from "./evidence";
 import { ReportHeadline } from "./lead";
-import type { Definition, Report, TagBooks } from "./model";
+import type { Definition, Report } from "./model";
 import type { ReportsPatch } from "./search";
 import { SegmentedTabs } from "./segmented";
 import type { ReportSelection } from "./selection";
@@ -164,7 +164,6 @@ export function BuilderView({
 
 interface SavedReportViewProps {
     active: boolean;
-    books: TagBooks;
     definition: Definition;
     empty: boolean;
     ledger: Ledger;
@@ -190,7 +189,6 @@ interface SavedReportViewProps {
 /** A saved report: its name and actions, the data sentence, then its chart or pivot with evidence. */
 export function SavedReportView({
     active,
-    books,
     definition,
     empty,
     ledger,
@@ -279,7 +277,6 @@ export function SavedReportView({
                     />
                 </div>
                 <ReportInspector
-                    books={books}
                     definition={definition}
                     ledger={ledger}
                     onClose={onCloseInspector}

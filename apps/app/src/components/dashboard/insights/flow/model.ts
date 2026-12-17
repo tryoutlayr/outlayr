@@ -4,7 +4,7 @@ import { categoryBudget, change } from "@/lib/dashboard-series";
 import type { CategoryBudget } from "@/lib/dashboard-series";
 import { foldParts, partsBetween, round, rowsBetween, total } from "@/lib/dashboard-series-ledger";
 import type { Ledger, LedgerRow, Scope } from "@/lib/dashboard-series-ledger";
-import { daysFrom, periodOf, priorSlice, shiftPeriodKey } from "@/lib/dashboard-series-period";
+import { daysFrom, periodOf, priorSlice, shiftPeriodKey, weekKeyOf } from "@/lib/dashboard-series-period";
 import type { Period } from "@/lib/dashboard-series-period";
 import { addDays } from "@/lib/ledger";
 
@@ -38,50 +38,10 @@ function entryName(ledger: Ledger, topId: string) {
     return ledger.categories.get(topId)?.name ?? "";
 }
 
-/** One entry per source, with split parts folded back together under the largest part's category. */
-function spendEntries(ledger: Ledger, scope: Scope, from: string, to: string): FlowEntry[] {
-    if (from > to) {
-        return [];
-    }
-    const grouped = new Map<string, LedgerRow[]>();
-    for (const part of partsBetween(ledger, scope, from, to, false)) {
-        const known = grouped.get(part.id);
-        if (known) {
-            known.push(part);
-        } else {
-            grouped.set(part.id, [part]);
-        }
-    }
-    const entries: FlowEntry[] = [];
-    for (const members of grouped.values()) {
-        const [first] = members;
-        if (first === undefined) {
-            continue;
-        }
-        let main = first;
-        for (const part of members) {
-            if (
-                part.amount > main.amount ||
-                (part.amount === main.amount && part.topId.localeCompare(main.topId) < 0)
-            ) {
-                main = part;
-            }
-        }
-        const merged =
-            members.length === 1
-                ? first
-                : {
-                      ...first,
-                      amount: round(
-                          ledger,
-                          members.reduce((sum, part) => sum + part.amount, 0)
-                      ),
-                      categoryId: main.categoryId,
-                      topId: main.topId,
-                  };
-        entries.push(entryOf(merged, entryName(ledger, merged.topId)));
-    }
-    return entries;
+function evidenceEntries(ledger: Ledger, rows: readonly LedgerRow[]) {
+    return foldParts(rows).map((row) =>
+        entryOf({ ...row, amount: round(ledger, row.amount) }, entryName(ledger, row.topId))
+    );
 }
 
 export interface DepositSource {
@@ -148,16 +108,13 @@ export interface CategorySpend {
 
 export function categorySpendsOf(
     ledger: Pick<Ledger, "currency">,
-    entries: readonly FlowEntry[],
+    entries: readonly Pick<LedgerRow, "amount" | "id" | "topId">[],
     spent: number
 ): CategorySpend[] {
     const grouped = Map.groupBy(entries, (entry) => entry.topId);
     return [...grouped.entries()]
         .map(([id, members]): CategorySpend => {
-            const amount = round(
-                ledger,
-                members.reduce((all, entry) => all + entry.amount, 0)
-            );
+            const amount = total(ledger, members);
             return {
                 amount,
                 entries: new Set(members.map((entry) => entry.id)).size,
@@ -285,7 +242,7 @@ function weeksOf(
     let dayIndex = 0;
     let chunk = 0;
     while (cursor <= last) {
-        const end = addDays(cursor, 6);
+        const end = addDays(weekKeyOf(cursor, ledger.firstWeekday), 6);
         const to = end < last ? end : last;
         let raw = 0;
         while (dayIndex < days.length) {
@@ -341,26 +298,17 @@ export function runningNetOf(ledger: Ledger, span: Period, scope: Scope): Runnin
     const { from } = span;
     const last = lastDay(ledger, span);
     const dates = last < from ? [] : daysFrom(from, last);
-    const entries = spendEntries(ledger, scope, from, last);
+    const entries = partsBetween(ledger, scope, from, last, false);
     const deposits = depositGroupsOf(ledger, scope, from, last);
     const depositByDay = new Map(deposits.map((group) => [group.day, group]));
     const entriesByDay = Map.groupBy(entries, (entry) => entry.day);
     const spendByDay = new Map<string, number>();
     for (const [day, dayEntries] of entriesByDay) {
-        spendByDay.set(
-            day,
-            round(
-                ledger,
-                dayEntries.reduce((sum, entry) => sum + entry.amount, 0)
-            )
-        );
+        spendByDay.set(day, total(ledger, dayEntries));
     }
     const incomeRows = rowsBetween(ledger, scope, from, last, true).filter((row) => row.amount !== 0);
     const income = total(ledger, incomeRows);
-    const spent = round(
-        ledger,
-        entries.reduce((sum, entry) => sum + entry.amount, 0)
-    );
+    const spent = total(ledger, entries);
     const kept = round(ledger, income - spent);
     let rawNet = 0;
     let rawSpent = 0;
@@ -382,7 +330,7 @@ export function runningNetOf(ledger: Ledger, span: Period, scope: Scope): Runnin
             cumulativeSpent: round(ledger, rawSpent),
             day,
             deposit,
-            entries: dayEntries,
+            entries: evidenceEntries(ledger, dayEntries),
             income: dayIncome,
             index,
             net: round(ledger, rawNet),
@@ -390,14 +338,9 @@ export function runningNetOf(ledger: Ledger, span: Period, scope: Scope): Runnin
             topCategoryId: top?.[0] ?? null,
         };
     });
-    const categories = categorySpendsOf(ledger, entries, spent).map((category) => ({
-        ...category,
-        share: spent > 0 ? category.amount / spent : 0,
-    }));
+    const categories = categorySpendsOf(ledger, entries, spent);
     const payWindows = payWindowsOf(ledger, deposits, dates, spendByDay, from, last);
     const weeks = weeksOf(ledger, dates, spendByDay, from, last);
-    const firstWeekDays = dates.slice(0, 7);
-    const firstWeekSpent = firstWeekDays.reduce((sum, day) => sum + (spendByDay.get(day) ?? 0), 0);
     let belowDeposit: RunningNet["belowDeposit"] = null;
     let depositWindow = 0;
     for (const window of payWindows) {
@@ -421,7 +364,7 @@ export function runningNetOf(ledger: Ledger, span: Period, scope: Scope): Runnin
         days,
         depositCount: deposits.reduce((sum, group) => sum + group.count, 0),
         deposits,
-        firstWeekShare: spent > 0 && dates.length > 7 ? firstWeekSpent / spent : null,
+        firstWeekShare: spent > 0 && weeks.length > 1 ? (weeks[0]?.spent ?? 0) / spent : null,
         hasDeposits: deposits.length > 0,
         income,
         kept,
@@ -456,20 +399,14 @@ export interface Waterfall {
 export function waterfallOf(ledger: Ledger, span: Period, scope: Scope, incomeTracking: boolean): Waterfall {
     const { from } = span;
     const last = lastDay(ledger, span);
-    const entries = spendEntries(ledger, scope, from, last);
+    const entries = partsBetween(ledger, scope, from, last, false);
     const income = total(
         ledger,
         rowsBetween(ledger, scope, from, last, true).filter((row) => row.amount !== 0)
     );
-    const spent = round(
-        ledger,
-        entries.reduce((sum, entry) => sum + entry.amount, 0)
-    );
+    const spent = total(ledger, entries);
     const kept = round(ledger, income - spent);
-    const categories = categorySpendsOf(ledger, entries, spent).map((category) => ({
-        ...category,
-        share: spent > 0 ? category.amount / spent : 0,
-    }));
+    const categories = categorySpendsOf(ledger, entries, spent);
     const bars: WaterfallBar[] = [];
     let running = 0;
     if (incomeTracking) {
@@ -505,7 +442,7 @@ export function waterfallOf(ledger: Ledger, span: Period, scope: Scope, incomeTr
             amount,
             categoryId: null,
             end: running,
-            id: "category:other",
+            id: "other",
             kind: "category",
             label: "",
             start,
@@ -515,6 +452,29 @@ export function waterfallOf(ledger: Ledger, span: Period, scope: Scope, incomeTr
         bars.push({ amount: kept, categoryId: null, end: kept, id: "kept", kind: "kept", label: "", start: 0 });
     }
     return { bars, categories, income, kept, spent };
+}
+
+export function flowEvidence(
+    ledger: Ledger,
+    scope: Scope,
+    span: Period,
+    kind: "income" | "spent" | "other",
+    flow: RunningNet
+) {
+    const to = lastDay(ledger, span);
+    if (kind === "income") {
+        const rows = rowsBetween(ledger, scope, span.from, to, true).filter((row) => row.amount !== 0);
+        return { category: null, entries: evidenceEntries(ledger, rows), amount: total(ledger, rows) };
+    }
+    const folded = new Set(flow.categories.slice(WATERFALL_STEPS).map((category) => category.id));
+    const parts = partsBetween(ledger, scope, span.from, to, false).filter(
+        (row) => kind === "spent" || folded.has(row.topId)
+    );
+    return {
+        category: kind === "spent" ? null : [...folded].join(","),
+        entries: evidenceEntries(ledger, parts),
+        amount: total(ledger, parts),
+    };
 }
 
 export interface DrillMerchant {
@@ -709,16 +669,14 @@ export interface HeadlineOptions {
 
 /** Picks the clearest true sentence of the period for the view and the numbers actually present. */
 export function headlineOf(flow: RunningNet, { incomeTracking, usual, view }: HeadlineOptions): FlowHeadline {
-    if (!incomeTracking) {
-        return flow.spent === 0
-            ? { kind: "empty" }
-            : { amount: flow.spent, kind: "incomeOff", weekShare: flow.firstWeekShare };
-    }
-    if (flow.spent === 0 && flow.income === 0) {
+    if (!flow.days.some((day) => day.entries.length > 0 || (incomeTracking && day.deposit !== null))) {
         return { kind: "empty" };
     }
+    if (!incomeTracking) {
+        return { amount: flow.spent, kind: "incomeOff", weekShare: flow.firstWeekShare };
+    }
     if (flow.income <= 0) {
-        return flow.spent > 0 ? { amount: flow.spent, kind: "noIncome" } : { kind: "empty" };
+        return { amount: flow.spent, kind: "noIncome" };
     }
     if (flow.kept < 0) {
         return { amount: Math.abs(flow.kept), income: flow.income, kind: "deficit", spent: flow.spent };

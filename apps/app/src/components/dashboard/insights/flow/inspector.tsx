@@ -18,7 +18,7 @@ import { useCategoryColors } from "../shell/colors";
 import { InspectorPane } from "../shell/parts";
 import { spanLinkOf, transactionsSearchOf } from "./links";
 import type { TransactionsLinkSearch } from "./links";
-import { drillOf } from "./model";
+import { drillOf, flowEvidence } from "./model";
 import type { Drill, FlowEntry, RunningNet } from "./model";
 import type { FlowSelection } from "./search";
 
@@ -112,51 +112,79 @@ function scopeNameOf(accounts: readonly string[], accountName: (id: string) => s
     return names.length === 0 ? allAccounts : names.join(", ");
 }
 
-function DayEvidence({ day, flow }: { day: string; flow: RunningNet }) {
+function FlowEvidence({
+    flow,
+    span,
+    kind,
+    daily = false,
+}: {
+    flow: RunningNet;
+    span: Period;
+    kind: "income" | "spent" | "other";
+    daily?: boolean;
+}) {
     const { filters, ledger } = useDashboard();
     const copy = useIntlayer("dashboard-insights-flow");
     const fmt = useInsightsFormat(ledger);
     const categoryColor = useCategoryColors();
     const { accounts } = filters;
-    const point = flow.days.find((each) => each.day === day) ?? null;
-    const entries = point?.entries.toSorted((a, b) => b.at - a.at) ?? [];
-    const spent = point?.spent ?? 0;
-    const spentThrough = point?.cumulativeSpent ?? 0;
+    const { entries, amount, category } = flowEvidence(ledger, { accounts }, span, kind, flow);
     const scopeName = scopeNameOf(accounts, (id) => ledger.accounts.get(id)?.name ?? "", copy.allAccounts.value);
     const countLine = entriesLabelOf(copy)(entries.length);
-    const daySpan: Period = { days: 1, from: day, key: day, to: day };
-    const range = spanLinkOf(daySpan, ledger.today);
-    const transactions = transactionsSearchOf({ accounts, ...range, type: "expenses" });
+    const label = kind === "income" ? copy.hub.income : copy.hub.spent;
+    const transactions = transactionsSearchOf({
+        accounts,
+        ...spanLinkOf(span, ledger.today),
+        category,
+        type: kind === "income" ? "income" : "expenses",
+    });
     return (
         <div className="pt-3" data-flow-panel="in">
-            <div className={`${FIGURE} text-app-figure text-app-ink font-medium`}>{fmt.amount(spent)}</div>
+            <div className={`${FIGURE} text-app-figure text-app-ink font-medium`}>{fmt.amount(amount)}</div>
             <div className="text-muted-foreground text-app-label mt-1">
-                {countLine} · {scopeName}
+                {daily ? label : spanLabelOf(span, fmt)} · {countLine} · {scopeName}
             </div>
-            {entries.length === 0 ? (
-                <div className="border-app-rule text-muted-foreground text-app-label mt-4 border-t py-3">
-                    {copy.noExpenses({ date: fmt.date(day) }).value}
-                </div>
-            ) : (
+            {entries.length > 0 ? (
                 <section className="mt-4">
                     <h3 className="text-app-title font-semibold">{copy.evidence.entries}</h3>
                     <EntryList
                         categoryColor={categoryColor}
-                        entries={entries}
+                        entries={entries.toSorted((a, b) => b.at - a.at)}
                         searchOf={(entry) => ({ ...transactions, entry: entry.id })}
                     />
+                    <div className="border-app-rule mt-4 border-t pt-4">
+                        <OpenTransactionsButton search={transactions} />
+                    </div>
                 </section>
-            )}
+            ) : null}
+        </div>
+    );
+}
+
+function DayEvidence({ day, flow, incomeTracking }: { day: string; flow: RunningNet; incomeTracking: boolean }) {
+    const { ledger } = useDashboard();
+    const copy = useIntlayer("dashboard-insights-flow");
+    const fmt = useInsightsFormat(ledger);
+    const point = flow.days.find((each) => each.day === day);
+    if (!point) {
+        return null;
+    }
+    const span: Period = { days: 1, from: day, key: day, to: day };
+    const deposit = incomeTracking && point.deposit !== null;
+    return (
+        <>
+            {deposit ? <FlowEvidence daily flow={flow} span={span} kind="income" /> : null}
+            {point.entries.length > 0 ? <FlowEvidence daily flow={flow} span={span} kind="spent" /> : null}
+            {!deposit && point.entries.length === 0 ? (
+                <div className="text-muted-foreground text-app-label py-3">
+                    {copy.noExpenses({ date: fmt.date(day) }).value}
+                </div>
+            ) : null}
             <div className="border-app-rule text-app-label mt-2 flex min-h-11 items-center justify-between gap-3 border-t">
                 <span>{copy.spentThrough({ date: fmt.date(day) }).value}</span>
-                <span className={`${FIGURE} font-medium whitespace-nowrap`}>{fmt.amount(spentThrough)}</span>
+                <span className={`${FIGURE} font-medium whitespace-nowrap`}>{fmt.amount(point.cumulativeSpent)}</span>
             </div>
-            {entries.length === 0 ? null : (
-                <div className="border-app-rule mt-4 border-t pt-4">
-                    <OpenTransactionsButton search={transactions} />
-                </div>
-            )}
-        </div>
+        </>
     );
 }
 
@@ -302,6 +330,7 @@ function CategoryEvidence({
 }
 
 export interface FlowInspectorProps {
+    incomeTracking: boolean;
     flow: RunningNet;
     onClose: () => void;
     onOpenDrill: (categoryId: string, merchant?: string | null) => void;
@@ -309,8 +338,8 @@ export interface FlowInspectorProps {
 }
 
 /** The selected day or category evidence: docked at xl, a sheet below it, a drawer on phones. */
-export function FlowInspector({ flow, onClose, onOpenDrill, selection }: FlowInspectorProps) {
-    const { ledger } = useDashboard();
+export function FlowInspector({ flow, incomeTracking, onClose, onOpenDrill, selection }: FlowInspectorProps) {
+    const { ledger, filters } = useDashboard();
     const copy = useIntlayer("dashboard-insights-flow");
     const categoryLabel = useCategoryLabel();
     const dayFmt = useDaybookFormat();
@@ -322,8 +351,11 @@ export function FlowInspector({ flow, onClose, onOpenDrill, selection }: FlowIns
         title = category ? categoryLabel(selection.categoryId) : copy.unavailableTitle.value;
     }
     let body: ReactNode = null;
-    if (selection?.kind === "day") {
-        body = <DayEvidence day={selection.day} flow={flow} key={selection.day} />;
+    if (selection?.kind === "bar") {
+        title = selection.bar === "other" ? copy.everythingElse.value : copy.hub[selection.bar].value;
+        body = <FlowEvidence flow={flow} span={filters.span} kind={selection.bar} />;
+    } else if (selection?.kind === "day") {
+        body = <DayEvidence day={selection.day} flow={flow} incomeTracking={incomeTracking} key={selection.day} />;
     } else if (selection?.kind === "category") {
         body = (
             <CategoryEvidence
