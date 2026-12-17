@@ -801,6 +801,7 @@ function usePlanCheckout() {
     const client = useQueryClient();
     const navigate = useNavigate();
     const plan = useQuery(planQuery);
+    const dropCheckout = () => navigate({ replace: true, search: ({ checkout: _checkout, ...rest }) => rest, to: "." });
     const confirm = useQuery({
         enabled: checkout !== undefined && checkout !== CHECKOUT_CONFIRMED,
         queryFn: async () => {
@@ -810,7 +811,7 @@ function usePlanCheckout() {
                     client.invalidateQueries({ queryKey: planQuery.queryKey }),
                     client.invalidateQueries({ queryKey: limitsQuery.queryKey }),
                 ]);
-                await navigate({ replace: true, search: ({ checkout: _checkout, ...rest }) => rest, to: "." });
+                await dropCheckout();
             }
             return answer;
         },
@@ -825,7 +826,7 @@ function usePlanCheckout() {
                 checkout={checkout}
                 confirm={confirm}
                 onRestored={() => {
-                    void plan.refetch();
+                    void dropCheckout();
                 }}
                 planLoaded={plan.data != null}
             />
