@@ -25,7 +25,7 @@ Rules are numbered so a review can cite one. A review comment that applies to mo
 
 12. Every redesign ships its motion in the same PR: one-shot reveals, enter transitions for panels, rows and numbers, a reduced-motion fallback. CSS first, with the tokens and keyframes at the end of `apps/app/src/index.css`.
 13. Nothing repaints forever: no spinner, pulse or shimmer. Loading is the real layout in static skeleton blocks; progress is a static bar with a figure. Button's `loading` prop draws a spinner, so it stays off.
-14. Dropdown menus and popovers take shadcn's 100 ms fade and zoom (`popup-motion.ts`). Selects, pickers and date fields open instantly. A segment swap dissolves.
+14. Dropdown menus and popovers take shadcn's 100 ms fade and zoom (`popup-motion.ts`); dialogs fade and scale on the 200 ms dissolve token. Selects, pickers and date fields open instantly. A segment swap dissolves.
 
 ## States
 
