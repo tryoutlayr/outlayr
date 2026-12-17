@@ -17,6 +17,7 @@ const icons = { error: null, info: null, loading: null, success: null, warning: 
 
 const classNames = {
     toast: "flex min-h-14 w-full items-center gap-3 rounded-app-lg border border-app-strong bg-app-float py-2 pr-2 pl-4 font-sans text-app-body text-app-ink shadow-(--shadow-app-popover)",
+    content: "flex min-w-0 flex-1 flex-col gap-0.5",
     title: "text-app-body font-medium",
     description: "block truncate text-app-label text-app-muted!",
     actionButton:
