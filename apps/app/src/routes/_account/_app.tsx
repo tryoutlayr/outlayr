@@ -10,6 +10,7 @@ import {
     createFileRoute,
     redirect,
     useLocation,
+    useMatch,
     useNavigate,
     useRouter,
 } from "@tanstack/react-router";
@@ -239,7 +240,11 @@ function Ledgered() {
 }
 
 function Unlocked() {
-    const { checkout, restore } = Route.useSearch();
+    const search = Route.useSearch();
+    // The Plan page confirms the checkouts that return to it, with their pending and declined states in place.
+    const onPlan = useMatch({ from: "/_account/_app/settings/plan", shouldThrow: false }) !== undefined;
+    const checkout = onPlan ? undefined : search.checkout;
+    const { restore } = search;
     const navigate = useNavigate();
     const { locale } = useLocale();
     const { bankSyncNotYet, bankSyncOn, managePlan, proIsOn, proIsOnTrial } = useIntlayer("paywall");

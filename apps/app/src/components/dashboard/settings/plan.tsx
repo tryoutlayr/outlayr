@@ -2,7 +2,7 @@ import AlertCircleIcon from "@hugeicons/core-free-icons/AlertCircleIcon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { api } from "@outlayr/backend/convex/_generated/api";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useLoaderData, useMatch, useSearch } from "@tanstack/react-router";
+import { Link, useLoaderData, useMatch, useNavigate, useSearch } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
@@ -524,11 +524,13 @@ function EndedOffer({ reason }: { reason?: PaywallTrigger }) {
 }
 
 function HeldPlan({
+    checkout,
     held,
     personal,
     reason,
     stale,
 }: {
+    checkout: ReactNode;
     held: Held;
     personal: boolean;
     reason?: PaywallTrigger;
@@ -589,6 +591,7 @@ function HeldPlan({
                     retrying={stale.retrying}
                 />
             ) : null}
+            {checkout}
             {headPortal.isError && !isRecoveryError(headPortal.error) && headPortal.recovery.failure === null ? (
                 <SettingRow label={<NoticeLabel text={copy.failed} />}>
                     <Button
@@ -664,6 +667,7 @@ function HeldPlan({
 
 export function Plan() {
     const { reason } = useSearch({ from: "/_account/_app/settings/plan" });
+    const checkout = usePlanCheckout();
     const plan = useQuery({ ...planQuery, refetchOnMount: "always" });
     const limitsResult = useQuery(limitsQuery);
     const loaded = useMatch({ from: "/_account/_app", select: (match) => match.loaderData, shouldThrow: false });
@@ -691,10 +695,10 @@ export function Plan() {
         if (limits.pro) {
             return <PlanFailure error={plan.error ?? limitsResult.error} onRetry={retry} retrying={retrying} />;
         }
-        return <FreePlan personal={personal} reason={reason} />;
+        return <FreePlan checkout={checkout} personal={personal} reason={reason} />;
     }
     if (planData.state === "none" && limits !== undefined && limits !== null && !limits.pro) {
-        return <FreePlan personal={personal} reason={reason} />;
+        return <FreePlan checkout={checkout} personal={personal} reason={reason} />;
     }
     let staleError: Error | null = null;
     if (plan.isError) {
@@ -710,7 +714,7 @@ export function Plan() {
               retrying,
           }
         : null;
-    return <HeldPlan held={planData} personal={personal} reason={reason} stale={stale} />;
+    return <HeldPlan checkout={checkout.status} held={planData} personal={personal} reason={reason} stale={stale} />;
 }
 
 function CheckoutStatus({
@@ -791,35 +795,59 @@ function CheckoutStatus({
     return null;
 }
 
-function FreePlan({ personal, reason }: { personal: boolean; reason?: PaywallTrigger }) {
-    const settings = useIntlayer("dashboard-settings");
-    const routeSearch = useSearch({
-        from: "/_account/_app",
-        select: (search) => ({ checkout: search.checkout }),
-    });
+/** Checkout from this page returns here with its session, so the page confirms it in place. */
+function usePlanCheckout() {
+    const { checkout } = useSearch({ from: "/_account/_app", select: (search) => ({ checkout: search.checkout }) });
     const client = useQueryClient();
+    const navigate = useNavigate();
     const plan = useQuery(planQuery);
     const confirm = useQuery({
-        enabled: routeSearch.checkout !== undefined && routeSearch.checkout !== CHECKOUT_CONFIRMED,
+        enabled: checkout !== undefined && checkout !== CHECKOUT_CONFIRMED,
         queryFn: async () => {
-            const answer = await convexClient().action(api.billing.confirmCheckout, {
-                sessionId: routeSearch.checkout ?? "",
-            });
+            const answer = await convexClient().action(api.billing.confirmCheckout, { sessionId: checkout ?? "" });
             if (answer === "unlocked") {
                 await Promise.all([
                     client.invalidateQueries({ queryKey: planQuery.queryKey }),
                     client.invalidateQueries({ queryKey: limitsQuery.queryKey }),
                 ]);
+                await navigate({ replace: true, search: ({ checkout: _checkout, ...rest }) => rest, to: "." });
             }
             return answer;
         },
-        queryKey: ["billing", "confirm", routeSearch.checkout, "settings"],
+        queryKey: ["billing", "confirm", checkout, "settings"],
         ...confirmationOptions,
     });
-    const confirmingCheckout =
-        routeSearch.checkout !== undefined &&
-        routeSearch.checkout !== CHECKOUT_CONFIRMED &&
-        (confirm.isPending || confirm.isFetching);
+    return {
+        confirming:
+            checkout !== undefined && checkout !== CHECKOUT_CONFIRMED && (confirm.isPending || confirm.isFetching),
+        status: (
+            <CheckoutStatus
+                checkout={checkout}
+                confirm={confirm}
+                onRestored={() => {
+                    void plan.refetch();
+                }}
+                planLoaded={plan.data != null}
+            />
+        ),
+    };
+}
+
+interface PlanCheckout {
+    confirming: boolean;
+    status: ReactNode;
+}
+
+function FreePlan({
+    checkout,
+    personal,
+    reason,
+}: {
+    checkout: PlanCheckout;
+    personal: boolean;
+    reason?: PaywallTrigger;
+}) {
+    const settings = useIntlayer("dashboard-settings");
     let left: ReactNode = null;
     if (personal && reason === undefined) {
         left = <FreeUsage />;
@@ -828,7 +856,7 @@ function FreePlan({ personal, reason }: { personal: boolean; reason?: PaywallTri
     }
     const offer = (
         <div className="min-w-0">
-            <BuyPanel confirming={confirmingCheckout} />
+            <BuyPanel confirming={checkout.confirming} />
         </div>
     );
     const leftOrder = reason === undefined ? "order-2 @3xl:order-1" : "";
@@ -839,14 +867,7 @@ function FreePlan({ personal, reason }: { personal: boolean; reason?: PaywallTri
                 action={<span className="text-app-muted font-normal">{settings.usage.free}</span>}
                 title={settings.sections.plan}
             />
-            <CheckoutStatus
-                confirm={confirm}
-                checkout={routeSearch.checkout}
-                onRestored={() => {
-                    void plan.refetch();
-                }}
-                planLoaded={plan.data != null}
-            />
+            {checkout.status}
             {left === null ? (
                 offer
             ) : (

@@ -62,7 +62,7 @@ export function useOfferCheckout(onStarted?: (offer: OfferId) => void, options?:
                 window.location.assign(answer.url);
             }
             if (answer.kind === "alreadyPro") {
-                window.location.assign("/");
+                window.location.assign(options?.returnTo === "plan" ? "/settings/plan" : "/");
             }
             return answer;
         },

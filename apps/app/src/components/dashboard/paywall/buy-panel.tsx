@@ -49,8 +49,10 @@ export function BuyPanel({
     const [period, setPeriod] = useState<Period>("annual");
     const prices = paywallPrices(country, locale);
     const mode = { onTier: setTier, tier };
-    const buy = useOfferCheckout((offer) =>
-        track({ event: "purchase_started", properties: { plan: OFFERS[offer].period, tier: OFFERS[offer].tier } })
+    const buy = useOfferCheckout(
+        (offer) =>
+            track({ event: "purchase_started", properties: { plan: OFFERS[offer].period, tier: OFFERS[offer].tier } }),
+        { returnTo: "plan" }
     );
     const restoreRecovery = useRecovery();
     const restore = useMutation({
