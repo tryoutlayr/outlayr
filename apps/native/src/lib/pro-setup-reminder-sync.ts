@@ -120,7 +120,7 @@ const reconcileProSetupReminders = Effect.fn("ProSetupReminderSync.reconcile")(f
     const planned = proSetupReminders({ now: now.getTime(), open, startedAt, time });
     const notices: DatedReminder[] = open === null ? [] : planned.map((reminder) => noticeOf(open, reminder, say));
     if (open === "autolog" && arm === "short" && startedAt > 0) {
-        const fireAt = new Date(startedAt + DAY_MS);
+        const fireAt = DateTime.toDate(DateTime.makeUnsafe(startedAt + DAY_MS));
         if (fireAt.getTime() > now.getTime()) {
             notices.push({
                 body: say(BODY["autolog.1"]),
