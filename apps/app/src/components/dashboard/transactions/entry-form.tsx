@@ -1,6 +1,11 @@
+import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
 import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
 import Copy01Icon from "@hugeicons/core-free-icons/Copy01Icon";
 import Delete02Icon from "@hugeicons/core-free-icons/Delete02Icon";
+import Note01Icon from "@hugeicons/core-free-icons/Note01Icon";
+import PercentIcon from "@hugeicons/core-free-icons/PercentIcon";
+import ReceiptTextIcon from "@hugeicons/core-free-icons/ReceiptTextIcon";
+import RepeatIcon from "@hugeicons/core-free-icons/RepeatIcon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { PICKABLE_CURRENCY_CODES } from "@outlayr/money/catalog";
 import { decimalsFor, isUsdValued } from "@outlayr/money/currency";
@@ -8,24 +13,24 @@ import { accountLook } from "@outlayr/money/ledger-log";
 import type { EntryRateType } from "@outlayr/money/rates";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { roundMoney } from "@outlayr/money/round";
-import { useLayoutMirror, useOnChange, useOnUnmount } from "@outlayr/shared/lifecycle";
-import { Button } from "panelui-web/button";
-import { Dialog } from "panelui-web/dialog";
-import { Field } from "panelui-web/field";
-import { Input } from "panelui-web/input";
+import { useEventListener, useLayoutMirror, useOnChange, useOnUnmount } from "@outlayr/shared/lifecycle";
 import { useId, useRef, useState } from "react";
 import type { ReactNode, RefObject } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
-import { FlowDialog } from "@/components/dashboard/accounts/fields";
 import { useLedgerDb } from "@/components/dashboard/accounts/flows";
 import type { AccountFlow } from "@/components/dashboard/accounts/flows";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
 import { AccountTile, LookTile, MerchantTile } from "@/components/ledger/tiles";
 import { useAmountDraft } from "@/components/ui/amount-draft";
+import { Button } from "@/components/ui/button";
+import { DateTimeField } from "@/components/ui/date-time-field";
+import { DialogFrame } from "@/components/ui/dialog";
 import { ExchangeField } from "@/components/ui/exchange-field";
 import { FeeInput } from "@/components/ui/fee-input";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 import { Pick } from "@/components/ui/pick";
 import { parseAmount } from "@/lib/account-writes";
 import { currencyOptionsFor } from "@/lib/currency-pick";
@@ -49,6 +54,7 @@ import { customPairOf, quoteDirection, RATE_DECIMALS, rateDraft as draftRate } f
 import type { TypedRate } from "@/lib/exchange-quote";
 import { money, wallTimeExists } from "@/lib/ledger";
 import { recordBooks } from "@/lib/ledger-db";
+import { isReceiptFile } from "@/lib/receipt-scan";
 import { splitProblem } from "@/lib/record-writes";
 import { currencyPerUsd, newTransferValues, transferAccounts } from "@/lib/transfer-create";
 import { readTyped } from "@/lib/typed-amount";
@@ -66,7 +72,7 @@ import {
     useRepeatNames,
 } from "./entry-form-parts";
 import { PerUsdRateInput } from "./rate-input";
-import { DraftReceipt, FilesLabel, ScanCard } from "./receipt-card";
+import { DraftReceipt } from "./receipt-card";
 
 const REPEATS = [
     RECURRING_TYPE.none,
@@ -77,6 +83,8 @@ const REPEATS = [
 ] as const;
 
 const NO_ACCOUNT = "none";
+const carriesFiles = (data: DataTransfer | null): data is DataTransfer =>
+    data !== null && [...data.types].includes("Files");
 /**
  * The fields the Add dialog and the edit drawer share. `onChange` carries a typed change and `onPick` a choice,
  * which a drawer saves at once while it waits for the blur on text.
@@ -118,6 +126,7 @@ function EntryExchange({
     autoFocus,
     base,
     codes,
+    layout,
     onAmountDraft,
     onChange,
     onPick,
@@ -134,6 +143,7 @@ function EntryExchange({
     autoFocus: boolean;
     base?: EntryBase | null;
     codes: readonly string[];
+    layout: "dialog" | "drawer";
     onAmountDraft?: (pending: boolean) => void;
     onChange: (patch: Partial<EntryValues>) => void;
     onPick: (patch: Partial<EntryValues>) => void;
@@ -229,6 +239,13 @@ function EntryExchange({
                     onDraft: onAmountDraft,
                     text: values.amountText,
                 }}
+                chargedLabel={
+                    layout === "dialog" && account ? (
+                        <>
+                            {form.chargedTo} {account.name}
+                        </>
+                    ) : undefined
+                }
                 error={generalError}
                 from={{
                     countUnit: "currency",
@@ -237,6 +254,7 @@ function EntryExchange({
                     options: currencyOptions,
                     value: values.currency,
                 }}
+                layout={layout === "dialog" ? "entry" : "default"}
                 rate={
                     crossed
                         ? {
@@ -276,7 +294,7 @@ function EntryExchange({
                 result={{ code: toCurrency, label: form.chargedTo.value, muted: !crossed, value: preview }}
                 to={{
                     disabled: accountDisabled,
-                    label: form.chargedTo.value,
+                    label: layout === "dialog" ? form.account.value : form.chargedTo.value,
                     onPick: pickAccount,
                     options: accountOptions,
                     triggerRef: accountTrigger,
@@ -332,39 +350,284 @@ function EntryTile({ imageUrl, name, onEdit }: { imageUrl?: string; name: string
     );
 }
 
-function ExtraFields({
-    children,
-    problem,
+function EntryFeeField({
+    ariaLabel,
+    currency,
+    feeShown,
+    hidden,
+    invalid,
+    label,
+    onChange,
+    onDraft,
+    onRemove,
+    onWarn,
+    placeholder,
     quiet,
-    values,
+    removeLabel,
+    value,
 }: {
-    children: ReactNode;
-    problem: EntryProblem | null;
+    ariaLabel: string;
+    currency: string;
+    feeShown: string | null;
+    hidden: boolean;
+    invalid: boolean;
+    label: ReactNode;
+    onChange: (text: string) => void;
+    onDraft?: (pending: boolean) => void;
+    onRemove: () => void;
+    onWarn?: () => void;
+    placeholder: string;
     quiet: boolean;
-    values: EntryValues;
+    removeLabel: string;
+    value: string;
 }) {
-    const { form } = useIntlayer("dashboard-transactions");
-    const { moreFields } = useIntlayer("dashboard-transaction-actions");
-    const [expanded, setExpanded] = useState(
-        () => values.details !== "" || values.feeText !== "" || values.recurringType !== RECURRING_TYPE.none
-    );
-    if (quiet) {
-        return children;
+    if (hidden) {
+        return null;
     }
     return (
-        <details
-            className="col-span-full border-t"
-            onToggle={(event) => setExpanded(event.currentTarget.open)}
-            open={expanded || problem === "fee"}
-        >
-            <summary className="text-app-label cursor-pointer py-3 font-medium">
-                {moreFields}
-                <span className="text-muted-foreground ms-2 font-normal">
-                    {form.repeat} · {form.note}
-                </span>
-            </summary>
-            <div className="grid grid-cols-1 gap-x-3 gap-y-4 pb-2 sm:grid-cols-2">{children}</div>
-        </details>
+        <Slot label={label} quiet={quiet}>
+            <div className="flex min-w-0 items-center justify-end">
+                {quiet && feeShown ? <span className="font-mono font-medium tabular-nums">+{feeShown}</span> : null}
+                <FeeInput
+                    ariaLabel={ariaLabel}
+                    className={`font-mono tabular-nums ${quiet ? `${QUIET_INPUT} text-muted-foreground w-14 px-1.5!` : ""}`}
+                    currency={currency}
+                    invalid={invalid}
+                    onChange={onChange}
+                    onDraft={onDraft}
+                    onWarn={onWarn}
+                    placeholder={placeholder}
+                    value={value}
+                />
+                {quiet && value.trim() !== "" ? (
+                    <Button
+                        aria-label={removeLabel}
+                        className="text-muted-foreground"
+                        onClick={onRemove}
+                        size="icon-sm"
+                        type="button"
+                        variant="ghost"
+                    >
+                        <HugeiconsIcon icon={Cancel01Icon} size={15} />
+                    </Button>
+                ) : null}
+            </div>
+        </Slot>
+    );
+}
+
+function EntryCategoryField({
+    error,
+    invalid,
+    label,
+    noun,
+    onPick,
+    options,
+    placeholder,
+    quiet,
+    searchLabel,
+    triggerRef,
+    value,
+}: {
+    error: ReactNode;
+    invalid: boolean;
+    label: ReactNode;
+    noun: string;
+    onPick: (id: string) => void;
+    options: ReturnType<typeof useCategoryOptions>;
+    placeholder: string;
+    quiet: boolean;
+    searchLabel: string;
+    triggerRef?: RefObject<HTMLButtonElement | null>;
+    value: string | null;
+}) {
+    const labelId = useId();
+    return (
+        <Slot error={error} label={label} labelId={labelId} quiet={quiet}>
+            <Pick
+                className="h-auto min-h-10 w-full min-w-0 whitespace-normal [&_.truncate]:wrap-anywhere [&_.truncate]:whitespace-normal"
+                invalid={invalid}
+                labelledBy={labelId}
+                noun={noun}
+                onPick={onPick}
+                options={options}
+                placeholder={placeholder}
+                quiet={quiet}
+                searchLabel={searchLabel}
+                triggerRef={triggerRef}
+                value={value}
+            />
+        </Slot>
+    );
+}
+
+function EntryAccountLine({
+    label,
+    line,
+    onCreateAccount,
+    show,
+}: {
+    label: ReactNode;
+    line: ReactNode;
+    onCreateAccount?: () => void;
+    show: boolean;
+}) {
+    if (!show || !onCreateAccount) {
+        return null;
+    }
+    return (
+        <p className="border-border text-app-label text-muted-foreground col-span-full flex flex-wrap items-center gap-3 border-y py-2.5">
+            <span className="min-w-0 flex-1">{line}</span>
+            <Button className="text-app-tint shrink-0" onClick={onCreateAccount} size="sm" type="button" variant="link">
+                {label}
+            </Button>
+        </p>
+    );
+}
+
+function EntryCreateAccount({
+    label,
+    onCreateAccount,
+    show,
+}: {
+    label: ReactNode;
+    onCreateAccount?: () => void;
+    show: boolean;
+}) {
+    if (!show || !onCreateAccount) {
+        return null;
+    }
+    return (
+        <div className="flex justify-center">
+            <Button className="text-app-ink gap-1.5" onClick={onCreateAccount} size="sm" type="button" variant="ghost">
+                <HugeiconsIcon icon={Add01Icon} size={16} />
+                {label}
+            </Button>
+        </div>
+    );
+}
+
+function EntrySegmentedActions({
+    feeLabel,
+    noteLabel,
+    onFee,
+    onNote,
+    onRepeat,
+    onScan,
+    pressedFee = false,
+    pressedNote,
+    pressedRepeat,
+    repeatLabel,
+    scanLabel,
+}: {
+    feeLabel?: ReactNode;
+    noteLabel: ReactNode;
+    onFee?: () => void;
+    onNote: () => void;
+    onRepeat: () => void;
+    onScan?: () => void;
+    pressedFee?: boolean;
+    pressedNote: boolean;
+    pressedRepeat: boolean;
+    repeatLabel: ReactNode;
+    scanLabel: ReactNode;
+}) {
+    const segment = "text-app-label h-app-control-sm min-w-0 flex-auto gap-1 rounded-none px-1 whitespace-nowrap";
+    return (
+        <div className="divide-border border-app-rule rounded-app-sm flex divide-x overflow-hidden border">
+            <Button className={segment} onClick={onScan} type="button" variant="ghost">
+                <HugeiconsIcon icon={ReceiptTextIcon} size={16} />
+                {scanLabel}
+            </Button>
+            <Button aria-pressed={pressedRepeat} className={segment} onClick={onRepeat} type="button" variant="ghost">
+                <HugeiconsIcon icon={RepeatIcon} size={16} />
+                {repeatLabel}
+            </Button>
+            <Button aria-pressed={pressedNote} className={segment} onClick={onNote} type="button" variant="ghost">
+                <HugeiconsIcon icon={Note01Icon} size={16} />
+                {noteLabel}
+            </Button>
+            {feeLabel === undefined || onFee === undefined ? null : (
+                <Button aria-pressed={pressedFee} className={segment} onClick={onFee} type="button" variant="ghost">
+                    <HugeiconsIcon icon={PercentIcon} size={16} />
+                    {feeLabel}
+                </Button>
+            )}
+        </div>
+    );
+}
+
+function EntryExtras({
+    feeApplies,
+    feeField,
+    hasFee,
+    initialNote,
+    initialRepeat,
+    noteField,
+    onFeeDraft,
+    onPick,
+    onScan,
+    problem,
+    repeatField,
+}: {
+    feeApplies: boolean;
+    feeField: ReactNode;
+    hasFee: boolean;
+    initialNote: boolean;
+    initialRepeat: boolean;
+    noteField: ReactNode;
+    onFeeDraft?: (pending: boolean) => void;
+    onPick: (patch: Partial<EntryValues>) => void;
+    onScan?: () => void;
+    problem: EntryProblem | null;
+    repeatField: ReactNode;
+}) {
+    const { form } = useIntlayer("dashboard-transactions");
+    const { detail } = useIntlayer("dashboard-accounts");
+    const [showRepeat, setShowRepeat] = useState(initialRepeat);
+    const [showNote, setShowNote] = useState(initialNote);
+    const [showFee, setShowFee] = useState(hasFee);
+    const feeOpen = feeApplies && (showFee || hasFee || problem === "fee");
+    const toggleFee = () => {
+        if (feeOpen) {
+            onFeeDraft?.(false);
+            onPick({ feeText: "" });
+            setShowFee(false);
+            return;
+        }
+        setShowFee(true);
+    };
+    const toggleRepeat = () => {
+        if (showRepeat) {
+            onPick({ recurringType: RECURRING_TYPE.none });
+            setShowRepeat(false);
+            return;
+        }
+        setShowRepeat(true);
+    };
+    return (
+        <>
+            <EntrySegmentedActions
+                feeLabel={feeApplies ? form.fee : undefined}
+                noteLabel={form.note}
+                onFee={feeApplies ? toggleFee : undefined}
+                onNote={() => setShowNote((open) => !open)}
+                onRepeat={toggleRepeat}
+                onScan={onScan}
+                pressedFee={feeOpen}
+                pressedNote={showNote}
+                pressedRepeat={showRepeat}
+                repeatLabel={form.repeat}
+                scanLabel={detail.scanReceipt}
+            />
+            {feeOpen || showRepeat || showNote ? (
+                <div className="grid grid-cols-1 gap-x-3 gap-y-4 border-t pt-3 sm:grid-cols-2">
+                    {feeOpen ? feeField : null}
+                    {showRepeat ? repeatField : null}
+                    {showNote ? noteField : null}
+                </div>
+            ) : null}
+        </>
     );
 }
 
@@ -387,6 +650,7 @@ function EntryFields({
     onFeeWarn,
     onPick,
     onRateDraft,
+    onScanReceipt,
     onTransfer,
     planPurchase = false,
     problem,
@@ -410,6 +674,7 @@ function EntryFields({
     onFeeWarn?: () => void;
     onPick: (patch: Partial<EntryValues>) => void;
     onRateDraft?: (pending: boolean) => void;
+    onScanReceipt?: () => void;
     onTransfer?: () => void;
     /** A plan's purchase stays the expense, account and currency its plan was priced from. */
     planPurchase?: boolean;
@@ -423,6 +688,8 @@ function EntryFields({
     const categoryOptions = useCategoryOptions(ledger, values.income, (row) => <LookTile look={row} size="sm" />);
     const repeatNames = useRepeatNames();
     const quiet = layout === "drawer";
+    const nameId = useId();
+    const repeatLabelId = useId();
     const accounts = openAccounts(ledger.books);
     const inUse = [...new Set([ledger.currency, ...overview.balances.accounts.map((row) => row.currency)])];
     const category = ledger.books.categories.find((row) => row.localId === values.categoryId);
@@ -471,6 +738,7 @@ function EntryFields({
                     ? [values.currency]
                     : [...inUse, ...PICKABLE_CURRENCY_CODES.filter((code) => !inUse.includes(code))]
             }
+            layout={quiet ? "drawer" : "dialog"}
             onAmountDraft={onAmountDraft}
             onChange={onChange}
             onPick={onPick}
@@ -487,7 +755,7 @@ function EntryFields({
         feeRate == null || feeCurrency !== values.currency
             ? null
             : money(feeOfRate(values, feeRate), values.currency, "auto", true, numberLocale);
-    const name = <Input onChange={(event) => onChange({ note: event.target.value })} value={values.note} />;
+    const name = <Input id={nameId} onChange={(event) => onChange({ note: event.target.value })} value={values.note} />;
     let dateError: ReactNode = null;
     if (problem === "date") {
         dateError = form.dateRequired;
@@ -495,123 +763,144 @@ function EntryFields({
     if (problem === "time") {
         dateError = form.timeRequired;
     }
-    return (
-        <>
-            {quiet ? (
+    const feeField = (
+        <EntryFeeField
+            ariaLabel={form.fee.value}
+            currency={account?.currency ?? values.currency}
+            feeShown={feeShown}
+            hidden={values.income || values.accountId === null}
+            invalid={problem === "fee"}
+            label={form.fee}
+            onChange={(text) => onChange({ feeText: text })}
+            onDraft={onFeeDraft}
+            onRemove={() => {
+                onFeeDraft?.(false);
+                onPick({ feeText: "" });
+            }}
+            onWarn={onFeeWarn}
+            placeholder={form.feePlaceholder.value}
+            quiet={quiet}
+            removeLabel={form.removeFee.value}
+            value={values.feeText}
+        />
+    );
+    const repeatField = (
+        <Slot label={form.repeat} labelId={repeatLabelId} quiet={quiet}>
+            <Pick
+                labelledBy={repeatLabelId}
+                onPick={(next) => {
+                    const recurringType = REPEATS.find((type) => String(type) === next);
+                    if (recurringType !== undefined) {
+                        onPick({ recurringType });
+                    }
+                }}
+                options={REPEATS.map((type) => ({ label: repeatNames[type], value: String(type) }))}
+                quiet={quiet}
+                value={String(values.recurringType)}
+            />
+        </Slot>
+    );
+    const noteField = <NoteSlot onChange={(details) => onChange({ details })} quiet={quiet} text={values.details} />;
+    const categoryField = (
+        <EntryCategoryField
+            error={problem === "category" ? form.categoryRequired : null}
+            invalid={problem === "category"}
+            label={form.category}
+            noun={form.categoryNoun.value}
+            onPick={(categoryId) => onPick({ categoryId })}
+            options={categoryOptions}
+            placeholder={form.none.value}
+            quiet={quiet}
+            searchLabel={filters.searchCategories.value}
+            triggerRef={categoryTrigger}
+            value={values.categoryId}
+        />
+    );
+    const noAccountLine = (
+        <EntryAccountLine
+            label={form.createAccount}
+            line={form.noAccountLine}
+            onCreateAccount={onCreateAccount}
+            show={accounts.length === 0}
+        />
+    );
+    if (quiet) {
+        return (
+            <>
                 <div className="flex flex-col gap-3 pb-3">
-                    <Field className="flex-row! items-center gap-3">
+                    <Field className="items-center gap-3" orientation="horizontal">
                         <EntryTile
                             imageUrl={imageUrl}
                             name={values.note || (category?.name ?? "")}
                             onEdit={onEditMerchant}
                         />
-                        <Field.Label className="sr-only!">{form.name}</Field.Label>
+                        <FieldLabel className="sr-only" htmlFor={nameId}>
+                            {form.name}
+                        </FieldLabel>
                         <div className="min-w-0 flex-1">{name}</div>
                     </Field>
                     {kinds}
                     {amount}
                 </div>
-            ) : (
-                <div className="flex flex-col gap-4 pb-4">
-                    {kinds}
-                    {amount}
-                </div>
-            )}
-            <div className={quiet ? undefined : "grid grid-cols-1 gap-x-3 gap-y-4 sm:grid-cols-2"}>
-                {quiet ? null : (
-                    <Slot label={form.name} quiet={quiet}>
-                        {name}
-                    </Slot>
-                )}
-                <Slot error={problem === "category" ? form.categoryRequired : null} label={form.category} quiet={quiet}>
-                    <Pick
-                        className="h-auto min-h-10 w-full min-w-0 whitespace-normal [&_.truncate]:wrap-anywhere [&_.truncate]:whitespace-normal"
-                        invalid={problem === "category"}
-                        noun={form.categoryNoun.value}
-                        onPick={(categoryId) => onPick({ categoryId })}
-                        options={categoryOptions}
-                        placeholder={form.none.value}
-                        quiet={quiet}
-                        searchLabel={filters.searchCategories.value}
-                        triggerRef={categoryTrigger}
-                        value={values.categoryId}
-                    />
-                </Slot>
-                {accounts.length === 0 && onCreateAccount ? (
-                    <p className="border-border text-app-label text-muted-foreground col-span-full flex flex-wrap items-center gap-3 border-y py-2.5">
-                        <span className="min-w-0 flex-1">{form.noAccountLine}</span>
-                        <Button
-                            className="text-app-tint shrink-0"
-                            onClick={onCreateAccount}
-                            size="sm"
-                            type="button"
-                            variant="link"
-                        >
-                            {form.createAccount}
-                        </Button>
-                    </p>
-                ) : null}
-                <Slot error={dateError} label={form.date} quiet={quiet}>
-                    <DateRow
-                        onChange={(dateText) => (quiet ? onPick({ dateText }) : onChange({ dateText }))}
-                        onDayInvalid={onDateInvalid}
-                        onInvalid={onTimeInvalid}
-                        quiet={quiet}
-                        text={values.dateText}
-                    />
-                </Slot>
-                <ExtraFields key={amountKey} problem={problem} quiet={quiet} values={values}>
-                    {values.income || values.accountId === null ? null : (
-                        <Slot label={form.fee} quiet={quiet}>
-                            <div className="flex min-w-0 items-center justify-end">
-                                {quiet && feeShown ? (
-                                    <span className="font-mono font-medium tabular-nums">+{feeShown}</span>
-                                ) : null}
-                                <FeeInput
-                                    className={`font-mono tabular-nums ${quiet ? `${QUIET_INPUT} text-muted-foreground w-14 px-1.5!` : ""}`}
-                                    currency={account?.currency ?? values.currency}
-                                    invalid={problem === "fee"}
-                                    onChange={(text) => onChange({ feeText: text })}
-                                    onDraft={onFeeDraft}
-                                    onWarn={onFeeWarn}
-                                    placeholder={form.feePlaceholder.value}
-                                    value={values.feeText}
-                                />
-                                {quiet && values.feeText.trim() !== "" ? (
-                                    <Button
-                                        aria-label={form.removeFee.value}
-                                        className="text-muted-foreground"
-                                        onClick={() => {
-                                            onFeeDraft?.(false);
-                                            onPick({ feeText: "" });
-                                        }}
-                                        size="icon-sm"
-                                        type="button"
-                                        variant="ghost"
-                                    >
-                                        <HugeiconsIcon icon={Cancel01Icon} size={15} />
-                                    </Button>
-                                ) : null}
-                            </div>
-                        </Slot>
-                    )}
-                    <Slot label={form.repeat} quiet={quiet}>
-                        <Pick
-                            onPick={(next) => {
-                                const recurringType = REPEATS.find((type) => String(type) === next);
-                                if (recurringType !== undefined) {
-                                    onPick({ recurringType });
-                                }
-                            }}
-                            options={REPEATS.map((type) => ({ label: repeatNames[type], value: String(type) }))}
-                            quiet={quiet}
-                            value={String(values.recurringType)}
+                <div>
+                    {categoryField}
+                    {noAccountLine}
+                    <Slot error={dateError} label={form.date} quiet={quiet}>
+                        <DateRow
+                            onChange={(dateText) => onPick({ dateText })}
+                            onDayInvalid={onDateInvalid}
+                            onInvalid={onTimeInvalid}
+                            quiet
+                            text={values.dateText}
                         />
                     </Slot>
-                    <NoteSlot onChange={(details) => onChange({ details })} quiet={quiet} text={values.details} />
-                </ExtraFields>
+                    {feeField}
+                    {repeatField}
+                    {noteField}
+                </div>
+            </>
+        );
+    }
+    return (
+        <div className="flex flex-col gap-4 pb-4">
+            {kinds}
+            <div className="grid min-w-0 grid-cols-1 gap-x-3 gap-y-4 sm:grid-cols-2">
+                <Slot htmlFor={nameId} label={form.name} quiet={false}>
+                    {name}
+                </Slot>
+                {categoryField}
             </div>
-        </>
+            {amount}
+            <EntryCreateAccount
+                label={form.createAccountCta}
+                onCreateAccount={onCreateAccount}
+                show={values.accountId === null}
+            />
+            <div className="flex flex-col gap-1.5">
+                <DateTimeField
+                    onDayInvalid={onDateInvalid}
+                    onInvalid={onTimeInvalid}
+                    onValue={(dateText) => onChange({ dateText })}
+                    quiet={false}
+                    value={values.dateText}
+                    variant="stacked"
+                />
+                {dateError ? <FieldError className="text-app-label">{dateError}</FieldError> : null}
+            </div>
+            <EntryExtras
+                feeApplies={!values.income && values.accountId !== null}
+                feeField={feeField}
+                hasFee={values.feeText !== ""}
+                initialNote={values.details !== ""}
+                initialRepeat={values.recurringType !== RECURRING_TYPE.none}
+                noteField={noteField}
+                onFeeDraft={onFeeDraft}
+                onPick={onPick}
+                onScan={onScanReceipt}
+                problem={problem}
+                repeatField={repeatField}
+            />
+        </div>
     );
 }
 
@@ -619,15 +908,18 @@ function EntryFields({
 export function EntryDialog({
     flow,
     onClose,
+    onExited,
     onSwitch,
+    open = true,
 }: {
     flow: Extract<AccountFlow, { kind: "entry" }>;
     onClose: () => void;
+    onExited?: () => void;
     onSwitch: (flow: AccountFlow) => void;
+    open?: boolean;
 }) {
     const { ledger } = useDashboard();
     const { add } = useIntlayer("dashboard");
-    const { flows } = useIntlayer("dashboard-accounts");
     const { form } = useIntlayer("dashboard-transactions");
     const numberLocale = useNumberLocale();
     const [values, setValues] = useState(() => {
@@ -647,7 +939,9 @@ export function EntryDialog({
               };
     });
     const [scan, setScan] = useState(flow.scanned ?? null);
+    const [over, setOver] = useState(false);
     const [problem, setProblem] = useState<EntryProblem | null>(null);
+    const formRef = useRef<HTMLFormElement>(null);
     const dateInvalid = useRef(false);
     const timeInvalid = useRef(false);
     const [round, setRound] = useState(0);
@@ -663,6 +957,53 @@ export function EntryDialog({
         setValues((current) => ({ ...current, ...patch }));
         setProblem(null);
     };
+    useEventListener(
+        (listener) => {
+            const root = formRef.current?.closest("[data-slot=dialog-content]");
+            if (!(root instanceof HTMLElement)) {
+                return () => undefined;
+            }
+            for (const type of ["dragenter", "dragover", "dragleave", "drop"] as const) {
+                root.addEventListener(type, listener);
+            }
+            return () => {
+                for (const type of ["dragenter", "dragover", "dragleave", "drop"] as const) {
+                    root.removeEventListener(type, listener);
+                }
+            };
+        },
+        (event: Event) => {
+            if (!(event instanceof DragEvent)) {
+                return;
+            }
+            const data = event.dataTransfer;
+            if (!carriesFiles(data)) {
+                return;
+            }
+            const root = formRef.current?.closest("[data-slot=dialog-content]");
+            if (!(root instanceof HTMLElement)) {
+                return;
+            }
+            event.preventDefault();
+            if (event.type === "drop") {
+                setOver(false);
+                const file = [...data.files].find(isReceiptFile);
+                if (file) {
+                    onSwitch({ accountId: values.accountId ?? undefined, file, kind: "receipt" });
+                }
+                return;
+            }
+            if (event.type === "dragleave") {
+                if (event.relatedTarget instanceof Node && root.contains(event.relatedTarget)) {
+                    return;
+                }
+                setOver(false);
+                return;
+            }
+            data.dropEffect = "copy";
+            setOver(true);
+        }
+    );
     const submit = (another: boolean) => {
         if (dateInvalid.current) {
             setProblem("date");
@@ -698,79 +1039,77 @@ export function EntryDialog({
         }
     };
     return (
-        <FlowDialog label={add.entry}>
-            <Dialog.Body>
-                <form
-                    id={formId}
-                    noValidate
-                    onSubmit={(event) => {
-                        event.preventDefault();
-                        const submitter = event.nativeEvent instanceof SubmitEvent ? event.nativeEvent.submitter : null;
-                        submit(submitter instanceof HTMLButtonElement && submitter.name === "addAnother");
+        <DialogFrame
+            footer={
+                <>
+                    <Button form={formId} type="submit" variant="default">
+                        {add.entry}
+                    </Button>
+                    {/* Enter must keep saving, so this stays after Save in the DOM and moves left in the flex row. */}
+                    <Button className="order-first" form={formId} name="addAnother" type="submit" variant="secondary">
+                        {form.addAnother}
+                    </Button>
+                </>
+            }
+            onOpenChange={(next) => (next ? null : onClose())}
+            onOpenChangeComplete={(next) => (next ? null : onExited?.())}
+            open={open}
+            title={add.entry}
+        >
+            <form
+                className={`rounded-app-lg ${over ? "bg-app-tint/5 ring-app-tint/40 ring-2" : ""}`}
+                id={formId}
+                noValidate
+                ref={formRef}
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    const submitter = event.nativeEvent instanceof SubmitEvent ? event.nativeEvent.submitter : null;
+                    submit(submitter instanceof HTMLButtonElement && submitter.name === "addAnother");
+                }}
+            >
+                <EntryFields
+                    amountKey={round}
+                    amountPending={amountDraft.pending}
+                    key={round}
+                    layout="dialog"
+                    onAmountDraft={amountDraft.report}
+                    onChange={change}
+                    onCreateAccount={() => onSwitch({ kind: "create", type: "bank" })}
+                    onDateInvalid={(invalid) => {
+                        dateInvalid.current = invalid;
                     }}
-                >
-                    <EntryFields
-                        amountKey={round}
-                        amountPending={amountDraft.pending}
-                        layout="dialog"
-                        onAmountDraft={amountDraft.report}
-                        onChange={change}
-                        onCreateAccount={() => onSwitch({ kind: "create", type: "bank" })}
-                        onDateInvalid={(invalid) => {
-                            dateInvalid.current = invalid;
-                        }}
-                        onTimeInvalid={(invalid) => {
-                            timeInvalid.current = invalid;
-                        }}
-                        onFeeDraft={feeDraft.report}
-                        onFeeWarn={() => setProblem("fee")}
-                        onPick={change}
-                        onRateDraft={rateDraft.report}
-                        onTransfer={() => {
-                            const from = values.accountId ?? transferAccounts(ledger.books)[0]?.localId;
-                            onSwitch({
-                                kind: "transfer",
-                                kinds: true,
-                                // A plain transfer from the picked account, even a card, not the Pay card defaults.
-                                seed:
-                                    from === undefined ? undefined : newTransferValues(ledger, from, null, Date.now()),
-                            });
-                        }}
-                        problem={problem}
-                        values={filled}
-                    />
+                    onTimeInvalid={(invalid) => {
+                        timeInvalid.current = invalid;
+                    }}
+                    onFeeDraft={feeDraft.report}
+                    onFeeWarn={() => setProblem("fee")}
+                    onPick={change}
+                    onRateDraft={rateDraft.report}
+                    onScanReceipt={() => onSwitch({ accountId: values.accountId ?? undefined, kind: "receipt" })}
+                    onTransfer={() => {
+                        const from = values.accountId ?? transferAccounts(ledger.books)[0]?.localId;
+                        onSwitch({
+                            kind: "transfer",
+                            kinds: true,
+                            // A plain transfer from the picked account, even a card, not the Pay card defaults.
+                            seed: from === undefined ? undefined : newTransferValues(ledger, from, null, Date.now()),
+                        });
+                    }}
+                    problem={problem}
+                    values={filled}
+                />
+                {scan ? (
                     <section className="mt-2 flex flex-col gap-2">
-                        <FilesLabel />
-                        {scan ? (
-                            <DraftReceipt
-                                currency={values.currency}
-                                merchant={values.note.trim()}
-                                onRemove={() => setScan(null)}
-                                receipt={scan.receipt}
-                            />
-                        ) : (
-                            <ScanCard
-                                onScan={(file) =>
-                                    onSwitch({ accountId: values.accountId ?? undefined, file, kind: "receipt" })
-                                }
-                            />
-                        )}
+                        <DraftReceipt
+                            currency={values.currency}
+                            merchant={values.note.trim()}
+                            onRemove={() => setScan(null)}
+                            receipt={scan.receipt}
+                        />
                     </section>
-                </form>
-            </Dialog.Body>
-            <Dialog.Footer className="max-sm:grid max-sm:grid-cols-1 max-sm:gap-2 max-sm:*:w-full">
-                <Button onClick={onClose} variant="secondary">
-                    {flows.cancel}
-                </Button>
-                <Button form={formId} type="submit">
-                    {add.entry}
-                </Button>
-                {/* Enter must keep saving, so this stays after Save in the DOM and moves left in the flex row. */}
-                <Button className="order-first" form={formId} name="addAnother" type="submit" variant="secondary">
-                    {form.addAnother}
-                </Button>
-            </Dialog.Footer>
-        </FlowDialog>
+                ) : null}
+            </form>
+        </DialogFrame>
     );
 }
 

@@ -165,7 +165,6 @@ function DarkModeItem() {
                 aria-hidden
                 checked={dark}
                 className="pointer-events-none ml-auto"
-                size="sm"
                 style={MENU_SWITCH}
                 tabIndex={-1}
             />

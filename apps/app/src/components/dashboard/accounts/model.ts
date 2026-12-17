@@ -41,20 +41,6 @@ export interface AccountRow {
     value: number;
 }
 
-export type WorthPoint = ReturnType<typeof worthSeries>[number];
-
-export interface AccountsModel {
-    archived: ArchivedRow[];
-    assets: AccountRow[];
-    before: WorthPoint | undefined;
-    cards: AccountRow[];
-    changes: ReadonlyMap<string, number>;
-    multi: boolean;
-    now: WorthPoint | undefined;
-    recent: ReadonlyMap<string, number[]>;
-    rows: AccountRow[];
-}
-
 /** `accountBalances` keeps open accounts in `sortOrder` and one row each, so the two line up by index. */
 export const isCard = (row: AccountRow) =>
     row.kind === "liability" && (row.statementDay !== null || row.creditLimit !== null);
@@ -188,6 +174,20 @@ function heldAsOpen(ledger: Ledger, row: Ledger["books"]["accounts"][number]) {
 export function heldBalance(ledger: Ledger, accountId: string) {
     const row = ledger.books.accounts.find((each) => each.localId === accountId);
     return (row && heldAsOpen(ledger, row)?.balance) ?? 0;
+}
+
+export interface CheckBalances {
+    ledgerAt: number;
+    since: number;
+}
+
+/** Reads the at-check balance from grouped movements so sub-cent foreign flows add up before rounding. */
+export function checkBalances(
+    ledger: Ledger,
+    row: Pick<AccountRow, "balance" | "checkedAt" | "currency" | "id" | "initialBalance">
+): CheckBalances {
+    const ledgerAt = row.checkedAt === null ? row.initialBalance : ownBalanceAt(ledger, row.id, row.checkedAt);
+    return { ledgerAt, since: roundMoney(row.balance - ledgerAt, decimalsFor(row.currency)) || 0 };
 }
 
 export interface AccountFacts {
@@ -839,6 +839,17 @@ export function creditLine(ledger: Ledger, cards: readonly AccountRow[]): Credit
     return { available: roundMoney(available, decimals), exact, limit: roundMoney(limit, decimals) };
 }
 
+export interface CardCreditUse {
+    available: number;
+    used: number;
+}
+
+/** Debt above the limit still counts as used; the component clamps only the bar width. */
+export function cardCreditUse(balance: number, limit: number): CardCreditUse {
+    const used = Math.max(0, -balance);
+    return { available: limit + balance, used };
+}
+
 function changesFrom(ledger: Ledger, start: NetWorthPoint | undefined, end: NetWorthPoint | undefined) {
     const before = new Map(start?.accounts.map((each) => [each.id, each.own]));
     return new Map(
@@ -853,6 +864,11 @@ function changesFrom(ledger: Ledger, start: NetWorthPoint | undefined, end: NetW
 export function changeSince(ledger: Ledger, from: string) {
     const [start, now] = netWorthPoints(ledger, { accounts: [] }, [startOfDay(ledger, from) - 1, ledger.now]);
     return changesFrom(ledger, start, now);
+}
+
+/** One account's balance change since the start of `from`, transfers and adjustments included. */
+export function periodChange(ledger: Ledger, accountId: string, from: string) {
+    return changeSince(ledger, from).get(accountId) ?? 0;
 }
 
 function linesFrom(points: readonly NetWorthPoint[]) {
@@ -1115,13 +1131,13 @@ export interface CategoryShare {
     value: number;
 }
 
-export function spentByCategory(ledger: Ledger, accountId: string, from: string, to: string): CategoryShare[] {
+function sharesOf(ledger: Ledger, accountId: string, keep: (flow: AccountFlow) => boolean): CategoryShare[] {
     const rows = new Map(ledger.rows.map((row) => [row.id, row]));
     const partsOf = Map.groupBy(ledger.parts, (part) => part.id);
     const totals = new Map<string, number>();
     for (const flow of flowsOf(ledger, accountId)) {
         const row = rows.get(flow.id);
-        if (flow.leg === "flow" && row && !row.income && row.feeFor === null && flow.day >= from && flow.day <= to) {
+        if (flow.leg === "flow" && row && !row.income && row.feeFor === null && keep(flow)) {
             const parts = (partsOf.get(row.id) ?? []).map((part) => ({
                 amount: part.original,
                 categoryId: part.topId,
@@ -1142,6 +1158,15 @@ export function spentByCategory(ledger: Ledger, accountId: string, from: string,
             return category && value > 0 ? [{ ...category, value: roundMoney(value, decimals) }] : [];
         })
         .toSorted((a, b) => b.value - a.value);
+}
+
+export function spentByCategory(ledger: Ledger, accountId: string, from: string, to: string): CategoryShare[] {
+    return sharesOf(ledger, accountId, (flow) => flow.day >= from && flow.day <= to);
+}
+
+/** Spending after a check, or all of it when no check exists yet. */
+export function spentByCategoryAfter(ledger: Ledger, accountId: string, afterAt: number | null): CategoryShare[] {
+    return sharesOf(ledger, accountId, (flow) => afterAt === null || flow.at > afterAt);
 }
 
 /** The one account every transfer in the list went to or came from, or null when they differ. */

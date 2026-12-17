@@ -1,26 +1,25 @@
 import { wallNoon } from "@outlayr/money/ledger-zone";
 import { LANGUAGES } from "@outlayr/shared/i18n";
-import { Plot } from "panelui-web/plot";
-import { useId } from "react";
 import { useLocale } from "react-intlayer";
+import { Line, LineChart, ReferenceLine, Text, XAxis, YAxis } from "recharts";
+import type { XAxisTickContentProps } from "recharts";
 
 import { useDateFormat, useWholeMoney } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
-import { useChartMotion } from "@/lib/chart-motion";
-import { spokenRow } from "@/lib/chart-speech";
+import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { useDisplayFormat } from "@/lib/ledger-settings";
+import { cn } from "@/lib/utils";
 
 import { niceDomain } from "./model";
 import type { WorthRange } from "./model";
-import { useChartRatio } from "./parts";
 
 const TINT = "var(--color-app-tint)";
 export const Y_LABEL = "text-app-micro flex justify-end overflow-visible font-mono tabular-nums";
-const COMPACT_TICKS = 4;
 const MONTHLY_TICKS = 12;
 const DAILY_TICKS = 5;
 const THOUSAND = 1000;
 const FINE_STEP = 100;
+const STEPS = 3;
 
 export interface WorthDatum {
     [key: string]: number | string;
@@ -38,27 +37,75 @@ export function useMonthShort() {
     return (day: string) => short.format(wallNoon(day)).replace(".", "");
 }
 
-const STEPS = 3;
-/** One series over time: a tinted band with axes, as the accounts mocks draw it. */
+function tickIndexes(length: number, max: number) {
+    if (length <= 0) {
+        return [];
+    }
+    if (length === 1) {
+        return [0];
+    }
+    const count = Math.min(max, length);
+    return [...new Set(Array.from({ length: count }, (_, index) => Math.round((index * (length - 1)) / (count - 1))))];
+}
+
+function WorthTick({
+    index,
+    payload,
+    textAnchor,
+    tickFormatter,
+    verticalAnchor,
+    visibleTicksCount,
+    x,
+    y,
+}: XAxisTickContentProps) {
+    const value = String(payload.value);
+    const label = tickFormatter?.(value, index) ?? value;
+    let anchor = textAnchor;
+    if (index === 0) {
+        anchor = "start";
+    } else if (index === visibleTicksCount - 1) {
+        anchor = "end";
+    }
+    return (
+        <Text
+            className="text-app-caption"
+            fill="var(--color-app-muted)"
+            style={{ fontFamily: "var(--font-mono)", fontVariantNumeric: "tabular-nums" }}
+            textAnchor={anchor}
+            verticalAnchor={verticalAnchor}
+            x={x}
+            y={y}
+        >
+            {label}
+        </Text>
+    );
+}
+
+/** One series over time: a line with dashed rules and a tooltip, in the shadcn chart. */
 export function WorthChart({
     aspectRatio,
     checked,
+    className,
     color = TINT,
     currency,
     data,
     label,
     range,
+    valueAxis = true,
 }: {
-    aspectRatio: number;
+    aspectRatio?: number;
     /** Defaults to the user accent; net worth passes its own role. */
     color?: string;
     /** A dashed rule on the row the account was last checked, when that row is in range. */
     checked?: { index: number; label: string } | null;
+    className?: string;
     /** Defaults to the main currency. */
     currency?: string;
     data: readonly WorthDatum[];
     label: string;
     range: WorthRange;
+    /** Hidden grid-only model for the net worth chart; history keeps its value labels. */
+    valueAxis?: boolean;
 }) {
     const { ledger } = useDashboard();
     const { money } = useDisplayFormat();
@@ -67,14 +114,13 @@ export function WorthChart({
     const shownIn = currency ?? ledger.currency;
     const { compact, whole } = useWholeMoney(shownIn);
     const monthly = range !== "month" && range !== "quarter";
-    const ticks = monthly ? MONTHLY_TICKS : DAILY_TICKS;
-    const ratio = useChartRatio(aspectRatio);
-    const chartMotion = useChartMotion();
-    const fill = useId();
     const domain = niceDomain(data.map((datum) => datum.value));
     const [floor, top] = domain;
-    const last = data.at(-1);
-    const marked = data.map((datum) => (datum === last ? { ...datum, end: datum.value } : datum));
+    const grid = [floor, (floor + top) / 2, top];
+    const ticks = tickIndexes(data.length, monthly ? MONTHLY_TICKS : DAILY_TICKS)
+        .map((index) => data[index]?.day)
+        .filter((day): day is string => day !== undefined);
+    const formatTick = (value: string) => (monthly ? month(value) : date.day(value));
     const axis = (value: number) => {
         // Steps under a hundred would round to the same compact label twice.
         if ((top - floor) / STEPS < FINE_STEP) {
@@ -84,60 +130,79 @@ export function WorthChart({
             ? compact(value).replace(/(\.\d)?K$/u, (_, tenth) => `${tenth ?? ".0"}k`)
             : compact(value);
     };
+    const checkedDay = checked && checked.index >= 0 ? data[checked.index]?.day : undefined;
     return (
-        <>
-            <svg aria-hidden className="absolute size-0">
-                <defs>
-                    <linearGradient id={fill} x1="0" x2="0" y1="0" y2="1">
-                        <stop offset="0" style={{ stopColor: color, stopOpacity: 0.22 }} />
-                        <stop offset="1" style={{ stopColor: color, stopOpacity: 0 }} />
-                    </linearGradient>
-                </defs>
-            </svg>
-            <Plot
-                aspectRatio={ratio}
-                curve="linear"
-                data={marked}
-                label={label}
-                labelForDatum={(_datum, index) => {
-                    const datum = data[index];
-                    return datum
-                        ? spokenRow(monthly ? month(datum.day) : date.day(datum.day), [
-                              [label, money(datum.value, shownIn)],
-                          ])
-                        : "";
-                }}
-                xDataKey="day"
-                yDomain={domain}
-                {...chartMotion}
-            >
-                <Plot.Grid dashArray="" rows={STEPS} />
-                <Plot.Area color={`url(#${fill})`} dataKey="value" opacity={1} />
-                <Plot.Line color={color} dataKey="value" strokeWidth={1.75} />
-                <Plot.Dots color={color} dataKey="end" ringWidth={0} size={3.5} />
-                {checked && checked.index >= 0 ? (
-                    <Plot.Rule dashed label={checked.label} labelPlacement="start" x={checked.index} />
-                ) : null}
-                <Plot.XAxis
-                    className="text-app-micro font-mono tabular-nums"
-                    format={(datum) => (monthly ? month(String(datum.day)) : date.day(String(datum.day)))}
-                    ticks={Math.min(data.length, ratio === aspectRatio ? ticks : COMPACT_TICKS)}
-                />
-                <Plot.YAxis className={Y_LABEL} format={axis} ticks={STEPS} />
-                <Plot.Cursor showLine={false} />
-                <Plot.Tooltip
-                    className="app-tip"
-                    formatValue={(value) => money(value, shownIn)}
-                    formatX={(datum) => date.day(String(datum.day))}
-                >
-                    {(datum) => (
-                        <>
-                            <div className="text-muted-foreground">{date.day(String(datum.day))}</div>
-                            <div className="font-mono tabular-nums">{money(Number(datum.value), shownIn)}</div>
-                        </>
-                    )}
-                </Plot.Tooltip>
-            </Plot>
-        </>
+        <div className={cn("w-full min-w-0", className)} style={className ? undefined : { aspectRatio }}>
+            <ChartContainer aria-label={label} className="h-full w-full" config={{ value: { color, label } }}>
+                <LineChart data={data.map((datum) => ({ ...datum }))} margin={{ bottom: 4, left: 0, right: 8, top: 8 }}>
+                    <XAxis
+                        axisLine={false}
+                        dataKey="day"
+                        interval={0}
+                        tick={WorthTick}
+                        tickFormatter={formatTick}
+                        tickLine={false}
+                        ticks={ticks}
+                    />
+                    <YAxis
+                        axisLine={false}
+                        className={Y_LABEL}
+                        domain={domain}
+                        hide={!valueAxis}
+                        tickFormatter={(value) => axis(Number(value))}
+                        tickLine={false}
+                        ticks={grid}
+                        width={valueAxis ? 48 : 1}
+                    />
+                    {grid.map((line) => (
+                        <ReferenceLine
+                            key={line}
+                            stroke="var(--color-app-rule)"
+                            strokeDasharray="3 4"
+                            strokeWidth={1}
+                            y={line}
+                        />
+                    ))}
+                    {checkedDay ? (
+                        <ReferenceLine
+                            label={checked?.label}
+                            stroke="var(--color-app-ghost)"
+                            strokeDasharray="3 4"
+                            x={checkedDay}
+                        />
+                    ) : null}
+                    <ChartTooltip
+                        content={
+                            <ChartTooltipContent
+                                className="min-w-36"
+                                hideLabel
+                                itemCaption={(item) => {
+                                    // SAFETY: Recharts puts each Line's data row object in payload.
+                                    const datum = item.payload as WorthDatum | undefined;
+                                    return datum ? date.full(datum.day) : undefined;
+                                }}
+                                valueFormatter={(value) => money(Number(value), shownIn)}
+                            />
+                        }
+                        cursor={{ stroke: "var(--color-app-rule)", strokeDasharray: "3 3", strokeWidth: 1 }}
+                    />
+                    <Line
+                        activeDot={{
+                            fill: color,
+                            r: 4,
+                            stroke: "var(--color-app-bg)",
+                            strokeWidth: 2,
+                        }}
+                        dataKey="value"
+                        dot={{ fill: color, r: 2.5, stroke: "var(--color-app-bg)", strokeWidth: 1 }}
+                        isAnimationActive={false}
+                        name="value"
+                        stroke={color}
+                        strokeWidth={2}
+                        type="linear"
+                    />
+                </LineChart>
+            </ChartContainer>
+        </div>
     );
 }

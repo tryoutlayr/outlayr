@@ -1,6 +1,23 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { cardStatement, checkedAge, monthlyChanges, openCycle, statementCycle } from "./model";
+import { prepareLedger } from "../../../lib/dashboard-series-ledger";
+import { accountRow, ledgerBooks, rateRow, transactionRow, transferRow } from "../../../lib/test-ledger";
+import {
+    cardCreditUse,
+    cardStatement,
+    checkBalances,
+    checkedAge,
+    monthlyChanges,
+    openCycle,
+    periodChange,
+    statementCycle,
+} from "./model";
+
+const at = (iso: string) => Date.parse(iso);
+const meta = (currency: string) => [
+    { key: "currency", value: currency },
+    { key: "timeZone", value: "UTC" },
+];
 
 describe("statement cycle", () => {
     it("closes this month once the statement day has passed", () => {
@@ -122,4 +139,97 @@ describe("checked age", () => {
 it("uses the preceding close for each monthly change, including a move out of debt", () => {
     const months = monthlyChanges([{ net: -125 }, { net: 75 }, { net: 40 }]);
     expect(months.map(({ change }) => change)).toStrictEqual([200, -35]);
+});
+
+describe("account money math", () => {
+    it("reads the balance at check from grouped foreign flows", () => {
+        const books = ledgerBooks({
+            accounts: [
+                accountRow({
+                    currency: "EUR",
+                    initialBalance: 0,
+                    initialBalanceDate: at("2026-10-01T00:00:00Z"),
+                    localId: "eur",
+                    name: "Euro",
+                    sortOrder: 0,
+                }),
+            ],
+            appMeta: meta("EUR"),
+            exchangeRates: [rateRow({ date: "2026-10-01", quote: "EUR", rate: 0.4 })],
+            transactions: [
+                transactionRow({
+                    accountId: "eur",
+                    amount: 0.01,
+                    amountUsd: null,
+                    currency: "USD",
+                    date: at("2026-10-02T10:00:00Z"),
+                    day: at("2026-10-02T10:00:00Z"),
+                    income: false,
+                    localId: "first",
+                }),
+                transactionRow({
+                    accountId: "eur",
+                    amount: 0.01,
+                    amountUsd: null,
+                    currency: "USD",
+                    date: at("2026-10-02T14:00:00Z"),
+                    day: at("2026-10-02T14:00:00Z"),
+                    income: false,
+                    localId: "second",
+                }),
+            ],
+        });
+        const ledger = prepareLedger(books, at("2026-10-03T00:00:00Z"));
+        const checked = checkBalances(ledger, {
+            balance: -0.01,
+            checkedAt: at("2026-10-02T12:00:00Z"),
+            currency: "EUR",
+            id: "eur",
+            initialBalance: 0,
+        });
+        expect(checked).toStrictEqual({ ledgerAt: 0, since: -0.01 });
+    });
+
+    it("counts transfers in the change over the month", () => {
+        const books = ledgerBooks({
+            accounts: [
+                accountRow({
+                    initialBalance: 0,
+                    initialBalanceDate: at("2026-09-01T00:00:00Z"),
+                    localId: "chase",
+                    name: "Chase",
+                    sortOrder: 0,
+                }),
+                accountRow({
+                    initialBalance: 0,
+                    initialBalanceDate: at("2026-09-01T00:00:00Z"),
+                    localId: "cash",
+                    name: "Cash",
+                    sortOrder: 1,
+                }),
+            ],
+            appMeta: meta("USD"),
+            transfers: [
+                transferRow({
+                    date: at("2026-10-12T12:00:00Z"),
+                    day: at("2026-10-12T12:00:00Z"),
+                    fromAccountId: "chase",
+                    fromAmount: 500,
+                    fromAmountUsd: 500,
+                    localId: "move",
+                    toAccountId: "cash",
+                    toAmount: 500,
+                    toAmountUsd: 500,
+                }),
+            ],
+        });
+        const ledger = prepareLedger(books, at("2026-10-20T15:00:00Z"));
+        expect(periodChange(ledger, "cash", "2026-10-01")).toBe(500);
+        expect(periodChange(ledger, "chase", "2026-10-01")).toBe(-500);
+    });
+
+    it("counts debt above the limit as used and lets available go negative", () => {
+        expect(cardCreditUse(-1200, 1000)).toStrictEqual({ available: -200, used: 1200 });
+        expect(cardCreditUse(50, 1000)).toStrictEqual({ available: 1050, used: 0 });
+    });
 });

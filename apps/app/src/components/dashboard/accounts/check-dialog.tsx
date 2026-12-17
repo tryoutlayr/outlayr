@@ -1,44 +1,76 @@
-import ArrowLeft02Icon from "@hugeicons/core-free-icons/ArrowLeft02Icon";
+import { toAccountKind } from "@outlayr/money/account-kind";
 import { decimalsFor } from "@outlayr/money/currency";
 import { roundMoney } from "@outlayr/money/round";
-import { Button } from "panelui-web/button";
-import { Dialog } from "panelui-web/dialog";
-import { useState } from "react";
+import { useId, useState } from "react";
+import type { ChangeEvent, ClipboardEvent, FocusEvent, ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
 import { useAmountDraft } from "@/components/ui/amount-draft";
-import { IconButton } from "@/components/ui/icon-button";
+import { Button } from "@/components/ui/button";
+import { DialogFrame } from "@/components/ui/dialog";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { Switch } from "@/components/ui/switch";
 import { checkedAccount } from "@/lib/account-writes";
+import { draftAmount, readCurrencyAmount, readPastedAmount } from "@/lib/currency-amount";
+import { useNumberLocale } from "@/lib/exchange-locale";
+import { figureText } from "@/lib/exchange-quote";
+import { carriesLabel } from "@/lib/labelled-amount";
 import type { LedgerBooks } from "@/lib/ledger-books";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 
-import { Fact, FlowDialog } from "./fields";
 import { heldBalance } from "./model";
-import { SignedMoney } from "./signed-money";
 
 type Account = LedgerBooks["accounts"][number];
 
-export function CheckDialog({ account, onClose }: { account: Account; onClose: () => void }) {
+function Row({ children, label }: { children: ReactNode; label: ReactNode }) {
+    return (
+        <div className="text-app-label flex min-h-9 items-center justify-between gap-3 border-b py-1.5 last:border-b-0">
+            <span className="text-muted-foreground min-w-0">{label}</span>
+            <span className="dash-figure shrink-0 font-mono whitespace-nowrap tabular-nums">{children}</span>
+        </div>
+    );
+}
+
+export function CheckDialog({
+    account,
+    onClose,
+    onExited,
+    open,
+}: {
+    account: Account;
+    onClose: () => void;
+    onExited?: () => void;
+    open: boolean;
+}) {
     const { ledger } = useDashboard();
     const committer = useLedgerCommitter();
     const { flows } = useIntlayer("dashboard-accounts");
     const { money } = useDisplayFormat();
+    const numberLocale = useNumberLocale();
+    const inputId = useId();
     const { currency, name } = account;
     const has = heldBalance(ledger, account.localId);
+    const cash = toAccountKind(account.kind) === "asset" && account.icon === "Wallet01";
     const [different, setDifferent] = useState(false);
     const [negative, setNegative] = useState(has < 0);
     const [amount, setAmount] = useState<number | null>(Math.abs(has));
-    const [tried, setTried] = useState(false);
+    const [draft, setDraft] = useState<string | null>(null);
     const amountDraft = useAmountDraft();
     const decimals = decimalsFor(currency);
+    const shown = draft ?? (amount === null ? "" : figureText(amount, currency, numberLocale));
+    const incomplete = amountDraft.pending;
     const shows = (negative ? -1 : 1) * (amount ?? 0);
     const change = different ? roundMoney(shows - has, decimals) : 0;
+    const [focusInput] = useState(() => (node: HTMLInputElement | null) => {
+        node?.focus();
+        node?.select();
+    });
 
     const save = () => {
-        if (amountDraft.held.current) {
-            setTried(true);
+        if (different && amountDraft.held.current) {
             return;
         }
         // oxlint-disable-next-line react/purity -- runs on a click, not during render.
@@ -46,83 +78,166 @@ export function CheckDialog({ account, onClose }: { account: Account; onClose: (
         const adjustment =
             change === 0 ? null : { amount: change, id: crypto.randomUUID(), note: flows.checkNote.value };
         onClose();
-        committer.commitWithUndo(checkedAccount(committer.current().books, account, adjustment, at), {
-            failed: flows.checkFailed({ name }).value,
-            text:
-                change === 0
-                    ? flows.checkedToast({ name }).value
-                    : flows.checkedAdjusted({ amount: money(Math.abs(change), currency), name }).value,
-        });
+        const failed = flows.checkFailed({ name }).value;
+        committer.commitWithUndo(
+            checkedAccount(committer.current().books, account, adjustment, at),
+            change === 0
+                ? {
+                      detail: flows.checkUnchanged.value,
+                      failed,
+                      text: flows.checkedToast({ name }).value,
+                  }
+                : {
+                      failed,
+                      text: flows.checkedAdjusted({ amount: money(Math.abs(change), currency), name }).value,
+                  }
+        );
     };
 
-    if (!different) {
-        return (
-            <FlowDialog label={flows.checkTitle({ name })}>
-                <Dialog.Body className="gap-5 text-center">
-                    <div>
-                        <p className="text-muted-foreground text-app-label">{flows.checkQuestion}</p>
-                        <div className="text-app-figure mt-1 font-mono font-semibold tabular-nums">
-                            {money(has, currency)}
-                        </div>
-                        <p className="text-muted-foreground text-app-label mt-1">{flows.checkCompare}</p>
-                    </div>
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                        <Button onClick={() => setDifferent(true)} variant="outline">
-                            {flows.checkDifferent}
-                        </Button>
-                        <Button onClick={save}>{flows.checkMatches}</Button>
-                    </div>
-                </Dialog.Body>
-            </FlowDialog>
+    const typed = (event: ChangeEvent<HTMLInputElement>) => {
+        const read = readCurrencyAmount(event.target.value, currency, numberLocale);
+        if (read === null) {
+            // The state did not change, so React would not repaint the refused key away.
+            event.target.value = shown;
+            return;
+        }
+        setDraft(read.text);
+        amountDraft.report(!read.publish);
+        if (read.publish) {
+            setAmount(read.amount);
+        }
+    };
+
+    const paste = (event: ClipboardEvent<HTMLInputElement>) => {
+        const pasted = event.clipboardData.getData("text");
+        if (!carriesLabel(pasted)) {
+            return;
+        }
+        event.preventDefault();
+        const pastedAmount = readPastedAmount(pasted, currency, numberLocale);
+        if (pastedAmount === null) {
+            return;
+        }
+        setDraft(
+            pastedAmount.publish ? draftAmount(pastedAmount.amount ?? 0, currency, numberLocale) : pastedAmount.text
         );
-    }
-    return (
-        <FlowDialog
-            head={
-                <IconButton
-                    className="-ms-2"
-                    icon={ArrowLeft02Icon}
-                    label={flows.checkBack.value}
-                    onClick={() => setDifferent(false)}
-                    size="sm"
-                />
-            }
-            label={flows.checkTitle({ name })}
-        >
-            <Dialog.Body className="gap-3">
-                <SignedMoney
-                    amount={amount}
-                    autoFocus
-                    currency={currency}
-                    error={tried && amountDraft.pending ? flows.amountRequired : undefined}
-                    invalid={tried && amountDraft.pending}
-                    label={flows.checkShows({ name })}
-                    negative={negative}
-                    onAmount={setAmount}
-                    onDraft={amountDraft.report}
-                    onNegative={setNegative}
-                />
+        amountDraft.report(!pastedAmount.publish);
+        if (pastedAmount.publish) {
+            setAmount(pastedAmount.amount);
+        }
+    };
+
+    const focus = (event: FocusEvent<HTMLInputElement>) => {
+        event.currentTarget.select();
+        if (!amountDraft.held.current && draft === null && amount !== null) {
+            setDraft(draftAmount(amount, currency, numberLocale));
+        }
+    };
+
+    const blur = () => {
+        if (amountDraft.held.current) {
+            return;
+        }
+        setDraft(null);
+        amountDraft.report(false);
+    };
+
+    const back = () => {
+        setDraft(null);
+        amountDraft.report(false);
+        setDifferent(false);
+    };
+
+    let body: ReactNode;
+    let footer: ReactNode;
+    if (different) {
+        body = (
+            <>
+                <Field data-invalid={incomplete || undefined}>
+                    <FieldLabel htmlFor={inputId}>{flows.checkShows({ name })}</FieldLabel>
+                    <InputGroup>
+                        <InputGroupAddon className="text-muted-foreground font-mono">{currency}</InputGroupAddon>
+                        <InputGroupInput
+                            aria-invalid={incomplete || undefined}
+                            autoComplete="off"
+                            className="font-mono tabular-nums"
+                            id={inputId}
+                            inputMode="decimal"
+                            onBlur={blur}
+                            onChange={typed}
+                            onFocus={focus}
+                            onPaste={paste}
+                            ref={focusInput}
+                            spellCheck={false}
+                            value={shown}
+                        />
+                    </InputGroup>
+                    {incomplete ? <FieldError>{flows.checkIncomplete}</FieldError> : null}
+                </Field>
+                <Field className="min-h-8 items-center justify-between gap-3" orientation="horizontal">
+                    <FieldLabel id={`${inputId}-negative`}>{flows.negativeBalance}</FieldLabel>
+                    <Switch aria-labelledby={`${inputId}-negative`} checked={negative} onCheckedChange={setNegative} />
+                </Field>
                 <div>
-                    <Fact label={flows.checkOutlayrHas}>{money(has, currency)}</Fact>
-                    <Fact label={flows.checkAdjustment}>
+                    <Row label={flows.checkOutlayrHas}>{money(has, currency)}</Row>
+                    <Row label={flows.checkAdjustment}>
                         <span
                             className={`${change < 0 ? "text-app-spend" : ""} ${change > 0 ? "text-app-income" : ""}`}
                         >
                             {money(change, currency, "always")}
                         </span>
-                    </Fact>
+                    </Row>
                 </div>
-            </Dialog.Body>
-            <Dialog.Footer>
-                <Button className="px-3.5 sm:min-w-max!" onClick={() => setDifferent(false)} variant="secondary">
+            </>
+        );
+        footer = (
+            <>
+                <Button onClick={back} type="button" variant="secondary">
                     {flows.checkBack}
                 </Button>
-                <Button className="grow-2 px-3.5 sm:min-w-max!" onClick={save}>
+                <Button
+                    onClick={save}
+                    style={change === 0 ? undefined : { flexGrow: 2 }}
+                    type="button"
+                    variant="default"
+                >
                     {change === 0
                         ? flows.checkMarkChecked
                         : flows.checkLog({ amount: money(change, currency, "always") })}
                 </Button>
-            </Dialog.Footer>
-        </FlowDialog>
+            </>
+        );
+    } else {
+        body = (
+            <div className="flex flex-col items-center gap-1 py-1 text-center">
+                <p className="text-app-body text-app-ink">{cash ? flows.checkCashQuestion : flows.checkQuestion}</p>
+                <p className="text-app-figure font-mono font-semibold tabular-nums">{money(has, currency)}</p>
+                <p className="text-muted-foreground text-app-label">
+                    {cash ? flows.checkCashHint : flows.checkCompare}
+                </p>
+            </div>
+        );
+        footer = (
+            <>
+                <Button onClick={() => setDifferent(true)} type="button" variant="secondary">
+                    {flows.checkDifferent}
+                </Button>
+                <Button onClick={save} type="button" variant="default">
+                    {flows.checkMatches}
+                </Button>
+            </>
+        );
+    }
+
+    return (
+        <DialogFrame
+            footer={footer}
+            onOpenChange={(next) => (next ? null : onClose())}
+            onOpenChangeComplete={(next) => (next ? null : onExited?.())}
+            open={open}
+            title={flows.checkTitle({ name })}
+        >
+            {body}
+        </DialogFrame>
     );
 }

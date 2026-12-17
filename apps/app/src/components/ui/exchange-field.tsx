@@ -10,8 +10,11 @@ import { useIntlayer } from "react-intlayer";
 
 import { formatRate } from "@/components/dashboard/settings/currency-rates";
 import { useSubmitGuard } from "@/components/ui/amount-draft";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Pick } from "@/components/ui/pick";
 import type { PickOption } from "@/components/ui/pick";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { parseAmount } from "@/lib/account-writes";
 import { readPastedAmount } from "@/lib/currency-amount";
 import { useNumberLocale } from "@/lib/exchange-locale";
@@ -143,6 +146,7 @@ function AmountInput({
     autoFocus = false,
     code,
     describedBy,
+    grouped = false,
     invalid,
     label,
     onChange,
@@ -152,7 +156,7 @@ function AmountInput({
     replaceKey = 0,
     text,
     warned = false,
-}: ExchangeAmountInput) {
+}: ExchangeAmountInput & { grouped?: boolean }) {
     const locale = useNumberLocale();
     const text$ = useIntlayer("exchange");
     const labelled = useRef(false);
@@ -254,6 +258,35 @@ function AmountInput({
             onChange(figure);
         }
     };
+    const focus = () => {
+        if (held.current) {
+            return;
+        }
+        setDraft(draftOfText(text, code, locale));
+    };
+    if (grouped) {
+        return (
+            <InputGroupInput
+                aria-describedby={describedBy}
+                aria-invalid={invalid || warned || undefined}
+                aria-label={text$.legAmount({ leg: label, name: code }).value}
+                autoComplete="off"
+                autoFocus={autoFocus}
+                className={cn(
+                    "dash-figure text-app-figure font-mono font-semibold tabular-nums",
+                    (invalid || warned) && "text-app-warn"
+                )}
+                inputMode="decimal"
+                onBlur={blur}
+                onChange={typed}
+                onFocus={focus}
+                onPaste={paste}
+                ref={input}
+                spellCheck={false}
+                value={shown}
+            />
+        );
+    }
     return (
         <div className="flex min-w-32 flex-1 items-baseline justify-end gap-1.5">
             <input
@@ -270,12 +303,7 @@ function AmountInput({
                 inputMode="decimal"
                 onBlur={blur}
                 onChange={typed}
-                onFocus={() => {
-                    if (held.current) {
-                        return;
-                    }
-                    setDraft(draftOfText(text, code, locale));
-                }}
+                onFocus={focus}
                 onPaste={paste}
                 ref={input}
                 size={1}
@@ -450,18 +478,122 @@ function Leg({ className, leg }: { className?: string; leg: ExchangeLeg }) {
     );
 }
 
+function ExchangeRatePanel({
+    edited,
+    locale,
+    official,
+    onEditResult,
+    onWarn,
+    quoted,
+    rate,
+    rateMessage,
+    ratePending,
+    rateWarnId,
+    rateWarned,
+}: {
+    edited: boolean;
+    locale: string;
+    official: QuotedRate | null;
+    onEditResult: () => void;
+    onWarn: () => void;
+    quoted: QuotedRate | null;
+    rate: ExchangeRateInput;
+    rateMessage: ReactNode;
+    ratePending: (pending: boolean) => void;
+    rateWarnId: string;
+    rateWarned: boolean;
+}) {
+    const text = useIntlayer("exchange");
+    return (
+        <div className="app-rate-in flex flex-col">
+            <div className="mt-1 flex items-center justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-2">
+                    {edited ? (
+                        <>
+                            <span className="text-app-label text-app-muted">{text.myRate}</span>
+                            {official && rate.officialPair ? (
+                                <button
+                                    aria-label={text.useOfficialRate.value}
+                                    className={cn(
+                                        "bg-app-fill text-app-caption text-app-muted hover:text-app-ink inline-flex items-center gap-1 px-1.5 py-0.5 font-mono tabular-nums",
+                                        FOCUS
+                                    )}
+                                    onClick={() => {
+                                        // The click replaces the draft, so Save must not stay refused.
+                                        ratePending(false);
+                                        rate.onReset();
+                                    }}
+                                    type="button"
+                                >
+                                    <HugeiconsIcon icon={RefreshIcon} size={12} />
+                                    {rate.officialSource ? `${rate.officialSource} ` : ""}
+                                    {formatRate(official.value, locale)}
+                                </button>
+                            ) : null}
+                        </>
+                    ) : (
+                        <Pick
+                            align="start"
+                            onPick={rate.onPickSource}
+                            options={rate.sourceOptions}
+                            placeholder={rate.sourceLabel}
+                            quiet
+                            value={rate.sourceValue}
+                        />
+                    )}
+                </div>
+                {rate.readOnly ? (
+                    <span className="flex items-baseline gap-1.5">
+                        <span className="text-app-body text-app-muted font-mono">
+                            {quoted?.operator ?? rate.direction}
+                        </span>
+                        <span className="text-app-body border-app-rule border-b border-dotted font-mono tabular-nums">
+                            {quoted === null ? "" : rateFigure(quoted.value, locale)}
+                        </span>
+                    </span>
+                ) : (
+                    <RateInput
+                        describedBy={rateMessage ? rateWarnId : undefined}
+                        direction={rate.direction}
+                        edited={edited}
+                        onChange={rate.onRate}
+                        onDraft={ratePending}
+                        onEdit={onEditResult}
+                        onWarn={onWarn}
+                        pair={rate.pair}
+                        replaceKey={rate.replaceKey}
+                        sourceCode={rate.sourceCode}
+                        targetCode={rate.targetCode}
+                        warned={rateWarned}
+                    />
+                )}
+            </div>
+            {rateMessage ? (
+                <span className="text-app-warn text-app-label text-right" id={rateWarnId} role="alert">
+                    {rateMessage}
+                </span>
+            ) : null}
+            <div className="app-rule-in border-app-rule ms-auto mt-1.5 w-1/2 border-t" />
+        </div>
+    );
+}
+
 export function ExchangeField({
     amount,
+    chargedLabel,
     error,
     from,
+    layout = "default",
     rate,
     result,
     swap,
     to,
 }: {
     amount: ExchangeAmountInput;
+    chargedLabel?: ReactNode;
     error?: ReactNode;
     from: ExchangeLeg;
+    layout?: "default" | "entry";
     rate?: ExchangeRateInput | null;
     result: ExchangeResultInput;
     swap?: ExchangeSwap;
@@ -492,6 +624,116 @@ export function ExchangeField({
     const rateMessage = requiredMessage(rate?.error, rateWarned, form.rateRequired);
     const amountMessage = requiredMessage(error, amountWarned || resultWarned, form.amountRequired);
     const amountMessageId = error ? errorId : amountWarnId;
+    const selectedTo = to.options.find((option) => option.value === to.value) ?? null;
+    const ratePanel = rate ? (
+        <ExchangeRatePanel
+            edited={edited}
+            locale={locale}
+            official={official}
+            onEditResult={() => setEditResult({ text: result.text, value: result.value })}
+            onWarn={() => setRateWarned(true)}
+            quoted={quoted}
+            rate={rate}
+            rateMessage={rateMessage}
+            ratePending={ratePending}
+            rateWarnId={rateWarnId}
+            rateWarned={rateWarned}
+        />
+    ) : null;
+    if (layout === "entry") {
+        return (
+            <div className="flex w-full flex-col gap-3">
+                <div className="grid min-w-0 grid-cols-1 gap-x-3 gap-y-4 sm:grid-cols-2">
+                    <Field className="gap-1.5" data-invalid={amountMessage ? true : undefined}>
+                        <FieldLabel>{amount.label}</FieldLabel>
+                        <InputGroup
+                            className={cn(
+                                amountMessage &&
+                                    "has-[[data-slot][aria-invalid=true]]:border-app-warn has-[[data-slot][aria-invalid=true]]:ring-app-warn/20 has-[[data-slot][aria-invalid=true]]:ring-3"
+                            )}
+                        >
+                            <InputGroupAddon align="inline-start" className="cursor-default gap-0 pr-0 pl-1.5">
+                                <Select
+                                    items={from.options.map((option) => ({ label: option.label, value: option.value }))}
+                                    onValueChange={(next) => {
+                                        if (next !== null) {
+                                            from.onPick(next);
+                                        }
+                                    }}
+                                    value={from.value}
+                                >
+                                    <SelectTrigger
+                                        aria-label={from.label}
+                                        className="text-muted-foreground text-app-label h-7 w-auto gap-1 border-0 bg-transparent px-1.5 font-mono shadow-none focus-visible:ring-2"
+                                        size="sm"
+                                    >
+                                        <SelectValue>{from.value}</SelectValue>
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {from.options.map((option) => (
+                                            <SelectItem key={option.value} value={option.value}>
+                                                {option.label}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </InputGroupAddon>
+                            <AmountInput
+                                {...amount}
+                                describedBy={amountMessage ? amountMessageId : amount.describedBy}
+                                grouped
+                                onDraft={amountDraft}
+                                onEdit={() => setAmountWarned(false)}
+                                onWarn={() => setAmountWarned(true)}
+                                warned={amountWarned}
+                            />
+                        </InputGroup>
+                        {amountMessage ? (
+                            <FieldError className="text-app-warn text-app-label" id={amountMessageId}>
+                                {amountMessage}
+                            </FieldError>
+                        ) : null}
+                    </Field>
+                    <Field className="gap-1.5" data-invalid={to.error ? true : undefined}>
+                        <FieldLabel>{to.label}</FieldLabel>
+                        <Select
+                            disabled={to.disabled}
+                            items={to.options.map((option) => ({ label: option.label, value: option.value }))}
+                            onValueChange={(next) => {
+                                if (next !== null) {
+                                    to.onPick(next);
+                                }
+                            }}
+                            value={to.value}
+                        >
+                            <SelectTrigger aria-invalid={to.error ? true : undefined}>
+                                {selectedTo?.icon}
+                                <SelectValue placeholder={to.placeholder} />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {to.options.map((option) => (
+                                    <SelectItem key={option.value} value={option.value}>
+                                        {option.icon}
+                                        {option.label}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                        {to.error ? <FieldError className="text-app-warn text-app-label">{to.error}</FieldError> : null}
+                    </Field>
+                </div>
+                {ratePanel}
+                {chargedLabel ? (
+                    <div className="text-app-label flex min-h-9 items-center justify-between gap-3 border-b py-2">
+                        <span className="min-w-0 truncate">{chargedLabel}</span>
+                        <span className="shrink-0 font-mono tabular-nums">
+                            {shownResult.value === null ? "" : figureText(shownResult.value, result.code, locale)}
+                        </span>
+                    </div>
+                ) : null}
+            </div>
+        );
+    }
     return (
         <div className="flex w-full flex-col">
             <div className="flex items-end justify-between gap-3">
@@ -505,78 +747,7 @@ export function ExchangeField({
                     warned={amountWarned}
                 />
             </div>
-            {rate ? (
-                <div className="app-rate-in flex flex-col">
-                    <div className="mt-1 flex items-center justify-between gap-3">
-                        <div className="flex min-w-0 items-center gap-2">
-                            {edited ? (
-                                <>
-                                    <span className="text-app-label text-app-muted">{text.myRate}</span>
-                                    {official && rate.officialPair ? (
-                                        <button
-                                            aria-label={text.useOfficialRate.value}
-                                            className={cn(
-                                                "bg-app-fill text-app-caption text-app-muted hover:text-app-ink inline-flex items-center gap-1 px-1.5 py-0.5 font-mono tabular-nums",
-                                                FOCUS
-                                            )}
-                                            onClick={() => {
-                                                // The click replaces the draft, so Save must not stay refused.
-                                                ratePending(false);
-                                                rate.onReset();
-                                            }}
-                                            type="button"
-                                        >
-                                            <HugeiconsIcon icon={RefreshIcon} size={12} />
-                                            {rate.officialSource ? `${rate.officialSource} ` : ""}
-                                            {formatRate(official.value, locale)}
-                                        </button>
-                                    ) : null}
-                                </>
-                            ) : (
-                                <Pick
-                                    align="start"
-                                    onPick={rate.onPickSource}
-                                    options={rate.sourceOptions}
-                                    placeholder={rate.sourceLabel}
-                                    quiet
-                                    value={rate.sourceValue}
-                                />
-                            )}
-                        </div>
-                        {rate.readOnly ? (
-                            <span className="flex items-baseline gap-1.5">
-                                <span className="text-app-body text-app-muted font-mono">
-                                    {quoted?.operator ?? rate.direction}
-                                </span>
-                                <span className="text-app-body border-app-rule border-b border-dotted font-mono tabular-nums">
-                                    {quoted === null ? "" : rateFigure(quoted.value, locale)}
-                                </span>
-                            </span>
-                        ) : (
-                            <RateInput
-                                describedBy={rateMessage ? rateWarnId : undefined}
-                                direction={rate.direction}
-                                edited={edited}
-                                onChange={rate.onRate}
-                                onDraft={ratePending}
-                                onEdit={() => setEditResult({ text: result.text, value: result.value })}
-                                onWarn={() => setRateWarned(true)}
-                                pair={rate.pair}
-                                replaceKey={rate.replaceKey}
-                                sourceCode={rate.sourceCode}
-                                targetCode={rate.targetCode}
-                                warned={rateWarned}
-                            />
-                        )}
-                    </div>
-                    {rateMessage ? (
-                        <span className="text-app-warn text-app-label text-right" id={rateWarnId} role="alert">
-                            {rateMessage}
-                        </span>
-                    ) : null}
-                    <div className="app-rule-in border-app-rule ms-auto mt-1.5 w-1/2 border-t" />
-                </div>
-            ) : null}
+            {ratePanel}
             <div className="flex flex-wrap items-end gap-3 pt-1">
                 <Leg className="w-full sm:w-auto" leg={to} />
                 <div className="flex min-w-0 flex-1 flex-col items-end gap-0.5">

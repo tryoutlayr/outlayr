@@ -1,12 +1,13 @@
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
-import { Field } from "panelui-web/field";
-import { Tabs } from "panelui-web/tabs";
+import { useId } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { QUIET_ROW } from "@/components/dashboard/accounts/fields";
 import { DateTimeField } from "@/components/ui/date-time-field";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import type { PickOption } from "@/components/ui/pick";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import type { Ledger } from "@/lib/dashboard-series-ledger";
 import type { EntryValues } from "@/lib/entry-writes";
@@ -18,29 +19,35 @@ export const QUIET_INPUT = "border-transparent! bg-transparent! text-right shado
 export function Slot({
     children,
     error,
+    htmlFor,
     label,
+    labelId,
     quiet,
     wide = false,
 }: {
     children: ReactNode;
     error?: ReactNode;
+    htmlFor?: string;
     label: ReactNode;
+    labelId?: string;
     quiet: boolean;
     wide?: boolean;
 }) {
     const wideClass = wide ? "col-span-full" : undefined;
     return (
-        <Field className={quiet ? QUIET_ROW : wideClass} invalid={Boolean(error)}>
-            <Field.Label className={quiet ? "text-muted-foreground font-normal" : undefined}>{label}</Field.Label>
+        <Field className={quiet ? QUIET_ROW : wideClass} data-invalid={error ? true : undefined}>
+            <FieldLabel
+                className={quiet ? "text-muted-foreground font-normal" : undefined}
+                htmlFor={htmlFor}
+                id={labelId}
+            >
+                {label}
+            </FieldLabel>
             {children}
             {error ? (
-                <Field.Error
-                    className={quiet ? "text-app-label col-span-full text-right" : "text-app-label"}
-                    match
-                    role="alert"
-                >
+                <FieldError className={quiet ? "text-app-label col-span-full text-right" : "text-app-label"}>
                     {error}
-                </Field.Error>
+                </FieldError>
             ) : null}
         </Field>
     );
@@ -138,10 +145,12 @@ export function NoteSlot({
     text: string;
 }) {
     const { form } = useIntlayer("dashboard-transactions");
+    const id = useId();
     return (
-        <Slot label={form.note} quiet={quiet} wide>
+        <Slot htmlFor={id} label={form.note} quiet={quiet} wide>
             <Textarea
                 className={quiet ? "text-muted-foreground focus:text-foreground min-h-0! py-0! text-right" : undefined}
+                id={id}
                 minRows={quiet ? 1 : 2}
                 onChange={(event) => onChange(event.target.value)}
                 placeholder={quiet ? form.noteAdd.value : undefined}
@@ -172,6 +181,7 @@ export function KindTabs({
     const { kind } = useIntlayer("dashboard-transactions");
     return (
         <Tabs
+            className="gap-0"
             onValueChange={(next) => {
                 const picked = KINDS.find((each) => each === next);
                 if (picked) {
@@ -180,15 +190,30 @@ export function KindTabs({
             }}
             value={value}
         >
-            <Tabs.List className={wide ? "w-full [&>*]:flex-1" : undefined}>
-                <Tabs.Trigger disabled={disabled} value="expense">
+            <TabsList className={`bg-app-fill p-1 ${wide ? "w-full" : ""}`} size="input">
+                <TabsTrigger
+                    className="text-app-muted hover:text-app-ink data-active:bg-app-hover data-active:text-app-ink flex-1 px-2"
+                    disabled={disabled}
+                    value="expense"
+                >
                     {kind.expense}
-                </Tabs.Trigger>
-                <Tabs.Trigger disabled={disabled} value="income">
+                </TabsTrigger>
+                <TabsTrigger
+                    className="text-app-muted hover:text-app-ink data-active:bg-app-hover data-active:text-app-ink flex-1 px-2"
+                    disabled={disabled}
+                    value="income"
+                >
                     {kind.income}
-                </Tabs.Trigger>
-                {transfer ? <Tabs.Trigger value="transfer">{kind.transfer}</Tabs.Trigger> : null}
-            </Tabs.List>
+                </TabsTrigger>
+                {transfer ? (
+                    <TabsTrigger
+                        className="text-app-muted hover:text-app-ink data-active:bg-app-hover data-active:text-app-ink flex-1 px-2"
+                        value="transfer"
+                    >
+                        {kind.transfer}
+                    </TabsTrigger>
+                ) : null}
+            </TabsList>
         </Tabs>
     );
 }

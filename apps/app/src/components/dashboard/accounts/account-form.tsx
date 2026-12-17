@@ -1,5 +1,4 @@
 import Archive02Icon from "@hugeicons/core-free-icons/Archive02Icon";
-import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
 import Delete02Icon from "@hugeicons/core-free-icons/Delete02Icon";
 import { toAccountKind } from "@outlayr/money/account-kind";
 import { PICKABLE_CURRENCY_CODES } from "@outlayr/money/catalog";
@@ -10,14 +9,7 @@ import { isInstallmentAppAccount, resolveInstitutionDomain } from "@outlayr/mone
 import { merchantKey } from "@outlayr/money/merchant-key";
 import { roundMoney } from "@outlayr/money/round";
 import { useForm, useStore } from "@tanstack/react-form";
-import { Button } from "panelui-web/button";
-import { ChoiceCards } from "panelui-web/choice-cards";
-import { Dialog } from "panelui-web/dialog";
-import { Field } from "panelui-web/field";
-import { Input } from "panelui-web/input";
-import { Label } from "panelui-web/label";
-import { Select } from "panelui-web/select";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
@@ -25,28 +17,34 @@ import { CapStatus } from "@/components/dashboard/paywall/cap-copy";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
 import { useAmountDraft } from "@/components/ui/amount-draft";
-import { SelectContent } from "@/components/ui/select-content";
+import { Button } from "@/components/ui/button";
+import { DialogFrame } from "@/components/ui/dialog";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useProLocked } from "@/lib/account-state";
 import { createdAccount, editedAccount } from "@/lib/account-writes";
 import type { LedgerBooks } from "@/lib/ledger-books";
 import { openPaywall } from "@/lib/paywall-trigger";
 import { photoSrc } from "@/lib/photo-src";
+import { cn } from "@/lib/utils";
 
-import { CurrencyAmountField, FlowDialog, focusNode } from "./fields";
+import { focusNode } from "./fields";
 import { useAccountFlows } from "./flows";
 import type { AccountFlow, AccountType } from "./flows";
 import { Glyph } from "./glyph";
 import { IdentityPicker, logoIdentity, logoUrl } from "./identity-picker";
 import type { Identity } from "./identity-picker";
 import { heldBalance } from "./model";
-import { SignedMoney } from "./signed-money";
+import { MoneyGroup } from "./money-group";
 
 type Account = LedgerBooks["accounts"][number];
 
 const DEFAULT_ICON: Record<AccountType, string> = { bank: "Bank", card: "CreditCard", cash: "Wallet01" };
-const DAYS = Array.from({ length: 28 }, (_, index) => String(index + 1));
-const DEFAULT_STATEMENT = 25;
+const DAYS = Array.from({ length: 31 }, (_, index) => String(index + 1));
+const DEFAULT_STATEMENT = 28;
 const DEFAULT_PAYMENT = 20;
 
 const blankIdentity = (type: AccountType): Identity => ({
@@ -139,10 +137,11 @@ function AccountSaveAction({
     if (cap === null) {
         return (
             <Button
-                className={dim ? `opacity-50 ${FOOTER_PILL}` : FOOTER_PILL}
+                className={dim ? "opacity-50" : undefined}
                 disabled={recasting}
                 form={formId}
                 type="submit"
+                variant="default"
             >
                 {saveLabel}
             </Button>
@@ -150,11 +149,12 @@ function AccountSaveAction({
     }
     return (
         <Button
-            className={FOOTER_PILL}
             onClick={() => {
                 onClose();
                 openPaywall(cap);
             }}
+            type="button"
+            variant="default"
         >
             {getPro}
         </Button>
@@ -163,22 +163,27 @@ function AccountSaveAction({
 
 function DayField({ label, onChange, value }: { label: ReactNode; onChange: (day: number) => void; value: number }) {
     const { flows } = useIntlayer("dashboard-accounts");
+    const id = useId();
     return (
-        <Field>
-            <Field.Label>{label}</Field.Label>
+        <Field className="gap-1.5">
+            <FieldLabel htmlFor={id}>{label}</FieldLabel>
             <Select
                 items={DAYS.map((day) => ({ label: flows.day({ day }).value, value: day }))}
-                onValueChange={(day) => day && onChange(Number(day))}
+                onValueChange={(next) => {
+                    if (next !== null) {
+                        onChange(Number(next));
+                    }
+                }}
                 value={String(value)}
             >
-                <Select.Trigger icon={<Glyph icon={ArrowDown01Icon} size={16} />}>
-                    <Select.Value className="font-mono tabular-nums" />
-                </Select.Trigger>
+                <SelectTrigger id={id}>
+                    <SelectValue className="font-mono tabular-nums" />
+                </SelectTrigger>
                 <SelectContent>
                     {DAYS.map((day) => (
-                        <Select.Item key={day} value={day}>
+                        <SelectItem key={day} value={day}>
                             {flows.day({ day })}
-                        </Select.Item>
+                        </SelectItem>
                     ))}
                 </SelectContent>
             </Select>
@@ -186,14 +191,11 @@ function DayField({ label, onChange, value }: { label: ReactNode; onChange: (day
     );
 }
 
-// Wider than an equal share when the row is full, and the padding the frames give a footer pill.
-const FOOTER_PILL = "min-w-0 px-3.5 max-sm:h-auto max-sm:py-2 max-sm:whitespace-normal";
-
 function startValues(account: Account | null, type: AccountType, balance: number, mainCurrency: string) {
     const currency = account?.currency ?? mainCurrency;
     const liability = account ? toAccountKind(account.kind) === "liability" : type === "card";
     return {
-        balance: account ? Math.abs(balance) : null,
+        balance: account ? balance : null,
         currency,
         identity: account ? identityOf(account) : blankIdentity(type),
         identityByHand: account ? Boolean(account.imageKey || account.emoji || account.icon) : false,
@@ -235,7 +237,7 @@ function accountDraft(
     };
 }
 
-function TypePicker({ onPick, value }: { onPick: (type: AccountType) => void; value: AccountType }) {
+function TypeTabs({ onPick, value }: { onPick: (type: AccountType) => void; value: AccountType }) {
     const { flows } = useIntlayer("dashboard-accounts");
     const types = [
         { label: flows.bank, value: "bank" },
@@ -243,9 +245,8 @@ function TypePicker({ onPick, value }: { onPick: (type: AccountType) => void; va
         { label: flows.cardOrLoan, value: "card" },
     ] as const;
     return (
-        <ChoiceCards
-            aria-label={flows.accountType.value}
-            className="bg-app-rail rounded-app-sm grid grid-cols-[auto_auto_1fr] gap-0.5 p-0.75"
+        <Tabs
+            className="gap-0"
             onValueChange={(next) => {
                 const picked = types.find((each) => each.value === next);
                 if (picked) {
@@ -254,57 +255,65 @@ function TypePicker({ onPick, value }: { onPick: (type: AccountType) => void; va
             }}
             value={value}
         >
-            {types.map((type) => (
-                <ChoiceCards.Item
-                    className="rounded-app-xs data-checked:bg-app-group data-checked:shadow-app-segment min-h-7 min-w-0 justify-center border-0 bg-transparent px-2 py-1 text-center data-checked:outline-none [&>[data-slot=choice-cards-check]]:hidden [&>[data-slot=choice-cards-text]]:min-w-0 [&>[data-slot=choice-cards-text]]:p-0"
-                    key={type.value}
-                    value={type.value}
-                >
-                    <ChoiceCards.Label className="text-app-label group-data-checked/choice:text-app-tint wrap-anywhere whitespace-normal">
+            <TabsList aria-label={flows.accountType.value} className="bg-app-fill w-full p-1" size="input">
+                {types.map((type) => (
+                    <TabsTrigger
+                        className="text-app-muted hover:text-app-ink data-active:bg-app-hover data-active:text-app-ink flex-1 px-2"
+                        key={type.value}
+                        value={type.value}
+                    >
                         {type.label}
-                    </ChoiceCards.Label>
-                </ChoiceCards.Item>
-            ))}
-        </ChoiceCards>
+                    </TabsTrigger>
+                ))}
+            </TabsList>
+        </Tabs>
     );
 }
 
 function EditActions({ accountId, onSwitch }: { accountId: string; onSwitch: (flow: AccountFlow) => void }) {
     const { actions, flows } = useIntlayer("dashboard-accounts");
     return (
-        <>
+        <div className="border-app-rule flex gap-2 border-t pt-3">
             <Button
-                className={FOOTER_PILL}
+                className="flex-1"
                 onClick={() => onSwitch({ accountId, kind: "archive" })}
-                variant="secondary"
+                size="sm"
+                type="button"
+                variant="ghost"
             >
                 <Glyph icon={Archive02Icon} className="text-muted-foreground" size={16} />
                 {flows.archive}
             </Button>
             <Button
-                className={`text-destructive ${FOOTER_PILL}`}
+                className="text-destructive flex-1"
                 onClick={() => onSwitch({ accountId, kind: "delete" })}
-                variant="secondary"
+                size="sm"
+                type="button"
+                variant="ghost"
             >
                 <Glyph icon={Delete02Icon} size={16} />
                 {actions.delete}
             </Button>
-        </>
+        </div>
     );
 }
 
-/** Create and edit. Picking an identity by hand stops the name from replacing it with a matched logo. */
+/** Create and edit. Picking an identity by hand stops the name from suggesting a matched logo. */
 export function AccountForm({
     account,
     draft: kept,
     onClose,
+    onExited,
     onSwitch,
+    open: openProp,
     type: startType,
 }: {
     account: Account | null;
     draft?: AccountValues;
     onClose: () => void;
+    onExited?: () => void;
     onSwitch: (flow: AccountFlow) => void;
+    open?: boolean;
     type: AccountType;
 }) {
     const { ledger, overview } = useDashboard();
@@ -313,6 +322,8 @@ export function AccountForm({
     const { flows } = useIntlayer("dashboard-accounts");
     const { locale } = useLocale();
     const id = useId();
+    const nameId = `${id}-name`;
+    const nameGroupRef = useRef<HTMLDivElement>(null);
     const startBalance = account ? heldBalance(ledger, account.localId) : 0;
     const start = startValues(account, startType, startBalance, ledger.currency);
     const locked = useProLocked();
@@ -335,6 +346,14 @@ export function AccountForm({
     const limitDraft = useAmountDraft();
     const [amountTried, setAmountTried] = useState(false);
     const [currencyNotice, setCurrencyNotice] = useState(false);
+    const [localOpen, setLocalOpen] = useState(true);
+    const shown = openProp ?? localOpen;
+    const closing = () => {
+        if (openProp === undefined) {
+            setLocalOpen(false);
+        }
+        onClose();
+    };
 
     const form = useForm({
         defaultValues: kept ?? start,
@@ -343,8 +362,13 @@ export function AccountForm({
                 setAmountTried(true);
                 return;
             }
-            const magnitude = value.balance ?? 0;
-            const balance = value.negative ? -magnitude : magnitude;
+            const magnitude = Math.abs(value.balance ?? 0);
+            let balance: number;
+            if (account) {
+                balance = value.balance ?? 0;
+            } else {
+                balance = value.negative && magnitude !== 0 ? -magnitude : magnitude;
+            }
             const draft = accountDraft(value, value.limit ?? 0);
             const { books, opening } = committer.current();
             if (account && opening !== null && value.currency !== account.currency) {
@@ -356,7 +380,7 @@ export function AccountForm({
                     setCurrencyNotice(true);
                     return;
                 }
-                onClose();
+                closing();
                 openPaywall(limit);
                 return;
             }
@@ -377,7 +401,7 @@ export function AccountForm({
                     );
                 }
             });
-            onClose();
+            closing();
         },
         validators: {
             onSubmit: ({ value }) =>
@@ -389,6 +413,7 @@ export function AccountForm({
     const liability = useStore(form.store, (state) => state.values.liability);
     const currency = useStore(form.store, (state) => state.values.currency);
     const identity = useStore(form.store, (state) => state.values.identity);
+    const identityByHand = useStore(form.store, (state) => state.values.identityByHand);
     const name = useStore(form.store, (state) => state.values.name);
     const attempted = useStore(form.store, (state) => state.submissionAttempts > 0);
     const seenPhoto = photoSrc(account?.imageKey);
@@ -409,7 +434,7 @@ export function AccountForm({
             form.setFieldValue("identity", blankIdentity(next));
         }
     };
-    // Either pill can change the currency, so both amounts are rounded here, not only the one whose pill was used.
+    // Either field can change the currency, so both amounts are rounded here, not only the one whose select was used.
     const pickCurrency = (code: string) => {
         if (currencyBlocked({ currency: code, kind: liability ? "liability" : "asset", name })) {
             setCurrencyNotice(true);
@@ -423,174 +448,214 @@ export function AccountForm({
     };
     const onName = (next: string) => {
         form.setFieldValue("name", next);
-        if (!form.state.values.identityByHand) {
-            form.setFieldValue("identity", logoFor(next) ?? blankIdentity(form.state.values.type));
-        }
     };
     const card = !editing && type === "card";
     const createTitle = card ? flows.newCardTitle : flows.newTitle;
     const dim = name.trim() === "" && !attempted;
     const recasting = account !== null && ledger.opening !== null && currency !== account.currency;
     const draftNow = { currency, kind: liability ? "liability" : "asset", name };
+    const suggestion = editing || identityByHand ? null : logoFor(name.trim());
+    const shownIdentity = seenPhoto && !identity.preview ? { ...identity, preview: seenPhoto } : identity;
+    const initials = name.trim().charAt(0).toLocaleUpperCase(locale);
     return (
-        <FlowDialog label={editing ? flows.editTitle : createTitle}>
-            <Dialog.Body>
-                <form
-                    className="flex flex-col gap-4"
-                    id={id}
-                    noValidate
-                    onSubmit={(event) => {
-                        event.preventDefault();
-                        void form.handleSubmit();
-                    }}
-                >
-                    {editing ? null : <TypePicker onPick={pickType} value={type} />}
-                    <form.Field name="name">
-                        {(field) => {
-                            const [error] = field.state.meta.errors;
-                            return (
-                                <div
-                                    className={`flex gap-4 ${editing ? "" : "mt-1"} ${error ? "items-start" : "items-end"}`}
+        <DialogFrame
+            footer={
+                <>
+                    <Button onClick={closing} type="button" variant="secondary">
+                        {flows.cancel}
+                    </Button>
+                    <AccountSaveAction
+                        before={before}
+                        caps={caps}
+                        dim={dim}
+                        draft={draftNow}
+                        formId={id}
+                        onClose={closing}
+                        recasting={recasting}
+                        saveLabel={card ? flows.saveCard : flows.saveAccount}
+                    />
+                </>
+            }
+            onOpenChange={(next) => {
+                if (!next) {
+                    closing();
+                }
+            }}
+            onOpenChangeComplete={(next) => {
+                if (!next) {
+                    onExited?.();
+                }
+            }}
+            open={shown}
+            title={editing ? flows.editTitle : createTitle}
+        >
+            <form
+                className="flex flex-col gap-4"
+                id={id}
+                noValidate
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    void form.handleSubmit();
+                }}
+            >
+                {editing ? null : <TypeTabs onPick={pickType} value={type} />}
+                <form.Field name="name">
+                    {(field) => {
+                        const [error] = field.state.meta.errors;
+                        return (
+                            <Field className="gap-1.5" data-invalid={error ? true : undefined}>
+                                <FieldLabel htmlFor={nameId}>{flows.name}</FieldLabel>
+                                <InputGroup
+                                    className={cn(error && "has-[[data-slot][aria-invalid=true]]:ring-3")}
+                                    ref={nameGroupRef}
                                 >
-                                    <IdentityPicker
-                                        handPicked={form.state.values.identityByHand}
-                                        identity={
-                                            seenPhoto && !identity.preview
-                                                ? { ...identity, preview: seenPhoto }
-                                                : identity
-                                        }
-                                        initials={name.trim().charAt(0).toLocaleUpperCase(locale)}
-                                        label={flows.icon.value}
-                                        onChange={(next) => {
-                                            form.setFieldValue("identity", next);
-                                            form.setFieldValue("identityByHand", true);
-                                        }}
-                                        photoError={flows.photoFailed.value}
-                                    />
-                                    <Field className="min-w-0 flex-1" invalid={Boolean(error)}>
-                                        <Field.Label className="data-invalid:text-foreground">{flows.name}</Field.Label>
-                                        <Input
-                                            className="aria-invalid:ring-3"
-                                            onBlur={field.handleBlur}
-                                            onChange={(event) => onName(event.target.value)}
-                                            placeholder={flows.namePlaceholder.value}
-                                            ref={editing ? undefined : focusNode}
-                                            value={field.state.value}
+                                    <InputGroupAddon
+                                        align="inline-start"
+                                        className="border-app-rule cursor-default gap-0 border-r pr-1 pl-1.5"
+                                    >
+                                        <IdentityPicker
+                                            anchorRef={nameGroupRef}
+                                            handPicked={identityByHand}
+                                            identity={shownIdentity}
+                                            initials={initials}
+                                            label={flows.identityTitle.value}
+                                            onChange={(next) => {
+                                                form.setFieldValue("identity", next);
+                                                form.setFieldValue("identityByHand", true);
+                                            }}
+                                            photoError={flows.photoFailed.value}
                                         />
-                                        {error ? <Field.Error match>{String(error)}</Field.Error> : null}
-                                    </Field>
-                                </div>
-                            );
-                        }}
-                    </form.Field>
-                    <form.Field name="balance">
-                        {(amount) => (
-                            <form.Field name="negative">
-                                {(negative) => (
-                                    <SignedMoney
-                                        amount={amount.state.value}
-                                        codes={codes}
-                                        currency={currency}
-                                        error={amountTried && balanceDraft.pending ? flows.amountRequired : undefined}
-                                        invalid={amountTried && balanceDraft.pending}
-                                        label={flows.balance}
-                                        negative={negative.state.value}
-                                        onAmount={amount.handleChange}
-                                        onCurrency={pickCurrency}
-                                        onDraft={balanceDraft.report}
-                                        onNegative={negative.handleChange}
+                                    </InputGroupAddon>
+                                    <InputGroupInput
+                                        aria-invalid={error ? true : undefined}
+                                        id={nameId}
+                                        onBlur={field.handleBlur}
+                                        onChange={(event) => onName(event.target.value)}
+                                        placeholder={flows.namePlaceholder.value}
+                                        ref={editing ? undefined : focusNode}
+                                        value={field.state.value}
                                     />
-                                )}
-                            </form.Field>
+                                    {suggestion?.preview ? (
+                                        <InputGroupAddon align="inline-end" className="cursor-default pr-1.5">
+                                            <InputGroupButton
+                                                className="text-muted-foreground hover:text-app-ink gap-1.5 px-1.5"
+                                                onClick={() => {
+                                                    form.setFieldValue("identity", suggestion);
+                                                    form.setFieldValue("identityByHand", true);
+                                                }}
+                                                size="sm"
+                                                type="button"
+                                                variant="ghost"
+                                            >
+                                                <img
+                                                    alt=""
+                                                    className="rounded-app-xs size-4 flex-none bg-white object-cover"
+                                                    src={suggestion.preview}
+                                                />
+                                                {flows.useLogo}
+                                            </InputGroupButton>
+                                        </InputGroupAddon>
+                                    ) : null}
+                                </InputGroup>
+                                {error ? <FieldError>{String(error)}</FieldError> : null}
+                            </Field>
+                        );
+                    }}
+                </form.Field>
+                <form.Field name="balance">
+                    {(amount) => (
+                        <MoneyGroup
+                            amount={amount.state.value}
+                            codes={codes}
+                            currency={currency}
+                            error={amountTried && balanceDraft.pending ? flows.amountRequired.value : undefined}
+                            invalid={amountTried && balanceDraft.pending}
+                            label={flows.balance}
+                            onAmount={amount.handleChange}
+                            onCurrency={pickCurrency}
+                            onDraft={balanceDraft.report}
+                            signed={editing}
+                        />
+                    )}
+                </form.Field>
+                {editing ? (
+                    <form.Field name="liability">
+                        {(field) => (
+                            <Field className="items-center" orientation="horizontal">
+                                <FieldLabel id={`${id}-liability`}>{flows.cardOrLoan}</FieldLabel>
+                                <Switch
+                                    aria-labelledby={`${id}-liability`}
+                                    checked={field.state.value}
+                                    onCheckedChange={field.handleChange}
+                                />
+                            </Field>
                         )}
                     </form.Field>
-                    {editing ? (
-                        <form.Field name="liability">
+                ) : (
+                    <form.Field name="negative">
+                        {(field) => (
+                            <Field className="items-center" orientation="horizontal">
+                                <FieldLabel id={`${id}-negative`}>{flows.negativeBalance}</FieldLabel>
+                                <Switch
+                                    aria-labelledby={`${id}-negative`}
+                                    checked={field.state.value}
+                                    onCheckedChange={field.handleChange}
+                                />
+                            </Field>
+                        )}
+                    </form.Field>
+                )}
+                {liability ? (
+                    <>
+                        <form.Field name="limit">
                             {(field) => (
-                                <Field className="-mb-2 h-9 justify-center">
-                                    <Field.Label>
-                                        <Label.Text className="text-app-label">{flows.moneyIOwe}</Label.Text>
-                                        <Label.Action>
-                                            <Switch
-                                                className="[--switch-thumb:white]"
-                                                checked={field.state.value}
-                                                onCheckedChange={field.handleChange}
-                                                size="xs"
-                                            />
-                                        </Label.Action>
-                                    </Field.Label>
-                                </Field>
+                                <MoneyGroup
+                                    amount={field.state.value}
+                                    codes={[currency]}
+                                    currency={currency}
+                                    error={amountTried && limitDraft.pending ? flows.amountRequired.value : undefined}
+                                    invalid={amountTried && limitDraft.pending}
+                                    label={flows.creditLimit}
+                                    onAmount={field.handleChange}
+                                    onDraft={limitDraft.report}
+                                />
                             )}
                         </form.Field>
-                    ) : null}
-                    {liability ? (
-                        <>
-                            <form.Field name="limit">
+                        <div className="grid grid-cols-2 gap-3">
+                            <form.Field name="statementDay">
                                 {(field) => (
-                                    <CurrencyAmountField
-                                        amount={field.state.value}
-                                        codes={codes}
-                                        currency={currency}
-                                        error={amountTried && limitDraft.pending ? flows.amountRequired : undefined}
-                                        invalid={amountTried && limitDraft.pending}
-                                        label={flows.creditLimit}
-                                        onAmount={field.handleChange}
-                                        onCurrency={pickCurrency}
-                                        onDraft={limitDraft.report}
+                                    <DayField
+                                        label={flows.statementCloses}
+                                        onChange={field.handleChange}
+                                        value={field.state.value}
                                     />
                                 )}
                             </form.Field>
-                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                                <form.Field name="statementDay">
-                                    {(field) => (
-                                        <DayField
-                                            label={flows.statementCloses}
-                                            onChange={field.handleChange}
-                                            value={field.state.value}
-                                        />
-                                    )}
-                                </form.Field>
-                                <form.Field name="paymentDay">
-                                    {(field) => (
-                                        <DayField
-                                            label={flows.paymentDue}
-                                            onChange={field.handleChange}
-                                            value={field.state.value}
-                                        />
-                                    )}
-                                </form.Field>
-                            </div>
-                        </>
-                    ) : null}
-                </form>
-                <AccountCapStatus
-                    before={before}
-                    caps={caps}
-                    counts={usage}
-                    currencyBlocked={currencyNotice}
-                    draft={draftNow}
-                    onGetPro={() => {
-                        onClose();
-                        openPaywall("currencies");
-                    }}
-                />
-            </Dialog.Body>
-            <Dialog.Footer>
+                            <form.Field name="paymentDay">
+                                {(field) => (
+                                    <DayField
+                                        label={flows.paymentDue}
+                                        onChange={field.handleChange}
+                                        value={field.state.value}
+                                    />
+                                )}
+                            </form.Field>
+                        </div>
+                    </>
+                ) : null}
                 {account ? <EditActions accountId={account.localId} onSwitch={onSwitch} /> : null}
-                <Button className={FOOTER_PILL} onClick={onClose} variant="secondary">
-                    {flows.cancel}
-                </Button>
-                <AccountSaveAction
-                    before={before}
-                    caps={caps}
-                    dim={dim}
-                    draft={draftNow}
-                    formId={id}
-                    onClose={onClose}
-                    recasting={recasting}
-                    saveLabel={card ? flows.saveCard : flows.saveAccount}
-                />
-            </Dialog.Footer>
-        </FlowDialog>
+            </form>
+            <AccountCapStatus
+                before={before}
+                caps={caps}
+                counts={usage}
+                currencyBlocked={currencyNotice}
+                draft={draftNow}
+                onGetPro={() => {
+                    closing();
+                    openPaywall("currencies");
+                }}
+            />
+        </DialogFrame>
     );
 }

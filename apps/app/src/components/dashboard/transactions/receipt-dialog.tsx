@@ -1,5 +1,6 @@
+import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
 import File01Icon from "@hugeicons/core-free-icons/File01Icon";
-import ImageAdd01Icon from "@hugeicons/core-free-icons/ImageAdd01Icon";
+import ReceiptTextIcon from "@hugeicons/core-free-icons/ReceiptTextIcon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useEventListener, useOnMount } from "@outlayr/shared/lifecycle";
 import { useRef, useState } from "react";
@@ -24,6 +25,7 @@ type Phase =
     | { file: File | null; kind: "failed"; reason: ScanFailure };
 
 const SECOND_TRY: ReadonlySet<ScanFailure> = new Set(["offline", "providerError", "invalidResponse", "rateLimited"]);
+const KILO = 1024;
 
 const fileIn = (items: Iterable<{ getAsFile?: () => File | null }> | FileList | null) => {
     for (const item of items ?? []) {
@@ -35,11 +37,20 @@ const fileIn = (items: Iterable<{ getAsFile?: () => File | null }> | FileList | 
     return null;
 };
 
+function fileSize(bytes: number) {
+    return bytes < KILO * KILO
+        ? `${bytes === 0 ? 0 : Math.max(1, Math.round(bytes / KILO))} KB`
+        : `${(bytes / KILO / KILO).toFixed(1)} MB`;
+}
+
 function FileBox({ file }: { file: File }) {
     return (
-        <div className="text-app-body flex min-h-12 items-center gap-2.5 border-y py-2">
+        <div className="flex min-h-12 items-center gap-2.5 border-y py-2">
             <HugeiconsIcon className="text-muted-foreground flex-none" icon={File01Icon} size={16} />
-            <span className="min-w-0 flex-1 truncate">{file.name}</span>
+            <span className="text-app-body min-w-0 flex-1 truncate">{file.name}</span>
+            <span className="text-muted-foreground text-app-label shrink-0 font-mono tabular-nums">
+                {fileSize(file.size)}
+            </span>
         </div>
     );
 }
@@ -49,7 +60,7 @@ function DropZone({ onChoose, onFile }: { onChoose: () => void; onFile: (file: F
     const [over, setOver] = useState(false);
     return (
         <button
-            className={`rounded-app-lg flex h-[180px] w-full flex-col items-center justify-center border border-dashed px-4 text-center transition-colors ${over ? "border-app-tint bg-app-tint/5" : "bg-app-fill border-app-ghost hover:border-app-edge"}`}
+            className={`rounded-app-lg flex min-h-40 w-full flex-col items-center justify-center gap-2 px-4 py-8 text-center transition-colors ${over ? "bg-app-tint/5" : "hover:bg-app-fill"}`}
             onClick={onChoose}
             onDragLeave={() => setOver(false)}
             onDragOver={(event) => {
@@ -66,9 +77,9 @@ function DropZone({ onChoose, onFile }: { onChoose: () => void; onFile: (file: F
             }}
             type="button"
         >
-            <HugeiconsIcon className="text-muted-foreground" icon={ImageAdd01Icon} size={22} />
-            <span className="text-app-body mt-2.5 font-medium">{drop}</span>
-            <span className="text-app-caption text-muted-foreground mt-1">{limit}</span>
+            <HugeiconsIcon className="text-muted-foreground" icon={ReceiptTextIcon} size={24} strokeWidth={1.6} />
+            <span className="text-app-label mt-1 font-medium">{drop}</span>
+            <span className="text-muted-foreground text-app-caption">{limit}</span>
         </button>
     );
 }
@@ -193,7 +204,7 @@ export function ReceiptDialog({
 
     let title: ReactNode = words.title;
     let body: ReactNode = null;
-    let footer: ReactNode = null;
+    let footer: ReactNode;
     if (phase.kind === "consent") {
         title = consentTitle;
         body = (
@@ -228,41 +239,45 @@ export function ReceiptDialog({
         );
         footer = (
             <>
-                <Button onClick={byHand} type="button" variant="secondary">
-                    {words.byHand}
+                <Button onClick={onClose} type="button" variant="secondary">
+                    {cancel}
                 </Button>
-                <Button onClick={choose} type="button">
+                <Button onClick={choose} type="button" variant="default">
                     {words.choose}
                 </Button>
             </>
         );
     } else if (phase.kind === "preparing" || phase.kind === "reading") {
         body = (
-            <div className="flex flex-col gap-3">
-                <FileBox file={phase.file} />
-                <p aria-live="polite" className="text-app-label text-muted-foreground">
+            <div className="flex min-h-10 items-center justify-between gap-3 border-y py-2">
+                <p aria-live="polite" className="text-app-label">
                     {phase.kind === "preparing" ? words.preparing : words.reading}
                 </p>
-            </div>
-        );
-        footer = (
-            <>
-                <Button onClick={stop} type="button" variant="secondary">
+                <Button className="text-muted-foreground gap-1" onClick={stop} size="sm" type="button" variant="ghost">
+                    <HugeiconsIcon icon={Cancel01Icon} size={15} />
                     {cancel}
                 </Button>
-                <Button onClick={byHand} type="button">
-                    {words.byHand}
-                </Button>
-            </>
+            </div>
         );
     } else {
         const { file, reason } = phase;
+        const retry = file !== null && SECOND_TRY.has(reason);
         body = (
             <div className="flex flex-col gap-3">
                 {file ? <FileBox file={file} /> : null}
                 <p className="text-app-warn text-app-label" role="alert">
                     {failures[reason]}
                 </p>
+                <Button
+                    className="text-muted-foreground hover:text-app-ink gap-1.5 self-center"
+                    onClick={choose}
+                    size="sm"
+                    type="button"
+                    variant="ghost"
+                >
+                    <HugeiconsIcon icon={ReceiptTextIcon} size={16} />
+                    {words.chooseAnother}
+                </Button>
             </div>
         );
         footer = (
@@ -277,28 +292,25 @@ export function ReceiptDialog({
                             openPaywall("captures");
                         }}
                         type="button"
-                        variant="secondary"
+                        variant="default"
                     >
                         {action.plan}
                     </Button>
-                ) : null}
-                {file && SECOND_TRY.has(reason) ? (
+                ) : (
                     <Button
                         onClick={() => {
-                            void read(file);
+                            if (retry && file) {
+                                void read(file);
+                            } else {
+                                choose();
+                            }
                         }}
                         type="button"
+                        variant="default"
                     >
-                        {words.retry}
+                        {retry ? words.retry : words.chooseAnother}
                     </Button>
-                ) : null}
-                <Button
-                    onClick={choose}
-                    type="button"
-                    variant={file && SECOND_TRY.has(reason) ? "secondary" : "default"}
-                >
-                    {words.chooseAnother}
-                </Button>
+                )}
             </>
         );
     }

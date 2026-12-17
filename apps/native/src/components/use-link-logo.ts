@@ -1,7 +1,7 @@
+import { readIdentityLink } from "@outlayr/shared/identity-link";
 import * as Effect from "effect/Effect";
 import { useRef, useState } from "react";
 
-import { readIdentityLink } from "@/domain/identity-link";
 import type { TranslationKey } from "@/i18n/catalog";
 import { useOnUnmount, useTimers } from "@/lib/lifecycle";
 import { checkLinkLogo, discardStoredPhoto, voidAppFlowCommand } from "@/state/entry-commands";

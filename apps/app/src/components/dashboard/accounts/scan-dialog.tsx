@@ -1,18 +1,14 @@
 import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
-import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
-import Image01Icon from "@hugeicons/core-free-icons/Image01Icon";
-import ImageAdd01Icon from "@hugeicons/core-free-icons/ImageAdd01Icon";
+import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
+import CreditCardIcon from "@hugeicons/core-free-icons/CreditCardIcon";
+import ReceiptTextIcon from "@hugeicons/core-free-icons/ReceiptTextIcon";
+import { HugeiconsIcon } from "@hugeicons/react";
 import type { ScanStatus } from "@outlayr/backend/confect/receiptScan.spec";
 import { api } from "@outlayr/backend/convex/_generated/api";
 import { AI_CONSENT_VERSION } from "@outlayr/money/contract";
 import { fullAccountCaps } from "@outlayr/money/free-limits";
 import { accountLook } from "@outlayr/money/ledger-log";
 import { useEventListener, useOnUnmount } from "@outlayr/shared/lifecycle";
-import { Alert } from "panelui-web/alert";
-import { Button } from "panelui-web/button";
-import { Dialog } from "panelui-web/dialog";
-import { Field } from "panelui-web/field";
-import { Select } from "panelui-web/select";
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
@@ -20,7 +16,10 @@ import { useIntlayer, useLocale } from "react-intlayer";
 import { AiConsentActions, AiConsentPrompt } from "@/components/dashboard/ai-consent-prompt";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { AccountTile } from "@/components/ledger/tiles";
-import { SelectContent } from "@/components/ui/select-content";
+import { Button } from "@/components/ui/button";
+import { DialogFrame } from "@/components/ui/dialog";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useProLocked } from "@/lib/account-state";
 import { allowPlanScan, hasPlanScanConsent } from "@/lib/ai-consent";
 import { convexClient } from "@/lib/convex";
@@ -28,7 +27,6 @@ import { openAccounts } from "@/lib/dashboard-series-ledger";
 import { scanImage, scannedSeed } from "@/lib/installment-scan";
 import { openPaywall } from "@/lib/paywall-trigger";
 
-import { FlowDialog } from "./fields";
 import type { AccountFlow } from "./flows";
 import { Glyph } from "./glyph";
 
@@ -55,31 +53,13 @@ const imageIn = (items: Iterable<{ getAsFile?: () => File | null; type: string }
     return null;
 };
 
-function FileBox({ file }: { file: File }) {
-    return (
-        <div className="bg-app-fill text-app-label rounded-app-lg flex min-h-20 items-center justify-center gap-2 border px-4">
-            <Glyph className="text-muted-foreground flex-none" icon={Image01Icon} size={18} />
-            <span className="min-w-0 wrap-anywhere">{file.name}</span>
-        </div>
-    );
-}
-
-function Reading({ file }: { file: File }) {
-    const { scan } = useIntlayer("dashboard-installments");
-    return (
-        <div className="flex flex-col gap-3">
-            <FileBox file={file} />
-            <output className="text-app-label">{scan.reading}</output>
-        </div>
-    );
-}
-
 function DropZone({ onChoose, onFile }: { onChoose: () => void; onFile: (file: File) => void }) {
     const { scan } = useIntlayer("dashboard-installments");
     const [over, setOver] = useState(false);
     return (
-        <div
-            className={`rounded-app-lg flex h-55 flex-col items-center justify-center border border-dashed px-6 text-center transition-colors ${over ? "border-primary bg-primary/5" : "bg-muted/30"}`}
+        <button
+            className={`rounded-app-lg flex min-h-40 w-full flex-col items-center justify-center gap-2 px-6 py-8 text-center transition-colors ${over ? "bg-app-tint/5" : "hover:bg-app-fill"}`}
+            onClick={onChoose}
             onDragLeave={() => setOver(false)}
             onDragOver={(event) => {
                 event.preventDefault();
@@ -93,14 +73,12 @@ function DropZone({ onChoose, onFile }: { onChoose: () => void; onFile: (file: F
                     onFile(file);
                 }
             }}
+            type="button"
         >
-            <Glyph className="text-muted-foreground" icon={ImageAdd01Icon} size={24} />
-            <p className="text-app-label mt-2.5 font-medium">{scan.intro}</p>
-            <p className="text-muted-foreground text-app-caption mt-1">{scan.drop}</p>
-            <Button className="mt-4" onClick={onChoose} size="sm" variant="outline">
-                {scan.choose}
-            </Button>
-        </div>
+            <HugeiconsIcon className="text-muted-foreground" icon={ReceiptTextIcon} size={24} strokeWidth={1.6} />
+            <span className="text-app-label mt-1 font-medium">{scan.intro}</span>
+            <span className="text-muted-foreground text-app-caption">{scan.drop}</span>
+        </button>
     );
 }
 
@@ -116,22 +94,23 @@ function AccountPick({
     const { scan } = useIntlayer("dashboard-installments");
     const chosen = cards.find((row) => row.localId === value);
     return (
-        <Field>
-            <Field.Label>{scan.account}</Field.Label>
+        <Field className="gap-1.5">
+            <FieldLabel>{scan.account}</FieldLabel>
             <Select
                 items={cards.map((row) => ({ label: row.name, value: row.localId }))}
                 onValueChange={(next) => next && onPick(next)}
                 value={value}
             >
-                <Select.Trigger icon={<Glyph icon={ArrowDown01Icon} size={16} />}>
+                <SelectTrigger>
                     {chosen ? <AccountTile account={accountLook(chosen)} size="sm" /> : null}
-                    <Select.Value />
-                </Select.Trigger>
+                    <SelectValue placeholder={scan.account.value} />
+                </SelectTrigger>
                 <SelectContent>
                     {cards.map((row) => (
-                        <Select.Item key={row.localId} value={row.localId}>
+                        <SelectItem key={row.localId} value={row.localId}>
+                            <AccountTile account={accountLook(row)} size="sm" />
                             {row.name}
-                        </Select.Item>
+                        </SelectItem>
                     ))}
                 </SelectContent>
             </Select>
@@ -142,15 +121,20 @@ function AccountPick({
 export function ScanDialog({
     accountId,
     onClose,
+    onExited,
     onSwitch,
+    open = true,
 }: {
     accountId?: string;
     onClose: () => void;
+    onExited?: () => void;
     onSwitch: (flow: AccountFlow) => void;
+    open?: boolean;
 }) {
     const { ledger } = useDashboard();
     const { locale } = useLocale();
     const { cancel, consent, scan } = useIntlayer("dashboard-installments");
+    const { title: consentTitle } = useIntlayer("ai-consent");
     const { action } = useIntlayer("dashboard-voice");
     const { flows } = useIntlayer("dashboard-accounts");
     const locked = useProLocked();
@@ -274,43 +258,19 @@ export function ScanDialog({
         setPhase({ kind: "pick" });
     };
 
+    let title: ReactNode = scan.title;
     let body: ReactNode = null;
+    let footer: ReactNode;
     if (phase.kind === "consent") {
-        body = <AiConsentPrompt feature={consent.planScan} fine={consent.fine} sends={consent.planScanSends} />;
-    } else if (cards.length === 0) {
-        body = <p className="text-muted-foreground text-app-label">{scan.noCard}</p>;
-    } else if (phase.kind === "pick") {
+        title = consentTitle;
         body = (
-            <div className="flex flex-col gap-4">
-                <AccountPick cards={cards} onPick={setPicked} value={picked} />
-                <DropZone
-                    onChoose={choose}
-                    onFile={(file) => {
-                        void read(file);
-                    }}
-                />
-            </div>
+            <AiConsentPrompt
+                feature={consent.planScan}
+                fine={consent.fine}
+                sends={consent.planScanSends}
+                showTitle={false}
+            />
         );
-    } else if (phase.kind === "reading") {
-        body = <Reading file={phase.file} key={phase.run} />;
-    } else if (phase.kind === "failed") {
-        body = (
-            <div className="flex flex-col gap-3">
-                <FileBox file={phase.file} />
-                <Alert tone="destructive" variant="plain">
-                    <Alert.Icon />
-                    <Alert.Title>{phase.message}</Alert.Title>
-                </Alert>
-            </div>
-        );
-    }
-
-    let footer: ReactNode = (
-        <Button onClick={phase.kind === "reading" ? back : onClose} variant="secondary">
-            {cancel}
-        </Button>
-    );
-    if (phase.kind === "consent") {
         footer = (
             <AiConsentActions
                 onAllow={() => {
@@ -321,61 +281,106 @@ export function ScanDialog({
             />
         );
     } else if (cards.length === 0) {
+        body = <p className="text-muted-foreground text-app-label">{scan.noCard}</p>;
         footer = (
             <>
-                <Button onClick={onClose} variant="secondary">
+                <Button onClick={onClose} type="button" variant="secondary">
                     {cancel}
                 </Button>
-                <Button onClick={createCard}>
+                <Button onClick={createCard} type="button" variant="default">
                     <Glyph icon={Add01Icon} size={16} />
                     {flows.cardOrLoan}
                 </Button>
             </>
         );
-    } else if (phase.kind === "failed") {
+    } else if (phase.kind === "pick") {
+        body = (
+            <div className="flex flex-col gap-3">
+                <AccountPick cards={cards} onPick={setPicked} value={picked} />
+                <DropZone
+                    onChoose={choose}
+                    onFile={(file) => {
+                        void read(file);
+                    }}
+                />
+            </div>
+        );
         footer = (
             <>
-                <Button className="sm:me-auto" onClick={back} variant="secondary">
-                    {scan.chooseAccount}
-                </Button>
-                {phase.reason === "notEntitled" ? (
-                    <Button
-                        onClick={() => {
-                            onClose();
-                            openPaywall("captures");
-                        }}
-                        variant="outline"
-                    >
-                        {action.plan}
-                    </Button>
-                ) : null}
-                <Button onClick={onClose} variant="secondary">
+                <Button onClick={onClose} type="button" variant="secondary">
                     {cancel}
                 </Button>
-                <Button onClick={choose}>{scan.choose}</Button>
+                <Button onClick={choose} type="button" variant="default">
+                    {scan.choose}
+                </Button>
             </>
+        );
+    } else if (phase.kind === "reading") {
+        body = (
+            <div className="flex min-h-10 items-center justify-between gap-3 border-y py-2">
+                <output className="text-app-label">{scan.reading}</output>
+                <Button className="text-muted-foreground gap-1" onClick={back} size="sm" type="button" variant="ghost">
+                    <HugeiconsIcon icon={Cancel01Icon} size={15} />
+                    {cancel}
+                </Button>
+            </div>
+        );
+    } else if (phase.kind === "failed") {
+        body = (
+            <div className="flex flex-col gap-3">
+                <p className="text-app-warn text-app-label" role="alert">
+                    {phase.message}
+                </p>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <Button className="gap-1.5" onClick={back} size="sm" type="button" variant="ghost">
+                        <HugeiconsIcon icon={CreditCardIcon} size={16} />
+                        {scan.chooseAccount}
+                    </Button>
+                    {phase.reason === "notEntitled" ? (
+                        <Button
+                            className="gap-1.5"
+                            onClick={() => {
+                                onClose();
+                                openPaywall("captures");
+                            }}
+                            size="sm"
+                            type="button"
+                            variant="ghost"
+                        >
+                            {action.plan}
+                        </Button>
+                    ) : null}
+                    <Button className="gap-1.5" onClick={choose} size="sm" type="button" variant="ghost">
+                        <HugeiconsIcon icon={ReceiptTextIcon} size={16} />
+                        {scan.choose}
+                    </Button>
+                </div>
+            </div>
         );
     }
 
     return (
-        <FlowDialog label={scan.title}>
-            <Dialog.Body>
-                {body}
-                <input
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(event) => {
-                        const file = imageIn(event.target.files);
-                        event.target.value = "";
-                        if (file) {
-                            void read(file);
-                        }
-                    }}
-                    ref={input}
-                    type="file"
-                />
-            </Dialog.Body>
-            <Dialog.Footer>{footer}</Dialog.Footer>
-        </FlowDialog>
+        <DialogFrame
+            footer={footer}
+            onOpenChange={(next) => (next ? null : onClose())}
+            onOpenChangeComplete={(next) => (next ? null : onExited?.())}
+            open={open}
+            title={title}
+        >
+            {body}
+            <input
+                accept="image/*"
+                className="hidden"
+                onChange={(event) => {
+                    const file = imageIn(event.target.files);
+                    event.target.value = "";
+                    if (file) {
+                        void read(file);
+                    }
+                }}
+                ref={input}
+                type="file"
+            />
+        </DialogFrame>
     );
 }

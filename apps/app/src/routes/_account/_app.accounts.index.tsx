@@ -21,5 +21,5 @@ function Accounts() {
             search: (prev) => ({ ...prev, ...next }),
             to: ".",
         });
-    return <AccountsScreen account={search.account} onSearch={onSearch} tab={search.tab ?? "all"} />;
+    return <AccountsScreen onSearch={onSearch} tab={search.tab ?? "open"} />;
 }

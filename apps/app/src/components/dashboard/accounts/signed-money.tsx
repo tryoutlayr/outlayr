@@ -41,7 +41,7 @@ export function SignedMoney({
             currency={currency}
             detail={
                 <label className="text-app-caption flex items-center gap-2">
-                    <Switch checked={negative} onCheckedChange={onNegative} size="xs" />
+                    <Switch checked={negative} onCheckedChange={onNegative} />
                     {flows.negativeBalance}
                 </label>
             }

@@ -1,25 +1,34 @@
 import { Select as BaseSelect } from "@base-ui/react/select";
-import type { Select } from "panelui-web/select";
 import type { ComponentProps } from "react";
 
 import { cn } from "@/lib/utils";
+
+type SelectContentProps = ComponentProps<typeof BaseSelect.Popup> &
+    Pick<
+        ComponentProps<typeof BaseSelect.Positioner>,
+        "align" | "alignItemWithTrigger" | "alignOffset" | "side" | "sideOffset"
+    > & {
+        container?: ComponentProps<typeof BaseSelect.Portal>["container"];
+    };
 
 /** The list opens below the trigger on the float surface, never over it. */
 export function SelectContent({
     className,
     align = "start",
     alignItemWithTrigger = false,
+    alignOffset = 0,
     children,
     container,
     side = "bottom",
     sideOffset = 6,
     ...props
-}: ComponentProps<typeof Select.Content>) {
+}: SelectContentProps) {
     return (
         <BaseSelect.Portal container={container}>
             <BaseSelect.Positioner
                 align={align}
                 alignItemWithTrigger={alignItemWithTrigger}
+                alignOffset={alignOffset}
                 className="z-60 outline-none"
                 side={side}
                 sideOffset={sideOffset}

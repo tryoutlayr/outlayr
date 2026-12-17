@@ -12,7 +12,6 @@
 @source "../node_modules/panelui-web/dist/components/badge/index.js";
 @source "../node_modules/panelui-web/dist/components/bar-chart/index.js";
 @source "../node_modules/panelui-web/dist/components/button/index.js";
-@source "../node_modules/panelui-web/dist/components/checkbox/index.js";
 @source "../node_modules/panelui-web/dist/components/chip/index.js";
 @source "../node_modules/panelui-web/dist/components/choice-cards/index.js";
 @source "../node_modules/panelui-web/dist/components/combobox/index.js";
@@ -27,17 +26,14 @@
 @source "../node_modules/panelui-web/dist/components/label/index.js";
 @source "../node_modules/panelui-web/dist/components/menu/index.js";
 @source "../node_modules/panelui-web/dist/components/plot/index.js";
-@source "../node_modules/panelui-web/dist/components/radio-group/index.js";
 @source "../node_modules/panelui-web/dist/components/rolling-number/index.js";
 @source "../node_modules/panelui-web/dist/components/sankey-chart/index.js";
 @source "../node_modules/panelui-web/dist/components/scroll-area/index.js";
 @source "../node_modules/panelui-web/dist/components/select/index.js";
 @source "../node_modules/panelui-web/dist/components/sheet/index.js";
 @source "../node_modules/panelui-web/dist/components/spinner/index.js";
-@source "../node_modules/panelui-web/dist/components/switch/index.js";
 @source "../node_modules/panelui-web/dist/components/table/index.js";
 @source "../node_modules/panelui-web/dist/components/tabs/index.js";
-@source "../node_modules/panelui-web/dist/components/textarea/index.js";
 @source "../node_modules/panelui-web/dist/components/toast/index.js";
 /* A group-has rule makes Chrome restyle the whole page on any DOM change, 20ms a frame while a toast types its
    title. The app renders none of these parts, and TextField drops its help line itself when an error shows. */
@@ -1021,6 +1017,20 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
 [data-motion="dissolve"] [data-rows-enter] tbody tr {
     animation: none;
     transition: none;
+}
+
+.app-page-in {
+    animation: app-dissolve-in var(--duration-app-dissolve) var(--ease-app-dissolve) both;
+}
+
+/* A route view transition owns the page entrance; nested page and row reveals would fight it. */
+html:active-view-transition-type(push-left, dissolve) :is(.app-page-in, .app-rise-in) {
+    animation: none;
+}
+
+/* Skullet draws static bones from the real screen; nothing inside the ghost may animate. */
+[skullet-loading] :is(.app-page-in, .app-rise-in, .app-row-in, [data-motion="dissolve"]) {
+    animation: none;
 }
 
 html:active-view-transition-type(push-left, dissolve) [data-scroll-restoration-id="dashboard-content"] {

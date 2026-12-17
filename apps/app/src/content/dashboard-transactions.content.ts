@@ -1309,6 +1309,17 @@ const dashboardTransactions = {
                 ja: "口座を作成",
                 ko: "계좌 만들기",
             }),
+            createAccountCta: t({
+                en: "Create an account",
+                de: "Konto anlegen",
+                es: "Crear una cuenta",
+                fr: "Créer un compte",
+                pt: "Criar uma conta",
+                it: "Crea un conto",
+                nl: "Een rekening aanmaken",
+                ja: "口座を作成",
+                ko: "계좌 만들기",
+            }),
             currency: t({
                 en: "Currency",
                 de: "Währung",

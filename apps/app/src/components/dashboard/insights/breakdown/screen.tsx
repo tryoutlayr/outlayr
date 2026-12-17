@@ -165,7 +165,7 @@ function Controls({ heat, onHeat, setCategory, setView, view }: ControlsProps) {
                     </Tabs>
                 ) : null}
                 <Label className="flex items-center gap-2" htmlFor="insights-heat">
-                    <Switch checked={heat} id="insights-heat" onCheckedChange={onHeat} size="sm" />
+                    <Switch checked={heat} id="insights-heat" onCheckedChange={onHeat} />
                     <Label.Text className="text-app-label">{copy.heat}</Label.Text>
                 </Label>
             </div>

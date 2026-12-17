@@ -1,22 +1,25 @@
-import ArrowDataTransferHorizontalIcon from "@hugeicons/core-free-icons/ArrowDataTransferHorizontalIcon";
-import CalendarCheckIn01Icon from "@hugeicons/core-free-icons/CalendarCheckIn01Icon";
-import SafeIcon from "@hugeicons/core-free-icons/SafeIcon";
-import TransactionHistoryIcon from "@hugeicons/core-free-icons/TransactionHistoryIcon";
 import { useNavigate } from "@tanstack/react-router";
-import { Button } from "panelui-web/button";
-import { Dialog } from "panelui-web/dialog";
+import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 import { Skeleton } from "skullet/react";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { archivedAccount, deletedAccount } from "@/lib/account-writes";
 import type { LedgerBooks } from "@/lib/ledger-books";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { viewTransition } from "@/lib/motion";
 
-import { Fact, FlowDialog } from "./fields";
-import { Glyph } from "./glyph";
 import { accountFacts, heldBalance, netAfterDelete } from "./model";
 import type { AccountFacts } from "./model";
 
@@ -31,7 +34,26 @@ const sampleFacts = (balance: number): AccountFacts => ({
     transfers: 0,
 });
 
-export function ArchiveDialog({ account, onClose }: { account: Account; onClose: () => void }) {
+function Row({ children, label }: { children: ReactNode; label: ReactNode }) {
+    return (
+        <div className="text-app-label flex min-h-9 items-center justify-between gap-3 border-b py-1.5 last:border-b-0">
+            <span className="text-muted-foreground min-w-0">{label}</span>
+            <span className="dash-figure shrink-0 font-mono whitespace-nowrap tabular-nums">{children}</span>
+        </div>
+    );
+}
+
+export function ArchiveDialog({
+    account,
+    onClose,
+    onExited,
+    open,
+}: {
+    account: Account;
+    onClose: () => void;
+    onExited?: () => void;
+    open: boolean;
+}) {
     const { ledger } = useDashboard();
     const committer = useLedgerCommitter();
     const { flows } = useIntlayer("dashboard-accounts");
@@ -49,33 +71,48 @@ export function ArchiveDialog({ account, onClose }: { account: Account; onClose:
         });
     };
     return (
-        <FlowDialog label={flows.archiveTitle({ name: account.name })}>
-            <Dialog.Body className="gap-3">
-                <Dialog.Description className="text-wrap">{flows.archiveBody}</Dialog.Description>
+        <AlertDialog
+            onOpenChange={(next) => (next ? null : onClose())}
+            onOpenChangeComplete={(next) => (next ? null : onExited?.())}
+            open={open}
+        >
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>{flows.archiveTitle({ name: account.name })}</AlertDialogTitle>
+                    <AlertDialogDescription className="text-wrap">{flows.archiveBody}</AlertDialogDescription>
+                </AlertDialogHeader>
                 <Skeleton loading={known === null}>
                     <div>
-                        <Fact label={flows.balance}>{money(facts.balance, account.currency)}</Fact>
-                        <Fact label={flows.transactionsKept}>{facts.transactions}</Fact>
-                        <Fact label={flows.netWorthAfter}>{money(facts.netAfter, ledger.currency)}</Fact>
+                        <Row label={flows.balance}>{money(facts.balance, account.currency)}</Row>
+                        <Row label={flows.transactionsKept}>{facts.transactions}</Row>
+                        <Row label={flows.netWorthAfter}>{money(facts.netAfter, ledger.currency)}</Row>
                     </div>
                 </Skeleton>
-            </Dialog.Body>
-            <Dialog.Footer>
-                <Button onClick={onClose} variant="secondary">
-                    {flows.cancel}
-                </Button>
-                <Button disabled={known === null} onClick={archive}>
-                    {flows.archive}
-                </Button>
-            </Dialog.Footer>
-        </FlowDialog>
+                <AlertDialogFooter className="grid grid-cols-2 gap-2">
+                    <AlertDialogCancel variant="secondary">{flows.cancel}</AlertDialogCancel>
+                    <AlertDialogAction disabled={known === null} onClick={archive} variant="default">
+                        {flows.archive}
+                    </AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
     );
 }
 
-export function DeleteDialog({ account, onClose }: { account: Account; onClose: () => void }) {
+export function DeleteDialog({
+    account,
+    onClose,
+    onExited,
+    open,
+}: {
+    account: Account;
+    onClose: () => void;
+    onExited?: () => void;
+    open: boolean;
+}) {
     const { ledger } = useDashboard();
     const committer = useLedgerCommitter();
-    const { actions, flows } = useIntlayer("dashboard-accounts");
+    const { flows } = useIntlayer("dashboard-accounts");
     const { money } = useDisplayFormat();
     const navigate = useNavigate();
     const known = accountFacts(ledger, account.localId);
@@ -86,92 +123,48 @@ export function DeleteDialog({ account, onClose }: { account: Account; onClose: 
         onClose();
         committer.commitWithUndo(rows, {
             after: navigate({ to: "/accounts", viewTransition: viewTransition("push-left", { back: true }) }),
-            detail: nothing ? undefined : flows.deleteBody.value,
+            detail: nothing ? undefined : flows.deleteToastDetail.value,
             failed: flows.deleteFailed({ name: account.name }).value,
             text: flows.deletedToast.value,
         });
     };
     return (
-        <FlowDialog label={flows.deleteTitle({ name: account.name })}>
-            <Dialog.Body className={nothing ? "gap-3" : "gap-2.5"}>
-                <Dialog.Description className="text-wrap">
-                    {nothing ? flows.deleteEmptyBody : flows.deleteBody}
-                </Dialog.Description>
+        <AlertDialog
+            onOpenChange={(next) => (next ? null : onClose())}
+            onOpenChangeComplete={(next) => (next ? null : onExited?.())}
+            open={open}
+        >
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>{flows.deleteTitle({ name: account.name })}</AlertDialogTitle>
+                    <AlertDialogDescription className="text-wrap">
+                        {nothing ? flows.deleteEmptyBody : flows.deleteBody}
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
                 <Skeleton loading={known === null}>
                     <div>
                         {nothing ? (
-                            <Fact label={flows.balance}>{money(facts.balance, account.currency)}</Fact>
+                            <Row label={flows.balance}>{money(facts.balance, account.currency)}</Row>
                         ) : (
                             <>
-                                <Fact
-                                    label={
-                                        <>
-                                            <Glyph
-                                                className="text-muted-foreground"
-                                                icon={TransactionHistoryIcon}
-                                                size={15}
-                                            />
-                                            <span className="text-foreground">{flows.transactionsKeptRow}</span>
-                                        </>
-                                    }
-                                >
-                                    {facts.transactions}
-                                </Fact>
-                                <Fact
-                                    label={
-                                        <>
-                                            <Glyph
-                                                className="text-muted-foreground"
-                                                icon={ArrowDataTransferHorizontalIcon}
-                                                size={15}
-                                            />
-                                            <span className="text-foreground">{flows.transfersDeleted}</span>
-                                        </>
-                                    }
-                                >
-                                    {facts.transfers}
-                                </Fact>
-                                <Fact
-                                    label={
-                                        <>
-                                            <Glyph
-                                                className="text-muted-foreground"
-                                                icon={CalendarCheckIn01Icon}
-                                                size={15}
-                                            />
-                                            <span className="text-foreground">{flows.plansDeleted}</span>
-                                        </>
-                                    }
-                                >
-                                    {facts.plans}
-                                </Fact>
+                                <Row label={flows.transactionsKept}>{facts.transactions}</Row>
+                                <Row label={flows.transfersDeleted}>{facts.transfers}</Row>
+                                <Row label={flows.plansDeleted}>{facts.plans}</Row>
+                                <Row label={flows.adjustmentsDeleted}>{facts.adjustments}</Row>
                             </>
                         )}
-                        <Fact
-                            label={
-                                nothing ? (
-                                    flows.netWorthAfter
-                                ) : (
-                                    <>
-                                        <Glyph className="text-muted-foreground" icon={SafeIcon} size={15} />
-                                        <span className="text-foreground">{flows.netWorthAfter}</span>
-                                    </>
-                                )
-                            }
-                        >
+                        <Row label={flows.netWorthAfter}>
                             {money(netAfterDelete(ledger, account) ?? 0, ledger.currency)}
-                        </Fact>
+                        </Row>
                     </div>
                 </Skeleton>
-            </Dialog.Body>
-            <Dialog.Footer>
-                <Button onClick={onClose} variant="secondary">
-                    {flows.cancel}
-                </Button>
-                <Button disabled={known === null} onClick={remove} variant="destructive">
-                    {nothing ? actions.delete : flows.deleteAccount}
-                </Button>
-            </Dialog.Footer>
-        </FlowDialog>
+                <AlertDialogFooter className="grid grid-cols-2 gap-2">
+                    <AlertDialogCancel variant="secondary">{flows.cancel}</AlertDialogCancel>
+                    <AlertDialogAction disabled={known === null} onClick={remove} variant="destructive">
+                        {flows.deleteAccount}
+                    </AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
     );
 }

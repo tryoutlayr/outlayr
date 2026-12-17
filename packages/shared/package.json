@@ -9,6 +9,7 @@
         "./consent-banner": "./src/consent-banner.tsx",
         "./exception-noise": "./src/exception-noise.ts",
         "./i18n": "./src/i18n.ts",
+        "./identity-link": "./src/identity-link.ts",
         "./lifecycle": "./src/lifecycle.ts",
         "./referral": "./src/referral.ts",
         "./theme": "./src/theme.ts",

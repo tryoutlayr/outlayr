@@ -1,253 +1,316 @@
 import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
-import AlertCircleIcon from "@hugeicons/core-free-icons/AlertCircleIcon";
 import Archive02Icon from "@hugeicons/core-free-icons/Archive02Icon";
 import ArrowDataTransferHorizontalIcon from "@hugeicons/core-free-icons/ArrowDataTransferHorizontalIcon";
-import ArrowDownLeft01Icon from "@hugeicons/core-free-icons/ArrowDownLeft01Icon";
 import ArrowLeft02Icon from "@hugeicons/core-free-icons/ArrowLeft02Icon";
-import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
 import ArrowUpRight01Icon from "@hugeicons/core-free-icons/ArrowUpRight01Icon";
 import BalanceScaleIcon from "@hugeicons/core-free-icons/BalanceScaleIcon";
 import BankIcon from "@hugeicons/core-free-icons/BankIcon";
-import Calendar03Icon from "@hugeicons/core-free-icons/Calendar03Icon";
-import CalendarCheckIn01Icon from "@hugeicons/core-free-icons/CalendarCheckIn01Icon";
-import CheckmarkCircle02Icon from "@hugeicons/core-free-icons/CheckmarkCircle02Icon";
 import Clock01Icon from "@hugeicons/core-free-icons/Clock01Icon";
-import CreditCardIcon from "@hugeicons/core-free-icons/CreditCardIcon";
 import Delete02Icon from "@hugeicons/core-free-icons/Delete02Icon";
-import Flag01Icon from "@hugeicons/core-free-icons/Flag01Icon";
-import ImageAdd01Icon from "@hugeicons/core-free-icons/ImageAdd01Icon";
-import MoreVerticalIcon from "@hugeicons/core-free-icons/MoreVerticalIcon";
-import Note01Icon from "@hugeicons/core-free-icons/Note01Icon";
+import Invoice01Icon from "@hugeicons/core-free-icons/Invoice01Icon";
+import MoreHorizontalCircle01Icon from "@hugeicons/core-free-icons/MoreHorizontalCircle01Icon";
+import MoreHorizontalIcon from "@hugeicons/core-free-icons/MoreHorizontalIcon";
 import PencilEdit01Icon from "@hugeicons/core-free-icons/PencilEdit01Icon";
-import SafeIcon from "@hugeicons/core-free-icons/SafeIcon";
 import Tag01Icon from "@hugeicons/core-free-icons/Tag01Icon";
 import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
-import Upload04Icon from "@hugeicons/core-free-icons/Upload04Icon";
+import TransactionHistoryIcon from "@hugeicons/core-free-icons/TransactionHistoryIcon";
+import { decimalsFor } from "@outlayr/money/currency";
+import { entryLook } from "@outlayr/money/ledger-log";
 import { isoDay } from "@outlayr/money/ledger-zone";
+import { roundMoney } from "@outlayr/money/round";
+import { useMirror } from "@outlayr/shared/lifecycle";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Badge } from "panelui-web/badge";
-import { Button } from "panelui-web/button";
-import { Chip } from "panelui-web/chip";
-import { Frame } from "panelui-web/frame";
-import { Menu } from "panelui-web/menu";
-import { Table } from "panelui-web/table";
 import { Toast } from "panelui-web/toast";
-import { Fragment, useState } from "react";
+import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
 import { DebtFlowsProvider } from "@/components/dashboard/debts/debt-flows";
 import { useDebtFlows } from "@/components/dashboard/debts/flow-context";
 import { takesPayoffPlan } from "@/components/dashboard/debts/model";
-import { Empty } from "@/components/dashboard/home/empty";
-import { timeOfDay, titled, useDateFormat, useMonthYear, useWholeMoney } from "@/components/dashboard/home/format";
+import { timeOfDay, titled, useDateFormat, useMonthYear } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
-import { PageBar } from "@/components/dashboard/shell/page-bar";
+import { StatusBars } from "@/components/dashboard/shell/status-bars";
 import { EntrySheet } from "@/components/dashboard/transactions/entry-sheet";
 import type { EntryStart } from "@/components/dashboard/transactions/entry-sheet";
 import { rowOf } from "@/components/dashboard/transactions/model";
+import { RollingMoney } from "@/components/dashboard/transactions/rolling-money";
 import { deleteToasts, useDeleteEntries } from "@/components/dashboard/transactions/use-delete";
+import { CATEGORY_ICONS } from "@/components/ledger/category-icons";
 import { AccountTile } from "@/components/ledger/tiles";
-import { MenuContent } from "@/components/ui/menu-content";
+import { Button } from "@/components/ui/button";
+import { DialogFrame } from "@/components/ui/dialog";
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Progress } from "@/components/ui/progress";
 import { bankOverviewQuery } from "@/lib/account-state";
 import { checkedAccount } from "@/lib/account-writes";
 import { bankBalanceGap, linkedBankForAccount } from "@/lib/bank-balance";
 import { editableDoc } from "@/lib/bulk-writes";
+import { currencyOptionsFor } from "@/lib/currency-pick";
 import { openAccounts } from "@/lib/dashboard-series-ledger";
-import type { Ledger } from "@/lib/dashboard-series-ledger";
 import { isPlanPurchase } from "@/lib/entry-writes";
 import { useNumberLocale } from "@/lib/exchange-locale";
 import { addDays } from "@/lib/ledger";
 import { useSyncedThrough } from "@/lib/ledger-db";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { viewTransition } from "@/lib/motion";
-import { wholePercentFormat } from "@/lib/percent-format";
-import { photoSrc } from "@/lib/photo-src";
+import { newTransferValues } from "@/lib/transfer-create";
+import { cn } from "@/lib/utils";
 
-import { UpcomingCard } from "./accounts-screen";
-import { Card, Cell, DataTable, Section, rateText } from "./accounts-ui";
-import { EntryTile } from "./entry-tile";
 import { useAccountFlows } from "./flows";
 import { Glyph } from "./glyph";
+import type { AccountEntry, AccountRow, WorthRange, PlanRow } from "./model";
 import {
     accountEntries,
-    monthsBetween,
-    plansOn,
     accountRows,
     accountSeries,
     balanceRows,
+    cardCreditUse,
+    cardPayAmounts,
+    checkBalances,
     checkedAge,
     flowsOf,
     inMain,
     isCard,
     monthStart,
+    openCycle,
+    periodChange,
     periodFlows,
+    plansOn,
     rangeDays,
     ratesFor,
     spentByCategory,
+    spentByCategoryAfter,
     statementOf,
 } from "./model";
-import type { AccountEntry, AccountRow, WorthRange } from "./model";
 import { moveTargets } from "./move-entries";
-import { Meter, MetricBand, MetricTile, PhoneItem, Segments, Trend, useCheckedText } from "./parts";
+import { Segments } from "./parts";
 import { WorthChart } from "./worth-chart";
 
 const DETAIL_CHART = 778 / 172;
 const FOREIGN_CHART = 778 / 256;
-const FIELD = "text-app-label flex min-h-9 items-center justify-between gap-3 border-b py-1.5 last:border-0";
+const LINK_BUTTON = "text-muted-foreground hover:text-app-ink -me-2 h-7 px-2";
+const ORDER_1 = "order-1 @[48rem]:order-[0]";
+const ORDER_2 = "order-2 @[48rem]:order-[0]";
+const ORDER_3 = "order-3 @[48rem]:order-[0]";
+const ORDER_4 = "order-4 @[48rem]:order-[0]";
+const ORDER_5 = "order-5 @[48rem]:order-[0]";
 
-const monthBack = (key: string, back: number) => {
-    const [year, month] = key.split("-").map(Number);
-    return new Date(Date.UTC(year ?? 0, (month ?? 1) - 1 - back, 15)).toISOString().slice(0, 7);
+const toneOf = (value: number) => {
+    if (value > 0) {
+        return "text-app-income";
+    }
+    if (value < 0) {
+        return "text-app-spend";
+    }
+    return "text-muted-foreground";
 };
 
-const lastDayOf = (key: string) => {
-    const [year, month] = key.split("-").map(Number);
-    return new Date(Date.UTC(year ?? 0, month ?? 1, 0)).toISOString().slice(0, 10);
-};
-
-function useMonthName() {
-    const date = useDateFormat();
+function useCurrencyName() {
     const { locale } = useLocale();
-    return (key: string) => titled(date.month(key), locale);
+    return (code: string) => currencyOptionsFor([code], locale)[0]?.label ?? code;
 }
 
-function DetailBar({ row }: { row: AccountRow }) {
-    const { ledger } = useDashboard();
-    const { actions, detail, flows } = useIntlayer("dashboard-accounts");
-    const { open } = useAccountFlows();
-    const { open: openDebt } = useDebtFlows();
-    const card = isCard(row);
-    const loan = row.kind === "liability" && !card;
-    const movable = flowsOf(ledger, row.id).length > 0 && movableFrom(ledger, row.id);
+function rateNumber(value: number, locale: string) {
+    return new Intl.NumberFormat(locale, {
+        maximumFractionDigits: 4,
+        minimumFractionDigits: Number.isInteger(value) ? 0 : 2,
+    }).format(value);
+}
+
+function SectionHead({ right, title }: { right?: ReactNode; title: ReactNode }) {
     return (
-        <PageBar
-            leading={
-                <Button
-                    aria-label={detail.back.value}
-                    className="mr-1"
-                    nativeButton={false}
-                    render={<Link to="/accounts" viewTransition={viewTransition("push-left", { back: true })} />}
-                    size="icon"
-                    variant="outline"
-                >
-                    <Glyph icon={ArrowLeft02Icon} className="text-muted-foreground" />
-                </Button>
-            }
-            title={
-                <span className="flex min-w-0 items-center gap-2">
-                    <AccountTile account={row.look} size="logo" />
-                    <span className="truncate">{row.name}</span>
-                    {row.currency === ledger.currency ? null : (
-                        <Badge className="ml-1 shrink-0 font-mono tabular-nums" variant="outline">
-                            {row.currency}
-                        </Badge>
-                    )}
+        <div className="flex min-h-9 items-center justify-between gap-3 border-b">
+            <h2 className="text-app-label min-w-0 font-semibold wrap-anywhere">{title}</h2>
+            {right}
+        </div>
+    );
+}
+
+function Section({
+    children,
+    className,
+    right,
+    title,
+}: {
+    children: ReactNode;
+    className?: string;
+    right?: ReactNode;
+    title: ReactNode;
+}) {
+    return (
+        <section className={cn("min-w-0", className)}>
+            <SectionHead right={right} title={title} />
+            {children}
+        </section>
+    );
+}
+
+function Line({
+    label,
+    strong = false,
+    tone = "",
+    value,
+}: {
+    label: ReactNode;
+    strong?: boolean;
+    tone?: string;
+    value: ReactNode;
+}) {
+    return (
+        <div className="text-app-label flex min-h-11 items-center justify-between gap-3 border-b py-2.5">
+            <span
+                className={cn("min-w-0 wrap-anywhere", strong ? "text-app-ink font-semibold" : "text-muted-foreground")}
+            >
+                {label}
+            </span>
+            <span
+                className={cn(
+                    "max-w-[65%] shrink-0 overflow-x-auto overflow-y-hidden font-mono font-medium whitespace-nowrap tabular-nums",
+                    strong && "font-semibold",
+                    tone
+                )}
+            >
+                {value}
+            </span>
+        </div>
+    );
+}
+
+function BandCell({
+    children,
+    figure,
+    label,
+    tone = "",
+}: {
+    children?: ReactNode;
+    figure: ReactNode;
+    label: ReactNode;
+    tone?: string;
+}) {
+    return (
+        <div className="grid min-w-0 gap-1">
+            <span className="text-app-label font-medium">{label}</span>
+            <span
+                className={cn(
+                    "text-app-figure block max-w-full min-w-0 overflow-x-auto overflow-y-hidden font-mono font-[550] tracking-tight whitespace-nowrap tabular-nums",
+                    tone
+                )}
+            >
+                {figure}
+            </span>
+            {children ? (
+                <span className="text-muted-foreground text-app-caption flex min-h-4 flex-wrap items-center gap-1.5">
+                    {children}
                 </span>
-            }
-        >
-            {loan ? null : (
-                <Button
-                    className="max-sm:hidden"
-                    onClick={() => open({ accountId: row.id, kind: card ? "purchase" : "check" })}
-                    variant="outline"
+            ) : null}
+        </div>
+    );
+}
+
+function BalanceBand({ row }: { row: AccountRow }) {
+    const { ledger } = useDashboard();
+    const { actions, books, detail } = useIntlayer("dashboard-accounts");
+    const date = useDateFormat();
+    const { open } = useAccountFlows();
+    const age = checkedAge(row.checkedAt, ledger);
+    const never = age.state === "never";
+    const stale = age.state === "stale";
+    const needsCheck = stale || never;
+    const { checkedAt } = row;
+    const flows = flowsOf(ledger, row.id);
+    const after = checkedAt === null ? flows : flows.filter((flow) => flow.at > checkedAt);
+    const { ledgerAt, since } = checkBalances(ledger, row);
+    const [historyOpen, setHistoryOpen] = useState(false);
+    const foreign = row.currency !== ledger.currency;
+    const priced = !foreign || ratesFor(ledger, [row.currency]).some((rate) => rate.rate > 0);
+    let checkedLine: ReactNode;
+    if (never) {
+        checkedLine = (
+            <span className="inline-flex items-center gap-1.5" data-motion="dissolve" key="never">
+                <Glyph icon={Clock01Icon} className="text-app-warn shrink-0" size={14} />
+                <span className="text-app-warn">{detail.notChecked}</span>
+            </span>
+        );
+    } else {
+        const at = row.checkedAt ?? ledger.now;
+        const day = date.day(isoDay(at, ledger.offsetAt(at)));
+        checkedLine = (
+            <span className="inline-flex items-center gap-1.5" data-motion="dissolve" key={day}>
+                <Glyph
+                    icon={stale ? Clock01Icon : Tick02Icon}
+                    className={cn("shrink-0", stale && "text-app-warn")}
+                    size={14}
+                />
+                <span className={cn(stale && "text-app-warn", "font-mono tabular-nums")}>{day}</span>
+            </span>
+        );
+    }
+    let balanceDetail: ReactNode;
+    if (!foreign) {
+        balanceDetail = <span className="font-mono tabular-nums">{row.currency}</span>;
+    } else if (priced) {
+        balanceDetail = (
+            <span className="font-mono tabular-nums">
+                <RollingMoney currency={ledger.currency} value={inMain(ledger, row.balance, row.currency).value} />{" "}
+                {ledger.currency}
+            </span>
+        );
+    } else {
+        balanceDetail = <span className="text-app-warn">{books.noRate}</span>;
+    }
+    return (
+        <>
+            <div className="grid grid-cols-2 gap-x-4 gap-y-4 border-b py-4 @[48rem]:grid-cols-3 @[48rem]:gap-x-0 @[48rem]:gap-y-0 @[48rem]:py-5.5">
+                <BandCell
+                    figure={<RollingMoney currency={row.currency} value={ledgerAt} />}
+                    label={never ? detail.opening : detail.ledgerAtCheck}
+                    tone="text-muted-foreground"
                 >
-                    <Glyph
-                        icon={card ? CalendarCheckIn01Icon : CheckmarkCircle02Icon}
-                        className="text-muted-foreground"
-                        size={16}
-                    />
-                    {card ? actions.newPurchase : actions.check}
-                </Button>
-            )}
-            {card ? (
-                <Button onClick={() => open({ accountId: row.id, kind: "transfer" })}>
-                    <Glyph icon={CreditCardIcon} size={16} />
-                    {detail.payCard}
-                </Button>
-            ) : (
-                <Button onClick={() => open({ accountId: row.id, kind: "entry" })}>
-                    <Glyph icon={Add01Icon} size={16} />
-                    {detail.addEntry}
-                </Button>
-            )}
-            <Menu>
-                <Menu.Trigger
-                    aria-label={actions.more({ name: row.name }).value}
-                    render={<Button size="icon" variant="outline" />}
-                >
-                    <Glyph icon={MoreVerticalIcon} className="text-muted-foreground" />
-                </Menu.Trigger>
-                <MenuContent align="end" className={card ? "w-58" : "w-50"} sideOffset={4}>
-                    <Menu.Item onClick={() => open({ accountId: row.id, kind: "edit" })}>
-                        <Glyph icon={PencilEdit01Icon} size={16} />
-                        {actions.edit}
-                    </Menu.Item>
-                    {card ? (
-                        <>
-                            <Menu.Item
-                                className="sm:hidden"
-                                onClick={() => open({ accountId: row.id, kind: "purchase" })}
-                            >
-                                <Glyph icon={CalendarCheckIn01Icon} size={16} />
-                                {actions.newPurchase}
-                            </Menu.Item>
-                            <Menu.Item onClick={() => open({ accountId: row.id, kind: "entry" })}>
-                                <Glyph icon={Add01Icon} size={16} />
-                                {detail.addEntry}
-                            </Menu.Item>
-                            <Menu.Item onClick={() => open({ accountId: row.id, kind: "scan" })}>
-                                <Glyph icon={ImageAdd01Icon} size={16} />
-                                {actions.importScreenshot}
-                            </Menu.Item>
-                            {takesPayoffPlan(row) ? (
-                                <Menu.Item onClick={() => openDebt({ accountId: row.id, kind: "plan" })}>
-                                    <Glyph icon={Flag01Icon} size={16} />
-                                    {actions.payOffBy}
-                                </Menu.Item>
-                            ) : null}
-                        </>
-                    ) : (
-                        <>
-                            <Menu.Item onClick={() => open({ accountId: row.id, kind: "transfer" })}>
-                                <Glyph icon={ArrowDataTransferHorizontalIcon} size={16} />
-                                {actions.transfer}
-                            </Menu.Item>
-                            {loan && takesPayoffPlan(row) ? (
-                                <Menu.Item onClick={() => openDebt({ accountId: row.id, kind: "plan" })}>
-                                    <Glyph icon={Flag01Icon} size={16} />
-                                    {actions.payOffBy}
-                                </Menu.Item>
-                            ) : null}
-                            <Menu.Item
-                                className={loan ? "" : "sm:hidden"}
-                                onClick={() => open({ accountId: row.id, kind: "check" })}
-                            >
-                                <Glyph icon={CheckmarkCircle02Icon} size={16} />
-                                {actions.check}
-                            </Menu.Item>
-                        </>
-                    )}
-                    {movable ? (
-                        <Menu.Item onClick={() => open({ accountId: row.id, kind: "move" })}>
-                            <Glyph icon={BankIcon} size={16} />
-                            {flows.moveTitle}
-                        </Menu.Item>
-                    ) : null}
-                    <Menu.Separator />
-                    <Menu.Item onClick={() => open({ accountId: row.id, kind: "archive" })}>
-                        <Glyph icon={Archive02Icon} size={16} />
-                        {flows.archive}
-                    </Menu.Item>
-                    <Menu.Item variant="destructive" onClick={() => open({ accountId: row.id, kind: "delete" })}>
-                        <Glyph icon={Delete02Icon} size={16} />
-                        {actions.delete}
-                    </Menu.Item>
-                </MenuContent>
-            </Menu>
-        </PageBar>
+                    {checkedLine}
+                </BandCell>
+                <div className="@[48rem]:border-app-rule @[48rem]:pl-app-gutter min-w-0 @[48rem]:border-l">
+                    <BandCell
+                        figure={<RollingMoney currency={row.currency} sign="always" value={since} />}
+                        label={detail.sinceCheck}
+                        tone={toneOf(since)}
+                    >
+                        <span>{detail.entryCount({ count: after.length })}</span>
+                    </BandCell>
+                </div>
+                <div className="@[48rem]:border-app-rule @[48rem]:pl-app-gutter col-span-2 flex min-w-0 items-start justify-between gap-4 @[48rem]:col-span-1 @[48rem]:items-center @[48rem]:border-l">
+                    <BandCell
+                        figure={<RollingMoney currency={row.currency} value={row.balance} />}
+                        label={isCard(row) || row.kind === "liability" ? detail.balance : detail.balanceNow}
+                        tone={row.balance < 0 ? "text-app-spend" : ""}
+                    >
+                        {balanceDetail}
+                    </BandCell>
+                    <div className="flex shrink-0 flex-col items-end gap-1">
+                        <Button
+                            className="mt-0.5 shrink-0 @[48rem]:mt-0"
+                            onClick={() => open({ accountId: row.id, kind: "check" })}
+                            variant={needsCheck ? "default" : "outline"}
+                        >
+                            {actions.check}
+                        </Button>
+                        <Button className={LINK_BUTTON} onClick={() => setHistoryOpen(true)} size="sm" variant="ghost">
+                            <Glyph icon={TransactionHistoryIcon} className="text-muted-foreground" size={15} />
+                            {detail.historyLink}
+                        </Button>
+                    </div>
+                </div>
+            </div>
+            <HistoryDialog onOpenChange={setHistoryOpen} open={historyOpen} row={row} />
+        </>
     );
 }
 
@@ -322,7 +385,7 @@ function BankSaysRow({ row }: { row: AccountRow }) {
         void commit.settled.then(() => setBusy(false));
     };
     return (
-        <div className="mt-3.5 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 border-b pb-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 border-b py-3">
             <Glyph icon={BankIcon} className="text-app-warn shrink-0" size={16} />
             <span className="text-app-label min-w-0 flex-1 basis-40 wrap-anywhere">
                 <span className="text-muted-foreground block">
@@ -338,260 +401,32 @@ function BankSaysRow({ row }: { row: AccountRow }) {
     );
 }
 
-function BankKpis({ row }: { row: AccountRow }) {
+function EntryGlyph({ entry }: { entry: AccountEntry }) {
     const { ledger } = useDashboard();
-    const { detail } = useIntlayer("dashboard-accounts");
-    const { money } = useDisplayFormat();
-    const date = useDateFormat();
-    const monthYear = useMonthYear();
-    const from = monthStart(ledger.today);
-    const flows = periodFlows(flowsOf(ledger, row.id), from, ledger.today, row.currency);
-    const period = date.month(ledger.today.slice(0, 7));
-    const entries = (count: number) => {
-        if (count === 0) {
-            return detail.noEntries({ period });
-        }
-        return count === 1 ? detail.entryIn({ period }) : detail.entriesIn({ count, period });
-    };
-    const total = flows.cameIn + flows.wentOut;
-    return (
-        <MetricBand>
-            <MetricTile
-                caption={detail.startedAt({
-                    amount: money(row.initialBalance, row.currency),
-                    date: monthYear(row.openedDay),
-                })}
-                color="var(--color-app-muted)"
-                icon={BankIcon}
-                label={detail.balance}
-                value={money(row.balance, row.currency)}
+    if (entry.kind !== "entry") {
+        return (
+            <Glyph
+                icon={entry.adjustment ? BalanceScaleIcon : ArrowDataTransferHorizontalIcon}
+                className="text-muted-foreground shrink-0"
+                size={18}
             />
-            <MetricTile
-                caption={entries(flows.entriesIn)}
-                color="var(--color-app-income)"
-                icon={ArrowDownLeft01Icon}
-                label={detail.cameIn}
-                ratio={total > 0 ? flows.cameIn / total : 0}
-                value={money(flows.cameIn, row.currency)}
-            />
-            <MetricTile
-                caption={entries(flows.entriesOut)}
-                color="var(--color-app-trace)"
-                icon={ArrowUpRight01Icon}
-                label={detail.wentOut}
-                ratio={total > 0 ? flows.wentOut / total : 0}
-                value={money(flows.wentOut, row.currency)}
-            />
-        </MetricBand>
-    );
-}
-
-function CardKpis({ row }: { row: AccountRow }) {
-    const { ledger } = useDashboard();
-    const { detail } = useIntlayer("dashboard-accounts");
-    const { money } = useDisplayFormat();
-    const { whole } = useWholeMoney(row.currency);
-    const percent = wholePercentFormat(useNumberLocale());
-    const date = useDateFormat();
-    const statement = statementOf(ledger, row);
-    const limit = row.creditLimit ?? 0;
-    const available = Math.max(0, limit + row.balance);
-    const availableShare = limit > 0 ? available / limit : 0;
-    const overdue = statement?.overdue === true;
-    let statementLine: ReactNode = null;
-    if (statement) {
-        statementLine = overdue
-            ? detail.overdueSince({ date: date.day(statement.cycle.dueOn) })
-            : detail.dueClosed({ closed: date.day(statement.cycle.closedOn), due: date.day(statement.cycle.dueOn) });
+        );
     }
-    return (
-        <MetricBand>
-            <MetricTile
-                caption={statement ? statementLine : detail.owedLine}
-                color={overdue ? "var(--color-app-spend)" : "var(--color-app-muted)"}
-                icon={CreditCardIcon}
-                label={detail.balance}
-                value={money(row.balance, row.currency)}
-            />
-            <MetricTile
-                caption={
-                    limit > 0 ? detail.ofLimit({ limit: whole(limit), percent: percent(availableShare) }) : undefined
-                }
-                color="var(--color-app-income)"
-                icon={SafeIcon}
-                label={detail.available}
-                ratio={availableShare}
-                value={limit > 0 ? money(available, row.currency) : "–"}
-            />
-            <MetricTile
-                caption={
-                    statement ? detail.nextClose({ date: date.day(statement.cycle.nextCloseOn) }) : detail.noStatement
-                }
-                color={overdue ? "var(--color-app-spend)" : "var(--color-app-warn)"}
-                icon={overdue ? AlertCircleIcon : Note01Icon}
-                label={detail.statement}
-                ratio={limit > 0 && statement?.due ? Math.min(1, statement.due / limit) : 0}
-                value={statement?.due === null || !statement ? "–" : money(statement.due, row.currency)}
-            />
-        </MetricBand>
-    );
-}
-
-function LoanKpis({ row }: { row: AccountRow }) {
-    const { columns, detail } = useIntlayer("dashboard-accounts");
-    const { money } = useDisplayFormat();
-    const monthYear = useMonthYear();
-    // Adjustments can change the balance without a payment, so compare with the opening balance.
-    const change = row.balance - row.initialBalance;
-    return (
-        <MetricBand>
-            <MetricTile
-                color="var(--color-app-trace)"
-                icon={BalanceScaleIcon}
-                label={detail.balance}
-                value={money(row.balance, row.currency)}
-            />
-            <MetricTile
-                caption={monthYear(row.openedDay)}
-                color="var(--color-app-muted)"
-                icon={BankIcon}
-                label={detail.opening}
-                value={money(row.initialBalance, row.currency)}
-            />
-            <MetricTile
-                color={change >= 0 ? "var(--color-app-income)" : "var(--color-app-spend)"}
-                icon={change >= 0 ? ArrowDownLeft01Icon : ArrowUpRight01Icon}
-                label={columns.change}
-                text={money(change, row.currency, "always")}
-                value={
-                    <span className={change >= 0 ? "text-app-income" : "text-app-spend"}>
-                        {money(change, row.currency, "always")}
-                    </span>
-                }
-            />
-        </MetricBand>
-    );
-}
-
-function HistoryCard({ row }: { row: AccountRow }) {
-    const { ledger } = useDashboard();
-    const { detail, range: copy } = useIntlayer("dashboard-accounts");
-    const { money } = useDisplayFormat();
-    const [range, setRange] = useState<WorthRange>("sixMonths");
-    const owes = row.kind !== "asset";
-    // A debt reads as what is owed, so the line climbs when it grows.
-    const days = rangeDays(ledger, range);
-    const first = days[0] ?? ledger.today;
-    const [opening, ...closes] = accountSeries(ledger, row.id, [addDays(first, -1), ...days]);
-    const data = [...(opening ? [{ ...opening, day: first }] : []), ...closes].map((point) => ({
-        ...point,
-        value: owes ? -point.value : point.value,
-    }));
-    const change = (data.at(-1)?.value ?? 0) - (data[0]?.value ?? 0);
-    const amount = money(change, row.currency, "always");
-    return (
-        <Section
-            action={
-                <Segments
-                    onPick={setRange}
-                    options={[
-                        { label: copy.month, value: "month" },
-                        { label: copy.quarter, value: "quarter" },
-                        { label: copy.sixMonths, value: "sixMonths" },
-                        { label: copy.year, value: "year" },
-                        { label: copy.all, value: "all" },
-                    ]}
-                    value={range}
-                />
-            }
-            title={
-                <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                    {detail.history}
-                    <Trend className="[&_svg]:hidden" goodWhenUp={!owes} value={change}>
-                        {owes ? detail.owed({ amount }).value : amount}
-                    </Trend>
-                </span>
-            }
-        >
-            <div data-motion="dissolve" key={range}>
-                <WorthChart
-                    aspectRatio={row.currency === ledger.currency ? DETAIL_CHART : FOREIGN_CHART}
-                    color="var(--color-app-worth)"
-                    currency={row.currency}
-                    data={data}
-                    label={detail.history.value}
-                    range={range}
-                />
-            </div>
-        </Section>
-    );
-}
-
-function EntryMenu({
-    entry,
-    name,
-    onDelete,
-    onOpen,
-}: {
-    entry: AccountEntry;
-    name: string;
-    onDelete: () => void;
-    onOpen: (start?: EntryStart) => void;
-}) {
-    const { actions } = useIntlayer("dashboard-accounts");
-    return (
-        <Menu>
-            <Menu.Trigger
-                aria-label={actions.more({ name }).value}
-                render={<Button className="text-muted-foreground -mx-2 -my-1" size="icon-sm" variant="ghost" />}
-            >
-                <Glyph icon={MoreVerticalIcon} size={17} />
-            </Menu.Trigger>
-            <MenuContent align="center" className="w-55" side="left" sideOffset={-6}>
-                <EntryActions entry={entry} onDelete={onDelete} onOpen={onOpen} />
-            </MenuContent>
-        </Menu>
-    );
-}
-
-function ChipMenu({
-    children,
-    icon,
-    label,
-    on,
-}: {
-    children: ReactNode;
-    icon: ReactNode;
-    label: ReactNode;
-    on: boolean;
-}) {
-    return (
-        <Menu>
-            <Menu.Trigger
-                render={
-                    <Chip
-                        className="h-auto min-h-8 max-w-full gap-1.5 py-1 text-start whitespace-normal"
-                        pressed={on}
-                        size="lg"
-                    />
-                }
-            >
-                {icon}
-                <span className="min-w-0 wrap-anywhere">{label}</span>
-            </Menu.Trigger>
-            <MenuContent className="max-h-80 w-50 overflow-y-auto" sideOffset={6}>
-                {children}
-            </MenuContent>
-        </Menu>
-    );
-}
-
-const check = (on: boolean) => (
-    <Glyph icon={Tick02Icon} className={`text-app-tint! ml-auto ${on ? "" : "invisible"}`} size={16} />
-);
-
-function ActionItem({ children, live, onPress }: { children: ReactNode; live: boolean; onPress: () => void }) {
-    return live ? <Menu.Item onClick={onPress}>{children}</Menu.Item> : <PhoneItem>{children}</PhoneItem>;
+    const source = ledger.books.transactions.find((row) => row.localId === entry.rowId);
+    const category = ledger.books.categories.find((row) => row.localId === source?.categoryId);
+    const look = source ? entryLook(source, category) : null;
+    const icon = look?.icon ? CATEGORY_ICONS.get(look.icon) : undefined;
+    if (icon) {
+        return <Glyph icon={icon} className="text-muted-foreground shrink-0" size={18} />;
+    }
+    if (look?.emoji) {
+        return (
+            <span aria-hidden className="shrink-0 text-base leading-none">
+                {look.emoji}
+            </span>
+        );
+    }
+    return <Glyph icon={MoreHorizontalCircle01Icon} className="text-muted-foreground shrink-0" size={18} />;
 }
 
 function EntryActions({
@@ -612,66 +447,161 @@ function EntryActions({
     const planPurchase = doc !== undefined && isPlanPurchase(ledger.books, doc);
     return (
         <>
-            <ActionItem live={!entry.outside} onPress={() => onOpen()}>
+            <DropdownMenuItem disabled={entry.outside} onClick={() => onOpen()}>
                 <Glyph icon={ArrowUpRight01Icon} size={16} />
                 {actions.open}
-            </ActionItem>
-            <ActionItem live={editable} onPress={() => onOpen("edit")}>
+            </DropdownMenuItem>
+            <DropdownMenuItem disabled={!editable} onClick={() => onOpen("edit")}>
                 <Glyph icon={PencilEdit01Icon} size={16} />
                 {actions.edit}
-            </ActionItem>
+            </DropdownMenuItem>
             {isEntry || entry.outside ? (
-                <ActionItem live={editable} onPress={() => onOpen("category")}>
+                <DropdownMenuItem disabled={!editable} onClick={() => onOpen("category")}>
                     <Glyph icon={Tag01Icon} size={16} />
                     {actions.changeCategory}
-                </ActionItem>
+                </DropdownMenuItem>
             ) : null}
             {!planPurchase && (isEntry || entry.outside) && openAccounts(ledger.books).length > 1 ? (
-                <ActionItem live={editable} onPress={() => onOpen("account")}>
+                <DropdownMenuItem disabled={!editable} onClick={() => onOpen("account")}>
                     <Glyph icon={BankIcon} size={16} />
                     {actions.moveToAccount}
-                </ActionItem>
+                </DropdownMenuItem>
             ) : null}
-            <Menu.Separator />
-            {entry.outside ? (
-                <PhoneItem>
-                    <Glyph icon={Delete02Icon} size={16} />
-                    {actions.delete}
-                </PhoneItem>
-            ) : (
-                <Menu.Item onClick={onDelete} variant="destructive">
-                    <Glyph icon={Delete02Icon} size={16} />
-                    {actions.delete}
-                </Menu.Item>
-            )}
+            <DropdownMenuSeparator />
+            <DropdownMenuItem disabled={entry.outside} onClick={onDelete} variant="destructive">
+                <Glyph icon={Delete02Icon} size={16} />
+                {actions.delete}
+            </DropdownMenuItem>
         </>
     );
 }
 
-function TransactionsCard({ row }: { row: AccountRow }) {
+function EntryMenu({
+    entry,
+    name,
+    onDelete,
+    onOpen,
+}: {
+    entry: AccountEntry;
+    name: string;
+    onDelete: () => void;
+    onOpen: (start?: EntryStart) => void;
+}) {
+    const { actions } = useIntlayer("dashboard-accounts");
+    return (
+        <DropdownMenu>
+            <DropdownMenuTrigger
+                render={
+                    <Button
+                        aria-label={actions.more({ name }).value}
+                        className="text-muted-foreground relative z-10 opacity-0 transition-opacity group-focus-within/row:opacity-100 group-hover/row:opacity-100 focus-visible:opacity-100 data-popup-open:opacity-100 pointer-coarse:opacity-100"
+                        size="icon-sm"
+                        variant="ghost"
+                    />
+                }
+            >
+                <Glyph icon={MoreHorizontalIcon} size={17} />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-55" sideOffset={4}>
+                <EntryActions entry={entry} onDelete={onDelete} onOpen={onOpen} />
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+}
+
+function EntryLine({
+    entry,
+    foreign,
+    onDelete,
+    onOpen,
+    row,
+}: {
+    entry: AccountEntry;
+    foreign: boolean;
+    onDelete: () => void;
+    onOpen: (start?: EntryStart) => void;
+    row: AccountRow;
+}) {
     const { ledger } = useDashboard();
-    const { actions, columns, detail, list } = useIntlayer("dashboard-accounts");
-    const { clockTime, money } = useDisplayFormat();
+    const { detail, list } = useIntlayer("dashboard-accounts");
+    const { money } = useDisplayFormat();
     const date = useDateFormat();
-    const monthName = useMonthName();
-    const current = ledger.today.slice(0, 7);
-    const [month, setMonth] = useState(current);
-    const [category, setCategory] = useState<string | null>(null);
+    const found = entry.categoryId ? ledger.categories.get(entry.categoryId) : undefined;
+    const otherName = entry.other ? (ledger.accounts.get(entry.other)?.name ?? "") : "";
+    let title: ReactNode = entry.title;
+    if (entry.adjustment) {
+        title = detail.adjustmentRow;
+    } else if (entry.kind === "outbound") {
+        title = list.transferTo({ name: otherName });
+    } else if (entry.kind === "inbound") {
+        title = entry.other ? detail.fromName({ name: otherName }) : detail.transfer;
+    }
+    let category: ReactNode = entry.kind === "entry" ? detail.category : detail.transfer;
+    let dot = entry.kind === "entry" ? "var(--color-app-muted)" : "var(--color-app-worth)";
+    if (found) {
+        category = found.name;
+        dot = found.color;
+    } else if (entry.adjustment) {
+        category = detail.adjustmentChip;
+        dot = "var(--color-app-muted)";
+    }
+    const converted = entry.main ?? inMain(ledger, entry.value, row.currency).value;
+    return (
+        <div className="group/row relative flex min-h-14 items-center gap-3 border-b py-2.5">
+            <EntryGlyph entry={entry} />
+            <div className="min-w-0 flex-1">
+                <button
+                    className="text-app-body focus-visible:after:outline-app-tint block w-full min-w-0 cursor-pointer text-start font-medium wrap-anywhere outline-none after:absolute after:inset-0 after:content-[''] focus-visible:after:outline-2 focus-visible:after:-outline-offset-2"
+                    onClick={() => onOpen()}
+                    type="button"
+                >
+                    {title}
+                </button>
+                <div className="text-muted-foreground text-app-caption mt-0.5 flex flex-wrap items-center gap-1.5">
+                    <span className="font-mono tabular-nums">{date.day(entry.day)}</span>
+                    <span aria-hidden>·</span>
+                    <span className="inline-flex min-w-0 items-center gap-1.5">
+                        <i className="size-1.5 shrink-0 rounded-full" style={{ background: dot }} />
+                        <span className="truncate">{category}</span>
+                    </span>
+                </div>
+            </div>
+            <div className="max-w-[45%] shrink-0 overflow-x-auto overflow-y-hidden text-right">
+                <div
+                    className={cn(
+                        "text-app-label font-mono font-medium whitespace-nowrap tabular-nums",
+                        entry.value > 0 && "text-app-income"
+                    )}
+                >
+                    {money(entry.value, row.currency, "always")}
+                </div>
+                {foreign ? (
+                    <div className="text-muted-foreground text-app-caption font-mono font-normal whitespace-nowrap tabular-nums">
+                        {money(converted, ledger.currency, "always")}
+                    </div>
+                ) : null}
+            </div>
+            <EntryMenu entry={entry} name={entry.title || detail.transfer.value} onDelete={onDelete} onOpen={onOpen} />
+        </div>
+    );
+}
+
+function AccountEntriesSection({ className, row }: { className?: string; row: AccountRow }) {
+    const { ledger } = useDashboard();
+    const { detail } = useIntlayer("dashboard-accounts");
     const deleteEntries = useDeleteEntries();
     const [opened, setOpened] = useState<{ id: string; start?: EntryStart } | null>(null);
+    const cash = row.kind === "asset" && row.look.icon === "Wallet01";
+    const never = row.checkedAt === null;
+    const { checkedAt } = row;
+    const all = accountEntries(ledger, row.id, "0000-01-01", ledger.today);
+    const shown = checkedAt === null ? all.slice(0, 8) : all.filter((entry) => entry.at > checkedAt);
     const foreign = row.currency !== ledger.currency;
-    const months = Array.from({ length: monthsBetween(row.openedDay, ledger.today) + 1 }, (_, index) =>
-        monthBack(current, index)
-    );
-    const entries = accountEntries(ledger, row.id, `${month}-01`, lastDayOf(month));
-    const categories = [...new Set(entries.flatMap((entry) => (entry.categoryId ? [entry.categoryId] : [])))].flatMap(
-        (id) => {
-            const found = ledger.categories.get(id);
-            return found ? [found] : [];
-        }
-    );
-    const shown = category ? entries.filter((entry) => entry.categoryId === category) : entries;
-    const chosen = category ? ledger.categories.get(category) : undefined;
+    const net =
+        roundMoney(
+            shown.reduce((sum, entry) => sum + entry.value, 0),
+            decimalsFor(row.currency)
+        ) || 0;
     const openedRow = opened ? rowOf(ledger, opened.id) : null;
     const remove = (id: string) => {
         setOpened(null);
@@ -685,175 +615,50 @@ function TransactionsCard({ row }: { row: AccountRow }) {
             setOpened({ id: next.rowId });
         }
     };
+    let title: ReactNode = detail.sinceLastCheck;
+    if (never) {
+        title = detail.recentActivity;
+    } else if (cash) {
+        title = detail.cashSinceCount;
+    }
     return (
         <Section
-            className="max-sm:[&_td]:px-1! max-sm:[&_th]:px-1! max-sm:[&_th]:whitespace-normal"
-            action={
-                <span className="flex flex-wrap items-center gap-2">
-                    <ChipMenu
-                        icon={<Glyph icon={Calendar03Icon} className="text-muted-foreground" size={14} />}
-                        label={monthName(month)}
-                        on={false}
-                    >
-                        {months.map((key) => (
-                            <Menu.Item
-                                key={key}
-                                onClick={() => {
-                                    setMonth(key);
-                                    setCategory(null);
-                                }}
-                            >
-                                {monthName(key)}
-                                {key.slice(0, 4) === current.slice(0, 4) ? null : (
-                                    <span className="text-muted-foreground">{key.slice(0, 4)}</span>
-                                )}
-                                {check(key === month)}
-                            </Menu.Item>
-                        ))}
-                    </ChipMenu>
-                    <ChipMenu
-                        icon={<Glyph icon={Tag01Icon} className={chosen ? "" : "text-muted-foreground"} size={14} />}
-                        label={chosen?.name ?? detail.category}
-                        on={chosen !== undefined}
-                    >
-                        <Menu.Item onClick={() => setCategory(null)}>
-                            {detail.category}
-                            {check(category === null)}
-                        </Menu.Item>
-                        <Menu.Separator />
-                        {categories.map((each) => (
-                            <Menu.Item key={each.id} onClick={() => setCategory(each.id)}>
-                                <i className="size-1.5 shrink-0 rounded-full" style={{ background: each.color }} />
-                                <span className="min-w-0 wrap-anywhere whitespace-normal">{each.name}</span>
-                                {check(category === each.id)}
-                            </Menu.Item>
-                        ))}
-                    </ChipMenu>
-                    <Button
-                        className="gap-1.5"
-                        nativeButton={false}
-                        render={<Link search={{ accounts: row.id, span: "all" }} to="/transactions" />}
-                        size="sm"
-                        variant="outline"
-                    >
-                        {actions.seeAll}
-                        <Glyph icon={ArrowUpRight01Icon} className="text-muted-foreground" size={16} />
-                    </Button>
-                </span>
+            className={className}
+            right={
+                <Button
+                    className={LINK_BUTTON}
+                    nativeButton={false}
+                    render={<Link search={{ accounts: row.id, span: "all" }} to="/transactions" />}
+                    size="sm"
+                    variant="ghost"
+                >
+                    <Glyph icon={Invoice01Icon} className="text-muted-foreground" size={15} />
+                    {detail.allTransactions}
+                </Button>
             }
-            title={
-                <span className="flex items-center gap-3">
-                    {detail.transactions}
-                    <span className="text-muted-foreground text-app-label font-mono font-normal tabular-nums">
-                        {shown.length}
-                    </span>
-                </span>
-            }
+            title={title}
         >
             {shown.length === 0 ? (
-                <Empty kind="list" title={detail.nothingIn({ period: date.month(month) })} />
+                <p className="text-muted-foreground text-app-label border-b py-4">{detail.nothingNew}</p>
             ) : (
-                <DataTable
-                    head={[
-                        detail.merchant,
-                        detail.category,
-                        detail.date,
-                        detail.amount,
-                        ...(foreign ? [columns.inMain({ currency: ledger.currency })] : []),
-                        "",
-                    ]}
-                    numbers={foreign ? 2 : 1}
-                    phoneHidden={foreign ? [2, 3, 5] : [2, 3]}
-                >
-                    {shown.map((entry) => {
-                        const found = entry.categoryId ? ledger.categories.get(entry.categoryId) : undefined;
-                        const otherName = entry.other ? (ledger.accounts.get(entry.other)?.name ?? "") : "";
-                        let title: ReactNode = entry.title;
-                        if (entry.adjustment) {
-                            title = detail.adjustmentRow;
-                        } else if (entry.kind === "outbound") {
-                            title = list.transferTo({ name: otherName });
-                        } else if (entry.kind === "inbound") {
-                            title = entry.other ? detail.fromName({ name: otherName }) : detail.transfer;
-                        }
-                        let categoryLabel: ReactNode = entry.kind === "entry" ? detail.category : detail.transfer;
-                        if (found) {
-                            categoryLabel = (
-                                <span className="flex min-w-0 items-baseline gap-1.5">
-                                    <i className="size-1.5 shrink-0 rounded-full" style={{ background: found.color }} />
-                                    <span className="min-w-0 wrap-anywhere whitespace-normal">{found.name}</span>
-                                </span>
-                            );
-                        } else if (entry.adjustment) {
-                            categoryLabel = detail.adjustmentChip;
-                        }
-                        const checkedHere =
-                            entry.adjustment && entry.at === row.checkedAt && entry.day === ledger.today;
-                        return (
-                            <Fragment key={entry.id}>
-                                {checkedHere ? (
-                                    <Table.Row>
-                                        <Table.Cell
-                                            className="text-muted-foreground text-app-caption! py-2! ps-3.5!"
-                                            colSpan={foreign ? 6 : 5}
-                                        >
-                                            <span className="flex items-center gap-2">
-                                                <Glyph className="text-app-income" icon={Tick02Icon} size={12} />
-                                                {detail.checkedBand({
-                                                    amount: money(entry.value, row.currency),
-                                                    time: clockTime(timeOfDay(entry.at, ledger.offsetAt(entry.at))),
-                                                })}
-                                            </span>
-                                        </Table.Cell>
-                                    </Table.Row>
-                                ) : null}
-                                <Table.Row className="has-data-popup-open:bg-muted/40">
-                                    <Cell className="max-sm:w-full max-sm:max-w-0">
-                                        <span className="text-app-label flex min-w-0 items-center gap-2.5 font-medium">
-                                            <span className="max-sm:hidden">
-                                                <EntryTile entry={entry} imageUrl={photoSrc(entry.imageKey)} />
-                                            </span>
-                                            <span className="max-w-65 min-w-0 wrap-anywhere whitespace-normal">
-                                                {title}
-                                            </span>
-                                        </span>
-                                        <span className="text-app-caption text-muted-foreground mt-1 block wrap-anywhere whitespace-normal sm:hidden">
-                                            {categoryLabel}
-                                            <span className="block font-mono tabular-nums">{date.day(entry.day)}</span>
-                                        </span>
-                                    </Cell>
-                                    <Cell className="text-app-label max-w-48">{categoryLabel}</Cell>
-                                    <Cell className="text-muted-foreground font-mono tabular-nums">
-                                        {date.day(entry.day)}
-                                    </Cell>
-                                    <Cell
-                                        className={`font-normal ${entry.value > 0 ? "text-app-income" : "text-app-spend"}`}
-                                        figure
-                                    >
-                                        {money(entry.value, row.currency, "always")}
-                                    </Cell>
-                                    {foreign ? (
-                                        <Cell className="text-muted-foreground font-normal" figure>
-                                            {money(
-                                                entry.main ?? inMain(ledger, entry.value, row.currency).value,
-                                                ledger.currency,
-                                                "always"
-                                            )}
-                                        </Cell>
-                                    ) : null}
-                                    <Cell className="w-10 max-sm:[&>button]:mx-0!">
-                                        <EntryMenu
-                                            entry={entry}
-                                            name={entry.title || detail.transfer.value}
-                                            onDelete={() => remove(entry.rowId)}
-                                            onOpen={(start) => setOpened({ id: entry.rowId, start })}
-                                        />
-                                    </Cell>
-                                </Table.Row>
-                            </Fragment>
-                        );
-                    })}
-                </DataTable>
+                <>
+                    {shown.map((entry) => (
+                        <EntryLine
+                            entry={entry}
+                            foreign={foreign}
+                            key={entry.id}
+                            onDelete={() => remove(entry.rowId)}
+                            onOpen={(start) => setOpened({ id: entry.rowId, start })}
+                            row={row}
+                        />
+                    ))}
+                    <div className="text-app-label flex min-h-12 items-center justify-between gap-3 border-b py-2.5">
+                        <span className="font-semibold">{detail.netChange}</span>
+                        <span className={cn("font-mono font-semibold whitespace-nowrap tabular-nums", toneOf(net))}>
+                            <RollingMoney currency={row.currency} sign="always" value={net} />
+                        </span>
+                    </div>
+                </>
             )}
             <EntrySheet
                 onClose={() => setOpened(null)}
@@ -866,277 +671,481 @@ function TransactionsCard({ row }: { row: AccountRow }) {
     );
 }
 
-function EmptyEntries({ accountId }: { accountId: string }) {
-    const { open } = useAccountFlows();
-    const { detail } = useIntlayer("dashboard-accounts");
+function HistoryDialog({
+    onOpenChange,
+    open,
+    row,
+}: {
+    onOpenChange: (open: boolean) => void;
+    open: boolean;
+    row: AccountRow;
+}) {
+    const { ledger } = useDashboard();
+    const { detail, range: copy } = useIntlayer("dashboard-accounts");
+    const { money } = useDisplayFormat();
+    const [range, setRange] = useState<WorthRange>("sixMonths");
+    const owes = row.kind !== "asset";
+    const days = rangeDays(ledger, range);
+    const first = days[0] ?? ledger.today;
+    const [opening, ...closes] = accountSeries(ledger, row.id, [addDays(first, -1), ...days]);
+    const data = [...(opening ? [{ ...opening, day: first }] : []), ...closes].map((point) => ({
+        ...point,
+        value: owes ? -point.value : point.value,
+    }));
+    const change = (data.at(-1)?.value ?? 0) - (data[0]?.value ?? 0);
+    const amount = money(change, row.currency, "always");
     return (
-        <Section title={detail.transactions}>
-            <Empty
-                action={
-                    <>
-                        <Button onClick={() => open({ accountId, kind: "entry" })}>
-                            <Glyph icon={Add01Icon} size={16} />
-                            {detail.addEntry}
-                        </Button>
-                        <Button
-                            nativeButton={false}
-                            render={<Link to="/import" viewTransition={viewTransition("push-left")} />}
-                            size="sm"
-                            variant="outline"
-                        >
-                            <Glyph icon={Upload04Icon} className="text-muted-foreground" size={16} />
-                            {detail.importEntries}
-                        </Button>
-                    </>
+        <DialogFrame
+            className="w-[min(44rem,calc(100%-2rem))]"
+            onOpenChange={onOpenChange}
+            open={open}
+            title={detail.history}
+        >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className={cn("text-app-label font-medium", toneOf(change))}>
+                    {owes ? detail.owed({ amount }) : amount}
+                </span>
+                <Segments
+                    onPick={setRange}
+                    options={[
+                        { label: copy.month, value: "month" },
+                        { label: copy.quarter, value: "quarter" },
+                        { label: copy.sixMonths, value: "sixMonths" },
+                        { label: copy.year, value: "year" },
+                        { label: copy.all, value: "all" },
+                    ]}
+                    value={range}
+                />
+            </div>
+            <div data-motion="dissolve" key={range}>
+                <WorthChart
+                    aspectRatio={row.currency === ledger.currency ? DETAIL_CHART : FOREIGN_CHART}
+                    color="var(--color-app-worth)"
+                    currency={row.currency}
+                    data={data}
+                    label={detail.history.value}
+                    range={range}
+                    valueAxis={false}
+                />
+            </div>
+        </DialogFrame>
+    );
+}
+
+function MonthSection({ className, row }: { className?: string; row: AccountRow }) {
+    const { ledger } = useDashboard();
+    const { columns, detail } = useIntlayer("dashboard-accounts");
+    const { money } = useDisplayFormat();
+    const date = useDateFormat();
+    const { locale } = useLocale();
+    const [historyOpen, setHistoryOpen] = useState(false);
+    const from = monthStart(ledger.today);
+    const period = date.month(ledger.today.slice(0, 7));
+    const flows = periodFlows(flowsOf(ledger, row.id), from, ledger.today, row.currency);
+    const change = periodChange(ledger, row.id, from);
+    return (
+        <>
+            <Section
+                className={className}
+                right={
+                    <Button className={LINK_BUTTON} onClick={() => setHistoryOpen(true)} size="sm" variant="ghost">
+                        <Glyph icon={TransactionHistoryIcon} className="text-muted-foreground" size={15} />
+                        {detail.historyLink}
+                    </Button>
                 }
-                body={detail.emptyBody}
-                kind="list"
-                title={detail.emptyTitle}
+                title={titled(period, locale)}
+            >
+                <Line
+                    label={detail.cameIn}
+                    tone="text-app-income"
+                    value={money(flows.cameIn, row.currency, "always")}
+                />
+                <Line
+                    label={detail.wentOut}
+                    tone="text-app-spend"
+                    value={money(flows.wentOut === 0 ? 0 : -flows.wentOut, row.currency, "always")}
+                />
+                <Line
+                    label={columns.change}
+                    strong
+                    tone={toneOf(change)}
+                    value={money(change, row.currency, "always")}
+                />
+            </Section>
+            <HistoryDialog onOpenChange={setHistoryOpen} open={historyOpen} row={row} />
+        </>
+    );
+}
+
+function ProgressBar({ className, tone, value }: { className?: string; tone: string; value: number }) {
+    return (
+        <Progress
+            className={cn(
+                "[&>[data-slot=progress-track]]:bg-app-fill block w-full gap-0 [&_[data-slot=progress-indicator]]:rounded-full [&>[data-slot=progress-track]]:h-1",
+                tone,
+                className
+            )}
+            value={Math.max(0, Math.min(100, value))}
+        />
+    );
+}
+
+function CreditLineSection({ className, row }: { className?: string; row: AccountRow }) {
+    const { detail } = useIntlayer("dashboard-accounts");
+    const limit = row.creditLimit ?? 0;
+    if (row.creditLimit === null || limit <= 0) {
+        return null;
+    }
+    const { available, used } = cardCreditUse(row.balance, limit);
+    const percent = (used / limit) * 100;
+    return (
+        <Section className={className} title={detail.creditLine}>
+            <div className="border-b py-3">
+                <div className="text-app-label flex items-center justify-between gap-3">
+                    <span className="text-muted-foreground">{detail.creditUsed}</span>
+                    <span className="font-mono font-medium whitespace-nowrap tabular-nums">
+                        {detail.creditUsedOf({
+                            limit: <RollingMoney currency={row.currency} value={limit} />,
+                            used: <RollingMoney currency={row.currency} value={used} />,
+                        })}
+                    </span>
+                </div>
+                <ProgressBar
+                    className="[&_[data-slot=progress-indicator]]:bg-app-spend mt-2.5"
+                    tone=""
+                    value={percent}
+                />
+            </div>
+            <Line
+                label={detail.available}
+                tone={available < 0 ? "text-app-spend" : ""}
+                value={<RollingMoney currency={row.currency} value={available} />}
             />
         </Section>
     );
 }
 
-function CheckCard({ row }: { row: AccountRow }) {
+function SpendingSection({ className, row }: { className?: string; row: AccountRow }) {
     const { ledger } = useDashboard();
     const { detail } = useIntlayer("dashboard-accounts");
-    const { open } = useAccountFlows();
-    const { clockTime } = useDisplayFormat();
-    const checked = useCheckedText();
-    const date = useDateFormat();
-    const { locale } = useLocale();
-    const age = checkedAge(row.checkedAt, ledger);
-    const fresh = age.state === "today" || age.state === "yesterday" || age.state === "daysAgo";
-    const stale = !fresh && age.state !== "never";
-    let tone = "bg-app-tint/16 text-app-tint";
-    if (fresh) {
-        tone = "bg-app-income/14 text-app-income";
-    } else if (age.state === "never") {
-        tone = "bg-app-muted/16 text-app-muted";
-    }
-    let line: ReactNode = null;
-    if (stale) {
-        line = detail.compareBankApp;
-    } else if (row.checkedAt !== null) {
-        const offset = ledger.offsetAt(row.checkedAt);
-        line =
-            age.state === "today"
-                ? detail.matchedAt({ time: clockTime(timeOfDay(row.checkedAt, offset)) })
-                : detail.matchedOn({ date: date.day(new Date(row.checkedAt + offset).toISOString().slice(0, 10)) });
-    }
+    const { money } = useDisplayFormat();
+    const shares = spentByCategoryAfter(ledger, row.id, row.checkedAt);
+    const total =
+        roundMoney(
+            shares.reduce((sum, share) => sum + share.value, 0),
+            decimalsFor(row.currency)
+        ) || 0;
     return (
-        <Frame className="min-w-0" variant="plain">
-            <Frame.Panel>
-                <Frame.Row className="py-3.5 pr-3 pl-4">
-                    <Frame.Media className={`rounded-app-md size-8 ${tone}`}>
-                        <Glyph icon={stale ? Clock01Icon : Tick02Icon} size={17} />
-                    </Frame.Media>
-                    <Frame.Content className="gap-0">
-                        <Frame.Title className={stale ? "text-app-tint!" : undefined}>
-                            {age.state === "never" ? detail.checkTitle : titled(checked(age), locale)}
-                        </Frame.Title>
-                        {line ? <Frame.Description className="text-app-caption">{line}</Frame.Description> : null}
-                    </Frame.Content>
-                    <Frame.Actions>
-                        <Button onClick={() => open({ accountId: row.id, kind: "check" })} size="sm" variant="outline">
-                            {detail.check}
-                        </Button>
-                    </Frame.Actions>
-                </Frame.Row>
-            </Frame.Panel>
-        </Frame>
+        <Section className={className} title={detail.spendingSinceCount}>
+            {shares.length === 0 ? (
+                <p className="text-muted-foreground text-app-label border-b py-4">{detail.nothingSpent}</p>
+            ) : (
+                shares.map((share) => (
+                    <div
+                        className="text-app-label flex min-h-11 items-center justify-between gap-3 border-b py-2.5"
+                        key={share.id}
+                    >
+                        <span className="flex min-w-0 items-center gap-2">
+                            <i className="size-2 shrink-0 rounded-full" style={{ background: share.color }} />
+                            <span className="min-w-0 wrap-anywhere">{share.name}</span>
+                        </span>
+                        <span className="shrink-0 font-mono whitespace-nowrap tabular-nums">
+                            {money(share.value, row.currency)}
+                        </span>
+                    </div>
+                ))
+            )}
+            <Line strong label={detail.totalSpent} value={money(total, row.currency)} />
+        </Section>
     );
 }
 
-function InstallmentsCard({ row }: { row: AccountRow }) {
+function InstallmentsSection({ className, row }: { className?: string; row: AccountRow }) {
     const { ledger } = useDashboard();
     const { actions, list } = useIntlayer("dashboard-accounts");
     const { open } = useAccountFlows();
     const { money } = useDisplayFormat();
-    const plans = plansOn(ledger, row.id).filter((plan) => plan.left > 0);
+    const plans: PlanRow[] = plansOn(ledger, row.id).filter((plan) => plan.left > 0);
+    if (plans.length === 0) {
+        return null;
+    }
     return (
-        <Card
-            action={
-                <Button onClick={() => open({ accountId: row.id, kind: "purchase" })} size="sm" variant="outline">
-                    <Glyph icon={Add01Icon} className="text-muted-foreground" size={16} />
+        <Section
+            className={className}
+            right={
+                <Button
+                    className={LINK_BUTTON}
+                    onClick={() => open({ accountId: row.id, kind: "purchase" })}
+                    size="sm"
+                    variant="ghost"
+                >
+                    <Glyph icon={Add01Icon} className="text-muted-foreground" size={15} />
                     {actions.newPurchase}
                 </Button>
             }
             title={list.installments}
         >
-            {plans.length === 0 ? null : (
-                <div className="flex flex-col gap-4 p-4">
-                    {plans.map((plan) => {
-                        const amount = money(plan.left, plan.currency);
-                        const [before, after] = list.planLeft({ amount }).value.split(amount);
-                        return (
-                            <Link
-                                className="hover:bg-muted/50 rounded-app-sm -m-2 block p-2 transition-colors"
-                                key={plan.id}
-                                params={{ planId: plan.id }}
-                                to="/installments/$planId"
-                            >
-                                <div className="text-app-label flex items-baseline gap-2 font-medium">
-                                    <span className="min-w-0 truncate">{plan.name || list.planFallback}</span>
-                                    <span className="ml-auto font-mono whitespace-nowrap tabular-nums">
-                                        <span className="text-muted-foreground font-normal">{before}</span>
-                                        {amount}
-                                        <span className="text-muted-foreground font-normal">{after}</span>
-                                    </span>
-                                </div>
-                                <Meter className="mt-2" max={1} value={plan.fraction} />
-                                <div className="text-muted-foreground text-app-caption mt-2 flex font-mono tabular-nums">
-                                    {plan.count} x {money(plan.each, plan.currency)}
-                                    <span className="ml-auto">{list.planPaid({ count: plan.paidCount })}</span>
-                                </div>
-                            </Link>
-                        );
-                    })}
-                </div>
-            )}
-        </Card>
+            <div className="flex flex-col">
+                {plans.map((plan) => {
+                    const amount = money(plan.left, plan.currency);
+                    const [before, after] = list.planLeft({ amount }).value.split(amount);
+                    return (
+                        <Link
+                            className="hover:bg-app-hover rounded-app-sm block border-b px-2 py-3 transition-colors"
+                            key={plan.id}
+                            params={{ planId: plan.id }}
+                            to="/installments/$planId"
+                        >
+                            <div className="text-app-label flex items-baseline gap-2 font-medium">
+                                <span className="min-w-0 truncate">{plan.name || list.planFallback}</span>
+                                <span className="ms-auto font-mono whitespace-nowrap tabular-nums">
+                                    <span className="text-muted-foreground font-normal">{before}</span>
+                                    {amount}
+                                    <span className="text-muted-foreground font-normal">{after}</span>
+                                </span>
+                            </div>
+                            <ProgressBar
+                                className="[&_[data-slot=progress-indicator]]:bg-app-ink mt-2"
+                                tone=""
+                                value={Math.min(1, plan.fraction) * 100}
+                            />
+                            <div className="text-muted-foreground text-app-caption mt-2 flex font-mono tabular-nums">
+                                {plan.count} x {money(plan.each, plan.currency)}
+                                <span className="ms-auto">{list.planPaid({ count: plan.paidCount })}</span>
+                            </div>
+                        </Link>
+                    );
+                })}
+            </div>
+        </Section>
     );
 }
 
-function SpentCard({ row }: { row: AccountRow }) {
+function BankBookSection({ className, row }: { className?: string; row: AccountRow }) {
+    const { ledger, overview } = useDashboard();
+    const { detail, list } = useIntlayer("dashboard-accounts");
+    const currencyName = useCurrencyName();
+    const decimals = decimalsFor(row.currency);
+    const accounts = accountRows(ledger, overview).filter((account) => account.currency === row.currency);
+    const otherSum =
+        roundMoney(
+            accounts
+                .filter((account) => account.kind === "asset" && account.id !== row.id)
+                .reduce((sum, account) => sum + account.balance, 0),
+            decimals
+        ) || 0;
+    const cardsSum =
+        roundMoney(
+            accounts
+                .filter((account) => account.kind === "liability")
+                .reduce((sum, account) => sum + account.balance, 0),
+            decimals
+        ) || 0;
+    const total = roundMoney(otherSum + row.balance + cardsSum, decimals) || 0;
+    return (
+        <Section
+            className={className}
+            right={<span className="text-muted-foreground text-app-caption font-mono font-normal">{row.currency}</span>}
+            title={currencyName(row.currency)}
+        >
+            <Line label={detail.otherAccounts} value={<RollingMoney currency={row.currency} value={otherSum} />} />
+            <Line label={row.name} value={<RollingMoney currency={row.currency} value={row.balance} />} />
+            <Line
+                label={list.cards}
+                tone="text-app-spend"
+                value={<RollingMoney currency={row.currency} value={cardsSum} />}
+            />
+            <Line label={detail.bookTotal} strong value={<RollingMoney currency={row.currency} value={total} />} />
+        </Section>
+    );
+}
+
+function CheckLine({ row, withAction = false }: { row: AccountRow; withAction?: boolean }) {
+    const { ledger } = useDashboard();
+    const { books, detail } = useIntlayer("dashboard-accounts");
+    const { open } = useAccountFlows();
+    const date = useDateFormat();
+    const age = checkedAge(row.checkedAt, ledger);
+    const never = age.state === "never";
+    const stale = age.state === "stale";
+    const needsCheck = stale || never;
+    let text: string;
+    if (never) {
+        text = books.neverChecked.value;
+    } else if (age.state === "today") {
+        text = books.today.value;
+    } else if (age.state === "yesterday") {
+        text = books.yesterday.value;
+    } else {
+        const at = row.checkedAt ?? ledger.now;
+        text = date.day(isoDay(at, ledger.offsetAt(at)));
+    }
+    return (
+        <span
+            className="inline-flex min-w-0 items-center gap-1.5"
+            data-motion="dissolve"
+            key={`${needsCheck ? "stale" : "fresh"}-${text}`}
+        >
+            <span
+                className={cn(
+                    "text-app-caption inline-flex min-w-0 flex-wrap items-center gap-1.5",
+                    needsCheck ? "text-app-warn" : "text-muted-foreground"
+                )}
+            >
+                <Glyph icon={needsCheck ? Clock01Icon : Tick02Icon} className="shrink-0" size={13} />
+                <span className={cn(!never && "font-mono tabular-nums")}>{text}</span>
+            </span>
+            {needsCheck && withAction ? (
+                <button
+                    className="text-app-tint hover:underline focus-visible:underline"
+                    onClick={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        open({ accountId: row.id, kind: "check" });
+                    }}
+                    type="button"
+                >
+                    {detail.check}
+                </button>
+            ) : null}
+        </span>
+    );
+}
+
+function CashBookSection({ className, row }: { className?: string; row: AccountRow }) {
+    const { ledger, overview } = useDashboard();
+    const { books, detail } = useIntlayer("dashboard-accounts");
+    const currencyName = useCurrencyName();
+    const accounts = accountRows(ledger, overview).filter((account) => account.currency === row.currency);
+    const total =
+        roundMoney(
+            accounts.reduce((sum, account) => sum + account.balance, 0),
+            decimalsFor(row.currency)
+        ) || 0;
+    const foreign = row.currency !== ledger.currency;
+    const rate = foreign ? (ratesFor(ledger, [row.currency])[0] ?? null) : null;
+    const priced = !foreign || (rate !== null && rate.rate > 0);
+    return (
+        <Section
+            className={className}
+            right={<span className="text-muted-foreground text-app-caption font-mono font-normal">{row.currency}</span>}
+            title={currencyName(row.currency)}
+        >
+            <div className="flex flex-col">
+                {accounts.map((account) => {
+                    const current = account.id === row.id;
+                    let converted: ReactNode = null;
+                    if (foreign) {
+                        converted = priced ? (
+                            <div className="text-muted-foreground text-app-caption font-mono font-normal whitespace-nowrap tabular-nums">
+                                <RollingMoney currency={ledger.currency} value={account.value} />
+                            </div>
+                        ) : (
+                            <div className="text-app-warn text-app-caption whitespace-nowrap">{books.noRate}</div>
+                        );
+                    }
+                    return (
+                        <div
+                            className={cn(
+                                "flex min-w-0 items-center gap-2.5 py-2.5",
+                                current ? "bg-app-hover rounded-app-sm -mx-2 px-2" : "border-b"
+                            )}
+                            key={account.id}
+                        >
+                            <AccountTile account={account.look} size="lg" />
+                            <div className="min-w-0 flex-1">
+                                <div className="text-app-body truncate font-[550]" title={account.name}>
+                                    {account.name}
+                                </div>
+                                <CheckLine row={account} withAction />
+                            </div>
+                            <div className="max-w-[55%] shrink-0 overflow-x-auto overflow-y-hidden text-right">
+                                <div
+                                    className={cn(
+                                        "text-app-label font-mono font-medium whitespace-nowrap tabular-nums",
+                                        account.kind === "liability" && "text-app-spend"
+                                    )}
+                                >
+                                    <RollingMoney currency={account.currency} value={account.balance} />
+                                </div>
+                                {converted}
+                            </div>
+                        </div>
+                    );
+                })}
+                <Line strong label={detail.bookTotal} value={<RollingMoney currency={row.currency} value={total} />} />
+            </div>
+        </Section>
+    );
+}
+
+function InMainSection({ className, row }: { className?: string; row: AccountRow }) {
+    const { ledger, overview } = useDashboard();
+    const { books, detail } = useIntlayer("dashboard-accounts");
+    const numberLocale = useNumberLocale();
+    const currencyName = useCurrencyName();
+    const accounts = accountRows(ledger, overview).filter((account) => account.currency === row.currency);
+    const rate = ratesFor(ledger, [row.currency])[0] ?? null;
+    const priced = rate !== null && rate.rate > 0;
+    const total =
+        roundMoney(
+            accounts.reduce((sum, account) => sum + account.value, 0),
+            decimalsFor(ledger.currency)
+        ) || 0;
+    const noRate = <span className="text-app-warn">{books.noRate}</span>;
+    let rateLine: ReactNode = noRate;
+    if (priced && rate) {
+        rateLine = (
+            <span className="font-mono tabular-nums">
+                {books.rateLine({
+                    amount: rateNumber(rate.rate, numberLocale),
+                    from: rate.from,
+                    to: rate.to,
+                })}
+            </span>
+        );
+    }
+    return (
+        <Section className={className} title={detail.inCurrency({ currency: currencyName(ledger.currency) })}>
+            <Line label={detail.rate} value={rateLine} />
+            <Line
+                label={row.name}
+                value={priced ? <RollingMoney currency={ledger.currency} value={row.value} /> : noRate}
+            />
+            <Line
+                strong
+                label={detail.bookTotal}
+                value={priced ? <RollingMoney currency={ledger.currency} value={total} /> : noRate}
+            />
+        </Section>
+    );
+}
+
+function SpentSection({ className, row }: { className?: string; row: AccountRow }) {
     const { ledger } = useDashboard();
     const { detail } = useIntlayer("dashboard-accounts");
     const { money } = useDisplayFormat();
-    const { whole } = useWholeMoney(row.currency);
-    const percent = wholePercentFormat(useNumberLocale());
+    const date = useDateFormat();
+    const { locale } = useLocale();
     const shares = spentByCategory(ledger, row.id, monthStart(ledger.today), ledger.today);
     if (shares.length === 0) {
         return null;
     }
-    const total = shares.reduce((sum, share) => sum + share.value, 0);
-    if (row.currency !== ledger.currency) {
-        return (
-            <Card aside={money(total, row.currency)} title={detail.spent}>
-                <div className="px-4 pt-4 pb-1.5">
-                    {shares.map((share) => (
-                        <div className={FIELD} key={share.id}>
-                            <span className="text-muted-foreground flex min-w-0 items-center gap-2">
-                                <i className="size-2 shrink-0 rounded-xs" style={{ background: share.color }} />
-                                <span className="min-w-0 wrap-anywhere">{share.name}</span>
-                            </span>
-                            <span className="shrink-0 font-mono whitespace-nowrap tabular-nums">
-                                {money(share.value, row.currency)}
-                            </span>
-                        </div>
-                    ))}
-                </div>
-            </Card>
-        );
-    }
+    const month = titled(date.monthShort(ledger.today.slice(0, 7)), locale);
     return (
-        <Card aside={whole(total)} title={detail.spentFrom({ name: row.name })}>
-            <div className="p-4">
-                <div className="flex h-2 gap-0.5 overflow-hidden rounded-full">
-                    {shares.map((share) => (
-                        <i
-                            className="block h-full rounded-full"
-                            key={share.id}
-                            style={{ background: share.color, flex: `${share.value} 1 0` }}
-                        />
-                    ))}
-                </div>
-                <div className="mt-2">
-                    {shares.map((share) => (
-                        <div className={FIELD} key={share.id}>
-                            <span className="flex min-w-0 items-center gap-2">
-                                <i className="size-2 shrink-0 rounded-full" style={{ background: share.color }} />
-                                <span className="min-w-0 wrap-anywhere">{share.name}</span>
-                            </span>
-                            <span className="shrink-0 font-mono whitespace-nowrap tabular-nums">
-                                {whole(share.value)}
-                                <span className="text-muted-foreground ml-1.5">{percent(share.value / total)}</span>
-                            </span>
-                        </div>
-                    ))}
-                </div>
-            </div>
-        </Card>
-    );
-}
-
-function DetailsCard({ row }: { row: AccountRow }) {
-    const { ledger } = useDashboard();
-    const { columns, detail, flows, list } = useIntlayer("dashboard-accounts");
-    const { money } = useDisplayFormat();
-    const monthYear = useMonthYear();
-    const months = accountSeries(ledger, row.id, rangeDays(ledger, "year")).filter(
-        (point) => point.day >= row.openedDay
-    );
-    const average = months.length === 0 ? null : months.reduce((sum, point) => sum + point.value, 0) / months.length;
-    const card = isCard(row);
-    let type: ReactNode = detail.account;
-    if (card) {
-        type = detail.card;
-    } else if (row.kind === "liability") {
-        type = detail.loan;
-    } else if (row.look.icon === "Bank") {
-        type = flows.bank;
-    } else if (row.look.icon === "Wallet01") {
-        type = flows.cash;
-    }
-    const { locale } = useLocale();
-    const count = flowsOf(ledger, row.id).length;
-    const foreign = row.currency !== ledger.currency;
-    const fields: [ReactNode, ReactNode, "words"?][] = [
-        [detail.type, type, "words"],
-        [detail.currency, row.currency],
-    ];
-    if (foreign) {
-        const main = inMain(ledger, row.balance, row.currency);
-        const [rate] = ratesFor(ledger, [row.currency]);
-        fields.push([
-            columns.inMain({ currency: ledger.currency }),
-            `${main.exact ? "" : "~"}${money(main.value, ledger.currency)}`,
-        ]);
-        if (rate) {
-            fields.push([
-                list.rateTo({ from: rate.from, to: rate.to }),
-                `${rate.exact ? "" : "~"}${rateText(rate.rate)}`,
-            ]);
-        }
-    }
-    if (card) {
-        const statement = statementOf(ledger, row);
-        if (statement) {
-            fields.push([detail.since, money(statement.since, row.currency)]);
-        }
-        fields.push(
-            [detail.limit, row.creditLimit === null ? "–" : money(row.creditLimit, row.currency)],
-            [detail.statementDay, row.statementDay === null ? "–" : detail.day({ day: row.statementDay })],
-            [detail.paymentDay, row.paymentDay === null ? "–" : detail.day({ day: row.paymentDay })]
-        );
-    } else if (foreign) {
-        fields.push([detail.started, monthYear(row.openedDay)]);
-    } else {
-        fields.push(
-            [detail.started, monthYear(row.openedDay)],
-            [detail.opening, money(row.initialBalance, row.currency)]
-        );
-        if (count > 0) {
-            fields.push(
-                [detail.entries, count.toLocaleString(locale)],
-                [detail.average, average === null ? "–" : money(average, row.currency)]
-            );
-        }
-    }
-    return (
-        <Section title={detail.details}>
-            {fields.map(([label, value, words], index) => (
-                <div className={FIELD} key={index}>
-                    <span className="text-muted-foreground">{label}</span>
-                    <span
-                        className={
-                            words
-                                ? ""
-                                : `font-mono whitespace-nowrap tabular-nums ${count > 0 ? "text-muted-foreground" : ""}`
-                        }
-                    >
-                        {value}
+        <Section
+            className={className}
+            right={<span className="text-muted-foreground text-app-caption font-mono font-normal">{month}</span>}
+            title={detail.spentFrom({ name: row.name })}
+        >
+            {shares.map((share) => (
+                <div
+                    className="text-app-label flex min-h-11 items-center justify-between gap-3 border-b py-2.5"
+                    key={share.id}
+                >
+                    <span className="min-w-0 wrap-anywhere">{share.name}</span>
+                    <span className="shrink-0 font-mono whitespace-nowrap tabular-nums">
+                        {money(share.value, row.currency)}
                     </span>
                 </div>
             ))}
@@ -1144,95 +1153,390 @@ function DetailsCard({ row }: { row: AccountRow }) {
     );
 }
 
-const MANAGE_ROW =
-    "hover:bg-app-hover text-app-label flex min-h-11 w-full items-center gap-2 border-t px-1 text-start font-medium first:border-t-0";
-
-function ManageCard({ empty, row }: { empty: boolean; row: AccountRow }) {
+function StatementSection({ className, row }: { className?: string; row: AccountRow }) {
     const { ledger } = useDashboard();
-    const { open } = useAccountFlows();
-    const { detail, flows } = useIntlayer("dashboard-accounts");
-    const chevron = <Glyph icon={ArrowRight01Icon} className="text-muted-foreground shrink-0" size={16} />;
+    const { books, detail } = useIntlayer("dashboard-accounts");
+    const { detail: cardDetail } = useIntlayer("dashboard-transactions");
+    const date = useDateFormat();
+    if (row.statementDay === null || row.paymentDay === null) {
+        return null;
+    }
+    const statement = statementOf(ledger, row);
+    if (!statement) {
+        return null;
+    }
+    const cycle = openCycle(row.statementDay, row.paymentDay, ledger.today);
+    const progress = Math.max(0, Math.min(100, cycle.progress * 100));
+    // Today's label follows the dot but stops short of the Closed and Closes labels at the ends.
+    const label = Math.max(22, Math.min(78, progress));
+    const { due } = statement;
+    const { overdue } = statement;
     return (
-        <Section title={detail.manage}>
-            <div className="mt-1.5 flex flex-col">
-                <Link className={MANAGE_ROW} to="/import" viewTransition={viewTransition("push-left")}>
-                    <span className="min-w-0 flex-1 wrap-anywhere">{detail.importEntries}</span>
-                    {chevron}
-                </Link>
-                {!empty && movableFrom(ledger, row.id) ? (
-                    <button
-                        className={MANAGE_ROW}
-                        onClick={() => open({ accountId: row.id, kind: "move" })}
-                        type="button"
-                    >
-                        <span className="min-w-0 flex-1 wrap-anywhere">{flows.moveTitle}</span>
-                        {chevron}
-                    </button>
-                ) : null}
+        <Section
+            className={className}
+            right={
+                <span className="text-muted-foreground text-app-caption font-mono font-normal">
+                    {date.day(cycle.closedOn)}
+                </span>
+            }
+            title={detail.statement}
+        >
+            {due === null ? (
+                <p className="text-muted-foreground text-app-label border-b py-4">{cardDetail.card.noStatement}</p>
+            ) : (
+                <>
+                    {overdue ? (
+                        <p className="text-app-warn text-app-caption border-b py-2.5">
+                            {detail.overdueSince({ date: date.day(statement.cycle.dueOn) })}
+                        </p>
+                    ) : null}
+                    <Line
+                        label={detail.paymentDay}
+                        tone={overdue ? "text-app-warn" : ""}
+                        value={date.day(statement.cycle.dueOn)}
+                    />
+                    <Line
+                        label={detail.leftToPay}
+                        strong
+                        tone={overdue ? "text-app-warn" : ""}
+                        value={<RollingMoney currency={row.currency} value={due} />}
+                    />
+                </>
+            )}
+            <Line label={detail.newCharges} value={<RollingMoney currency={row.currency} value={statement.since} />} />
+            <div className="border-b py-3.5">
+                <div className="text-muted-foreground text-app-caption relative flex justify-between">
+                    <span>{detail.closed}</span>
+                    <span className="text-app-ink absolute -translate-x-1/2" style={{ left: `${label}%` }}>
+                        {books.today}
+                    </span>
+                    <span>{detail.closes}</span>
+                </div>
+                <div className="bg-app-rule relative my-2 h-px w-full">
+                    <div className="bg-app-ink absolute inset-y-0 left-0" style={{ width: `${progress}%` }} />
+                    <span
+                        className="bg-app-ink absolute top-1/2 size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full"
+                        style={{ left: `${progress}%` }}
+                    />
+                </div>
+                <div className="text-muted-foreground text-app-caption relative flex justify-between font-mono tabular-nums">
+                    <span>{date.day(cycle.closedOn)}</span>
+                    <span className="text-app-ink absolute -translate-x-1/2" style={{ left: `${label}%` }}>
+                        {date.day(ledger.today)}
+                    </span>
+                    <span>{date.day(cycle.closesOn)}</span>
+                </div>
             </div>
         </Section>
     );
 }
 
-const movableFrom = (ledger: Ledger, accountId: string) => moveTargets(ledger.books, accountId).length > 0;
+function PaymentSection({ className, row }: { className?: string; row: AccountRow }) {
+    const { ledger } = useDashboard();
+    const { detail, list } = useIntlayer("dashboard-accounts");
+    const amounts = cardPayAmounts(ledger, row);
+    return (
+        <Section className={className} title={list.payment}>
+            {amounts.statement === null ? null : (
+                <Line
+                    label={detail.statementBalance}
+                    value={<RollingMoney currency={row.currency} value={amounts.statement} />}
+                />
+            )}
+            <Line label={detail.fullBalance} value={<RollingMoney currency={row.currency} value={amounts.full} />} />
+        </Section>
+    );
+}
+
+function LoanSection({ className, row }: { className?: string; row: AccountRow }) {
+    const { columns, detail } = useIntlayer("dashboard-accounts");
+    const { money } = useDisplayFormat();
+    const monthYear = useMonthYear();
+    const change = row.balance - row.initialBalance;
+    return (
+        <Section className={className} title={detail.loan}>
+            <Line strong label={detail.balance} value={<RollingMoney currency={row.currency} value={row.balance} />} />
+            <Line
+                label={
+                    <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+                        <span>{detail.opening}</span>
+                        <span className="text-app-caption font-mono font-normal tabular-nums">
+                            {monthYear(row.openedDay)}
+                        </span>
+                    </span>
+                }
+                value={money(row.initialBalance, row.currency)}
+            />
+            <Line
+                label={columns.change}
+                tone={toneOf(change)}
+                value={<RollingMoney currency={row.currency} sign="always" value={change} />}
+            />
+        </Section>
+    );
+}
+
+function AccountMenu({ row }: { row: AccountRow }) {
+    const { ledger } = useDashboard();
+    const { actions, detail } = useIntlayer("dashboard-accounts");
+    const { open } = useAccountFlows();
+    const { open: openDebt } = useDebtFlows();
+    const card = isCard(row);
+    const transfer = () =>
+        open({
+            accountId: row.id,
+            kind: "transfer",
+            seed: newTransferValues(ledger, row.id, null, Date.now()),
+        });
+    return (
+        <DropdownMenu>
+            <DropdownMenuTrigger
+                render={
+                    <Button
+                        aria-label={actions.more({ name: row.name }).value}
+                        className="text-muted-foreground"
+                        size="icon"
+                        variant="ghost"
+                    />
+                }
+            >
+                <Glyph icon={MoreHorizontalIcon} size={18} />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-52" sideOffset={4}>
+                <DropdownMenuItem onClick={transfer}>{actions.transfer}</DropdownMenuItem>
+                {card ? (
+                    <DropdownMenuItem onClick={() => open({ accountId: row.id, kind: "purchase" })}>
+                        {detail.purchase}
+                    </DropdownMenuItem>
+                ) : null}
+                {card ? (
+                    <DropdownMenuItem onClick={() => open({ accountId: row.id, kind: "entry" })}>
+                        {detail.addEntry}
+                    </DropdownMenuItem>
+                ) : null}
+                {card ? (
+                    <DropdownMenuItem onClick={() => open({ accountId: row.id, kind: "scan" })}>
+                        {actions.importScreenshot}
+                    </DropdownMenuItem>
+                ) : null}
+                <DropdownMenuItem onClick={() => open({ accountId: row.id, kind: "receipt" })}>
+                    {detail.scanReceipt}
+                </DropdownMenuItem>
+                <DropdownMenuItem render={<Link to="/import" viewTransition={viewTransition("push-left")} />}>
+                    {detail.importEntries}
+                </DropdownMenuItem>
+                {takesPayoffPlan(row) ? (
+                    <DropdownMenuItem onClick={() => openDebt({ accountId: row.id, kind: "plan" })}>
+                        {actions.payOffBy}
+                    </DropdownMenuItem>
+                ) : null}
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+}
+
+function DetailHeader({ row }: { row: AccountRow }) {
+    const { ledger } = useDashboard();
+    const { actions, detail, list } = useIntlayer("dashboard-accounts");
+    const { open } = useAccountFlows();
+    const heading = useRef<HTMLHeadingElement>(null);
+    useMirror([row.id], () => {
+        heading.current?.focus({ preventScroll: true });
+    });
+    const age = checkedAge(row.checkedAt, ledger);
+    const needsCheck = age.state === "stale" || age.state === "never";
+    const card = isCard(row);
+    const primaryVariant = needsCheck ? "outline" : "default";
+    const primary = card ? (
+        <Button onClick={() => open({ accountId: row.id, kind: "transfer" })} variant={primaryVariant}>
+            {detail.payCard}
+        </Button>
+    ) : (
+        <Button onClick={() => open({ accountId: row.id, kind: "entry" })} variant={primaryVariant}>
+            {detail.addEntry}
+        </Button>
+    );
+    return (
+        <div className="border-b">
+            <header className="flex min-h-16 flex-wrap items-center gap-x-2 gap-y-2 py-3">
+                <Link
+                    className="text-muted-foreground hover:text-app-ink text-app-label rounded-app-xs inline-flex items-center gap-1 transition-colors focus-visible:outline-offset-2"
+                    to="/accounts"
+                    viewTransition={viewTransition("push-left", { back: true })}
+                >
+                    <Glyph icon={ArrowLeft02Icon} size={16} />
+                    {list.title}
+                </Link>
+                <div className="ms-1 flex min-w-0 items-center gap-2">
+                    <AccountTile account={row.look} size="lg" />
+                    <h1
+                        className="text-app-title min-w-0 truncate font-semibold outline-none"
+                        ref={heading}
+                        tabIndex={-1}
+                        title={row.name}
+                    >
+                        {row.name}
+                    </h1>
+                </div>
+                <div className="ms-auto flex items-center gap-1 @[48rem]:gap-1.5">
+                    <Button
+                        className="hidden @[48rem]:inline-flex"
+                        onClick={() =>
+                            open({
+                                accountId: row.id,
+                                kind: "transfer",
+                                seed: newTransferValues(ledger, row.id, null, Date.now()),
+                            })
+                        }
+                        variant="ghost"
+                    >
+                        {actions.transfer}
+                    </Button>
+                    {card ? (
+                        <Button
+                            className="hidden @[48rem]:inline-flex"
+                            onClick={() => open({ accountId: row.id, kind: "purchase" })}
+                            variant="ghost"
+                        >
+                            {detail.purchase}
+                        </Button>
+                    ) : null}
+                    <AccountMenu row={row} />
+                    {primary}
+                </div>
+            </header>
+            <StatusBars />
+        </div>
+    );
+}
+
+function FooterActions({ row }: { row: AccountRow }) {
+    const { ledger } = useDashboard();
+    const { actions, flows } = useIntlayer("dashboard-accounts");
+    const { open } = useAccountFlows();
+    const movable = flowsOf(ledger, row.id).length > 0 && moveTargets(ledger.books, row.id).length > 0;
+    return (
+        <footer className="flex flex-wrap items-center justify-between gap-2 border-t py-4">
+            <Button
+                className="text-muted-foreground hover:text-app-ink -ms-3"
+                onClick={() => open({ accountId: row.id, kind: "edit" })}
+                variant="ghost"
+            >
+                <Glyph icon={PencilEdit01Icon} size={16} />
+                {flows.editTitle}
+            </Button>
+            <div className="flex flex-wrap items-center gap-1">
+                {movable ? (
+                    <Button
+                        className="text-muted-foreground hover:text-app-ink"
+                        onClick={() => open({ accountId: row.id, kind: "move" })}
+                        variant="ghost"
+                    >
+                        <Glyph icon={ArrowDataTransferHorizontalIcon} size={16} />
+                        {flows.moveTitle}
+                    </Button>
+                ) : null}
+                <Button
+                    className="text-muted-foreground hover:text-app-ink"
+                    onClick={() => open({ accountId: row.id, kind: "archive" })}
+                    variant="ghost"
+                >
+                    <Glyph icon={Archive02Icon} size={16} />
+                    {flows.archive}
+                </Button>
+                <Button
+                    className="text-app-spend hover:text-app-spend"
+                    onClick={() => open({ accountId: row.id, kind: "delete" })}
+                    variant="ghost"
+                >
+                    <Glyph icon={Delete02Icon} size={16} />
+                    {actions.delete}
+                </Button>
+            </div>
+        </footer>
+    );
+}
 
 export function AccountDetail({ accountId }: { accountId: string }) {
     const { ledger, overview } = useDashboard();
     const { detail } = useIntlayer("dashboard-accounts");
-    // A full page load arrives lowercased by the canonical URL redirect, so ids match without case.
     const row = accountRows(ledger, overview).find((each) => each.id.toLowerCase() === accountId.toLowerCase());
     if (!row) {
         return (
-            <main className="min-w-0 px-4 pb-5 sm:px-6">
-                <PageBar title={detail.details} />
-                <p className="text-muted-foreground text-app-label py-6">
-                    {detail.notFound}{" "}
-                    <Link
-                        className="text-foreground underline"
-                        to="/accounts"
-                        viewTransition={viewTransition("push-left", { back: true })}
-                    >
-                        {detail.back}
-                    </Link>
-                </p>
+            <main className="app-page-in min-w-0 px-4 pb-5 sm:px-6">
+                <div className="border-b">
+                    <div className="flex min-h-16 items-center py-3">
+                        <Link
+                            className="text-muted-foreground hover:text-app-ink text-app-label inline-flex items-center gap-1"
+                            to="/accounts"
+                            viewTransition={viewTransition("push-left", { back: true })}
+                        >
+                            <Glyph icon={ArrowLeft02Icon} size={16} />
+                            {detail.back}
+                        </Link>
+                    </div>
+                    <StatusBars />
+                </div>
+                <p className="text-muted-foreground text-app-label py-6">{detail.notFound}</p>
             </main>
         );
     }
-    const empty = flowsOf(ledger, row.id).length === 0;
     const card = isCard(row);
-    const loan = row.kind === "liability" && !card;
-    let kpis = <BankKpis row={row} />;
+    const liability = row.kind === "liability";
+    const statement = statementOf(ledger, row);
+    const loan = liability && statement === null;
+    const cash = row.kind === "asset" && row.look.icon === "Wallet01";
+    let leftExtra: ReactNode = null;
     if (card) {
-        kpis = <CardKpis row={row} />;
-    } else if (loan) {
-        kpis = <LoanKpis row={row} />;
+        leftExtra = <CreditLineSection className={ORDER_2} row={row} />;
+    } else if (cash) {
+        leftExtra = <SpendingSection className={ORDER_4} row={row} />;
+    } else if (!liability) {
+        leftExtra = <MonthSection className={ORDER_4} row={row} />;
+    }
+    let right: ReactNode;
+    if (loan) {
+        right = <LoanSection className={ORDER_2} row={row} />;
+    } else if (card) {
+        right = (
+            <>
+                <StatementSection className={ORDER_1} row={row} />
+                <PaymentSection className={ORDER_5} row={row} />
+            </>
+        );
+    } else if (cash) {
+        right = (
+            <>
+                <CashBookSection className={ORDER_2} row={row} />
+                {row.currency === ledger.currency ? null : <InMainSection className={ORDER_3} row={row} />}
+            </>
+        );
+    } else {
+        right = (
+            <>
+                <BankBookSection className={ORDER_2} row={row} />
+                <SpentSection className={ORDER_3} row={row} />
+            </>
+        );
     }
     return (
         <Toast.Provider position="bottom-center" toastManager={deleteToasts}>
             <DebtFlowsProvider>
-                <main className="@container flex min-h-dvh min-w-0 flex-col px-4 pb-5 sm:px-6">
-                    <DetailBar row={row} />
-                    {kpis}
+                <main className="app-page-in @container flex min-h-dvh min-w-0 flex-col px-4 pb-5 sm:px-6">
+                    <DetailHeader row={row} />
+                    <BalanceBand row={row} />
                     <BankSaysRow row={row} />
-                    <div className="mt-4 grid flex-1 grid-cols-1 gap-3.5 @5xl:grid-cols-[minmax(0,1fr)_332px]">
-                        <div className="flex min-w-0 flex-col gap-3.5">
-                            {empty ? (
-                                <EmptyEntries accountId={row.id} />
-                            ) : (
-                                <>
-                                    <HistoryCard row={row} />
-                                    <TransactionsCard key={row.id} row={row} />
-                                </>
-                            )}
+                    <div className="grid min-w-0 flex-1 grid-cols-1 gap-y-7 py-5 @[48rem]:grid-cols-[minmax(0,62fr)_minmax(0,38fr)] @[48rem]:gap-y-0 @[48rem]:py-0">
+                        <div className="contents @[48rem]:flex @[48rem]:min-w-0 @[48rem]:flex-col @[48rem]:gap-7 @[48rem]:py-5 @[48rem]:pr-7">
+                            <AccountEntriesSection className={card ? ORDER_4 : ORDER_1} row={row} />
+                            {leftExtra}
+                            <InstallmentsSection className={ORDER_5} row={row} />
                         </div>
-                        <div className="flex min-w-0 flex-col gap-3.5">
-                            <DetailsCard row={row} />
-                            {card ? <InstallmentsCard row={row} /> : <SpentCard row={row} />}
-                            <UpcomingCard accountId={row.id} showEmpty={!empty} />
-                            <CheckCard row={row} />
-                            <ManageCard empty={empty} row={row} />
+                        <div className="contents @[48rem]:flex @[48rem]:min-w-0 @[48rem]:flex-col @[48rem]:gap-7 @[48rem]:border-l @[48rem]:py-5 @[48rem]:pl-7">
+                            {right}
                         </div>
                     </div>
+                    <FooterActions row={row} />
                 </main>
             </DebtFlowsProvider>
         </Toast.Provider>

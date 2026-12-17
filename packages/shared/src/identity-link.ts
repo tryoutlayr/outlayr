@@ -1,13 +1,14 @@
-import { websiteDomain } from "@/domain/merchant-website";
+const SCHEME = /^[a-z][a-z0-9+.-]*:\/\//i;
+const PATH_START = /[/?#]/;
+const HOST_SCHEME = /^[a-z][a-z0-9+.-]*:\/\//;
+const PORT = /:\d+$/;
+const HOST = /^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 
 export type IdentityLink =
     | { kind: "unreadable" }
     | { kind: "refused"; platform: string }
     /** `image` is the whole link when it has a path, since it may point at a picture rather than a page. */
     | { kind: "website"; domain: string; image: string | null };
-
-const SCHEME = /^[a-z][a-z0-9+.-]*:\/\//i;
-const PATH_START = /[/?#]/;
 
 const PLATFORMS: readonly (readonly [host: string, platform: string])[] = [
     ["instagram.com", "Instagram"],
@@ -25,6 +26,13 @@ const PLATFORMS: readonly (readonly [host: string, platform: string])[] = [
 ];
 
 const onHost = (domain: string, host: string) => domain === host || domain.endsWith(`.${host}`);
+
+function websiteDomain(input: string): string | null {
+    const withoutScheme = input.trim().toLowerCase().replace(HOST_SCHEME, "");
+    const authority = withoutScheme.split(PATH_START)[0] ?? "";
+    const host = (authority.split("@").at(-1) ?? "").replace(PORT, "").replace(/^www\./, "");
+    return HOST.test(host) ? host : null;
+}
 
 function pathOf(input: string): string {
     const rest = input.trim().replace(SCHEME, "");

@@ -1,15 +1,7 @@
-import Archive02Icon from "@hugeicons/core-free-icons/Archive02Icon";
-import ArrowUpRight01Icon from "@hugeicons/core-free-icons/ArrowUpRight01Icon";
-import CheckmarkCircle02Icon from "@hugeicons/core-free-icons/CheckmarkCircle02Icon";
-import Delete02Icon from "@hugeicons/core-free-icons/Delete02Icon";
-import DragDropVerticalIcon from "@hugeicons/core-free-icons/DragDropVerticalIcon";
-import MoreVerticalIcon from "@hugeicons/core-free-icons/MoreVerticalIcon";
-import PencilEdit01Icon from "@hugeicons/core-free-icons/PencilEdit01Icon";
-import Sorting05Icon from "@hugeicons/core-free-icons/Sorting05Icon";
+import ChevronDownIcon from "@hugeicons/core-free-icons/ChevronDownIcon";
 import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import type { IconSvgElement } from "@hugeicons/react";
 import { useNavigate } from "@tanstack/react-router";
-import { Button } from "panelui-web/button";
 import { Kpi } from "panelui-web/kpi";
 import type { KpiColor } from "panelui-web/kpi";
 import { Menu } from "panelui-web/menu";
@@ -18,15 +10,21 @@ import { isValidElement } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
-import { MenuContent } from "@/components/ui/menu-content";
+import { Button } from "@/components/ui/button";
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { viewTransition } from "@/lib/motion";
 import { stretch } from "@/lib/svg-stretch";
 import { cn } from "@/lib/utils";
 import { useViewport } from "@/lib/viewport";
 
-import { useAccountFlows } from "./flows";
 import { Glyph } from "./glyph";
-import type { AccountRow, AccountSort, CheckedAge } from "./model";
+import type { AccountSort, CheckedAge } from "./model";
 
 const TWO_BY_TWO =
     "@max-3xl:grid @max-3xl:grid-cols-2 @max-3xl:gap-y-5 @max-3xl:divide-x-0 @max-3xl:*:odd:border-e @max-3xl:*:odd:ps-0 @max-3xl:*:odd:pe-3 @max-3xl:*:even:ps-3 @max-3xl:*:even:pe-0";
@@ -243,85 +241,37 @@ export function PhoneItem({ children, className = "" }: { children: ReactNode; c
     );
 }
 
-export function RowMenu({ row }: { row: AccountRow }) {
-    const { actions, flows } = useIntlayer("dashboard-accounts");
-    const { open } = useAccountFlows();
-    const navigate = useNavigate();
-    return (
-        <Menu>
-            <Menu.Trigger
-                aria-label={actions.more({ name: row.name }).value}
-                render={<Button className="text-muted-foreground -mx-2" size="icon-sm" variant="ghost" />}
-            >
-                <Glyph icon={MoreVerticalIcon} size={17} />
-            </Menu.Trigger>
-            <MenuContent align="end" alignOffset={-4} className="w-50" sideOffset={4}>
-                <Menu.Item
-                    onClick={() =>
-                        navigate({
-                            params: { accountId: row.id },
-                            to: "/accounts/$accountId",
-                            viewTransition: viewTransition("push-left"),
-                        })
-                    }
-                >
-                    <Glyph icon={ArrowUpRight01Icon} size={16} />
-                    {actions.open}
-                </Menu.Item>
-                <Menu.Item onClick={() => open({ accountId: row.id, kind: "edit" })}>
-                    <Glyph icon={PencilEdit01Icon} size={16} />
-                    {actions.edit}
-                </Menu.Item>
-                <Menu.Item onClick={() => open({ accountId: row.id, kind: "check" })}>
-                    <Glyph icon={CheckmarkCircle02Icon} size={16} />
-                    {actions.check}
-                </Menu.Item>
-                <Menu.Separator />
-                <Menu.Item onClick={() => open({ accountId: row.id, kind: "archive" })}>
-                    <Glyph icon={Archive02Icon} size={16} />
-                    {flows.archive}
-                </Menu.Item>
-                <Menu.Item variant="destructive" onClick={() => open({ accountId: row.id, kind: "delete" })}>
-                    <Glyph icon={Delete02Icon} size={16} />
-                    {actions.delete}
-                </Menu.Item>
-            </MenuContent>
-        </Menu>
-    );
-}
-
 export function SortMenu({ onSort, sort }: { onSort: (sort: AccountSort) => void; sort: AccountSort }) {
     const { actions } = useIntlayer("dashboard-accounts");
     const navigate = useNavigate();
-    const choice = (value: AccountSort, icon: IconSvgElement, label: ReactNode) => (
-        <Menu.Item onClick={() => onSort(value)}>
-            <Glyph icon={icon} size={16} />
+    const phone = useViewport({ below: 40 });
+    const choice = (value: AccountSort, label: ReactNode) => (
+        <DropdownMenuItem onClick={() => onSort(value)}>
             {label}
-            <Glyph
-                icon={Tick02Icon}
-                className={`text-app-tint! ml-auto ${sort === value ? "" : "invisible"}`}
-                size={16}
-            />
-        </Menu.Item>
+            {sort === value ? <Glyph icon={Tick02Icon} className="text-app-tint ms-auto" size={16} /> : null}
+        </DropdownMenuItem>
     );
+    let label: ReactNode = sort === "order" ? actions.sortByOrder : actions.sortByBalance;
+    if (phone) {
+        label = sort === "order" ? actions.yourOrder : actions.byBalance;
+    }
     return (
-        <Menu>
-            <Menu.Trigger render={<Button variant="outline" />}>
-                <Glyph icon={Sorting05Icon} className="text-muted-foreground" size={16} />
-                {sort === "order" ? actions.yourOrder : actions.byBalance}
-            </Menu.Trigger>
-            <MenuContent align="end" className="w-50" sideOffset={4}>
-                {choice("order", Sorting05Icon, actions.yourOrder)}
-                {choice("balance", Sorting05Icon, actions.byBalance)}
-                <Menu.Separator />
-                <Menu.Item
+        <DropdownMenu>
+            <DropdownMenuTrigger render={<Button variant="ghost" />}>
+                {label}
+                <Glyph icon={ChevronDownIcon} className="text-muted-foreground" size={14} />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-50" sideOffset={4}>
+                {choice("order", actions.yourOrder)}
+                {choice("balance", actions.byBalance)}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
                     onClick={() => navigate({ to: "/accounts/reorder", viewTransition: viewTransition("push-left") })}
                 >
-                    <Glyph icon={DragDropVerticalIcon} size={16} />
                     {actions.reorder}
-                </Menu.Item>
-            </MenuContent>
-        </Menu>
+                </DropdownMenuItem>
+            </DropdownMenuContent>
+        </DropdownMenu>
     );
 }
 

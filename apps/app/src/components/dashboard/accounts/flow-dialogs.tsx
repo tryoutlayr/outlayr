@@ -23,7 +23,7 @@ export default function FlowDialogs({
 }: {
     flow: AccountFlow;
     onClose: () => void;
-    /** For the framed dialogs, which this renders outside a shared popup: they unmount after their close motion. */
+    /** Each flow owns its dialog and unmounts after its close motion. */
     onExited?: () => void;
     onSwitch: (flow: AccountFlow) => void;
     open: boolean;
@@ -31,7 +31,7 @@ export default function FlowDialogs({
     const { ledger } = useDashboard();
     const { open: openFlow } = useAccountFlows();
     if (flow.kind === "entry") {
-        return <EntryDialog flow={flow} onClose={onClose} onSwitch={onSwitch} />;
+        return <EntryDialog flow={flow} onClose={onClose} onExited={onExited} onSwitch={onSwitch} open={open} />;
     }
     if (flow.kind === "receipt") {
         return <ReceiptDialog flow={flow} onClose={onClose} onExited={onExited} onSwitch={onSwitch} open={open} />;
@@ -65,7 +65,17 @@ export default function FlowDialogs({
         );
     }
     if (flow.kind === "create") {
-        return <AccountForm account={null} draft={flow.draft} onClose={onClose} onSwitch={onSwitch} type={flow.type} />;
+        return (
+            <AccountForm
+                account={null}
+                draft={flow.draft}
+                onClose={onClose}
+                onExited={onExited}
+                onSwitch={onSwitch}
+                open={open}
+                type={flow.type}
+            />
+        );
     }
     if (flow.kind === "purchase") {
         return (
@@ -73,13 +83,23 @@ export default function FlowDialogs({
                 accountId={flow.accountId}
                 draft={flow.draft}
                 onClose={onClose}
+                onExited={onExited}
                 onSwitch={onSwitch}
+                open={open}
                 seed={flow.seed}
             />
         );
     }
     if (flow.kind === "scan") {
-        return <ScanDialog accountId={flow.accountId} onClose={onClose} onSwitch={onSwitch} />;
+        return (
+            <ScanDialog
+                accountId={flow.accountId}
+                onClose={onClose}
+                onExited={onExited}
+                onSwitch={onSwitch}
+                open={open}
+            />
+        );
     }
     const account = ledger.books.accounts.find((row) => row.localId === flow.accountId && row.deletedAt === null);
     if (!account) {
@@ -88,20 +108,28 @@ export default function FlowDialogs({
     switch (flow.kind) {
         case "edit": {
             return (
-                <AccountForm account={account} draft={flow.draft} onClose={onClose} onSwitch={onSwitch} type="bank" />
+                <AccountForm
+                    account={account}
+                    draft={flow.draft}
+                    onClose={onClose}
+                    onExited={onExited}
+                    onSwitch={onSwitch}
+                    open={open}
+                    type="bank"
+                />
             );
         }
         case "check": {
-            return <CheckDialog account={account} onClose={onClose} />;
+            return <CheckDialog account={account} onClose={onClose} onExited={onExited} open={open} />;
         }
         case "archive": {
-            return <ArchiveDialog account={account} onClose={onClose} />;
+            return <ArchiveDialog account={account} onClose={onClose} onExited={onExited} open={open} />;
         }
         case "move": {
-            return <MoveDialog account={account} onClose={onClose} />;
+            return <MoveDialog account={account} onClose={onClose} onExited={onExited} open={open} />;
         }
         default: {
-            return <DeleteDialog account={account} onClose={onClose} />;
+            return <DeleteDialog account={account} onClose={onClose} onExited={onExited} open={open} />;
         }
     }
 }

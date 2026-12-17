@@ -1,472 +1,506 @@
-import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
 import ArrowLeft02Icon from "@hugeicons/core-free-icons/ArrowLeft02Icon";
-import BankIcon from "@hugeicons/core-free-icons/BankIcon";
-import CreditCardIcon from "@hugeicons/core-free-icons/CreditCardIcon";
-import Wallet05Icon from "@hugeicons/core-free-icons/Wallet05Icon";
-import { Link, useNavigate } from "@tanstack/react-router";
-import { Button } from "panelui-web/button";
-import { Plot } from "panelui-web/plot";
-import { Select } from "panelui-web/select";
-import { Table } from "panelui-web/table";
-import { useState } from "react";
-import type { ReactNode } from "react";
+import { decimalsFor } from "@outlayr/money/currency";
+import { roundMoney } from "@outlayr/money/round";
+import { Link } from "@tanstack/react-router";
+import { lazy, Suspense, useState } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
-import { titled, useDateFormat } from "@/components/dashboard/home/format";
+import { useDateFormat } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
-import { PageBar } from "@/components/dashboard/shell/page-bar";
-import { AccountTile } from "@/components/ledger/tiles";
-import { SelectContent } from "@/components/ui/select-content";
-import { RECENT_DAYS } from "@/lib/account-view";
-import { useChartMotion } from "@/lib/chart-motion";
-import { spokenRow } from "@/lib/chart-speech";
-import { kpis } from "@/lib/dashboard-series";
-import { periodOf } from "@/lib/dashboard-series-period";
+import { StatusBars } from "@/components/dashboard/shell/status-bars";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { currencyOptionsFor } from "@/lib/currency-pick";
 import { useNumberLocale } from "@/lib/exchange-locale";
-import { addDays } from "@/lib/ledger";
-import { useDisplayFormat } from "@/lib/ledger-settings";
 import { viewTransition } from "@/lib/motion";
-import { wholePercentFormat } from "@/lib/percent-format";
+import { cn } from "@/lib/utils";
 
 import { EmptyAccounts } from "./accounts-screen";
-import { Cell, DataTable, Section } from "./accounts-ui";
 import { Glyph } from "./glyph";
-import {
-    accountsWorth,
-    accountRows,
-    changeSince,
-    inMain,
-    monthStart,
-    monthlyChanges,
-    rangeDays,
-    sortRows,
-    storedSort,
-    worthSeries,
-} from "./model";
-import type { AccountRow, WorthRange } from "./model";
-import { MetricBand, MetricTile, Segments, Spark, useChartRatio } from "./parts";
-import { useMonthShort, Y_LABEL } from "./worth-chart";
+import { accountRows, monthlyChanges, rangeDays, ratesFor, worthSeries } from "./model";
+import type { AccountRow, Rate, WorthRange } from "./model";
+import { AccountMoney, fitFigure, useAccountsMoney } from "./money";
+import type { WorthChart as WorthPlot } from "./worth-chart";
 
-const CHART = 1262 / 206;
-const NAMED = 2;
-const THOUSAND = 1000;
-const COMPACT_TICKS = 4;
-const MONTHLY_TICKS = 12;
-const DAILY_TICKS = 6;
+const RANGES = ["month", "quarter", "sixMonths", "year", "all"] as const satisfies readonly WorthRange[];
+const noChart: (props: ComponentProps<typeof WorthPlot>) => null = () => null;
+const WorthChart = lazy(async () => ({
+    default: await import("./worth-chart").then((module) => module.WorthChart).catch(() => noChart),
+}));
+
+interface WorthBook {
+    code: string;
+    isMain: boolean;
+    priced: boolean;
+    rate: Rate | null;
+    total: number;
+    value: number;
+}
+
+function rateNumber(value: number, locale: string) {
+    return new Intl.NumberFormat(locale, {
+        maximumFractionDigits: 4,
+        minimumFractionDigits: Number.isInteger(value) ? 0 : 2,
+    }).format(value);
+}
+
+function buildBooks(ledger: ReturnType<typeof useDashboard>["ledger"], rows: readonly AccountRow[]) {
+    const grouped = new Map<string, AccountRow[]>();
+    for (const row of rows) {
+        grouped.set(row.currency, [...(grouped.get(row.currency) ?? []), row]);
+    }
+    return [...grouped]
+        .map(([code, group]): WorthBook => {
+            const isMain = code === ledger.currency;
+            const rate = isMain ? null : (ratesFor(ledger, [code])[0] ?? null);
+            const priced = isMain || (rate !== null && rate.rate > 0);
+            return {
+                code,
+                isMain,
+                priced,
+                rate,
+                total: roundMoney(
+                    group.reduce((sum, row) => sum + row.balance, 0),
+                    decimalsFor(code)
+                ),
+                value: priced
+                    ? roundMoney(
+                          group.reduce((sum, row) => sum + row.value, 0),
+                          decimalsFor(ledger.currency)
+                      )
+                    : 0,
+            };
+        })
+        .toSorted((a, b) => {
+            if (a.isMain !== b.isMain) {
+                return a.isMain ? -1 : 1;
+            }
+            if (a.priced !== b.priced) {
+                return a.priced ? -1 : 1;
+            }
+            if (a.priced && b.priced && b.value !== a.value) {
+                return b.value - a.value;
+            }
+            return a.code.localeCompare(b.code);
+        });
+}
 
 function useNetWorthModel(range: WorthRange) {
-    const { ledger, overview, accountWorth } = useDashboard();
-    const days = rangeDays(ledger, range);
-    // A daily range has no months to list, so the table keeps the six-month view.
-    const months = range === "month" || range === "quarter" ? rangeDays(ledger, "sixMonths") : days;
-    const first = months[0] ?? ledger.today;
-    const table = worthSeries(ledger, [addDays(monthStart(first), -1), ...months]);
-    const [before] = worthSeries(ledger, [addDays(monthStart(ledger.today), -1)]);
+    const { ledger, overview } = useDashboard();
+    const rows = accountRows(ledger, overview);
+    const points = worthSeries(ledger, rangeDays(ledger, range));
+    // A daily range has no months to list, so monthly change keeps the six-month view.
+    const closes =
+        range === "month" || range === "quarter" ? worthSeries(ledger, rangeDays(ledger, "sixMonths")) : points;
+    const changeByDay = new Map(monthlyChanges(closes).map(({ change, point }) => [point.day, change]));
+    const opened = rows.map((row) => row.openedDay.slice(0, 7)).toSorted()[0] ?? "";
+    const monthly = closes
+        .map((point) => ({ change: changeByDay.get(point.day) ?? null, point }))
+        .filter(({ point }) => point.day.slice(0, 7) >= opened)
+        .toReversed();
     return {
-        before,
-        changes: changeSince(ledger, monthStart(ledger.today)),
-        recent: (accountWorth ?? accountsWorth(ledger, RECENT_DAYS)).recent,
-        points: worthSeries(ledger, days),
-        rows: accountRows(ledger, overview),
-        table,
+        assets: rows.filter((row) => row.kind === "asset"),
+        books: buildBooks(ledger, rows),
+        cards: rows.filter((row) => row.kind === "liability"),
+        monthly,
+        now: points.at(-1),
+        points,
+        rows,
     };
 }
 
 type NetWorthModel = ReturnType<typeof useNetWorthModel>;
 
-function useMoved() {
-    const { net } = useIntlayer("dashboard-accounts");
-    const { locale } = useLocale();
-    return (rows: readonly AccountRow[], changes: ReadonlyMap<string, number>) => {
-        const names = rows.filter((row) => (changes.get(row.id) ?? 0) !== 0).map((row) => row.name);
-        if (names.length > NAMED) {
-            return net.accounts({ count: names.length }).value;
-        }
-        return new Intl.ListFormat(locale, { type: "conjunction" }).format(names);
-    };
+function SectionHead({ right, title }: { right?: ReactNode; title: ReactNode }) {
+    return (
+        <div className="flex min-h-9 items-center justify-between gap-3 border-b">
+            <h2 className="text-app-label min-w-0 font-semibold wrap-anywhere">{title}</h2>
+            {right}
+        </div>
+    );
 }
 
-function Kpis({ model }: { model: NetWorthModel }) {
-    const { ledger } = useDashboard();
-    const { kpi, net } = useIntlayer("dashboard-accounts");
-    const { money } = useDisplayFormat();
-    const date = useDateFormat();
-    const moved = useMoved();
-    const { before, changes, points, rows } = model;
-    const now = points.at(-1);
-    const delta = (key: "held" | "net" | "owe" | "own") => (now?.[key] ?? 0) - (before?.[key] ?? 0);
-    const period = date.month(ledger.today.slice(0, 7));
-    const signed = (value: number) => money(value, ledger.currency, "always");
-    const own = now?.own ?? 0;
-    const owed = now?.owe ?? 0;
+function Section({
+    children,
+    className,
+    right,
+    title,
+}: {
+    children: ReactNode;
+    className?: string;
+    right?: ReactNode;
+    title: ReactNode;
+}) {
     return (
-        <MetricBand>
-            <MetricTile
-                caption={
-                    <>
-                        {signed(delta("net"))} {net.inMonth({ period })}
-                    </>
+        <section className={cn("min-w-0", className)}>
+            <SectionHead right={right} title={title} />
+            {children}
+        </section>
+    );
+}
+
+function Count({ count, text }: { count: number; text: string }) {
+    const locale = useNumberLocale();
+    const formatted = count.toLocaleString(locale);
+    const pieces = text.split(formatted);
+    return (
+        <>
+            {pieces.map((piece, index) => (
+                <span key={index}>
+                    {piece}
+                    {index < pieces.length - 1 ? <span className="font-mono tabular-nums">{formatted}</span> : null}
+                </span>
+            ))}
+        </>
+    );
+}
+
+function KpiCell({
+    caption,
+    figure,
+    label,
+    size,
+    tone = "",
+}: {
+    caption: ReactNode;
+    figure: ReactNode;
+    label: ReactNode;
+    size: string;
+    tone?: string;
+}) {
+    return (
+        <div className="grid min-w-0 gap-1">
+            <span className="text-app-label font-medium">{label}</span>
+            <span
+                className={cn(
+                    "overflow-x-clip font-mono font-[550] tracking-tight whitespace-nowrap tabular-nums",
+                    size,
+                    tone
+                )}
+            >
+                {figure}
+            </span>
+            <span className="text-muted-foreground text-app-caption flex min-h-4 flex-wrap items-center gap-1.5">
+                {caption}
+            </span>
+        </div>
+    );
+}
+
+function KpiBand({ model }: { model: NetWorthModel }) {
+    const { ledger } = useDashboard();
+    const { columns, kpi, list, net, purchase } = useIntlayer("dashboard-accounts");
+    const date = useDateFormat();
+    const format = useAccountsMoney();
+    const { assets, cards, now, points } = model;
+    const [first] = points;
+    const last = points.at(-1);
+    const change = (last?.net ?? 0) - (first?.net ?? 0);
+    let tone = "text-muted-foreground";
+    if (change > 0) {
+        tone = "text-app-income";
+    } else if (change < 0) {
+        tone = "text-app-spend";
+    }
+    const range =
+        first && last ? purchase.range({ from: date.day(first.day), to: date.day(last.day) }) : date.day(ledger.today);
+    const assetsText = list.accountCount({ count: assets.length }).value;
+    const cardsText = net.cardCount({ count: cards.length }).value;
+    const liabilities = -(now?.owe ?? 0) || 0;
+    const fit = fitFigure(
+        [
+            format(now?.net ?? 0, ledger.currency),
+            format(change, ledger.currency, "always"),
+            format(now?.own ?? 0, ledger.currency),
+            format(liabilities, ledger.currency),
+        ],
+        "figure"
+    );
+    return (
+        <div
+            className="@container grid grid-cols-2 border-b [--fit-cols:2] @[48rem]:grid-cols-4 @[48rem]:[--fit-cols:4]"
+            style={fit.style}
+        >
+            <div className="min-w-0 py-4 pr-4 @[48rem]:py-5.5 @[48rem]:pr-0">
+                <KpiCell
+                    size={fit.className}
+                    caption={<span className="font-mono tabular-nums">{date.day(ledger.today)}</span>}
+                    figure={<AccountMoney amount={now?.net ?? 0} currency={ledger.currency} />}
+                    label={kpi.netWorth}
+                    tone="text-app-worth"
+                />
+            </div>
+            <div className="@[48rem]:pl-app-gutter min-w-0 border-l py-4 pl-4 @[48rem]:py-5.5">
+                <KpiCell
+                    size={fit.className}
+                    caption={<span className="font-mono tabular-nums">{range}</span>}
+                    figure={<AccountMoney amount={change} currency={ledger.currency} sign="always" />}
+                    label={columns.change}
+                    tone={tone}
+                />
+            </div>
+            <div className="@[48rem]:pl-app-gutter min-w-0 border-t py-4 pr-4 @[48rem]:border-t-0 @[48rem]:border-l @[48rem]:py-5.5 @[48rem]:pr-0">
+                <KpiCell
+                    size={fit.className}
+                    caption={<Count count={assets.length} text={assetsText} />}
+                    figure={<AccountMoney amount={now?.own ?? 0} currency={ledger.currency} />}
+                    label={net.assets}
+                />
+            </div>
+            <div className="@[48rem]:pl-app-gutter min-w-0 border-t border-l py-4 pl-4 @[48rem]:border-t-0 @[48rem]:py-5.5">
+                <KpiCell
+                    size={fit.className}
+                    caption={<Count count={cards.length} text={cardsText} />}
+                    figure={<AccountMoney amount={liabilities} currency={ledger.currency} />}
+                    label={net.liabilities}
+                    tone={liabilities < 0 ? "text-app-spend" : ""}
+                />
+            </div>
+        </div>
+    );
+}
+
+function RangeTabs({ onPick, value }: { onPick: (range: WorthRange) => void; value: WorthRange }) {
+    const { range: copy } = useIntlayer("dashboard-accounts");
+    return (
+        <Tabs
+            className="gap-0"
+            onValueChange={(next) => {
+                const picked = RANGES.find((each) => each === next);
+                if (picked) {
+                    onPick(picked);
                 }
-                color="var(--color-app-worth)"
-                icon={Wallet05Icon}
-                label={kpi.netWorth}
-                ratio={own > 0 ? (now?.net ?? 0) / own : 0}
-                value={money(now?.net ?? 0, ledger.currency)}
-            />
-            <MetricTile
-                caption={moved(
-                    rows.filter((row) => row.kind === "asset"),
-                    changes
-                )}
-                color="var(--color-app-income)"
-                icon={BankIcon}
-                label={kpi.cashSavings}
-                ratio={own > 0 ? (now?.held ?? 0) / own : 0}
-                value={money(now?.held ?? 0, ledger.currency)}
-            />
-            <MetricTile
-                caption={moved(
-                    rows.filter((row) => row.kind === "liability"),
-                    changes
-                )}
-                color="var(--color-app-trace)"
-                icon={CreditCardIcon}
-                label={kpi.owe}
-                ratio={own > 0 ? owed / own : 0}
-                value={money(owed, ledger.currency)}
-            />
-        </MetricBand>
+            }}
+            value={value}
+        >
+            <TabsList className="bg-app-rail rounded-app-sm h-9 p-0.75">
+                {RANGES.map((each) => (
+                    <TabsTrigger
+                        className="text-app-label text-muted-foreground data-active:text-app-ink data-active:bg-app-group rounded-app-xs w-14 flex-none px-2.5 font-medium shadow-none data-active:shadow-(--shadow-app-segment)"
+                        key={each}
+                        value={each}
+                    >
+                        {copy[each]}
+                    </TabsTrigger>
+                ))}
+            </TabsList>
+        </Tabs>
     );
 }
 
-const axis = (value: number) => (Math.abs(value) >= THOUSAND ? `${value / THOUSAND}k` : String(value));
-const INTERVALS = 5;
-const NICE = [1, 2, 2.5, 5, 8, 10];
-
-/** Even steps that always land a rule on zero, where the bars meet. */
-function zeroDomain(values: readonly number[]) {
-    const low = Math.min(0, ...values);
-    const high = Math.max(0, ...values);
-    const raw = (high - low || 1) / INTERVALS;
-    const power = 10 ** Math.floor(Math.log10(raw));
-    const step = (NICE.find((each) => each * power >= raw) ?? 10) * power;
-    const bottom = Math.floor(low / step) * step;
-    const top = Math.ceil(high / step) * step;
-    const domain: [number, number] = [bottom, top];
-    return { domain, rows: Math.round((top - bottom) / step) };
-}
-
-function Legend({ color, label, line = false }: { color: string; label: ReactNode; line?: boolean }) {
+function Row({ label, strong = false, value }: { label: ReactNode; strong?: boolean; value: ReactNode }) {
     return (
-        <span className="text-muted-foreground text-app-label inline-flex items-center gap-1.5 font-normal">
-            <i
-                aria-hidden
-                className={line ? "h-0.5 w-3 rounded-full" : "size-2 rounded-xs"}
-                style={{ background: color }}
-            />
-            {label}
-        </span>
+        <div className="text-app-label flex min-h-11 items-center justify-between gap-3 border-b py-2.5">
+            <span className={cn("text-app-ink min-w-0 wrap-anywhere", strong && "font-semibold")}>{label}</span>
+            <span
+                className={cn(
+                    "max-w-[65%] shrink-0 overflow-x-auto overflow-y-hidden font-mono whitespace-nowrap tabular-nums",
+                    strong ? "font-semibold" : "font-medium"
+                )}
+            >
+                {value}
+            </span>
+        </div>
     );
 }
 
-function AssetsCard({ model, range }: { model: NetWorthModel; range: WorthRange }) {
+function WorthChartSection({ model, range }: { model: NetWorthModel; range: WorthRange }) {
     const { ledger } = useDashboard();
-    const { kpi, net } = useIntlayer("dashboard-accounts");
-    const { money } = useDisplayFormat();
-    const date = useDateFormat();
-    const month = useMonthShort();
-    const ratio = useChartRatio(CHART);
-    const chartMotion = useChartMotion();
-    const monthly = range !== "month" && range !== "quarter";
-    const ticks = monthly ? MONTHLY_TICKS : DAILY_TICKS;
-    const data = model.points.map((point) => ({
-        assets: point.own,
-        day: point.day,
-        net: point.net,
-        owed: -point.owe,
-    }));
-    const { domain, rows } = zeroDomain(data.flatMap((datum) => [datum.assets, datum.owed, datum.net]));
+    const { net } = useIntlayer("dashboard-accounts");
+    const data = model.points.map((point) => ({ day: point.day, value: point.net }));
     return (
         <Section
-            title={
-                <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                    {net.assetsLiabilities}
-                    <Legend color="var(--color-app-income)" label={kpi.have} />
-                    <Legend color="var(--color-app-trace)" label={kpi.owe} />
-                    <Legend color="var(--color-app-worth)" label={kpi.netWorth} line />
-                </span>
+            right={
+                <span className="text-muted-foreground text-app-caption font-mono font-normal">{ledger.currency}</span>
             }
+            title={net.overTime}
         >
-            <div data-motion="dissolve" key={range}>
-                <Plot
-                    aspectRatio={ratio}
-                    curve="linear"
-                    data={data}
-                    label={net.assetsLiabilities.value}
-                    labelForDatum={(_datum, index) => {
-                        const point = model.points[index];
-                        return point
-                            ? spokenRow(monthly ? month(point.day) : date.day(point.day), [
-                                  [kpi.have.value, money(point.own, ledger.currency)],
-                                  [kpi.owe.value, money(point.owe, ledger.currency)],
-                                  [kpi.netWorth.value, money(point.net, ledger.currency)],
-                              ])
-                            : "";
-                    }}
-                    xDataKey="day"
-                    yDomain={domain}
-                    {...chartMotion}
-                >
-                    <Plot.Grid dashArray="" rows={rows} />
-                    <Plot.Rule color="var(--color-app-strong)" strokeWidth={1} y={0} />
-                    <Plot.Bars color="var(--color-app-income)" dataKey="assets" gap={0.82} opacity={0.28} radius={4} />
-                    <Plot.Bars color="var(--color-app-trace)" dataKey="owed" gap={0.82} opacity={0.5} radius={4} />
-                    <Plot.Line color="var(--color-app-worth)" dataKey="net" strokeWidth={2} />
-                    <Plot.Dots color="var(--color-app-worth)" dataKey="net" ringWidth={0} size={3} />
-                    <Plot.XAxis
-                        className="text-app-micro font-mono tabular-nums"
-                        format={(datum) => (monthly ? month(String(datum.day)) : date.day(String(datum.day)))}
-                        ticks={Math.min(data.length, ratio === CHART ? ticks : COMPACT_TICKS)}
+            <div className="pt-3" data-motion="dissolve" key={range}>
+                <Suspense fallback={<div className="h-52 w-full @[48rem]:h-56" />}>
+                    <WorthChart
+                        className="h-52 w-full @[48rem]:h-56"
+                        color="var(--color-app-worth)"
+                        data={data}
+                        label={net.overTime.value}
+                        range={range}
+                        valueAxis={false}
                     />
-                    <Plot.YAxis className={Y_LABEL} format={axis} ticks={rows} />
-                    <Plot.Cursor showLine={false} />
-                    <Plot.Tooltip
-                        className="app-tip"
-                        formatValue={(value, key) => money(key === "owed" ? -value : value, ledger.currency)}
-                        formatX={(datum) => date.day(String(datum.day))}
-                    />
-                </Plot>
+                </Suspense>
             </div>
         </Section>
     );
 }
 
-function WorthTable({ model }: { model: NetWorthModel }) {
+function CurrencyBooks({ model }: { model: NetWorthModel }) {
     const { ledger } = useDashboard();
-    const { columns } = useIntlayer("dashboard-accounts");
-    const { money } = useDisplayFormat();
-    const navigate = useNavigate();
-    const rows = sortRows(model.rows, storedSort(ledger));
+    const { kpi, net } = useIntlayer("dashboard-accounts");
+    const copy = useIntlayer("dashboard-accounts").books;
+    const { locale } = useLocale();
+    const names = new Map(
+        currencyOptionsFor(
+            model.books.map((book) => book.code),
+            locale
+        ).map((option) => [option.value, option.label])
+    );
     return (
-        <DataTable
-            head={[columns.account, columns.trend, columns.change, columns.balance]}
-            numbers={1}
-            phoneHidden={[2, 3]}
+        <Section
+            right={
+                <span className="text-muted-foreground text-app-caption font-mono font-normal">{ledger.currency}</span>
+            }
+            title={net.currencyBooks}
         >
-            {rows.map((row) => {
-                const change = model.changes.get(row.id) ?? 0;
-                const valued = inMain(ledger, change, row.currency);
-                const line = model.recent.get(row.id) ?? [];
-                return (
-                    <Table.Row className="hover:bg-app-hover relative" key={row.id}>
-                        <Cell className="w-full max-w-0">
-                            <button
-                                className="flex w-full min-w-0 items-center gap-2.5 text-start outline-none after:absolute after:inset-0 focus-visible:underline"
-                                onClick={() =>
-                                    navigate({
-                                        params: { accountId: row.id },
-                                        to: "/accounts/$accountId",
-                                        viewTransition: viewTransition("push-left"),
-                                    })
-                                }
-                                type="button"
-                            >
-                                <AccountTile account={row.look} size="logo" />
-                                <span className="min-w-0">
-                                    <b className="text-app-label block truncate font-medium">{row.name}</b>
-                                    <small className="text-muted-foreground text-app-caption block truncate">
-                                        {row.currency}
-                                    </small>
-                                </span>
-                            </button>
-                        </Cell>
-                        <Cell>
-                            <Spark
-                                className="w-30"
-                                color={change >= 0 ? "success" : "destructive"}
-                                height={26}
-                                values={line}
-                            />
-                        </Cell>
-                        <Cell>
-                            <span
-                                className={`font-mono tabular-nums ${valued.value >= 0 ? "text-app-income" : "text-app-spend"}`}
-                            >
-                                {valued.exact ? "" : "~"}
-                                {money(valued.value, ledger.currency, "always")}
+            {model.books.map((book) => {
+                let value: ReactNode;
+                if (book.isMain) {
+                    value = <AccountMoney amount={book.total} currency={book.code} />;
+                } else if (book.priced) {
+                    value = (
+                        <span className="inline-flex items-center gap-1.5">
+                            <span>
+                                <AccountMoney amount={book.value} currency={ledger.currency} />
                             </span>
-                        </Cell>
-                        <Cell figure>{money(row.balance, row.currency)}</Cell>
-                    </Table.Row>
-                );
+                            <span className="text-muted-foreground">·</span>
+                            <span>
+                                <AccountMoney amount={book.total} currency={book.code} />
+                            </span>
+                        </span>
+                    );
+                } else {
+                    value = <span className="text-app-warn font-sans">{copy.noRate}</span>;
+                }
+                return <Row key={book.code} label={names.get(book.code) ?? book.code} value={value} />;
             })}
-        </DataTable>
+            <Row
+                label={kpi.netWorth}
+                strong
+                value={<AccountMoney amount={model.now?.net ?? 0} currency={ledger.currency} />}
+            />
+        </Section>
     );
 }
 
 function MonthlyChange({ model }: { model: NetWorthModel }) {
     const { ledger } = useDashboard();
-    const { kpi, net } = useIntlayer("dashboard-accounts");
-    const { money } = useDisplayFormat();
-    const percent = wholePercentFormat(useNumberLocale());
+    const { net } = useIntlayer("dashboard-accounts");
     const date = useDateFormat();
-    const { locale } = useLocale();
-    const current = ledger.today.slice(0, 7);
-    const { income, kept } = kpis(ledger, periodOf(current, 1), { accounts: [] });
-    const opened = model.rows.map((row) => row.openedDay.slice(0, 7)).toSorted()[0] ?? "";
-    const rows = monthlyChanges(model.table)
-        .filter(({ point }) => point.day.slice(0, 7) >= opened)
-        .toReversed();
     return (
         <Section title={net.monthlyChange}>
-            <div className="flex flex-col">
-                {rows.map(({ point, started, change }) => {
-                    const month = point.day.slice(0, 7);
-                    const year = month.slice(0, 4);
-                    return (
-                        <details className="text-app-label border-b last:border-0" key={month}>
-                            <summary className="cursor-pointer py-2">
-                                <span
-                                    className={`float-end font-mono tabular-nums ${change >= 0 ? "text-app-income" : "text-app-spend"}`}
-                                >
-                                    {money(change, ledger.currency, "always")}
-                                </span>
-                                {titled(date.month(month), locale)}
-                                {year === ledger.today.slice(0, 4) ? null : ` ${year}`}
-                            </summary>
-                            <dl className="grid grid-cols-[1fr_auto] gap-2 pb-3">
-                                <dt>{net.started}</dt>
-                                <dd className="text-end font-mono tabular-nums">{money(started, ledger.currency)}</dd>
-                                <dt>{kpi.have}</dt>
-                                <dd className="text-end font-mono tabular-nums">{money(point.own, ledger.currency)}</dd>
-                                <dt>{kpi.owe}</dt>
-                                <dd className="text-end font-mono tabular-nums">{money(point.owe, ledger.currency)}</dd>
-                                <dt>{kpi.netWorth}</dt>
-                                <dd className="text-end font-mono tabular-nums">{money(point.net, ledger.currency)}</dd>
-                                {month === current ? (
-                                    <>
-                                        <dt>{net.keptIn({ period: date.month(month) })}</dt>
-                                        <dd className="text-app-kept text-end font-mono tabular-nums">
-                                            {money(kept.value, ledger.currency)}
-                                        </dd>
-                                        {kept.share === null ? null : (
-                                            <>
-                                                <dt>
-                                                    {net.ofIncome({ amount: money(income.value, ledger.currency) })}
-                                                </dt>
-                                                <dd className="text-end font-mono tabular-nums">
-                                                    {percent(kept.share)}
-                                                </dd>
-                                            </>
-                                        )}
-                                    </>
-                                ) : null}
-                            </dl>
-                        </details>
-                    );
-                })}
-            </div>
+            {model.monthly.map(({ change, point }) => {
+                let tone = "text-muted-foreground";
+                if (change !== null && change > 0) {
+                    tone = "text-app-income";
+                } else if (change !== null && change < 0) {
+                    tone = "text-app-spend";
+                }
+                return (
+                    <div
+                        className="text-app-label flex min-h-11 flex-wrap items-center justify-end gap-x-4 gap-y-1 border-b py-2.5"
+                        key={point.day}
+                    >
+                        <span className="text-muted-foreground flex-1 font-mono font-normal tabular-nums">
+                            {date.day(point.day)}
+                        </span>
+                        <span className="font-mono tabular-nums">
+                            <AccountMoney amount={point.net} currency={ledger.currency} />
+                        </span>
+                        <span className={cn("min-w-24 text-end font-mono tabular-nums", tone)}>
+                            {change === null ? null : (
+                                <AccountMoney amount={change} currency={ledger.currency} sign="always" />
+                            )}
+                        </span>
+                    </div>
+                );
+            })}
         </Section>
     );
 }
 
-const RANGES = ["month", "quarter", "sixMonths", "year", "all"] as const satisfies readonly WorthRange[];
-
-/** Five German or Dutch tabs overrun a phone, so a phone gets the approved period dropdown instead. */
-function RangePicker({ onPick, value }: { onPick: (range: WorthRange) => void; value: WorthRange }) {
-    const { range: copy } = useIntlayer("dashboard-accounts");
-    const { filters } = useIntlayer("dashboard");
-    const options = RANGES.map((each) => ({ label: copy[each], value: each }));
+function Rates({ model }: { model: NetWorthModel }) {
+    const { ledger } = useDashboard();
+    const { net } = useIntlayer("dashboard-accounts");
+    const copy = useIntlayer("dashboard-accounts").books;
+    const { locale } = useLocale();
+    const numberLocale = useNumberLocale();
+    const date = useDateFormat();
+    const foreign = model.books.filter((book) => !book.isMain);
+    if (foreign.length === 0) {
+        return null;
+    }
+    const names = new Map(
+        currencyOptionsFor(
+            foreign.map((book) => book.code),
+            locale
+        ).map((option) => [option.value, option.label])
+    );
     return (
-        <>
-            <div className="max-w-full min-w-0 overflow-x-auto max-sm:hidden">
-                <Segments onPick={onPick} options={options} value={value} />
-            </div>
-            <Select
-                items={options.map((option) => ({ label: option.label.value, value: option.value }))}
-                onValueChange={(next) => {
-                    const picked = RANGES.find((each) => each === next);
-                    if (picked) {
-                        onPick(picked);
-                    }
-                }}
-                value={value}
-            >
-                <Select.Trigger
-                    aria-label={filters.period.value}
-                    className="w-auto sm:hidden"
-                    icon={<Glyph icon={ArrowDown01Icon} size={16} />}
-                >
-                    <Select.Value />
-                </Select.Trigger>
-                <SelectContent>
-                    {options.map((option) => (
-                        <Select.Item key={option.value} value={option.value}>
-                            {option.label}
-                        </Select.Item>
-                    ))}
-                </SelectContent>
-            </Select>
-        </>
+        <Section
+            right={
+                <span className="text-muted-foreground text-app-caption font-mono font-normal tabular-nums">
+                    {date.day(ledger.today)}
+                </span>
+            }
+            title={net.rates}
+        >
+            {foreign.map((book) => {
+                const value =
+                    book.rate && book.priced ? (
+                        copy.rateLine({
+                            amount: rateNumber(book.rate.rate, numberLocale),
+                            from: book.rate.from,
+                            to: book.rate.to,
+                        })
+                    ) : (
+                        <span className="text-app-warn font-sans">{copy.noRate}</span>
+                    );
+                return <Row key={book.code} label={names.get(book.code) ?? book.code} value={value} />;
+            })}
+        </Section>
     );
 }
 
 export function NetWorthScreen() {
-    const { detail, kpi, list } = useIntlayer("dashboard-accounts");
+    const { kpi, list } = useIntlayer("dashboard-accounts");
     const [range, setRange] = useState<WorthRange>("sixMonths");
     const model = useNetWorthModel(range);
-    const { ledger } = useDashboard();
-    const { money } = useDisplayFormat();
-    const zero = money(0, ledger.currency);
     return (
-        <main className="@container min-w-0 px-4 pb-5 sm:px-6">
-            <PageBar
-                title={kpi.netWorth}
-                leading={
-                    <Button
-                        aria-label={detail.back.value}
-                        nativeButton={false}
-                        render={<Link to="/accounts" viewTransition={viewTransition("push-left", { back: true })} />}
-                        size="icon"
-                        variant="outline"
+        <main className="app-page-in @container flex min-h-dvh min-w-0 flex-col px-4 pb-5 sm:px-6">
+            <div className="border-b">
+                <header className="flex min-h-16 flex-wrap items-center gap-x-2 gap-y-2 py-3">
+                    <Link
+                        className="text-muted-foreground hover:text-app-ink text-app-label rounded-app-xs inline-flex items-center gap-1 transition-colors focus-visible:outline-offset-2"
+                        to="/accounts"
+                        viewTransition={viewTransition("push-left", { back: true })}
                     >
-                        <Glyph icon={ArrowLeft02Icon} className="text-muted-foreground" />
-                    </Button>
-                }
-            >
-                {model.rows.length === 0 ? null : <RangePicker onPick={setRange} value={range} />}
-            </PageBar>
+                        <Glyph icon={ArrowLeft02Icon} size={16} />
+                        {list.title}
+                    </Link>
+                    <h1 className="text-app-title ms-1 min-w-0 truncate font-semibold">{kpi.netWorth}</h1>
+                    {model.rows.length === 0 ? null : (
+                        <div className="ms-auto">
+                            <RangeTabs onPick={setRange} value={range} />
+                        </div>
+                    )}
+                </header>
+                <StatusBars />
+            </div>
             {model.rows.length === 0 ? (
                 <>
-                    <MetricBand>
-                        <MetricTile
-                            color="var(--color-app-worth)"
-                            icon={Wallet05Icon}
-                            label={kpi.netWorth}
-                            value={zero}
-                        />
-                        <MetricTile
-                            color="var(--color-app-income)"
-                            icon={BankIcon}
-                            label={kpi.cashSavings}
-                            value={zero}
-                        />
-                        <MetricTile color="var(--color-app-trace)" icon={CreditCardIcon} label={kpi.owe} value={zero} />
-                    </MetricBand>
+                    <KpiBand model={model} />
                     <div className="mt-4">
                         <EmptyAccounts />
                     </div>
                 </>
             ) : (
                 <>
-                    <Kpis model={model} />
-                    <div className="mt-4 flex flex-col gap-3.5">
-                        <AssetsCard model={model} range={range} />
-                        <div className="grid min-w-0 grid-cols-1 gap-3.5 @4xl:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)]">
-                            <Section title={list.title}>
-                                <WorthTable model={model} />
-                            </Section>
+                    <KpiBand model={model} />
+                    <div className="grid min-w-0 flex-1 grid-cols-1 gap-y-7 pt-5 @[48rem]:grid-cols-[minmax(0,62fr)_minmax(0,38fr)] @[48rem]:gap-y-0 @[48rem]:pt-0">
+                        <div className="flex min-w-0 flex-col gap-7 @[48rem]:py-5 @[48rem]:pr-7">
+                            <WorthChartSection model={model} range={range} />
+                            <CurrencyBooks model={model} />
+                        </div>
+                        <div className="flex min-w-0 flex-col gap-7 border-t pt-5 @[48rem]:border-t-0 @[48rem]:border-l @[48rem]:py-5 @[48rem]:pl-7">
                             <MonthlyChange model={model} />
+                            <Rates model={model} />
                         </div>
                     </div>
                 </>

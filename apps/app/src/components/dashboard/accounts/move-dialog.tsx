@@ -1,37 +1,57 @@
-import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
-import ArrowUpRight01Icon from "@hugeicons/core-free-icons/ArrowUpRight01Icon";
+import LinkSquare02Icon from "@hugeicons/core-free-icons/LinkSquare02Icon";
 import { accountLook } from "@outlayr/money/ledger-log";
 import { Link } from "@tanstack/react-router";
-import { Button } from "panelui-web/button";
-import { Dialog } from "panelui-web/dialog";
-import { Field } from "panelui-web/field";
-import { Input } from "panelui-web/input";
-import { Select } from "panelui-web/select";
-import { useState } from "react";
+import { useId, useState } from "react";
+import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
 import { merchantOf } from "@/components/dashboard/transactions/entry-form-parts";
 import { AccountTile } from "@/components/ledger/tiles";
-import { SelectContent } from "@/components/ui/select-content";
+import { Button } from "@/components/ui/button";
+import { DialogFrame } from "@/components/ui/dialog";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { Ledger } from "@/lib/dashboard-series-ledger";
 import type { LedgerBooks } from "@/lib/ledger-books";
 import { recordBooks } from "@/lib/ledger-db";
 
-import { Fact, FlowDialog } from "./fields";
 import { useLedgerDb } from "./flows";
 import { Glyph } from "./glyph";
 import { movePlan, moveTargets } from "./move-entries";
 
 type Account = LedgerBooks["accounts"][number];
 
-export function MoveDialog({ account, onClose }: { account: Account; onClose: () => void }) {
+function Row({ children, label }: { children: ReactNode; label: ReactNode }) {
+    return (
+        <div className="text-app-label flex min-h-9 items-center justify-between gap-3 border-b py-1.5 last:border-b-0">
+            <span className="text-muted-foreground min-w-0">{label}</span>
+            <span className="dash-figure shrink-0 font-mono whitespace-nowrap tabular-nums">{children}</span>
+        </div>
+    );
+}
+
+export function MoveDialog({
+    account,
+    onClose,
+    onExited,
+    open,
+}: {
+    account: Account;
+    onClose: () => void;
+    onExited?: () => void;
+    open: boolean;
+}) {
     const { ledger } = useDashboard();
     const db = useLedgerDb();
     const committer = useLedgerCommitter();
     const { flows } = useIntlayer("dashboard-accounts");
     const { form } = useIntlayer("dashboard-transactions");
+    const baseId = useId();
+    const fromId = `${baseId}-from`;
+    const toLabelId = `${baseId}-to`;
     const [toId, setToId] = useState<string | null>(null);
     const [changed, setChanged] = useState(false);
     const targets = moveTargets(ledger.books, account.localId);
@@ -73,71 +93,80 @@ export function MoveDialog({ account, onClose }: { account: Account; onClose: ()
         note = flows.moveNone({ name: to?.name ?? "" }).value;
     }
     return (
-        <FlowDialog label={flows.moveTitle}>
-            <Dialog.Body className="gap-3">
-                <Field>
-                    <Field.Label>{flows.moveFrom}</Field.Label>
-                    <Input readOnly value={account.name} />
-                </Field>
-                <Field>
-                    <Field.Label>{flows.moveTo}</Field.Label>
-                    <Select
-                        items={targets.map((row) => ({ label: row.name, value: row.localId }))}
-                        onValueChange={(next) => {
-                            setToId(next);
-                            setChanged(false);
-                        }}
-                        value={to ? to.localId : null}
-                    >
-                        <Select.Trigger icon={<Glyph icon={ArrowDown01Icon} size={16} />}>
-                            {to ? <AccountTile account={accountLook(to)} size="sm" /> : null}
-                            <Select.Value className="block min-w-0 truncate" placeholder={flows.movePick.value} />
-                        </Select.Trigger>
-                        <SelectContent>
-                            {targets.map((row) => (
-                                <Select.Item key={row.localId} value={row.localId}>
-                                    {row.name}
-                                </Select.Item>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                </Field>
-                {preview?.kind === "ready" ? (
-                    <div>
-                        <Fact label={flows.moveCount}>{preview.count}</Fact>
-                        {preview.foreign > 0 ? <Fact label={flows.moveForeign}>{preview.foreign}</Fact> : null}
-                        {preview.locked > 0 ? <Fact label={flows.moveLocked}>{preview.locked}</Fact> : null}
-                        {preview.review > 0 ? <Fact label={flows.moveReview}>{preview.review}</Fact> : null}
-                    </div>
-                ) : null}
-                {changed ? (
-                    <p className="text-app-label text-wrap" role="alert">
-                        {flows.moveChanged}
-                    </p>
-                ) : null}
-                {note ? <Dialog.Description className="text-wrap">{note}</Dialog.Description> : null}
-                {preview?.kind === "ready" && preview.review > 0 ? (
-                    <Button
-                        className="gap-1.5 self-start"
-                        nativeButton={false}
-                        onClick={onClose}
-                        render={<Link search={{ accounts: account.localId, span: "all" }} to="/transactions" />}
-                        size="sm"
-                        variant="outline"
-                    >
-                        {flows.moveOpenTransactions}
-                        <Glyph icon={ArrowUpRight01Icon} className="text-muted-foreground" size={16} />
+        <DialogFrame
+            footer={
+                <>
+                    <Button onClick={onClose} type="button" variant="secondary">
+                        {flows.cancel}
                     </Button>
-                ) : null}
-            </Dialog.Body>
-            <Dialog.Footer>
-                <Button onClick={onClose} variant="secondary">
-                    {flows.cancel}
+                    <Button disabled={ready === null} onClick={move} type="button" variant="default">
+                        {flows.moveTitle}
+                    </Button>
+                </>
+            }
+            onOpenChange={(next) => (next ? null : onClose())}
+            onOpenChangeComplete={(next) => (next ? null : onExited?.())}
+            open={open}
+            title={flows.moveTitle}
+        >
+            <Field>
+                <FieldLabel htmlFor={fromId}>{flows.moveFrom}</FieldLabel>
+                <Input disabled id={fromId} readOnly value={account.name} />
+            </Field>
+            <Field>
+                <FieldLabel id={toLabelId}>{flows.moveTo}</FieldLabel>
+                <Select
+                    items={targets.map((row) => ({ label: row.name, value: row.localId }))}
+                    onValueChange={(next) => {
+                        if (next === null) {
+                            return;
+                        }
+                        setToId(next);
+                        setChanged(false);
+                    }}
+                    value={to ? to.localId : null}
+                >
+                    <SelectTrigger aria-labelledby={toLabelId}>
+                        {to ? <AccountTile account={accountLook(to)} size="sm" /> : null}
+                        <SelectValue placeholder={flows.movePick.value} />
+                    </SelectTrigger>
+                    <SelectContent>
+                        {targets.map((row) => (
+                            <SelectItem key={row.localId} value={row.localId}>
+                                <AccountTile account={accountLook(row)} size="sm" />
+                                {row.name}
+                            </SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
+            </Field>
+            {preview?.kind === "ready" ? (
+                <div>
+                    <Row label={flows.moveCount}>{preview.count}</Row>
+                    {preview.foreign > 0 ? <Row label={flows.moveForeign}>{preview.foreign}</Row> : null}
+                    {preview.locked > 0 ? <Row label={flows.moveLocked}>{preview.locked}</Row> : null}
+                    {preview.review > 0 ? <Row label={flows.moveReview}>{preview.review}</Row> : null}
+                </div>
+            ) : null}
+            {preview?.kind === "ready" && preview.review > 0 ? (
+                <Button
+                    className="gap-1.5 self-center"
+                    nativeButton={false}
+                    onClick={onClose}
+                    render={<Link search={{ accounts: account.localId, span: "all" }} to="/transactions" />}
+                    size="sm"
+                    variant="ghost"
+                >
+                    {flows.moveOpenTransactions}
+                    <Glyph className="text-muted-foreground" icon={LinkSquare02Icon} size={16} />
                 </Button>
-                <Button disabled={ready === null} onClick={move}>
-                    {flows.moveTitle}
-                </Button>
-            </Dialog.Footer>
-        </FlowDialog>
+            ) : null}
+            {changed ? (
+                <p className="text-app-warn text-app-label text-wrap" role="alert">
+                    {flows.moveChanged}
+                </p>
+            ) : null}
+            {note ? <p className="text-muted-foreground text-app-label text-wrap">{note}</p> : null}
+        </DialogFrame>
     );
 }

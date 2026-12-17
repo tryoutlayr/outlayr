@@ -18,16 +18,21 @@ function Tabs({ className, orientation = "horizontal", ...props }: TabsPrimitive
 }
 
 const tabsListVariants = cva(
-    "group/tabs-list text-muted-foreground inline-flex w-fit items-center justify-center rounded-lg p-[3px] group-data-horizontal/tabs:h-8 group-data-vertical/tabs:h-fit group-data-vertical/tabs:flex-col data-[variant=line]:rounded-none",
+    "group/tabs-list text-muted-foreground inline-flex w-fit items-center justify-center rounded-lg p-[3px] group-data-vertical/tabs:h-fit group-data-vertical/tabs:flex-col data-[variant=line]:rounded-none",
     {
         variants: {
             variant: {
                 default: "bg-muted",
                 line: "gap-1 bg-transparent",
             },
+            size: {
+                default: "group-data-horizontal/tabs:h-8",
+                input: "group-data-horizontal/tabs:h-app-control",
+            },
         },
         defaultVariants: {
             variant: "default",
+            size: "default",
         },
     }
 );
@@ -35,13 +40,18 @@ const tabsListVariants = cva(
 function TabsList({
     className,
     variant = "default",
+    size = "default",
     ...props
-}: TabsPrimitive.List.Props & VariantProps<typeof tabsListVariants>) {
+}: TabsPrimitive.List.Props &
+    VariantProps<typeof tabsListVariants> & {
+        size?: "default" | "input";
+    }) {
     return (
         <TabsPrimitive.List
             data-slot="tabs-list"
             data-variant={variant}
-            className={cn(tabsListVariants({ variant }), className)}
+            data-size={size}
+            className={cn(tabsListVariants({ variant, size }), className)}
             {...props}
         />
     );
