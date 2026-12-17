@@ -756,7 +756,7 @@ function CheckoutStatus({
     }
     if (checkout === CHECKOUT_CONFIRMED) {
         return (
-            <SettingsSection title={paywall.proName}>
+            <SettingsSection title={paywall.checkoutTitle}>
                 <SettingRow label={<NoticeLabel text={paywall.didNotUnlock} />}>
                     <RestoreNowButton onRestored={onRestored} />
                 </SettingRow>
@@ -774,7 +774,7 @@ function CheckoutStatus({
     }
     if (confirm.data === "unpaid") {
         return (
-            <SettingsSection title={paywall.proName}>
+            <SettingsSection title={paywall.checkoutTitle}>
                 <SettingRow label={<NoticeLabel text={paywall.failed.title} />}>
                     <RestoreNowButton onRestored={onRestored} />
                 </SettingRow>
@@ -783,7 +783,7 @@ function CheckoutStatus({
     }
     if (confirm.isError || confirm.data === "unconfirmed" || (confirm.data === "unlocked" && !planLoaded)) {
         return (
-            <SettingsSection title={paywall.proName}>
+            <SettingsSection title={paywall.checkoutTitle}>
                 <SettingRow
                     hint={
                         recovery.failure ? <RecoveryMessage failure={recovery.failure} provider="billing" /> : undefined
