@@ -17,6 +17,7 @@ import { RecoveryStatus, useRecovery } from "@/components/ui/recovery";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { limitsQuery, planQuery } from "@/lib/account-state";
+import { purchaseMutationKey, usePurchaseBusy } from "@/lib/billing";
 import { convexClient } from "@/lib/convex";
 import { track } from "@/lib/launch-analytics";
 import { paywallPrices } from "@/lib/paywall-prices";
@@ -53,6 +54,7 @@ export function BuyPanel({
     );
     const restoreRecovery = useRecovery();
     const restore = useMutation({
+        mutationKey: purchaseMutationKey,
         mutationFn: () => convexClient().action(api.billing.restore, {}),
         onError: (error) => {
             restoreRecovery.fail(error);
@@ -77,6 +79,7 @@ export function BuyPanel({
     const restoreLabel = restoreFailed ? copy.tryAgain : copy.restore;
     const unavailable = buy.data?.kind === "unavailable" || (buy.isError && !isRecoveryError(buy.error));
     const busy = buy.isPending || buy.data?.kind === "redirect";
+    const purchaseBusy = usePurchaseBusy() || busy || confirming || restoring;
     const periodText = period === "annual" ? copy.perYear : copy.perMonth;
     let restoreMessage: ReactNode = null;
     if (restore.data === "nothing") {
@@ -86,12 +89,14 @@ export function BuyPanel({
     }
     const buyNow = () => {
         const offer = offerOf(mode, period);
-        if (offer) {
+        if (offer && !purchaseBusy && !buy.recovery.limited) {
             buy.mutate(offer);
         }
     };
     const startRestore = () => {
-        restore.mutate();
+        if (!purchaseBusy && !restoreRecovery.limited) {
+            restore.mutate();
+        }
     };
     const pickedPrice = tier === "pro_banking" ? prices.proBanking : prices.pro;
     const cta =
@@ -227,14 +232,18 @@ export function BuyPanel({
                         aria-busy={busy || confirming}
                         className="h-auto min-h-11 w-full py-2 whitespace-normal"
                         data-setting-control=""
-                        disabled={busy || confirming || restoring || buy.recovery.blocked}
+                        disabled={purchaseBusy || buy.recovery.blocked}
                         onClick={buyNow}
                         size="lg"
                         type="button"
                     >
                         {ctaLabel}
                     </Button>
-                    <RecoveryStatus failure={buy.recovery.failure} onRetry={buyNow} provider="Stripe" />
+                    <RecoveryStatus
+                        failure={buy.recovery.failure}
+                        onRetry={purchaseBusy ? undefined : buyNow}
+                        provider="billing"
+                    />
                     <p className="text-app-muted text-app-caption">{copy.checkoutBy}</p>
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
@@ -245,13 +254,17 @@ export function BuyPanel({
                         <button
                             className="text-app-label text-app-ink focus-visible:ring-app-tint/25 rounded-app-xs font-medium outline-none hover:underline focus-visible:ring-2 disabled:pointer-events-none disabled:opacity-50"
                             data-setting-control=""
-                            disabled={restoring || restoreRecovery.blocked}
+                            disabled={purchaseBusy || restoreRecovery.blocked}
                             onClick={startRestore}
                             type="button"
                         >
                             {restoring ? copy.restoring : restoreLabel}
                         </button>
-                        <RecoveryStatus failure={restoreRecovery.failure} onRetry={startRestore} provider="Stripe" />
+                        <RecoveryStatus
+                            failure={restoreRecovery.failure}
+                            onRetry={purchaseBusy ? undefined : startRestore}
+                            provider="billing"
+                        />
                     </span>
                     <span className="text-app-muted text-app-label flex items-center gap-1.5">
                         <SiteLink className="hover:text-app-ink" to="/terms">

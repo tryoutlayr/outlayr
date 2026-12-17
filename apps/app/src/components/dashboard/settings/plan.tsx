@@ -15,7 +15,13 @@ import { RecoveryMessage, RecoveryStatus, useQueryRecovery, useRecovery } from "
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { limitsQuery, planQuery } from "@/lib/account-state";
-import { CHECKOUT_CONFIRMED, HELD_STATES } from "@/lib/billing";
+import {
+    CHECKOUT_CONFIRMED,
+    confirmationOptions,
+    HELD_STATES,
+    purchaseMutationKey,
+    usePurchaseBusy,
+} from "@/lib/billing";
 import { convexClient } from "@/lib/convex";
 import { FREE_LIMITS } from "@/lib/free-limits";
 import { useLedgerBooks } from "@/lib/ledger-db";
@@ -115,7 +121,9 @@ function RestoreNowButton({ label, onRestored }: { label?: ReactNode; onRestored
     const copy = useIntlayer("plan");
     const client = useQueryClient();
     const recovery = useRecovery();
+    const purchaseBusy = usePurchaseBusy();
     const restore = useMutation({
+        mutationKey: purchaseMutationKey,
         mutationFn: () => convexClient().action(api.billing.restore, {}),
         onError: (error) => {
             if (!recovery.fail(error)) {
@@ -145,7 +153,7 @@ function RestoreNowButton({ label, onRestored }: { label?: ReactNode; onRestored
             <Button
                 aria-busy={restore.isPending}
                 data-setting-control=""
-                disabled={restore.isPending || recovery.blocked}
+                disabled={purchaseBusy || restore.isPending || recovery.blocked}
                 onClick={() => restore.mutate()}
                 size="sm"
                 type="button"
@@ -153,7 +161,11 @@ function RestoreNowButton({ label, onRestored }: { label?: ReactNode; onRestored
             >
                 {restore.isPending ? copy.restoring : (label ?? copy.restore)}
             </Button>
-            <RecoveryStatus failure={recovery.failure} onRetry={() => restore.mutate()} provider="Stripe" />
+            <RecoveryStatus
+                failure={recovery.failure}
+                onRetry={purchaseBusy ? undefined : () => restore.mutate()}
+                provider="billing"
+            />
         </>
     );
 }
@@ -223,7 +235,7 @@ function Payments({ plan }: { plan: Held }) {
                         >
                             {restoring ? copy.restoring : paywall.restore}
                         </button>
-                        <RecoveryStatus failure={restoreRecovery.failure} onRetry={startRestore} provider="Stripe" />
+                        <RecoveryStatus failure={restoreRecovery.failure} onRetry={startRestore} provider="billing" />
                     </span>
                     {restoreMessage ? (
                         <output className="text-app-label text-destructive block">{restoreMessage}</output>
@@ -272,7 +284,7 @@ function Payments({ plan }: { plan: Held }) {
                                 <RecoveryStatus
                                     failure={restoreRecovery.failure}
                                     onRetry={startRestore}
-                                    provider="Stripe"
+                                    provider="billing"
                                 />
                             </span>
                         </div>
@@ -459,7 +471,7 @@ function PlanFailure({ error, onRetry, retrying }: { error: Error | null; onRetr
                     label={
                         recovery.failure ? (
                             <span className="text-app-muted">
-                                <RecoveryMessage failure={recovery.failure} provider="Stripe" />
+                                <RecoveryMessage failure={recovery.failure} provider="billing" />
                             </span>
                         ) : (
                             copy.couldNotLoad
@@ -573,7 +585,7 @@ function HeldPlan({
                     at={stale.at}
                     error={stale.error}
                     onRetry={stale.onRetry}
-                    provider="Stripe"
+                    provider="billing"
                     retrying={stale.retrying}
                 />
             ) : null}
@@ -721,6 +733,7 @@ function CheckoutStatus({
 }) {
     const paywall = useIntlayer("paywall");
     const recovery = useQueryRecovery(confirm.error);
+    const purchaseBusy = usePurchaseBusy();
     if (checkout === undefined) {
         return null;
     }
@@ -755,20 +768,15 @@ function CheckoutStatus({
         return (
             <SettingsSection title={paywall.proName}>
                 <SettingRow
-                    label={
-                        recovery.failure ? (
-                            <span className="text-app-muted">
-                                <RecoveryMessage failure={recovery.failure} provider="Stripe" />
-                            </span>
-                        ) : (
-                            <NoticeLabel text={paywall.notConfirmed} />
-                        )
+                    hint={
+                        recovery.failure ? <RecoveryMessage failure={recovery.failure} provider="billing" /> : undefined
                     }
+                    label={<NoticeLabel text={paywall.notConfirmed} />}
                 >
                     <Button
                         aria-busy={confirm.isFetching}
                         data-setting-control=""
-                        disabled={confirm.isFetching || recovery.limited}
+                        disabled={purchaseBusy || confirm.isFetching || recovery.limited}
                         onClick={confirm.refetch}
                         size="sm"
                         type="button"
@@ -806,11 +814,12 @@ function FreePlan({ personal, reason }: { personal: boolean; reason?: PaywallTri
             return answer;
         },
         queryKey: ["billing", "confirm", routeSearch.checkout, "settings"],
-        retry: false,
-        staleTime: Number.POSITIVE_INFINITY,
+        ...confirmationOptions,
     });
     const confirmingCheckout =
-        routeSearch.checkout !== undefined && routeSearch.checkout !== CHECKOUT_CONFIRMED && confirm.isPending;
+        routeSearch.checkout !== undefined &&
+        routeSearch.checkout !== CHECKOUT_CONFIRMED &&
+        (confirm.isPending || confirm.isFetching);
     let left: ReactNode = null;
     if (personal && reason === undefined) {
         left = <FreeUsage />;

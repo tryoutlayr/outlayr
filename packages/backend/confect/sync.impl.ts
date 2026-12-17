@@ -39,7 +39,7 @@ import { completeTransactions, snapshotPage, windowTransactions } from "./lib/le
 import { ownsPhotoKey, photoNameFromKey } from "./lib/photoKeys";
 import { dieNotProfileMember, endSharing, isReferenced, resolveLedger } from "./lib/profileLedger";
 import { refuseWhileDeleting, seqCounter } from "./lib/syncGuards";
-import { compareVersions } from "./lib/syncOrder";
+import { compareVersions, era } from "./lib/syncOrder";
 import { SYNCED_TABLE_HANDLES } from "./lib/syncTableHandles";
 import type { SyncedHandle } from "./lib/syncTableHandles";
 import { incomingWins, SYNCED_TABLES, valuationOf } from "./lib/syncTables";
@@ -403,7 +403,7 @@ const pushFor = Effect.fn("Sync.pushFor")(function* pushFor(ctx: ConvexMutationC
     let { nextSeq } = counter;
     let accepted = 0;
     let skipped = 0;
-    let superseded = 0;
+    const superseded = new Set<string>();
     let loggedEntry = false;
     let budgetTouched = false;
     const filed = new Map<string, FiledEntry>();
@@ -450,7 +450,15 @@ const pushFor = Effect.fn("Sync.pushFor")(function* pushFor(ctx: ConvexMutationC
         if (verdict !== "accept") {
             if (verdict !== "skip") {
                 if (verdict.newer) {
-                    superseded += 1;
+                    superseded.add(
+                        JSON.stringify([
+                            row.table,
+                            row.localId,
+                            era(candidate),
+                            candidate.deletedAt !== null,
+                            candidate.updatedAt,
+                        ])
+                    );
                 }
                 const key = `${row.table}:${row.localId}`;
                 if (!reEmittedWinners.has(key)) {
@@ -511,7 +519,7 @@ const pushFor = Effect.fn("Sync.pushFor")(function* pushFor(ctx: ConvexMutationC
         yield* scheduleBudgetAlertCheck(userId);
     }
 
-    return { accepted, nextSeq, skipped, superseded };
+    return { accepted, nextSeq, skipped, superseded: superseded.size };
 });
 
 // The device branches on the code and the limit, never on the prose.

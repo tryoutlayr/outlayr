@@ -231,7 +231,7 @@ function ClaimAction({
         <div className="mt-7">
             {action}
             {refusal === null ? null : <FormError className="mt-3">{invite.refusal[refusal]}</FormError>}
-            <RecoveryStatus className="mt-3" failure={recovery.failure} onRetry={claim} provider="Stripe" />
+            <RecoveryStatus className="mt-3" failure={recovery.failure} onRetry={claim} provider="billing" />
         </div>
     );
 }

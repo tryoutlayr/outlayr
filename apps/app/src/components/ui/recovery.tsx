@@ -27,16 +27,19 @@ export interface QueryRecovery {
 
 export function useDeadlineActive(deadline: number | null) {
     const timers = useTimers();
-    const [active, setActive] = useState(false);
+    const [expired, setExpired] = useState<number | null>(null);
     useMirror([deadline], () => {
-        if (deadline === null || deadline <= Date.now()) {
-            setActive(false);
+        if (deadline === null) {
             return undefined;
         }
-        setActive(true);
-        return timers.after(deadline - Date.now(), () => setActive(false));
+        const remaining = deadline - Date.now();
+        if (remaining <= 0) {
+            setExpired(deadline);
+            return undefined;
+        }
+        return timers.after(remaining, () => setExpired(deadline));
     });
-    return active && deadline !== null;
+    return deadline !== null && expired !== deadline;
 }
 
 export function useCooldown(testedAt: number | undefined, cooldownMs: number) {
@@ -82,14 +85,20 @@ export function useRecovery(): RecoveryControl {
     const [failure, setFailure] = useState<RecoveryFailure | null>(null);
     const deadline = failure?.kind === "rateLimited" ? failure.deadline : null;
     useMirror([deadline], () => {
-        if (deadline === null || deadline <= Date.now()) {
+        if (deadline === null) {
             return undefined;
         }
-        return timers.after(deadline - Date.now(), () => {
+        const expire = () => {
             setFailure((current) =>
                 current?.kind === "rateLimited" && current.deadline === deadline ? null : current
             );
-        });
+        };
+        const remaining = deadline - Date.now();
+        if (remaining <= 0) {
+            expire();
+            return undefined;
+        }
+        return timers.after(remaining, expire);
     });
     const rateLimit = (retryAfter?: number) => {
         setFailure({ deadline: retryDeadline(retryAfter), kind: "rateLimited", retryAfter });
@@ -143,7 +152,9 @@ export function useQueryRecovery(error: Error | null | undefined): QueryRecovery
 export function RecoveryMessage({ failure, provider }: { failure: RecoveryFailure; provider?: string }) {
     const copy = useIntlayer("recovery");
     if (failure.kind === "unavailable") {
-        return copy.unavailable({ provider: provider ?? copy.service.value });
+        return copy.unavailable({
+            provider: provider === "billing" ? copy.billing.value : (provider ?? copy.service.value),
+        });
     }
     const wait = retryWait(failure.retryAfter);
     if (wait.unit === "seconds") {

@@ -38,11 +38,12 @@ import { DashboardShell } from "@/components/dashboard/shell/shell";
 import { StatusBarsProvider, SyncCard, leaveSession } from "@/components/dashboard/shell/status";
 import { Brand } from "@/components/logo-mark";
 import { useCanGoBack } from "@/components/slot-error";
-import { ErrorDetails, LoadError, StaleLine } from "@/components/ui/load-error";
+import { ErrorDetails, LoadError, StaleLine, useKeptFailure } from "@/components/ui/load-error";
+import { RecoveryMessage, useQueryRecovery } from "@/components/ui/recovery";
 import { offerProfile, joinedProfilesQuery, limitsQuery, profileMembersQuery } from "@/lib/account-state";
 import { accountFigures, accountViews, currentFigures } from "@/lib/account-view";
 import { useBankBalanceRefresh } from "@/lib/bank-balance-refresh";
-import { CHECKOUT_CONFIRMED, HELD_STATES } from "@/lib/billing";
+import { CHECKOUT_CONFIRMED, confirmationOptions, HELD_STATES, usePurchaseBusy } from "@/lib/billing";
 import { convexClient } from "@/lib/convex";
 import { prepareLedger } from "@/lib/dashboard-series-ledger";
 import type { Ledger } from "@/lib/dashboard-series-ledger";
@@ -243,18 +244,17 @@ function Unlocked() {
     const { locale } = useLocale();
     const { bankSyncNotYet, bankSyncOn, managePlan, proIsOn, proIsOnTrial } = useIntlayer("paywall");
     const sessionId = checkout !== undefined && checkout !== CHECKOUT_CONFIRMED ? checkout : null;
-    useQuery({
+    const unlocked = useQuery({
         enabled: checkout !== undefined || restore !== undefined,
         queryFn: async () => {
-            const confirmed =
-                sessionId === null ||
-                (await convexClient()
-                    .action(api.billing.confirmCheckout, { sessionId })
-                    .then(() => true)
-                    .catch(() => false));
-            const plan = await convexClient()
-                .action(api.billing.plan, {})
-                .catch(() => null);
+            const confirmation =
+                sessionId === null
+                    ? "unlocked"
+                    : await convexClient().action(api.billing.confirmCheckout, { sessionId });
+            if (confirmation === "unconfirmed") {
+                return false;
+            }
+            const plan = await convexClient().action(api.billing.plan, {});
             const trialEnds =
                 plan?.state === "trial" && plan.expiresAtMs !== null
                     ? new Date(plan.expiresAtMs).toLocaleDateString(locale, { day: "numeric", month: "short" })
@@ -267,7 +267,7 @@ function Unlocked() {
             };
             if (bankSync || plan?.tier === "pro_banking") {
                 toast.success(bankSyncOn.value, { action });
-            } else if (sessionId !== null && (!confirmed || addOn !== null)) {
+            } else if (sessionId !== null && (confirmation !== "unlocked" || addOn !== null)) {
                 toast.warning(bankSyncNotYet.value, { action });
             } else {
                 toast.success(trialEnds === null ? proIsOn.value : proIsOnTrial({ date: trialEnds }).value, { action });
@@ -279,11 +279,32 @@ function Unlocked() {
             });
             return true;
         },
-        queryKey: ["billing", "unlocked", checkout, restore],
-        retry: false,
-        staleTime: Number.POSITIVE_INFINITY,
+        queryKey: ["billing", "confirm", checkout, "unlocked", restore],
+        ...confirmationOptions,
     });
-    return null;
+    const { error } = useKeptFailure(unlocked.error, unlocked.isFetching);
+    if (error === null && unlocked.data !== false) {
+        return null;
+    }
+    return <CheckoutRetry error={error} onRetry={() => unlocked.refetch()} restored={restore !== undefined} />;
+}
+
+function CheckoutRetry({ error, onRetry, restored }: { error: Error | null; onRetry: () => void; restored: boolean }) {
+    const paywall = useIntlayer("paywall");
+    const copy = useIntlayer("recovery");
+    const recovery = useQueryRecovery(error);
+    const busy = usePurchaseBusy();
+    return (
+        <div className="border-border text-app-label flex min-h-10 flex-wrap items-center gap-2 border-b py-1.5 ps-4 pe-2">
+            <output className="min-w-0 flex-1">
+                {restored ? paywall.restoreNotConfirmed : paywall.notConfirmed}{" "}
+                {recovery.failure ? <RecoveryMessage failure={recovery.failure} provider="billing" /> : null}
+            </output>
+            <Button disabled={busy || recovery.limited} onClick={onRetry} size="sm" variant="ghost">
+                {copy.retry}
+            </Button>
+        </div>
+    );
 }
 
 function AccessPending() {
@@ -382,7 +403,7 @@ function useLiveLedger(userId: string | undefined, onLanded: (outcome: "landed" 
             onLanded(error instanceof Error ? error : new Error("The ledger did not land", { cause: error }));
         });
     };
-    useMirror([dbClient, onLanded, retry, router, userId], () => {
+    useMirror([dbClient, onLanded, router, userId], () => {
         dropOldCopy();
         ledgerCommitter(dbClient, userId).resume();
         retry();

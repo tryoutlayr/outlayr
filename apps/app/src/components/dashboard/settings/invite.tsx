@@ -162,7 +162,7 @@ function ClaimBody({
             <SettingsDialogFooter>
                 {recovery.failure ? (
                     <span className="mr-auto">
-                        <RecoveryStatus failure={recovery.failure} onRetry={claim} provider="Stripe" />
+                        <RecoveryStatus failure={recovery.failure} onRetry={claim} provider="billing" />
                     </span>
                 ) : null}
                 <Dialog.Close render={<Button disabled={busy} variant="ghost" />}>{copy.claim.notNow}</Dialog.Close>

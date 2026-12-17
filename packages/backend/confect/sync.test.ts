@@ -639,12 +639,13 @@ describe("push sequencing", () => {
             rows: [
                 transactionRow("old", 100),
                 transactionRow("old", 150),
+                transactionRow("old", 150),
                 transactionRow("new", 300),
                 transactionRow("new", 300),
             ],
         });
 
-        expect(result).toMatchObject({ accepted: 1, skipped: 3, superseded: 2 });
+        expect(result).toMatchObject({ accepted: 1, skipped: 4, superseded: 2 });
     });
 
     it("upserts by localId rather than inserting a second copy", async () => {

@@ -3,6 +3,19 @@ import type { Dictionary } from "intlayer";
 
 const recovery = {
     content: {
+        billing: t({
+            en: "The billing service",
+            de: "Der Abrechnungsdienst",
+            es: "El servicio de facturación",
+            "es-ES": "El servicio de facturación",
+            fr: "Le service de facturation",
+            pt: "O serviço de cobrança",
+            "pt-PT": "O serviço de faturação",
+            it: "Il servizio di fatturazione",
+            nl: "De factureringsservice",
+            ja: "決済サービス",
+            ko: "결제 서비스",
+        }),
         service: t({
             en: "Outlayr",
             de: "Outlayr",

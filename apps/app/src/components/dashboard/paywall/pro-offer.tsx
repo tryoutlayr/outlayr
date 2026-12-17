@@ -17,7 +17,7 @@ import { useIntlayer, useLocale } from "react-intlayer";
 
 import { SiteLink } from "@/components/site-link";
 import { useRecovery } from "@/components/ui/recovery";
-import { startCheckout } from "@/lib/billing";
+import { purchaseMutationKey, startCheckout } from "@/lib/billing";
 import { useNumberLocale } from "@/lib/exchange-locale";
 import { paywallPrices } from "@/lib/paywall-prices";
 import { wholePercentFormat } from "@/lib/percent-format";
@@ -54,6 +54,7 @@ export function useOfferCheckout(onStarted?: (offer: OfferId) => void, options?:
     const { session } = useRouteContext({ from: "__root__" });
     const recovery = useRecovery();
     const mutation = useMutation({
+        mutationKey: purchaseMutationKey,
         mutationFn: async (offer: OfferId) => {
             onStarted?.(offer);
             const answer = await startCheckout(offer, await currentToken(session), options);

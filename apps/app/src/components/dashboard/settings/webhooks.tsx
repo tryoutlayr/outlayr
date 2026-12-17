@@ -190,10 +190,20 @@ function FreePlan({
     );
 }
 
-function TestButton({ endpoint }: { endpoint: WebhookEndpoint }) {
+type EndpointJob = "test" | "rotate" | "remove";
+
+function TestButton({
+    endpoint,
+    job,
+    markBusy,
+}: {
+    endpoint: WebhookEndpoint;
+    job: EndpointJob | undefined;
+    markBusy: (id: string, job: EndpointJob | null) => void;
+}) {
     const copy = useIntlayer("dashboard-webhooks");
     const recovery = useRecovery();
-    const [busy, setBusy] = useState(false);
+    const busy = job !== undefined;
     const [localTestedAt, setLocalTestedAt] = useState<number | undefined>(undefined);
     const testedAt = Math.max(endpoint.testedAt ?? 0, localTestedAt ?? 0) || undefined;
     const cooldown = useCooldown(testedAt, TEST_COOLDOWN_MS);
@@ -203,7 +213,7 @@ function TestButton({ endpoint }: { endpoint: WebhookEndpoint }) {
             return;
         }
         recovery.clear();
-        setBusy(true);
+        markBusy(endpoint._id, "test");
         return settleJob(
             async () => {
                 const sent = await convexClient().mutation(api.webhooks.testEndpoint, {
@@ -218,7 +228,7 @@ function TestButton({ endpoint }: { endpoint: WebhookEndpoint }) {
                 }
             },
             {
-                done: () => setBusy(false),
+                done: () => markBusy(endpoint._id, null),
                 failed: (error) => {
                     if (!recovery.fail(error)) {
                         toast.error(copy.failed.value);
@@ -233,9 +243,9 @@ function TestButton({ endpoint }: { endpoint: WebhookEndpoint }) {
     }
     return (
         <>
-            <RecoveryStatus failure={status} onRetry={test} />
+            <RecoveryStatus failure={status} onRetry={busy || cooldown.active ? undefined : test} />
             <Button className="max-sm:h-11" disabled={busy || blocked} onClick={test} size="sm" variant="outline">
-                {busy ? copy.testing : copy.test}
+                {job === "test" ? copy.testing : copy.test}
             </Button>
         </>
     );
@@ -507,7 +517,7 @@ function WebhookSections({
     const copy = useIntlayer("dashboard-webhooks");
     const day = useWebhookDay();
     const [tokenBusy, setTokenBusy] = useState(false);
-    const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(() => new Set());
+    const [endpointJobs, setEndpointJobs] = useState<ReadonlyMap<string, EndpointJob>>(() => new Map());
     const [shownSecret, setShownSecret] = useState<ShownSecret | null>(null);
     const [adding, setAdding] = useState(false);
     const [revoking, setRevoking] = useState(false);
@@ -573,13 +583,13 @@ function WebhookSections({
         );
     };
 
-    const markBusy = (id: string, busy: boolean) =>
-        setBusyIds((ids) => {
-            const next = new Set(ids);
-            if (busy) {
-                next.add(id);
-            } else {
+    const markBusy = (id: string, job: EndpointJob | null) =>
+        setEndpointJobs((jobs) => {
+            const next = new Map(jobs);
+            if (job === null) {
                 next.delete(id);
+            } else {
+                next.set(id, job);
             }
             return next;
         });
@@ -589,7 +599,7 @@ function WebhookSections({
             return;
         }
         minting.current = true;
-        markBusy(endpoint._id, true);
+        markBusy(endpoint._id, "rotate");
         return settleJob(
             async () => {
                 const secret = newSigningSecret();
@@ -606,7 +616,7 @@ function WebhookSections({
             {
                 done: () => {
                     minting.current = false;
-                    markBusy(endpoint._id, false);
+                    markBusy(endpoint._id, null);
                 },
                 failed: fail,
             }
@@ -615,12 +625,12 @@ function WebhookSections({
 
     const removeEndpoint = (endpoint: WebhookEndpoint) => {
         setRemoving(null);
-        markBusy(endpoint._id, true);
+        markBusy(endpoint._id, "remove");
         return settleJob(
             async () => {
                 await convexClient().mutation(api.webhooks.removeEndpoint, { endpointId: endpoint._id });
             },
-            { done: () => markBusy(endpoint._id, false), failed: fail }
+            { done: () => markBusy(endpoint._id, null), failed: fail }
         );
     };
 
@@ -764,7 +774,7 @@ function WebhookSections({
                                 </TableHeader>
                                 <TableBody>
                                     {status.endpoints.map((endpoint) => {
-                                        const busy = busyIds.has(endpoint._id);
+                                        const busy = endpointJobs.has(endpoint._id);
                                         return (
                                             <TableRow
                                                 className="align-top max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-x-3 max-sm:gap-y-1 max-sm:py-3"
@@ -805,7 +815,13 @@ function WebhookSections({
                                                     className="pe-0 max-sm:col-start-2 max-sm:row-start-1"
                                                 >
                                                     <span className="flex flex-wrap justify-end gap-1">
-                                                        {canManage ? <TestButton endpoint={endpoint} /> : null}
+                                                        {canManage ? (
+                                                            <TestButton
+                                                                endpoint={endpoint}
+                                                                job={endpointJobs.get(endpoint._id)}
+                                                                markBusy={markBusy}
+                                                            />
+                                                        ) : null}
                                                         <DropdownMenu>
                                                             <DropdownMenuTrigger
                                                                 render={
@@ -873,7 +889,7 @@ function WebhookSections({
                 body={copy.newSecretBody}
                 cancel={copy.cancel}
                 onAction={() => {
-                    if (resignTarget !== undefined && !busyIds.has(resignTarget._id)) {
+                    if (resignTarget !== undefined && !endpointJobs.has(resignTarget._id)) {
                         void rotateSecret(resignTarget);
                     }
                 }}
@@ -902,7 +918,7 @@ function WebhookSections({
                 body={copy.removeBody}
                 cancel={copy.cancel}
                 onAction={() => {
-                    if (removing) {
+                    if (removing && !endpointJobs.has(removing._id)) {
                         void removeEndpoint(removing);
                     }
                 }}

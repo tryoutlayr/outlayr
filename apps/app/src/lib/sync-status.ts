@@ -63,9 +63,11 @@ export function recordSuperseded(lastSuperseded: number) {
     }
 }
 
-export function watchSync(client: ConvexReactClient) {
-    const update = (state: ConnectionState) => publish(advanceSync(snapshot, state, Date.now()));
-    snapshot = INITIAL_SYNC;
+function update(state: ConnectionState) {
+    publish(advanceSync(snapshot, state, Date.now()));
+}
+
+export function watchSync(client: Pick<ConvexReactClient, "connectionState" | "subscribeToConnectionState">) {
     update(client.connectionState());
     return client.subscribeToConnectionState(update);
 }

@@ -18,6 +18,7 @@ const allowedOrigin = async (origin: string) => {
 
 afterEach(() => {
     vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
 });
 
 describe("billing checkout cors", () => {
@@ -28,7 +29,7 @@ describe("billing checkout cors", () => {
     });
 });
 
-describe("billing plan on a deployment without RevenueCat", () => {
+describe("billing plan", () => {
     const planFor = async (email: string) => {
         const t = convexTest(schema, modules);
         revenuecatTest.register(t);
@@ -46,7 +47,9 @@ describe("billing plan on a deployment without RevenueCat", () => {
         await expect(planFor("ben@example.com")).resolves.toMatchObject({ state: "unbilled" });
     });
 
-    it("keeps an unread store subscriber retryable where RevenueCat is set up", async () => {
+    it("keeps the prefetched plan retryable when RevenueCat is unavailable", async () => {
+        vi.stubEnv("REVENUECAT_SECRET_KEY", "test-secret");
+        vi.stubGlobal("fetch", async () => new Response(null, { status: 503 }));
         vi.stubEnv("PRO_ACCOUNTS", "ana@example.com");
 
         await expect(planFor("ana@example.com")).resolves.toBeNull();

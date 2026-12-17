@@ -53,8 +53,8 @@ function useCancelPortal() {
         onError: (error, mine) => {
             if (mine === attempt.current) {
                 sending.current = false;
+                recovery.fail(error);
             }
-            recovery.fail(error);
         },
         onMutate: () => recovery.clear(),
     });

@@ -7,7 +7,9 @@ import { useDateFormat } from "@/components/dashboard/home/format";
 import { offerOf, useOfferCheckout } from "@/components/dashboard/paywall/pro-offer";
 import type { ProOfferMode } from "@/components/dashboard/paywall/pro-offer";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
+import { RecoveryStatus } from "@/components/ui/recovery";
 import { useProLocked } from "@/lib/account-state";
+import { usePurchaseBusy } from "@/lib/billing";
 import type { Period } from "@/lib/dashboard-series-period";
 import { track } from "@/lib/launch-analytics";
 import { useDisplayFormat } from "@/lib/ledger-settings";
@@ -26,6 +28,7 @@ export function RecapOfferFooter({ month }: { month: Period }) {
     const { country } = useLoaderData({ from: "__root__" });
     const navigate = useNavigate();
     const checkout = useOfferCheckout();
+    const busy = usePurchaseBusy() || checkout.isPending || checkout.data?.kind === "redirect";
     if (!locked) {
         return null;
     }
@@ -77,11 +80,16 @@ export function RecapOfferFooter({ month }: { month: Period }) {
                     <Button onClick={dismiss} variant="ghost">
                         {copy.notNow}
                     </Button>
-                    <Button disabled={offer === null || checkout.isPending} onClick={buy}>
+                    <Button disabled={offer === null || busy || checkout.recovery.blocked} onClick={buy}>
                         {copy.cta}
                     </Button>
                 </div>
             </div>
+            <RecoveryStatus
+                failure={checkout.recovery.failure}
+                onRetry={busy || !offer ? undefined : buy}
+                provider="billing"
+            />
         </div>
     );
 }

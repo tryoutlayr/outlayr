@@ -70,7 +70,7 @@ const mirrorFromStore = Effect.fn("Billing.mirrorFromStore")(function* mirrorFro
 
 const readProSubscriber = Effect.fn("Billing.readProSubscriber")(function* readProSubscriber(
     userId: string,
-    recoveryErrors = true
+    recoveryErrors = false
 ) {
     const subscriber = yield* storeSubscriber(userId, recoveryErrors);
     return subscriber === null ? null : Option.getOrNull(decodeProSubscriber(subscriber));
@@ -121,7 +121,7 @@ const createCheckout = FunctionImpl.make(
                 return { kind: "signedOut" as const };
             }
             yield* requireCapacity(user.id);
-            const subscriber = yield* readProSubscriber(user.id);
+            const subscriber = yield* readProSubscriber(user.id, true);
             if (subscriber === null) {
                 return { kind: "unavailable" as const };
             }
@@ -278,7 +278,7 @@ const plan = FunctionImpl.make(
                     yield* postReceipt(user.id, sessionId);
                 }
             }
-            const subscriber = customerId === null ? stored : ((yield* readProSubscriber(user.id, false)) ?? stored);
+            const subscriber = customerId === null ? stored : ((yield* readProSubscriber(user.id)) ?? stored);
             const now = yield* Clock.currentTimeMillis;
             const term = proTermOf(subscriber, now);
             const catalog = yield* priced(term);
