@@ -83,7 +83,7 @@ export function matchingEntry(
             continue;
         }
         const rowAmount = roundToMinorUnits(row.amount, target.currency);
-        if (Math.abs(rowAmount - amount) >= 1e-9) {
+        if (rowAmount !== amount) {
             continue;
         }
         if (match === null || row.date.getTime() > match.date.getTime()) {
