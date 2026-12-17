@@ -2,8 +2,8 @@ import * as Schema from "effect/Schema";
 
 import { Param } from "@/components/dashboard/search-params";
 
-import { MEASURES } from "./model";
-import type { Measure } from "./model";
+import { MEASURES } from "./options";
+import type { Measure } from "./options";
 
 const Search = Schema.Struct({
     measure: Schema.optional(Param),

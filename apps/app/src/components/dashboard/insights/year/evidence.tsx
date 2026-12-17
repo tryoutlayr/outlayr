@@ -15,7 +15,7 @@ import { FIGURE } from "../parts";
 import { useCategoryColors } from "../shell/colors";
 import { CategoryDot, InspectorPane } from "../shell/parts";
 import { monthEvidenceOf } from "./model";
-import type { Measure } from "./model";
+import type { Measure } from "./options";
 
 const SHOWN_ENTRIES = 5;
 const ENTRY_DOT = 9;

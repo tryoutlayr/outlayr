@@ -12,7 +12,7 @@ import { MeasureSelect, MeasureTabs } from "./controls";
 import { YearEvidence } from "./evidence";
 import { YearLead } from "./lead";
 import { headlineOf, yearOf, yearOfSpan } from "./model";
-import type { Measure } from "./model";
+import type { Measure } from "./options";
 import { patched, viewOf } from "./search";
 import type { YearPatch } from "./search";
 import { YearTable } from "./table";

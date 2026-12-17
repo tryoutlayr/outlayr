@@ -8,7 +8,8 @@ import { cn } from "@/lib/utils";
 import { useInsightsFormat } from "../format";
 import { FIGURE, stepStyle } from "../parts";
 import { bestMonthOf, monthValue, plotOf } from "./model";
-import type { Measure, MonthPoint, YearModel } from "./model";
+import type { MonthPoint, YearModel } from "./model";
+import type { Measure } from "./options";
 
 const PLOT_HEIGHT = "h-[122px] @[440px]:h-[150px] @[820px]:h-[236px]";
 const LABEL_PAD = "pt-4";

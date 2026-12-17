@@ -2,9 +2,7 @@ import { categorySpend } from "../../../../lib/dashboard-series-insights";
 import { inScope, round, rowsBetween, total } from "../../../../lib/dashboard-series-ledger";
 import type { Ledger, Scope } from "../../../../lib/dashboard-series-ledger";
 import { periodKeyOf, periodOf } from "../../../../lib/dashboard-series-period";
-
-export const MEASURES = ["kept", "spent", "income"] as const;
-export type Measure = (typeof MEASURES)[number];
+import type { Measure } from "./options";
 
 const MONTHS = 12;
 const MONTH_COLUMNS = 3;

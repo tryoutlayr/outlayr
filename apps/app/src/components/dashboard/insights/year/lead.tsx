@@ -8,7 +8,8 @@ import { cn } from "@/lib/utils";
 
 import { useInsightsFormat } from "../format";
 import { Headline, HeadlineFigure } from "../shell/headline";
-import type { HeadlineFact, Measure } from "./model";
+import type { HeadlineFact } from "./model";
+import type { Measure } from "./options";
 
 const MARK = "\uE000";
 const token = (slot: string) => `${MARK}${slot}${MARK}`;

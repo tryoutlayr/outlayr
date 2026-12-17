@@ -5,8 +5,8 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 
 import { CONTROL } from "../shell/control";
-import { MEASURES } from "./model";
-import type { Measure } from "./model";
+import { MEASURES } from "./options";
+import type { Measure } from "./options";
 
 const TRIGGER =
     "text-muted-foreground hover:text-app-ink data-active:bg-app-group data-active:text-app-ink rounded-app-xs text-app-label h-7 min-w-0 flex-none px-2.5 font-medium whitespace-nowrap group-data-[variant=default]/tabs-list:data-active:shadow-(--shadow-app-segment)";
