@@ -168,6 +168,7 @@ const STORED_TODAY = {
         ]),
     ],
     numberEntryType: ["1"],
+    onboardingArm: ["short", "current"],
     onboardingComplete: ["true"],
     onboardingGateMigrated: ["true"],
     onboardingWaitingAccounts: ['[{"currency":"USD","domain":"zellepay.com","id":"zelle","label":"Zelle"}]'],

@@ -35,6 +35,37 @@ export function tabListeners({ route }: { route: { name: string } }) {
     };
 }
 
+const ONBOARDING_STEPS = {
+    analytics: "analytics",
+    "auto-log": "auto_log",
+    bank: "bank",
+    "bank-link": "bank_link",
+    "bank-linked": "bank_linked",
+    email: "email",
+    "first-entry": "first_entry",
+    goal: "goal",
+    import: "import",
+    index: "welcome",
+    money: "money",
+    plan: "loading",
+    pro: "paywall",
+    scan: "scan",
+    spend: "spend",
+    voice: "voice",
+} as const;
+
+type OnboardingRoute = keyof typeof ONBOARDING_STEPS;
+
+function isOnboardingRoute(route: string): route is OnboardingRoute {
+    return Object.hasOwn(ONBOARDING_STEPS, route);
+}
+
+/** The funnel's steps for both arms; guides and the import's inner screens fold into their step. */
+export function onboardingStep(screen: string) {
+    const [group, route = "index"] = screen.split("/");
+    return group === "onboarding" && isOnboardingRoute(route) ? ONBOARDING_STEPS[route] : undefined;
+}
+
 export function useScreenTracking() {
     const screen = useSegments().join("/");
     const previous = useRef<string | null>(null);
@@ -43,6 +74,10 @@ export function useScreenTracking() {
             return;
         }
         posthog?.screen(screen);
+        const step = onboardingStep(screen);
+        if (step !== undefined && step !== onboardingStep(previous.current ?? "")) {
+            posthog?.capture("onboarding_step_viewed", { step });
+        }
         if (screen === "(tabs)/(explore)/explore") {
             const [group, route] = previous.current?.split("/") ?? [];
             const source = group === "(tabs)" && route ? tabName(route) : undefined;

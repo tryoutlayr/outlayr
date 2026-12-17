@@ -27,6 +27,7 @@ import {
 import { DEFAULT_CURRENCY } from "@/domain/money";
 import { MoneyGoal } from "@/domain/money-goal";
 import { AccountPick } from "@/domain/onboarding-accounts";
+import { OnboardingArm } from "@/domain/onboarding-arm";
 import { SyncLimit } from "@/domain/sync-limit";
 import { firstLocale } from "@/i18n/device-language";
 import { DEFAULT_ACCENT_VALUE } from "@/lib/accent-options";
@@ -174,6 +175,8 @@ const BOOKKEEPING = defineMeta({
     notificationTexts: { elements: NotificationText, scope: "device" },
     paywallSeen: { default: false, schema: BoolText, scope: "device" },
     // `firstLaunch` cannot stand in: bootstrap writes it before any screen exists.
+    // Unset for installs that finished the first run before the experiment, so its extras never reach them.
+    onboardingArm: { default: null, schema: OnboardingArm, scope: "device" },
     onboardingComplete: { default: false, schema: BoolText, scope: "device" },
     onboardingGateMigrated: { default: false, schema: BoolText, scope: "device" },
     // Accounts picked in onboarding past the free caps; Pro bought on the onboarding offer creates them.

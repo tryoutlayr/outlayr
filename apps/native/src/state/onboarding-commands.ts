@@ -10,6 +10,7 @@ import { setCurrency } from "@/data/settings-core";
 import type { Database } from "@/db/client";
 import type { MoneyGoal } from "@/domain/money-goal";
 import type { AccountPick } from "@/domain/onboarding-accounts";
+import type { OnboardingArm } from "@/domain/onboarding-arm";
 import { armChosenReminder, askForReminder, settleChosenReminder } from "@/lib/chosen-reminder";
 import { fetchMerchantImage } from "@/lib/logo-fetch";
 import { trackOnboarding } from "@/lib/onboarding-events";
@@ -152,6 +153,16 @@ export const saveOnboardingPlanCommand = createRuntimeCommand(appRuntime, {
 export const askForReminderCommand = createRuntimeCommand(appRuntime, {
     execute: () => askForReminder(),
     label: "onboarding:ask-for-reminder",
+});
+
+export const setOnboardingArmCommand = createRuntimeCommand(appRuntime, {
+    execute: Effect.fn("Onboarding.setOnboardingArm")(function* setOnboardingArm(input: {
+        arm: OnboardingArm;
+        db: Database;
+    }) {
+        yield* Meta.set(input.db, "onboardingArm", input.arm);
+    }),
+    label: "onboarding:set-arm",
 });
 
 export const setMoneyGoalCommand = createRuntimeCommand(appRuntime, {
