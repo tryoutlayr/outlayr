@@ -451,13 +451,7 @@ const pushFor = Effect.fn("Sync.pushFor")(function* pushFor(ctx: ConvexMutationC
             if (verdict !== "skip") {
                 if (verdict.newer) {
                     superseded.add(
-                        JSON.stringify([
-                            row.table,
-                            row.localId,
-                            era(candidate),
-                            candidate.deletedAt !== null,
-                            candidate.updatedAt,
-                        ])
+                        `${row.table}:${row.localId}:${era(candidate)}:${candidate.deletedAt !== null}:${candidate.updatedAt}`
                     );
                 }
                 const key = `${row.table}:${row.localId}`;
