@@ -45,6 +45,13 @@ describe(checkoutForm, () => {
             success_url: "https://tryoutlayr.com/pro?checkout={CHECKOUT_SESSION_ID}",
         });
     });
+
+    it("returns a Settings checkout to the Plan page, where the session is confirmed", () => {
+        expect(checkoutForm({ ...input, returnTo: "plan" })).toMatchObject({
+            cancel_url: "https://tryoutlayr.com/settings/plan",
+            success_url: "https://tryoutlayr.com/settings/plan?checkout={CHECKOUT_SESSION_ID}",
+        });
+    });
 });
 
 const keyOf = (country: string, offer: OfferId) => webPriceKey(offerPrice(country, offer, "web"));

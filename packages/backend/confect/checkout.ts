@@ -24,7 +24,7 @@ export type Campaign = typeof Campaign.Type;
 export const CheckoutOptions = Schema.Struct({
     ...Campaign.fields,
     from: Schema.optional(CheckoutTrigger),
-    returnTo: Schema.optional(Schema.Literal("pro")),
+    returnTo: Schema.optional(Schema.Literals(["plan", "pro"])),
 });
 export type CheckoutOptions = typeof CheckoutOptions.Type;
 

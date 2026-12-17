@@ -230,7 +230,7 @@ const decodeCheckoutBody = Schema.decodeUnknownOption(
         ...CampaignTags.fields,
         from: Schema.optional(Schema.Unknown),
         offer: OfferId,
-        returnTo: Schema.optional(Schema.Literal("pro")),
+        returnTo: Schema.optional(Schema.Literals(["plan", "pro"])),
     })
 );
 // A malformed trigger only loses the cancel link's label, never the checkout.

@@ -129,6 +129,10 @@ export interface CheckoutInput extends CheckoutOptions {
 }
 
 function checkoutUrls({ from, offer, returnTo, siteUrl }: CheckoutInput) {
+    if (returnTo === "plan") {
+        const plan = new URL("/settings/plan", siteUrl).href;
+        return { cancel_url: plan, success_url: `${plan}?checkout={CHECKOUT_SESSION_ID}` };
+    }
     if (returnTo !== "pro") {
         return { cancel_url: siteUrl, success_url: `${siteUrl}/?checkout={CHECKOUT_SESSION_ID}` };
     }
