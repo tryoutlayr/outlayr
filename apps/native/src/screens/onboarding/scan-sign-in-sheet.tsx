@@ -8,16 +8,18 @@ import { useSheetInsets } from "@/components/use-sheet-insets";
 import { useTranslation } from "@/i18n/context";
 import { useColors } from "@/theme/use-colors";
 
-import { holdScanForSignIn, useScanSignIn } from "./scan-sign-in";
-import type { AuthClient } from "./scan-sign-in";
+import { holdEntryForSignIn, useEntrySignIn } from "./scan-sign-in";
+import type { AuthClient, EntryDoor } from "./scan-sign-in";
 
-export function ScanSignInSheet({
+export function EntrySignInSheet({
     client,
+    door,
     onOpenChange,
     onType,
     open,
 }: {
-    client: AuthClient;
+    client: AuthClient | null;
+    door: EntryDoor;
     onOpenChange: (open: boolean) => void;
     onType: () => void;
     open: boolean;
@@ -25,41 +27,47 @@ export function ScanSignInSheet({
     const t = useTranslation();
     const colors = useColors();
     const sheetInsets = useSheetInsets();
-    const { restoring, signIn } = useScanSignIn(client);
-    const start: typeof signIn.start = (request) => {
-        holdScanForSignIn(true);
-        signIn.start(request);
-    };
-
     return (
         <BottomSheet native nativeBackground={colors.background} onOpenChange={onOpenChange} open={open}>
             <SafeAreaInsetsContext.Provider value={sheetInsets}>
                 <BottomSheet.Content size="auto">
                     <View className="gap-1">
                         <Text accessibilityRole="header" className="text-foreground font-sans-semibold text-title">
-                            {t("onboarding.scan.signInTitle")}
+                            {t(door === "voice" ? "onboarding.voice.signInTitle" : "onboarding.scan.signInTitle")}
                         </Text>
-                        <Text className="text-muted text-subtitle leading-snug">{t("onboarding.scan.signInBody")}</Text>
+                        <Text className="text-muted text-subtitle leading-snug">
+                            {t(door === "voice" ? "onboarding.voice.signInBody" : "onboarding.scan.signInBody")}
+                        </Text>
                     </View>
                     <View className="gap-3 pt-5">
-                        <ProviderSignInButtons busy={signIn.busy} disabled={restoring} start={start} />
-                        {signIn.error === null ? null : (
-                            <Text
-                                accessibilityLiveRegion="polite"
-                                className="text-danger text-subtitle leading-snug"
-                                role="alert"
-                            >
-                                {signIn.error}
-                            </Text>
-                        )}
+                        {client ? <EntryProviders client={client} door={door} /> : null}
                         <Pressable accessibilityRole="button" className="active:opacity-60" onPress={onType}>
                             <Text className="font-sans-medium text-muted text-subtitle pt-1 text-center">
-                                {t("onboarding.firstEntry.type")}
+                                {t(door === "voice" ? "onboarding.voice.type" : "onboarding.firstEntry.type")}
                             </Text>
                         </Pressable>
                     </View>
                 </BottomSheet.Content>
             </SafeAreaInsetsContext.Provider>
         </BottomSheet>
+    );
+}
+
+function EntryProviders({ client, door }: { client: AuthClient; door: EntryDoor }) {
+    const { restoring, signIn } = useEntrySignIn(client);
+    const start: typeof signIn.start = (request) => {
+        holdEntryForSignIn(door);
+        signIn.start(request);
+    };
+
+    return (
+        <>
+            <ProviderSignInButtons busy={signIn.busy} disabled={restoring} start={start} />
+            {signIn.error === null ? null : (
+                <Text accessibilityLiveRegion="polite" className="text-danger text-subtitle leading-snug" role="alert">
+                    {signIn.error}
+                </Text>
+            )}
+        </>
     );
 }

@@ -8,7 +8,6 @@ import { useGlobalCurrency } from "@/data/app-meta";
 import { formatAmount } from "@/domain/money";
 import { welcomeExampleAmount } from "@/domain/welcome-example";
 import { useLanguage, useTranslation } from "@/i18n/context";
-import { useAppImportSession } from "@/lib/app-import-session";
 import { authClient } from "@/lib/auth-client";
 import { useAuthSession } from "@/lib/auth-session";
 import { useWhen } from "@/lib/lifecycle";
@@ -20,10 +19,11 @@ import { finishAsExistingCommand } from "@/state/settings-flow-commands";
 import { useAtomAction } from "@/state/use-atom-action";
 
 import { ExistingAccountSheet } from "./existing-account-sheet";
+import { WelcomeGoals } from "./goal";
 import { QuietReceiptRow } from "./receipt-parts";
 import { existingHeldForSignIn, holdExistingForSignIn } from "./scan-sign-in";
 
-export function OnboardingWelcome() {
+export function OnboardingWelcome({ short }: { short: boolean }) {
     const db = useDatabase();
     const router = useRouter();
     const t = useTranslation();
@@ -31,17 +31,10 @@ export function OnboardingWelcome() {
     const haptics = useHaptics();
     const currency = useGlobalCurrency(db);
     const example = welcomeExampleAmount(currency);
-    const { pending } = useAppImportSession();
     const { gate } = useAuthSession();
     const [hop, setHop] = useState(0);
     const [signInOpen, setSignInOpen] = useState(false);
     const finishing = useRef(false);
-
-    // A backup opened in Outlayr before the first run lands here, since the guard keeps the ledger's routes shut.
-    useWhen(pending !== null, () => {
-        holdExistingForSignIn(false);
-        router.push("/onboarding/import/money-manager/open");
-    });
 
     const finishAsExisting = useAtomAction(
         finishAsExistingCommand,
@@ -86,50 +79,60 @@ export function OnboardingWelcome() {
         finish();
     });
 
+    const welcome = {
+        title: t("onboarding.welcome.title"),
+        body: t("onboarding.welcome.body"),
+        links: [
+            {
+                label: t("appImport.welcome.switching"),
+                onPress: () => {
+                    holdExistingForSignIn(false);
+                    router.push("/onboarding/import");
+                },
+            },
+            { label: t("onboarding.currency.shortcut"), onPress: existingAccount },
+        ],
+        ori: {
+            hop,
+            onPress: () => {
+                haptics("light");
+                setHop((count) => count + 1);
+            },
+            pose: "cover",
+            wave: true,
+        },
+    } as const;
+
     return (
         <>
-            <FirstRun
-                action={{
-                    label: t("onboarding.welcome.start"),
-                    onPress: () => {
-                        // Only a sign-in begun here finishes as an existing account; any later one is the flow's own.
-                        holdExistingForSignIn(false);
-                        router.push("/onboarding/goal");
-                    },
-                }}
-                body={t("onboarding.welcome.body")}
-                coverLine={
-                    example === null ? undefined : (
-                        <QuietReceiptRow
-                            label={t("onboarding.welcome.today")}
-                            value={t("onboarding.welcome.left", {
-                                amount: formatAmount(example, currency, false, language),
-                            })}
-                        />
-                    )
-                }
-                layout="cover"
-                links={[
-                    {
-                        label: t("appImport.welcome.switching"),
+            {short ? (
+                <FirstRun {...welcome} layout="stage">
+                    <WelcomeGoals />
+                </FirstRun>
+            ) : (
+                <FirstRun
+                    {...welcome}
+                    action={{
+                        label: t("onboarding.welcome.start"),
                         onPress: () => {
+                            // Only a sign-in begun here should finish as an existing account.
                             holdExistingForSignIn(false);
-                            router.push("/onboarding/import");
+                            router.push("/onboarding/goal");
                         },
-                    },
-                    { label: t("onboarding.currency.shortcut"), onPress: existingAccount },
-                ]}
-                ori={{
-                    hop,
-                    onPress: () => {
-                        haptics("light");
-                        setHop((count) => count + 1);
-                    },
-                    pose: "cover",
-                    wave: true,
-                }}
-                title={t("onboarding.welcome.title")}
-            />
+                    }}
+                    coverLine={
+                        example === null ? undefined : (
+                            <QuietReceiptRow
+                                label={t("onboarding.welcome.today")}
+                                value={t("onboarding.welcome.left", {
+                                    amount: formatAmount(example, currency, false, language),
+                                })}
+                            />
+                        )
+                    }
+                    layout="cover"
+                />
+            )}
             {authClient === null ? null : (
                 <ExistingAccountSheet client={authClient} onOpenChange={setSignInOpen} open={signInOpen} />
             )}

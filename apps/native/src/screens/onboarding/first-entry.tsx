@@ -1,11 +1,12 @@
 import Camera01Icon from "@hugeicons-pro/core-stroke-rounded/Camera01Icon";
+import Mic01Icon from "@hugeicons-pro/core-stroke-rounded/Mic01Icon";
 import Wallet01Icon from "@hugeicons-pro/core-stroke-rounded/Wallet01Icon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
 import type { IconSvgElement } from "@hugeicons/react-native";
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { Button } from "panelui-native/components/button";
 import { useState } from "react";
-import { ScrollView, useWindowDimensions, View } from "react-native";
+import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import { useCSSVariable } from "uniwind";
 
 import { AmountNumpad } from "@/components/amount-numpad";
@@ -20,10 +21,11 @@ import { cn } from "@/components/tw";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useGlobalCurrency } from "@/data/app-meta";
 import { useCategoriesByNamespace } from "@/data/categories";
-import { formatAmount, minorUnitsFor } from "@/domain/money";
+import { currencySymbol, formatAmount, minorUnitsFor } from "@/domain/money";
 import { useAiGate } from "@/hooks/use-ai-gate";
 import { useFirstEntryDraft } from "@/hooks/use-first-entry-draft";
 import { useFirstLineDoors } from "@/hooks/use-first-line-doors";
+import { useShortOnboarding } from "@/hooks/use-onboarding-arm";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { authClient } from "@/lib/auth-client";
 import { useOnChange, useWhen } from "@/lib/lifecycle";
@@ -33,11 +35,12 @@ import { useColors } from "@/theme/use-colors";
 
 import type { FirstEntrySeed } from "./first-entry-seed";
 import { LiveReceipt } from "./live-receipt";
-import { STEP_PROGRESS } from "./progress";
-import { holdScanForSignIn, scanHeldForSignIn } from "./scan-sign-in";
-import { ScanSignInSheet } from "./scan-sign-in-sheet";
+import { SHORT_STEP_PROGRESS, STEP_PROGRESS } from "./progress";
+import type { EntryDoor } from "./scan-sign-in";
+import { entryHeldForSignIn, holdEntryForSignIn } from "./scan-sign-in";
+import { EntrySignInSheet } from "./scan-sign-in-sheet";
 
-type Door = "auto" | "scan" | "type";
+type Door = "auto" | EntryDoor | "type";
 
 function captureDoor(door: Door) {
     if (door !== "auto") {
@@ -52,8 +55,8 @@ export function OnboardingFirstEntry() {
     if (seed.scanned === "1") {
         return <Redirect href="/onboarding/spend" />;
     }
-    // A scan hands its draft back through these params, so the form starts over from it.
-    return <FirstEntryStep key={`${seed.amount}|${seed.categoryId}|${seed.merchant}`} seed={seed} />;
+    // Remount the form when scan or voice returns a new draft.
+    return <FirstEntryStep key={`${seed.source}|${seed.amount}|${seed.categoryId}|${seed.merchant}`} seed={seed} />;
 }
 
 function FirstEntryStep({ seed }: { seed: FirstEntrySeed }) {
@@ -67,7 +70,15 @@ function FirstEntryStep({ seed }: { seed: FirstEntrySeed }) {
     const doors = useFirstLineDoors();
     const gate = useAiGate();
     const [step, setStep] = useState<"amount" | "category">("amount");
-    const [signInOpen, setSignInOpen] = useState(false);
+    const short = useShortOnboarding();
+    const [typing, setTyping] = useState(
+        !short ||
+            seed.source === "voice" ||
+            seed.amount !== undefined ||
+            seed.categoryId !== undefined ||
+            seed.merchant !== undefined
+    );
+    const [signInDoor, setSignInDoor] = useState<EntryDoor | null>(null);
     const { height } = useWindowDimensions();
     const [hop, setHop] = useState(0);
     // SAFETY: declared in global.css for both schemes, so it always resolves.
@@ -79,7 +90,7 @@ function FirstEntryStep({ seed }: { seed: FirstEntrySeed }) {
             db,
             onSaved: () => router.replace("/onboarding/spend"),
             seed,
-            source: "onboarding",
+            source: short && seed.source === "voice" ? "voice" : "onboarding",
         });
 
     const hasAmount = figure > 0;
@@ -92,26 +103,30 @@ function FirstEntryStep({ seed }: { seed: FirstEntrySeed }) {
         }
     });
 
-    const typeInstead = () => {
-        holdScanForSignIn(false);
-        setSignInOpen(false);
+    const closeSignIn = () => {
+        holdEntryForSignIn(null);
+        setSignInDoor(null);
     };
-    useWhen(gate === "signed-in" && scanHeldForSignIn(), () => {
-        if (!scanHeldForSignIn()) {
-            return;
+    const openEntry = (door: EntryDoor) => {
+        // Back, a declined consent sheet or a failed capture all return to the editable sentence.
+        setTyping(true);
+        router.push(door === "voice" ? "/onboarding/voice" : "/onboarding/scan");
+    };
+    useWhen(gate === "signed-in" && entryHeldForSignIn() !== null, () => {
+        const door = entryHeldForSignIn();
+        if (door !== null) {
+            closeSignIn();
+            openEntry(door);
         }
-        holdScanForSignIn(false);
-        setSignInOpen(false);
-        router.push("/onboarding/scan");
     });
 
-    const openScan = () => {
-        captureDoor("scan");
-        if (gate === "signed-in" || authClient === null) {
-            router.push("/onboarding/scan");
+    const capture = (door: EntryDoor) => {
+        captureDoor(door);
+        if (gate === "signed-in" || (door === "scan" && authClient === null)) {
+            openEntry(door);
             return;
         }
-        setSignInOpen(true);
+        setSignInDoor(door);
     };
 
     const later = () => {
@@ -124,6 +139,68 @@ function FirstEntryStep({ seed }: { seed: FirstEntrySeed }) {
     };
 
     const liveEntry = hasAmount ? formatAmount(figure, currency, true, language) : "";
+
+    const otherDoors =
+        doors.auto || doors.scan ? (
+            <View className="flex-row flex-wrap justify-center gap-x-5 gap-y-2">
+                {doors.scan ? (
+                    <DoorButton
+                        color={ink}
+                        icon={Camera01Icon}
+                        label={t(typing ? "onboarding.firstEntry.scan" : "onboarding.firstEntry.shortScan")}
+                        onPress={() => capture("scan")}
+                    />
+                ) : null}
+                {doors.auto ? (
+                    <DoorButton
+                        color={ink}
+                        icon={Wallet01Icon}
+                        label={t(typing ? "onboarding.firstEntry.auto" : "onboarding.firstEntry.shortAuto")}
+                        onPress={() => {
+                            captureDoor("auto");
+                            router.push("/onboarding/auto-log");
+                        }}
+                    />
+                ) : null}
+            </View>
+        ) : null;
+    const skip = { label: t("onboarding.firstEntry.later"), onPress: later };
+    const title = t("onboarding.firstEntry.title");
+    const signIn = (
+        <EntrySignInSheet
+            client={authClient}
+            door={signInDoor ?? "scan"}
+            onOpenChange={(open) => {
+                if (!open) {
+                    closeSignIn();
+                }
+            }}
+            onType={() => {
+                closeSignIn();
+                setTyping(true);
+            }}
+            open={signInDoor !== null}
+        />
+    );
+
+    // Voice needs the same cloud sign-in as scan, so a device that can't offer scan starts on the typed sentence.
+    if (!typing && doors.scan) {
+        return (
+            <>
+                <FirstRun layout="plain" progress={SHORT_STEP_PROGRESS["first-entry"]} skip={skip} title={title}>
+                    <ScrollView alwaysBounceVertical={false} className="flex-1" contentContainerClassName="grow">
+                        <VoicePrompt
+                            currency={currency}
+                            onDictate={() => capture("voice")}
+                            onType={() => setTyping(true)}
+                        />
+                        {otherDoors ? <View className="border-fr-rule border-t pt-2">{otherDoors}</View> : null}
+                    </ScrollView>
+                </FirstRun>
+                {signIn}
+            </>
+        );
+    }
 
     return (
         <>
@@ -142,9 +219,9 @@ function FirstEntryStep({ seed }: { seed: FirstEntrySeed }) {
                 }
                 error={failed ? t("transaction.save.failedBody") : null}
                 layout="plain"
-                progress={STEP_PROGRESS["first-entry"]}
-                skip={{ label: t("onboarding.firstEntry.later"), onPress: later }}
-                title={t("onboarding.firstEntry.title")}
+                progress={short ? SHORT_STEP_PROGRESS["first-entry"] : STEP_PROGRESS["first-entry"]}
+                skip={skip}
+                title={title}
             >
                 <ScrollView alwaysBounceVertical={false} className="flex-1" contentContainerClassName="grow gap-5">
                     <View className={cn("grow gap-5", height >= SHORT_SCREEN_HEIGHT && "pt-8")}>
@@ -185,29 +262,7 @@ function FirstEntryStep({ seed }: { seed: FirstEntrySeed }) {
                                 />
                             </View>
                         </View>
-                        {doors.auto || doors.scan ? (
-                            <View className="flex-row flex-wrap justify-center gap-x-5 gap-y-2">
-                                {doors.scan ? (
-                                    <DoorButton
-                                        color={ink}
-                                        icon={Camera01Icon}
-                                        label={t("onboarding.firstEntry.scan")}
-                                        onPress={openScan}
-                                    />
-                                ) : null}
-                                {doors.auto ? (
-                                    <DoorButton
-                                        color={ink}
-                                        icon={Wallet01Icon}
-                                        label={t("onboarding.firstEntry.auto")}
-                                        onPress={() => {
-                                            captureDoor("auto");
-                                            router.push("/onboarding/auto-log");
-                                        }}
-                                    />
-                                ) : null}
-                            </View>
-                        ) : null}
+                        {otherDoors}
                     </View>
                     {step === "category" ? (
                         <StepCategory
@@ -232,18 +287,45 @@ function FirstEntryStep({ seed }: { seed: FirstEntrySeed }) {
                     )}
                 </ScrollView>
             </FirstRun>
-            {authClient === null ? null : (
-                <ScanSignInSheet
-                    client={authClient}
-                    onOpenChange={(next) => {
-                        holdScanForSignIn(next && scanHeldForSignIn());
-                        setSignInOpen(next);
-                    }}
-                    onType={typeInstead}
-                    open={signInOpen}
-                />
-            )}
+            {signIn}
         </>
+    );
+}
+
+function VoicePrompt({ currency, onDictate, onType }: { currency: string; onDictate: () => void; onType: () => void }) {
+    const t = useTranslation();
+    const { height } = useWindowDimensions();
+    // SAFETY: the first-run background is defined in both schemes.
+    const [ground] = useCSSVariable(["--color-fr-ground"]) as [string];
+    return (
+        <View className="grow items-center justify-center gap-3 py-4">
+            <Ori pose="thinking" size={height < SHORT_SCREEN_HEIGHT ? 96 : 146} />
+            <Sentence<"amount" | "category">
+                slots={{
+                    amount: (
+                        <Text className="text-fr-vermilion font-sans-semibold text-[26px]">
+                            {currencySymbol(currency)}__
+                        </Text>
+                    ),
+                    category: <Text className="text-fr-vermilion font-sans-semibold text-[26px]">__</Text>,
+                }}
+                template={t("onboarding.firstEntry.example")}
+                textClassName="text-fr-ink font-sans-semibold text-[26px] leading-[38px] tracking-tight"
+            />
+            <Pressable
+                accessibilityRole="button"
+                className="items-center gap-2 pt-4 active:opacity-60"
+                onPress={onDictate}
+            >
+                <View className="bg-fr-ink size-25 items-center justify-center rounded-full">
+                    <HugeiconsIcon icon={Mic01Icon} color={ground} size={44} />
+                </View>
+                <Text className="text-body text-fr-ink font-sans-semibold">{t("onboarding.firstEntry.dictate")}</Text>
+            </Pressable>
+            <Button className="rounded-full" onPress={onType} variant="ghost">
+                <Text className="font-sans-medium text-body text-fr-ink">{t("onboarding.firstEntry.shortType")}</Text>
+            </Button>
+        </View>
     );
 }
 

@@ -19,12 +19,13 @@ import { useLanguage, useTranslation } from "@/i18n/context";
 import { setupStarted, trackAutologSetup } from "@/lib/autolog-events";
 import { useColors } from "@/theme/use-colors";
 
-import { STEP_PROGRESS } from "./progress";
+import { useEntryProgress } from "./progress";
 
 const NO_BREAK_SPACE = "\u00A0";
 
 export function OnboardingBankTexts({ bankTexts }: { bankTexts: BankTexts }) {
     const router = useRouter();
+    const progress = useEntryProgress("auto-log");
     const t = useTranslation();
     const openGuide = () => {
         router.push({ params: { path: "texts" }, pathname: "/onboarding/auto-log-guide" });
@@ -51,7 +52,7 @@ export function OnboardingBankTexts({ bankTexts }: { bankTexts: BankTexts }) {
             footnote={t("onboarding.bankTexts.footnote")}
             layout="stage"
             ori={{ pose: "point" }}
-            progress={STEP_PROGRESS["auto-log"]}
+            progress={progress}
             skip={{ label: t("aiConsent.notNow"), onPress: skip }}
             title={t("onboarding.bankTexts.title")}
         >

@@ -1,15 +1,20 @@
 import type { Href } from "expo-router";
 
 import type { ResolvedReceipt } from "@/domain/receipt-scan";
+import type { ResolvedVoiceEntry } from "@/domain/voice-entry";
 
-export type FirstEntrySeed = Partial<Record<"amount" | "categoryId" | "merchant", string>>;
+export type FirstEntrySeed = Partial<Record<"amount" | "categoryId" | "merchant", string>> & { source?: "voice" };
 
-export function firstEntryHref(draft: ResolvedReceipt, currency: string): Href {
+export function firstEntryHref(draft: ResolvedReceipt | ResolvedVoiceEntry, currency: string): Href {
     const params: FirstEntrySeed = {};
     if (draft.income) {
         return { params, pathname: "/onboarding/first-entry" };
     }
-    if (draft.currency === currency && !draft.currencyUnresolved && draft.amount > 0) {
+    if ("kind" in draft) {
+        params.source = "voice";
+    }
+    const settledCurrency = "kind" in draft || !draft.currencyUnresolved;
+    if (settledCurrency && draft.currency === currency && draft.amount > 0) {
         params.amount = String(draft.amount);
     }
     if (draft.categoryId !== null) {

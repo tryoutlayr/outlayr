@@ -1,12 +1,15 @@
 import * as Cause from "effect/Cause";
 import { Stack, useRouter } from "expo-router";
+import type { ReactNode } from "react";
 import { View } from "react-native";
 
 import { ProviderSignInButtons } from "@/components/account/provider-sign-in-buttons";
 import { FirstRun } from "@/components/first-run";
+import { SmileProgress } from "@/components/first-run-parts";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useGlobalCurrency } from "@/data/app-meta";
 import { useAiGate } from "@/hooks/use-ai-gate";
+import { useShortOnboarding } from "@/hooks/use-onboarding-arm";
 import { useTranslation } from "@/i18n/context";
 import { authClient } from "@/lib/auth-client";
 import { useLedgerAdoption } from "@/lib/ledger-adoption";
@@ -18,8 +21,8 @@ import { useAtomAction } from "@/state/use-atom-action";
 
 import { useFinishOnboarding } from "./finish";
 import { firstEntryHref } from "./first-entry-seed";
-import { STEP_PROGRESS } from "./progress";
-import { useScanSignIn } from "./scan-sign-in";
+import { SHORT_STEP_PROGRESS, useEntryProgress } from "./progress";
+import { useEntrySignIn } from "./scan-sign-in";
 import type { AuthClient } from "./scan-sign-in";
 
 export function OnboardingScan() {
@@ -27,10 +30,16 @@ export function OnboardingScan() {
     if (gate !== "signed-in") {
         return <ScanSignIn />;
     }
-    return <ScanAdoptionGate />;
+    return (
+        <EntryAdoptionGate door="scan">
+            <Stack.Screen options={{ headerShown: false }} />
+            <ScanEntry />
+        </EntryAdoptionGate>
+    );
 }
 
-function ScanAdoptionGate() {
+export function EntryAdoptionGate({ children, door }: { children: ReactNode; door: "scan" | "voice" }) {
+    const scanProgress = useEntryProgress("scan");
     const { status } = useLedgerAdoption();
     const { clearFailed, failed, finish } = useFinishOnboarding();
     const t = useTranslation();
@@ -50,23 +59,19 @@ function ScanAdoptionGate() {
                 }}
                 error={failed}
                 layout="plain"
-                progress={STEP_PROGRESS.scan}
-                title={t("onboarding.scan.signInTitle")}
+                progress={door === "voice" ? SHORT_STEP_PROGRESS.voice : scanProgress}
+                title={t(door === "voice" ? "onboarding.voice.signInTitle" : "onboarding.scan.signInTitle")}
             />
         );
     }
     if (status !== "settled") {
-        return <ScanSignIn />;
+        return door === "voice" ? <View className="bg-fr-ground flex-1" /> : <ScanSignIn />;
     }
-    return (
-        <>
-            <Stack.Screen options={{ headerShown: false }} />
-            <ScanEntry />
-        </>
-    );
+    return children;
 }
 
 function ScanEntry() {
+    const short = useShortOnboarding();
     const db = useDatabase();
     const router = useRouter();
     const t = useTranslation();
@@ -82,6 +87,11 @@ function ScanEntry() {
     );
     return (
         <View className="pt-safe bg-background flex-1">
+            {short ? (
+                <View className="items-center pt-4">
+                    <SmileProgress value={SHORT_STEP_PROGRESS.scan} />
+                </View>
+            ) : null}
             <ScanFlowScreen
                 limitFallback={{ label: t("onboarding.firstEntry.type"), onPress: typeInstead }}
                 onNeedsForm={(draft) => router.dismissTo(firstEntryHref(draft, currency))}
@@ -99,13 +109,14 @@ function ScanSignIn() {
 }
 
 function ScanSignInUnavailable() {
+    const progress = useEntryProgress("scan");
     const router = useRouter();
     const t = useTranslation();
     return (
         <FirstRun
             body={t("onboarding.scan.signInBody")}
             layout="plain"
-            progress={STEP_PROGRESS.scan}
+            progress={progress}
             skip={{ label: t("onboarding.firstEntry.type"), onPress: () => router.back() }}
             title={t("onboarding.scan.signInTitle")}
         />
@@ -113,15 +124,16 @@ function ScanSignInUnavailable() {
 }
 
 function ScanSignInButtons({ client }: { client: AuthClient }) {
+    const progress = useEntryProgress("scan");
     const router = useRouter();
     const t = useTranslation();
-    const { restoring, signIn } = useScanSignIn(client);
+    const { restoring, signIn } = useEntrySignIn(client);
     return (
         <FirstRun
             body={t("onboarding.scan.signInBody")}
             error={signIn.error}
             layout="plain"
-            progress={STEP_PROGRESS.scan}
+            progress={progress}
             skip={{ label: t("onboarding.firstEntry.type"), onPress: () => router.back() }}
             title={t("onboarding.scan.signInTitle")}
         >

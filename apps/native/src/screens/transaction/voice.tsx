@@ -71,7 +71,7 @@ import { useLanguage, useTranslation } from "@/i18n/context";
 import type { TranslateFn } from "@/i18n/context";
 import { languageSubtag } from "@/i18n/languages";
 import type { VoiceDraft, VoiceQuote } from "@/lib/cloud-ai";
-import { useMirror } from "@/lib/lifecycle";
+import { useMirror, useWhen } from "@/lib/lifecycle";
 import { useHaptics } from "@/lib/use-haptics";
 import { saveTransferCommand } from "@/state/accounts-commands";
 import { fromCommand, openAppSettings, voidFlowCommand } from "@/state/entry-commands";
@@ -696,20 +696,10 @@ function barActionsOf({
     return { primary: null, secondary: null };
 }
 
-function VoiceThreadScreen() {
-    const router = useRouter();
-    const db = useDatabase();
-    const runFlow = useAtomCommand(voidFlowCommand);
-    const t = useTranslation();
-    const haptics = useHaptics();
+function useVoiceRecorder(db: Database, onboarding: boolean) {
     const { language } = useLanguage();
     const currency = useGlobalCurrency(db);
     const { accounts, bounded, context, live } = usePromptLedger(db, currency);
-    const [saving, setSaving] = useState(false);
-    const accountPickerRef = useRef<BottomSheetModal>(null);
-    const newAccountRef = useRef<BottomSheetModal>(null);
-    const navigation = useNavigation();
-
     const request = {
         accounts: bounded.accounts,
         categoryTree: bounded.categoryTree,
@@ -718,20 +708,80 @@ function VoiceThreadScreen() {
     };
 
     const pool = useCapturePool();
-    const { cancel, finish, heard, level, listenAgain, partial, phase, spoke, turns } = useVoiceEntry({
+    const recording = useVoiceEntry({
         context,
         language: languageSubtag(language),
-        pool,
+        // A full pool already reports a failed phase. Onboarding has no ledger paywall route.
+        pool: onboarding ? { ...pool, openPaywall: () => undefined } : pool,
         request,
         zone: context.zone,
     });
-    const hint = useVoiceHint();
-    const refusal = phase.kind === "failed" && isLimitRefusal(phase.reason) ? phase.reason : null;
-    const limit = useLimitNotice("voiceEntry", refusal);
-
+    const { phase } = recording;
     const proposal = useResolvedPhase(phase, (next) =>
         next.kind === "review" ? resolveVoiceDraft({ ...next.context, draft: next.draft, now: new Date() }) : null
     );
+
+    return { accounts, context, currency, live, proposal, recording };
+}
+
+interface OnboardingVoiceProps {
+    onEntry: (entry: ResolvedVoiceEntry) => void;
+}
+
+function OnboardingRecorder({ onEntry }: OnboardingVoiceProps) {
+    const router = useRouter();
+    const navigation = useNavigation();
+    const t = useTranslation();
+    const { proposal, recording } = useVoiceRecorder(useDatabase(), true);
+    const { cancel, finish, level, partial, phase } = recording;
+    useHandoffHaptics(phase.kind);
+    const close = () => {
+        cancel();
+        router.back();
+    };
+    useWhen(phase.kind === "failed" || proposal !== null, () => {
+        if (!navigation.isFocused()) {
+            return;
+        }
+        if (proposal?.kind === "entry" && !proposal.income) {
+            onEntry(proposal);
+        } else {
+            close();
+        }
+    });
+    const status = statusOf(phase, t);
+    return (
+        <VoiceShell bottom={null} onClose={close}>
+            <OriControl
+                delayMs={0}
+                label={t("voice.mic.finish")}
+                level={level}
+                onPress={phase.kind === "listening" ? finish : undefined}
+                size={ORI_SIZE}
+                state={oriStateOf(phase)}
+            />
+            {status ? <StatusLine>{status}</StatusLine> : null}
+            {partial ? <LiveCaption caret={phase.kind === "listening"} text={partial} /> : null}
+        </VoiceShell>
+    );
+}
+
+function VoiceThreadScreen() {
+    const router = useRouter();
+    const db = useDatabase();
+    const runFlow = useAtomCommand(voidFlowCommand);
+    const t = useTranslation();
+    const haptics = useHaptics();
+    const { accounts, context, currency, live, proposal, recording } = useVoiceRecorder(db, false);
+    const { cancel, finish, heard, level, listenAgain, partial, phase, spoke, turns } = recording;
+    const [saving, setSaving] = useState(false);
+    const accountPickerRef = useRef<BottomSheetModal>(null);
+    const newAccountRef = useRef<BottomSheetModal>(null);
+    const navigation = useNavigation();
+
+    const hint = useVoiceHint();
+    const refusal = phase.kind === "failed" && isLimitRefusal(phase.reason) ? phase.reason : null;
+    const limit = useLimitNotice("voiceEntry", refusal);
 
     const close = () => {
         cancel();
@@ -985,11 +1035,14 @@ function VoiceThreadScreen() {
 }
 
 /** The recorder and thread need a cloud session, an account's or a Pro guest's; consent comes first. */
-export function VoiceEntryScreen() {
+export function VoiceEntryScreen({ onEntry }: Partial<OnboardingVoiceProps>) {
     const gate = useAiGate();
     const consent = useAiConsent(useDatabase());
     if (gate === "signed-in") {
-        return consent === "allowed" ? <VoiceThreadScreen /> : <AiConsentGate ask="voice" />;
+        if (consent !== "allowed") {
+            return <AiConsentGate ask="voice" />;
+        }
+        return onEntry ? <OnboardingRecorder onEntry={onEntry} /> : <VoiceThreadScreen />;
     }
     return <VoiceGateScreen gate={gate} />;
 }

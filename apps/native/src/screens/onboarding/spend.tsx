@@ -21,18 +21,20 @@ import { currencySymbol, formatAmount, minorUnitsFor, symbolPrefix } from "@/dom
 import { numberToNumpad, numpadToNumber } from "@/domain/numpad";
 import { nextAfterSpend } from "@/domain/onboarding-steps";
 import { useDailySpend } from "@/hooks/use-daily-spend";
+import { useShortOnboarding } from "@/hooks/use-onboarding-arm";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { useOnChange, useOnMount } from "@/lib/lifecycle";
 import { trackOnboarding } from "@/lib/onboarding-events";
 
 import { LiveReceipt } from "./live-receipt";
-import { STEP_PROGRESS } from "./progress";
+import { SHORT_STEP_PROGRESS, STEP_PROGRESS } from "./progress";
 
 const RULE_MS = 420;
 const PER_DAY_HEIGHT = 64;
 
 export function OnboardingSpend() {
     const db = useDatabase();
+    const short = useShortOnboarding();
     const router = useRouter();
     const t = useTranslation();
     const { language } = useLanguage();
@@ -67,7 +69,7 @@ export function OnboardingSpend() {
             });
             return;
         }
-        router.push(nextAfterSpend({ amount: typed }));
+        router.push(nextAfterSpend({ amount: typed, arm: short ? "short" : "current" }));
     };
 
     return (
@@ -81,7 +83,7 @@ export function OnboardingSpend() {
                 />
             }
             layout="plain"
-            progress={STEP_PROGRESS.spend}
+            progress={short ? SHORT_STEP_PROGRESS.spend : STEP_PROGRESS.spend}
             skip={{
                 label: t("onboarding.spend.skip"),
                 onPress: () => {

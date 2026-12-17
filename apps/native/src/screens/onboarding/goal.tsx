@@ -1,3 +1,4 @@
+import ArrowRight01Icon from "@hugeicons-pro/core-stroke-rounded/ArrowRight01Icon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
 import * as Cause from "effect/Cause";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
@@ -25,6 +26,7 @@ import { useAtomAction } from "@/state/use-atom-action";
 import { LiveReceipt } from "./live-receipt";
 import { STEP_PROGRESS } from "./progress";
 import { GOAL_VALUE } from "./receipt-parts";
+import { holdExistingForSignIn } from "./scan-sign-in";
 
 interface GoalRow {
     answer: TranslationKey;
@@ -69,21 +71,10 @@ const ANSWER_RISE = new Keyframe({
     .delay(200)
     .reduceMotion(ReduceMotion.System);
 
-export function OnboardingGoal() {
+function useChooseGoal(editing: boolean) {
     const db = useDatabase();
     const router = useRouter();
-    const t = useTranslation();
-    const haptics = useHaptics();
-    const reduced = useReducedMotion();
-    const stored = useMeta(db, "moneyGoal");
-    const { edit } = useLocalSearchParams<{ edit?: string }>();
-    const editing = edit === "1";
-    const [picked, setPicked] = useState<MoneyGoal | null>(stored);
-    const [hop, setHop] = useState(0);
     const choosing = useRef(false);
-    // SAFETY: declared in global.css for both schemes, so it always resolves.
-    const [ink] = useCSSVariable(["--color-fr-ink"]) as [string];
-
     useFocusEffect(() => {
         choosing.current = false;
     });
@@ -106,6 +97,59 @@ export function OnboardingGoal() {
         SILENT
     );
 
+    return (goal: MoneyGoal) => {
+        if (!choosing.current) {
+            choosing.current = true;
+            chooseGoal({ db, goal, source: "onboarding" });
+        }
+    };
+}
+
+export function WelcomeGoals() {
+    const t = useTranslation();
+    const haptics = useHaptics();
+    const choose = useChooseGoal(false);
+    // SAFETY: both tokens are defined in both colour schemes.
+    const [ink, muted] = useCSSVariable(["--color-fr-ink", "--color-fr-muted"]) as [string, string];
+    return (
+        <ScrollView alwaysBounceVertical={false} className="flex-1" contentContainerClassName="grow justify-center">
+            <Text className="font-sans-medium text-body text-fr-ink pb-3">{t("onboarding.welcome.goal")}</Text>
+            <View className="border-fr-rule border-t">
+                {GOALS.map((goal) => (
+                    <Pressable
+                        accessibilityRole="button"
+                        className="border-fr-rule flex-row items-center gap-3 border-b py-3.5 active:opacity-60"
+                        key={goal.value}
+                        onPress={() => {
+                            holdExistingForSignIn(false);
+                            haptics("selection");
+                            choose(goal.value);
+                        }}
+                    >
+                        <HugeiconsIcon icon={settingsIcon(goal.icon)} color={ink} size={22} />
+                        <Text className="text-body text-fr-ink flex-1">{t(goal.label)}</Text>
+                        <HugeiconsIcon icon={ArrowRight01Icon} color={muted} size={18} />
+                    </Pressable>
+                ))}
+            </View>
+        </ScrollView>
+    );
+}
+
+export function OnboardingGoal() {
+    const db = useDatabase();
+    const t = useTranslation();
+    const haptics = useHaptics();
+    const reduced = useReducedMotion();
+    const stored = useMeta(db, "moneyGoal");
+    const { edit } = useLocalSearchParams<{ edit?: string }>();
+    const editing = edit === "1";
+    const [picked, setPicked] = useState<MoneyGoal | null>(stored);
+    const [hop, setHop] = useState(0);
+    const choose = useChooseGoal(editing);
+    // SAFETY: declared in global.css for both schemes, so it always resolves.
+    const [ink] = useCSSVariable(["--color-fr-ink"]) as [string];
+
     const pick = (goal: MoneyGoal) => {
         setPicked(goal);
         setHop((count) => count + 1);
@@ -113,11 +157,9 @@ export function OnboardingGoal() {
     };
 
     const next = () => {
-        if (picked === null || choosing.current) {
-            return;
+        if (picked !== null) {
+            choose(picked);
         }
-        choosing.current = true;
-        chooseGoal({ db, goal: picked, source: "onboarding" });
     };
 
     const pose = picked === null ? "thinking" : "happy";

@@ -25,7 +25,7 @@ interface FirstEntryDraftOptions {
     /** Onboarding leaves for its next step; the Log just lets the new row replace the empty state. */
     onSaved?: () => void;
     seed?: FirstEntryDraftSeed;
-    source: "onboarding" | "form";
+    source: "onboarding" | "form" | "voice";
 }
 
 export function useFirstEntryDraft({ categories, currency, db, onSaved, seed, source }: FirstEntryDraftOptions) {

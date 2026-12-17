@@ -1,8 +1,9 @@
 import type { BottomSheetModal } from "@expo/ui/community/bottom-sheet";
 import { isPerson } from "@outlayr/money/account-kind";
-import { currencyDisplayFor } from "@outlayr/money/currency";
+import { currencyDisplayFor, isPickableCurrency } from "@outlayr/money/currency";
 import * as Cause from "effect/Cause";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { Button } from "panelui-native/components/button";
 import { useRef, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import Animated, { useReducedMotion } from "react-native-reanimated";
@@ -22,16 +23,18 @@ import { accountPicksFor, CASH_PICK, splitByFreeLimits } from "@/domain/onboardi
 import type { AccountPick } from "@/domain/onboarding-accounts";
 import { FREE_ACCOUNTS, FREE_CURRENCIES } from "@/domain/pro-limits";
 import { useLongWait } from "@/hooks/use-long-wait";
+import { useShortOnboarding } from "@/hooks/use-onboarding-arm";
 import { useProConfirmed } from "@/hooks/use-pro-locked";
 import { useRegionCode } from "@/hooks/use-region-code";
-import { useTranslation } from "@/i18n/context";
+import { useLanguage, useTranslation } from "@/i18n/context";
+import { firstLocale } from "@/i18n/device-language";
 import { useHaptics } from "@/lib/use-haptics";
 import { SILENT } from "@/state/atom-command";
 import { saveOnboardingMoneyCommand } from "@/state/onboarding-commands";
 import { useAtomAction } from "@/state/use-atom-action";
 
 import { LiveReceipt } from "./live-receipt";
-import { STEP_PROGRESS } from "./progress";
+import { SHORT_STEP_PROGRESS, STEP_PROGRESS } from "./progress";
 import { receiptMoneyValue } from "./receipt-parts";
 
 const accountKey = (name: string, currency: string) => `${name}\u0000${currency}`;
@@ -66,7 +69,21 @@ function PickRow({
     );
 }
 
+function currencyName(code: string, language: string) {
+    try {
+        const name = new Intl.DisplayNames([language], { type: "currency", fallback: "none" }).of(code);
+        if (name) {
+            return name.charAt(0).toLocaleUpperCase(language) + name.slice(1);
+        }
+    } catch {
+        // Some native runtimes lack currency display names.
+    }
+    return currencyDisplayFor(code).name;
+}
+
 export function OnboardingMoney() {
+    const short = useShortOnboarding();
+    const { language } = useLanguage();
     const db = useDatabase();
     const router = useRouter();
     const t = useTranslation();
@@ -78,7 +95,11 @@ export function OnboardingMoney() {
     const { edit } = useLocalSearchParams<{ edit?: string }>();
     const editing = edit === "1";
     const sheet = useRef<BottomSheetModal>(null);
-    const [code, setCode] = useState(stored);
+    const chosen = useMeta(db, "currencyChosen");
+    const [code, setCode] = useState(() => {
+        const local = short && !chosen ? firstLocale()?.currencyCode : null;
+        return local && isPickableCurrency(local) ? local : stored;
+    });
     // Free limits until Pro is confirmed: a stalled store lookup must not let a Free user past both caps.
     const locked = !useProConfirmed();
     // People share the free account cap but never claim a currency, so only they stay out of `heldKeys`.
@@ -157,6 +178,49 @@ export function OnboardingMoney() {
         saveMoney(later ? { code, db, now: [], waiting: [] } : { code, db, now, waiting });
     };
 
+    const picker = (
+        <CurrencyPickerSheet
+            onSelect={(next) => {
+                setCode(next);
+                sheet.current?.dismiss();
+            }}
+            ref={sheet}
+            selected={code}
+        />
+    );
+
+    if (short) {
+        return (
+            <FirstRun
+                action={{ disabled: saving, label: t("onboarding.currency.confirm"), onPress: () => save(true) }}
+                error={failed ? t("onboarding.currency.saveFailed.body") : null}
+                layout="stage"
+                ori={{ pose: "point" }}
+                progress={SHORT_STEP_PROGRESS.money}
+                title={t("onboarding.currency.title")}
+            >
+                <View className="gap-2 pt-3">
+                    <View className="border-fr-rule border-y py-5">
+                        <Text className="text-body font-sans-medium text-fr-ink text-center">
+                            {`${code} · ${currencyName(code, language)}`}
+                        </Text>
+                    </View>
+                    <Button
+                        className="rounded-full"
+                        disabled={saving}
+                        onPress={() => sheet.current?.present()}
+                        variant="ghost"
+                    >
+                        <Text className="font-sans-medium text-body text-fr-ink">
+                            {t("onboarding.currency.change")}
+                        </Text>
+                    </Button>
+                    {picker}
+                </View>
+            </FirstRun>
+        );
+    }
+
     return (
         <FirstRun
             action={{
@@ -208,14 +272,7 @@ export function OnboardingMoney() {
                         </Animated.View>
                     ))}
                 </ScrollView>
-                <CurrencyPickerSheet
-                    onSelect={(next) => {
-                        setCode(next);
-                        sheet.current?.dismiss();
-                    }}
-                    ref={sheet}
-                    selected={code}
-                />
+                {picker}
             </View>
         </FirstRun>
     );

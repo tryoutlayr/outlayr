@@ -13,7 +13,7 @@ import { setupStarted, trackAutologSetup } from "@/lib/autolog-events";
 import { HAS_SHARED_SHORTCUT, resolveWalletGuidePath } from "@/screens/settings/wallet-guide";
 
 import { OnboardingBankTexts } from "./bank-texts";
-import { STEP_PROGRESS } from "./progress";
+import { useEntryProgress } from "./progress";
 
 export function OnboardingAutoLog() {
     const db = useDatabase();
@@ -30,6 +30,7 @@ export function OnboardingAutoLog() {
 function AutoLogSources() {
     const db = useDatabase();
     const router = useRouter();
+    const progress = useEntryProgress("auto-log");
     const t = useTranslation();
     const sources = useAutoLogSources(db, (guide) => {
         router.push({
@@ -51,7 +52,7 @@ function AutoLogSources() {
             action={{ label: t("common.continue"), onPress: skipUnset }}
             layout="stage"
             ori={{ pose: "idea" }}
-            progress={STEP_PROGRESS["auto-log"]}
+            progress={progress}
             title={t("onboarding.autoLog.title")}
         >
             <ScrollView alwaysBounceVertical={false} className="shrink grow-0">

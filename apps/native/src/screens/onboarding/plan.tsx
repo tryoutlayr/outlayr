@@ -34,6 +34,7 @@ import { numpadToNumber } from "@/domain/numpad";
 import { formatTimeOfDay, REMINDER_EVENING, reminderTime } from "@/domain/reminder";
 import { LARGEST_STANDARD_FONT_SCALE } from "@/hooks/use-accessibility-text-size";
 import { useDailySpend } from "@/hooks/use-daily-spend";
+import { useShortOnboarding } from "@/hooks/use-onboarding-arm";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { useOnChange, useOnMount } from "@/lib/lifecycle";
 import { useHaptics } from "@/lib/use-haptics";
@@ -43,14 +44,16 @@ import { useAtomAction } from "@/state/use-atom-action";
 import { useAtomCommand } from "@/state/use-atom-command";
 import { useIsDark } from "@/theme/use-is-dark";
 
+import { useAnalyticsChoices } from "./analytics";
 import { useFinishOnboarding } from "./finish";
-import { STEP_PROGRESS } from "./progress";
+import { SHORT_STEP_PROGRESS, STEP_PROGRESS } from "./progress";
 import { DashedRule, ReceiptHeader, ReceiptRow, RECEIPT_SLOT_HEIGHT, useReceiptLines } from "./receipt-parts";
 
 const SLOT_MS = 240;
 const PRINT_START_MS = 380;
 const PAPER_STEP_MS = 120;
 const PAPER_PAUSE_MS = 70;
+const SHORT_FLOW_PAUSE_MS = 350;
 const PAPER_STEPS = 5;
 const RIP_MS = 160;
 const FALL_MS = 320;
@@ -98,6 +101,9 @@ function TornFoot({ paper }: { paper: string }) {
 
 export function OnboardingPlan() {
     const db = useDatabase();
+    const short = useShortOnboarding();
+    const choices = useAnalyticsChoices();
+    const pause = short ? SHORT_FLOW_PAUSE_MS : PAPER_PAUSE_MS;
     const router = useRouter();
     const t = useTranslation();
     const { language } = useLanguage();
@@ -145,10 +151,10 @@ export function OnboardingPlan() {
                 PRINT_START_MS,
                 withSequence(
                     paperStep(1),
-                    withDelay(PAPER_PAUSE_MS, paperStep(2)),
-                    withDelay(PAPER_PAUSE_MS, paperStep(3)),
-                    withDelay(PAPER_PAUSE_MS, paperStep(4)),
-                    withDelay(PAPER_PAUSE_MS, paperStep(5))
+                    withDelay(pause, paperStep(2)),
+                    withDelay(pause, paperStep(3)),
+                    withDelay(pause, paperStep(4)),
+                    withDelay(pause, paperStep(5))
                 )
             )
         );
@@ -255,6 +261,14 @@ export function OnboardingPlan() {
         setSaveFailed(false);
         saving.current = true;
         setBusy(true);
+        if (short) {
+            const saved = await choices.save();
+            if (!saved || !saving.current) {
+                saving.current = false;
+                setBusy(false);
+                return;
+            }
+        }
         let reminder: number | null = reminderOn ? REMINDER_EVENING : null;
         if (reminderOn) {
             const asked = await askReminder(undefined);
@@ -305,24 +319,40 @@ export function OnboardingPlan() {
 
     return (
         <FirstRun
-            action={{ disabled: busy, label: t("onboarding.bankLinked.action"), onPress: open }}
+            action={
+                short && !revealed
+                    ? undefined
+                    : {
+                          disabled: busy,
+                          label: short ? t("common.continue") : t("onboarding.bankLinked.action"),
+                          onPress: open,
+                      }
+            }
             error={saveFailed ? t("onboarding.reveal.saveFailed") : failed}
             layout="plain"
-            progress={STEP_PROGRESS.plan}
+            progress={short ? SHORT_STEP_PROGRESS.plan : STEP_PROGRESS.plan}
         >
             <ScrollView alwaysBounceVertical={false} className="flex-1" contentContainerClassName="grow justify-center">
-                <View className="items-center">
+                <View className={short ? "flex-row items-center justify-between gap-2" : "items-center"}>
+                    {short ? (
+                        <Text
+                            accessibilityRole="header"
+                            className="text-fr-ink font-sans-semibold flex-1 text-[28px] leading-[33px] tracking-tight"
+                        >
+                            {revealed ? t("onboarding.plan.title") : t("onboarding.plan.printing")}
+                        </Text>
+                    ) : null}
                     <Ori
                         drop
                         hop={hop}
                         pose="celebrating"
-                        size={height < SHORT_SCREEN_HEIGHT ? ORI_SIZE_SHORT : ORI_SIZE}
-                    />
-                    <Animated.View
-                        className="bg-fr-ink w-full rounded-full"
-                        style={[{ height: RECEIPT_SLOT_HEIGHT }, slotStyle]}
+                        size={short || height < SHORT_SCREEN_HEIGHT ? ORI_SIZE_SHORT : ORI_SIZE}
                     />
                 </View>
+                <Animated.View
+                    className="bg-fr-ink w-full rounded-full"
+                    style={[{ height: RECEIPT_SLOT_HEIGHT }, slotStyle]}
+                />
                 <FontScaleCapContext value={LARGEST_STANDARD_FONT_SCALE}>
                     <Animated.View className="mx-2" style={tearStyle}>
                         <Pressable
@@ -373,17 +403,21 @@ export function OnboardingPlan() {
                                             value={monthValue}
                                         />
                                     )}
-                                    <ReceiptRow
-                                        accessibilityLabel={t("onboarding.plan.edit", {
-                                            line: t("onboarding.plan.reminder"),
-                                        })}
-                                        iconColor={ink}
-                                        label={t("onboarding.plan.reminder")}
-                                        onPress={interact(() => setReminderOn((on) => !on))}
-                                        value={
-                                            reminderOn ? formatTimeOfDay(EVENING, use24Hour, language) : t("common.off")
-                                        }
-                                    />
+                                    {!short || revealed ? (
+                                        <ReceiptRow
+                                            accessibilityLabel={t("onboarding.plan.edit", {
+                                                line: t("onboarding.plan.reminder"),
+                                            })}
+                                            iconColor={ink}
+                                            label={t("onboarding.plan.reminder")}
+                                            onPress={interact(() => setReminderOn((on) => !on))}
+                                            value={
+                                                reminderOn
+                                                    ? formatTimeOfDay(EVENING, use24Hour, language)
+                                                    : t("common.off")
+                                            }
+                                        />
+                                    ) : null}
                                     <View className="gap-0.5 pt-3">
                                         <View style={{ backgroundColor: ink, height: 1 }} />
                                         <View style={{ backgroundColor: ink, height: 1 }} />
@@ -413,6 +447,18 @@ export function OnboardingPlan() {
                         </Pressable>
                     </Animated.View>
                 </FontScaleCapContext>
+                {short && revealed ? (
+                    <View className="gap-3 pb-2">
+                        <View className="gap-1">
+                            <Text accessibilityRole="header" className="text-fr-ink font-sans-semibold text-title">
+                                {t("onboarding.analytics.title")}
+                            </Text>
+                            <Text className="text-fr-muted text-subtitle">{t("onboarding.analytics.body")}</Text>
+                        </View>
+                        {choices.toggles}
+                        <Text className="text-fr-muted text-footnote">{choices.footnote}</Text>
+                    </View>
+                ) : null}
             </ScrollView>
         </FirstRun>
     );
