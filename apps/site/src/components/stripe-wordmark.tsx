@@ -26,6 +26,8 @@ export function PoweredBy({ className }: { className?: string }) {
             <span className="ld-powered-by">{bank.poweredBy}</span>
             <StripeWordmark className="ld-stripe-mark" />
             <span className="ld-powered-name">Financial Connections</span>
+            <span aria-hidden="true">·</span>
+            <span className="ld-powered-name">Plaid</span>
         </span>
     );
 }
