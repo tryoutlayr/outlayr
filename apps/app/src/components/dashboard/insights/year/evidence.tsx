@@ -178,22 +178,25 @@ export function YearEvidence({
                             </ul>
                         )}
                     </section>
-                    <div className="border-app-rule mt-5 border-t pt-4 pb-2">
-                        <Button
-                            nativeButton={false}
-                            render={
-                                <Link
-                                    search={transactions}
-                                    to="/transactions"
-                                    viewTransition={viewTransition("push-left")}
-                                />
-                            }
-                            type="button"
-                            variant="outline"
-                        >
-                            {copy.evidence.openTransactions}
-                        </Button>
-                    </div>
+                    {/* Kept nets income against spending; no Transactions filter matches it without transfers. */}
+                    {measure === "kept" ? null : (
+                        <div className="border-app-rule mt-5 border-t pt-4 pb-2">
+                            <Button
+                                nativeButton={false}
+                                render={
+                                    <Link
+                                        search={transactions}
+                                        to="/transactions"
+                                        viewTransition={viewTransition("push-left")}
+                                    />
+                                }
+                                type="button"
+                                variant="outline"
+                            >
+                                {copy.evidence.openTransactions}
+                            </Button>
+                        </div>
+                    )}
                 </div>
             )}
         </InspectorPane>

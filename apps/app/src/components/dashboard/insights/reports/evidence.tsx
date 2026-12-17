@@ -89,6 +89,10 @@ function scopeSearchOf({
             }
         }
     }
+    // Net with no category falls back to every type, which would add transfers the report never counted.
+    if (report.measure === "net" && category === undefined) {
+        return null;
+    }
     return transactionsSearchOf({
         accounts,
         ...spanLinkOf({ days: 1, from, key: selectedColumn?.key ?? "report", to }, ledger.today),
