@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { useBudgetFlows } from "@/components/dashboard/budgets/flow-context";
-import { statusFor } from "@/components/dashboard/budgets/model";
+import { isNear } from "@/components/dashboard/budgets/near";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
@@ -43,7 +43,7 @@ function BudgetRow({ category, index, standing }: { category: BudgetTarget; inde
     const dimmed = filters.categories.length > 0 && !filters.categories.includes(category.topId);
     const over = standing.overBudget;
     const percent = Math.min(PERCENT, Math.round((standing.spent / Math.max(standing.effectiveLimit, 1)) * PERCENT));
-    const near = statusFor("current", standing.effectiveLimit, standing.spent, ledger.currency) === "near";
+    const near = isNear(standing.effectiveLimit, standing.spent, ledger.currency);
     const underColor = near ? "var(--color-app-warn)" : category.color;
     const color = over ? "var(--color-app-danger-text)" : underColor;
     return (

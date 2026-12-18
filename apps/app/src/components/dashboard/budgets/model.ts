@@ -1,6 +1,5 @@
 import type { StoredBudget } from "@outlayr/money/budget-standing";
 import { typicalOf, windowsOver } from "@outlayr/money/budget-typical";
-import { decimalsFor } from "@outlayr/money/currency";
 
 import type { Budget, BudgetDraft, MainBudget } from "@/lib/budget-writes";
 import { windowAnchorDay } from "@/lib/budget-writes";
@@ -12,6 +11,7 @@ import { daysFrom, periodKeyOf, periodOf, shiftPeriodKey } from "@/lib/dashboard
 import type { Period } from "@/lib/dashboard-series-period";
 import { addDays, daysBetween } from "@/lib/ledger";
 
+import { isNear } from "./near";
 import { OVERALL } from "./search";
 
 export type Phase = "ahead" | "closed" | "current";
@@ -19,7 +19,6 @@ export type Phase = "ahead" | "closed" | "current";
 export type LineStatus = "held" | "near" | "notStarted" | "onTrack" | "over";
 
 /** Share of the effective limit at which a running budget reads as near its limit. */
-const NEAR_PERCENT = 90;
 
 /** Prior windows used for typical spend, the draft preview and the overview. */
 export const LOOKBACK = 4;
@@ -217,9 +216,7 @@ export function statusFor(
     if (phase === "closed") {
         return "held";
     }
-    const scale = 10 ** decimalsFor(currency);
-    const cap = Math.round(limit * scale);
-    return cap > 0 && Math.round(spent * scale) * 100 >= cap * NEAR_PERCENT ? "near" : "onTrack";
+    return isNear(limit, spent, currency) ? "near" : "onTrack";
 }
 
 /** How close a limit is to breaking, which orders the table: a running window by where it is heading. */
