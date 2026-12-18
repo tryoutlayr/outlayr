@@ -4,9 +4,17 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { prepareLedger } from "@/lib/dashboard-series-ledger";
 import { periodOf } from "@/lib/dashboard-series-period";
-import { budgetRow, categoryRow, ledgerBooks, transactionRow, transactionSplitRow } from "@/lib/test-ledger";
+import { budgetRow, categoryRow, docOf, ledgerBooks, transactionRow, transactionSplitRow } from "@/lib/test-ledger";
 
-import { budgetDetail, budgetsOverview, limitPreview, linePace } from "./model";
+import {
+    allBudgetsDetail,
+    budgetDetail,
+    budgetsOverview,
+    limitPreview,
+    linePace,
+    overallDetail,
+    planLeftOf,
+} from "./model";
 
 const NOW = Date.parse("2026-11-10T15:00:00Z");
 
@@ -48,11 +56,12 @@ const foodLimit = budgetRow({
     type: BUDGET_TYPE.month,
 });
 
-const ledgerWith = (budgets: Doc<"budgets">[]) =>
+const ledgerWith = (budgets: Doc<"budgets">[], mainBudget: Doc<"mainBudget">[] = []) =>
     prepareLedger(
         ledgerBooks({
             appMeta: [{ key: "timeZone", value: "UTC" }],
             budgets,
+            mainBudget,
             categories: [category("food"), category("groceries", "food"), category("fun"), category("salary")],
             transactions: [
                 entry("jun", "food", "2026-06-08", 900),
@@ -66,6 +75,26 @@ const ledgerWith = (budgets: Doc<"budgets">[]) =>
         }),
         NOW
     );
+
+const overallLimit = (fields: Partial<Doc<"mainBudget">> = {}) =>
+    docOf<"mainBudget">({
+        amount: 500,
+        amountUsd: 500,
+        currency: "USD",
+        dateCreated: 0,
+        deletedAt: null,
+        deviceId: "device",
+        green: false,
+        localId: "overall-limit",
+        name: null,
+        rollover: false,
+        seq: 1,
+        startDate: Date.parse("2026-11-01T00:00:00Z"),
+        type: BUDGET_TYPE.month,
+        updatedAt: 0,
+        userId: "owner",
+        ...fields,
+    });
 
 const ledger = ledgerWith([foodLimit]);
 
@@ -126,9 +155,93 @@ describe("budgetsOverview", () => {
 });
 
 describe("a limit anchored on the running window, as a phone keeps it", () => {
+    it("marks a running limit near from 90% used and not one hair below", () => {
+        const nearLimit = { ...foodLimit, amount: 380 };
+        const [near] = budgetsOverview(ledgerWith([nearLimit]), periodOf("2026-11", 1)).lines;
+        expect(near?.status).toBe("near");
+        const underLimit = { ...foodLimit, amount: 390 };
+        const [under] = budgetsOverview(ledgerWith([underLimit]), periodOf("2026-11", 1)).lines;
+        expect(under?.status).toBe("onTrack");
+    });
+
+    it("reads the running limit chain, forecast, out date and daily allowance", () => {
+        const wide = { ...foodLimit, amount: 600 };
+        const model = budgetsOverview(ledgerWith([wide]), periodOf("2026-11", 1));
+        const [line] = model.lines;
+        expect(line).toMatchObject({
+            base: 600,
+            carry: 0,
+            effective: 600,
+            forecast: 1050,
+            leftPerDay: 11.9,
+            outDate: "2026-11-18",
+        });
+        expect(model.pace).toMatchObject({ forecast: 1050, leftPerDay: 11.9, outDate: "2026-11-18" });
+    });
+
+    it("leaves forecast, out date and daily allowance off a closed month", () => {
+        const october = budgetsOverview(ledger, periodOf("2026-10", 1));
+        expect(october.lines[0]).toMatchObject({ forecast: null, leftPerDay: null, outDate: null });
+        expect(october.pace).toMatchObject({ forecast: null, leftPerDay: null, outDate: null });
+    });
+
     it("reads an earlier month's own window", () => {
         const [food] = budgetsOverview(ledger, periodOf("2026-09", 1)).lines;
         expect(food?.standing).toMatchObject({ from: "2026-09-01", spent: 200, to: "2026-09-30" });
+    });
+});
+
+describe("overallDetail", () => {
+    it("returns null while no overall limit exists", () => {
+        expect(overallDetail(ledger, periodOf("2026-11", 1))).toBeNull();
+    });
+
+    it("reads all spending, recent rows and the overall history", () => {
+        const withMain = ledgerWith([foodLimit], [overallLimit()]);
+        const detail = overallDetail(withMain, periodOf("2026-11", 1));
+        expect(detail).toMatchObject({
+            categoryId: "overall",
+            phase: "current",
+            daysLeft: 21,
+            spent: 400,
+            window: { from: "2026-11-01", to: "2026-11-30" },
+        });
+        expect(detail?.line?.effective).toBe(500);
+        expect(detail?.rows.map((row) => row.amount)).toStrictEqual([50, 150, 200]);
+        expect(detail?.days).toHaveLength(10);
+        expect(detail?.daily.at(-1)).toBe(400);
+        expect(detail?.history).toHaveLength(6);
+        expect(detail?.history.at(-1)).toMatchObject({ from: "2026-11-01", limit: 500, spent: 400 });
+        expect(detail?.selected).toBe(5);
+    });
+});
+
+describe("allBudgetsDetail", () => {
+    it("reads every budgeted category together without counting open spending in the limit", () => {
+        const detail = allBudgetsDetail(ledger, periodOf("2026-11", 1));
+        expect(detail).toMatchObject({
+            categoryId: "overall",
+            line: null,
+            phase: "current",
+            spent: 350,
+            window: { from: "2026-11-01", to: "2026-11-30" },
+        });
+        expect(detail.rows).toHaveLength(3);
+        expect(detail.share).toBeCloseTo(350 / 400);
+        expect(detail.history.at(-1)).toMatchObject({
+            from: "2026-11-01",
+            limit: 300,
+            phase: "current",
+            spent: 350,
+        });
+    });
+});
+
+describe("planLeftOf", () => {
+    it("subtracts what a category spent this month from its monthly plan", () => {
+        expect(planLeftOf(ledger, 900, 649.12)).toBe(250.88);
+        expect(planLeftOf(ledger, 520, 221.79)).toBe(298.21);
+        expect(planLeftOf(ledger, 0.3, 0.1)).toBe(0.2);
     });
 });
 

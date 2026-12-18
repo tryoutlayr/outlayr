@@ -9,7 +9,15 @@ import {
     projectYear,
     shiftMonthKey,
 } from "@outlayr/money/year-plan";
-import type { MonthKey, PlanFlow, PlanGoal, YearPlanInput, YearProjection } from "@outlayr/money/year-plan";
+import type {
+    CategoryMonth,
+    MonthKey,
+    MonthProjection,
+    PlanFlow,
+    PlanGoal,
+    YearPlanInput,
+    YearProjection,
+} from "@outlayr/money/year-plan";
 
 import { accountRows } from "@/components/dashboard/accounts/model";
 import { goalViews } from "@/components/dashboard/goals/model";
@@ -235,6 +243,36 @@ export function useYearPlan(year: number): YearPlan {
     const { ledger, overview } = useDashboard();
     const { model } = useRecurringData();
     return yearPlanOf(ledger, model.schedules, goalViews(ledger, accountRows(ledger, overview)), year);
+}
+
+const HALF = 0.5;
+
+/** The figure a year table's spending category cell shows: logged once closed, otherwise the plan. */
+export function yearSpendingCell(month: MonthProjection, entry: CategoryMonth | undefined): number | null {
+    if (!entry) {
+        return null;
+    }
+    return month.status === "closed" ? entry.actual : entry.planned;
+}
+
+/** The figure a group child shows so it sums to its summary row: logged closed, projected now, plan ahead. */
+export function yearGroupCell(month: MonthProjection, entry: CategoryMonth | undefined): number | null {
+    if (!entry) {
+        return null;
+    }
+    return month.status === "closed" ? entry.actual : entry.projected;
+}
+
+/**
+ * The running month's overspend past its category plans. Adding it to the planned category cells reaches the
+ * Spending row, which sums each category's projected figure.
+ */
+export function monthOverPlan(month: MonthProjection): number {
+    if (month.status !== "current") {
+        return 0;
+    }
+    const over = month.out - month.outPlanned;
+    return over > HALF ? over : 0;
 }
 
 /** The snap a dragged or suggested amount lands on, coarser as the axis grows. */

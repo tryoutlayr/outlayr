@@ -1,7 +1,3 @@
-import Alert02Icon from "@hugeicons/core-free-icons/Alert02Icon";
-import ArrowUpRight01Icon from "@hugeicons/core-free-icons/ArrowUpRight01Icon";
-import Calendar03Icon from "@hugeicons/core-free-icons/Calendar03Icon";
-import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import {
     aboveTypical,
     editorMonths,
@@ -16,39 +12,32 @@ import {
 } from "@outlayr/money/year-plan";
 import type { EditorMonth, MonthKey, MonthProjection } from "@outlayr/money/year-plan";
 import { useTimers } from "@outlayr/shared/lifecycle";
-import { useBox } from "@outlayr/shared/use-box";
-import { Button } from "panelui-web/button";
-import { Dialog } from "panelui-web/dialog";
-import { Field } from "panelui-web/field";
-import { Select } from "panelui-web/select";
 import { useId, useRef, useState } from "react";
-import type { PointerEvent as ReactPointerEvent } from "react";
+import type { ReactNode, RefObject } from "react";
 import { useIntlayer } from "react-intlayer";
 
-import { FlowDialog } from "@/components/dashboard/accounts/fields";
 import { useLedgerDb } from "@/components/dashboard/accounts/flows";
-import { FOOTER_PILL, LABEL } from "@/components/dashboard/debts/fields";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
-import { focusAmount } from "@/components/dashboard/transactions/entry-form-parts";
 import { useAmountDraft } from "@/components/ui/amount-draft";
-import { MoneyField } from "@/components/ui/money-field";
-import { SelectContent } from "@/components/ui/select-content";
+import { Button } from "@/components/ui/button";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { plannedMonths } from "@/lib/budget-writes";
 import { readCurrencyAmount } from "@/lib/currency-amount";
 import { useNumberLocale } from "@/lib/exchange-locale";
 import { ledgerBooks } from "@/lib/ledger-db";
+import { cn } from "@/lib/utils";
 
+import { MoneyInput } from "./dialogs/money-input";
+import { BudgetShell, usePhoneDialog } from "./dialogs/shell";
 import type { BudgetFlow } from "./flow-context";
-import { Dot, Note, TINT, useMoney } from "./parts";
+import { useMoney } from "./parts";
 import { planStep, useYearPlan } from "./plan-model";
 import type { PlanCategoryMeta, YearPlan } from "./plan-model";
-import { usePlanMonths, usePlanName, useShortRunSentence } from "./plan-parts";
+import { usePlanMonths, usePlanName } from "./plan-parts";
 
-const CHART_HEIGHT = 170;
-const BASELINE = CHART_HEIGHT - 22;
-const PLOT = CHART_HEIGHT - 30;
-const COLUMN_GAP = 10;
 const AXIS_HEADROOM = 1.25;
 const TYPICAL_HEADROOM = 1.5;
 const TRIM_FLOOR = 0.4;
@@ -58,181 +47,317 @@ type TrimFlow = Extract<BudgetFlow, { kind: "trim" }>;
 
 const yearOf = (key: MonthKey) => monthKeyParts(key).year;
 
-function useLetters() {
-    const months = usePlanMonths();
-    return (key: MonthKey) => months.short(key).charAt(0);
+function useDialogCopy() {
+    return useIntlayer("dashboard-budget-dialogs");
+}
+
+type DialogCopy = ReturnType<typeof useDialogCopy>;
+type MoneyFormat = ReturnType<typeof useMoney>;
+type MonthNames = ReturnType<typeof usePlanMonths>;
+
+interface CopiedMonths {
+    firstTo: MonthKey;
+    from: MonthKey;
+    lastTo: MonthKey;
+}
+
+function statusText(
+    same: boolean,
+    copied: CopiedMonths | null,
+    locked: readonly EditorMonth[],
+    editableCount: number,
+    months: MonthNames,
+    copy: DialogCopy
+) {
+    if (same) {
+        return copy.plan.linkedMonths({ count: editableCount });
+    }
+    if (copied) {
+        const to =
+            copied.firstTo === copied.lastTo
+                ? months.short(copied.firstTo)
+                : `${months.short(copied.firstTo)} - ${months.short(copied.lastTo)}`;
+        return copy.plan.copiedMonths({ from: months.short(copied.from), to });
+    }
+    const [first] = locked;
+    const last = locked.at(-1);
+    if (first && last) {
+        return copy.plan.lockedMonths({ from: months.short(first.key), to: months.short(last.key) });
+    }
+    return copy.plan.editableMonths({ count: editableCount });
+}
+
+function typicalText(
+    typical: number | null,
+    locked: readonly EditorMonth[],
+    months: MonthNames,
+    copy: DialogCopy,
+    money: MoneyFormat
+) {
+    if (typical === null) {
+        return null;
+    }
+    const [first] = locked;
+    const last = locked.at(-1);
+    if (first && last) {
+        return copy.plan.typicalRange({
+            amount: money(typical),
+            from: months.short(first.key),
+            to: months.short(last.key),
+        });
+    }
+    return copy.plan.typicalValue({ amount: money(typical) });
+}
+
+function valueLineText(
+    same: boolean,
+    copied: boolean,
+    editableCount: number,
+    selected: MonthKey | null,
+    selectedAhead: boolean,
+    income: boolean,
+    months: MonthNames,
+    copy: DialogCopy
+) {
+    if (same) {
+        return copy.plan.eachMonth;
+    }
+    if (copied) {
+        return copy.plan.independentMonths({ count: editableCount });
+    }
+    if (selected !== null) {
+        if (selectedAhead) {
+            return copy.plan.monthPlan({ month: months.month(selected) });
+        }
+        if (income) {
+            return copy.plan.monthReceived({ month: months.month(selected) });
+        }
+        return copy.plan.monthSpent({ month: months.month(selected) });
+    }
+    return null;
+}
+
+function valueAmountOf(
+    same: boolean,
+    copied: boolean,
+    selectedAhead: boolean,
+    selected: MonthKey | null,
+    values: ReadonlyMap<MonthKey, number>,
+    actual: number
+) {
+    if (same || copied || selectedAhead) {
+        return selected === null ? 0 : (values.get(selected) ?? 0);
+    }
+    return actual;
+}
+
+function appliesToOf(editable: readonly EditorMonth[], months: MonthNames, year: number) {
+    const [rangeStart] = editable;
+    const rangeEnd = editable.at(-1);
+    if (rangeStart && rangeEnd) {
+        return `${months.short(rangeStart.key)} - ${months.short(rangeEnd.key)} ${year}`;
+    }
+    return "";
+}
+
+function PlanNotes({
+    copied,
+    copy,
+    editableCount,
+    high,
+    left,
+    money,
+    months,
+    over,
+    same,
+    selected,
+    shortBy,
+}: {
+    copied: boolean;
+    copy: DialogCopy;
+    editableCount: number;
+    high: { by: number; key: MonthKey } | null;
+    left: number | null;
+    money: MoneyFormat;
+    months: MonthNames;
+    over: { by: number; key: MonthKey } | null;
+    same: boolean;
+    selected: MonthKey;
+    shortBy: number | null;
+}) {
+    if (same) {
+        return <span className="text-app-label text-app-ink">{copy.plan.allChange({ count: editableCount })}</span>;
+    }
+    if (copied) {
+        return <span className="text-app-label text-app-ink">{copy.plan.copiedNote}</span>;
+    }
+    let highLine: ReactNode = null;
+    if (high) {
+        highLine = (
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                <span className="text-app-label text-app-ink">
+                    {copy.plan.aboveTypical({ amount: money(high.by) })}
+                </span>
+                {shortBy === null ? null : (
+                    <span className="text-app-danger-text text-app-label">
+                        {copy.plan.shortBy({ amount: money(shortBy) })}
+                    </span>
+                )}
+            </div>
+        );
+    } else if (shortBy !== null) {
+        highLine = (
+            <span className="text-app-danger-text text-app-label">
+                {copy.plan.monthShortBy({ amount: money(shortBy), month: months.month(selected) })}
+            </span>
+        );
+    }
+    return (
+        <>
+            {highLine}
+            {over ? (
+                <span className="text-app-danger-text text-app-label">
+                    {copy.plan.overPlan({ amount: money(over.by), month: months.month(over.key) })}
+                </span>
+            ) : null}
+            {left !== null && shortBy === null ? (
+                <span className="text-app-label text-app-ink">
+                    {copy.plan.monthLeft({ amount: money(left), month: months.month(selected) })}
+                </span>
+            ) : null}
+        </>
+    );
+}
+
+function PairRow({ label, value, tone = "text-app-ink" }: { label: ReactNode; value: ReactNode; tone?: string }) {
+    return (
+        <div className="text-app-label flex items-baseline justify-between gap-3">
+            <span className="text-app-ink min-w-0 [overflow-wrap:anywhere]">{label}</span>
+            <span className={cn("dash-figure text-app-body shrink-0 font-medium tabular-nums", tone)}>{value}</span>
+        </div>
+    );
+}
+
+interface ChartMonth extends EditorMonth {
+    value: number;
 }
 
 function PlanChart({
-    actuals,
     axisTop,
     color,
     label,
     months,
     onPick,
-    onValue,
     selected,
-    step,
+    typical,
 }: {
-    actuals: ReadonlyMap<MonthKey, number>;
     axisTop: number;
     color: string;
     label: string;
-    months: readonly EditorMonth[];
+    months: readonly ChartMonth[];
     onPick: (key: MonthKey) => void;
-    onValue: (key: MonthKey, value: number) => void;
     selected: MonthKey | null;
-    step: number;
+    typical: number | null;
 }) {
-    const [ref, { width }] = useBox();
-    const letter = useLetters();
     const names = usePlanMonths();
-    const dragging = useRef<MonthKey | null>(null);
-    const column = width / months.length;
-    const barWidth = Math.max(0, column - COLUMN_GAP);
-    const y = (value: number) => BASELINE - (Math.min(value, axisTop) / axisTop) * PLOT;
-    const valueAt = (offsetY: number) => {
-        const raw = ((BASELINE - offsetY) / PLOT) * axisTop;
-        return Math.min(Math.floor(axisTop / step) * step, Math.max(0, Math.round(raw / step) * step));
-    };
-    const monthAt = (offsetX: number) => months[Math.min(months.length - 1, Math.max(0, Math.floor(offsetX / column)))];
-    const press = (event: ReactPointerEvent<SVGSVGElement>) => {
-        const box = event.currentTarget.getBoundingClientRect();
-        const month = monthAt(event.clientX - box.left);
-        if (!month || month.locked) {
-            return;
-        }
-        event.currentTarget.setPointerCapture(event.pointerId);
-        dragging.current = month.key;
-        onPick(month.key);
-        onValue(month.key, valueAt(event.clientY - box.top));
-    };
-    const drag = (event: ReactPointerEvent<SVGSVGElement>) => {
-        if (dragging.current === null) {
-            return;
-        }
-        const box = event.currentTarget.getBoundingClientRect();
-        onValue(dragging.current, valueAt(event.clientY - box.top));
-    };
-    const release = () => {
-        dragging.current = null;
-    };
+    const top = Math.max(axisTop, 1);
+    const typicalPct = typical !== null && typical > 0 ? Math.min((typical / top) * 100, 100) : null;
     return (
-        <div className="relative min-w-0 [contain:inline-size]" ref={ref}>
-            {width > 0 ? (
-                <svg
-                    aria-label={label}
-                    className="block touch-none overflow-visible select-none"
-                    height={CHART_HEIGHT}
-                    onPointerCancel={release}
-                    onPointerDown={press}
-                    onPointerMove={drag}
-                    onPointerUp={release}
-                    // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- the months over it are focusable, so it is a group.
-                    role="group"
-                    width={width}
-                >
-                    {months.map((month, index) => {
-                        const x = index * column + COLUMN_GAP / 2;
-                        const actual = actuals.get(month.key);
-                        const planned = month.locked ? month.planned : month.value;
-                        const active = month.key === selected;
-                        const top = y(planned);
-                        return (
-                            <g className={month.locked ? undefined : "cursor-ns-resize"} key={month.key}>
-                                {actual === undefined ? null : (
-                                    <rect
-                                        fill={`color-mix(in oklab, ${color} 34%, transparent)`}
-                                        height={BASELINE - y(actual)}
-                                        rx={3}
-                                        width={barWidth}
-                                        x={x}
-                                        y={y(actual)}
-                                    />
-                                )}
-                                {planned > 0 || active ? (
-                                    <rect
-                                        fill="none"
-                                        height={Math.max(0, BASELINE - top - 1)}
-                                        rx={3}
-                                        stroke={active ? TINT : "var(--color-muted-foreground)"}
-                                        strokeDasharray={actual === undefined ? "3 3" : undefined}
-                                        strokeOpacity={actual === undefined || active ? 1 : 0.35}
-                                        strokeWidth={active ? 2 : 1}
-                                        width={Math.max(0, barWidth - 1)}
-                                        x={x + 0.5}
-                                        y={top + 0.5}
-                                    />
-                                ) : null}
-                                {month.locked ? (
-                                    <g
-                                        fill="none"
-                                        stroke="var(--color-muted-foreground)"
-                                        strokeLinecap="round"
-                                        strokeWidth={1.2}
-                                        transform={`translate(${x + barWidth / 2 - 4} ${BASELINE - 12})`}
-                                    >
-                                        <rect height={5} rx={1} width={8} y={3.5} />
-                                        <path d="M2 3.5V2.5a2 2 0 0 1 4 0V3.5" />
-                                    </g>
-                                ) : null}
-                                <text
-                                    className="dash-figure text-app-micro"
-                                    fill={active ? "var(--color-foreground)" : "var(--color-muted-foreground)"}
-                                    style={{ textAnchor: "middle" }}
-                                    x={x + barWidth / 2}
-                                    y={CHART_HEIGHT - 4}
-                                >
-                                    {letter(month.key)}
-                                </text>
-                            </g>
-                        );
-                    })}
-                </svg>
-            ) : (
-                <div style={{ height: CHART_HEIGHT }} />
-            )}
-            <div className="absolute inset-x-0 top-0 flex" style={{ height: CHART_HEIGHT }}>
-                {months.map((month) => (
-                    <button
-                        aria-label={names.month(month.key)}
-                        aria-pressed={month.key === selected}
-                        className="focus-visible:ring-app-tint pointer-events-none flex-1 rounded-sm opacity-0 focus-visible:pointer-events-auto focus-visible:opacity-100 focus-visible:ring-2"
-                        disabled={month.locked}
-                        key={month.key}
-                        onClick={() => onPick(month.key)}
-                        type="button"
+        <fieldset aria-label={label} className="relative m-0 w-full min-w-0 border-0 p-0">
+            <div className="relative flex h-[84px] items-end gap-1 pt-2">
+                {typicalPct === null ? null : (
+                    <i
+                        aria-hidden
+                        className="border-muted-foreground pointer-events-none absolute inset-x-0 border-t border-dashed"
+                        style={{ bottom: `${typicalPct}%` }}
                     />
+                )}
+                {months.map((month) => {
+                    const active = month.key === selected;
+                    const fill = active && !month.locked ? color : "var(--color-app-muted)";
+                    const height = Math.max(0, Math.min(month.value, top) / top) * 100;
+                    return (
+                        <button
+                            aria-label={names.long(month.key)}
+                            aria-pressed={active}
+                            className="group focus-visible:ring-app-tint/70 flex h-full flex-1 items-end justify-center rounded-sm border-0 bg-transparent p-0 outline-none focus-visible:ring-2 disabled:cursor-default"
+                            disabled={month.locked}
+                            key={month.key}
+                            onClick={() => onPick(month.key)}
+                            type="button"
+                        >
+                            <span className="flex h-full w-full items-end justify-center">
+                                <span
+                                    className="relative block w-[56%] rounded-t-xs"
+                                    style={{ background: fill, height: `${height}%` }}
+                                >
+                                    {active ? (
+                                        <i
+                                            aria-hidden
+                                            className="bg-app-ink absolute -top-2 left-1/2 size-2.5 -translate-x-1/2 rounded-full"
+                                        />
+                                    ) : null}
+                                </span>
+                            </span>
+                        </button>
+                    );
+                })}
+            </div>
+            <div className="mt-1.5 flex gap-1">
+                {months.map((month) => (
+                    <span
+                        className={cn(
+                            "text-app-caption min-w-0 flex-1 text-center font-mono [overflow-wrap:anywhere]",
+                            month.key === selected ? "text-app-ink font-medium" : "text-muted-foreground"
+                        )}
+                        key={month.key}
+                    >
+                        {names.short(month.key)}
+                    </span>
                 ))}
             </div>
-        </div>
+        </fieldset>
     );
 }
 
-interface Choice {
-    color: string;
+interface PlanChoice {
     id: string;
     name: string;
 }
 
-function PlanCategoryPick({ choices, onPick }: { choices: readonly Choice[]; onPick: (id: string) => void }) {
-    const { dialog } = useIntlayer("dashboard-budgets-plan");
+function PlanCategoryPick({
+    choices,
+    onPick,
+    triggerRef,
+    value,
+}: {
+    choices: readonly PlanChoice[];
+    onPick: (id: string) => void;
+    triggerRef?: RefObject<HTMLButtonElement | null>;
+    value: string | null;
+}) {
+    const planCopy = useIntlayer("dashboard-budgets-plan").dialog;
+    const copy = useIntlayer("dashboard-budget-dialogs");
     return (
-        <Field>
-            <Field.Label className={LABEL}>{dialog.category}</Field.Label>
+        <Field className="gap-1.5">
+            <FieldLabel>{planCopy.category}</FieldLabel>
             <Select
                 items={choices.map((choice) => ({ label: choice.name, value: choice.id }))}
-                onValueChange={(next) => next !== null && onPick(next)}
-                value={null}
+                onValueChange={(next) => {
+                    if (next !== null) {
+                        onPick(next);
+                    }
+                }}
+                value={value}
             >
-                <Select.Trigger aria-label={dialog.category.value}>
-                    <Select.Value placeholder={dialog.choose.value} />
-                </Select.Trigger>
+                <SelectTrigger aria-label={planCopy.category.value} ref={triggerRef}>
+                    <SelectValue placeholder={copy.chooseCategory.value} />
+                </SelectTrigger>
                 <SelectContent>
                     {choices.map((choice) => (
-                        <Select.Item icon={<Dot color={choice.color} />} key={choice.id} value={choice.id}>
+                        <SelectItem key={choice.id} value={choice.id}>
                             <span className="min-w-0 [overflow-wrap:anywhere] whitespace-normal">{choice.name}</span>
-                        </Select.Item>
+                        </SelectItem>
                     ))}
                 </SelectContent>
             </Select>
@@ -240,18 +365,14 @@ function PlanCategoryPick({ choices, onPick }: { choices: readonly Choice[]; onP
     );
 }
 
-function actualsOf(months: readonly MonthProjection[], categoryId: string) {
-    const actuals = new Map<MonthKey, number>();
-    for (const month of months) {
-        if (month.status !== "ahead") {
-            const entry = month.categories.find((candidate) => candidate.categoryId === categoryId);
-            actuals.set(month.key, entry?.actual ?? 0);
-        }
-    }
-    return actuals;
+const plannedOf = (month: MonthProjection | undefined, categoryId: string) =>
+    month?.categories.find((entry) => entry.categoryId === categoryId)?.planned ?? 0;
+
+function monthYearOf(months: ReturnType<typeof usePlanMonths>, key: MonthKey) {
+    return `${months.short(key)} ${monthKeyParts(key).year}`;
 }
 
-function PlanEditor({
+function usePlanEditorState({
     flow,
     meta,
     onClose,
@@ -265,18 +386,18 @@ function PlanEditor({
     const { ledger } = useDashboard();
     const db = useLedgerDb();
     const committer = useLedgerCommitter();
-    const { dialog } = useIntlayer("dashboard-budgets-plan");
+    const planCopy = useIntlayer("dashboard-budgets-plan").dialog;
+    const copy = useDialogCopy();
     const locale = useNumberLocale();
     const money = useMoney();
     const months = usePlanMonths();
     const planName = usePlanName();
-    const shortRun = useShortRunSentence();
-    const formId = useId();
     const { input, projection } = plan;
     const { year } = projection;
     const categoryId = meta.id;
     const opened = editorMonths(projection, categoryId);
     const editable = opened.filter((month) => !month.locked);
+    const locked = opened.filter((month) => month.locked);
     const typical = projection.typical.get(categoryId) ?? null;
     const [values, setValues] = useState(() => new Map(opened.map((month) => [month.key, month.value])));
     const [selected, setSelected] = useState<MonthKey | null>(
@@ -284,12 +405,10 @@ function PlanEditor({
     );
     const [typed, setTyped] = useState<number | null>(() => (selected === null ? null : (values.get(selected) ?? 0)));
     const [drafts, setDrafts] = useState(() => new Map<MonthKey, string | null>());
-    const [replaced, setReplaced] = useState(0);
     const [same, setSame] = useState(false);
-    const [amountTried, setAmountTried] = useState(false);
+    const [copied, setCopied] = useState<CopiedMonths | null>(null);
     const amountDraft = useAmountDraft();
-    const amountId = useId();
-    const amountField = useRef<HTMLDivElement>(null);
+    const amountRef = useRef<HTMLInputElement>(null);
     const timers = useTimers();
     const [axisTop] = useState(() =>
         Math.max(
@@ -298,8 +417,10 @@ function PlanEditor({
             (typical ?? 0) * TYPICAL_HEADROOM
         )
     );
-    const step = planStep(axisTop);
-    const current = opened.map((month) => ({ ...month, value: values.get(month.key) ?? month.value }));
+    const current: ChartMonth[] = opened.map((month) => ({
+        ...month,
+        value: values.get(month.key) ?? month.value,
+    }));
     const write = (key: MonthKey, value: number) =>
         setValues((last) => {
             const next = new Map(last);
@@ -322,7 +443,6 @@ function PlanEditor({
     const after = projectYear(withPlannedMonths(input, categoryId, changed));
     const high = aboveTypical(current, typical);
     const over = overPlan(opened);
-    const run = shortRun(after, plan.categories);
     const selectedIndex = selected === null ? -1 : editable.findIndex((month) => month.key === selected);
     const canCopy = selectedIndex !== -1 && selectedIndex < editable.length - 1;
     const copyForward = () => {
@@ -330,6 +450,10 @@ function PlanEditor({
             return;
         }
         const value = values.get(selected) ?? 0;
+        const rest = editable.slice(selectedIndex + 1);
+        if (rest.length === 0) {
+            return;
+        }
         setValues((last) => {
             const next = new Map(last);
             for (const month of editable.slice(selectedIndex)) {
@@ -340,26 +464,29 @@ function PlanEditor({
         // The copied months take this value, so a half-typed figure saved on one must not come back over it.
         setDrafts((last) => {
             const next = new Map(last);
-            for (const month of editable.slice(selectedIndex + 1)) {
+            for (const month of rest) {
                 next.set(month.key, null);
             }
             return next;
         });
+        const [firstTo] = rest;
+        const lastTo = rest.at(-1);
+        if (firstTo && lastTo) {
+            setCopied({ firstTo: firstTo.key, from: selected, lastTo: lastTo.key });
+        }
     };
-    // A month keeps its half-typed text while another is selected, so any pending month blocks the save.
     const firstPending = () =>
         editable.find((month) => {
             const text = drafts.get(month.key) ?? null;
             return text !== null && readCurrencyAmount(text, ledger.currency, locale)?.publish === false;
         });
     const refuse = () => {
-        setAmountTried(true);
         const pending = firstPending();
         if (pending !== undefined && pending.key !== selected) {
             pick(pending.key);
-            // Removing the focused field sends focus to the dialog popup on the next frame, so focus a frame later.
-            timers.frame(() => timers.frame(() => amountField.current?.querySelector("input")?.focus()));
         }
+        // Removing the focused field sends focus to the dialog popup on the next frame, so focus a frame later.
+        timers.frame(() => timers.frame(() => amountRef.current?.focus()));
     };
     const save = () => {
         if (firstPending() !== undefined || amountDraft.held.current) {
@@ -370,174 +497,462 @@ function PlanEditor({
         if (changed.size === 0) {
             return;
         }
+        // oxlint-disable-next-line react/purity -- runs on a click, not during render.
         const rows = plannedMonths(ledgerBooks(db), categoryId, ledger.currency, changed, Date.now());
-        void committer.commit(rows, { failed: dialog.failed.value });
+        void committer.commit(rows, { failed: planCopy.failed.value, saved: planCopy.saved.value });
     };
+    const selectedProjection =
+        selected === null ? undefined : projection.months.find((month) => month.key === selected);
+    const selectedAhead = selectedProjection?.status === "ahead";
+    const actualOf = selectedProjection?.categories.find((entry) => entry.categoryId === categoryId)?.actual ?? 0;
+    const valueLine = valueLineText(
+        same,
+        copied !== null,
+        editable.length,
+        selected,
+        selectedAhead,
+        meta.income,
+        months,
+        copy
+    );
+    const valueAmount = valueAmountOf(same, copied !== null, selectedAhead, selected, values, actualOf);
+    const afterMonth = selected === null ? undefined : after.months.find((month) => month.key === selected);
+    const selectedLeft = afterMonth?.left ?? 0;
+    const shortBy = selectedLeft < -0.5 ? -selectedLeft : null;
+    const left = selectedLeft > 0.5 ? selectedLeft : null;
+    const toggleSame = (next: boolean) => {
+        setSame(next);
+        setCopied(null);
+        if (next && selected !== null) {
+            const value = values.get(selected) ?? 0;
+            setValues((last) => new Map([...last, ...editable.map((month) => [month.key, value] as const)]));
+            // Every other month takes this value, so its half-typed figure must not come back over it.
+            setDrafts(
+                (last) => new Map([...last].map(([key, text]) => [key, key === selected ? text : null] as const))
+            );
+        }
+    };
+    return {
+        amountDraft,
+        amountRef,
+        appliesTo: appliesToOf(editable, months, year),
+        axisTop,
+        canCopy,
+        copied: copied !== null,
+        copy,
+        copyForward,
+        current,
+        editableCount: editable.length,
+        high,
+        left,
+        months,
+        money,
+        onDraftText: (text: string | null) => {
+            if (selected !== null) {
+                setDrafts((last) => new Map(last).set(selected, text));
+            }
+        },
+        onTyped: (next: number | null) => {
+            setTyped(next);
+            if (selected !== null) {
+                write(selected, next ?? 0);
+            }
+        },
+        over,
+        pick,
+        planCopy,
+        planName,
+        refuse,
+        same,
+        save,
+        selected,
+        shortBy,
+        statusLeft: statusText(same, copied, locked, editable.length, months, copy),
+        title: copy.plan.editorTitle({ name: planName(meta), year }),
+        toggleSame,
+        typed,
+        typical,
+        typicalNode: typicalText(typical, locked, months, copy, money),
+        valueAmount,
+        valueLine,
+        year,
+    };
+}
+
+function PlanEditor({
+    flow,
+    meta,
+    onClose,
+    onExited,
+    open,
+    plan,
+}: {
+    flow: PlanFlow;
+    meta: PlanCategoryMeta;
+    onClose: () => void;
+    onExited?: () => void;
+    open: boolean;
+    plan: YearPlan;
+}) {
+    const { ledger } = useDashboard();
+    const money = useMoney();
+    const formId = useId();
+    const phone = usePhoneDialog();
+    const {
+        amountDraft,
+        amountRef,
+        appliesTo,
+        axisTop,
+        canCopy,
+        copied,
+        copy,
+        copyForward,
+        current,
+        editableCount,
+        high,
+        left,
+        months,
+        onDraftText,
+        onTyped,
+        over,
+        pick,
+        planCopy,
+        planName,
+        refuse,
+        same,
+        save,
+        selected,
+        shortBy,
+        statusLeft,
+        title,
+        toggleSame,
+        typed,
+        typical,
+        typicalNode,
+        valueAmount,
+        valueLine,
+        year,
+    } = usePlanEditorState({ flow, meta, onClose, plan });
+    const sameLabel = phone ? copy.plan.sameAmount.value : copy.plan.sameEveryMonth.value;
+    const sameControl = (
+        <span className="text-app-label text-app-ink flex items-center gap-2.5 font-medium">
+            <span id={`${formId}-same`}>{sameLabel}</span>
+            <Switch
+                aria-labelledby={`${formId}-same`}
+                checked={same}
+                className="data-checked:bg-app-ink"
+                onCheckedChange={toggleSame}
+            />
+        </span>
+    );
     return (
-        <FlowDialog label={dialog.planTitle({ name: planName(meta), year })}>
-            <Dialog.Body className="min-w-0 [contain:inline-size]">
-                <form
-                    id={formId}
-                    noValidate
-                    onSubmit={(event) => {
-                        event.preventDefault();
-                        save();
-                    }}
-                >
-                    <div className="text-muted-foreground text-app-label mb-2 flex items-center justify-between">
-                        <span>{dialog.outlines}</span>
-                        {typical === null ? null : (
-                            <span className="dash-figure">{dialog.typical({ amount: money(typical) })}</span>
-                        )}
-                    </div>
-                    <PlanChart
-                        actuals={actualsOf(projection.months, categoryId)}
-                        axisTop={axisTop}
-                        color={meta.color}
-                        label={dialog.chart({ name: planName(meta) }).value}
-                        months={current}
-                        onPick={pick}
-                        onValue={(key, value) => {
-                            write(key, value);
-                            setTyped(value);
-                            setDrafts((last) => new Map(last).set(key, null));
-                            setReplaced((count) => count + 1);
-                        }}
-                        selected={selected}
-                        step={step}
-                    />
-                    {selected === null ? null : (
-                        <div className="mt-4 flex flex-col gap-3.5">
-                            <Field invalid={amountTried && amountDraft.pending}>
-                                <MoneyField
-                                    key={selected}
-                                    className={
-                                        amountTried && amountDraft.pending
-                                            ? "border-destructive max-w-none"
-                                            : "max-w-none"
-                                    }
-                                    codes={[ledger.currency]}
-                                    describedBy={amountTried && amountDraft.pending ? amountId : undefined}
-                                    initialDraft={drafts.get(selected) ?? null}
-                                    invalid={amountTried && amountDraft.pending}
-                                    label={months.month(selected)}
-                                    onDraft={amountDraft.report}
-                                    onDraftText={(text) => setDrafts((last) => new Map(last).set(selected, text))}
-                                    onRefused={refuse}
-                                    ref={amountField}
-                                    onValueChange={(next) => {
-                                        setTyped(next.amount);
-                                        write(selected, next.amount ?? 0);
-                                    }}
-                                    replaceKey={replaced}
-                                    value={{ amount: typed, code: ledger.currency }}
-                                />
-                                {amountTried && amountDraft.pending ? (
-                                    <Field.Error id={amountId} match role="alert">
-                                        {dialog.amountRequired}
-                                    </Field.Error>
-                                ) : null}
-                            </Field>
-                            <Field>
-                                <Field.Label>{dialog.fill}</Field.Label>
-                                <Button
-                                    className="h-auto min-h-9 whitespace-normal"
-                                    disabled={!canCopy}
-                                    onClick={copyForward}
-                                    type="button"
-                                    variant="outline"
-                                >
-                                    {dialog.copyForward({ month: months.month(selected) })}
-                                </Button>
+        <BudgetShell
+            footer={
+                <>
+                    <Button onClick={onClose} type="button" variant="secondary">
+                        {planCopy.cancel}
+                    </Button>
+                    <Button form={formId} type="submit" variant="default">
+                        {copy.plan.saveYear({ year })}
+                    </Button>
+                </>
+            }
+            footerLead={phone ? undefined : sameControl}
+            headerExtra={phone ? sameControl : undefined}
+            initialFocus={() => amountRef.current}
+            onClose={onClose}
+            onExited={onExited}
+            open={open}
+            size="lg"
+            title={title}
+        >
+            <div className="text-app-label flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                <span className="text-muted-foreground">{statusLeft}</span>
+                {typicalNode === null ? null : (
+                    <span className="dash-figure text-app-label text-app-ink">{typicalNode}</span>
+                )}
+            </div>
+            <form
+                className="flex flex-col gap-3.5"
+                id={formId}
+                noValidate
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    save();
+                }}
+            >
+                <PlanChart
+                    axisTop={axisTop}
+                    color={meta.income ? "var(--color-app-income)" : meta.color}
+                    label={planCopy.chart({ name: planName(meta) }).value}
+                    months={current}
+                    onPick={pick}
+                    selected={selected}
+                    typical={typical}
+                />
+                {selected === null ? null : (
+                    <>
+                        <div className="flex items-baseline justify-between gap-3">
+                            <span className="text-app-label text-app-ink">{valueLine}</span>
+                            <span className="dash-figure text-app-body text-app-ink shrink-0 font-medium tabular-nums">
+                                {money(valueAmount)}
+                            </span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-3">
+                            <MoneyInput
+                                amount={typed}
+                                currency={ledger.currency}
+                                error={amountDraft.pending ? copy.amountRequired : undefined}
+                                inputRef={amountRef}
+                                invalid={amountDraft.pending}
+                                key={selected}
+                                label={same ? copy.plan.monthlyAmount : months.month(selected)}
+                                onDraft={amountDraft.report}
+                                onDraftText={onDraftText}
+                                onRefused={refuse}
+                                onValueChange={onTyped}
+                            />
+                            <Field className="gap-1.5">
+                                <FieldLabel>{same ? copy.plan.appliesTo : planCopy.fill}</FieldLabel>
+                                {same ? (
+                                    <div className="bg-app-input border-app-rule text-app-body text-app-muted rounded-app-sm h-app-control flex items-center border px-3 font-mono">
+                                        {appliesTo}
+                                    </div>
+                                ) : (
+                                    <Button
+                                        className="w-full justify-start font-normal"
+                                        disabled={!canCopy}
+                                        onClick={copyForward}
+                                        type="button"
+                                        variant="outline"
+                                    >
+                                        {planCopy.copyForward({ month: months.short(selected) })}
+                                    </Button>
+                                )}
                             </Field>
                         </div>
-                    )}
-                </form>
-                <div className="mt-3.5">
-                    {high ? (
-                        <Note icon={ArrowUpRight01Icon}>
-                            {dialog.aboveTypical({ amount: money(high.by), month: months.month(high.key) })}
-                        </Note>
-                    ) : null}
-                    {over ? (
-                        <Note icon={Alert02Icon}>
-                            {dialog.overPlan({ amount: money(over.by), month: months.month(over.key) })}
-                        </Note>
-                    ) : null}
-                    {run ? <Note icon={Calendar03Icon}>{run}</Note> : null}
-                </div>
-            </Dialog.Body>
-            <Dialog.Footer className="flex-wrap gap-y-2">
-                <Button
-                    aria-pressed={same}
-                    className={`me-auto max-sm:basis-full ${FOOTER_PILL} ${same ? "ring-app-tint ring-2" : ""}`}
-                    onClick={() => {
-                        const next = !same;
-                        setSame(next);
-                        if (next && selected !== null) {
-                            const value = values.get(selected) ?? 0;
-                            setValues(
-                                (last) => new Map([...last, ...editable.map((month) => [month.key, value] as const)])
-                            );
-                            // Every other month takes this value, so its half-typed figure must not come back over it.
-                            setDrafts(
-                                (last) =>
-                                    new Map(
-                                        [...last].map(([key, text]) => [key, key === selected ? text : null] as const)
-                                    )
-                            );
-                        }
-                    }}
-                    variant="secondary"
-                >
-                    {dialog.same}
-                </Button>
-                <Button className={FOOTER_PILL} onClick={onClose} variant="secondary">
-                    {dialog.cancel}
-                </Button>
-                <Button className={FOOTER_PILL} form={formId} type="submit">
-                    {dialog.save({ year })}
-                </Button>
-            </Dialog.Footer>
-        </FlowDialog>
+                    </>
+                )}
+            </form>
+            {selected === null ? null : (
+                <PlanNotes
+                    copied={copied}
+                    copy={copy}
+                    editableCount={editableCount}
+                    high={high}
+                    left={left}
+                    money={money}
+                    months={months}
+                    over={over}
+                    same={same}
+                    selected={selected}
+                    shortBy={shortBy}
+                />
+            )}
+        </BudgetShell>
     );
 }
 
-function PlanDialog({ flow, onClose }: { flow: PlanFlow; onClose: () => void }) {
-    const { dialog } = useIntlayer("dashboard-budgets-plan");
-    const planName = usePlanName();
-    const plan = useYearPlan(yearOf(flow.month));
-    const [categoryId, setCategoryId] = useState(flow.categoryId);
-    const meta = categoryId === null ? undefined : plan.categories.get(categoryId);
-    if (meta) {
-        return <PlanEditor flow={flow} key={meta.id} meta={meta} onClose={onClose} plan={plan} />;
-    }
-    const choices = [...plan.categories.values()]
-        .filter((each) => each.plannable && each.income === flow.income)
-        .map((each) => ({ color: each.color, id: each.id, name: planName(each) }))
-        .toSorted((a, b) => a.name.localeCompare(b.name));
-    return (
-        <FlowDialog label={flow.income ? dialog.addIncomeTitle : dialog.addTitle}>
-            <Dialog.Body className="min-w-0 [contain:inline-size]">
-                <PlanCategoryPick choices={choices} onPick={setCategoryId} />
-            </Dialog.Body>
-            <Dialog.Footer className="flex-wrap gap-y-2">
-                <Button className={FOOTER_PILL} onClick={onClose} variant="secondary">
-                    {dialog.cancel}
-                </Button>
-            </Dialog.Footer>
-        </FlowDialog>
-    );
-}
-
-const plannedOf = (month: MonthProjection | undefined, categoryId: string) =>
-    month?.categories.find((entry) => entry.categoryId === categoryId)?.planned ?? 0;
-
-function TrimDialog({ flow, onClose }: { flow: TrimFlow; onClose: () => void }) {
+function PlanAddDialog({
+    flow,
+    onClose,
+    onExited,
+    open,
+}: {
+    flow: PlanFlow;
+    onClose: () => void;
+    onExited?: () => void;
+    open: boolean;
+}) {
     const { ledger } = useDashboard();
     const db = useLedgerDb();
     const committer = useLedgerCommitter();
-    const { dialog } = useIntlayer("dashboard-budgets-plan");
+    const planCopy = useIntlayer("dashboard-budgets-plan").dialog;
+    const copy = useIntlayer("dashboard-budget-dialogs");
+    const months = usePlanMonths();
+    const planName = usePlanName();
+    const plan = useYearPlan(yearOf(flow.month));
+    const categoryRef = useRef<HTMLButtonElement>(null);
+    const amountRef = useRef<HTMLInputElement>(null);
+    const [categoryId, setCategoryId] = useState<string | null>(null);
+    const [typed, setTyped] = useState<number | null>(null);
+    const amountDraft = useAmountDraft();
+    const choices = [...plan.categories.values()]
+        .filter(
+            (each) =>
+                each.plannable &&
+                each.income === flow.income &&
+                !(plan.input.plans.get(each.id)?.has(flow.month) ?? false)
+        )
+        .map((each) => ({ id: each.id, name: planName(each) }))
+        .toSorted((a, b) => a.name.localeCompare(b.name));
+    const title = flow.income ? copy.plan.addIncome : copy.plan.addSpending;
+    const amount = typed ?? 0;
+    const ready = categoryId !== null && amount > 0 && !amountDraft.pending;
+    const submit = () => {
+        if (categoryId === null || !ready) {
+            return;
+        }
+        onClose();
+        const rows = plannedMonths(
+            ledgerBooks(db),
+            categoryId,
+            ledger.currency,
+            new Map([[flow.month, amount]]),
+            Date.now()
+        );
+        void committer.commit(rows, { failed: planCopy.failed.value, saved: planCopy.saved.value });
+    };
+    return (
+        <BudgetShell
+            footer={
+                <>
+                    <Button onClick={onClose} type="button" variant="secondary">
+                        {planCopy.cancel}
+                    </Button>
+                    <Button disabled={!ready} onClick={submit} type="button" variant="default">
+                        {title}
+                    </Button>
+                </>
+            }
+            initialFocus={() => categoryRef.current}
+            onClose={onClose}
+            onExited={onExited}
+            open={open}
+            size="md"
+            title={title}
+        >
+            <form
+                className="flex flex-col gap-3.5"
+                noValidate
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    submit();
+                }}
+            >
+                <PlanCategoryPick
+                    choices={choices}
+                    onPick={setCategoryId}
+                    triggerRef={categoryRef}
+                    value={categoryId}
+                />
+                {categoryId === null ? null : (
+                    <MoneyInput
+                        amount={typed}
+                        currency={ledger.currency}
+                        error={amountDraft.pending ? copy.amountRequired : undefined}
+                        inputRef={amountRef}
+                        invalid={amountDraft.pending}
+                        label={copy.plan.monthAmount({ month: months.month(flow.month) })}
+                        onDraft={amountDraft.report}
+                        onValueChange={setTyped}
+                    />
+                )}
+            </form>
+        </BudgetShell>
+    );
+}
+
+function PlanDialog(props: { flow: PlanFlow; onClose: () => void; onExited?: () => void; open: boolean }) {
+    const plan = useYearPlan(yearOf(props.flow.month));
+    const meta = props.flow.categoryId === null ? undefined : plan.categories.get(props.flow.categoryId);
+    if (meta) {
+        return (
+            <PlanEditor
+                flow={props.flow}
+                key={meta.id}
+                meta={meta}
+                onClose={props.onClose}
+                onExited={props.onExited}
+                open={props.open}
+                plan={plan}
+            />
+        );
+    }
+    return <PlanAddDialog flow={props.flow} onClose={props.onClose} onExited={props.onExited} open={props.open} />;
+}
+
+function TrimNote({
+    copy,
+    currentActual,
+    fixedCount,
+    floorApplied,
+    invalidIncrease,
+    money,
+    month,
+    pending,
+    selectedLeft,
+    stillShortBy,
+    was,
+}: {
+    copy: DialogCopy;
+    currentActual: number;
+    fixedCount: number;
+    floorApplied: boolean;
+    invalidIncrease: boolean;
+    money: MoneyFormat;
+    month: string;
+    pending: boolean;
+    selectedLeft: number;
+    stillShortBy: number | null;
+    was: number;
+}) {
+    if (pending) {
+        return null;
+    }
+    if (invalidIncrease) {
+        return <span className="text-app-warn text-app-label">{copy.plan.trimEnterLess({ amount: money(was) })}</span>;
+    }
+    if (fixedCount > 1) {
+        return <span className="text-app-label text-app-ink">{copy.plan.closesShortfalls({ count: fixedCount })}</span>;
+    }
+    if (floorApplied && stillShortBy !== null) {
+        return (
+            <span className="text-app-danger-text text-app-label">
+                {copy.plan.floorStillShort({ amount: money(currentActual), short: money(stillShortBy) })}
+            </span>
+        );
+    }
+    if (stillShortBy !== null) {
+        return (
+            <span className="text-app-danger-text text-app-label">
+                {copy.plan.stillShort({ amount: money(stillShortBy) })}
+            </span>
+        );
+    }
+    if (selectedLeft > 0.5) {
+        return (
+            <span className="text-app-label text-app-ink">
+                {copy.plan.monthLeft({ amount: money(selectedLeft), month })}
+            </span>
+        );
+    }
+    if (selectedLeft < -0.5) {
+        return (
+            <span className="text-app-danger-text text-app-label">
+                {copy.plan.monthShortBy({ amount: money(-selectedLeft), month })}
+            </span>
+        );
+    }
+    return null;
+}
+
+function TrimDialog({
+    flow,
+    onClose,
+    onExited,
+    open,
+}: {
+    flow: TrimFlow;
+    onClose: () => void;
+    onExited?: () => void;
+    open: boolean;
+}) {
+    const { ledger } = useDashboard();
+    const db = useLedgerDb();
+    const committer = useLedgerCommitter();
+    const planCopy = useIntlayer("dashboard-budgets-plan").dialog;
+    const copy = useIntlayer("dashboard-budget-dialogs");
     const money = useMoney();
     const months = usePlanMonths();
     const planName = usePlanName();
@@ -546,40 +961,47 @@ function TrimDialog({ flow, onClose }: { flow: TrimFlow; onClose: () => void }) 
     const { input, projection } = plan;
     const { categoryId } = flow;
     const meta = plan.categories.get(categoryId);
-    const open = projection.months.filter((month) => month.status !== "closed");
-    const fromKey = open[0]?.key ?? flow.month;
-    const viewed = open.find((month) => month.key >= flow.month) ?? open[0];
+    const openMonths = projection.months.filter((month) => month.status !== "closed");
+    const fromKey = openMonths[0]?.key ?? flow.month;
+    const viewed = openMonths.find((month) => month.key >= flow.month) ?? openMonths[0];
+    const viewedKey = viewed?.key ?? fromKey;
     const was = plannedOf(viewed, categoryId);
-    const [opening] = useState(() => {
-        const run = firstShortRun(projection);
-        const viewedKey = viewed?.key ?? fromKey;
-        const through = run && run.to >= viewedKey ? run.to : viewedKey;
+    const run = firstShortRun(projection);
+    const defaultThrough = run && run.to >= viewedKey ? run.to : viewedKey;
+    const maxThrough = Math.max(defaultThrough, viewedKey);
+    const throughOptions = openMonths.filter((month) => month.key >= fromKey && month.key <= maxThrough);
+    const [through, setThrough] = useState<MonthKey>(() => defaultThrough);
+    const [typed, setTyped] = useState<number | null>(() => {
         const deficit = Math.max(
             0,
-            ...open.filter((month) => month.key <= through && isShort(month)).map((month) => -month.left)
+            ...openMonths.filter((month) => month.key <= defaultThrough && isShort(month)).map((month) => -month.left)
         );
         const step = planStep(was);
         // Closing a large gap from one category would suggest zero; a trim someone would accept keeps some of it.
         const floor = Math.floor((was * TRIM_FLOOR) / step) * step;
-        return { amount: Math.max(floor, Math.floor((was - deficit) / step) * step), through };
+        return Math.max(floor, Math.floor((was - deficit) / step) * step);
     });
-    const [typed, setTyped] = useState<number | null>(opening.amount);
     const amountDraft = useAmountDraft();
-    const amountId = useId();
-    const [amountTried, setAmountTried] = useState(false);
+    const amountRef = useRef<HTMLInputElement>(null);
     const amount = typed ?? 0;
-    const { through } = opening;
     const effect = trimEffect(input, projection, categoryId, amount, fromKey, through);
-    const saves = was - amount;
-    const ready = saves > 0;
-    const month = months.month(through);
+    const currentMonth = projection.months.find((month) => month.status === "current");
+    const currentInRange = currentMonth !== undefined && currentMonth.key >= fromKey && currentMonth.key <= through;
+    const currentActual = currentInRange
+        ? (currentMonth.categories.find((entry) => entry.categoryId === categoryId)?.actual ?? 0)
+        : 0;
+    const floorApplied = currentActual > 0 && amount < currentActual;
+    const saves = Math.max(0, was - Math.max(amount, floorApplied ? currentActual : 0));
+    const invalidIncrease = typed !== null && was > 0 && amount >= was;
+    const ready = typed !== null && amount > 0 && amount < was && saves > 0 && !amountDraft.pending;
+    const afterCurrent = effect.after.months.find((month) => month.status === "current");
+    const stillShortBy = afterCurrent && afterCurrent.left < -0.5 ? -afterCurrent.left : null;
+    const selectedAfter = effect.after.months.find((month) => month.key === through);
+    const selectedLeft = selectedAfter?.left ?? 0;
+    const throughMonth = months.month(through);
     const name = planName(meta);
     const save = () => {
-        if (amountDraft.held.current) {
-            setAmountTried(true);
-            return;
-        }
-        if (!ready) {
+        if (amountDraft.held.current || !ready) {
             return;
         }
         onClose();
@@ -590,95 +1012,125 @@ function TrimDialog({ flow, onClose }: { flow: TrimFlow; onClose: () => void }) 
             trimMonths(fromKey, through, amount),
             Date.now()
         );
-        void committer.commit(rows, { failed: dialog.failed.value });
+        void committer.commit(rows, { failed: planCopy.failed.value, saved: planCopy.saved.value });
     };
-    const [first] = effect.fixed;
+    let submitLabel: ReactNode = copy.plan.trimConfirm({ amount: money(amount) });
+    if (amountDraft.pending || typed === null) {
+        submitLabel = copy.plan.trimShort;
+    } else if (ready && floorApplied) {
+        submitLabel = copy.plan.saveSaving({ amount: money(saves) });
+    }
+    const pending = amountDraft.pending || typed === null;
     return (
-        <FlowDialog label={dialog.trimTitle({ month, name })}>
-            <Dialog.Body className="min-w-0 [contain:inline-size]">
-                <form
-                    id={formId}
-                    noValidate
-                    onSubmit={(event) => {
-                        event.preventDefault();
-                        save();
-                    }}
-                >
-                    <Field invalid={amountTried && amountDraft.pending}>
-                        <MoneyField
-                            className={
-                                amountTried && amountDraft.pending ? "border-destructive max-w-none" : "max-w-none"
-                            }
-                            codes={[ledger.currency]}
-                            describedBy={amountTried && amountDraft.pending ? amountId : undefined}
-                            invalid={amountTried && amountDraft.pending}
-                            label={dialog.trimTo}
-                            onDraft={amountDraft.report}
-                            onValueChange={(next) => setTyped(next.amount)}
-                            ref={focusAmount}
-                            value={{ amount: typed, code: ledger.currency }}
-                        />
-                        {amountTried && amountDraft.pending ? (
-                            <Field.Error id={amountId} match role="alert">
-                                {dialog.amountRequired}
-                            </Field.Error>
-                        ) : null}
-                    </Field>
-                </form>
-                <div className="rounded-app-lg mb-3.5 grid grid-cols-2 overflow-hidden border">
-                    <div className="px-3.5 py-3">
-                        <div className="text-muted-foreground text-app-label">{dialog.was}</div>
-                        <div className="dash-figure text-app-body mt-0.5 font-medium">{money(was)}</div>
-                    </div>
-                    <div className="border-s px-3.5 py-3">
-                        <div className="text-muted-foreground text-app-label">{dialog.saves}</div>
-                        <div
-                            className={`dash-figure text-app-body mt-0.5 font-medium ${saves > 0 ? "text-app-income" : ""}`}
+        <BudgetShell
+            footer={
+                <>
+                    <Button onClick={onClose} type="button" variant="secondary">
+                        {planCopy.cancel}
+                    </Button>
+                    <Button disabled={!ready} form={formId} type="submit" variant="default">
+                        {submitLabel}
+                    </Button>
+                </>
+            }
+            initialFocus={() => amountRef.current}
+            onClose={onClose}
+            onExited={onExited}
+            open={open}
+            size="md"
+            title={copy.plan.trimTitle({ name })}
+        >
+            <form
+                className="flex flex-col gap-3.5"
+                id={formId}
+                noValidate
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    save();
+                }}
+            >
+                {throughOptions.length > 1 ? (
+                    <div className="text-app-label flex items-center justify-between gap-3">
+                        <span className="text-app-ink">{copy.plan.through}</span>
+                        <Select
+                            items={throughOptions.map((each) => ({
+                                label: monthYearOf(months, each.key),
+                                value: String(each.key),
+                            }))}
+                            onValueChange={(next) => {
+                                if (next !== null) {
+                                    setThrough(Number(next));
+                                }
+                            }}
+                            value={String(through)}
                         >
-                            {money(Math.max(0, saves))}
-                        </div>
+                            <SelectTrigger
+                                aria-label={copy.plan.through.value}
+                                className="h-8 w-auto gap-2 px-2.5 font-mono"
+                            >
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {throughOptions.map((each) => (
+                                    <SelectItem key={each.key} value={String(each.key)}>
+                                        {monthYearOf(months, each.key)}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
                     </div>
-                </div>
-                {first !== undefined && effect.fixed.length === 1 ? (
-                    <Note icon={Tick02Icon} iconTone="text-app-income">
-                        {dialog.fixes({ month: months.month(first) })}
-                    </Note>
-                ) : null}
-                {effect.fixed.length > 1 ? (
-                    <Note icon={Tick02Icon} iconTone="text-app-income">
-                        {dialog.fixesMany({ count: effect.fixed.length })}
-                    </Note>
-                ) : null}
-                {effect.stillShort ? (
-                    <Note icon={Alert02Icon}>{dialog.stillShort({ amount: money(effect.stillShort.by) })}</Note>
-                ) : null}
-                {effect.fixed.length === 0 && !effect.stillShort && open.some(isShort) && ready ? (
-                    <Note icon={Alert02Icon}>{dialog.notEnough}</Note>
-                ) : null}
-            </Dialog.Body>
-            <Dialog.Footer className="flex-wrap gap-y-2">
-                <Button className={FOOTER_PILL} onClick={onClose} variant="secondary">
-                    {dialog.cancel}
-                </Button>
-                <Button
-                    className={`${ready ? "" : "opacity-50"} ${FOOTER_PILL}`}
-                    disabled={!ready}
-                    form={formId}
-                    type="submit"
-                >
-                    {amountDraft.pending ? dialog.trim : dialog.trimConfirm({ amount: money(amount), month })}
-                </Button>
-            </Dialog.Footer>
-        </FlowDialog>
+                ) : (
+                    <PairRow
+                        label={copy.plan.through}
+                        value={<span className="font-mono">{monthYearOf(months, through)}</span>}
+                    />
+                )}
+                <MoneyInput
+                    amount={typed}
+                    currency={ledger.currency}
+                    error={amountDraft.pending ? copy.amountRequired : undefined}
+                    inputRef={amountRef}
+                    invalid={amountDraft.pending}
+                    label={planCopy.trimTo}
+                    onDraft={amountDraft.report}
+                    onValueChange={setTyped}
+                />
+                <PairRow label={planCopy.was} value={money(was)} />
+                <PairRow label={planCopy.saves} value={pending ? "…" : money(saves)} />
+            </form>
+            <TrimNote
+                copy={copy}
+                currentActual={currentActual}
+                fixedCount={effect.fixed.length}
+                floorApplied={floorApplied}
+                invalidIncrease={invalidIncrease}
+                money={money}
+                month={throughMonth}
+                pending={pending}
+                selectedLeft={selectedLeft}
+                stillShortBy={stillShortBy}
+                was={was}
+            />
+        </BudgetShell>
     );
 }
 
-export function PlanDialogs({ flow, onClose }: { flow: BudgetFlow; onClose: () => void }) {
+export function PlanDialogs({
+    flow,
+    onClose,
+    onExited,
+    open,
+}: {
+    flow: BudgetFlow;
+    onClose: () => void;
+    onExited?: () => void;
+    open: boolean;
+}) {
     if (flow.kind === "plan") {
-        return <PlanDialog flow={flow} onClose={onClose} />;
+        return <PlanDialog flow={flow} onClose={onClose} onExited={onExited} open={open} />;
     }
     if (flow.kind === "trim") {
-        return <TrimDialog flow={flow} onClose={onClose} />;
+        return <TrimDialog flow={flow} onClose={onClose} onExited={onExited} open={open} />;
     }
     return null;
 }

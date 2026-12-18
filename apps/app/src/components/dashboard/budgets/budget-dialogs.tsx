@@ -1,54 +1,51 @@
-import Alert02Icon from "@hugeicons/core-free-icons/Alert02Icon";
-import Analytics01Icon from "@hugeicons/core-free-icons/Analytics01Icon";
-import Calendar03Icon from "@hugeicons/core-free-icons/Calendar03Icon";
-import Delete02Icon from "@hugeicons/core-free-icons/Delete02Icon";
-import PieChartIcon from "@hugeicons/core-free-icons/PieChartIcon";
-import SquareLock02Icon from "@hugeicons/core-free-icons/SquareLock02Icon";
-import TransactionHistoryIcon from "@hugeicons/core-free-icons/TransactionHistoryIcon";
+import MoreHorizontalIcon from "@hugeicons/core-free-icons/MoreHorizontalIcon";
 import { BUDGET_TYPE } from "@outlayr/money/budget-window";
 import { decimalsFor } from "@outlayr/money/currency";
 import { blocksNewBudget, FREE_BUDGETS } from "@outlayr/money/free-limits";
 import { useLocation, useNavigate } from "@tanstack/react-router";
-import { Button } from "panelui-web/button";
-import { Dialog } from "panelui-web/dialog";
-import { Field } from "panelui-web/field";
-import { Input } from "panelui-web/input";
-import { Select } from "panelui-web/select";
-import { Tabs } from "panelui-web/tabs";
 import { useId, useRef, useState } from "react";
-import type { ReactNode } from "react";
+import type { ReactNode, RefObject } from "react";
 import { useIntlayer } from "react-intlayer";
 
-import { FlowDialog } from "@/components/dashboard/accounts/fields";
 import { useLedgerDb } from "@/components/dashboard/accounts/flows";
 import { Glyph } from "@/components/dashboard/accounts/glyph";
-import { DayField, FOOTER_PILL, LABEL } from "@/components/dashboard/debts/fields";
-import { useCategoryName, useDateFormat, useWholeMoney } from "@/components/dashboard/home/format";
-import { CapStatus } from "@/components/dashboard/paywall/cap-copy";
+import { DayField } from "@/components/dashboard/debts/fields";
+import { useCategoryName, useDateFormat } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
-import { focusAmount } from "@/components/dashboard/transactions/entry-form-parts";
 import { useAmountDraft } from "@/components/ui/amount-draft";
-import { MoneyField } from "@/components/ui/money-field";
-import { SelectContent } from "@/components/ui/select-content";
+import { Button } from "@/components/ui/button";
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useProLocked } from "@/lib/account-state";
-import { createdBudget, deletedBudget, editedBudget } from "@/lib/budget-writes";
+import { createdBudget, deletedBudget, editedBudget, windowAnchorDay } from "@/lib/budget-writes";
 import type { Budget, BudgetDraft, MainBudget } from "@/lib/budget-writes";
 import { standingAt } from "@/lib/dashboard-series";
-import { UNCATEGORIZED_ID } from "@/lib/dashboard-series-ledger";
+import { UNCATEGORIZED_ID, startOfDay } from "@/lib/dashboard-series-ledger";
 import type { Ledger } from "@/lib/dashboard-series-ledger";
 import { periodKeyOf, periodOf } from "@/lib/dashboard-series-period";
 import { ledgerBooks } from "@/lib/ledger-db";
 import { viewTransition } from "@/lib/motion";
 import { openPaywall } from "@/lib/paywall-trigger";
+import { cn } from "@/lib/utils";
 
 import { cadenceOf, useWindowNames } from "./cadence";
 import type { Cadence } from "./cadence";
+import { MoneyInput } from "./dialogs/money-input";
+import { BudgetShell, DeleteShell } from "./dialogs/shell";
 import type { BudgetFlow } from "./flow-context";
 import { budgetOf, budgetsOverview, limitPreview } from "./model";
 import type { LimitPreview } from "./model";
-import { Dot, HistoryBars, Note, useMoney } from "./parts";
+import { useMoney } from "./parts";
 import { PlanDialogs } from "./plan-dialogs";
 
 const CADENCES: readonly Cadence[] = ["day", "week", "month", "year"];
@@ -67,6 +64,15 @@ function storedLimit(ledger: Ledger, budgetId: string): StoredLimit | null {
     return main ? { row: main, table: "mainBudget" } : null;
 }
 
+function PairRow({ label, value, tone = "text-app-ink" }: { label: ReactNode; value: ReactNode; tone?: string }) {
+    return (
+        <div className="text-app-label flex items-baseline justify-between gap-3">
+            <span className="text-muted-foreground min-w-0 [overflow-wrap:anywhere]">{label}</span>
+            <span className={cn("dash-figure text-app-body shrink-0 font-medium tabular-nums", tone)}>{value}</span>
+        </div>
+    );
+}
+
 function CadenceTabs({
     cadence,
     label,
@@ -78,15 +84,24 @@ function CadenceTabs({
 }) {
     const { columns } = useIntlayer("dashboard-budgets");
     return (
-        <Tabs onValueChange={(next: Cadence) => onCadence(next)} value={cadence} variant="segmented">
-            <Tabs.List aria-label={label} className="w-full *:flex-auto *:px-1">
-                {CADENCES.map((each) => (
-                    <Tabs.Trigger key={each} value={each}>
-                        {columns.window[each]}
-                    </Tabs.Trigger>
-                ))}
-            </Tabs.List>
-        </Tabs>
+        <ToggleGroup
+            aria-label={label}
+            className="w-full"
+            onValueChange={(next) => {
+                const [picked] = next;
+                if (picked === "day" || picked === "week" || picked === "month" || picked === "year") {
+                    onCadence(picked);
+                }
+            }}
+            value={[cadence]}
+            variant="segmented"
+        >
+            {CADENCES.map((each) => (
+                <ToggleGroupItem className="h-8" key={each} value={each}>
+                    {columns.window[each]}
+                </ToggleGroupItem>
+            ))}
+        </ToggleGroup>
     );
 }
 
@@ -94,78 +109,198 @@ function PreviewBars({
     amount,
     cadence,
     color,
+    draft,
     preview,
 }: {
     amount: number;
     cadence: Cadence;
     color: string;
+    draft: boolean;
     preview: LimitPreview;
 }) {
-    const copy = useIntlayer("dashboard-budgets");
+    const copy = useIntlayer("dashboard-budget-dialogs");
     const money = useMoney();
     const windows = useWindowNames();
+    const { typical, current, history, over, closed, daysLeft } = preview;
+    const limit = Math.max(amount, 0);
+    const top = Math.max(limit, ...history.map((window) => window.spent), 1);
+    const typicalLabel =
+        typical.from !== null && typical.to !== null
+            ? copy.limit.typicalRange({
+                  from: windows.bar(typical.from, cadence),
+                  to: windows.bar(typical.to, cadence),
+              })
+            : copy.limit.typicalMonth;
     return (
-        <div className="mt-1">
-            <div className="text-app-label mb-2 flex items-baseline justify-between">
-                <span className="text-muted-foreground">{copy.detail.last[cadence]}</span>
-                {preview.typical.amount === null ? null : (
-                    <span className="dash-figure text-muted-foreground">
-                        {copy.form.typical({ amount: money(preview.typical.amount) })}
-                    </span>
+        <div className="flex flex-col gap-2">
+            <div className="flex items-baseline justify-between gap-3">
+                <span className="text-muted-foreground text-app-label">{typicalLabel}</span>
+                {typical.amount === null ? null : (
+                    <span className="dash-figure text-app-body font-medium tabular-nums">{money(typical.amount)}</span>
                 )}
             </div>
-            <HistoryBars
-                bars={preview.history.map((window) => ({
-                    key: window.from,
-                    label: windows.bar(window.from, cadence),
-                    spent: window.spent,
-                }))}
-                color={color}
-                height={84}
-                limit={amount > 0 ? amount : null}
-                limitLine
-                selected={preview.history.length - 1}
+            <div aria-hidden className="relative flex h-[84px] items-end gap-2 pt-2">
+                {history.map((window, index) => (
+                    <div className="flex h-full flex-1 items-end justify-center" key={window.from}>
+                        <i
+                            className="block w-[56%] rounded-t-xs"
+                            style={{
+                                background: index === history.length - 1 ? color : "var(--color-app-strong)",
+                                height: `${Math.max(0, (window.spent / top) * 100)}%`,
+                            }}
+                        />
+                    </div>
+                ))}
+                {limit > 0 ? (
+                    <i
+                        className="border-app-ink pointer-events-none absolute inset-x-0 border-t border-dashed"
+                        style={{ bottom: `${(limit / top) * 100}%` }}
+                    />
+                ) : null}
+            </div>
+            <div className="flex gap-2">
+                {history.map((window) => (
+                    <span
+                        className="text-muted-foreground text-app-caption min-w-0 flex-1 text-center font-mono [overflow-wrap:anywhere]"
+                        key={window.from}
+                    >
+                        {windows.bar(window.from, cadence)}
+                    </span>
+                ))}
+            </div>
+            <PairRow
+                label={over === null ? null : copy.limit.overIn({ count: over, total: closed })}
+                value={copy.limit.spentAmount({ amount: money(current.spent) })}
             />
-            <div className="h-3" />
+            <PreviewFoot
+                amount={amount}
+                copy={copy}
+                daysLeft={daysLeft}
+                draft={draft}
+                money={money}
+                spent={current.spent}
+            />
         </div>
     );
 }
 
-function DraftNotes({ amount, cadence, preview }: { amount: number; cadence: Cadence; preview: LimitPreview }) {
-    const { ledger } = useDashboard();
-    const { form } = useIntlayer("dashboard-budgets");
-    const money = useMoney();
-    const { whole } = useWholeMoney(ledger.currency);
-    const windows = useWindowNames();
-    const { current, daysLeft } = preview;
-    const spare = amount - current.spent;
-    return (
-        <div>
-            {spare >= 0 ? (
-                <Note icon={TransactionHistoryIcon}>
-                    {form.wouldHold({ amount: money(spare), window: windows.name(current.from, cadence) })}
-                </Note>
-            ) : (
-                <Note icon={TransactionHistoryIcon} tone="text-app-spend">
-                    {form.alreadyOver({ over: whole(-spare), spent: whole(current.spent) })}
-                </Note>
-            )}
-            {preview.over === null ? null : (
-                <Note icon={Analytics01Icon}>{form.wentOver({ count: preview.over, total: preview.closed })}</Note>
-            )}
-            {spare > 0 && daysLeft > 0 ? (
-                <Note icon={Calendar03Icon}>
-                    {daysLeft === 1
-                        ? form.perDayLeftOne({ amount: whole(spare) })
-                        : form.perDayLeft({ amount: whole(spare / daysLeft), count: daysLeft })}
-                </Note>
+function PreviewFoot({
+    amount,
+    copy,
+    daysLeft,
+    draft,
+    money,
+    spent,
+}: {
+    amount: number;
+    copy: DialogCopy;
+    daysLeft: number;
+    draft: boolean;
+    money: MoneyFormat;
+    spent: number;
+}) {
+    if (!draft) {
+        return null;
+    }
+    return spent > amount ? (
+        <span className="text-app-danger-text text-app-label">
+            {copy.limit.spentOver({ spent: money(spent), over: money(spent - amount) })}
+        </span>
+    ) : (
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <span className="dash-figure text-app-body font-medium tabular-nums">
+                {copy.limit.leftAmount({ amount: money(Math.max(0, amount - spent)) })}
+            </span>
+            {daysLeft > 0 ? (
+                <span className="dash-figure text-app-body font-medium tabular-nums">
+                    {copy.limit.perDay({ amount: money((amount - spent) / daysLeft) })}
+                </span>
             ) : null}
         </div>
     );
 }
 
+function compactRange(a: string, b: string) {
+    const first = a.split(" ")[0] ?? "";
+    if (first !== "" && b.startsWith(`${first} `)) {
+        return `${a} - ${b.slice(first.length + 1)}`;
+    }
+    return `${a} - ${b}`;
+}
+
+function useThisWindow() {
+    const copy = useIntlayer("dashboard-budget-dialogs").limit;
+    const date = useDateFormat();
+    return (cadence: Cadence, from: string, to: string) => {
+        const label = {
+            day: copy.thisDay.value,
+            month: copy.thisMonth.value,
+            week: copy.thisWeek.value,
+            year: copy.thisYear.value,
+        }[cadence];
+        let range = date.day(from);
+        if (cadence === "week" || cadence === "month") {
+            range = compactRange(date.day(from), date.day(to));
+        } else if (cadence === "year") {
+            range = from.slice(0, 4);
+        }
+        return { label, range };
+    };
+}
+
+function EditNotes({
+    categoryId,
+    draft,
+    preview,
+    stored,
+    storedDay,
+}: {
+    categoryId: string | null;
+    draft: BudgetDraft;
+    preview: LimitPreview;
+    stored: StoredLimit;
+    storedDay: string | null;
+}) {
+    const { ledger } = useDashboard();
+    const copy = useIntlayer("dashboard-budget-dialogs").limit;
+    const money = useMoney();
+    const thisWindow = useThisWindow();
+    const { amount, rollover } = draft;
+    const { current } = preview;
+    const over = amount > 0 && current.spent > amount;
+    const windowChanged = draft.startDay !== storedDay || draft.type !== stored.row.type;
+    const rolloverChanged = rollover !== stored.row.rollover;
+    const anchor = draft.startDay ?? windowAnchorDay(ledger.today, draft.type, ledger);
+    const synthetic = {
+        amount: Math.abs(amount),
+        amountUsd: null,
+        currency: ledger.currency,
+        dateCreated: null,
+        rollover,
+        startDate: startOfDay(ledger, anchor),
+        type: draft.type,
+    };
+    const newEffective = standingAt(ledger, synthetic, categoryId, ledger.now).effectiveLimit;
+    const oldEffective = standingAt(ledger, stored.row, categoryId, ledger.now).effectiveLimit;
+    const effectiveChanged = Math.abs(newEffective - oldEffective) > 0.005;
+    if (over) {
+        return (
+            <span className="text-app-danger-text text-app-label">
+                {copy.spentOver({ spent: money(current.spent), over: money(current.spent - amount) })}
+            </span>
+        );
+    }
+    if (windowChanged) {
+        const window = thisWindow(cadenceOf(draft.type), current.from, current.to);
+        return <PairRow label={window.label} value={<span className="font-mono">{window.range}</span>} />;
+    }
+    if (rolloverChanged || effectiveChanged) {
+        return <PairRow label={copy.newEffectiveLimit} value={money(newEffective)} />;
+    }
+    return null;
+}
+
 interface Choice {
-    color: string;
     id: string;
     name: string;
     spent: number;
@@ -191,7 +326,6 @@ function useChoices(): readonly Choice[] {
     const categoryName = useCategoryName();
     return scannedChoices(ledger)
         .map(({ spent, taken, target }) => ({
-            color: target.color,
             id: target.id,
             name: categoryName(target),
             spent,
@@ -204,62 +338,67 @@ function CategoryPick({
     choices,
     invalid,
     onPick,
+    triggerRef,
     value,
 }: {
     choices: readonly Choice[];
     invalid: boolean;
     onPick: (id: string) => void;
+    triggerRef?: RefObject<HTMLButtonElement | null>;
     value: string | null;
 }) {
-    const { form } = useIntlayer("dashboard-budgets");
+    const budgets = useIntlayer("dashboard-budgets").form;
+    const copy = useIntlayer("dashboard-budget-dialogs");
     const money = useMoney();
-    const picked = choices.find((choice) => choice.id === value);
     const free = choices.filter((choice) => !choice.taken);
     const taken = choices.filter((choice) => choice.taken);
     return (
         <Select
             items={choices.map((choice) => ({ label: choice.name, value: choice.id }))}
-            onValueChange={(next) => next !== null && onPick(next)}
+            onValueChange={(next) => {
+                if (next !== null) {
+                    onPick(next);
+                }
+            }}
             value={value}
         >
-            <Select.Trigger aria-invalid={invalid || undefined} aria-label={form.category.value}>
-                {picked ? <Dot color={picked.color} /> : null}
-                <Select.Value placeholder={(invalid ? form.pick : form.choose).value} />
-            </Select.Trigger>
+            <SelectTrigger aria-invalid={invalid || undefined} aria-label={budgets.category.value} ref={triggerRef}>
+                <SelectValue placeholder={copy.chooseCategory.value} />
+            </SelectTrigger>
             <SelectContent>
                 {free.map((choice) => (
-                    <Select.Item icon={<Dot color={choice.color} />} key={choice.id} value={choice.id}>
-                        <span className="flex w-full min-w-0 items-center gap-2">
+                    <SelectItem key={choice.id} value={choice.id}>
+                        <span className="flex w-full min-w-0 items-center justify-between gap-3">
                             <span className="min-w-0 [overflow-wrap:anywhere] whitespace-normal">{choice.name}</span>
-                            <span className="dash-figure text-muted-foreground text-app-label ms-auto">
-                                {form.thisMonth({ amount: money(choice.spent) })}
+                            <span className="dash-figure text-muted-foreground text-app-label shrink-0">
+                                {budgets.thisMonth({ amount: money(choice.spent) })}
                             </span>
                         </span>
-                    </Select.Item>
+                    </SelectItem>
                 ))}
-                {free.length > 0 && taken.length > 0 ? <Select.Separator /> : null}
+                {free.length > 0 && taken.length > 0 ? <SelectSeparator /> : null}
                 {taken.map((choice) => (
-                    <Select.Item disabled icon={<Dot color={choice.color} />} key={choice.id} value={choice.id}>
-                        <span className="flex w-full min-w-0 items-center gap-2">
+                    <SelectItem disabled key={choice.id} value={choice.id}>
+                        <span className="flex w-full min-w-0 items-center justify-between gap-3">
                             <span className="min-w-0 [overflow-wrap:anywhere] whitespace-normal">{choice.name}</span>
-                            <span className="text-muted-foreground text-app-label ms-auto">{form.hasLimit}</span>
+                            <span className="text-muted-foreground text-app-label shrink-0">
+                                {copy.limit.alreadyBudgeted}
+                            </span>
                         </span>
-                    </Select.Item>
+                    </SelectItem>
                 ))}
             </SelectContent>
         </Select>
     );
 }
 
-function Locked({ children, icon, label }: { children: ReactNode; icon: ReactNode; label: string }) {
+function Locked({ children }: { children: ReactNode }) {
+    const copy = useIntlayer("dashboard-budget-dialogs").limit;
     return (
-        <fieldset aria-label={label} className="bg-app-hover rounded-app-sm text-app-body min-h-9 min-w-0 border p-0">
-            <div className="flex min-h-8.5 items-center gap-2 px-3 py-1">
-                {icon}
-                <span className="min-w-0 [overflow-wrap:anywhere]">{children}</span>
-                <Glyph icon={SquareLock02Icon} className="text-muted-foreground ms-auto" size={16} />
-            </div>
-        </fieldset>
+        <div className="bg-app-input border-app-rule text-app-body text-app-ink rounded-app-sm h-app-control flex min-w-0 items-center justify-between gap-3 border px-3">
+            <span className="min-w-0 [overflow-wrap:anywhere]">{children}</span>
+            <span className="text-app-muted text-app-label shrink-0">{copy.fixed}</span>
+        </div>
     );
 }
 
@@ -300,89 +439,49 @@ const isDirty = (ledger: Ledger, stored: StoredLimit, draft: BudgetDraft, stored
 
 function SubjectField({
     categoryId,
-    color,
     invalid,
     onPick,
     overall,
     stored,
+    triggerRef,
 }: {
     categoryId: string | null;
-    color: string;
     invalid: boolean;
     onPick: (id: string) => void;
     overall: boolean;
     stored: boolean;
+    triggerRef?: RefObject<HTMLButtonElement | null>;
 }) {
     const { ledger } = useDashboard();
-    const copy = useIntlayer("dashboard-budgets");
-    const { form } = copy;
+    const copy = useIntlayer("dashboard-budget-dialogs").limit;
+    const budgets = useIntlayer("dashboard-budgets").form;
     const categoryName = useCategoryName();
     const choices = useChoices();
     const target = categoryId === null ? undefined : ledger.budgetTargets.get(categoryId);
     if (overall) {
         return (
             <Field>
-                <Field.Label>{form.covers}</Field.Label>
-                <Locked
-                    icon={<Glyph icon={PieChartIcon} className="text-muted-foreground" size={16} />}
-                    label={form.covers.value}
-                >
-                    {copy.allSpending}
-                </Locked>
+                <FieldLabel>{budgets.covers}</FieldLabel>
+                <Locked>{copy.overallValue}</Locked>
             </Field>
         );
     }
     return (
-        <Field invalid={invalid}>
-            <Field.Label className={LABEL}>{form.category}</Field.Label>
+        <Field data-invalid={invalid ? true : undefined}>
+            <FieldLabel>{budgets.category}</FieldLabel>
             {stored ? (
-                <Locked icon={<Dot color={color} />} label={form.category.value}>
-                    {target ? categoryName(target) : ""}
-                </Locked>
+                <Locked>{target ? categoryName(target) : ""}</Locked>
             ) : (
-                <CategoryPick choices={choices} invalid={invalid} onPick={onPick} value={categoryId} />
+                <CategoryPick
+                    choices={choices}
+                    invalid={invalid}
+                    onPick={onPick}
+                    triggerRef={triggerRef}
+                    value={categoryId}
+                />
             )}
-            {invalid ? <Field.Error match>{form.pickHint}</Field.Error> : null}
+            {invalid ? <FieldError>{copy.pickCategory}</FieldError> : null}
         </Field>
-    );
-}
-
-function EditNotes({
-    draft,
-    preview,
-    stored,
-    storedDay,
-}: {
-    draft: BudgetDraft;
-    preview: LimitPreview;
-    stored: StoredLimit;
-    storedDay: string | null;
-}) {
-    const { ledger } = useDashboard();
-    const { form } = useIntlayer("dashboard-budgets");
-    const { whole } = useWholeMoney(ledger.currency);
-    const date = useDateFormat();
-    const { amount, rollover } = draft;
-    const windowChanged = draft.startDay !== storedDay || draft.type !== stored.row.type;
-    return (
-        <div>
-            {amount > 0 && preview.current.spent > amount ? (
-                <Note icon={Alert02Icon} iconTone="text-app-warn">
-                    {form.alreadyOver({
-                        over: whole(preview.current.spent - amount),
-                        spent: whole(preview.current.spent),
-                    })}
-                </Note>
-            ) : null}
-            {windowChanged ? (
-                <Note icon={Calendar03Icon}>
-                    {form.window({ from: date.day(preview.current.from), to: date.day(preview.current.to) })}
-                </Note>
-            ) : null}
-            {rollover && rollover !== stored.row.rollover ? (
-                <Note icon={TransactionHistoryIcon}>{form.carryNote}</Note>
-            ) : null}
-        </div>
     );
 }
 
@@ -408,196 +507,89 @@ function StoredFields({
     rollover: boolean;
 }) {
     const { ledger } = useDashboard();
-    const { form } = useIntlayer("dashboard-budgets");
+    const copy = useIntlayer("dashboard-budget-dialogs").limit;
+    const budgets = useIntlayer("dashboard-budgets").form;
+    const id = useId();
+    const carryId = `${id}-carry`;
     return (
         <>
-            <div className="flex flex-col gap-3.5">
-                <Field invalid={invalid}>
-                    <Field.Label>{form.from}</Field.Label>
+            <div className="grid grid-cols-2 gap-3">
+                <Field data-invalid={invalid ? true : undefined}>
+                    <FieldLabel>{budgets.from}</FieldLabel>
                     <DayField
                         day={day}
                         invalid={invalid}
-                        label={form.from.value}
+                        label={budgets.from.value}
                         max={ledger.today}
                         onDay={onDay}
                         onInvalid={onInvalid}
                     />
-                    {invalid ? <Field.Error match>{form.dateRequired}</Field.Error> : null}
+                    {invalid ? <FieldError>{copy.dateInvalid}</FieldError> : null}
                 </Field>
                 <Field>
-                    <Field.Label>{form.name}</Field.Label>
+                    <FieldLabel>{budgets.name}</FieldLabel>
                     <Input
-                        aria-label={form.name.value}
+                        aria-label={budgets.name.value}
                         onChange={(event) => onName(event.target.value)}
-                        placeholder={placeholder}
+                        placeholder={placeholder || copy.optional.value}
                         value={name}
                     />
                 </Field>
             </div>
-            {name.trim() === "" ? null : (
-                <p className="text-muted-foreground text-app-caption -mt-2">{form.nameHint}</p>
-            )}
-            <label className="text-app-body flex items-center justify-between gap-3 font-medium">
-                {form.carryOver}
-                <Switch checked={rollover} onCheckedChange={onRollover} />
-            </label>
+            <div className="flex items-center justify-between gap-3">
+                <span className="text-app-body text-app-ink font-medium" id={carryId}>
+                    {budgets.carryOver}
+                </span>
+                <Switch
+                    aria-labelledby={carryId}
+                    checked={rollover}
+                    className="data-checked:bg-app-ink"
+                    onCheckedChange={onRollover}
+                />
+            </div>
         </>
     );
 }
 
-function LimitNotes({
-    cadence,
-    dirty,
-    draft,
-    preview,
-    stored,
-    storedDay,
-}: {
-    cadence: Cadence;
-    dirty: boolean;
-    draft: BudgetDraft;
-    preview: LimitPreview;
-    stored: StoredLimit | null;
-    storedDay: string | null;
-}) {
-    const { form } = useIntlayer("dashboard-budgets");
-    if (!stored) {
-        return draft.amount > 0 ? <DraftNotes amount={draft.amount} cadence={cadence} preview={preview} /> : null;
-    }
-    if (dirty) {
-        return <EditNotes draft={draft} preview={preview} stored={stored} storedDay={storedDay} />;
-    }
-    return preview.over === null ? null : (
-        <Note icon={Analytics01Icon}>{form.wentOver({ count: preview.over, total: preview.closed })}</Note>
-    );
-}
-
-function limitRow(
-    ledger: Ledger,
-    stored: StoredLimit | null,
-    categoryId: string | null,
-    draft: BudgetDraft,
-    at: number
-) {
-    if (!stored) {
-        return createdBudget(ledger, categoryId, draft, crypto.randomUUID(), at);
-    }
-    const fresh =
-        (stored.table === "budgets" ? ledger.books.budgets : ledger.books.mainBudget).find(
-            (each) => each.localId === stored.row.localId
-        ) ?? stored.row;
-    const kept = Math.abs(draft.amount) === shownAmount(ledger, fresh);
-    return editedBudget(ledger, stored.table, fresh, { ...draft, amount: kept ? null : draft.amount }, at);
-}
-
-function LimitFooter({
-    blocked,
-    dirty,
-    formId,
-    onClose,
-    onDelete,
-    onGetPro,
-    ready,
-    submitLabel,
-}: {
-    blocked: boolean;
-    dirty: boolean;
-    formId: string;
-    onClose: () => void;
-    onDelete: (() => void) | null;
-    onGetPro: () => void;
-    ready: boolean;
-    submitLabel: ReactNode;
-}) {
-    const { form } = useIntlayer("dashboard-budgets");
-    const { getPro } = useIntlayer("paywall");
-    return (
-        <Dialog.Footer className="flex-wrap gap-y-2">
-            {onDelete ? (
-                <Button
-                    className={`text-destructive me-auto max-sm:basis-full ${FOOTER_PILL}`}
-                    onClick={onDelete}
-                    variant="secondary"
-                >
-                    <Glyph icon={Delete02Icon} size={16} />
-                    {form.delete}
-                </Button>
-            ) : null}
-            <Button className={FOOTER_PILL} onClick={onClose} variant="secondary">
-                {form.cancel}
-            </Button>
-            {blocked ? (
-                <Button className={FOOTER_PILL} onClick={onGetPro}>
-                    {getPro}
-                </Button>
-            ) : (
-                <Button
-                    className={`${ready ? "" : "opacity-50"} ${FOOTER_PILL} tabular-nums`}
-                    disabled={onDelete !== null && !dirty}
-                    form={formId}
-                    type="submit"
-                >
-                    {submitLabel}
-                </Button>
-            )}
-        </Dialog.Footer>
-    );
-}
-
-function initialCategory(mode: LimitMode) {
-    if (mode.kind === "new") {
-        return mode.categoryId;
-    }
-    if (mode.kind === "edit" && mode.stored.table === "budgets" && "categoryId" in mode.stored.row) {
-        return mode.stored.row.categoryId;
-    }
-    return null;
-}
-
 function AmountFields({
     amount,
-    autoFocus,
     cadence,
+    error,
+    inputRef,
     invalid,
     onAmount,
     onCadence,
     onDraft,
+    onRefused,
 }: {
     amount: number | null;
-    autoFocus: boolean;
     cadence: Cadence;
+    error?: ReactNode;
+    inputRef?: RefObject<HTMLInputElement | null>;
     invalid: boolean;
     onAmount: (amount: number | null) => void;
     onCadence: (cadence: Cadence) => void;
     onDraft?: (pending: boolean) => void;
+    onRefused?: () => void;
 }) {
     const { ledger } = useDashboard();
-    const { form } = useIntlayer("dashboard-budgets");
-    const { whole } = useWholeMoney(ledger.currency);
-    const errorId = useId();
+    const budgets = useIntlayer("dashboard-budgets").form;
     return (
         <div className="flex flex-col gap-3.5">
-            <Field invalid={invalid}>
-                <MoneyField
-                    className={invalid ? "border-destructive max-w-none" : "max-w-none"}
-                    codes={[ledger.currency]}
-                    describedBy={invalid ? errorId : undefined}
-                    invalid={invalid}
-                    label={form.limit}
-                    onDraft={onDraft}
-                    onValueChange={(next) => onAmount(next.amount)}
-                    ref={autoFocus ? focusAmount : undefined}
-                    value={{ amount, code: ledger.currency }}
-                />
-                {invalid ? (
-                    <Field.Error id={errorId} match role="alert">
-                        {form.limitHint({ zero: whole(0) })}
-                    </Field.Error>
-                ) : null}
-            </Field>
+            <MoneyInput
+                amount={amount}
+                currency={ledger.currency}
+                error={error}
+                inputRef={inputRef}
+                invalid={invalid}
+                label={budgets.limit}
+                onDraft={onDraft}
+                onRefused={onRefused}
+                onValueChange={onAmount}
+            />
             <Field>
-                <Field.Label>{form.every}</Field.Label>
-                <CadenceTabs cadence={cadence} label={form.every.value} onCadence={onCadence} />
+                <FieldLabel>{budgets.every}</FieldLabel>
+                <CadenceTabs cadence={cadence} label={budgets.every.value} onCadence={onCadence} />
             </Field>
         </div>
     );
@@ -663,19 +655,249 @@ function useLimitForm(mode: LimitMode) {
     };
 }
 
+function initialCategory(mode: LimitMode) {
+    if (mode.kind === "new") {
+        return mode.categoryId;
+    }
+    if (mode.kind === "edit" && mode.stored.table === "budgets" && "categoryId" in mode.stored.row) {
+        return mode.stored.row.categoryId;
+    }
+    return null;
+}
+
+function limitRow(
+    ledger: Ledger,
+    stored: StoredLimit | null,
+    categoryId: string | null,
+    draft: BudgetDraft,
+    at: number
+) {
+    if (!stored) {
+        return createdBudget(ledger, categoryId, draft, crypto.randomUUID(), at);
+    }
+    const fresh =
+        (stored.table === "budgets" ? ledger.books.budgets : ledger.books.mainBudget).find(
+            (each) => each.localId === stored.row.localId
+        ) ?? stored.row;
+    const kept = Math.abs(draft.amount) === shownAmount(ledger, fresh);
+    return editedBudget(ledger, stored.table, fresh, { ...draft, amount: kept ? null : draft.amount }, at);
+}
+
+function useDialogCopy() {
+    return useIntlayer("dashboard-budget-dialogs");
+}
+
+type DialogCopy = ReturnType<typeof useDialogCopy>;
+type MoneyFormat = ReturnType<typeof useMoney>;
+
+function limitTitleOf(stored: boolean, overall: boolean, copy: DialogCopy) {
+    if (stored) {
+        return copy.limit.editTitle;
+    }
+    return overall ? copy.limit.setOverallTitle : copy.limit.setCategoryTitle;
+}
+
+function limitSubmitLabelOf(stored: boolean, amount: number, pending: boolean, money: MoneyFormat, copy: DialogCopy) {
+    if (stored) {
+        return copy.limit.saveChanges;
+    }
+    if (amount > 0 && !pending) {
+        return copy.limit.keepUnder({ amount: money(amount) });
+    }
+    return copy.limit.setLimit;
+}
+
+function amountErrorOf(pending: boolean, missing: boolean, money: MoneyFormat, copy: DialogCopy) {
+    if (pending) {
+        return copy.amountRequired;
+    }
+    return missing ? copy.limit.limitAbove({ zero: money(0) }) : undefined;
+}
+
+function LimitFooter({
+    blocked,
+    cancel,
+    dim,
+    disabled,
+    formId,
+    getPro,
+    onClose,
+    onGetPro,
+    submitLabel,
+}: {
+    blocked: boolean;
+    cancel: ReactNode;
+    dim: boolean;
+    disabled: boolean;
+    formId: string;
+    getPro: ReactNode;
+    onClose: () => void;
+    onGetPro: () => void;
+    submitLabel: ReactNode;
+}) {
+    return (
+        <>
+            <Button onClick={onClose} type="button" variant="secondary">
+                {cancel}
+            </Button>
+            {blocked ? (
+                <Button onClick={onGetPro} type="button" variant="default">
+                    {getPro}
+                </Button>
+            ) : (
+                <Button
+                    className={dim ? "opacity-50" : undefined}
+                    disabled={disabled}
+                    form={formId}
+                    type="submit"
+                    variant="default"
+                >
+                    {submitLabel}
+                </Button>
+            )}
+        </>
+    );
+}
+
+function LimitNotes({
+    blocked,
+    budgetedCount,
+    categoryId,
+    draft,
+    dirty,
+    preview,
+    stored,
+    storedDay,
+}: {
+    blocked: boolean;
+    budgetedCount: number;
+    categoryId: string | null;
+    draft: BudgetDraft;
+    dirty: boolean;
+    preview: LimitPreview | null;
+    stored: StoredLimit | null;
+    storedDay: string | null;
+}) {
+    const copy = useIntlayer("dashboard-budget-dialogs").limit;
+    return (
+        <>
+            {stored && preview && dirty ? (
+                <EditNotes
+                    categoryId={categoryId}
+                    draft={draft}
+                    preview={preview}
+                    stored={stored}
+                    storedDay={storedDay}
+                />
+            ) : null}
+            {blocked ? (
+                <p className="text-app-warn text-app-label">
+                    {copy.capLine({ count: budgetedCount, cap: FREE_BUDGETS })}
+                </p>
+            ) : null}
+        </>
+    );
+}
+
+function submitLimit({
+    committer,
+    copy,
+    db,
+    draft,
+    failed,
+    ledger,
+    newLimitBlocked,
+    onClose,
+    overall,
+    setTried,
+    stored,
+    dirty,
+    ready,
+    startInvalid,
+    subject,
+}: {
+    committer: ReturnType<typeof useLedgerCommitter>;
+    copy: DialogCopy;
+    db: ReturnType<typeof useLedgerDb>;
+    draft: BudgetDraft;
+    failed: string;
+    ledger: Ledger;
+    newLimitBlocked: (id: string | null) => boolean;
+    onClose: () => void;
+    overall: boolean;
+    ready: boolean;
+    setTried: (tried: boolean) => void;
+    startInvalid: RefObject<boolean>;
+    stored: StoredLimit | null;
+    dirty: boolean;
+    subject: string | null;
+}) {
+    if (!ready || startInvalid.current) {
+        setTried(true);
+        return;
+    }
+    if (stored && !dirty) {
+        onClose();
+        return;
+    }
+    if (!stored && newLimitBlocked(subject)) {
+        onClose();
+        openPaywall("budgets");
+        return;
+    }
+    const row = limitRow({ ...ledger, books: ledgerBooks(db) }, stored, subject, draft, Date.now());
+    onClose();
+    void committer.commit([row], {
+        failed,
+        saved: overall ? copy.toast.overallSaved.value : copy.limit.savedToast.value,
+    });
+}
+
+function EditActions({ label, onDelete }: { label: string; onDelete: () => void }) {
+    const copy = useIntlayer("dashboard-budget-dialogs").limit;
+    const { menu } = useIntlayer("dashboard-budgets");
+    return (
+        <DropdownMenu>
+            <DropdownMenuTrigger
+                render={
+                    <Button
+                        aria-label={menu.more({ name: label }).value}
+                        size="icon-sm"
+                        type="button"
+                        variant="ghost"
+                    />
+                }
+            >
+                <Glyph icon={MoreHorizontalIcon} size={16} />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-56" side="top" sideOffset={6}>
+                <DropdownMenuItem onClick={onDelete} variant="destructive">
+                    {copy.deleteMenu}
+                </DropdownMenuItem>
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+}
+
 function LimitDialog({
     mode,
     onClose,
+    onExited,
     onSwitch,
+    open,
 }: {
     mode: LimitMode;
     onClose: () => void;
+    onExited?: () => void;
     onSwitch: (flow: BudgetFlow) => void;
+    open: boolean;
 }) {
     const { ledger } = useDashboard();
     const db = useLedgerDb();
     const committer = useLedgerCommitter();
-    const copy = useIntlayer("dashboard-budgets");
+    const budgets = useIntlayer("dashboard-budgets");
+    const copy = useIntlayer("dashboard-budget-dialogs");
+    const paywall = useIntlayer("paywall");
     const locked = useProLocked();
     const budgetedCategoryIds = ledger.books.budgets.flatMap((budget) =>
         budget.deletedAt === null && budget.categoryId !== null ? [budget.categoryId] : []
@@ -683,10 +905,12 @@ function LimitDialog({
     const budgetsFull = locked && budgetedCategoryIds.length >= FREE_BUDGETS;
     const newLimitBlocked = (id: string | null) =>
         mode.kind === "new" && blocksNewBudget(id, budgetedCategoryIds, budgetsFull);
-    const { form } = copy;
-    const { whole } = useWholeMoney(ledger.currency);
+    const { form } = budgets;
+    const money = useMoney();
     const categoryName = useCategoryName();
     const formId = useId();
+    const categoryRef = useRef<HTMLButtonElement>(null);
+    const amountRef = useRef<HTMLInputElement>(null);
     const {
         amount,
         cadence,
@@ -719,135 +943,169 @@ function LimitDialog({
     } = useLimitForm(mode);
     const amountDraft = useAmountDraft();
     const missingCategory = tried && !chosen;
-    const missingAmount = tried && (amount <= 0 || amountDraft.pending);
-    const ready = chosen && amount > 0;
+    const amountPending = tried && amountDraft.pending;
+    const missingAmount = tried && (typed === null || amount <= 0);
+    const amountInvalid = amountPending || missingAmount;
+    const amountError = amountErrorOf(amountPending, missingAmount, money, copy);
+    const ready = chosen && amount > 0 && !amountDraft.pending;
     const blocked = !stored && newLimitBlocked(subject);
-    const submit = (at: number) => {
-        if (amountDraft.held.current) {
-            setTried(true);
-            return;
-        }
-        if (!ready || startInvalid.current) {
-            setTried(true);
-            return;
-        }
-        if (stored && !dirty) {
-            onClose();
-            return;
-        }
-        if (!stored && newLimitBlocked(subject)) {
-            onClose();
-            openPaywall("budgets");
-            return;
-        }
-        const row = limitRow({ ...ledger, books: ledgerBooks(db) }, stored, subject, draft, at);
-        onClose();
-        void committer.commit([row], { failed: form.failed.value });
-    };
-    let title: ReactNode = stored ? form.editTitle : form.newTitle;
-    if (overall) {
-        title = form.overallTitle;
-    }
-    let submitLabel: ReactNode = stored ? form.save : form.set;
-    if (amount > 0 && !amountDraft.pending && (!stored || dirty)) {
-        submitLabel = form.keepUnder({ amount: whole(amount) });
-    }
+    const title = limitTitleOf(stored !== null, overall, copy);
+    const submitLabel = limitSubmitLabelOf(stored !== null, amount, amountDraft.pending, money, copy);
     const categoryLabel = target ? categoryName(target) : "";
+    const blankCreate = mode.kind === "new" && mode.categoryId === null;
+    const initialFocus = () => (blankCreate ? categoryRef.current : amountRef.current);
+    const unchanged = stored !== null && !dirty;
+    const dim = !ready || startShownInvalid;
+    const showPreview = preview !== null && (!stored || !dirty) && amount > 0 && (chosen || overall);
     return (
-        <FlowDialog label={title}>
-            <Dialog.Body className="min-w-0 [contain:inline-size]">
-                <form
-                    className="flex flex-col gap-3.5"
-                    id={formId}
-                    noValidate
-                    onSubmit={(event) => {
-                        event.preventDefault();
-                        submit(Date.now());
+        <BudgetShell
+            footer={
+                <LimitFooter
+                    blocked={blocked}
+                    cancel={form.cancel}
+                    dim={dim}
+                    disabled={unchanged}
+                    formId={formId}
+                    getPro={paywall.getPro}
+                    onClose={onClose}
+                    onGetPro={() => {
+                        onClose();
+                        openPaywall("budgets");
                     }}
-                >
-                    <SubjectField
-                        categoryId={categoryId}
-                        color={color}
-                        invalid={missingCategory}
-                        onPick={setCategoryId}
-                        overall={overall}
-                        stored={stored !== null}
+                    submitLabel={submitLabel}
+                />
+            }
+            footerLead={
+                stored ? (
+                    <EditActions
+                        label={categoryLabel || (overall ? budgets.allSpending.value : "")}
+                        onDelete={() => onSwitch({ budgetId: stored.row.localId, kind: "delete" })}
                     />
-                    <AmountFields
-                        amount={typed}
-                        autoFocus={mode.kind !== "new" || mode.categoryId !== null}
-                        cadence={cadence}
-                        invalid={missingAmount}
-                        onAmount={setAmount}
-                        onCadence={(next) => {
-                            setCadence(next);
-                            setStartDay(stored && next === cadenceOf(stored.row.type) ? storedDay : null);
-                            setStartInvalid(false);
-                        }}
-                        onDraft={amountDraft.report}
-                    />
-                    {stored ? (
-                        <StoredFields
-                            day={startDay ?? preview?.current.from ?? ledger.today}
-                            invalid={startShownInvalid}
-                            name={name}
-                            onDay={setStartDay}
-                            onInvalid={setStartInvalid}
-                            onName={setName}
-                            onRollover={setRollover}
-                            placeholder={overall ? copy.allSpending.value : categoryLabel}
-                            rollover={rollover}
-                        />
-                    ) : null}
-                    {preview && (!stored || !dirty) ? (
-                        <PreviewBars
-                            amount={amount}
-                            cadence={cadence}
-                            color={overall ? "var(--color-app-tint)" : color}
-                            preview={preview}
-                        />
-                    ) : null}
-                </form>
-                {preview ? (
-                    <LimitNotes
-                        cadence={cadence}
-                        dirty={dirty}
-                        draft={draft}
-                        preview={preview}
-                        stored={stored}
-                        storedDay={storedDay}
+                ) : undefined
+            }
+            initialFocus={initialFocus}
+            onClose={onClose}
+            onExited={onExited}
+            open={open}
+            size="md"
+            title={title}
+        >
+            <form
+                className="flex flex-col gap-3.5"
+                id={formId}
+                noValidate
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    if (!ready || startInvalid.current) {
+                        setTried(true);
+                        if (!chosen) {
+                            categoryRef.current?.focus();
+                        } else if (!ready) {
+                            amountRef.current?.focus();
+                        }
+                        return;
+                    }
+                    submitLimit({
+                        committer,
+                        copy,
+                        db,
+                        draft,
+                        dirty,
+                        failed: form.failed.value,
+                        ledger,
+                        newLimitBlocked,
+                        onClose,
+                        overall,
+                        ready,
+                        setTried,
+                        startInvalid,
+                        stored,
+                        subject,
+                    });
+                }}
+            >
+                <SubjectField
+                    categoryId={categoryId}
+                    invalid={missingCategory}
+                    onPick={setCategoryId}
+                    overall={overall}
+                    stored={stored !== null}
+                    triggerRef={categoryRef}
+                />
+                <AmountFields
+                    amount={typed ?? (missingAmount ? 0 : null)}
+                    cadence={cadence}
+                    error={amountError}
+                    inputRef={amountRef}
+                    invalid={amountInvalid}
+                    onAmount={setAmount}
+                    onCadence={(next) => {
+                        setCadence(next);
+                        setStartDay(stored && next === cadenceOf(stored.row.type) ? storedDay : null);
+                        setStartInvalid(false);
+                    }}
+                    onDraft={amountDraft.report}
+                    onRefused={() => setTried(true)}
+                />
+                {stored ? (
+                    <StoredFields
+                        day={startDay ?? preview?.current.from ?? ledger.today}
+                        invalid={startShownInvalid}
+                        name={name}
+                        onDay={setStartDay}
+                        onInvalid={setStartInvalid}
+                        onName={setName}
+                        onRollover={setRollover}
+                        placeholder={overall ? budgets.allSpending.value : categoryLabel}
+                        rollover={rollover}
                     />
                 ) : null}
-                {blocked ? <CapStatus count={budgetedCategoryIds.length} trigger="budgets" /> : null}
-            </Dialog.Body>
-            <LimitFooter
+                {showPreview && preview ? (
+                    <PreviewBars
+                        amount={amount}
+                        cadence={cadence}
+                        color={overall ? "var(--color-app-muted)" : color}
+                        draft={!stored}
+                        preview={preview}
+                    />
+                ) : null}
+            </form>
+            <LimitNotes
                 blocked={blocked}
+                budgetedCount={budgetedCategoryIds.length}
+                categoryId={subject}
+                draft={draft}
                 dirty={dirty}
-                formId={formId}
-                onClose={onClose}
-                onDelete={stored ? () => onSwitch({ budgetId: stored.row.localId, kind: "delete" }) : null}
-                onGetPro={() => {
-                    onClose();
-                    openPaywall("budgets");
-                }}
-                ready={ready && !startShownInvalid}
-                submitLabel={submitLabel}
+                preview={preview}
+                stored={stored}
+                storedDay={storedDay}
             />
-        </FlowDialog>
+        </BudgetShell>
     );
 }
 
-function DeleteLimit({ onClose, stored }: { onClose: () => void; stored: StoredLimit }) {
+function DeleteLimit({
+    onClose,
+    onExited,
+    open,
+    stored,
+}: {
+    onClose: () => void;
+    onExited?: () => void;
+    open: boolean;
+    stored: StoredLimit;
+}) {
     const { ledger } = useDashboard();
     const db = useLedgerDb();
     const committer = useLedgerCommitter();
-    const copy = useIntlayer("dashboard-budgets");
+    const budgets = useIntlayer("dashboard-budgets");
+    const copy = useIntlayer("dashboard-budget-dialogs");
     const categoryName = useCategoryName();
     const navigate = useNavigate();
     const onDetail = useLocation({ select: (location) => location.pathname.startsWith("/budgets/") });
     const categoryId = stored.table === "budgets" && "categoryId" in stored.row ? stored.row.categoryId : null;
     const target = categoryId === null ? undefined : ledger.budgetTargets.get(categoryId);
-    const name = stored.row.name?.trim() || (target ? categoryName(target) : copy.allSpending.value);
+    const name = stored.row.name?.trim() || (target ? categoryName(target) : copy.limit.overallValue.value);
     const remove = () => {
         const books = ledgerBooks(db);
         const fresh =
@@ -855,54 +1113,69 @@ function DeleteLimit({ onClose, stored }: { onClose: () => void; stored: StoredL
                 (each) => each.localId === stored.row.localId
             ) ?? stored.row;
         onClose();
+        const overall = categoryId === null;
         committer.commitWithUndo([deletedBudget(stored.table, fresh, Date.now())], {
             after:
-                onDetail && categoryId === null
+                onDetail && overall
                     ? navigate({
                           search: (prev) => prev,
                           to: "/budgets",
                           viewTransition: viewTransition("push-left", { back: true }),
                       })
                     : undefined,
-            failed: copy.delete.failed.value,
-            text: copy.delete.toast.value,
+            failed: budgets.delete.failed.value,
+            onUndone: () =>
+                committer.notify({
+                    text: overall ? copy.toast.overallRestored.value : copy.toast.restored.value,
+                }),
+            text: overall ? copy.toast.overallDeleted.value : copy.toast.deleted.value,
         });
     };
     return (
-        <FlowDialog label={copy.delete.title({ name })}>
-            <Dialog.Body className="min-w-0 [contain:inline-size]">
-                <Dialog.Description className="text-foreground text-wrap">
-                    {categoryId === null ? copy.delete.overallBody : copy.delete.body({ name })}
-                </Dialog.Description>
-            </Dialog.Body>
-            <Dialog.Footer className="flex-wrap gap-y-2">
-                <Button className={FOOTER_PILL} onClick={onClose} variant="secondary">
-                    {copy.form.cancel}
-                </Button>
-                <Button className={FOOTER_PILL} onClick={remove} variant="destructive">
-                    {copy.delete.confirm}
-                </Button>
-            </Dialog.Footer>
-        </FlowDialog>
+        <DeleteShell
+            cancelLabel={budgets.form.cancel}
+            confirmLabel={copy.limit.deleteConfirm}
+            description={categoryId === null ? copy.limit.deleteOverallBody : copy.limit.deleteBody}
+            onClose={onClose}
+            onConfirm={remove}
+            onExited={onExited}
+            open={open}
+            showCloseButton={false}
+            size="sm"
+            title={categoryId === null ? copy.limit.deleteOverallTitle : copy.limit.deleteTitle({ name })}
+        />
     );
 }
 
 export function BudgetDialogs({
     flow,
     onClose,
+    onExited,
     onSwitch,
+    open,
 }: {
     flow: BudgetFlow;
     onClose: () => void;
+    onExited?: () => void;
     onSwitch: (flow: BudgetFlow) => void;
+    open: boolean;
 }) {
     const { ledger } = useDashboard();
     switch (flow.kind) {
         case "new": {
-            return <LimitDialog key={flow.categoryId ?? "new"} mode={flow} onClose={onClose} onSwitch={onSwitch} />;
+            return (
+                <LimitDialog
+                    key={flow.categoryId ?? "new"}
+                    mode={flow}
+                    onClose={onClose}
+                    onExited={onExited}
+                    onSwitch={onSwitch}
+                    open={open}
+                />
+            );
         }
         case "overall": {
-            return <LimitDialog mode={flow} onClose={onClose} onSwitch={onSwitch} />;
+            return <LimitDialog mode={flow} onClose={onClose} onExited={onExited} onSwitch={onSwitch} open={open} />;
         }
         case "edit":
         case "delete": {
@@ -915,14 +1188,16 @@ export function BudgetDialogs({
                     key={flow.budgetId}
                     mode={{ kind: "edit", stored }}
                     onClose={onClose}
+                    onExited={onExited}
                     onSwitch={onSwitch}
+                    open={open}
                 />
             ) : (
-                <DeleteLimit onClose={onClose} stored={stored} />
+                <DeleteLimit onClose={onClose} onExited={onExited} open={open} stored={stored} />
             );
         }
         default: {
-            return <PlanDialogs flow={flow} onClose={onClose} />;
+            return <PlanDialogs flow={flow} onClose={onClose} onExited={onExited} open={open} />;
         }
     }
 }

@@ -1,408 +1,566 @@
-import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
+import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
 import ArrowLeft01Icon from "@hugeicons/core-free-icons/ArrowLeft01Icon";
-import ArrowUpRight01Icon from "@hugeicons/core-free-icons/ArrowUpRight01Icon";
-import Coins01Icon from "@hugeicons/core-free-icons/Coins01Icon";
-import MoreVerticalIcon from "@hugeicons/core-free-icons/MoreVerticalIcon";
-import PencilEdit01Icon from "@hugeicons/core-free-icons/PencilEdit01Icon";
-import PieChartIcon from "@hugeicons/core-free-icons/PieChartIcon";
-import { entryLook } from "@outlayr/money/ledger-log";
-import { Link } from "@tanstack/react-router";
-import { Badge } from "panelui-web/badge";
-import { Button } from "panelui-web/button";
-import { Frame } from "panelui-web/frame";
-import { Menu } from "panelui-web/menu";
-import { Table } from "panelui-web/table";
+import ArrowUp01Icon from "@hugeicons/core-free-icons/ArrowUp01Icon";
+import { BUDGET_TYPE } from "@outlayr/money/budget-window";
+import { useHotkeys } from "@tanstack/react-hotkeys";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
+import { useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
+import { toast } from "sonner";
 
-import { Cell, DataTable } from "@/components/dashboard/accounts/accounts-ui";
 import { useLedgerDb } from "@/components/dashboard/accounts/flows";
 import { Glyph } from "@/components/dashboard/accounts/glyph";
-import { Trend } from "@/components/dashboard/accounts/parts";
-import { Empty } from "@/components/dashboard/home/empty";
-import { useCategoryName, useDateFormat, useWholeMoney } from "@/components/dashboard/home/format";
+import { useCategoryName, useDateFormat } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
 import { PageBar } from "@/components/dashboard/shell/page-bar";
-import { LookTile, MerchantTile } from "@/components/ledger/tiles";
 import { SlotNotFound } from "@/components/slot-error";
-import { MenuContent } from "@/components/ui/menu-content";
+import { Button } from "@/components/ui/button";
+import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Switch } from "@/components/ui/switch";
 import { editedBudget } from "@/lib/budget-writes";
-import type { LedgerRow } from "@/lib/dashboard-series-ledger";
+import { round } from "@/lib/dashboard-series-ledger";
+import type { Ledger } from "@/lib/dashboard-series-ledger";
 import { useNumberLocale } from "@/lib/exchange-locale";
 import { daysBetween } from "@/lib/ledger";
 import { ledgerBooks } from "@/lib/ledger-db";
+import { useDisplayFormat } from "@/lib/ledger-settings";
 import { viewTransition } from "@/lib/motion";
 import { wholePercentFormat } from "@/lib/percent-format";
+import { cn } from "@/lib/utils";
 
+import { Dot, Meter, MonthStepper, PaceChart, RowMenu, useBudgetMonth, useMonthNames } from "./bud";
 import { BudgetFlowsProvider } from "./budget-flows";
-import { cadenceOf, useWindowNames } from "./cadence";
 import { useBudgetFlows } from "./flow-context";
-import { budgetDetail } from "./model";
-import type { BudgetDetail, BudgetLine } from "./model";
-import {
-    BADGE,
-    BudgetMenuItems,
-    CardHead,
-    Dot,
-    HistoryBars,
-    KEPT,
-    MonthStepper,
-    PaceChart,
-    TRACE,
-    WORTH,
-    quiet,
-    useBudgetMonth,
-    useMoney,
-    KpiBand,
-    KpiCell,
-} from "./parts";
-import { BACK, PARENT, PlanCrumbs } from "./plan-year";
+import { allBudgetsDetail, budgetDetail, budgetsOverview, linePace, overallDetail, planLeftOf } from "./model";
+import type { BudgetDetail, BudgetLine, BudgetsOverview } from "./model";
+import { monthKeyOf, useYearPlan } from "./plan-model";
+import { OVERALL } from "./search";
 
-const HISTORY_HEIGHT = 168;
-const OPEN_HISTORY_HEIGHT = 128;
-const PACE_HEIGHT = 240;
+const RECENT_ROWS = 3;
+const DANGER_ITEM = "text-app-danger-text data-highlighted:bg-app-highlight data-highlighted:text-app-danger-text";
 
-function useDetailName() {
+type Cadence = "day" | "month" | "week" | "year";
+
+const cadenceOf = (type: number): Cadence => {
+    switch (type) {
+        case BUDGET_TYPE.day: {
+            return "day";
+        }
+        case BUDGET_TYPE.week: {
+            return "week";
+        }
+        case BUDGET_TYPE.year: {
+            return "year";
+        }
+        default: {
+            return "month";
+        }
+    }
+};
+
+interface PlanFigures {
+    actual: number;
+    left: number;
+    planned: number;
+}
+
+function useCategoryPlan(categoryId: string, periodKey: string): PlanFigures {
+    const { ledger } = useDashboard();
+    const plan = useYearPlan(Number(periodKey.slice(0, 4)));
+    const top = categoryId === OVERALL ? null : (ledger.budgetTargets.get(categoryId)?.topId ?? categoryId);
+    const month = plan.projection.months.find((each) => each.key === monthKeyOf(periodKey));
+    const entry = top === null ? undefined : month?.categories.find((each) => each.categoryId === top);
+    const planned = entry?.planned ?? 0;
+    const actual = entry?.actual ?? 0;
+    return { actual, left: planLeftOf(ledger, planned, actual), planned };
+}
+
+function useMoney() {
+    const { ledger } = useDashboard();
+    const { money } = useDisplayFormat();
+    return (amount: number, sign?: "always" | "auto") => money(amount, ledger.currency, sign);
+}
+
+function useRangeLabel() {
+    const copy = useIntlayer("dashboard-budget-detail");
+    const date = useDateFormat();
+    return (from: string, to: string) => {
+        if (from === to) {
+            return date.day(from);
+        }
+        if (from.slice(0, 7) === to.slice(0, 7)) {
+            return copy.range({ from: date.day(from), to: date.dayNumber(to) });
+        }
+        return copy.range({ from: date.day(from), to: date.day(to) });
+    };
+}
+
+function useWindowLabel() {
+    const names = useMonthNames();
+    const date = useDateFormat();
+    return (from: string, cadence: Cadence) => {
+        if (cadence === "month") {
+            return names.short(from);
+        }
+        return cadence === "year" ? from.slice(0, 4) : date.day(from);
+    };
+}
+
+function transactionSearchOf(detail: Pick<BudgetDetail, "categoryId" | "window">) {
+    return detail.categoryId === OVERALL
+        ? { from: detail.window.from, to: detail.window.to }
+        : { category: detail.categoryId, from: detail.window.from, to: detail.window.to };
+}
+
+function useBudgetPeers(categoryId: string) {
+    const { ledger } = useDashboard();
+    const { period } = useBudgetMonth();
+    const tab = useSearch({ from: "/_account/_app/budgets/$categoryId", select: (search) => search.tab });
+    const copy = useIntlayer("dashboard-budget-detail");
     const categoryName = useCategoryName();
-    return (detail: BudgetDetail) => categoryName({ id: detail.categoryId, name: detail.name });
-}
-
-function DetailMenu({ line, name }: { line: BudgetLine; name: string }) {
-    const { menu } = useIntlayer("dashboard-budgets");
-    return (
-        <Menu>
-            <Menu.Trigger
-                aria-label={menu.more({ name }).value}
-                render={<Button className="text-muted-foreground" size="icon-sm" variant="ghost" />}
-            >
-                <Glyph icon={MoreVerticalIcon} size={17} />
-            </Menu.Trigger>
-            <MenuContent align="end" className="w-60" sideOffset={4}>
-                <BudgetMenuItems line={line} />
-            </MenuContent>
-        </Menu>
-    );
-}
-
-function DetailBar({ detail }: { detail: BudgetDetail }) {
-    const copy = useIntlayer("dashboard-budgets");
-    const { open } = useBudgetFlows();
-    const name = useDetailName()(detail);
-    return (
-        <PageBar
-            title={
-                <PlanCrumbs
-                    back={
-                        <Button
-                            aria-label={copy.back.value}
-                            className={BACK}
-                            nativeButton={false}
-                            render={
-                                <Link
-                                    search={(prev) => prev}
-                                    to="/budgets"
-                                    viewTransition={viewTransition("push-left", { back: true })}
-                                />
-                            }
-                            size="icon"
-                            variant="outline"
-                        >
-                            <Glyph icon={ArrowLeft01Icon} size={16} />
-                        </Button>
-                    }
-                    parent={
-                        <Link
-                            className={PARENT}
-                            search={(prev) => prev}
-                            to="/budgets"
-                            viewTransition={viewTransition("push-left", { back: true })}
-                        >
-                            {copy.title}
-                        </Link>
-                    }
-                >
-                    <span className="flex min-w-0 items-center gap-2">
-                        <Dot color={detail.color} size={10} />
-                        <span className="min-w-0 [overflow-wrap:anywhere] whitespace-normal">{name}</span>
-                        {detail.phase === "closed" ? (
-                            <Badge className={`${BADGE} ms-0.5`} variant="secondary">
-                                {copy.kpi.closed}
-                            </Badge>
-                        ) : null}
-                    </span>
-                </PlanCrumbs>
-            }
-        >
-            <MonthStepper />
-            {detail.line ? (
-                <Button onClick={() => open({ budgetId: detail.line?.id ?? "", kind: "edit" })} variant="outline">
-                    <Glyph icon={PencilEdit01Icon} className="text-muted-foreground" size={16} />
-                    {copy.detail.edit}
-                </Button>
-            ) : (
-                <Button onClick={() => open({ categoryId: detail.categoryId, kind: "new" })}>
-                    <Glyph icon={Add01Icon} size={16} />
-                    {copy.addLimit}
-                </Button>
-            )}
-        </PageBar>
-    );
-}
-
-function useTypicalNote() {
-    const { columns } = useIntlayer("dashboard-budgets");
-    const names = useWindowNames();
-    return (detail: Pick<BudgetDetail, "line" | "typical">) => {
-        const { from, to } = detail.typical;
-        if (from === null || to === null) {
-            return null;
+    const navigate = useNavigate();
+    const model = budgetsOverview(ledger, period);
+    const nameOfLine = (line: BudgetLine) =>
+        line.customName ??
+        (line.categoryId === null
+            ? copy.overall.value
+            : categoryName({ id: line.categoryId, name: line.categoryName }));
+    const active = tab === "over" || tab === "open" ? tab : "budgets";
+    let peers: { id: string; name: string }[];
+    if (active === "open") {
+        peers = model.open.map((line) => ({
+            id: line.categoryId,
+            name: categoryName({ id: line.categoryId, name: line.name }),
+        }));
+    } else if (active === "over") {
+        const over =
+            model.overall?.status === "over"
+                ? [model.overall, ...model.lines.filter((line) => line.status === "over")]
+                : model.lines.filter((line) => line.status === "over");
+        peers = over.map((line) => ({ id: line.categoryId ?? OVERALL, name: nameOfLine(line) }));
+    } else {
+        const head = model.overall
+            ? [{ id: OVERALL, name: nameOfLine(model.overall) }]
+            : [{ id: OVERALL, name: copy.allBudgets.value }];
+        peers = [
+            ...head,
+            ...model.lines.map((line) => ({ id: line.categoryId ?? OVERALL, name: nameOfLine(line) })),
+            ...model.open.map((line) => ({
+                id: line.categoryId,
+                name: categoryName({ id: line.categoryId, name: line.name }),
+            })),
+        ];
+    }
+    const index = peers.findIndex((peer) => peer.id === categoryId);
+    const canStep = peers.length > 1 && index !== -1;
+    const step = (by: 1 | -1) => {
+        if (!canStep) {
+            return;
         }
-        const cadence = cadenceOf(detail.line?.budget.type ?? 0);
-        return quiet(columns.range({ from: names.bar(from, cadence), to: names.bar(to, cadence) }));
+        const next = peers[(index + by + peers.length) % peers.length];
+        if (!next) {
+            return;
+        }
+        void navigate({
+            params: { categoryId: next.id },
+            replace: true,
+            resetScroll: false,
+            search: (prev) => prev,
+            to: "/budgets/$categoryId",
+        });
     };
+    useHotkeys(
+        [
+            { callback: () => step(1), hotkey: "J", options: { enabled: canStep, ignoreInputs: true } },
+            { callback: () => step(-1), hotkey: "K", options: { enabled: canStep, ignoreInputs: true } },
+        ],
+        { ignoreDefaultPrevented: true }
+    );
+    return { canStep, index: index === -1 ? null : index + 1, step, total: peers.length };
 }
 
-function LimitKpis({ detail, line }: { detail: BudgetDetail; line: BudgetLine }) {
-    const { kpi } = useIntlayer("dashboard-budgets");
-    const money = useMoney();
-    const percent = wholePercentFormat(useNumberLocale());
-    const limit = line.standing.effectiveLimit;
-    const { spent } = detail;
-    const ratio = limit > 0 ? spent / limit : 0;
-    const over = spent > limit;
-    let standing: ReactNode = (
-        <Badge className={BADGE} dot variant="success">
-            {line.status === "held" ? kpi.held : kpi.onTrack}
-        </Badge>
-    );
-    if (detail.phase === "ahead") {
-        standing = quiet(kpi.daysToGo({ count: detail.daysLeft }));
-    } else if (over) {
-        standing = (
-            <Badge className={BADGE} dot variant="destructive">
-                {kpi.overBudget}
-            </Badge>
-        );
-    }
-    let leftTone = "text-app-kept";
-    if (over) {
-        leftTone = "text-app-spend";
-    } else if (detail.phase === "ahead") {
-        leftTone = "";
+function BudgetSteps({ nav }: { nav: ReturnType<typeof useBudgetPeers> }) {
+    const copy = useIntlayer("dashboard-budget-detail");
+    if (!nav.canStep) {
+        return null;
     }
     return (
-        <KpiBand>
-            <KpiCell color={TRACE} icon={ArrowUpRight01Icon} label={kpi.spent} value={money(spent)}>
-                <span className="flex min-w-0 items-center gap-2">
-                    <Trend goodWhenUp={false} value={ratio > 1 ? 1 : 0}>
-                        {percent(ratio)}
-                    </Trend>
-                    {quiet(kpi.ofLimit)}
-                </span>
-            </KpiCell>
-            <KpiCell secondary color={WORTH} icon={PieChartIcon} label={kpi.limit} value={money(limit)}>
-                {quiet(kpi.cadence[cadenceOf(line.budget.type)])}
-            </KpiCell>
-            <KpiCell
-                color={KEPT}
-                icon={Coins01Icon}
-                label={over ? kpi.over : kpi.left}
-                tone={leftTone}
-                value={money(Math.abs(limit - spent))}
+        <div className="flex items-center gap-0.5">
+            <Button
+                aria-label={copy.previousBudget.value}
+                className="text-muted-foreground hover:text-app-ink size-7"
+                onClick={() => nav.step(-1)}
+                size="icon-sm"
+                type="button"
+                variant="ghost"
             >
-                {standing}
-            </KpiCell>
-        </KpiBand>
-    );
-}
-
-function OpenKpis({ detail }: { detail: BudgetDetail }) {
-    const copy = useIntlayer("dashboard-budgets");
-    const { ledger } = useDashboard();
-    const { whole } = useWholeMoney(ledger.currency);
-    const percent = wholePercentFormat(useNumberLocale());
-    const typicalNote = useTypicalNote();
-    return (
-        <KpiBand>
-            <KpiCell color={TRACE} icon={ArrowUpRight01Icon} label={copy.kpi.spent} value={whole(detail.spent)}>
-                {quiet(copy.shareOf({ percent: percent(detail.share) }))}
-            </KpiCell>
-            <KpiCell
-                secondary
-                color={WORTH}
-                icon={PieChartIcon}
-                label={copy.kpi.limit}
-                tone="text-muted-foreground"
-                value={copy.kpi.noLimit.value}
+                <Glyph icon={ArrowUp01Icon} size={15} />
+            </Button>
+            <span className="dash-figure text-muted-foreground text-app-label min-w-9 text-center tabular-nums">
+                {copy.position({ at: String(nav.index ?? 0), total: String(nav.total) })}
+            </span>
+            <Button
+                aria-label={copy.nextBudget.value}
+                className="text-muted-foreground hover:text-app-ink size-7"
+                onClick={() => nav.step(1)}
+                size="icon-sm"
+                type="button"
+                variant="ghost"
             >
-                {quiet(copy.kpi.notBudgeted)}
-            </KpiCell>
-            <KpiCell color={KEPT} icon={Coins01Icon} label={copy.kpi.typical} value={whole(detail.typical.amount ?? 0)}>
-                {typicalNote(detail)}
-            </KpiCell>
-        </KpiBand>
-    );
-}
-
-function usePaceNote() {
-    const { ledger } = useDashboard();
-    const { pace } = useIntlayer("dashboard-budgets");
-    const { whole } = useWholeMoney(ledger.currency);
-    const date = useDateFormat();
-    return (detail: BudgetDetail, line: BudgetLine): ReactNode => {
-        const { runOut } = line.standing;
-        const left = line.standing.effectiveLimit - detail.spent;
-        if (detail.phase === "ahead") {
-            return null;
-        }
-        if (left < 0 && runOut) {
-            const facts = { count: runOut.daysEarly, date: date.day(runOut.day) };
-            if (runOut.daysEarly === 0) {
-                return pace.ranOutLast(facts);
-            }
-            return runOut.daysEarly === 1 ? pace.ranOutOne(facts) : pace.ranOut(facts);
-        }
-        if (detail.phase === "closed") {
-            return pace.held({ amount: whole(left) });
-        }
-        return detail.daysLeft === 1
-            ? pace.underOne({ amount: whole(left) })
-            : pace.under({ amount: whole(left), count: detail.daysLeft });
-    };
-}
-
-function PaceCard({ detail, line }: { detail: BudgetDetail; line: BudgetLine }) {
-    const { ledger } = useDashboard();
-    const { pace } = useIntlayer("dashboard-budgets");
-    const note = usePaceNote()(detail, line);
-    return (
-        <Frame className="min-w-0">
-            <CardHead
-                aside={note ? <span className="text-muted-foreground text-app-label">{note}</span> : null}
-                title={pace.chart}
-            />
-            <Frame.Panel className="px-4 pt-4 pb-3">
-                <PaceChart
-                    currency={ledger.currency}
-                    daily={detail.daily}
-                    from={detail.window.from}
-                    height={PACE_HEIGHT}
-                    label={pace.chart.value}
-                    limit={line.standing.effectiveLimit}
-                    total={daysBetween(detail.window.from, detail.window.to) + 1}
-                />
-                <div className="text-muted-foreground text-app-caption mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
-                    <span className="flex items-center gap-1.5">
-                        <span aria-hidden className="size-2 rounded-full" style={{ background: TRACE }} />
-                        {pace.spent}
-                    </span>
-                    <span className="flex items-center gap-1.5">
-                        <span aria-hidden className="border-app-ghost w-4 border-t border-dashed" />
-                        {pace.even}
-                    </span>
-                </div>
-            </Frame.Panel>
-        </Frame>
-    );
-}
-
-function EntryTile({ row }: { row: LedgerRow }) {
-    const { ledger } = useDashboard();
-    const source = ledger.books.transactions.find((each) => each.localId === row.id);
-    const category = ledger.books.categories.find((each) => each.localId === source?.categoryId);
-    const look = source ? entryLook(source, category) : null;
-    if (!(look?.icon || look?.emoji)) {
-        return <MerchantTile name={row.note || "?"} size="lg" />;
-    }
-    return <LookTile look={look} plain size="lg" />;
-}
-
-function TransactionsCard({ detail }: { detail: BudgetDetail }) {
-    const copy = useIntlayer("dashboard-budgets");
-    const { ledger } = useDashboard();
-    const money = useMoney();
-    const date = useDateFormat();
-    const fallback = useDetailName()(detail);
-    const { columns } = copy;
-    const tiled = detail.line !== null;
-    return (
-        <Frame className="min-w-0 flex-1">
-            <CardHead
-                aside={<span className="dash-figure text-muted-foreground text-app-label">{detail.rows.length}</span>}
-                title={copy.detail.transactions}
-            />
-            {detail.rows.length === 0 ? (
-                <Frame.Panel className="flex flex-1 flex-col divide-y-0">
-                    <Empty kind="list" title={copy.detail.noSpending} />
-                </Frame.Panel>
-            ) : (
-                <Frame.Panel className="flex-1 p-0">
-                    <DataTable
-                        density={tiled ? "compact" : "comfortable"}
-                        head={[columns.merchant, columns.account, columns.date, columns.amount]}
-                        numbers={0}
-                        phoneHidden={[2]}
-                    >
-                        {detail.rows.map((row) => {
-                            const merchant = row.note || fallback;
-                            return (
-                                <Table.Row className="hover:bg-app-hover relative transition-colors" key={row.id}>
-                                    <Cell>
-                                        <Link
-                                            className="focus-visible:ring-ring text-app-body flex min-w-0 items-center gap-2.25 rounded-sm font-medium outline-none after:absolute after:inset-0 focus-visible:ring-2"
-                                            search={(prev) => ({ accounts: prev.accounts, entry: row.id })}
-                                            to="/transactions"
-                                        >
-                                            {tiled ? <EntryTile row={row} /> : null}
-                                            <span className="max-w-70 min-w-0 [overflow-wrap:anywhere] whitespace-normal">
-                                                {merchant}
-                                            </span>
-                                        </Link>
-                                    </Cell>
-                                    <Cell className="text-muted-foreground">
-                                        {(row.accountId && ledger.accounts.get(row.accountId)?.name) ?? ""}
-                                    </Cell>
-                                    <Cell className="dash-figure text-muted-foreground">{date.day(row.day)}</Cell>
-                                    <Cell className="text-app-spend font-normal" figure>
-                                        {money(-row.amount)}
-                                    </Cell>
-                                </Table.Row>
-                            );
-                        })}
-                    </DataTable>
-                </Frame.Panel>
-            )}
-        </Frame>
-    );
-}
-
-function Fact({ children, label }: { children: ReactNode; label: ReactNode }) {
-    return (
-        <div className="text-app-label flex min-h-10.5 items-center justify-between gap-3 border-t py-2">
-            <span className="text-muted-foreground">{label}</span>
-            {children}
+                <Glyph icon={ArrowDown01Icon} size={15} />
+            </Button>
         </div>
     );
 }
 
-function BudgetCard({ detail, line }: { detail: BudgetDetail; line: BudgetLine }) {
-    const copy = useIntlayer("dashboard-budgets");
+function DetailMenu({
+    categoryId,
+    line,
+    name,
+    search,
+}: {
+    categoryId: string;
+    line: BudgetLine | null;
+    name: string;
+    search: ReturnType<typeof transactionSearchOf>;
+}) {
+    const copy = useIntlayer("dashboard-budget-detail");
+    const { open } = useBudgetFlows();
+    let trailing: ReactNode;
+    if (line) {
+        trailing = (
+            <>
+                <DropdownMenuItem onClick={() => open({ budgetId: line.id, kind: "edit" })}>
+                    {copy.menu.editLimit}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem className={DANGER_ITEM} onClick={() => open({ budgetId: line.id, kind: "delete" })}>
+                    {copy.menu.deleteLimit}
+                </DropdownMenuItem>
+            </>
+        );
+    } else if (categoryId === OVERALL) {
+        trailing = (
+            <DropdownMenuItem onClick={() => open({ kind: "overall" })}>{copy.menu.setOverall}</DropdownMenuItem>
+        );
+    } else {
+        trailing = (
+            <DropdownMenuItem onClick={() => open({ categoryId, kind: "new" })}>{copy.menu.setLimit}</DropdownMenuItem>
+        );
+    }
+    return (
+        <RowMenu className="-me-1" label={copy.more({ name }).value}>
+            <DropdownMenuItem
+                render={<Link search={search} to="/transactions" viewTransition={viewTransition("push-left")} />}
+            >
+                {copy.menu.viewAll}
+            </DropdownMenuItem>
+            {trailing}
+        </RowMenu>
+    );
+}
+
+function DetailHeader({
+    categoryId,
+    line,
+    name,
+    nav,
+    search,
+}: {
+    categoryId: string;
+    line: BudgetLine | null;
+    name: string;
+    nav: ReturnType<typeof useBudgetPeers>;
+    search: ReturnType<typeof transactionSearchOf>;
+}) {
+    const copy = useIntlayer("dashboard-budget-detail");
+    const { open } = useBudgetFlows();
+    let primary: string = copy.setLimit.value;
+    if (line) {
+        primary = copy.editLimit.value;
+    } else if (categoryId === OVERALL) {
+        primary = copy.setOverallLimit.value;
+    }
+    const onPrimary = () => {
+        if (line) {
+            open({ budgetId: line.id, kind: "edit" });
+        } else if (categoryId === OVERALL) {
+            open({ kind: "overall" });
+        } else {
+            open({ categoryId, kind: "new" });
+        }
+    };
+    return (
+        <PageBar
+            below={
+                <div className="flex items-center justify-between gap-2 @[44rem]:hidden">
+                    <MonthStepper />
+                    <BudgetSteps nav={nav} />
+                </div>
+            }
+            leading={
+                <Button
+                    aria-label={copy.back.value}
+                    className="text-muted-foreground hover:text-app-ink -ms-1.5 size-8"
+                    nativeButton={false}
+                    render={
+                        <Link
+                            search={(prev) => prev}
+                            to="/budgets"
+                            viewTransition={viewTransition("push-left", { back: true })}
+                        />
+                    }
+                    size="icon"
+                    variant="ghost"
+                >
+                    <Glyph icon={ArrowLeft01Icon} size={17} />
+                </Button>
+            }
+            title={name}
+        >
+            <div className="flex items-center gap-1.5">
+                <span className="@max-[44rem]:hidden">
+                    <BudgetSteps nav={nav} />
+                </span>
+                <span className="@max-[44rem]:hidden">
+                    <MonthStepper />
+                </span>
+                <Button onClick={onPrimary} type="button" variant="default">
+                    {primary}
+                </Button>
+                <DetailMenu categoryId={categoryId} line={line} name={name} search={search} />
+            </div>
+        </PageBar>
+    );
+}
+
+interface KpiItem {
+    id: string;
+    label: ReactNode;
+    tone?: string;
+    value: ReactNode;
+}
+
+function Kpis({ items }: { items: readonly KpiItem[] }) {
+    return (
+        <dl className="border-app-rule @[44rem]:[&>div+div]:border-app-rule grid grid-cols-2 gap-x-4 gap-y-4 border-b pb-4 @[44rem]:grid-cols-4 @[44rem]:gap-0 @[44rem]:[&>div]:px-5 @[44rem]:[&>div+div]:border-s @[44rem]:[&>div:first-child]:ps-0 @[44rem]:[&>div:last-child]:pe-0">
+            {items.map((item) => (
+                <div className="min-w-0" key={item.id}>
+                    <dt className="text-muted-foreground text-app-label font-medium">{item.label}</dt>
+                    <dd
+                        className={cn(
+                            "dash-figure text-app-heading mt-1 font-semibold tracking-tight [overflow-wrap:anywhere]",
+                            item.tone
+                        )}
+                    >
+                        {item.value}
+                    </dd>
+                </div>
+            ))}
+        </dl>
+    );
+}
+
+function LineKpis({
+    detail,
+    isOverall,
+    line,
+    periodKey,
+    plan,
+}: {
+    detail: BudgetDetail;
+    isOverall: boolean;
+    line: BudgetLine;
+    periodKey: string;
+    plan?: PlanFigures;
+}) {
+    const copy = useIntlayer("dashboard-budget-detail");
+    const { ledger } = useDashboard();
+    const money = useMoney();
+    const names = useMonthNames();
+    const limit = line.standing.effectiveLimit;
+    const { spent } = detail;
+    const left = round(ledger, limit - spent);
+    const closedPlan = detail.phase === "closed" && !isOverall && plan;
+    const fourthLabel = closedPlan ? copy.kpi.monthPlan({ month: names.month(periodKey) }) : copy.kpi.forecast;
+    const fourthValue = closedPlan
+        ? money(plan.planned)
+        : money(detail.phase === "current" ? (line.forecast ?? spent) : spent);
+    return (
+        <Kpis
+            items={[
+                { id: "spent", label: copy.kpi.spent, value: money(spent) },
+                { id: "limit", label: copy.kpi.limit, value: money(limit) },
+                {
+                    id: "left",
+                    label: copy.kpi.left,
+                    tone: left < 0 ? "text-app-danger-text" : undefined,
+                    value: money(left),
+                },
+                { id: "fourth", label: fourthLabel, value: fourthValue },
+            ]}
+        />
+    );
+}
+
+function OpenKpis({ detail }: { detail: BudgetDetail }) {
+    const copy = useIntlayer("dashboard-budget-detail");
+    const money = useMoney();
+    const percent = new Intl.NumberFormat(useNumberLocale(), { maximumFractionDigits: 1, style: "percent" });
+    return (
+        <Kpis
+            items={[
+                { id: "spent", label: copy.kpi.spent, value: money(detail.spent) },
+                { id: "share", label: copy.kpi.share, value: percent.format(detail.share) },
+                {
+                    id: "typical",
+                    label: copy.kpi.typicalMonth,
+                    value: detail.typical.amount === null ? copy.none : money(detail.typical.amount),
+                },
+                { id: "limit", label: copy.kpi.limit, value: copy.none },
+            ]}
+        />
+    );
+}
+
+function AggregateKpis({ detail, overview }: { detail: BudgetDetail; overview: BudgetsOverview }) {
+    const copy = useIntlayer("dashboard-budget-detail");
+    const { ledger } = useDashboard();
+    const money = useMoney();
+    const limit = overview.totals.limits;
+    const { spent } = detail;
+    const left = round(ledger, limit - spent);
+    const { pace } = overview;
+    return (
+        <Kpis
+            items={[
+                { id: "spent", label: copy.kpi.spent, value: money(spent) },
+                { id: "limit", label: copy.kpi.effectiveLimit, value: money(limit) },
+                {
+                    id: "left",
+                    label: copy.kpi.left,
+                    tone: left < 0 ? "text-app-danger-text" : undefined,
+                    value: money(left),
+                },
+                {
+                    id: "forecast",
+                    label: copy.kpi.forecast,
+                    value: money(detail.phase === "current" ? (pace?.forecast ?? spent) : spent),
+                },
+            ]}
+        />
+    );
+}
+
+function Group({ aside, children, title }: { aside?: ReactNode; children: ReactNode; title: ReactNode }) {
+    return (
+        <section className="min-w-0">
+            <header className="border-app-rule flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b pb-2">
+                <h2 className="text-app-title min-w-0 font-semibold tracking-tight [overflow-wrap:anywhere]">
+                    {title}
+                </h2>
+                {aside === undefined || aside === null ? null : (
+                    <div className="text-muted-foreground text-app-caption min-w-0 text-end [overflow-wrap:anywhere]">
+                        {aside}
+                    </div>
+                )}
+            </header>
+            {children}
+        </section>
+    );
+}
+
+function DetailRow({
+    children,
+    label,
+    plain = false,
+    tone,
+}: {
+    children: ReactNode;
+    label: ReactNode;
+    plain?: boolean;
+    tone?: string;
+}) {
+    return (
+        <div className="border-app-rule flex min-h-10.5 items-center justify-between gap-3 border-b py-2 last:border-b-0">
+            <dt className="text-app-body min-w-0 [overflow-wrap:anywhere]">{label}</dt>
+            <dd
+                className={cn(
+                    "text-app-body min-w-0 text-end [overflow-wrap:anywhere]",
+                    !plain && "dash-figure",
+                    tone ?? "text-app-ink"
+                )}
+            >
+                {children}
+            </dd>
+        </div>
+    );
+}
+
+function PaceSection({
+    detail,
+    forecast,
+    limit,
+    spent,
+    title,
+}: {
+    detail: BudgetDetail;
+    forecast: number | null;
+    limit: number | null;
+    spent: number;
+    title?: ReactNode;
+}) {
+    const copy = useIntlayer("dashboard-budget-detail");
+    const { ledger } = useDashboard();
+    const money = useMoney();
+    const percent = wholePercentFormat(useNumberLocale());
+    const hasLimit = limit !== null && limit > 0;
+    const used = hasLimit ? spent / limit : null;
+    const heading = detail.phase === "closed" ? copy.closed : (title ?? copy.spendingPace);
+    const total = daysBetween(detail.window.from, detail.window.to) + 1;
+    return (
+        <Group
+            aside={used === null || detail.phase === "closed" ? undefined : copy.used({ percent: percent(used) })}
+            title={heading}
+        >
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 pt-3 pb-2">
+                <code className="dash-figure text-app-label text-app-ink">
+                    {hasLimit ? `${money(spent)} / ${money(limit)}` : money(spent)}
+                </code>
+                <div className="text-muted-foreground text-app-caption flex flex-wrap items-center gap-x-4 gap-y-1">
+                    <span className="flex items-center gap-1.5">
+                        <i aria-hidden className="bg-app-ink block h-0.5 w-4 rounded-full" />
+                        {copy.kpi.spent}
+                    </span>
+                    {hasLimit ? (
+                        <span className="flex items-center gap-1.5">
+                            <i aria-hidden className="border-app-muted block w-4 border-t border-dashed" />
+                            {copy.evenPace}
+                        </span>
+                    ) : null}
+                </div>
+            </div>
+            <PaceChart
+                currency={ledger.currency}
+                daily={detail.daily}
+                forecast={detail.phase === "current" ? forecast : null}
+                from={detail.window.from}
+                label={copy.spendingPace.value}
+                limit={hasLimit ? limit : null}
+                today={ledger.today}
+                total={total}
+            />
+        </Group>
+    );
+}
+
+function CarrySwitch({ line }: { line: BudgetLine }) {
+    const copy = useIntlayer("dashboard-budget-detail");
     const { ledger } = useDashboard();
     const db = useLedgerDb();
     const committer = useLedgerCommitter();
-    const money = useMoney();
-    const date = useDateFormat();
-    const name = useDetailName()(detail);
-    const percent = wholePercentFormat(useNumberLocale());
-    const typicalNote = useTypicalNote();
-    const { budget } = line;
-    const ratio = line.standing.effectiveLimit > 0 ? detail.spent / line.standing.effectiveLimit : 0;
-    const from =
-        budget.startDate === null
-            ? line.standing.from
-            : new Date(budget.startDate + ledger.offsetAt(budget.startDate)).toISOString().slice(0, 10);
     const carry = (rollover: boolean) => {
         const books = ledgerBooks(db);
         const fresh = (line.table === "budgets" ? books.budgets : books.mainBudget).find(
@@ -413,135 +571,443 @@ function BudgetCard({ detail, line }: { detail: BudgetDetail; line: BudgetLine }
         }
         const draft = { amount: null, name: fresh.name ?? "", rollover, startDay: null, type: fresh.type };
         void committer.commit([editedBudget({ ...ledger, books }, line.table, fresh, draft, Date.now())], {
-            failed: copy.form.failed.value,
+            failed: copy.failed.value,
         });
+        toast(rollover ? copy.toast.carryOn.value : copy.toast.carryOff.value);
     };
+    return <Switch aria-label={copy.carryOver.value} checked={line.budget.rollover} onCheckedChange={carry} />;
+}
+
+function LimitSection({ line }: { line: BudgetLine }) {
+    const copy = useIntlayer("dashboard-budget-detail");
+    const { ledger } = useDashboard();
+    const money = useMoney();
+    const date = useDateFormat();
+    const cadence = cadenceOf(line.budget.type);
+    const since =
+        line.budget.startDate === null
+            ? line.standing.from
+            : new Date(line.budget.startDate + ledger.offsetAt(line.budget.startDate)).toISOString().slice(0, 10);
+    const sinceLabel = copy.from({
+        date: cadence === "day" || cadence === "week" ? date.day(since) : date.full(since),
+    });
+    const chain = line.budget.rollover
+        ? copy.chain.carried({
+              base: money(line.base),
+              carry: money(line.carry),
+              limit: money(line.effective),
+          })
+        : copy.chain.plain({ amount: money(line.base), cadence: copy.unit[cadence] });
     return (
-        <Frame className="min-w-0">
-            <CardHead aside={<DetailMenu line={line} name={name} />} title={copy.detail.budget} />
-            <Frame.Panel className="px-4 pt-4 pb-1.5">
-                <Fact label={copy.detail.limit}>
-                    <span className="dash-figure">{money(line.standing.limit)}</span>
-                </Fact>
-                <Fact label={copy.detail.every}>{copy.cadence[cadenceOf(budget.type)]}</Fact>
-                <Fact label={copy.detail.from}>
-                    <span className="dash-figure">{date.full(from)}</span>
-                </Fact>
-                <Fact label={copy.kpi.typical}>
-                    <span className="flex min-w-0 flex-col items-end gap-0.5">
-                        <span className="dash-figure">{money(detail.typical.amount ?? 0)}</span>
-                        {typicalNote(detail)}
-                    </span>
-                </Fact>
-                <Fact label={copy.columns.usage}>
-                    <span className="dash-figure">{percent(ratio)}</span>
-                </Fact>
-                <Fact label={copy.detail.carryOver}>
-                    <Switch
-                        aria-label={copy.detail.carryOver.value}
-                        checked={budget.rollover}
-                        onCheckedChange={carry}
-                    />
-                </Fact>
-                {detail.phase === "closed" ? (
-                    <p className="text-muted-foreground text-app-caption border-t pt-2.5 pb-1.5">
-                        {copy.detail.closedNote}
-                    </p>
-                ) : (
-                    <Fact label={copy.detail.name}>
-                        <span className="min-w-0 [overflow-wrap:anywhere]">{line.customName ?? name}</span>
-                    </Fact>
-                )}
-            </Frame.Panel>
-        </Frame>
+        <Group aside={sinceLabel} title={copy.kpi.limit}>
+            <dl>
+                <div className="border-app-rule border-b py-3">
+                    <dd>
+                        <code className="dash-figure text-app-label text-app-ink [overflow-wrap:anywhere] whitespace-normal">
+                            {chain}
+                        </code>
+                    </dd>
+                </div>
+                <DetailRow label={copy.carryOver}>
+                    <CarrySwitch line={line} />
+                </DetailRow>
+            </dl>
+        </Group>
     );
 }
 
-function HistoryCard({ detail }: { detail: BudgetDetail }) {
-    const copy = useIntlayer("dashboard-budgets");
-    const { ledger } = useDashboard();
-    const { whole } = useWholeMoney(ledger.currency);
-    const names = useWindowNames();
-    const { line } = detail;
-    const cadence = cadenceOf(line?.budget.type ?? 0);
-    const bars = detail.history.map((window) => ({
-        key: window.from,
-        label: names.bar(window.from, cadence),
-        spent: window.spent,
-    }));
-    const limit = line?.standing.effectiveLimit ?? null;
-    const over = detail.history.filter((window) => window.limit !== null && window.spent > window.limit).length;
-    const height = line ? HISTORY_HEIGHT : OPEN_HISTORY_HEIGHT;
+function PlanSection({ plan, periodKey }: { plan: PlanFigures; periodKey: string }) {
+    const copy = useIntlayer("dashboard-budget-detail");
+    const names = useMonthNames();
+    const money = useMoney();
     return (
-        <Frame className={`min-w-0 ${line ? "flex-1" : ""}`}>
-            <CardHead
-                aside={
-                    line ? (
-                        <span className="text-muted-foreground text-app-label">
-                            {copy.detail.overCount({ count: over, total: detail.history.length })}
-                        </span>
-                    ) : null
-                }
-                title={copy.detail.lastSix[cadence]}
-            />
-            <Frame.Panel className={line ? "px-4 pb-2" : "px-4"}>
-                <HistoryBars
-                    animate
-                    bars={bars}
-                    color={detail.color}
-                    height={height}
-                    limit={limit}
-                    selected={detail.selected}
-                />
-            </Frame.Panel>
-            {line ? (
-                <Frame.Panel className="max-sm:[&_tr>*]:text-app-caption! p-0 max-sm:[&_tr>*]:px-2!">
-                    <DataTable
-                        head={[copy.columns.window[cadence], copy.columns.spent, copy.columns.against]}
-                        numbers={1}
+        <Group aside={names.month(periodKey)} title={copy.plan}>
+            <dl>
+                <DetailRow label={copy.planned}>{money(plan.planned)}</DetailRow>
+                <DetailRow label={copy.planLeft} tone={plan.left < 0 ? "text-app-danger-text" : undefined}>
+                    {money(plan.left)}
+                </DetailRow>
+            </dl>
+        </Group>
+    );
+}
+
+function SpendingSection({ detail, periodKey, plan }: { detail: BudgetDetail; periodKey: string; plan: PlanFigures }) {
+    const copy = useIntlayer("dashboard-budget-detail");
+    const names = useMonthNames();
+    const money = useMoney();
+    return (
+        <Group title={copy.spending}>
+            <dl>
+                <DetailRow label={copy.thisMonth}>{money(detail.spent)}</DetailRow>
+                <DetailRow label={copy.kpi.typicalMonth}>
+                    {detail.typical.amount === null ? copy.none : money(detail.typical.amount)}
+                </DetailRow>
+                <DetailRow label={copy.kpi.monthPlan({ month: names.month(periodKey) })}>
+                    {money(plan.planned)}
+                </DetailRow>
+                <DetailRow label={copy.kpi.limit} plain>
+                    {copy.none}
+                </DetailRow>
+            </dl>
+        </Group>
+    );
+}
+
+function CategoryTotalsSection({ overview }: { overview: BudgetsOverview }) {
+    const copy = useIntlayer("dashboard-budget-detail");
+    const money = useMoney();
+    const categoryName = useCategoryName();
+    const nameOf = (line: BudgetLine) =>
+        line.customName ??
+        (line.categoryId === null
+            ? copy.overall.value
+            : categoryName({ id: line.categoryId, name: line.categoryName }));
+    if (overview.lines.length === 0) {
+        return null;
+    }
+    return (
+        <Group title={copy.categoryTotals}>
+            <ul>
+                {overview.lines.map((line) => (
+                    <li
+                        className="border-app-rule flex min-h-10.5 items-center justify-between gap-3 border-b py-2 last:border-b-0"
+                        key={`${line.table}:${line.id}`}
                     >
-                        {detail.history.toReversed().map((window) => {
-                            const left = window.limit === null ? null : window.limit - window.spent;
-                            let against: ReactNode = copy.none;
-                            if (left !== null) {
-                                against =
-                                    left >= 0
-                                        ? copy.status.under({ amount: whole(left) })
-                                        : copy.status.over({ amount: whole(-left) });
-                            }
-                            let tone = "text-muted-foreground";
-                            if (left !== null) {
-                                tone = left >= 0 ? "text-app-income" : "text-app-spend";
-                            }
-                            return (
-                                <Table.Row key={window.from}>
-                                    <Cell>{names.bar(window.from, cadence)}</Cell>
-                                    <Cell className="font-normal" figure>
-                                        {whole(window.spent)}
-                                    </Cell>
-                                    <Cell className={`font-normal ${tone}`} figure>
-                                        {against}
-                                    </Cell>
-                                </Table.Row>
-                            );
-                        })}
-                    </DataTable>
-                </Frame.Panel>
-            ) : null}
-        </Frame>
+                        <span className="flex min-w-0 items-center gap-2.25">
+                            <Dot color={line.color} />
+                            <span className="text-app-body min-w-0 [overflow-wrap:anywhere]">{nameOf(line)}</span>
+                        </span>
+                        <span className="dash-figure text-app-body shrink-0 text-end">{money(line.effective)}</span>
+                    </li>
+                ))}
+            </ul>
+        </Group>
+    );
+}
+
+function HistorySection({ cadence, detail, showLeft }: { cadence: Cadence; detail: BudgetDetail; showLeft: boolean }) {
+    const copy = useIntlayer("dashboard-budget-detail");
+    const { ledger } = useDashboard();
+    const money = useMoney();
+    const label = useWindowLabel();
+    const maxSpent = Math.max(1, ...detail.history.map((window) => window.spent));
+    const top = maxSpent * 1.05;
+    return (
+        <Group aside={showLeft ? copy.spentLeft : copy.kpi.spent} title={copy.lastSix[cadence]}>
+            <div>
+                {detail.history.map((window) => {
+                    const left = window.limit === null ? null : round(ledger, window.limit - window.spent);
+                    const rowLabel = label(window.from, cadence);
+                    return (
+                        <div
+                            className={cn(
+                                "border-app-rule text-app-label grid min-h-9 items-center gap-2 border-b last:border-b-0",
+                                showLeft
+                                    ? "grid-cols-[49px_minmax(0,1fr)_auto_auto] @[26rem]:grid-cols-[54px_minmax(0,1fr)_82px_82px]"
+                                    : "grid-cols-[49px_minmax(0,1fr)_auto] @[26rem]:grid-cols-[54px_minmax(0,1fr)_82px]"
+                            )}
+                            key={window.from}
+                        >
+                            <span className="text-muted-foreground truncate">{rowLabel}</span>
+                            <Meter
+                                className="h-1.5"
+                                color={detail.color}
+                                label={`${rowLabel} ${money(window.spent)}`}
+                                limit={top}
+                                spent={window.spent}
+                            />
+                            <span className="dash-figure text-end whitespace-nowrap">{money(window.spent)}</span>
+                            {showLeft ? (
+                                <span
+                                    className={cn(
+                                        "dash-figure text-end whitespace-nowrap",
+                                        left !== null && left < 0 ? "text-app-danger-text" : ""
+                                    )}
+                                >
+                                    {left === null ? "" : money(left)}
+                                </span>
+                            ) : null}
+                        </div>
+                    );
+                })}
+            </div>
+        </Group>
+    );
+}
+
+function TransactionsSection({ detail }: { detail: BudgetDetail }) {
+    const copy = useIntlayer("dashboard-budget-detail");
+    const { ledger } = useDashboard();
+    const money = useMoney();
+    const date = useDateFormat();
+    const categoryName = useCategoryName();
+    const rows = detail.rows.slice(0, RECENT_ROWS);
+    const fallback = detail.categoryId === OVERALL ? null : categoryName({ id: detail.categoryId, name: detail.name });
+    const search = transactionSearchOf(detail);
+    const merchantOf = (row: BudgetDetail["rows"][number]) => {
+        const note = row.note.trim();
+        if (note !== "") {
+            return note;
+        }
+        if (fallback !== null) {
+            return fallback;
+        }
+        const name = ledger.categories.get(row.topId)?.name ?? "";
+        return name === "" ? copy.none.value : categoryName({ id: row.topId, name });
+    };
+    return (
+        <Group
+            aside={
+                <Link
+                    className="text-app-ink text-app-label focus-visible:ring-ring rounded-sm font-medium hover:underline focus-visible:ring-2 focus-visible:outline-none"
+                    search={search}
+                    to="/transactions"
+                    viewTransition={viewTransition("push-left")}
+                >
+                    {copy.viewAll}
+                </Link>
+            }
+            title={copy.transactions}
+        >
+            {rows.length === 0 ? (
+                <p className="text-muted-foreground text-app-body py-3">{copy.noSpending}</p>
+            ) : (
+                <ul>
+                    {rows.map((row) => (
+                        <li
+                            className="border-app-rule relative flex min-h-9.5 items-center justify-between gap-3 border-b last:border-b-0"
+                            key={row.id}
+                        >
+                            <Link
+                                className="text-app-body focus-visible:ring-ring flex min-w-0 flex-1 items-center gap-2 rounded-sm outline-none after:absolute after:inset-0 focus-visible:ring-2"
+                                search={{ entry: row.id }}
+                                to="/transactions"
+                                viewTransition={viewTransition("push-left")}
+                            >
+                                <span className="shrink-0 whitespace-nowrap">{date.day(row.day)}</span>
+                                <span className="min-w-0 truncate">{merchantOf(row)}</span>
+                            </Link>
+                            <span className="dash-figure text-app-body shrink-0 whitespace-nowrap">
+                                {money(-row.amount)}
+                            </span>
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </Group>
+    );
+}
+
+function useChanged(key: string) {
+    const [seen, setSeen] = useState(key);
+    const [changed, setChanged] = useState(false);
+    if (seen !== key) {
+        setSeen(key);
+        setChanged(true);
+    }
+    return changed ? "dissolve" : undefined;
+}
+
+function DetailLayout({
+    header,
+    history,
+    kpis,
+    limit,
+    pace,
+    plan,
+    transactions,
+    viewKey,
+}: {
+    header: ReactNode;
+    history: ReactNode;
+    kpis: ReactNode;
+    limit: ReactNode | null;
+    pace: ReactNode | null;
+    plan: ReactNode | null;
+    transactions: ReactNode;
+    viewKey: string;
+}) {
+    const motion = useChanged(viewKey);
+    return (
+        <main className="@container flex min-h-full min-w-0 flex-col px-4 pb-6 sm:px-6">
+            <div className="border-app-rule border-b">{header}</div>
+            <div className="mt-5 flex min-w-0 flex-1 flex-col gap-5" data-motion={motion} key={viewKey}>
+                {kpis}
+                <div className="flex min-w-0 flex-col gap-5 @[54rem]:grid @[54rem]:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] @[54rem]:gap-x-8 @[54rem]:gap-y-0">
+                    <div className="contents @[54rem]:flex @[54rem]:min-w-0 @[54rem]:flex-col @[54rem]:gap-5">
+                        {pace ? <div className="order-1 @[54rem]:order-0">{pace}</div> : null}
+                        <div className="order-5 @[54rem]:order-0">{transactions}</div>
+                    </div>
+                    <div className="contents @[54rem]:flex @[54rem]:min-w-0 @[54rem]:flex-col @[54rem]:gap-5">
+                        {limit ? <div className="order-2 @[54rem]:order-0">{limit}</div> : null}
+                        {plan ? <div className="order-3 @[54rem]:order-0">{plan}</div> : null}
+                        <div className="order-4 @[54rem]:order-0">{history}</div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    );
+}
+
+function openForecast(ledger: Pick<Ledger, "currency" | "today">, detail: BudgetDetail) {
+    if (detail.phase !== "current" || detail.spent <= 0) {
+        return null;
+    }
+    const pace = linePace(
+        {
+            effectiveLimit: Number.POSITIVE_INFINITY,
+            from: detail.window.from,
+            spent: detail.spent,
+            to: detail.window.to,
+        },
+        ledger.today
+    );
+    return pace.projected === null ? null : round(ledger, pace.projected);
+}
+
+function CategoryPage({
+    detail,
+    nav,
+    periodKey,
+}: {
+    detail: BudgetDetail;
+    nav: ReturnType<typeof useBudgetPeers>;
+    periodKey: string;
+}) {
+    const { ledger } = useDashboard();
+    const categoryName = useCategoryName();
+    const range = useRangeLabel();
+    const plan = useCategoryPlan(detail.categoryId, periodKey);
+    const name = detail.line?.customName ?? categoryName({ id: detail.categoryId, name: detail.name });
+    const { line } = detail;
+    const cadence = line ? cadenceOf(line.budget.type) : "month";
+    const search = transactionSearchOf(detail);
+    const chartTitle = cadence === "month" ? undefined : range(detail.window.from, detail.window.to);
+    const pace =
+        detail.phase === "ahead" ? null : (
+            <PaceSection
+                detail={detail}
+                forecast={line ? line.forecast : openForecast(ledger, detail)}
+                limit={line ? line.standing.effectiveLimit : null}
+                spent={detail.spent}
+                title={chartTitle}
+            />
+        );
+    return (
+        <DetailLayout
+            header={<DetailHeader categoryId={detail.categoryId} line={line} name={name} nav={nav} search={search} />}
+            history={<HistorySection cadence={cadence} detail={detail} showLeft={line !== null} />}
+            kpis={
+                line ? (
+                    <LineKpis detail={detail} isOverall={false} line={line} periodKey={periodKey} plan={plan} />
+                ) : (
+                    <OpenKpis detail={detail} />
+                )
+            }
+            limit={line ? <LimitSection line={line} /> : null}
+            pace={pace}
+            plan={
+                line ? (
+                    <PlanSection plan={plan} periodKey={periodKey} />
+                ) : (
+                    <SpendingSection detail={detail} periodKey={periodKey} plan={plan} />
+                )
+            }
+            transactions={<TransactionsSection detail={detail} />}
+            viewKey={`${periodKey}:${detail.categoryId}`}
+        />
+    );
+}
+
+function OverallLinePage({
+    detail,
+    line,
+    nav,
+    periodKey,
+}: {
+    detail: BudgetDetail;
+    line: BudgetLine;
+    nav: ReturnType<typeof useBudgetPeers>;
+    periodKey: string;
+}) {
+    const copy = useIntlayer("dashboard-budget-detail");
+    const cadence = cadenceOf(line.budget.type);
+    const search = transactionSearchOf(detail);
+    const pace =
+        detail.phase === "ahead" ? null : (
+            <PaceSection
+                detail={detail}
+                forecast={line.forecast}
+                limit={line.standing.effectiveLimit}
+                spent={detail.spent}
+            />
+        );
+    return (
+        <DetailLayout
+            header={
+                <DetailHeader categoryId={OVERALL} line={line} name={copy.overall.value} nav={nav} search={search} />
+            }
+            history={<HistorySection cadence={cadence} detail={detail} showLeft />}
+            kpis={<LineKpis detail={detail} isOverall line={line} periodKey={periodKey} />}
+            limit={<LimitSection line={line} />}
+            pace={pace}
+            plan={null}
+            transactions={<TransactionsSection detail={detail} />}
+            viewKey={`${periodKey}:${OVERALL}`}
+        />
+    );
+}
+
+function AllBudgetsPage({
+    detail,
+    nav,
+    overview,
+    periodKey,
+}: {
+    detail: BudgetDetail;
+    nav: ReturnType<typeof useBudgetPeers>;
+    overview: BudgetsOverview;
+    periodKey: string;
+}) {
+    const copy = useIntlayer("dashboard-budget-detail");
+    const search = transactionSearchOf(detail);
+    const pace =
+        detail.phase === "ahead" ? null : (
+            <PaceSection
+                detail={detail}
+                forecast={overview.pace?.forecast ?? null}
+                limit={overview.totals.limits}
+                spent={detail.spent}
+            />
+        );
+    return (
+        <DetailLayout
+            header={
+                <DetailHeader categoryId={OVERALL} line={null} name={copy.allBudgets.value} nav={nav} search={search} />
+            }
+            history={<HistorySection cadence="month" detail={detail} showLeft />}
+            kpis={<AggregateKpis detail={detail} overview={overview} />}
+            limit={<CategoryTotalsSection overview={overview} />}
+            pace={pace}
+            plan={null}
+            transactions={<TransactionsSection detail={detail} />}
+            viewKey={`${periodKey}:${OVERALL}`}
+        />
     );
 }
 
 function NotFound() {
-    const { back, detail, title } = useIntlayer("dashboard-budgets");
+    const copy = useIntlayer("dashboard-budget-detail");
+    const { title } = useIntlayer("dashboard-budgets");
     return (
         <main className="min-w-0 px-4 pb-5 sm:px-6">
             <PageBar title={title} />
             <SlotNotFound
                 back="/budgets"
-                label={back}
+                label={copy.back}
                 search
-                title={detail.notFound}
+                title={copy.notFound}
                 viewTransition={viewTransition("push-left", { back: true })}
             />
         </main>
@@ -551,29 +1017,27 @@ function NotFound() {
 function DetailPage({ categoryId }: { categoryId: string }) {
     const { ledger } = useDashboard();
     const { period } = useBudgetMonth();
+    const nav = useBudgetPeers(categoryId);
+    if (categoryId === OVERALL) {
+        const detail = overallDetail(ledger, period);
+        if (detail?.line) {
+            return <OverallLinePage detail={detail} line={detail.line} nav={nav} periodKey={period.key} />;
+        }
+        const overview = budgetsOverview(ledger, period);
+        return (
+            <AllBudgetsPage
+                detail={allBudgetsDetail(ledger, period)}
+                nav={nav}
+                overview={overview}
+                periodKey={period.key}
+            />
+        );
+    }
     const detail = budgetDetail(ledger, categoryId, period);
     if (!detail) {
         return <NotFound />;
     }
-    const { line } = detail;
-    return (
-        <main className="@container flex min-h-full min-w-0 flex-col px-4 pb-5 sm:px-6">
-            <DetailBar detail={detail} />
-            <div className="mt-2 flex flex-1 flex-col gap-4" data-motion="dissolve" key={period.key}>
-                {line ? <LimitKpis detail={detail} line={line} /> : <OpenKpis detail={detail} />}
-                <div className="grid min-w-0 gap-4 @[54rem]:grid-cols-[minmax(0,1.86fr)_minmax(0,1fr)]">
-                    <div className="flex min-w-0 flex-col gap-4">
-                        {line ? <PaceCard detail={detail} line={line} /> : null}
-                        <TransactionsCard detail={detail} />
-                    </div>
-                    <div className="flex min-w-0 flex-col gap-4">
-                        {line ? <BudgetCard detail={detail} line={line} /> : null}
-                        <HistoryCard detail={detail} />
-                    </div>
-                </div>
-            </div>
-        </main>
-    );
+    return <CategoryPage detail={detail} nav={nav} periodKey={period.key} />;
 }
 
 export function BudgetDetailScreen({ categoryId }: { categoryId: string }) {

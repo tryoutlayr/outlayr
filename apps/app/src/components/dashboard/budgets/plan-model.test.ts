@@ -1,4 +1,6 @@
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
+import { projectYear } from "@outlayr/money/year-plan";
+import type { YearPlanInput } from "@outlayr/money/year-plan";
 import { describe, expect, it } from "vite-plus/test";
 
 import { prepareLedger } from "@/lib/dashboard-series-ledger";
@@ -6,7 +8,7 @@ import type { LedgerBooks } from "@/lib/ledger-books";
 import type { Schedule, Seed } from "@/lib/recurring";
 import { categoryRow, transactionRow, transactionSplitRow } from "@/lib/test-ledger";
 
-import { yearPlanOf } from "./plan-model";
+import { monthOverPlan, yearGroupCell, yearPlanOf, yearSpendingCell } from "./plan-model";
 
 const at = (iso: string) => Date.parse(iso);
 const NOW = at("2026-11-10T15:00:00Z");
@@ -137,5 +139,71 @@ describe("yearPlanOf with split entries", () => {
             ["food", 140],
             ["home", 60],
         ]);
+    });
+});
+
+describe("annual plan footing", () => {
+    const input: YearPlanInput = {
+        budgets: new Map(),
+        categories: [{ id: "food", income: false }],
+        firstDayOfMonth: 1,
+        flows: [
+            { amount: 70, categoryId: "food", date: new Date(Date.UTC(2026, 0, 5, 12)), income: false },
+            { amount: 150, categoryId: "food", date: new Date(Date.UTC(2026, 11, 5, 12)), income: false },
+        ],
+        goals: [],
+        now: new Date(Date.UTC(2026, 11, 18, 12)),
+        plans: new Map([
+            [
+                "food",
+                new Map([
+                    [202_601, 100],
+                    [202_612, 100],
+                ]),
+            ],
+        ]),
+        scheduled: [],
+        year: 2026,
+        zone: { offsetAt: () => 0, timeZone: "UTC" },
+    };
+    const { months } = projectYear(input);
+    const monthOf = (key: number) => {
+        const month = months.find((candidate) => candidate.key === key);
+        if (!month) {
+            throw new Error(`month ${key} missing`);
+        }
+        return month;
+    };
+    const january = monthOf(202_601);
+    const december = monthOf(202_612);
+
+    it("shows actual in a closed month and plan in the running month", () => {
+        expect(january.status).toBe("closed");
+        expect(yearSpendingCell(january, january.categories[0])).toBe(70);
+        expect(yearSpendingCell(december, december.categories[0])).toBe(100);
+        expect(yearGroupCell(december, december.categories[0])).toBe(150);
+    });
+
+    it("adds over plan so the December category cells reach the Spending row", () => {
+        expect(december.status).toBe("current");
+        expect(december.outPlanned).toBe(100);
+        expect(december.out).toBe(150);
+        expect(monthOverPlan(december)).toBe(50);
+        const plannedCells = december.categories.reduce(
+            (sum, cellEntry) => sum + (yearSpendingCell(december, cellEntry) ?? 0),
+            0
+        );
+        expect(plannedCells + monthOverPlan(december)).toBe(december.out);
+    });
+
+    it("does not report over plan for a closed or future month", () => {
+        expect(monthOverPlan(january)).toBe(0);
+        const november = projectYear({ ...input, now: new Date(Date.UTC(2026, 10, 18, 12)) });
+        const ahead = november.months.find((month) => month.key === 202_612);
+        if (!ahead) {
+            throw new Error("december missing");
+        }
+        expect(ahead.status).toBe("ahead");
+        expect(monthOverPlan(ahead)).toBe(0);
     });
 });
