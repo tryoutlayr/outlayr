@@ -144,6 +144,7 @@
     --color-app-highlight: color-mix(in oklab, var(--color-app-ink) 6%, transparent);
     --color-app-highlight-spend: color-mix(in oklab, var(--color-app-spend) 9%, transparent);
     --color-app-danger: oklch(0.56 0.218 21);
+    --color-app-danger-text: var(--app-danger-text);
     /* The floating sidebar stays on the dark palette in both themes. */
     --color-sidebar: #151411;
     --color-sidebar-foreground: #fafaf9;
@@ -153,6 +154,15 @@
     --color-sidebar-accent-foreground: #fafaf9;
     --color-sidebar-border: #393832;
     --color-sidebar-ring: var(--color-app-tint);
+}
+
+/* Over-limit and negative amounts: crimson at hue 21 so they never read as the vermilion tint. */
+:root {
+    --app-danger-text: oklch(0.5 0.19 21);
+}
+
+:root[data-theme="dark"] {
+    --app-danger-text: oklch(0.72 0.16 21);
 }
 
 :root[data-theme="dark"] :is(.app-shell, [data-sonner-toaster]) {
