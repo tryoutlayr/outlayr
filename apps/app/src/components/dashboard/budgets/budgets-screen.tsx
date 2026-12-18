@@ -775,9 +775,9 @@ function OpenRow({ line }: { line: OpenLine }) {
                 <span className="min-w-0 [overflow-wrap:anywhere] whitespace-normal">{name}</span>
             </Link>
             <span className="dash-figure text-app-body shrink-0 whitespace-nowrap">{money(line.spent)}</span>
-            <span className="relative z-10 flex w-22.5 shrink-0 justify-end">
+            <span className="flex w-22.5 shrink-0 justify-end">
                 <Button
-                    className={OPEN_ACTION}
+                    className={`${OPEN_ACTION} relative z-10`}
                     onClick={() => open({ categoryId: line.categoryId, kind: "new" })}
                     size="sm"
                     type="button"
