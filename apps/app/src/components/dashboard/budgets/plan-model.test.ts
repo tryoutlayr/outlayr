@@ -8,7 +8,7 @@ import type { LedgerBooks } from "@/lib/ledger-books";
 import type { Schedule, Seed } from "@/lib/recurring";
 import { categoryRow, transactionRow, transactionSplitRow } from "@/lib/test-ledger";
 
-import { monthOverPlan, yearGroupCell, yearPlanOf, yearSpendingCell } from "./plan-model";
+import { monthOverPlan, trimPlan, yearGroupCell, yearPlanOf, yearSpendingCell } from "./plan-model";
 
 const at = (iso: string) => Date.parse(iso);
 const NOW = at("2026-11-10T15:00:00Z");
@@ -123,6 +123,20 @@ const schedule: Schedule = {
 describe("yearPlanOf with split entries", () => {
     const plan = yearPlanOf(prepareLedger(books, NOW), [schedule], [], 2026);
 
+    it("keeps a late Caracas entry in December when the UTC date has crossed the year", () => {
+        const instant = at("2027-01-01T02:00:00Z");
+        const ledger = prepareLedger(
+            {
+                ...books,
+                appMeta: [{ key: "timeZone", value: "America/Caracas" }],
+                transactions: [entry("dinner", "2027-01-01T01:00:00Z", 40, "food")],
+            },
+            instant
+        );
+        const { projection } = yearPlanOf(ledger, [], [], 2026);
+        expect(projection.months.at(-1)).toMatchObject({ status: "current", outActual: 40 });
+    });
+
     it("splits the logged flow under each part's category", () => {
         expect(plan.input.flows.map((flow) => [flow.categoryId, flow.amount])).toStrictEqual([
             ["food", 70],
@@ -176,6 +190,40 @@ describe("annual plan footing", () => {
     };
     const january = monthOf(202_601);
     const december = monthOf(202_612);
+
+    it("trims each open month only down to its own actual without raising smaller plans", () => {
+        const plan = (planned: number, actual: number) =>
+            projectYear({
+                ...input,
+                now: new Date(Date.UTC(2026, 6, 15)),
+                flows: [{ amount: actual, categoryId: "food", date: new Date(Date.UTC(2026, 6, 2)), income: false }],
+                plans: new Map([
+                    [
+                        "food",
+                        new Map([
+                            [202_606, 300],
+                            [202_607, planned],
+                            [202_608, 200],
+                            [202_609, 300],
+                        ]),
+                    ],
+                ]),
+            }).months;
+        const august = new Map([[202_608, 150]]);
+        expect(trimPlan(plan(50, 0), "food", 150, 202_608)).toMatchObject({ changes: august, saves: 50 });
+        expect(trimPlan(plan(200, 210), "food", 150, 202_608)).toMatchObject({ changes: august, saves: 50 });
+        expect(trimPlan(plan(200, 170), "food", 150, 202_608)).toMatchObject({
+            changes: new Map([
+                [202_607, 170],
+                [202_608, 150],
+            ]),
+            saves: 80,
+        });
+    });
+
+    it("keeps a half-unit overage in the spending reconciliation", () => {
+        expect(monthOverPlan({ ...december, out: 100.5 })).toBe(0.5);
+    });
 
     it("shows actual in a closed month and plan in the running month", () => {
         expect(january.status).toBe("closed");

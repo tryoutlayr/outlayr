@@ -108,16 +108,30 @@ function useWindowLabel() {
     };
 }
 
-function transactionSearchOf(detail: Pick<BudgetDetail, "categoryId" | "window">) {
-    return detail.categoryId === OVERALL
-        ? { from: detail.window.from, to: detail.window.to }
-        : { category: detail.categoryId, from: detail.window.from, to: detail.window.to };
+function useTransactionSearch(detail: BudgetDetail) {
+    const { ledger } = useDashboard();
+    const { period } = useBudgetMonth();
+    const { from, to } = detail.window;
+    // Transactions supports only top-level categories and one shared range for all their expenses.
+    const ids =
+        detail.categoryId === OVERALL && !detail.line
+            ? budgetsOverview(ledger, period).lines.map((line) => line.categoryId)
+            : [detail.categoryId];
+    const categories = new Set(
+        ids.flatMap((id) => (id === null || id === OVERALL ? [] : [ledger.budgetTargets.get(id)?.topId ?? id]))
+    );
+    return {
+        category: [...categories].join(",") || undefined,
+        from,
+        to: period.to < to ? period.to : to,
+        type: "expenses",
+    };
 }
 
 function useBudgetPeers(categoryId: string) {
     const { ledger } = useDashboard();
     const { period } = useBudgetMonth();
-    const tab = useSearch({ from: "/_account/_app/budgets/$categoryId", select: (search) => search.tab });
+    const tab = useSearch({ strict: false, select: (search) => search.tab });
     const copy = useIntlayer("dashboard-budget-detail");
     const categoryName = useCategoryName();
     const navigate = useNavigate();
@@ -190,7 +204,7 @@ function BudgetSteps({ nav }: { nav: ReturnType<typeof useBudgetPeers> }) {
         <div className="flex items-center gap-0.5">
             <Button
                 aria-label={copy.previousBudget.value}
-                className="text-muted-foreground hover:text-app-ink size-7"
+                className="text-muted-foreground hover:text-app-ink size-app-control"
                 onClick={() => nav.step(-1)}
                 size="icon-sm"
                 type="button"
@@ -203,7 +217,7 @@ function BudgetSteps({ nav }: { nav: ReturnType<typeof useBudgetPeers> }) {
             </span>
             <Button
                 aria-label={copy.nextBudget.value}
-                className="text-muted-foreground hover:text-app-ink size-7"
+                className="text-muted-foreground hover:text-app-ink size-app-control"
                 onClick={() => nav.step(1)}
                 size="icon-sm"
                 type="button"
@@ -224,7 +238,7 @@ function DetailMenu({
     categoryId: string;
     line: BudgetLine | null;
     name: string;
-    search: ReturnType<typeof transactionSearchOf>;
+    search: ReturnType<typeof useTransactionSearch>;
 }) {
     const copy = useIntlayer("dashboard-budget-detail");
     const { open } = useBudgetFlows();
@@ -251,7 +265,7 @@ function DetailMenu({
         );
     }
     return (
-        <RowMenu className="-me-1" label={copy.more({ name }).value}>
+        <RowMenu className="size-app-control -me-1" label={copy.more({ name }).value}>
             <DropdownMenuItem
                 render={<Link search={search} to="/transactions" viewTransition={viewTransition("push-left")} />}
             >
@@ -273,7 +287,7 @@ function DetailHeader({
     line: BudgetLine | null;
     name: string;
     nav: ReturnType<typeof useBudgetPeers>;
-    search: ReturnType<typeof transactionSearchOf>;
+    search: ReturnType<typeof useTransactionSearch>;
 }) {
     const copy = useIntlayer("dashboard-budget-detail");
     const { open } = useBudgetFlows();
@@ -303,7 +317,7 @@ function DetailHeader({
             leading={
                 <Button
                     aria-label={copy.back.value}
-                    className="text-muted-foreground hover:text-app-ink -ms-1.5 size-8"
+                    className="text-muted-foreground hover:text-app-ink size-app-control -ms-1.5"
                     nativeButton={false}
                     render={
                         <Link
@@ -714,7 +728,7 @@ function HistorySection({ cadence, detail, showLeft }: { cadence: Cadence; detai
                                 className="h-1.5"
                                 color={detail.color}
                                 label={`${rowLabel} ${money(window.spent)}`}
-                                limit={top}
+                                limit={window.limit !== null && window.limit > 0 ? window.limit : top}
                                 spent={window.spent}
                             />
                             <span className="dash-figure text-end whitespace-nowrap">{money(window.spent)}</span>
@@ -744,7 +758,7 @@ function TransactionsSection({ detail }: { detail: BudgetDetail }) {
     const categoryName = useCategoryName();
     const rows = detail.rows.slice(0, RECENT_ROWS);
     const fallback = detail.categoryId === OVERALL ? null : categoryName({ id: detail.categoryId, name: detail.name });
-    const search = transactionSearchOf(detail);
+    const search = useTransactionSearch(detail);
     const merchantOf = (row: BudgetDetail["rows"][number]) => {
         const note = row.note.trim();
         if (note !== "") {
@@ -882,7 +896,7 @@ function CategoryPage({
     const name = detail.line?.customName ?? categoryName({ id: detail.categoryId, name: detail.name });
     const { line } = detail;
     const cadence = line ? cadenceOf(line.budget.type) : "month";
-    const search = transactionSearchOf(detail);
+    const search = useTransactionSearch(detail);
     const chartTitle = cadence === "month" ? undefined : range(detail.window.from, detail.window.to);
     const pace =
         detail.phase === "ahead" ? null : (
@@ -933,7 +947,7 @@ function OverallLinePage({
 }) {
     const copy = useIntlayer("dashboard-budget-detail");
     const cadence = cadenceOf(line.budget.type);
-    const search = transactionSearchOf(detail);
+    const search = useTransactionSearch(detail);
     const pace =
         detail.phase === "ahead" ? null : (
             <PaceSection
@@ -971,7 +985,7 @@ function AllBudgetsPage({
     periodKey: string;
 }) {
     const copy = useIntlayer("dashboard-budget-detail");
-    const search = transactionSearchOf(detail);
+    const search = useTransactionSearch(detail);
     const pace =
         detail.phase === "ahead" ? null : (
             <PaceSection
@@ -1014,7 +1028,7 @@ function NotFound() {
     );
 }
 
-function DetailPage({ categoryId }: { categoryId: string }) {
+export function DetailPage({ categoryId }: { categoryId: string }) {
     const { ledger } = useDashboard();
     const { period } = useBudgetMonth();
     const nav = useBudgetPeers(categoryId);

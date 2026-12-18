@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { useBudgetFlows } from "@/components/dashboard/budgets/flow-context";
+import { statusFor } from "@/components/dashboard/budgets/model";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
@@ -42,7 +43,9 @@ function BudgetRow({ category, index, standing }: { category: BudgetTarget; inde
     const dimmed = filters.categories.length > 0 && !filters.categories.includes(category.topId);
     const over = standing.overBudget;
     const percent = Math.min(PERCENT, Math.round((standing.spent / Math.max(standing.effectiveLimit, 1)) * PERCENT));
-    const color = over ? "var(--color-app-warn)" : category.color;
+    const near = statusFor("current", standing.effectiveLimit, standing.spent, ledger.currency) === "near";
+    const underColor = near ? "var(--color-app-warn)" : category.color;
+    const color = over ? "var(--color-app-danger-text)" : underColor;
     return (
         <button
             className={`app-home-row-in focus-visible:rounded-app-sm focus-visible:outline-app-tint block w-full text-start wrap-anywhere outline-none focus-visible:outline-2 focus-visible:outline-offset-2 ${dimmed ? "opacity-40" : ""}`}
@@ -53,7 +56,7 @@ function BudgetRow({ category, index, standing }: { category: BudgetTarget; inde
             <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                 <span className="text-app-label text-app-ink font-medium">{name}</span>
                 {over ? (
-                    <span className="text-app-warn dash-figure text-app-caption">
+                    <span className="text-app-danger-text dash-figure text-app-caption">
                         {copy.overAmount({ amount: money(-standing.remaining, ledger.currency) })}
                     </span>
                 ) : null}

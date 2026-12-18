@@ -89,7 +89,7 @@ export function MonthStepper() {
         <div className="h-app-control inline-flex items-center gap-0.5 whitespace-nowrap">
             <Button
                 aria-label={copy.previous.value}
-                className="text-muted-foreground hover:text-app-ink size-7"
+                className="text-muted-foreground hover:text-app-ink size-app-control"
                 disabled={!month.canPrev}
                 onClick={() => month.step(-1)}
                 size="icon-sm"
@@ -106,9 +106,7 @@ export function MonthStepper() {
                 }}
                 open={open}
             >
-                <PopoverTrigger
-                    render={<Button className="text-app-body gap-1 px-2 font-medium" size="sm" variant="ghost" />}
-                >
+                <PopoverTrigger render={<Button className="text-app-body gap-1 px-2 font-medium" variant="ghost" />}>
                     <span className="dash-figure">{names.long(month.key)}</span>
                     <HugeiconsIcon
                         className="text-muted-foreground"
@@ -168,7 +166,7 @@ export function MonthStepper() {
             </Popover>
             <Button
                 aria-label={copy.next.value}
-                className="text-muted-foreground hover:text-app-ink size-7"
+                className="text-muted-foreground hover:text-app-ink size-app-control"
                 disabled={!month.canNext}
                 onClick={() => month.step(1)}
                 size="icon-sm"
@@ -371,9 +369,19 @@ export function KpiCell({
     );
 }
 
-export function RowMenu({ children, className, label }: { children: ReactNode; className?: string; label: string }) {
+export function RowMenu({
+    children,
+    className,
+    label,
+    onOpenChange,
+}: {
+    children: ReactNode;
+    className?: string;
+    label: string;
+    onOpenChange?: (open: boolean) => void;
+}) {
     return (
-        <DropdownMenu>
+        <DropdownMenu onOpenChange={onOpenChange}>
             <DropdownMenuTrigger
                 render={
                     <Button

@@ -14,6 +14,7 @@ import {
     linePace,
     overallDetail,
     planLeftOf,
+    statusFor,
 } from "./model";
 
 const NOW = Date.parse("2026-11-10T15:00:00Z");
@@ -164,6 +165,45 @@ describe("a limit anchored on the running window, as a phone keeps it", () => {
         expect(under?.status).toBe("onTrack");
     });
 
+    it("includes the exact 90 percent boundary in minor units", () => {
+        expect(statusFor("current", 100.4, 90.36, "USD")).toBe("near");
+        expect(statusFor("current", 100.4, 90.35, "USD")).toBe("onTrack");
+    });
+
+    it("paces the weekly overall limit and its detail from the same first day", () => {
+        const start = Date.parse("2026-11-15T00:00:00Z");
+        const weekly = prepareLedger(
+            ledgerBooks({
+                appMeta: [{ key: "timeZone", value: "UTC" }],
+                mainBudget: [overallLimit({ type: BUDGET_TYPE.week, startDate: start })],
+                categories: [category("food")],
+                transactions: [entry("lunch", "food", "2026-11-15", 20)],
+            }),
+            start + 15 * 60 * 60 * 1000
+        );
+        const period = periodOf("2026-11", 1);
+        const { pace } = budgetsOverview(weekly, period);
+        expect(pace).toMatchObject({
+            forecast: 140,
+            daysLeft: 7,
+            daily: [20],
+            window: { from: "2026-11-15", to: "2026-11-21" },
+        });
+        expect(overallDetail(weekly, period)?.line?.forecast).toBe(pace?.forecast);
+    });
+
+    it("sums yearly and monthly forecasts without dropping earlier spending from the chart or the list", () => {
+        const annual = { ...foodLimit, type: BUDGET_TYPE.year, startDate: Date.parse("2026-01-01T00:00:00Z") };
+        const monthly = { ...foodLimit, categoryId: "fun", localId: "fun-limit" };
+        const mixed = ledgerWith([annual, monthly]);
+        const period = periodOf("2026-11", 1);
+        const { pace } = budgetsOverview(mixed, period);
+        expect(pace?.forecast).toBeCloseTo((1550 * 365) / 314 + 150, 2);
+        expect(pace?.daily.at(-1)).toBe(1600);
+        const detail = allBudgetsDetail(mixed, period);
+        expect(detail.rows.reduce((sum, row) => sum + row.amount, 0)).toBe(detail.spent);
+    });
+
     it("reads the running limit chain, forecast, out date and daily allowance", () => {
         const wide = { ...foodLimit, amount: 600 };
         const model = budgetsOverview(ledgerWith([wide]), periodOf("2026-11", 1));
@@ -196,6 +236,22 @@ describe("overallDetail", () => {
         expect(overallDetail(ledger, periodOf("2026-11", 1))).toBeNull();
     });
 
+    it("stops an annual limit’s transactions at the viewed month even if the window remains open", () => {
+        const withMain = ledgerWith(
+            [],
+            [
+                overallLimit({
+                    startDate: Date.parse("2026-01-01T00:00:00Z"),
+                    type: BUDGET_TYPE.year,
+                }),
+            ]
+        );
+        const detail = overallDetail(withMain, periodOf("2026-09", 1));
+        expect(detail?.rows.map((row) => row.amount)).toStrictEqual([200, 900]);
+        expect(detail?.daily.at(-1)).toBe(detail?.spent);
+        expect(detail?.line?.forecast).toBeNull();
+    });
+
     it("reads all spending, recent rows and the overall history", () => {
         const withMain = ledgerWith([foodLimit], [overallLimit()]);
         const detail = overallDetail(withMain, periodOf("2026-11", 1));
@@ -226,7 +282,7 @@ describe("allBudgetsDetail", () => {
             spent: 350,
             window: { from: "2026-11-01", to: "2026-11-30" },
         });
-        expect(detail.rows).toHaveLength(3);
+        expect(detail.rows.map((row) => row.amount)).toStrictEqual([150, 200]);
         expect(detail.share).toBeCloseTo(350 / 400);
         expect(detail.history.at(-1)).toMatchObject({
             from: "2026-11-01",
@@ -314,6 +370,14 @@ describe("a budget on a split entry", () => {
         }),
         NOW
     );
+
+    it("lists only the budgeted part of a split entry under All budgets", () => {
+        const groceries = { ...foodLimit, categoryId: "groceries" };
+        const onlyGroceries = prepareLedger({ ...split.books, budgets: [groceries] }, NOW);
+        const detail = allBudgetsDetail(onlyGroceries, periodOf("2026-11", 1));
+        expect(detail.rows.map((row) => [row.id, row.amount])).toStrictEqual([["run", 70]]);
+        expect(detail.spent).toBe(70);
+    });
 
     it("counts each part against the category's limit and lists the entry once", () => {
         const period = periodOf("2026-11", 1);

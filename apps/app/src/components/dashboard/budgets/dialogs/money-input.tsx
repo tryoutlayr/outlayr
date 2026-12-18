@@ -48,13 +48,13 @@ export function MoneyInput({
     const input = useRef<HTMLInputElement>(null);
     const [draft, setDraft] = useState<string | null>(initialDraft ?? null);
     const [warned, setWarned] = useState(false);
-    const held = useRef(false);
     const committed = useRef({ amount, currency });
     const replace = useRef(replaceKey);
     const restoredPending =
         initialDraft !== null &&
         initialDraft !== undefined &&
         readCurrencyAmount(initialDraft, currency, numberLocale)?.publish === false;
+    const held = useRef(restoredPending);
     const shown = draft ?? (amount === null ? "" : figureText(amount, currency, numberLocale));
     const report = (pending: boolean) => {
         if (held.current === pending) {

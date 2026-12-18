@@ -6,8 +6,6 @@ import {
     monthKeyParts,
     overPlan,
     projectYear,
-    trimEffect,
-    trimMonths,
     withPlannedMonths,
 } from "@outlayr/money/year-plan";
 import type { EditorMonth, MonthKey, MonthProjection } from "@outlayr/money/year-plan";
@@ -34,7 +32,7 @@ import { MoneyInput } from "./dialogs/money-input";
 import { BudgetShell, usePhoneDialog } from "./dialogs/shell";
 import type { BudgetFlow } from "./flow-context";
 import { useMoney } from "./parts";
-import { planStep, useYearPlan } from "./plan-model";
+import { planStep, trimPlan, useYearPlan } from "./plan-model";
 import type { PlanCategoryMeta, YearPlan } from "./plan-model";
 import { usePlanMonths, usePlanName } from "./plan-parts";
 
@@ -248,6 +246,7 @@ function PlanChart({
     label,
     months,
     onPick,
+    onDrag,
     selected,
     typical,
 }: {
@@ -256,11 +255,14 @@ function PlanChart({
     label: string;
     months: readonly ChartMonth[];
     onPick: (key: MonthKey) => void;
+    onDrag: (key: MonthKey, value: number) => void;
     selected: MonthKey | null;
     typical: number | null;
 }) {
     const names = usePlanMonths();
     const top = Math.max(axisTop, 1);
+    const step = planStep(top);
+    const pressY = useRef<number | null>(null);
     const typicalPct = typical !== null && typical > 0 ? Math.min((typical / top) * 100, 100) : null;
     return (
         <fieldset aria-label={label} className="relative m-0 w-full min-w-0 border-0 p-0">
@@ -280,10 +282,29 @@ function PlanChart({
                         <button
                             aria-label={names.long(month.key)}
                             aria-pressed={active}
-                            className="group focus-visible:ring-app-tint/70 flex h-full flex-1 items-end justify-center rounded-sm border-0 bg-transparent p-0 outline-none focus-visible:ring-2 disabled:cursor-default"
+                            className="group focus-visible:ring-app-tint/70 flex h-full flex-1 touch-none items-end justify-center rounded-sm border-0 bg-transparent p-0 outline-none focus-visible:ring-2 disabled:cursor-default"
                             disabled={month.locked}
                             key={month.key}
                             onClick={() => onPick(month.key)}
+                            onPointerDown={(event) => {
+                                if (event.isPrimary && event.button === 0) {
+                                    pressY.current = event.clientY;
+                                    event.currentTarget.setPointerCapture(event.pointerId);
+                                    onPick(month.key);
+                                }
+                            }}
+                            onPointerMove={(event) => {
+                                if (!event.currentTarget.hasPointerCapture(event.pointerId)) {
+                                    return;
+                                }
+                                if (pressY.current !== null && Math.abs(event.clientY - pressY.current) < 3) {
+                                    return;
+                                }
+                                pressY.current = null;
+                                const { bottom, height: plot } = event.currentTarget.getBoundingClientRect();
+                                const steps = Math.round((((bottom - event.clientY) / plot) * top) / step);
+                                onDrag(month.key, Math.min(Math.floor(top / step), Math.max(0, steps)) * step);
+                            }}
                             type="button"
                         >
                             <span className="flex h-full w-full items-end justify-center">
@@ -405,6 +426,7 @@ function usePlanEditorState({
     );
     const [typed, setTyped] = useState<number | null>(() => (selected === null ? null : (values.get(selected) ?? 0)));
     const [drafts, setDrafts] = useState(() => new Map<MonthKey, string | null>());
+    const [replaceKey, setReplaceKey] = useState(0);
     const [same, setSame] = useState(false);
     const [copied, setCopied] = useState<CopiedMonths | null>(null);
     const amountDraft = useAmountDraft();
@@ -547,6 +569,15 @@ function usePlanEditorState({
         left,
         months,
         money,
+        initialDraft: selected === null ? null : (drafts.get(selected) ?? null),
+        replaceKey,
+        onDrag: (key: MonthKey, value: number) => {
+            write(key, value);
+            setTyped(value);
+            setDrafts((last) => (same ? new Map() : new Map(last).set(key, null)));
+            setReplaceKey((last) => last + 1);
+            setCopied(null);
+        },
         onDraftText: (text: string | null) => {
             if (selected !== null) {
                 setDrafts((last) => new Map(last).set(selected, text));
@@ -612,6 +643,9 @@ function PlanEditor({
         high,
         left,
         months,
+        initialDraft,
+        replaceKey,
+        onDrag,
         onDraftText,
         onTyped,
         over,
@@ -686,6 +720,7 @@ function PlanEditor({
                     color={meta.income ? "var(--color-app-income)" : meta.color}
                     label={planCopy.chart({ name: planName(meta) }).value}
                     months={current}
+                    onDrag={onDrag}
                     onPick={pick}
                     selected={selected}
                     typical={typical}
@@ -705,6 +740,8 @@ function PlanEditor({
                                 error={amountDraft.pending ? copy.amountRequired : undefined}
                                 inputRef={amountRef}
                                 invalid={amountDraft.pending}
+                                initialDraft={initialDraft}
+                                replaceKey={replaceKey}
                                 key={selected}
                                 label={same ? copy.plan.monthlyAmount : months.month(selected)}
                                 onDraft={amountDraft.report}
@@ -782,13 +819,14 @@ function PlanAddDialog({
             (each) =>
                 each.plannable &&
                 each.income === flow.income &&
-                !(plan.input.plans.get(each.id)?.has(flow.month) ?? false)
+                (plan.input.plans.get(each.id)?.get(flow.month) ?? 0) === 0
         )
         .map((each) => ({ id: each.id, name: planName(each) }))
         .toSorted((a, b) => a.name.localeCompare(b.name));
     const title = flow.income ? copy.plan.addIncome : copy.plan.addSpending;
     const amount = typed ?? 0;
-    const ready = categoryId !== null && amount > 0 && !amountDraft.pending;
+    const openMonth = plan.projection.months.some((month) => month.key === flow.month && month.status !== "closed");
+    const ready = openMonth && categoryId !== null && amount > 0 && !amountDraft.pending;
     const submit = () => {
         if (categoryId === null || !ready) {
             return;
@@ -984,19 +1022,23 @@ function TrimDialog({
     const amountDraft = useAmountDraft();
     const amountRef = useRef<HTMLInputElement>(null);
     const amount = typed ?? 0;
-    const effect = trimEffect(input, projection, categoryId, amount, fromKey, through);
+    const { changes, highest, saves } = trimPlan(openMonths, categoryId, amount, through);
+    const after = projectYear(withPlannedMonths(input, categoryId, changes));
+    const fixedCount = projection.months.filter((month, index) => {
+        const next = after.months[index];
+        return isShort(month) && next && !isShort(next);
+    }).length;
     const currentMonth = projection.months.find((month) => month.status === "current");
     const currentInRange = currentMonth !== undefined && currentMonth.key >= fromKey && currentMonth.key <= through;
     const currentActual = currentInRange
         ? (currentMonth.categories.find((entry) => entry.categoryId === categoryId)?.actual ?? 0)
         : 0;
     const floorApplied = currentActual > 0 && amount < currentActual;
-    const saves = Math.max(0, was - Math.max(amount, floorApplied ? currentActual : 0));
-    const invalidIncrease = typed !== null && was > 0 && amount >= was;
-    const ready = typed !== null && amount > 0 && amount < was && saves > 0 && !amountDraft.pending;
-    const afterCurrent = effect.after.months.find((month) => month.status === "current");
+    const invalidIncrease = typed !== null && highest > 0 && amount >= highest;
+    const ready = typed !== null && amount > 0 && saves > 0 && !amountDraft.pending;
+    const afterCurrent = after.months.find((month) => month.status === "current");
     const stillShortBy = afterCurrent && afterCurrent.left < -0.5 ? -afterCurrent.left : null;
-    const selectedAfter = effect.after.months.find((month) => month.key === through);
+    const selectedAfter = after.months.find((month) => month.key === through);
     const selectedLeft = selectedAfter?.left ?? 0;
     const throughMonth = months.month(through);
     const name = planName(meta);
@@ -1005,13 +1047,8 @@ function TrimDialog({
             return;
         }
         onClose();
-        const rows = plannedMonths(
-            ledgerBooks(db),
-            categoryId,
-            ledger.currency,
-            trimMonths(fromKey, through, amount),
-            Date.now()
-        );
+        // oxlint-disable-next-line react/purity -- runs on submit.
+        const rows = plannedMonths(ledgerBooks(db), categoryId, ledger.currency, changes, Date.now());
         void committer.commit(rows, { failed: planCopy.failed.value, saved: planCopy.saved.value });
     };
     let submitLabel: ReactNode = copy.plan.trimConfirm({ amount: money(amount) });
@@ -1101,7 +1138,7 @@ function TrimDialog({
             <TrimNote
                 copy={copy}
                 currentActual={currentActual}
-                fixedCount={effect.fixed.length}
+                fixedCount={fixedCount}
                 floorApplied={floorApplied}
                 invalidIncrease={invalidIncrease}
                 money={money}
@@ -1109,7 +1146,7 @@ function TrimDialog({
                 pending={pending}
                 selectedLeft={selectedLeft}
                 stillShortBy={stillShortBy}
-                was={was}
+                was={highest}
             />
         </BudgetShell>
     );

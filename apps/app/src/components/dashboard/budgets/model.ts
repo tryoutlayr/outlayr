@@ -1,5 +1,6 @@
 import type { StoredBudget } from "@outlayr/money/budget-standing";
 import { typicalOf, windowsOver } from "@outlayr/money/budget-typical";
+import { decimalsFor } from "@outlayr/money/currency";
 
 import type { Budget, BudgetDraft, MainBudget } from "@/lib/budget-writes";
 import { windowAnchorDay } from "@/lib/budget-writes";
@@ -18,7 +19,7 @@ export type Phase = "ahead" | "closed" | "current";
 export type LineStatus = "held" | "near" | "notStarted" | "onTrack" | "over";
 
 /** Share of the effective limit at which a running budget reads as near its limit. */
-export const NEAR_SHARE = 0.9;
+const NEAR_PERCENT = 90;
 
 /** Prior windows used for typical spend, the draft preview and the overview. */
 export const LOOKBACK = 4;
@@ -103,6 +104,7 @@ export interface OpenLine {
 }
 
 export interface Pace {
+    window: { from: string; to: string };
     /** Cumulative spending per day of the period, through today. */
     daily: readonly number[];
     days: readonly string[];
@@ -199,34 +201,25 @@ const monthTotals = (ledger: Ledger, categoryId: string | null, keys: readonly s
         return spentIn(ledger, categoryId, month.from, lastDay(ledger, month));
     });
 
-function statusOf(phase: Phase, standing: CategoryBudget): LineStatus {
+export function statusFor(
+    phase: Phase,
+    limit: number,
+    spent: number,
+    currency: string,
+    over = spent > limit
+): LineStatus {
     if (phase === "ahead") {
         return "notStarted";
     }
-    if (standing.overBudget) {
+    if (over) {
         return "over";
     }
     if (phase === "closed") {
         return "held";
     }
-    if (standing.effectiveLimit > 0 && standing.spent >= standing.effectiveLimit * NEAR_SHARE) {
-        return "near";
-    }
-    return "onTrack";
-}
-
-/** The status a limit with these figures would read, for aggregate rows that have no budget of their own. */
-export function statusFor(phase: Phase, limit: number, spent: number): LineStatus {
-    if (phase === "ahead") {
-        return "notStarted";
-    }
-    if (spent > limit) {
-        return "over";
-    }
-    if (phase === "closed") {
-        return "held";
-    }
-    return limit > 0 && spent >= limit * NEAR_SHARE ? "near" : "onTrack";
+    const scale = 10 ** decimalsFor(currency);
+    const cap = Math.round(limit * scale);
+    return cap > 0 && Math.round(spent * scale) * 100 >= cap * NEAR_PERCENT ? "near" : "onTrack";
 }
 
 /** How close a limit is to breaking, which orders the table: a running window by where it is heading. */
@@ -248,7 +241,8 @@ function lineOf(
 ): BudgetLine {
     const standing = standingAt(ledger, budget, categoryId, asOf);
     const target = categoryId === null ? null : ledger.budgetTargets.get(categoryId);
-    const pace = linePace(standing, ledger.today);
+    // A past month can reference a still-open annual window with only a partial snapshot of its spend.
+    const pace = asOf === ledger.now ? linePace(standing, ledger.today) : { even: null, projected: null, runOut: null };
     const phase = phaseOf(ledger, standing.from, standing.to);
     const daysLeft = daysBetween(ledger.today, standing.to) + 1;
     return {
@@ -270,18 +264,22 @@ function lineOf(
         outDate: pace.runOut,
         pace,
         standing,
-        status: statusOf(phase, standing),
+        status: statusFor(phase, standing.effectiveLimit, standing.spent, ledger.currency, standing.overBudget),
         table: categoryId === null ? "mainBudget" : "budgets",
     };
 }
 
 interface Share {
+    from: string;
+    to: string;
     limit: number;
     perDay: ReadonlyMap<string, number>;
     spent: number;
 }
 
 const shareOf = (ledger: Ledger, line: BudgetLine): Share => ({
+    from: line.standing.from,
+    to: line.standing.to,
     limit: line.standing.effectiveLimit,
     perDay: spentByDay(ledger, line.categoryId, line.standing.from, line.standing.to),
     spent: line.standing.spent,
@@ -297,6 +295,8 @@ function childShare(ledger: Ledger, line: BudgetLine, parent: BudgetLine, throug
         [...shareOf(ledger, line).perDay].filter(([day]) => day <= through && (day < from || day > to))
     );
     return {
+        from: line.standing.from,
+        to: line.standing.to,
         limit: round(ledger, days.length === 0 ? 0 : (line.standing.effectiveLimit * own.length) / days.length),
         perDay,
         spent: round(
@@ -318,7 +318,15 @@ function paceOf(ledger: Ledger, period: Period, phase: Phase, shares: readonly S
         ledger,
         shares.reduce((sum, share) => sum + share.spent, 0)
     );
-    const days = daysFrom(period.from, lastDay(ledger, period));
+    // Mixed cadences share one timeline spanning their windows. Project each non-overlapping share
+    // at its own rate, since the combined spend has no single elapsed fraction or run-out date.
+    const from = shares.reduce(
+        (first, share) => (share.from < first ? share.from : first),
+        shares[0]?.from ?? period.from
+    );
+    const to = shares.reduce((last, share) => (share.to > last ? share.to : last), shares[0]?.to ?? period.to);
+    const through = lastDay(ledger, period);
+    const days = daysFrom(from, through < to ? through : to);
     let running = 0;
     const daily = days.map((day) => {
         running += shares.reduce((sum, share) => sum + (share.perDay.get(day) ?? 0), 0);
@@ -326,21 +334,33 @@ function paceOf(ledger: Ledger, period: Period, phase: Phase, shares: readonly S
     });
     const crossed = daily.findIndex((value) => value > limit);
     const runOutDay = crossed === -1 ? null : days[crossed];
-    const daysLeft = phase === "current" ? daysBetween(ledger.today, period.to) + 1 : 0;
-    const elapsed = daysBetween(period.from, ledger.today);
+    const daysLeft = phase === "current" ? daysBetween(ledger.today, to) + 1 : 0;
     const left = round(ledger, limit - spent);
-    const linear = linePace({ effectiveLimit: limit, from: period.from, spent, to: period.to }, ledger.today);
+    const mixed = shares.some((share) => share.from !== from || share.to !== to);
+    const rates = mixed ? shares : [{ from, to, limit, spent }];
+    const projections = rates.map((share) => linePace({ ...share, effectiveLimit: share.limit }, ledger.today));
+    const current = phase === "current";
+    const even = rates.reduce((sum, rate) => {
+        const elapsed = daysBetween(rate.from, ledger.today);
+        return sum + (rate.limit * elapsed) / (daysBetween(rate.from, rate.to) + 1);
+    }, 0);
     return {
+        window: { from, to },
         daily,
         days,
         daysLeft,
-        even: phase === "current" ? round(ledger, (limit * elapsed) / period.days) : null,
-        forecast: linear.projected === null ? null : round(ledger, linear.projected),
+        even: current ? round(ledger, even) : null,
+        forecast: current
+            ? round(
+                  ledger,
+                  projections.reduce((sum, rate) => sum + (rate.projected ?? 0), 0)
+              )
+            : null,
         left,
         leftPerDay: phase === "current" && daysLeft > 0 && left > 0 ? round(ledger, left / daysLeft) : null,
         limit,
-        outDate: linear.runOut,
-        runOut: runOutDay ? { day: runOutDay, daysEarly: daysBetween(runOutDay, period.to) } : null,
+        outDate: current && !mixed ? (projections[0]?.runOut ?? null) : null,
+        runOut: runOutDay ? { day: runOutDay, daysEarly: daysBetween(runOutDay, to) } : null,
         spent,
     } satisfies Pace;
 }
@@ -558,7 +578,7 @@ export function budgetDetail(ledger: Ledger, categoryId: string, period: Period)
     const line = budget ? lineOf(ledger, budget, categoryId, asOf, []) : null;
     const window = line ? { from: line.standing.from, to: line.standing.to } : { from: period.from, to: period.to };
     const phase = phaseOf(ledger, window.from, window.to);
-    const through = lastDay(ledger, window);
+    const through = lastDay(ledger, period.to < window.to ? period : window);
     const rows =
         phase === "ahead"
             ? []
@@ -624,13 +644,13 @@ function detailOf(
     ledger: Ledger,
     line: BudgetLine,
     history: readonly BudgetWindowSpend[],
+    through: string,
     rows: readonly LedgerRow[],
     spent: number,
     total: number
 ): BudgetDetail {
     const window = { from: line.standing.from, to: line.standing.to };
     const phase = phaseOf(ledger, window.from, window.to);
-    const through = lastDay(ledger, window);
     const days = phase === "ahead" ? [] : daysFrom(window.from, through);
     const perDay = spentByDay(ledger, line.categoryId, window.from, through);
     let running = 0;
@@ -669,11 +689,11 @@ export function overallDetail(ledger: Ledger, period: Period): BudgetDetail | nu
     const line = lineOf(ledger, budget, null, asOf, []);
     const { standing } = line;
     const phase = phaseOf(ledger, standing.from, standing.to);
-    const through = standing.to < ledger.today ? standing.to : ledger.today;
+    const through = lastDay(ledger, period.to < standing.to ? period : standing);
     const rows = phase === "ahead" ? [] : expenseRows(ledger, standing.from, through);
     const total = phase === "ahead" ? 0 : spentIn(ledger, null, standing.from, through);
     const history = overallHistory(ledger, budget, period);
-    return detailOf(ledger, line, history, rows, standing.spent, total);
+    return detailOf(ledger, line, history, through, rows, standing.spent, total);
 }
 
 /** Six months of every category limit read together, the bars the overview aggregate shows without an overall limit. */
@@ -696,13 +716,28 @@ export function allBudgetsHistory(ledger: Ledger, period: Period): readonly Budg
 /** All budgeted categories read together, the screen the overall route shows without an overall limit. */
 export function allBudgetsDetail(ledger: Ledger, period: Period): BudgetDetail {
     const overview = budgetsOverview(ledger, period);
-    const window = { from: period.from, to: period.to };
+    const window = overview.pace?.window ?? { from: period.from, to: period.to };
     const { phase } = overview;
-    const through = lastDay(ledger, window);
-    const rows = phase === "ahead" ? [] : expenseRows(ledger, window.from, through);
+    const through = lastDay(ledger, period);
+    const windows = new Map(overview.lines.map((line) => [line.categoryId, line.standing]));
+    const included = (id: string | null, day: string) => {
+        const standing = windows.get(id);
+        return standing && day >= standing.from && day <= standing.to;
+    };
+    const rows =
+        phase === "ahead"
+            ? []
+            : foldParts(
+                  ledger.parts.filter(
+                      (row) =>
+                          !row.income &&
+                          row.day <= through &&
+                          (included(row.categoryId, row.day) || included(row.topId, row.day))
+                  )
+              ).toSorted((a, b) => b.at - a.at);
     const total = phase === "ahead" ? 0 : spentIn(ledger, null, window.from, through);
     const history = allBudgetsHistory(ledger, period);
-    const selected = history.findIndex((each) => each.from === window.from);
+    const selected = history.findIndex((each) => each.from === period.from);
     const start = HISTORY_WINDOWS - LOOKBACK - 1;
     const days = phase === "ahead" ? [] : daysFrom(window.from, through);
     return {

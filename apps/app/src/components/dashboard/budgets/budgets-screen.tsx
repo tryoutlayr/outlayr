@@ -36,9 +36,10 @@ import {
     useMonthNames,
     useMoney,
 } from "./bud";
+import { DetailPage } from "./budget-detail";
 import { BudgetFlowsProvider } from "./budget-flows";
 import { useBudgetFlows } from "./flow-context";
-import { budgetsOverview, headline, linePace, liveMainBudget, statusFor } from "./model";
+import { budgetsOverview, headline, liveMainBudget, statusFor } from "./model";
 import type { BudgetLine, BudgetsOverview, OpenLine } from "./model";
 import { BUDGET_TABS, OVERALL, tabOf } from "./search";
 import type { BudgetTab, BudgetsSearch, SetBudgetsSearch } from "./search";
@@ -160,6 +161,7 @@ function Hero({ model }: { model: BudgetsOverview }) {
     const date = useDateFormat();
     const { whole } = useWholeMoney(ledger.currency);
     const { pace, phase, period } = model;
+    const window = pace?.window ?? period;
     const { limit, spent } = headline(model);
     const left = limit - spent;
     const over = left < 0;
@@ -193,8 +195,8 @@ function Hero({ model }: { model: BudgetsOverview }) {
         verdict = (
             <span className={diff > 0 ? "text-app-warn" : ""}>
                 {diff > 0
-                    ? copy.month.overBy({ amount: money(diff), date: date.day(period.to) })
-                    : copy.month.leftBy({ amount: money(Math.abs(diff)), date: date.day(period.to) })}
+                    ? copy.month.overBy({ amount: money(diff), date: date.day(window.to) })
+                    : copy.month.leftBy({ amount: money(Math.abs(diff)), date: date.day(window.to) })}
             </span>
         );
     }
@@ -259,11 +261,11 @@ function Hero({ model }: { model: BudgetsOverview }) {
                     currency={ledger.currency}
                     daily={pace?.daily ?? []}
                     forecast={phase === "current" ? (pace?.forecast ?? null) : null}
-                    from={period.from}
+                    from={window.from}
                     label={copy.pace.chart.value}
                     limit={limit}
                     today={ledger.today}
-                    total={period.days}
+                    total={daysBetween(window.from, window.to) + 1}
                 />
                 <span className="sr-only">{whole(left)}</span>
             </div>
@@ -295,8 +297,8 @@ function useLineText(line: BudgetLine, model: BudgetsOverview) {
         const amount = money(line.carry, undefined, "always");
         note =
             model.phase === "ahead"
-                ? copy.month.projectedCarry({ cadence, amount }).value
-                : copy.month.carried({ cadence, amount }).value;
+                ? copy.month.projectedCarry({ cadence: cadence.value, amount }).value
+                : copy.month.carried({ cadence: cadence.value, amount }).value;
     }
     return { copy, money, name, note };
 }
@@ -316,7 +318,7 @@ function LineRow({
     const left = line.standing.remaining;
     const current = model.phase === "current";
     return (
-        <TableRow className="app-rise-in group h-14 border-b" style={stagger(index)}>
+        <TableRow className="app-rise-in group relative h-14 border-b" style={stagger(index)}>
             <TableCell className="ps-2.5 pe-2 align-middle">
                 <Link
                     className={NAME_LINK}
@@ -391,14 +393,14 @@ function CompactLine({
     const left = line.standing.remaining;
     const current = model.phase === "current";
     return (
-        <li className="app-rise-in border-app-rule border-b py-3" style={stagger(index)}>
+        <li className="app-rise-in border-app-rule relative border-b py-3" style={stagger(index)}>
             <div className="flex items-start justify-between gap-3">
                 <div className="flex min-w-0 items-start gap-2.25">
                     <span className="mt-1.5 flex-none">
                         <Dot color={line.color} />
                     </span>
                     <Link
-                        className="text-app-body min-w-0 font-medium [overflow-wrap:anywhere] whitespace-normal outline-none focus-visible:underline"
+                        className={NAME_LINK}
                         params={detailParams(line.categoryId)}
                         search={(prev) => prev}
                         to="/budgets/$categoryId"
@@ -478,14 +480,18 @@ function AllRow({ index, model, todayShare }: { index: number; model: BudgetsOve
     const { limit, spent } = headline(model);
     const left = limit - spent;
     const current = model.phase === "current";
-    const pace = current
-        ? linePace({ effectiveLimit: limit, from: model.period.from, spent, to: model.period.to }, ledger.today)
-        : null;
-    const status = statusFor(model.phase, limit, spent);
+    const { pace } = model;
+    const status = statusFor(model.phase, limit, spent, ledger.currency);
     return (
-        <TableRow className="app-rise-in group h-14 border-b" style={stagger(index)}>
+        <TableRow className="app-rise-in group relative h-14 border-b" style={stagger(index)}>
             <TableCell className="ps-2.5 pe-2 align-middle">
-                <span className="flex min-w-0 items-center gap-2.25">
+                <Link
+                    className={NAME_LINK}
+                    params={detailParams(null)}
+                    search={(prev) => prev}
+                    to="/budgets/$categoryId"
+                    viewTransition={viewTransition("push-left")}
+                >
                     <Dot color="var(--color-app-muted)" />
                     <span className="min-w-0 [overflow-wrap:anywhere] whitespace-normal">
                         <b className="block font-medium">{copy.allBudgets}</b>
@@ -493,7 +499,7 @@ function AllRow({ index, model, todayShare }: { index: number; model: BudgetsOve
                             {copy.month.categoryLimits}
                         </small>
                     </span>
-                </span>
+                </Link>
             </TableCell>
             <TableCell className="px-2 align-middle">
                 <Meter
@@ -519,8 +525,8 @@ function AllRow({ index, model, todayShare }: { index: number; model: BudgetsOve
             {current ? (
                 <TableCell align="end" className="px-2 align-middle">
                     <ForecastCell
-                        amount={money(pace?.projected ?? spent)}
-                        status={<StatusText outDate={pace?.runOut ?? null} status={status} />}
+                        amount={money(pace?.forecast ?? spent)}
+                        status={<StatusText outDate={pace?.outDate ?? null} status={status} />}
                     />
                 </TableCell>
             ) : (
@@ -560,20 +566,24 @@ function CompactAll({
     const { limit, spent } = headline(model);
     const left = limit - spent;
     const current = model.phase === "current";
-    const pace = current
-        ? linePace({ effectiveLimit: limit, from: model.period.from, spent, to: model.period.to }, ledger.today)
-        : null;
-    const status = statusFor(model.phase, limit, spent);
+    const { pace } = model;
+    const status = statusFor(model.phase, limit, spent, ledger.currency);
     return (
-        <li className="app-rise-in border-app-rule border-b py-3" style={stagger(index)}>
+        <li className="app-rise-in border-app-rule relative border-b py-3" style={stagger(index)}>
             <div className="flex items-start justify-between gap-3">
                 <div className="flex min-w-0 items-start gap-2.25">
                     <span className="mt-1.5 flex-none">
                         <Dot color="var(--color-app-muted)" />
                     </span>
-                    <span className="text-app-body min-w-0 font-medium [overflow-wrap:anywhere]">
+                    <Link
+                        className={NAME_LINK}
+                        params={detailParams(null)}
+                        search={(prev) => prev}
+                        to="/budgets/$categoryId"
+                        viewTransition={viewTransition("push-left")}
+                    >
                         {copy.allBudgets}
-                    </span>
+                    </Link>
                 </div>
                 <span className="relative z-10 -me-1.5 shrink-0">
                     <AllRowMenu />
@@ -584,7 +594,7 @@ function CompactAll({
                     {money(spent)} / {money(limit)}
                 </p>
                 <p className="text-app-label shrink-0 text-end">
-                    <StatusText outDate={pace?.runOut ?? null} status={status} />
+                    <StatusText outDate={pace?.outDate ?? null} status={status} />
                 </p>
             </div>
             <p className={`dash-figure text-app-label mt-0.5 ${left < 0 ? "text-app-danger-text" : ""}`}>
@@ -641,14 +651,15 @@ function Ledger({
     lines,
     model,
     showHead = true,
-    todayShare,
 }: {
     lines: readonly BudgetLine[];
     model: BudgetsOverview;
     showHead?: boolean;
-    todayShare: number | null;
 }) {
+    const { ledger } = useDashboard();
     const current = model.phase === "current";
+    const todayShare = ({ from, to }: { from: string; to: string }) =>
+        current ? todayShareOf(from, to, ledger.today) : null;
     if (!showHead && lines.length === 0) {
         return null;
     }
@@ -659,11 +670,22 @@ function Ledger({
     let tableHead: ReactNode = null;
     if (showHead) {
         if (model.overall) {
-            compactHead = <CompactLine index={0} line={model.overall} model={model} todayShare={todayShare} />;
-            tableHead = <LineRow index={0} line={model.overall} model={model} todayShare={todayShare} />;
+            compactHead = (
+                <CompactLine
+                    index={0}
+                    line={model.overall}
+                    model={model}
+                    todayShare={todayShare(model.overall.standing)}
+                />
+            );
+            tableHead = (
+                <LineRow index={0} line={model.overall} model={model} todayShare={todayShare(model.overall.standing)} />
+            );
         } else {
-            compactHead = <CompactAll index={0} model={model} todayShare={todayShare} />;
-            tableHead = <AllRow index={0} model={model} todayShare={todayShare} />;
+            compactHead = (
+                <CompactAll index={0} model={model} todayShare={todayShare(model.pace?.window ?? model.period)} />
+            );
+            tableHead = <AllRow index={0} model={model} todayShare={todayShare(model.pace?.window ?? model.period)} />;
         }
     }
     return (
@@ -676,7 +698,7 @@ function Ledger({
                         key={`${line.table}:${line.id}`}
                         line={line}
                         model={model}
-                        todayShare={todayShare}
+                        todayShare={todayShare(line.standing)}
                     />
                 ))}
             </ul>
@@ -700,7 +722,7 @@ function Ledger({
                                 key={`${line.table}:${line.id}`}
                                 line={line}
                                 model={model}
-                                todayShare={todayShare}
+                                todayShare={todayShare(line.standing)}
                             />
                         ))}
                     </TableBody>
@@ -1014,9 +1036,13 @@ function BudgetsBody({ search, setSearch }: { search: BudgetsSearch; setSearch: 
     const model = budgetsOverview(ledger, period);
     const hasBudgets = model.lines.length > 0 || model.overall !== null;
     const tab = tabOf(search);
+    const overLines = model.lines.filter((line) => line.status === "over");
+    if (model.overall?.status === "over") {
+        overLines.unshift(model.overall);
+    }
     const counts: Record<BudgetTab, number> = {
         budgets: model.lines.length,
-        over: model.lines.filter((line) => line.status === "over").length,
+        over: overLines.length,
         open: model.open.length,
     };
     const viewKey = `${period.key}:${tab}:${model.phase}`;
@@ -1026,11 +1052,6 @@ function BudgetsBody({ search, setSearch }: { search: BudgetsSearch; setSearch: 
         setSettledKey(viewKey);
         setMoved(true);
     }
-    const todayShare = model.phase === "current" ? todayShareOf(period.from, period.to, ledger.today) : null;
-    const overLines =
-        model.overall?.status === "over"
-            ? [model.overall, ...model.lines.filter((line) => line.status === "over")]
-            : model.lines.filter((line) => line.status === "over");
     const onTab = (next: BudgetTab) => setSearch({ budget: null, tab: next === "budgets" ? null : next });
     const overEmpty = (
         <EmptyTab
@@ -1056,18 +1077,13 @@ function BudgetsBody({ search, setSearch }: { search: BudgetsSearch; setSearch: 
     if (hasBudgets) {
         let tabBody: ReactNode;
         if (tab === "over") {
-            tabBody =
-                overLines.length === 0 ? (
-                    overEmpty
-                ) : (
-                    <Ledger lines={overLines} model={model} showHead={false} todayShare={todayShare} />
-                );
+            tabBody = overLines.length === 0 ? overEmpty : <Ledger lines={overLines} model={model} showHead={false} />;
         } else if (tab === "open") {
             tabBody = model.open.length === 0 ? openEmpty : <OpenList open={model.open} />;
         } else {
             tabBody = (
                 <>
-                    <Ledger lines={model.lines} model={model} todayShare={todayShare} />
+                    <Ledger lines={model.lines} model={model} />
                     <WithoutLimit model={model} onOpenAll={() => onTab("open")} />
                     <FooterTotals model={model} />
                 </>
@@ -1092,15 +1108,7 @@ function BudgetsBody({ search, setSearch }: { search: BudgetsSearch; setSearch: 
         <main className="app-page-in @container min-h-dvh min-w-0 px-4 pb-6 sm:px-6">
             <div className="flex min-h-dvh min-w-0 flex-col">
                 <div className="border-app-rule border-b">
-                    <PageBar
-                        below={
-                            <div className="flex items-center justify-between gap-2 @[44rem]:hidden">
-                                <MonthStepper />
-                                <PlanButton />
-                            </div>
-                        }
-                        title={copy.title}
-                    >
+                    <PageBar title={copy.title}>
                         <div className="flex items-center gap-1">
                             <span className="@max-[44rem]:hidden">
                                 <MonthStepper />
@@ -1111,6 +1119,10 @@ function BudgetsBody({ search, setSearch }: { search: BudgetsSearch; setSearch: 
                             {hasBudgets ? <NewBudgetMenu /> : null}
                         </div>
                     </PageBar>
+                    <div className="flex items-center justify-between gap-2 pb-2 @[44rem]:hidden">
+                        <MonthStepper />
+                        <PlanButton />
+                    </div>
                 </div>
                 <div className="flex flex-1 flex-col" data-motion={moved ? "dissolve" : undefined} key={viewKey}>
                     {content}
@@ -1125,15 +1137,18 @@ function LegacyGate({ search, setSearch }: { search: BudgetsSearch; setSearch: S
     const legacy = legacyDetailParam(ledger, search.budget);
     if (legacy !== null) {
         return (
-            <Navigate
-                params={{ categoryId: legacy }}
-                replace
-                search={(prev) => {
-                    const { budget: _budget, ...rest } = prev;
-                    return rest;
-                }}
-                to="/budgets/$categoryId"
-            />
+            <>
+                <DetailPage categoryId={legacy} />
+                <Navigate
+                    params={{ categoryId: legacy }}
+                    replace
+                    search={(prev) => {
+                        const { budget: _budget, ...rest } = prev;
+                        return rest;
+                    }}
+                    to="/budgets/$categoryId"
+                />
+            </>
         );
     }
     return <BudgetsBody search={search} setSearch={setSearch} />;

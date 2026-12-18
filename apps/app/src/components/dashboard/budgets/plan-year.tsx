@@ -37,7 +37,6 @@ import {
     usePlanName,
 } from "./plan-parts";
 
-const HALF = 0.5;
 const TOP_CATEGORIES = 7;
 const CHART_HEIGHT = 150;
 const CHART_BASE = 120;
@@ -76,16 +75,6 @@ export function PlanCrumbs({ back, children, parent }: { back: ReactNode; childr
 
 export const BACK = "text-muted-foreground size-7.5";
 export const PARENT = "text-muted-foreground hover:text-foreground text-app-label font-normal";
-
-function primaryMonthOf(plan: YearPlan): MonthKey {
-    const { months } = plan.projection;
-    return (
-        months.find((month) => month.status === "current")?.key ??
-        months.find((month) => month.status === "ahead")?.key ??
-        months.at(-1)?.key ??
-        plan.currentKey
-    );
-}
 
 function projectionMonthOf(plan: YearPlan): MonthProjection | null {
     const { months } = plan.projection;
@@ -160,7 +149,7 @@ function YearBar({
     year,
 }: {
     empty: boolean;
-    primaryMonth: MonthKey;
+    primaryMonth: MonthKey | null;
     year: ReturnType<typeof usePlanYear>;
 }) {
     const copy = useIntlayer("dashboard-budgets-plan");
@@ -200,7 +189,7 @@ function YearBar({
                         onStep={(steps) => year.go(year.year + steps)}
                         year={year.year}
                     />
-                    {empty ? null : (
+                    {empty || primaryMonth === null ? null : (
                         <Button
                             className="hidden @[40rem]:inline-flex"
                             onClick={() => open({ categoryId: null, income: false, kind: "plan", month: primaryMonth })}
@@ -240,7 +229,7 @@ function YearKpis({ plan }: { plan: YearPlan }) {
     );
 }
 
-function EmptyYear({ plan, primaryMonth }: { plan: YearPlan; primaryMonth: MonthKey }) {
+function EmptyYear({ plan, primaryMonth }: { plan: YearPlan; primaryMonth: MonthKey | null }) {
     const { empty } = useIntlayer("dashboard-budgets-plan");
     const names = usePlanMonths();
     const { open } = useBudgetFlows();
@@ -249,14 +238,16 @@ function EmptyYear({ plan, primaryMonth }: { plan: YearPlan; primaryMonth: Month
             <h2 className="text-app-heading font-[550] tracking-[-0.025em] [overflow-wrap:anywhere]">
                 {empty.startYear({ year: plan.projection.year })}
             </h2>
-            <Button
-                onClick={() => open({ categoryId: null, income: false, kind: "plan", month: primaryMonth })}
-                size="default"
-                type="button"
-                variant="default"
-            >
-                {empty.planFirst({ month: names.month(primaryMonth) })}
-            </Button>
+            {primaryMonth === null ? null : (
+                <Button
+                    onClick={() => open({ categoryId: null, income: false, kind: "plan", month: primaryMonth })}
+                    size="default"
+                    type="button"
+                    variant="default"
+                >
+                    {empty.planFirst({ month: names.month(primaryMonth) })}
+                </Button>
+            )}
         </div>
     );
 }
@@ -298,9 +289,15 @@ function GroupLabel({
     );
 }
 
+interface MonthSelection {
+    index: number;
+    select: (index: number) => void;
+    labels: string[];
+}
+
 function YearRow({
     cells,
-    currentIndex,
+    selection,
     label,
     labelClassName,
     plain,
@@ -309,7 +306,7 @@ function YearRow({
     total,
 }: {
     cells: readonly (number | null)[];
-    currentIndex: number;
+    selection: MonthSelection;
     label: ReactNode;
     labelClassName?: string;
     plain: (value: number) => string;
@@ -323,23 +320,28 @@ function YearRow({
                 {label}
             </div>
             {cells.map((value, index) => (
-                <div
+                <button
+                    type="button"
+                    aria-pressed={index === selection.index}
+                    aria-label={`${selection.labels[index]} ${value === null ? "-" : plain(value)}`}
+                    onClick={() => selection.select(index)}
+                    tabIndex={-1}
                     className={cn(
-                        "dash-figure text-app-label px-1 py-2 text-end whitespace-nowrap",
-                        index === currentIndex && "bg-app-fill",
+                        "dash-figure text-app-label hover:bg-app-highlight self-stretch px-1 py-2 text-center whitespace-nowrap",
+                        index === selection.index && "bg-app-highlight",
                         strong && "font-semibold",
-                        value !== null && value < -HALF && "text-app-danger-text"
+                        value !== null && value < 0 && "text-app-danger-text"
                     )}
                     key={index}
                 >
                     {value === null ? "-" : plain(value)}
-                </div>
+                </button>
             ))}
             <div
                 className={cn(
                     "dash-figure text-app-label px-1 py-2 text-end whitespace-nowrap",
                     strong && "font-semibold",
-                    total < -HALF && "text-app-danger-text"
+                    total < 0 && "text-app-danger-text"
                 )}
             >
                 {plain(total)}
@@ -352,7 +354,7 @@ function MonthTooltipBody({ month }: { month: MonthProjection }) {
     const copy = useIntlayer("dashboard-budgets-plan");
     const names = usePlanMonths();
     const money = useMoney();
-    const short = month.left < -HALF;
+    const short = month.left < 0;
     const rows: { label: string; tone?: string; value: string }[] = [
         { label: copy.kpi.income.value, value: money(month.in) },
         { label: copy.kpi.spending.value, value: money(month.out) },
@@ -381,15 +383,15 @@ function MonthTooltipBody({ month }: { month: MonthProjection }) {
     );
 }
 
-function YearChartRow({ months, currentIndex }: { months: readonly MonthProjection[]; currentIndex: number }) {
+function YearChartRow({ months, selection }: { months: readonly MonthProjection[]; selection: MonthSelection }) {
     const copy = useIntlayer("dashboard-budgets-plan");
     const maxPositive = Math.max(...months.map((month) => Math.max(0, month.left)), 1);
     return (
-        <div aria-hidden className={cn(YR_GRID, "border-app-rule border-b")}>
+        <div className={cn(YR_GRID, "border-app-rule border-b")}>
             <div className="text-app-label self-center py-2 font-medium">{copy.grid.leftByMonth}</div>
             {months.map((month, index) => {
-                const positive = month.left > HALF;
-                const negative = month.left < -HALF;
+                const positive = month.left > 0;
+                const negative = month.left < 0;
                 let height = 0;
                 if (positive) {
                     height = Math.max(2, (month.left / maxPositive) * BAR_MAX);
@@ -397,8 +399,15 @@ function YearChartRow({ months, currentIndex }: { months: readonly MonthProjecti
                     height = Math.max(2, Math.min(NEGATIVE_BAR_MAX, (Math.abs(month.left) / maxPositive) * BAR_MAX));
                 }
                 return (
-                    <div
-                        className={cn("relative", index === currentIndex && "bg-app-fill")}
+                    <button
+                        type="button"
+                        aria-label={selection.labels[index]}
+                        aria-pressed={index === selection.index}
+                        onClick={() => selection.select(index)}
+                        className={cn(
+                            "hover:bg-app-highlight focus-visible:ring-app-tint relative focus-visible:ring-2 focus-visible:outline-none",
+                            index === selection.index && "bg-app-highlight"
+                        )}
                         key={month.key}
                         style={{ height: CHART_HEIGHT }}
                     >
@@ -415,7 +424,7 @@ function YearChartRow({ months, currentIndex }: { months: readonly MonthProjecti
                                 }}
                             />
                         ) : null}
-                    </div>
+                    </button>
                 );
             })}
             <div />
@@ -430,7 +439,7 @@ function CompactMonths({
 }: {
     currentIndex: number;
     months: readonly MonthProjection[];
-    primaryMonth: MonthKey;
+    primaryMonth: MonthKey | null;
 }) {
     const copy = useIntlayer("dashboard-budgets-plan");
     const names = usePlanMonths();
@@ -441,14 +450,16 @@ function CompactMonths({
         <div className="mt-4 min-w-0 @[40rem]:hidden">
             <div className="flex items-center justify-between gap-2 pb-2">
                 <h3 className="text-app-title font-[550] tracking-[-0.025em]">{copy.grid.leftByMonth}</h3>
-                <Button
-                    onClick={() => open({ categoryId: null, income: false, kind: "plan", month: primaryMonth })}
-                    size="sm"
-                    type="button"
-                    variant="default"
-                >
-                    {copy.grid.planForMonth({ month: names.month(primaryMonth) })}
-                </Button>
+                {primaryMonth === null ? null : (
+                    <Button
+                        onClick={() => open({ categoryId: null, income: false, kind: "plan", month: primaryMonth })}
+                        size="sm"
+                        type="button"
+                        variant="default"
+                    >
+                        {copy.grid.planForMonth({ month: names.month(primaryMonth) })}
+                    </Button>
+                )}
             </div>
             <ul>
                 {months.map((month, index) => {
@@ -460,7 +471,7 @@ function CompactMonths({
                             <Link
                                 className={cn(
                                     "text-app-label grid min-h-[45px] grid-cols-[2.5rem_minmax(0,1fr)_auto_1rem] items-center gap-2 px-1.5 py-2",
-                                    selected && "bg-app-fill"
+                                    selected && "bg-app-highlight"
                                 )}
                                 params={{ month: periodKeyOfMonth(month.key) }}
                                 search={(prev) => prev}
@@ -474,7 +485,7 @@ function CompactMonths({
                                             className="app-bar-grow-in absolute inset-y-0.5 left-0 block rounded-xs"
                                             style={{
                                                 background:
-                                                    month.left < -HALF
+                                                    month.left < 0
                                                         ? "var(--color-app-danger-text)"
                                                         : "var(--color-app-muted)",
                                                 width: `${bar}%`,
@@ -486,12 +497,12 @@ function CompactMonths({
                                     <code
                                         className={cn(
                                             "dash-figure whitespace-nowrap",
-                                            month.left < -HALF && "text-app-danger-text"
+                                            month.left < 0 && "text-app-danger-text"
                                         )}
                                     >
                                         {money(month.left)}
                                     </code>
-                                    {over > HALF ? (
+                                    {over > 0 ? (
                                         <small className="dash-figure text-app-danger-text text-app-micro whitespace-nowrap">
                                             {copy.grid.over} {money(over)}
                                         </small>
@@ -519,8 +530,14 @@ function PlanYearTable({ plan }: { plan: YearPlan }) {
     const [allExpanded, setAllExpanded] = useState(false);
     const { months } = plan.projection;
     const currentIndex = months.findIndex((month) => month.status === "current");
+    const [selectedIndex, setSelectedIndex] = useState(Math.max(0, currentIndex));
+    const selection = {
+        index: selectedIndex,
+        select: setSelectedIndex,
+        labels: months.map((month) => names.long(month.key)),
+    };
     const inLines = categoryLines(plan, planName, { group: true, income: true });
-    const outLines = categoryLines(plan, planName, { group: false, income: false });
+    const outLines = categoryLines(plan, planName, { group: expanded.out, income: false });
     const goals = goalLines(plan);
     const detailOpen = expanded.in || expanded.out || expanded.setAside;
     const topLines = allExpanded ? outLines : outLines.slice(0, TOP_CATEGORIES);
@@ -531,7 +548,7 @@ function PlanYearTable({ plan }: { plan: YearPlan }) {
     const otherYear = sum(otherCells);
     const focus = projectionMonthOf(plan);
     const focusOver = focus ? monthOverPlan(focus) : 0;
-    const shortMonths = months.filter((month) => month.left < -HALF);
+    const shortMonths = months.filter((month) => month.left < 0);
     const short = shortMonths.find((month) => month.status === "current") ?? shortMonths.at(-1);
     const planLabelIndex = currentIndex === -1 ? months.findIndex((month) => month.status === "ahead") : currentIndex;
     const actualLabelIndex = months.findIndex((month) => month.status === "closed");
@@ -568,7 +585,7 @@ function PlanYearTable({ plan }: { plan: YearPlan }) {
                     <span className="text-muted-foreground text-app-label flex flex-wrap items-baseline gap-x-1.5">
                         <code className="dash-figure text-app-ink">{money(focus.outPlanned)}</code>
                         <span>{copy.grid.plannedNote}</span>
-                        {focusOver > HALF ? (
+                        {focusOver > 0 ? (
                             <>
                                 <span>+</span>
                                 <span className="text-app-danger-text">
@@ -582,14 +599,14 @@ function PlanYearTable({ plan }: { plan: YearPlan }) {
                 </div>
             ) : null}
             <div className={cn("mt-2", !focus && "mt-0")}>
-                <YearChartRow currentIndex={currentIndex} months={months} />
+                <YearChartRow selection={selection} months={months} />
                 <div className={cn(YR_GRID, "border-app-rule border-b font-semibold")}>
                     <div className="text-app-label py-2 text-start">{ledger.currency}</div>
                     {months.map((month, index) => (
                         <div
                             className={cn(
-                                "text-app-label px-1 py-2 text-end whitespace-nowrap",
-                                index === currentIndex && "bg-app-fill"
+                                "text-app-label px-1 py-2 text-center whitespace-nowrap",
+                                index === selectedIndex && "bg-app-highlight"
                             )}
                             key={month.key}
                         >
@@ -621,7 +638,7 @@ function PlanYearTable({ plan }: { plan: YearPlan }) {
                 <div className="contents" id={`${id}-in`}>
                     <YearRow
                         cells={months.map((month) => month.in)}
-                        currentIndex={currentIndex}
+                        selection={selection}
                         label={
                             <GroupLabel
                                 controls={`${id}-in`}
@@ -638,7 +655,7 @@ function PlanYearTable({ plan }: { plan: YearPlan }) {
                         ? inLines.map((line) => (
                               <YearRow
                                   cells={line.cells}
-                                  currentIndex={currentIndex}
+                                  selection={selection}
                                   key={line.id}
                                   label={<span className="ps-5">{line.name}</span>}
                                   plain={plain}
@@ -650,7 +667,7 @@ function PlanYearTable({ plan }: { plan: YearPlan }) {
                 <div className="contents" id={`${id}-out`}>
                     <YearRow
                         cells={months.map((month) => month.out)}
-                        currentIndex={currentIndex}
+                        selection={selection}
                         label={
                             <GroupLabel
                                 controls={`${id}-out`}
@@ -667,7 +684,7 @@ function PlanYearTable({ plan }: { plan: YearPlan }) {
                         ? outLines.map((line) => (
                               <YearRow
                                   cells={line.cells}
-                                  currentIndex={currentIndex}
+                                  selection={selection}
                                   key={line.id}
                                   label={<span className="ps-5">{line.name}</span>}
                                   plain={plain}
@@ -679,7 +696,7 @@ function PlanYearTable({ plan }: { plan: YearPlan }) {
                 <div className="contents" id={`${id}-set-aside`}>
                     <YearRow
                         cells={months.map((month) => month.setAside)}
-                        currentIndex={currentIndex}
+                        selection={selection}
                         label={
                             <GroupLabel
                                 controls={`${id}-set-aside`}
@@ -696,7 +713,7 @@ function PlanYearTable({ plan }: { plan: YearPlan }) {
                         ? goals.map((line) => (
                               <YearRow
                                   cells={line.cells}
-                                  currentIndex={currentIndex}
+                                  selection={selection}
                                   key={line.id}
                                   label={<span className="ps-5">{line.name}</span>}
                                   plain={plain}
@@ -707,7 +724,7 @@ function PlanYearTable({ plan }: { plan: YearPlan }) {
                 </div>
                 <YearRow
                     cells={months.map((month) => month.left)}
-                    currentIndex={currentIndex}
+                    selection={selection}
                     label={<b>{copy.columns.left}</b>}
                     plain={plain}
                     rowClassName="border-app-strong border-t"
@@ -722,8 +739,8 @@ function PlanYearTable({ plan }: { plan: YearPlan }) {
                         {months.map((month, index) => (
                             <div
                                 className={cn(
-                                    "text-muted-foreground text-app-micro px-1 py-2 text-end whitespace-nowrap",
-                                    index === currentIndex && "bg-app-fill"
+                                    "text-muted-foreground text-app-micro px-1 py-2 text-center whitespace-nowrap",
+                                    index === selectedIndex && "bg-app-highlight"
                                 )}
                                 key={month.key}
                             >
@@ -735,7 +752,7 @@ function PlanYearTable({ plan }: { plan: YearPlan }) {
                     {topLines.map((line) => (
                         <YearRow
                             cells={line.cells}
-                            currentIndex={currentIndex}
+                            selection={selection}
                             key={line.id}
                             label={
                                 <span className="flex min-w-0 items-center gap-2">
@@ -750,7 +767,7 @@ function PlanYearTable({ plan }: { plan: YearPlan }) {
                     {!allExpanded && restLines.length > 0 ? (
                         <YearRow
                             cells={otherCells}
-                            currentIndex={currentIndex}
+                            selection={selection}
                             label={copy.grid.otherSpending}
                             plain={plain}
                             total={otherYear}
@@ -784,7 +801,7 @@ function PlanYearBody() {
     const year = usePlanYear();
     const plan = useYearPlan(year.year);
     const empty = plan.projection.months.every((month) => month.categories.length === 0 && month.goals.length === 0);
-    const primaryMonth = primaryMonthOf(plan);
+    const primaryMonth = projectionMonthOf(plan)?.key ?? null;
     const currentIndex = plan.projection.months.findIndex((month) => month.status === "current");
     return (
         <main className="@container flex min-h-full min-w-0 flex-col px-4 pb-5 sm:px-6">

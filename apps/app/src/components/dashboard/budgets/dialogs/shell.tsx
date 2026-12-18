@@ -97,7 +97,7 @@ function CloseButton({ className, onClose }: { className?: string; onClose: () =
 
 function ShellFooter({ children, lead }: { children: ReactNode; lead?: ReactNode }) {
     return (
-        <div className="flex shrink-0 flex-wrap items-center gap-2 px-5 pt-2 pb-4">
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 px-5 pt-2 pb-4">
             {lead ? <div className="me-auto flex min-w-0 items-center">{lead}</div> : null}
             {children}
         </div>
@@ -207,7 +207,7 @@ export function DrawerShell({
                 <div className="flex shrink-0 flex-col gap-2 px-4 pt-1 pb-2">
                     <DrawerHeader className="flex flex-row items-start gap-2 p-0 pt-1 text-left">
                         <div className="flex min-w-0 flex-1 flex-col gap-1">
-                            <DrawerTitle className="text-app-title text-app-ink leading-6 font-semibold tracking-[-0.01em] [overflow-wrap:anywhere] whitespace-normal">
+                            <DrawerTitle className="text-app-title text-app-ink text-left leading-6 font-semibold tracking-[-0.01em] [overflow-wrap:anywhere] whitespace-normal">
                                 {title}
                             </DrawerTitle>
                             {description ? (
@@ -229,7 +229,7 @@ export function DrawerShell({
                 <div className="@container flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-4 pt-1 pb-2">
                     {children}
                 </div>
-                <div className="flex shrink-0 flex-wrap items-center gap-2 px-4 pt-3 pb-5">
+                <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 px-4 pt-3 pb-5">
                     {footerLead ? <div className="me-auto flex min-w-0 items-center">{footerLead}</div> : null}
                     {footer}
                 </div>
@@ -303,7 +303,7 @@ export function DeleteShell({
                         {description}
                     </AlertDialogDescription>
                 </AlertDialogHeader>
-                <AlertDialogFooter className="grid grid-cols-2 gap-2">
+                <AlertDialogFooter className="flex flex-row justify-end gap-2">
                     <AlertDialogCancel onClick={rest.onClose} variant="outline">
                         {cancelLabel}
                     </AlertDialogCancel>

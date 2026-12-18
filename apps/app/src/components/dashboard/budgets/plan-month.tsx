@@ -3,7 +3,6 @@ import ArrowLeft01Icon from "@hugeicons/core-free-icons/ArrowLeft01Icon";
 import ArrowUpRight01Icon from "@hugeicons/core-free-icons/ArrowUpRight01Icon";
 import Coins01Icon from "@hugeicons/core-free-icons/Coins01Icon";
 import Flag02Icon from "@hugeicons/core-free-icons/Flag02Icon";
-import MoreVerticalIcon from "@hugeicons/core-free-icons/MoreVerticalIcon";
 import Wallet01Icon from "@hugeicons/core-free-icons/Wallet01Icon";
 import { monthKeyParts } from "@outlayr/money/year-plan";
 import type { CategoryMonth, MonthProjection } from "@outlayr/money/year-plan";
@@ -16,19 +15,14 @@ import { Glyph } from "@/components/dashboard/accounts/glyph";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { PageBar } from "@/components/dashboard/shell/page-bar";
 import { Button } from "@/components/ui/button";
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { isPeriodKey, periodKeyOf, periodOf, shiftPeriodKey } from "@/lib/dashboard-series-period";
 import type { Period } from "@/lib/dashboard-series-period";
 import { addDays, daysBetween } from "@/lib/ledger";
 import { viewTransition } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
-import { Dot, KpiBand, KpiCell, PaceChart, useMoney } from "./bud";
+import { Dot, KpiBand, KpiCell, PaceChart, RowMenu, useMoney } from "./bud";
 import { BudgetFlowsProvider } from "./budget-flows";
 import { useBudgetFlows } from "./flow-context";
 import { MONTHS_AHEAD } from "./model";
@@ -41,12 +35,10 @@ import {
     SPENDING_COLOR,
     PlanCardHead,
     PlanMonthStepper,
-    usePercentOne,
     usePlanMonths,
     usePlanName,
 } from "./plan-parts";
 
-const HALF = 0.5;
 const ROW_GRID =
     "grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_2rem] items-center gap-x-2 gap-y-1 @[40rem]:grid-cols-[minmax(0,1fr)_90px_90px_90px_2rem] @[40rem]:gap-x-2.5 @[40rem]:gap-y-0";
 
@@ -134,35 +126,13 @@ function MonthBar({ view }: { view: MonthView }) {
 }
 
 function MonthKpis({ view }: { view: MonthView }) {
-    const { columns, kpi, status: statusCopy } = useIntlayer("dashboard-budgets-plan");
+    const { columns, kpi } = useIntlayer("dashboard-budgets-plan");
     const money = useMoney();
-    const percent = usePercentOne();
     const { month } = view;
     const closed = month.status === "closed";
-    const short = month.left < -HALF;
+    const short = month.left < 0;
     const shortLabel = short && !closed;
-    const used = month.in > 0 ? (month.out + month.setAside) / month.in : 0;
-    let incomeNote: ReactNode = kpi.expected;
-    if (closed) {
-        incomeNote = kpi.received;
-    } else if (month.status === "current") {
-        const toCome = month.inPlanned - month.inActual;
-        incomeNote = toCome > HALF ? kpi.toComeShort({ amount: money(toCome) }) : kpi.allArrived;
-    }
     const spendingLabel = month.status === "current" ? kpi.projectedSpending : kpi.spending;
-    const spendingNote = month.status === "ahead" ? kpi.planned : kpi.logged({ amount: money(month.outActual) });
-    let asideNote: ReactNode = statusCopy.closed;
-    if (!closed) {
-        // Decide from the shown figure: this formatter drops cents on its own rules, not the currency's.
-        const figure = money(Math.abs(month.toAssign));
-        if (figure === money(0)) {
-            asideNote = kpi.allAssigned;
-        } else if (month.toAssign > HALF) {
-            asideNote = kpi.toAssign({ amount: figure });
-        } else {
-            asideNote = kpi.overassigned({ amount: figure });
-        }
-    }
     let leftLabel: ReactNode = columns.left;
     if (shortLabel) {
         leftLabel = kpi.shortLabel;
@@ -178,24 +148,16 @@ function MonthKpis({ view }: { view: MonthView }) {
             className="border-app-rule @[48rem]:[&>div+div]:border-app-rule grid-cols-2 gap-x-0 gap-y-4 rounded-none border-x-0 border-t-0 border-b bg-transparent p-0 pb-4 shadow-none @[48rem]:gap-y-0 @[48rem]:[&>div]:px-4 @[48rem]:[&>div+div]:border-s @[48rem]:[&>div:first-child]:ps-0"
             plan
         >
-            <KpiCell color={INCOME_COLOR} icon={Coins01Icon} label={kpi.income} value={money(month.in)}>
-                {incomeNote}
-            </KpiCell>
-            <KpiCell color={SPENDING_COLOR} icon={ArrowUpRight01Icon} label={spendingLabel} value={money(month.out)}>
-                {spendingNote}
-            </KpiCell>
-            <KpiCell color={SAVED_COLOR} icon={Flag02Icon} label={kpi.setAside} value={money(month.setAside)}>
-                {asideNote}
-            </KpiCell>
-            <KpiCell color={LEFT_COLOR} icon={Wallet01Icon} label={leftLabel} tone={leftTone} value={money(leftValue)}>
-                {month.in > 0 ? (
-                    <span>
-                        {percent(used)} {kpi.ofIncome}
-                    </span>
-                ) : (
-                    <span>{kpi.nothingPlanned}</span>
-                )}
-            </KpiCell>
+            <KpiCell color={INCOME_COLOR} icon={Coins01Icon} label={kpi.income} value={money(month.in)} />
+            <KpiCell color={SPENDING_COLOR} icon={ArrowUpRight01Icon} label={spendingLabel} value={money(month.out)} />
+            <KpiCell color={SAVED_COLOR} icon={Flag02Icon} label={kpi.setAside} value={money(month.setAside)} />
+            <KpiCell
+                color={LEFT_COLOR}
+                icon={Wallet01Icon}
+                label={leftLabel}
+                tone={leftTone}
+                value={money(leftValue)}
+            />
         </KpiBand>
     );
 }
@@ -244,37 +206,18 @@ function PlanRowMenu({
     const planName = usePlanName();
     const canTrim = !entry.income && view.month.status !== "closed" && entry.planned > 0;
     return (
-        <DropdownMenu onOpenChange={onOpenChange}>
-            <DropdownMenuTrigger
-                render={
-                    <Button
-                        aria-label={menu.more({ name: planName(meta) }).value}
-                        className="text-muted-foreground hover:text-app-ink -me-1 size-7"
-                        size="icon-sm"
-                        type="button"
-                        variant="ghost"
-                    />
-                }
+        <RowMenu label={menu.more({ name: planName(meta) }).value} onOpenChange={onOpenChange}>
+            <DropdownMenuItem
+                onClick={() => open({ categoryId: meta.id, income: meta.income, kind: "plan", month: view.month.key })}
             >
-                <Glyph icon={MoreVerticalIcon} size={17} />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-52" sideOffset={4}>
-                <DropdownMenuItem
-                    onClick={() =>
-                        open({ categoryId: meta.id, income: meta.income, kind: "plan", month: view.month.key })
-                    }
-                >
-                    {menu.editPlan}
+                {menu.editPlan}
+            </DropdownMenuItem>
+            {canTrim ? (
+                <DropdownMenuItem onClick={() => open({ categoryId: meta.id, kind: "trim", month: view.month.key })}>
+                    {menu.trimSpending}
                 </DropdownMenuItem>
-                {canTrim ? (
-                    <DropdownMenuItem
-                        onClick={() => open({ categoryId: meta.id, kind: "trim", month: view.month.key })}
-                    >
-                        {menu.trimSpending}
-                    </DropdownMenuItem>
-                ) : null}
-            </DropdownMenuContent>
-        </DropdownMenu>
+            ) : null}
+        </RowMenu>
     );
 }
 
@@ -349,7 +292,7 @@ function OutCard({ view }: { view: MonthView }) {
                                 <code
                                     className={cn(
                                         "dash-figure col-start-3 row-start-2 text-start whitespace-nowrap @[40rem]:col-start-4 @[40rem]:row-start-1 @[40rem]:text-end",
-                                        left < -HALF && "text-app-danger-text"
+                                        left < 0 && "text-app-danger-text"
                                     )}
                                 >
                                     {money(left)}
@@ -377,13 +320,13 @@ function WhereCard({ view }: { view: MonthView }) {
     const { columns, grid, kpi, month: copy } = useIntlayer("dashboard-budgets-plan");
     const money = useMoney();
     const { month } = view;
-    const short = month.left < -HALF;
+    const short = month.left < 0;
     const shortRow = short && month.status !== "closed";
     const over = monthOverPlan(month);
     const setAsideValue = month.setAside === 0 ? money(0) : money(-month.setAside);
     const spendingValue = month.out === 0 ? money(0) : money(-month.out);
     const finalLabel = shortRow ? kpi.shortLabel : columns.left;
-    const finalTone = shortRow || month.left < -HALF ? "text-app-danger-text" : "";
+    const finalTone = shortRow || month.left < 0 ? "text-app-danger-text" : "";
     return (
         <section className="min-w-0">
             <PlanCardHead title={copy.allocation} />
@@ -394,11 +337,11 @@ function WhereCard({ view }: { view: MonthView }) {
                         <div className="flex items-baseline justify-between gap-3">
                             <span>{kpi.spending}</span>
                             <span className="flex items-baseline gap-1.5">
-                                <code className="dash-figure whitespace-nowrap">{money(month.out)}</code>
+                                <code className="dash-figure whitespace-nowrap">{spendingValue}</code>
                                 <span className="text-muted-foreground text-app-caption">{copy.projected}</span>
                             </span>
                         </div>
-                        {over > HALF ? (
+                        {over > 0 ? (
                             <div className="text-app-danger-text mt-1 text-end">
                                 {grid.over} <code className="dash-figure">{money(over)}</code>
                             </div>

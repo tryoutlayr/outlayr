@@ -54,17 +54,6 @@ export function usePlainNumbers() {
     return (amount: number) => format.format(amount === 0 ? 0 : amount);
 }
 
-/** One decimal of a ratio, such as "106.3%" for the share of income spent. */
-export function usePercentOne() {
-    const numberLocale = useNumberLocale();
-    const format = new Intl.NumberFormat(numberLocale, {
-        maximumFractionDigits: 1,
-        minimumFractionDigits: 1,
-        style: "percent",
-    });
-    return (ratio: number) => format.format(ratio);
-}
-
 export function PlanCardHead({ aside, title }: { aside?: ReactNode; title: ReactNode }) {
     return (
         <div className="border-app-rule flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b py-2">
@@ -207,17 +196,18 @@ export function PlanMonthStepper({
     const copy = useIntlayer("dashboard-budgets");
     const names = useMonthNames();
     const [open, setOpen] = useState(false);
-    const [year, setYear] = useState(() => Number(periodKey.slice(0, 4)));
+    const year = Number(periodKey.slice(0, 4));
+    const [pickerYear, setPickerYear] = useState(year);
     const firstYear = Number(first.slice(0, 4));
     const lastYear = Number(last.slice(0, 4));
-    const months = Array.from({ length: 12 }, (_, index) => `${year}-${pad(index + 1)}`);
+    const months = Array.from({ length: 12 }, (_, index) => `${pickerYear}-${pad(index + 1)}`);
     const label = `${names.short(periodKey)} ${year}`;
     return (
         <Popover
             onOpenChange={(next) => {
                 setOpen(next);
                 if (next) {
-                    setYear(Number(periodKey.slice(0, 4)));
+                    setPickerYear(year);
                 }
             }}
             open={open}
@@ -236,19 +226,19 @@ export function PlanMonthStepper({
                 <div className="flex items-center justify-between gap-2">
                     <Button
                         aria-label={copy.month.previousYear.value}
-                        disabled={year <= firstYear}
-                        onClick={() => setYear((each) => Math.max(firstYear, each - 1))}
+                        disabled={pickerYear <= firstYear}
+                        onClick={() => setPickerYear((each) => Math.max(firstYear, each - 1))}
                         size="icon-sm"
                         type="button"
                         variant="ghost"
                     >
                         <Glyph icon={ArrowLeft01Icon} size={15} />
                     </Button>
-                    <span className="dash-figure text-app-label font-medium">{year}</span>
+                    <span className="dash-figure text-app-label font-medium">{pickerYear}</span>
                     <Button
                         aria-label={copy.month.nextYear.value}
-                        disabled={year >= lastYear}
-                        onClick={() => setYear((each) => Math.min(lastYear, each + 1))}
+                        disabled={pickerYear >= lastYear}
+                        onClick={() => setPickerYear((each) => Math.min(lastYear, each + 1))}
                         size="icon-sm"
                         type="button"
                         variant="ghost"
