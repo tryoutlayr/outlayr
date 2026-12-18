@@ -45,7 +45,7 @@ import { BUDGET_TABS, OPEN_PREFIX, OVERALL, tabOf } from "./search";
 import type { BudgetTab, BudgetsSearch, SetBudgetsSearch } from "./search";
 
 const TAB_TRIGGER =
-    "text-app-label text-muted-foreground data-active:text-app-ink after:bg-app-tint hover:text-app-ink h-11 flex-none gap-1.5 rounded-none border-0 bg-transparent px-0 font-medium shadow-none group-data-horizontal/tabs:after:bottom-0 after:h-0.5";
+    "text-app-label text-muted-foreground data-active:text-app-ink hover:text-app-ink h-11 flex-none gap-1.5 rounded-none border-0 bg-transparent px-0 font-medium shadow-none";
 const TAB_COUNT = "text-muted-foreground text-app-caption font-mono font-normal tabular-nums";
 const HEAD_ROW = "border-app-rule h-9";
 const HEAD_CELL = "text-muted-foreground text-app-label h-9 px-0 font-medium";
@@ -1006,6 +1006,8 @@ function BudgetsTabs({
             <TabsList
                 aria-label={copy.title.value}
                 className="gap-5 bg-transparent p-0 group-data-horizontal/tabs:h-11"
+                indicatorClassName="bg-app-tint"
+                underline="flush"
                 variant="line"
             >
                 {BUDGET_TABS.map((each) => (
