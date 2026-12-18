@@ -2,10 +2,10 @@ import { View } from "react-native";
 import Animated, { Keyframe, LayoutAnimationConfig, LinearTransition, useReducedMotion } from "react-native-reanimated";
 import { useCSSVariable } from "uniwind";
 
-import { EASE_OUT } from "@/components/first-run-motion";
 import type { FirstRunOri } from "@/components/first-run-parts";
 import { Ori, ORI_HEADROOM } from "@/components/ori";
 import { useTranslation } from "@/i18n/context";
+import { EASE_OUT } from "@/theme/motion";
 import { useIsDark } from "@/theme/use-is-dark";
 
 import { DashedRule, ReceiptHeader, ReceiptRow, RECEIPT_SLOT_HEIGHT, useReceiptLines } from "./receipt-parts";

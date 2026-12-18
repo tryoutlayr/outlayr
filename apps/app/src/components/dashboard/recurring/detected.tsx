@@ -93,10 +93,9 @@ export function DetectedStrip({
                     ) : null}
                 </span>
             </div>
-            <div
-                className={`grid motion-safe:transition-[grid-template-rows] motion-safe:duration-200 ${expanded ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}
-            >
-                <div className="overflow-hidden" inert={expanded ? undefined : true}>
+            {/* The list opens in place and dissolves in: animating its height would relayout the page every frame. */}
+            <div data-motion={expanded ? "dissolve" : undefined} hidden={!expanded}>
+                <div inert={expanded ? undefined : true}>
                     {candidates.map((candidate) => {
                         const lit = candidate.key === selected;
                         return (

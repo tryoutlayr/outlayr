@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { StaleLine } from "@/components/ui/load-error";
 import { RecoveryMessage, RecoveryStatus, useQueryRecovery, useRecovery } from "@/components/ui/recovery";
 import { Skeleton } from "@/components/ui/skeleton";
+import { SwapText } from "@/components/ui/swap-text";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { limitsQuery, planQuery } from "@/lib/account-state";
 import {
@@ -159,7 +160,9 @@ function RestoreNowButton({ label, onRestored }: { label?: ReactNode; onRestored
                 type="button"
                 variant="outline"
             >
-                {restore.isPending ? copy.restoring : (label ?? copy.restore)}
+                <SwapText swapKey={restore.isPending}>
+                    {restore.isPending ? copy.restoring : (label ?? copy.restore)}
+                </SwapText>
             </Button>
             <RecoveryStatus
                 failure={recovery.failure}
@@ -346,7 +349,9 @@ function BankSyncAddOn({ addOn }: { addOn: NonNullable<Held["addOn"]> }) {
                             type="button"
                             variant="outline"
                         >
-                            {portal.isPending ? copy.opening : copy.manageBilling}
+                            <SwapText swapKey={portal.isPending}>
+                                {portal.isPending ? copy.opening : copy.manageBilling}
+                            </SwapText>
                         </Button>
                     </span>
                 )
@@ -423,7 +428,9 @@ function BankSyncSection({ plan }: { plan: Held }) {
                     type="button"
                     variant="outline"
                 >
-                    {portal.isPending ? copy.opening : paywall.ctaSwitch}
+                    <SwapText swapKey={portal.isPending}>
+                        {portal.isPending ? copy.opening : paywall.ctaSwitch}
+                    </SwapText>
                 </Button>
             </SettingRow>
             {portal.isError && !isRecoveryError(portal.error) && portal.recovery.failure === null ? (
@@ -567,7 +574,9 @@ function HeldPlan({
                     size="sm"
                     type="button"
                 >
-                    {headPortal.isPending ? copy.opening : copy.manageBilling}
+                    <SwapText swapKey={headPortal.isPending}>
+                        {headPortal.isPending ? copy.opening : copy.manageBilling}
+                    </SwapText>
                 </Button>
             </span>
         );

@@ -41,8 +41,8 @@ export function PeriodLink({
                     aria-label={ariaLabel ?? label}
                     className={cn(
                         variant === "quiet"
-                            ? "text-app-label text-muted-foreground hover:bg-app-hover data-popup-open:bg-app-hover data-popup-open:text-app-ink rounded-app-sm inline-flex h-9 cursor-pointer items-center gap-1 border-0 bg-transparent px-1.5 font-mono font-normal tabular-nums transition-colors duration-150"
-                            : "text-app-body text-app-ink decoration-app-rule rounded-app-xs hover:text-app-ink data-popup-open:text-app-tint inline cursor-pointer border-0 bg-transparent p-0 align-baseline font-mono tabular-nums underline decoration-1 underline-offset-4 transition-colors duration-150",
+                            ? "text-app-label text-muted-foreground hover:bg-app-hover data-popup-open:bg-app-hover data-popup-open:text-app-ink rounded-app-sm inline-flex h-9 cursor-pointer items-center gap-1 border-0 bg-transparent px-1.5 font-mono font-normal tabular-nums transition-colors duration-(--duration-app-press)"
+                            : "text-app-body text-app-ink decoration-app-rule rounded-app-xs hover:text-app-ink data-popup-open:text-app-tint inline cursor-pointer border-0 bg-transparent p-0 align-baseline font-mono tabular-nums underline decoration-1 underline-offset-4 transition-colors duration-(--duration-app-press)",
                         className
                     )}
                     type="button"

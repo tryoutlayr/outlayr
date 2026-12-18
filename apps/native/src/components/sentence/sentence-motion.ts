@@ -1,6 +1,6 @@
-import { Easing, Keyframe, ReduceMotion } from "react-native-reanimated";
+import { Keyframe, ReduceMotion } from "react-native-reanimated";
 
-export const EASE = Easing.bezier(0.645, 0.045, 0.355, 1);
+import { EASE_OUT } from "@/theme/motion";
 
 const WRITE_MS = 260;
 
@@ -8,16 +8,16 @@ const WRITE_MS = 260;
 // second after the first word.
 const CLUSTER_STAGGER_MS = 34;
 
-export const SENTENCE_DRAW = { duration: 300, easing: EASE } as const;
+export const SENTENCE_DRAW = { duration: 300, easing: EASE_OUT } as const;
 
-export const SENTENCE_WASH = { duration: 180, easing: EASE } as const;
+export const SENTENCE_WASH = { duration: 180, easing: EASE_OUT } as const;
 
-const RISE = 10;
+const RISE = 8;
 
 export function clusterEntering(index: number) {
     return new Keyframe({
         0: { opacity: 0, transform: [{ translateY: RISE }] },
-        100: { opacity: 1, transform: [{ translateY: 0 }] },
+        100: { easing: EASE_OUT, opacity: 1, transform: [{ translateY: 0 }] },
     })
         .duration(WRITE_MS)
         .delay(Math.max(0, index) * CLUSTER_STAGGER_MS)
@@ -27,7 +27,7 @@ export function clusterEntering(index: number) {
 export function revealEntering() {
     return new Keyframe({
         0: { opacity: 0, transform: [{ translateY: RISE }] },
-        100: { opacity: 1, transform: [{ translateY: 0 }] },
+        100: { easing: EASE_OUT, opacity: 1, transform: [{ translateY: 0 }] },
     })
         .duration(WRITE_MS)
         .reduceMotion(ReduceMotion.System);
@@ -38,7 +38,7 @@ export function revealEntering() {
 export function valueEntering() {
     return new Keyframe({
         0: { opacity: 0, transform: [{ translateY: RISE * 0.6 }] },
-        100: { opacity: 1, transform: [{ translateY: 0 }] },
+        100: { easing: EASE_OUT, opacity: 1, transform: [{ translateY: 0 }] },
     })
         .duration(WRITE_MS)
         .reduceMotion(ReduceMotion.System);

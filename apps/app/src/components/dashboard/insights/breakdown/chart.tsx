@@ -283,9 +283,9 @@ function dotRadius(active: boolean, scrubbed: boolean) {
 const CHART_CSS = `
 @keyframes app-rank-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @media (prefers-reduced-motion: no-preference) {
-  [data-rank-line] { stroke-dasharray: 1; animation: app-rank-draw 280ms cubic-bezier(.32,.72,0,1) both; }
-  [data-rank-move] { transition: transform 220ms cubic-bezier(.2,0,0,1), opacity 220ms cubic-bezier(.2,0,0,1); }
-  [data-rank-label] { transition: transform 220ms cubic-bezier(.2,0,0,1), opacity 220ms cubic-bezier(.2,0,0,1); }
+  [data-rank-line] { stroke-dasharray: 1; animation: app-rank-draw var(--duration-app-dissolve) var(--ease-app-slide) both; }
+  [data-rank-move] { transition: transform var(--duration-app-dissolve) var(--ease-app-dissolve), opacity var(--duration-app-dissolve) var(--ease-app-dissolve); }
+  [data-rank-label] { transition: transform var(--duration-app-dissolve) var(--ease-app-dissolve), opacity var(--duration-app-dissolve) var(--ease-app-dissolve); }
 }
 @media (prefers-reduced-motion: reduce) {
   [data-rank-line] { animation: none; stroke-dasharray: none; }

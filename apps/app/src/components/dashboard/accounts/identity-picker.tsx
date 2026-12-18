@@ -490,10 +490,10 @@ function PickerPanel({ identity, initialTab, photoError, showHints, onChoose, on
             }}
             value={tab}
         >
-            <TabsList className="bg-app-fill w-full p-1" size="input">
+            <TabsList className="bg-app-fill w-full p-1" indicatorClassName="bg-app-hover" size="input">
                 {TABS.map((each) => (
                     <TabsTrigger
-                        className="text-app-muted hover:text-app-ink data-active:bg-app-hover data-active:text-app-ink flex-1 px-1"
+                        className="text-app-muted hover:text-app-ink data-active:text-app-ink flex-1 px-1"
                         key={each}
                         value={each}
                     >

@@ -17,6 +17,7 @@ import { useIntlayer, useLocale } from "react-intlayer";
 
 import { SiteLink } from "@/components/site-link";
 import { useRecovery } from "@/components/ui/recovery";
+import { SwapText } from "@/components/ui/swap-text";
 import { purchaseMutationKey, startCheckout } from "@/lib/billing";
 import { useNumberLocale } from "@/lib/exchange-locale";
 import { paywallPrices } from "@/lib/paywall-prices";
@@ -314,14 +315,16 @@ export function OfferCta({
             onClick={onClick}
             size="lg"
         >
-            {busy ? (
-                copy.unlocking
-            ) : (
-                <span className="inline-flex items-center gap-2">
-                    {failed ? <HugeiconsIcon icon={ReloadIcon} size={16} strokeWidth={2} /> : null}
-                    {label}
-                </span>
-            )}
+            <SwapText swapKey={busy ? "busy" : `${failed}-${period}-${mode.tier}`}>
+                {busy ? (
+                    copy.unlocking
+                ) : (
+                    <span className="inline-flex items-center gap-2">
+                        {failed ? <HugeiconsIcon icon={ReloadIcon} size={16} strokeWidth={2} /> : null}
+                        {label}
+                    </span>
+                )}
+            </SwapText>
         </Button>
     );
 }

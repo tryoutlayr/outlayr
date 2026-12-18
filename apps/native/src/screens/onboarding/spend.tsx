@@ -12,7 +12,7 @@ import Animated, {
 import { AmountNumpad } from "@/components/amount-numpad";
 import { FlowAmount } from "@/components/amount-text";
 import { FIRST_RUN_KEYPAD, FirstRun, SHORT_SCREEN_HEIGHT, UnlessAside } from "@/components/first-run";
-import { EASE_OUT, FADE_MS, riseEntering } from "@/components/first-run-motion";
+import { FADE_MS, riseEntering } from "@/components/first-run-motion";
 import { Ori } from "@/components/ori";
 import { Text } from "@/components/text";
 import { useDatabase } from "@/contexts/local-data-context";
@@ -25,6 +25,7 @@ import { useShortOnboarding } from "@/hooks/use-onboarding-arm";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { useOnChange, useOnMount } from "@/lib/lifecycle";
 import { trackOnboarding } from "@/lib/onboarding-events";
+import { EASE_OUT } from "@/theme/motion";
 
 import { LiveReceipt } from "./live-receipt";
 import { SHORT_STEP_PROGRESS, STEP_PROGRESS } from "./progress";

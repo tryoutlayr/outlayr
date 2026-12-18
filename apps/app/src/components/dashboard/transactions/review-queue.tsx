@@ -292,7 +292,7 @@ export function useReviewQueue({
             return token;
         }
         // The write shows the row gone in the same task. Commit the leaving mark first so the row it takes away is
-        // still the mounted node, with a height to collapse from.
+        // still the mounted node, measured where it stands before the rows below slide into its place.
         flushSync(() => setPassState((current) => ({ ...current, following, leaving: { row, token } })));
         // A hidden tab never runs the transition at all; this backstop releases the row anyway.
         armRelease(token, 2000);

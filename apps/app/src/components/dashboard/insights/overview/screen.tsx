@@ -14,16 +14,16 @@ import { LegendAndFooter } from "./legend";
 const STYLES = `
 @media (prefers-reduced-motion: no-preference) {
   [data-daybook="lead"] {
-    animation: daybook-rise 140ms cubic-bezier(0.2, 0, 0, 1) both;
+    animation: daybook-rise var(--duration-app-press) var(--ease-app-dissolve) both;
   }
   [data-daybook="cell"] {
-    animation: daybook-rise 220ms cubic-bezier(0.2, 0, 0, 1) both;
+    animation: daybook-rise var(--duration-app-dissolve) var(--ease-app-dissolve) both;
     transition:
-      background-color 160ms cubic-bezier(0.2, 0, 0, 1),
-      box-shadow 160ms cubic-bezier(0.2, 0, 0, 1);
+      background-color var(--duration-app-press) var(--ease-app-dissolve),
+      box-shadow var(--duration-app-press) var(--ease-app-dissolve);
   }
   [data-daybook="evidence"] {
-    animation: daybook-evidence-in 220ms cubic-bezier(0.2, 0, 0, 1) both;
+    animation: daybook-evidence-in var(--duration-app-dissolve) var(--ease-app-dissolve) both;
   }
 }
 @keyframes daybook-rise {

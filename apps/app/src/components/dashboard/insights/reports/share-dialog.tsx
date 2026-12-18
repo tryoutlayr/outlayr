@@ -8,6 +8,7 @@ import { useLocale } from "react-intlayer";
 import { Glyph } from "@/components/dashboard/accounts/glyph";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { SwapText } from "@/components/ui/swap-text";
 import { Switch } from "@/components/ui/switch";
 import { useNumberLocale } from "@/lib/exchange-locale";
 import { settleJob } from "@/lib/settle";
@@ -268,7 +269,7 @@ export function ShareDialog({
                             variant="outline"
                         >
                             <Glyph icon={Copy01Icon} size={16} />
-                            {copied ? sharing.copied : sharing.copy}
+                            <SwapText swapKey={copied}>{copied ? sharing.copied : sharing.copy}</SwapText>
                         </Button>
                     </div>
                 ) : null}

@@ -17,7 +17,7 @@ function SheetOverlay({ className, ...props }: SheetPrimitive.Backdrop.Props) {
         <SheetPrimitive.Backdrop
             data-slot="sheet-overlay"
             className={cn(
-                "fixed inset-0 z-50 bg-[color-mix(in_srgb,var(--color-app-scrim)_20%,transparent)] transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0",
+                "fixed inset-0 z-50 bg-[color-mix(in_srgb,var(--color-app-scrim)_20%,transparent)] transition-opacity duration-(--duration-app-press) data-ending-style:opacity-0 data-starting-style:opacity-0",
                 className
             )}
             {...props}
@@ -38,7 +38,7 @@ function SheetContent({
                 data-slot="sheet-content"
                 data-side={side}
                 className={cn(
-                    "app-shell ph-no-capture bg-app-float text-app-ink border-app-rule text-app-body fixed inset-y-0 z-50 flex h-full w-3/4 flex-col gap-4 bg-clip-padding shadow-(--shadow-app-sheet) transition duration-150 ease-out data-ending-style:opacity-0 data-starting-style:opacity-0",
+                    "app-shell ph-no-capture bg-app-float text-app-ink border-app-rule text-app-body fixed inset-y-0 z-50 flex h-full w-3/4 flex-col gap-4 bg-clip-padding shadow-(--shadow-app-sheet) transition duration-(--duration-app-press) ease-(--ease-app-dissolve) data-ending-style:opacity-0 data-starting-style:opacity-0",
                     side === "left"
                         ? "left-0 border-r data-ending-style:translate-x-[-2.5rem] data-starting-style:translate-x-[-2.5rem]"
                         : "right-0 border-l data-ending-style:translate-x-[2.5rem] data-starting-style:translate-x-[2.5rem]",

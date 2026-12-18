@@ -9,10 +9,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FontScaleCapContext, Text } from "@/components/text";
 import { cn } from "@/components/tw";
 import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
+import { EASE_OUT } from "@/theme/motion";
 import { withAlpha } from "@/theme/shade";
 import { useMaterialColors } from "@/theme/use-material-colors";
 
-import { EASE } from "../../sentence/sentence-motion";
 import type {
     StageAction,
     StagePartContext as StagePartContextBase,
@@ -49,7 +49,7 @@ export const StagePartContext: typeof StagePartContextBase = createContext<"inli
 function stageBodyEntering(forward: boolean) {
     return new Keyframe({
         0: { opacity: 0, transform: [{ translateX: forward ? SLIDE : -SLIDE }] },
-        100: { easing: EASE, opacity: 1, transform: [{ translateX: 0 }] },
+        100: { easing: EASE_OUT, opacity: 1, transform: [{ translateX: 0 }] },
     })
         .duration(SWAP_MS)
         .reduceMotion(ReduceMotion.System);
@@ -57,7 +57,7 @@ function stageBodyEntering(forward: boolean) {
 
 const FOOTER_LABEL_ENTERING = new Keyframe({
     0: { opacity: 0 },
-    100: { easing: EASE, opacity: 1 },
+    100: { easing: EASE_OUT, opacity: 1 },
 })
     .duration(LABEL_MS)
     .reduceMotion(ReduceMotion.System);

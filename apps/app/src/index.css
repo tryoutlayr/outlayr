@@ -122,6 +122,9 @@
 }
 
 @theme inline {
+    /* Bare `transition` and `transition-colors` take the app's press timing, not Tailwind's ease-in-out. */
+    --default-transition-duration: var(--duration-app-press);
+    --default-transition-timing-function: var(--ease-app-dissolve);
     --color-card: var(--color-app-group);
     --color-card-foreground: var(--color-app-ink);
     --color-popover: var(--color-app-group);
@@ -777,7 +780,6 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
 
 @keyframes app-dock-open {
     from {
-        width: 0;
         opacity: 0;
         translate: 16px 0;
     }
@@ -819,7 +821,7 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
 }
 
 .app-tint-flash {
-    animation: app-tint-fade 600ms var(--ease-app-dissolve) both;
+    animation: app-tint-fade var(--duration-app-reveal) var(--ease-app-dissolve) both;
 }
 
 .app-chart-in {
@@ -854,8 +856,8 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
 .app-compare-sel {
     background-color: color-mix(in srgb, var(--color-app-tint) 6%, transparent);
     transition:
-        background-color 160ms var(--ease-app-dissolve),
-        box-shadow 160ms var(--ease-app-dissolve);
+        background-color var(--duration-app-dissolve) var(--ease-app-dissolve),
+        box-shadow var(--duration-app-dissolve) var(--ease-app-dissolve);
 }
 
 .app-compare-sel-top {
@@ -998,11 +1000,11 @@ html:active-view-transition-type(push-left):active-view-transition-type(back)::v
 
 @media (width >= 64rem) {
     html:active-view-transition-type(push-left)::view-transition-old(app-content) {
-        animation: app-drift-out 140ms var(--ease-app-dissolve) both;
+        animation: app-drift-out var(--duration-app-press) var(--ease-app-dissolve) both;
     }
 
     html:active-view-transition-type(push-left)::view-transition-new(app-content) {
-        animation: app-drift-in 260ms var(--ease-app-dissolve) both;
+        animation: app-drift-in var(--duration-app-dissolve) var(--ease-app-dissolve) both;
     }
 
     html:active-view-transition-type(push-left):active-view-transition-type(back)::view-transition-old(app-content) {
@@ -1015,11 +1017,11 @@ html:active-view-transition-type(push-left):active-view-transition-type(back)::v
 }
 
 html:active-view-transition-type(dissolve)::view-transition-old(app-content) {
-    animation: app-dissolve-out 120ms var(--ease-app-dissolve) both;
+    animation: app-dissolve-out var(--duration-app-press) var(--ease-app-dissolve) both;
 }
 
 html:active-view-transition-type(dissolve)::view-transition-new(app-content) {
-    animation: app-dissolve-in 220ms var(--ease-app-dissolve) both;
+    animation: app-dissolve-in var(--duration-app-dissolve) var(--ease-app-dissolve) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1040,30 +1042,47 @@ html:active-view-transition-type(dissolve)::view-transition-new(app-content) {
     }
 }
 
-/* Home's one-shot reveals: the hero figure rises, the chart line wipes in left to right, rows and bars stagger once. */
+/* Home's one-shot reveals. The hero figure is the one thing that rises; the chart wipes in beside it and the rows only
+   fade, so a single element leads the moment. */
 @keyframes app-home-figure-in {
     from {
         opacity: 0;
-        transform: translateY(10px);
+        transform: translateY(8px);
     }
 }
 
 .app-home-figure-in {
-    animation: app-home-figure-in 520ms var(--ease-app-dissolve) both;
+    animation: app-home-figure-in var(--duration-app-reveal) var(--ease-app-dissolve) both;
 }
 
 .app-home-chart-in {
-    animation: app-wipe-in 700ms var(--ease-app-dissolve) both;
+    animation: app-wipe-in var(--duration-app-reveal) var(--ease-app-dissolve) both;
 }
 
 .app-home-row-in {
-    animation: app-rise-in var(--duration-app-dissolve) var(--ease-app-dissolve) both;
+    animation: app-dissolve-in var(--duration-app-dissolve) var(--ease-app-dissolve) both;
     animation-delay: min(144ms, calc(var(--i, 0) * 24ms));
 }
 
+/* The indicator is a full-width bar slid back by its unfilled share, so it enters by sliding from fully back. */
+@keyframes app-progress-in {
+    from {
+        translate: -100%;
+    }
+}
+
+@keyframes app-progress-in-rtl {
+    from {
+        translate: 100%;
+    }
+}
+
 .app-home-meter [data-slot="progress-indicator"] {
-    transform-origin: 0 50%;
-    animation: app-grow-in var(--duration-app-dissolve) var(--ease-app-dissolve) calc(var(--i, 0) * 40ms) both;
+    animation: app-progress-in var(--duration-app-dissolve) var(--ease-app-dissolve) calc(var(--i, 0) * 40ms) both;
+}
+
+.app-home-meter [data-slot="progress-indicator"]:dir(rtl) {
+    animation-name: app-progress-in-rtl;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1101,8 +1120,8 @@ html:active-view-transition-type(dissolve)::view-transition-new(app-content) {
 
 .app-brand {
     transition:
-        background-color 150ms var(--ease-app-dissolve),
-        scale 150ms var(--ease-app-dissolve);
+        background-color var(--duration-app-press) var(--ease-app-dissolve),
+        scale var(--duration-app-press) var(--ease-app-dissolve);
 }
 
 .app-brand:active {
@@ -1110,7 +1129,7 @@ html:active-view-transition-type(dissolve)::view-transition-new(app-content) {
 }
 
 .app-brand-chevron {
-    transition: color 150ms var(--ease-app-dissolve);
+    transition: color var(--duration-app-press) var(--ease-app-dissolve);
 }
 
 .app-brand:hover .app-brand-chevron,
@@ -1120,8 +1139,8 @@ html:active-view-transition-type(dissolve)::view-transition-new(app-content) {
 
 .app-add {
     transition:
-        background-color 150ms var(--ease-app-dissolve),
-        color 150ms var(--ease-app-dissolve);
+        background-color var(--duration-app-press) var(--ease-app-dissolve),
+        color var(--duration-app-press) var(--ease-app-dissolve);
 }
 
 .app-add svg {
@@ -1298,22 +1317,23 @@ div:has(> .app-sheet-phone[data-swipe-direction="down"]) {
     animation: app-dissolve-in var(--duration-app-dissolve) var(--ease-app-dissolve) both;
 }
 
-/* A reviewed row fades and collapses its grid row in one shot; its replacement fills the gap. */
-.app-queue-row-collapse {
-    display: grid;
-    grid-template-rows: 1fr;
-    transition:
-        grid-template-rows var(--duration-app-dissolve) var(--ease-app-dissolve),
-        opacity var(--duration-app-dissolve) var(--ease-app-dissolve);
+/* SwapText: the old label fades out while the new one fades in over it, in one grid cell. No reduced-motion override:
+   the global rule zeroes the duration, and animationend still has to fire to drop the old layer. */
+.app-swap-in {
+    animation: app-dissolve-in var(--duration-app-dissolve) var(--ease-app-dissolve) both;
 }
 
-.app-queue-row-collapse > div {
-    min-height: 0;
-    overflow: hidden;
+.app-swap-out {
+    animation: app-dissolve-out var(--duration-app-dissolve) var(--ease-app-dissolve) both;
 }
 
-.app-queue-row-collapse[data-leaving] {
-    grid-template-rows: 0fr;
+/* A reviewed row fades where it stood. lib/flip.ts lifts it out of the flow and slides the rows below into its gap
+   with transforms, so a long queue never relays out frame by frame. */
+.app-queue-row {
+    transition: opacity var(--duration-app-dissolve) var(--ease-app-dissolve);
+}
+
+.app-queue-row[data-leaving] {
     opacity: 0;
     pointer-events: none;
 }
@@ -1326,7 +1346,7 @@ div:has(> .app-sheet-phone[data-swipe-direction="down"]) {
     .app-tx-detail .app-step-in[data-step],
     .app-tx-pane .app-step-in[data-step],
     .app-tx-saved,
-    .app-queue-row-collapse {
+    .app-queue-row {
         animation: none;
         transition: none;
         transform: none;
@@ -1353,7 +1373,7 @@ div:has(> .app-sheet-phone[data-swipe-direction="down"]) {
     box-shadow: var(--shadow-app-segment);
     opacity: 0;
     pointer-events: none;
-    transition: opacity 140ms var(--ease-app-dissolve);
+    transition: opacity var(--duration-app-press) var(--ease-app-dissolve);
 }
 
 .app-settings-nav-row[data-on] {
@@ -1365,15 +1385,15 @@ div:has(> .app-sheet-phone[data-swipe-direction="down"]) {
 }
 
 .app-settings-pane {
-    animation: app-settings-pane-in 180ms var(--ease-app-dissolve) both;
+    animation: app-settings-pane-in var(--duration-app-dissolve) var(--ease-app-dissolve) both;
 }
 
 .app-settings-search {
-    animation: app-settings-search-in 160ms var(--ease-app-dissolve) both;
+    animation: app-settings-search-in var(--duration-app-dissolve) var(--ease-app-dissolve) both;
 }
 
 .app-settings-status {
-    animation: app-settings-status-in 140ms var(--ease-app-dissolve) both;
+    animation: app-settings-status-in var(--duration-app-press) var(--ease-app-dissolve) both;
 }
 
 /* Settings tabs are neutral: the accent is kept for primary actions. */
@@ -1393,7 +1413,7 @@ div:has(> .app-sheet-phone[data-swipe-direction="down"]) {
 
 .app-settings-pane [data-setting-marked] {
     position: relative;
-    animation: app-settings-reveal 180ms var(--ease-app-dissolve) both;
+    animation: app-settings-reveal var(--duration-app-dissolve) var(--ease-app-dissolve) both;
 }
 
 .app-settings-pane [data-setting-marked]::after {
@@ -1404,16 +1424,16 @@ div:has(> .app-sheet-phone[data-swipe-direction="down"]) {
     border-radius: var(--radius-app-sm);
     background-color: color-mix(in oklab, var(--color-app-ink) 9%, transparent);
     pointer-events: none;
-    animation: app-settings-mark-fade 680ms linear both;
+    animation: app-settings-mark-fade var(--duration-app-reveal) linear both;
 }
 
 [data-restoring] [data-slot="switch-thumb"] {
-    transition-duration: 180ms;
+    transition-duration: var(--duration-app-dissolve);
     transition-timing-function: var(--ease-app-dissolve);
 }
 
 [data-restoring] [data-slot="toggle-group-item"] {
-    transition-duration: 180ms;
+    transition-duration: var(--duration-app-dissolve);
     transition-timing-function: var(--ease-app-dissolve);
 }
 
@@ -1424,7 +1444,7 @@ div:has(> .app-sheet-phone[data-swipe-direction="down"]) {
     background-color: var(--color-app-group);
     box-shadow: var(--shadow-app-dialog);
     transition-property: opacity, scale, translate;
-    transition-duration: 180ms;
+    transition-duration: var(--duration-app-dissolve);
     transition-timing-function: var(--ease-app-dissolve);
 }
 
@@ -1436,24 +1456,24 @@ div:has(> .app-sheet-phone[data-swipe-direction="down"]) {
 }
 
 .app-settings-dialog[data-ending-style] {
-    transition-duration: 120ms;
+    transition-duration: var(--duration-app-press);
     transition-timing-function: var(--ease-app-exit);
 }
 
 .app-settings-sheet {
-    transition-duration: 220ms;
+    transition-duration: var(--duration-app-dissolve);
     transition-timing-function: var(--ease-app-slide-soft);
 }
 
 .app-settings-sheet[data-ending-style] {
-    transition-duration: 160ms;
+    transition-duration: var(--duration-app-press);
     transition-timing-function: var(--ease-app-exit);
 }
 
 .app-settings-pane [data-rows-enter] tbody tr {
     transition:
-        opacity 160ms var(--ease-app-dissolve),
-        transform 160ms var(--ease-app-dissolve);
+        opacity var(--duration-app-dissolve) var(--ease-app-dissolve),
+        transform var(--duration-app-dissolve) var(--ease-app-dissolve);
 }
 
 @starting-style {
@@ -1463,17 +1483,17 @@ div:has(> .app-sheet-phone[data-swipe-direction="down"]) {
     }
 }
 
-/* Reorder lifts in at 140ms and settles to its dropped slot at 180ms. */
+/* Reorder lifts in at the press speed and settles to its dropped slot at the dissolve speed. */
 .app-reorder-row {
     transition:
-        translate 180ms var(--ease-app-slide-soft),
-        transform 180ms var(--ease-app-slide-soft),
-        background-color 140ms var(--ease-app-dissolve),
-        box-shadow 140ms var(--ease-app-dissolve);
+        translate var(--duration-app-dissolve) var(--ease-app-slide-soft),
+        transform var(--duration-app-dissolve) var(--ease-app-slide-soft),
+        background-color var(--duration-app-press) var(--ease-app-dissolve),
+        box-shadow var(--duration-app-press) var(--ease-app-dissolve);
 }
 
 .app-reorder-row[data-dragging] {
-    transition-duration: 140ms;
+    transition-duration: var(--duration-app-press);
     transition-timing-function: var(--ease-app-dissolve);
 }
 
@@ -1500,7 +1520,7 @@ div:has(> .app-sheet-phone[data-swipe-direction="down"]) {
 @keyframes app-settings-reveal {
     from {
         opacity: 0;
-        transform: translateY(14px);
+        transform: translateY(6px);
     }
 }
 

@@ -1,7 +1,7 @@
 import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
 import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { useOnChange } from "@outlayr/shared/lifecycle";
+import { useLayoutMirror, useOnChange } from "@outlayr/shared/lifecycle";
 import { Fragment, useRef } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
@@ -11,6 +11,7 @@ import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { FeeTile, MerchantTile, TransferTile } from "@/components/ledger/tiles";
 import { UNCATEGORIZED_ID } from "@/lib/dashboard-series-ledger";
 import type { Ledger } from "@/lib/dashboard-series-ledger";
+import { liftAndClose } from "@/lib/flip";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { photoSrc } from "@/lib/photo-src";
 import { cn } from "@/lib/utils";
@@ -330,6 +331,12 @@ export function LedgerList({
         }
         return undefined;
     });
+    // Runs inside the flushSync that marks the row, so it measures before the write takes the row out of the ledger.
+    useLayoutMirror([leavingId], ([id]) => {
+        const host = root.current;
+        const leaving = id === null ? null : host?.querySelector<HTMLElement>("[data-leaving]");
+        return host && leaving ? liftAndClose(host, leaving) : undefined;
+    });
     const rowNode = (row: FoldedRow, planned: boolean) => {
         const content = (
             <LedgerRow
@@ -350,7 +357,8 @@ export function LedgerList({
         }
         return (
             <div
-                className="app-queue-row-collapse"
+                className="app-queue-row"
+                data-flip=""
                 data-leaving={leavingId === row.id ? "" : undefined}
                 key={row.id}
                 onTransitionRun={(event) => {
@@ -358,7 +366,7 @@ export function LedgerList({
                         leavingId === row.id &&
                         leavingToken !== null &&
                         event.target === event.currentTarget &&
-                        event.propertyName === "grid-template-rows"
+                        event.propertyName === "opacity"
                     ) {
                         onLeaveStart?.(leavingToken);
                     }
@@ -368,20 +376,20 @@ export function LedgerList({
                         leavingId === row.id &&
                         leavingToken !== null &&
                         event.target === event.currentTarget &&
-                        event.propertyName === "grid-template-rows"
+                        event.propertyName === "opacity"
                     ) {
                         onLeaveEnd?.(leavingToken);
                     }
                 }}
             >
-                <div>{content}</div>
+                {content}
             </div>
         );
     };
     return (
         <div
             aria-label={label}
-            className="flex min-w-0 flex-1 flex-col"
+            className={cn("flex min-w-0 flex-1 flex-col", queue && "relative")}
             data-quiet={besideDetail && selected !== null && !picking ? "" : undefined}
             ref={root}
         >
@@ -417,6 +425,7 @@ export function LedgerList({
                 : runs.map((run, index) => (
                       <section
                           className={cn("min-w-0", index > 0 && "border-border mt-1.5 border-t pt-1.5")}
+                          data-flip=""
                           key={`${run.day}-${index}`}
                       >
                           <div className="app-tx-day text-app-label flex h-10 items-center justify-between gap-3 font-mono tabular-nums">

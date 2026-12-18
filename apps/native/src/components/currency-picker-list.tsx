@@ -3,31 +3,23 @@ import type { LegendListRef } from "@legendapp/list/react-native";
 import { useRef, useState } from "react";
 import { View } from "react-native";
 import type { HostInstance, StyleProp, ViewInstance, ViewStyle } from "react-native";
-import Animated, {
-    Easing,
-    FadeIn,
-    ReduceMotion,
-    useAnimatedStyle,
-    useSharedValue,
-    withTiming,
-} from "react-native-reanimated";
+import Animated, { FadeIn, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
 import { currencyPickerRows } from "@/domain/currency-picker-rows";
 import type { CurrencyCode, CurrencyPickerRow } from "@/domain/currency-picker-rows";
 import { FAVOURITE_CURRENCY_LIMIT } from "@/domain/favourite-currencies";
 import { useMirror, useTimers } from "@/lib/lifecycle";
+import { EASE_DISSOLVE, EASE_OUT } from "@/theme/motion";
 
 import { CurrencyHint, CurrencyRow, CurrencyRowCopy, CurrencySectionHeader } from "./currency-picker-row";
 
-const EASE = Easing.bezier(0.645, 0.045, 0.355, 1);
-
 // One fade keyed on the query, not one per row: a per-row fade also fires on every row scrolling into view.
-const RESULTS_SETTLE = FadeIn.duration(180).easing(EASE.factory()).reduceMotion(ReduceMotion.System);
+const RESULTS_SETTLE = FadeIn.duration(180).easing(EASE_DISSOLVE.factory()).reduceMotion(ReduceMotion.System);
 
 const TRAVEL = {
     duration: 260,
-    easing: EASE,
+    easing: EASE_OUT,
     reduceMotion: ReduceMotion.System,
 } as const;
 

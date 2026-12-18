@@ -566,11 +566,12 @@ export function PeriodPicker({
                                     <TabsList
                                         aria-label={copy.period.value}
                                         className="h-auto gap-4 rounded-none bg-transparent p-0"
+                                        indicatorClassName="bg-app-ink"
                                         variant="line"
                                     >
                                         {RANGE_TABS.map((each) => (
                                             <TabsTrigger
-                                                className="text-app-label text-app-muted data-active:text-app-ink after:bg-app-ink h-auto rounded-none border-0 bg-transparent px-0 py-1 font-medium shadow-none"
+                                                className="text-app-label text-app-muted data-active:text-app-ink h-auto rounded-none border-0 bg-transparent px-0 py-1 font-medium shadow-none"
                                                 key={each}
                                                 value={each}
                                             >

@@ -16,6 +16,7 @@ import { AuthHead, AuthSplit, ContextPanel, HeaderWho, TintAvatar } from "@/comp
 import { LookTile } from "@/components/ledger/tiles";
 import { FormError } from "@/components/ui/form-error";
 import { RecoveryStatus, useRecovery } from "@/components/ui/recovery";
+import { SwapText } from "@/components/ui/swap-text";
 import { authClient } from "@/lib/auth-client";
 import { redeemInvite } from "@/lib/referrals";
 import type { Refusal } from "@/lib/referrals";
@@ -151,7 +152,7 @@ function CopyCode({ code }: { code: string }) {
             </div>
             <Button aria-live="polite" onClick={copy} size="sm" variant="outline">
                 <HugeiconsIcon icon={copied ? Tick02Icon : Copy01Icon} size={16} />
-                {copied ? invite.copied : invite.copy}
+                <SwapText swapKey={copied}>{copied ? invite.copied : invite.copy}</SwapText>
             </Button>
         </div>
     );
@@ -217,7 +218,7 @@ function ClaimAction({
         action = (
             <Button aria-busy={busy} className="w-full" disabled={busy || recovery.blocked} onClick={claim} size="lg">
                 <HugeiconsIcon icon={GiftIcon} size={18} />
-                {busy ? invite.claim.claiming : copy.claim}
+                <SwapText swapKey={busy}>{busy ? invite.claim.claiming : copy.claim}</SwapText>
             </Button>
         );
     } else {

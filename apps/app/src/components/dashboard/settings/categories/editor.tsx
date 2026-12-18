@@ -193,11 +193,11 @@ function EditorSurface({
         <DialogPrimitive.Root onOpenChange={onOpenChange} open={open}>
             <DialogPrimitive.Portal>
                 <DialogPrimitive.Backdrop
-                    className="fixed inset-0 z-50 bg-[color-mix(in_srgb,var(--color-app-scrim)_20%,transparent)] transition-opacity duration-[220ms] ease-(--ease-app-dissolve) data-ending-style:opacity-0 data-ending-style:duration-[160ms] data-ending-style:ease-(--ease-app-exit) data-starting-style:opacity-0 motion-reduce:transition-none"
+                    className="fixed inset-0 z-50 bg-[color-mix(in_srgb,var(--color-app-scrim)_20%,transparent)] transition-opacity duration-(--duration-app-dissolve) ease-(--ease-app-dissolve) data-ending-style:opacity-0 data-ending-style:duration-(--duration-app-press) data-ending-style:ease-(--ease-app-exit) data-starting-style:opacity-0 motion-reduce:transition-none"
                     data-slot="sheet-overlay"
                 />
                 <DialogPrimitive.Popup
-                    className="app-shell ph-no-capture bg-app-group text-app-ink border-app-rule fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] flex-col overflow-hidden rounded-t-[24px] border-t pb-[env(safe-area-inset-bottom)] shadow-(--shadow-app-dialog) outline-hidden transition-[translate,transform] duration-[220ms] ease-(--ease-app-slide-soft) data-ending-style:translate-y-full data-ending-style:duration-[160ms] data-ending-style:ease-(--ease-app-exit) data-starting-style:translate-y-full motion-reduce:transition-none"
+                    className="app-shell ph-no-capture bg-app-group text-app-ink border-app-rule fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] flex-col overflow-hidden rounded-t-[24px] border-t pb-[env(safe-area-inset-bottom)] shadow-(--shadow-app-dialog) outline-hidden transition-[translate,transform] duration-(--duration-app-dissolve) ease-(--ease-app-slide-soft) data-ending-style:translate-y-full data-ending-style:duration-(--duration-app-press) data-ending-style:ease-(--ease-app-exit) data-starting-style:translate-y-full motion-reduce:transition-none"
                     data-slot="dialog-content"
                     finalFocus={restore}
                     onFocusCapture={(event) => {

@@ -7,7 +7,7 @@ import { InputGroup } from "panelui-native/components/input-group";
 import { useRef, useState } from "react";
 import type { ReactNode, Ref } from "react";
 import { Platform, Pressable, View } from "react-native";
-import Animated, { Easing, FadeIn, FadeOut, LinearTransition } from "react-native-reanimated";
+import Animated, { FadeIn, FadeOut, LinearTransition } from "react-native-reanimated";
 
 import { SheetGestureRoot } from "@/components/sheet-gesture-root";
 import { useSheetBottomPadding } from "@/components/use-sheet-insets";
@@ -19,6 +19,7 @@ import { expandedForSelectedCategory, searchCategoryTree } from "@/domain/catego
 import { useSheetSurface } from "@/hooks/use-sheet-surface";
 import { useTranslation } from "@/i18n/context";
 import { mergeRefs } from "@/lib/merge-refs";
+import { DISSOLVE_MS, EASE_DISSOLVE, EASE_OUT } from "@/theme/motion";
 import { useColors } from "@/theme/use-colors";
 
 import {
@@ -33,10 +34,9 @@ import { Text } from "./text";
 // Android lays the list out at the tallest detent, so a lower one leaves its last rows off screen.
 const SNAP_POINTS = Platform.OS === "android" ? ["92%"] : ["65%", "92%"];
 
-const EASE = Easing.inOut(Easing.ease);
-const CARD_LAYOUT = LinearTransition.duration(300).easing(EASE);
-const CHILD_IN = FadeIn.duration(300).easing(EASE);
-const CHILD_OUT = FadeOut.duration(300).easing(EASE);
+const CARD_LAYOUT = LinearTransition.duration(300).easing(EASE_OUT.factory());
+const CHILD_IN = FadeIn.duration(DISSOLVE_MS).easing(EASE_DISSOLVE.factory());
+const CHILD_OUT = FadeOut.duration(DISSOLVE_MS).easing(EASE_DISSOLVE.factory());
 
 interface CategoryPickerSheetProps {
     db: Database;

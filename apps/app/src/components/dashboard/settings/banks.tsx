@@ -34,6 +34,7 @@ import { RecoveryMessage, RecoveryStatus, recoveryOf, useDeadlineActive } from "
 import type { RecoveryFailure } from "@/components/ui/recovery";
 import { Select, SelectContent, SelectIcon, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { SwapText } from "@/components/ui/swap-text";
 import { bankOverviewQuery, bankSearchQuery } from "@/lib/account-state";
 import { BANKING_PROVIDERS, BANKING_READY } from "@/lib/banking-providers";
 import { convexClient } from "@/lib/convex";
@@ -894,7 +895,7 @@ export function Banks() {
             size="sm"
             variant="outline"
         >
-            {link.busy ? copy.linking : copy.link}
+            <SwapText swapKey={link.busy}>{link.busy ? copy.linking : copy.link}</SwapText>
         </Button>
     );
 

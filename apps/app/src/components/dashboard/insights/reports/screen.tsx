@@ -59,18 +59,18 @@ const CLEAR_DEFINITION: ReportsPatch = {
 const STYLES = `
 @media (prefers-reduced-motion: no-preference) {
   [data-report="lead"] {
-    animation: report-rise 140ms cubic-bezier(0.2, 0, 0, 1) both;
+    animation: report-rise var(--duration-app-press) var(--ease-app-dissolve) both;
   }
   [data-report="row"] {
-    animation: report-rise 180ms cubic-bezier(0.2, 0, 0, 1) both;
+    animation: report-rise var(--duration-app-dissolve) var(--ease-app-dissolve) both;
     animation-delay: min(144ms, calc(var(--i, 0) * 18ms));
   }
   [data-report="bar"] {
-    animation: report-bar-in 220ms cubic-bezier(0.32, 0.72, 0, 1) both;
+    animation: report-bar-in var(--duration-app-dissolve) var(--ease-app-slide) both;
     transform-origin: left center;
   }
   [data-report="evidence"] {
-    animation: report-evidence-in 220ms cubic-bezier(0.32, 0.72, 0, 1) both;
+    animation: report-evidence-in var(--duration-app-dissolve) var(--ease-app-slide) both;
   }
 }
 @keyframes report-rise {

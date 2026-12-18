@@ -1,11 +1,11 @@
 export const FLOW_STYLES = `
 @media (prefers-reduced-motion: no-preference) {
-  [data-flow-headline] { animation: flow-rise 140ms cubic-bezier(0.2, 0, 0, 1) both; }
-  [data-flow-net="line"] { stroke-dasharray: 1; animation: flow-net-draw 300ms cubic-bezier(0.32, 0.72, 0, 1) both; }
-  [data-flow-net="fill"] { animation: flow-net-fill 90ms cubic-bezier(0.2, 0, 0, 1) 210ms both; }
-  [data-flow-net="dot"] { animation: flow-fade 160ms cubic-bezier(0.2, 0, 0, 1) 150ms both; }
-  [data-flow-waterfall="bar"] { animation: flow-drop 260ms cubic-bezier(0.32, 0.72, 0, 1) both; transform-box: fill-box; transform-origin: center; }
-  [data-flow-panel="in"] { animation: flow-slide-in 220ms cubic-bezier(0.32, 0.72, 0, 1) both; }
+  [data-flow-headline] { animation: flow-rise var(--duration-app-press) var(--ease-app-dissolve) both; }
+  [data-flow-net="line"] { stroke-dasharray: 1; animation: flow-net-draw var(--duration-app-dissolve) var(--ease-app-slide) both; }
+  [data-flow-net="fill"] { animation: flow-net-fill var(--duration-app-press) var(--ease-app-dissolve) var(--duration-app-dissolve) both; }
+  [data-flow-net="dot"] { animation: flow-fade var(--duration-app-press) var(--ease-app-dissolve) var(--duration-app-press) both; }
+  [data-flow-waterfall="bar"] { animation: flow-drop var(--duration-app-dissolve) var(--ease-app-slide) both; transform-box: fill-box; transform-origin: center; }
+  [data-flow-panel="in"] { animation: flow-slide-in var(--duration-app-dissolve) var(--ease-app-slide) both; }
 }
 @keyframes flow-net-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @keyframes flow-net-fill { from { opacity: 0; } }

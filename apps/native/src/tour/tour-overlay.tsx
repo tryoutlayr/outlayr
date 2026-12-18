@@ -3,7 +3,6 @@ import type { LayoutChangeEvent } from "react-native";
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import Animated, {
     createAnimatedComponent,
-    Easing,
     FadeOut,
     useAnimatedProps,
     useAnimatedStyle,
@@ -20,6 +19,7 @@ import { MonoLabel } from "@/components/mono-label";
 import { Text } from "@/components/text";
 import { useTranslation } from "@/i18n/context";
 import { useMirror, useTimers, useWhen } from "@/lib/lifecycle";
+import { EASE_OUT } from "@/theme/motion";
 import { useColors } from "@/theme/use-colors";
 import { useIsDark } from "@/theme/use-is-dark";
 
@@ -35,12 +35,10 @@ const POINTER_RIGHT = `M0 0 L0 ${POINTER_WIDTH} L${POINTER_HEIGHT} ${POINTER_WID
 // A dark screen under a light-mode dim barely changes, so dark mode dims harder.
 const SCRIM_OPACITY = { dark: 0.6, light: 0.35 } as const;
 
-const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
-const EASE_IN_OUT = Easing.bezier(0.77, 0, 0.175, 1);
 const OPEN = { duration: 220, easing: EASE_OUT } as const;
 // Short, since the Modal keeps taking taps until it is gone.
 const CLOSE = { duration: 140, easing: EASE_OUT } as const;
-const GLIDE = { duration: 360, easing: EASE_IN_OUT } as const;
+const GLIDE = { duration: 360, easing: EASE_OUT } as const;
 const BUBBLE_IN = { duration: 240, easing: EASE_OUT } as const;
 // A first stop's bubble lands as the dim settles; later stops wait out the glide,
 // so the pointer never chases the cutout.

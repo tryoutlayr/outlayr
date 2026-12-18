@@ -47,7 +47,7 @@ function Bar({ done, total }: { done: number; total: number }) {
             data-setting-field="sync.replication-bar"
         >
             <span
-                className="bg-app-ink app-segment-in block h-full rounded-full transition-[width] duration-300 ease-(--ease-app-dissolve)"
+                className="bg-app-ink app-segment-in block h-full rounded-full transition-[width] duration-(--duration-app-dissolve) ease-(--ease-app-dissolve)"
                 style={{ width: `${percent}%` }}
             />
         </span>

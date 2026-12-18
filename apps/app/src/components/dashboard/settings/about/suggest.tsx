@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { FormError } from "@/components/ui/form-error";
 import { Input } from "@/components/ui/input";
+import { SwapText } from "@/components/ui/swap-text";
 import { Switch } from "@/components/ui/switch";
 import { convexClient } from "@/lib/convex";
 import { settleJob } from "@/lib/settle";
@@ -243,7 +244,7 @@ function SuggestForm({ answerKnown, onClose }: { answerKnown: boolean; onClose: 
             <SettingsDialogFooter className="max-sm:flex-wrap">
                 <Dialog.Close render={<Button disabled={busy} variant="ghost" />}>{copy.cancel}</Dialog.Close>
                 <Button variant="default" aria-busy={busy} disabled={busy} form={formId} type="submit">
-                    {busy ? copy.sending : copy.send}
+                    <SwapText swapKey={busy}>{busy ? copy.sending : copy.send}</SwapText>
                 </Button>
             </SettingsDialogFooter>
         </>

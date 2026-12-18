@@ -29,6 +29,7 @@ import type { AddMenuRow } from "@/components/use-log-add-menu";
 import { useLogAddMenu } from "@/components/use-log-add-menu";
 import { useTranslation } from "@/i18n/context";
 import { useHaptics } from "@/lib/use-haptics";
+import { SPRING } from "@/theme/motion";
 import { withAlpha } from "@/theme/shade";
 import { useMaterialColors } from "@/theme/use-material-colors";
 import { TourTarget } from "@/tour/tour-target";
@@ -42,7 +43,6 @@ const ICON_SIZE = 24;
 const ICON_STROKE = 1.8;
 const PRESSED_ALPHA = 0.12;
 const FAB_ELEVATION = 6;
-const MORPH = { damping: 22, mass: 0.6, stiffness: 320 } as const;
 
 const LABEL_STYLE = { fontFamily: "GoogleSansFlex_500Medium", fontSize: 16, lineHeight: 24 } as const;
 const SUPPORTING_STYLE = { fontFamily: "GoogleSansFlex_400Regular", fontSize: 14, lineHeight: 20 } as const;
@@ -122,7 +122,7 @@ export function FloatingAddButton() {
     useAnimatedReaction(
         () => open,
         (expanded) => {
-            progress.set(withSpring(expanded ? 1 : 0, MORPH));
+            progress.set(withSpring(expanded ? 1 : 0, SPRING.snappy));
         }
     );
 

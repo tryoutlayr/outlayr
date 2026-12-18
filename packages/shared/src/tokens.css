@@ -125,6 +125,25 @@
     --ease-fluid: cubic-bezier(0.32, 0.72, 0, 1);
     --ease-app-slide: cubic-bezier(0.32, 0.72, 0, 1);
     --ease-app-dissolve: cubic-bezier(0.2, 0, 0, 1);
+    /* A sampled spring (dampingRatio 0.75): one 3% overshoot, then rest. Pair it with --duration-app-settle. */
+    --ease-app-settle: linear(
+        0,
+        0.056 4%,
+        0.186 8%,
+        0.344 12%,
+        0.503 16%,
+        0.645 20%,
+        0.789 25%,
+        0.893 30%,
+        0.961 35%,
+        1.001 40%,
+        1.021 45%,
+        1.028 50%,
+        1.023 60%,
+        1.012 70%,
+        1.002 85%,
+        1
+    );
 }
 
 @layer base {
@@ -175,7 +194,10 @@
     :root {
         --opacity-app-sheet-dim: 0.28;
         --duration-app-instant: 0ms;
+        --duration-app-press: 140ms;
         --duration-app-dissolve: 200ms;
+        --duration-app-settle: 400ms;
+        --duration-app-reveal: 480ms;
         --duration-app-slide: 450ms;
         --duration-app-push: 450ms;
     }
@@ -186,7 +208,10 @@
 
     @media (prefers-reduced-motion: reduce) {
         :root {
+            --duration-app-press: 0ms;
             --duration-app-dissolve: 0ms;
+            --duration-app-settle: 0ms;
+            --duration-app-reveal: 0ms;
             --duration-app-slide: 0ms;
             --duration-app-push: 0ms;
         }

@@ -1,6 +1,6 @@
-import { Easing, Keyframe, ReduceMotion } from "react-native-reanimated";
+import { Keyframe, ReduceMotion } from "react-native-reanimated";
 
-export const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
+import { EASE_OUT } from "@/theme/motion";
 
 export const FADE_MS = 200;
 
@@ -12,10 +12,8 @@ const RISE_ORDER_CAP = 8;
 const DOCK_DELAY_MS = 220;
 const DOCK_MS = 320;
 
-/** Ori's arrival: a short spring, not a fade, so the object has weight. */
-export const ORI_IN = { dampingRatio: 0.72, duration: 520 } as const;
-
-export const HOP = { down: { dampingRatio: 0.6, duration: 320 }, upMs: 140, upPx: 9 } as const;
+/** A hop's quick rise; it lands on `SPRING.settle`. */
+export const HOP = { upMs: 140, upPx: 9 } as const;
 
 /** A step's parts rise in order; reduced motion keeps the fade and drops the travel. */
 export function riseEntering(order: number, reduced: boolean) {

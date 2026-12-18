@@ -168,14 +168,14 @@ function Sidebar({
         >
             <div
                 data-slot="sidebar-gap"
-                className="relative w-(--sidebar-width) bg-transparent transition-[width] duration-200 ease-out group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+1.5rem)]"
+                className="relative w-(--sidebar-width) bg-transparent transition-[width] duration-(--duration-app-dissolve) ease-(--ease-app-dissolve) group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+1.5rem)]"
             />
             <nav
                 aria-label={ariaLabel}
                 data-desktop-sidebar
                 data-slot="sidebar-container"
                 className={cn(
-                    "fixed inset-y-0 left-0 z-10 hidden h-svh w-(--sidebar-width) p-3 transition-[width] duration-200 ease-out group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+1.5rem)] lg:flex",
+                    "fixed inset-y-0 left-0 z-10 hidden h-svh w-(--sidebar-width) p-3 transition-[width] duration-(--duration-app-dissolve) ease-(--ease-app-dissolve) group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+1.5rem)] lg:flex",
                     className
                 )}
                 {...props}
@@ -316,7 +316,7 @@ function SidebarGroupLabel({
         props: mergeProps<"div">(
             {
                 className: cn(
-                    "text-sidebar-foreground/60 ring-sidebar-ring rounded-app-sm text-app-caption flex h-8 shrink-0 items-center px-2 font-medium outline-hidden transition-[margin,opacity] duration-150 group-data-[collapsible=icon]:-mt-8 group-data-[collapsible=icon]:opacity-0 focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
+                    "text-sidebar-foreground/60 ring-sidebar-ring rounded-app-sm text-app-caption flex h-8 shrink-0 items-center px-2 font-medium outline-hidden transition-[margin,opacity] duration-(--duration-app-press) group-data-[collapsible=icon]:-mt-8 group-data-[collapsible=icon]:opacity-0 focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
                     className
                 ),
             },

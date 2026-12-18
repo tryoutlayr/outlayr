@@ -273,10 +273,13 @@ function RangeTabs({ onPick, value }: { onPick: (range: WorthRange) => void; val
             }}
             value={value}
         >
-            <TabsList className="bg-app-rail rounded-app-sm h-9 p-0.75">
+            <TabsList
+                className="bg-app-rail rounded-app-sm h-9 p-0.75"
+                indicatorClassName="bg-app-group rounded-app-xs shadow-(--shadow-app-segment)"
+            >
                 {RANGES.map((each) => (
                     <TabsTrigger
-                        className="text-app-label text-muted-foreground data-active:text-app-ink data-active:bg-app-group rounded-app-xs w-14 flex-none px-2.5 font-medium shadow-none data-active:shadow-(--shadow-app-segment)"
+                        className="text-app-label text-muted-foreground data-active:text-app-ink rounded-app-xs w-14 flex-none px-2.5 font-medium shadow-none"
                         key={each}
                         value={each}
                     >

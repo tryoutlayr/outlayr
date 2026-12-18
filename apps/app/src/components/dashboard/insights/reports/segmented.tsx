@@ -45,11 +45,12 @@ export function SegmentedTabs<Value extends string>({
                     "bg-app-rail rounded-app-sm h-auto gap-0.5 p-[3px] group-data-horizontal/tabs:h-auto",
                     full ? "grid w-full auto-cols-fr grid-flow-col" : "inline-flex w-fit"
                 )}
+                indicatorClassName="bg-app-group rounded-app-xs shadow-(--shadow-app-segment)"
                 variant="default"
             >
                 {options.map((option) => (
                     <TabsTrigger
-                        className="text-muted-foreground hover:text-app-ink data-active:bg-app-group data-active:text-app-ink rounded-app-xs text-app-label h-7 min-w-0 flex-none px-2.5 font-medium wrap-anywhere whitespace-normal group-data-[variant=default]/tabs-list:data-active:shadow-(--shadow-app-segment)"
+                        className="text-muted-foreground hover:text-app-ink data-active:text-app-ink rounded-app-xs text-app-label h-7 min-w-0 flex-none px-2.5 font-medium wrap-anywhere whitespace-normal"
                         disabled={option.disabled}
                         key={option.value}
                         value={option.value}

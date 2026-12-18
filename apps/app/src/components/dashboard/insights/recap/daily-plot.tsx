@@ -46,7 +46,7 @@ export function DailyPlot({ ariaLabel, onSelect, points, selectedDay, ticks }: D
                             <span
                                 aria-hidden
                                 className={cn(
-                                    "block w-full rounded-t-[2px] transition-opacity duration-150 group-hover:opacity-80",
+                                    "block w-full rounded-t-[2px] transition-opacity duration-(--duration-app-press) group-hover:opacity-80",
                                     selected && "outline-app-ink outline-2 outline-offset-1"
                                 )}
                                 data-recap="bar"

@@ -82,12 +82,12 @@ export function SettingsDialogFrame({
         <DialogPrimitive.Root onOpenChange={onOpenChange} onOpenChangeComplete={onOpenChangeComplete} open={open}>
             <DialogPrimitive.Portal>
                 <DialogPrimitive.Backdrop
-                    className="fixed inset-0 isolate z-50 bg-[color-mix(in_srgb,var(--color-app-scrim)_20%,transparent)] transition-opacity duration-[180ms] ease-(--ease-app-dissolve) data-ending-style:opacity-0 data-ending-style:duration-[120ms] data-ending-style:ease-(--ease-app-exit) data-starting-style:opacity-0 motion-reduce:transition-none"
+                    className="fixed inset-0 isolate z-50 bg-[color-mix(in_srgb,var(--color-app-scrim)_20%,transparent)] transition-opacity duration-(--duration-app-dissolve) ease-(--ease-app-dissolve) data-ending-style:opacity-0 data-ending-style:duration-(--duration-app-press) data-ending-style:ease-(--ease-app-exit) data-starting-style:opacity-0 motion-reduce:transition-none"
                     data-slot="dialog-overlay"
                 />
                 <DialogPrimitive.Popup
                     className={cn(
-                        "app-shell ph-no-capture text-app-ink bg-app-group border-app-rule rounded-app-2xl fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[448px] max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden border shadow-(--shadow-app-dialog) outline-hidden transition-[opacity,translate,scale] duration-[180ms] ease-(--ease-app-dissolve) data-ending-style:translate-y-2 data-ending-style:scale-[.97] data-ending-style:opacity-0 data-ending-style:duration-[120ms] data-ending-style:ease-(--ease-app-exit) data-starting-style:translate-y-2 data-starting-style:scale-[.97] data-starting-style:opacity-0 motion-reduce:transition-none",
+                        "app-shell ph-no-capture text-app-ink bg-app-group border-app-rule rounded-app-2xl fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[448px] max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden border shadow-(--shadow-app-dialog) outline-hidden transition-[opacity,translate,scale] duration-(--duration-app-dissolve) ease-(--ease-app-dissolve) data-ending-style:translate-y-2 data-ending-style:scale-[.97] data-ending-style:opacity-0 data-ending-style:duration-(--duration-app-press) data-ending-style:ease-(--ease-app-exit) data-starting-style:translate-y-2 data-starting-style:scale-[.97] data-starting-style:opacity-0 motion-reduce:transition-none",
                         className
                     )}
                     data-slot="dialog-content"

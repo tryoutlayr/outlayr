@@ -10,7 +10,6 @@ import { Pressable, View } from "react-native";
 import ReanimatedSwipeable from "react-native-gesture-handler/ReanimatedSwipeable";
 import type { SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
 import Animated, {
-    Easing,
     ReduceMotion,
     useAnimatedReaction,
     useAnimatedStyle,
@@ -27,14 +26,13 @@ import { useTranslation } from "@/i18n/context";
 import { swipeActivation } from "@/lib/swipe-activation";
 import { useHaptics } from "@/lib/use-haptics";
 import { useScreenSize } from "@/navigation/screen-frame";
+import { EASE_OUT } from "@/theme/motion";
 import { useColors } from "@/theme/use-colors";
 
 import { StretchedMenuView } from "./action-menu";
 import { MonoLabel } from "./mono-label";
 import { Text } from "./text";
 import { cn } from "./tw";
-
-const EASE = Easing.bezier(0.645, 0.045, 0.355, 1);
 
 export function CurrencySectionHeader({ section }: { section: "favourites" | "all" }) {
     const t = useTranslation();
@@ -51,7 +49,7 @@ export function CurrencyHint() {
 }
 
 // Only the tick animates on entry: an entering animation on the rows would fire on every row scrolling into view.
-const TICK_ARRIVES = ZoomIn.duration(240).easing(EASE.factory()).reduceMotion(ReduceMotion.System);
+const TICK_ARRIVES = ZoomIn.duration(240).easing(EASE_OUT.factory()).reduceMotion(ReduceMotion.System);
 
 // `bg-background` is required: UIKit snapshots the context-menu trigger for its platter, and a transparent one
 // composites the preview over the row beneath.
@@ -115,7 +113,7 @@ function SwipeAction({
             {
                 scale: withTiming(translation.get() <= -threshold ? 1.35 : 1, {
                     duration: 160,
-                    easing: EASE,
+                    easing: EASE_OUT,
                 }),
             },
         ],

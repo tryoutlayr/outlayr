@@ -79,6 +79,7 @@ import { commitEntry } from "@/state/entry-commit";
 import { entryHref } from "@/state/entry-params";
 import { logged } from "@/state/entry-save";
 import { useAtomCommand } from "@/state/use-atom-command";
+import { SPRING } from "@/theme/motion";
 import { useColors } from "@/theme/use-colors";
 
 import { voiceEntryDraft } from "./entry-drafts";
@@ -89,7 +90,6 @@ import { useVoiceAccount } from "./use-voice-account";
 const ORI_SIZE = 150;
 const ORI_SIZE_SETTLED = 84;
 const ORI_PRESS_SCALE = 0.96;
-const ORI_SPRING = { damping: 18, mass: 0.9, stiffness: 170 };
 const HEARD_AFTER_MOVE_MS = 300;
 const BUTTONS_AFTER_HOLD_MS = 120;
 const HINT_MERCHANT_MAX = 24;
@@ -186,7 +186,7 @@ function OriControl({
     const reducedMotion = useReducedMotion();
     const pressed = useSharedValue(1);
     const frame = useDerivedValue(() =>
-        reducedMotion ? withTiming(size, { duration: 160 }) : withDelay(delayMs, withSpring(size, ORI_SPRING))
+        reducedMotion ? withTiming(size, { duration: 160 }) : withDelay(delayMs, withSpring(size, SPRING.settle))
     );
     const box = useAnimatedStyle(() => ({ height: frame.get(), width: frame.get() }));
     const canvas = useAnimatedStyle(() => ({
@@ -200,8 +200,8 @@ function OriControl({
             accessible={label !== undefined}
             disabled={onPress === undefined}
             onPress={onPress}
-            onPressIn={() => pressed.set(withSpring(ORI_PRESS_SCALE, ORI_SPRING))}
-            onPressOut={() => pressed.set(withSpring(1, ORI_SPRING))}
+            onPressIn={() => pressed.set(withSpring(reducedMotion ? 1 : ORI_PRESS_SCALE, SPRING.press))}
+            onPressOut={() => pressed.set(withSpring(1, SPRING.press))}
         >
             <Animated.View className="items-center justify-center" style={box}>
                 <Animated.View style={canvas}>

@@ -6,6 +6,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Defs, RadialGradient, Stop } from "react-native-svg";
 
 import { BusyText } from "@/components/busy-text";
+import { PressScale } from "@/components/press-scale";
+import { SwapLabel } from "@/components/swap-label";
 import { Text } from "@/components/text";
 import type { Plan, Plans } from "@/domain/pro-plans";
 import { useTranslation } from "@/i18n/context";
@@ -195,6 +197,8 @@ export function TrialTerms({ plan }: { plan: Plan | null }) {
     );
 }
 
+const DISABLED_OPACITY = 0.64;
+
 export function Cta({
     busy = false,
     busyLabel,
@@ -211,32 +215,29 @@ export function Cta({
     testID: string;
 }) {
     return (
-        <Pressable
+        <PressScale
             accessibilityRole="button"
             accessibilityState={{ busy, disabled }}
+            className="mt-2 h-13 items-center justify-center rounded-[26px]"
             disabled={disabled}
             onPress={onPress}
-            style={{
-                alignItems: "center",
-                backgroundColor: PAYWALL.indigo,
-                borderRadius: 26,
-                height: 52,
-                justifyContent: "center",
-                marginTop: 8,
-                opacity: disabled && !busy ? 0.64 : 1,
-            }}
+            restOpacity={disabled && !busy ? DISABLED_OPACITY : 1}
             testID={testID}
         >
-            {busy ? (
-                <BusyText className="font-sans-bold text-[16.5px]" color={PAYWALL.surface}>
-                    {busyLabel}
-                </BusyText>
-            ) : (
-                <Text className="font-sans-bold text-[16.5px]" style={{ color: PAYWALL.surface }}>
-                    {label}
-                </Text>
-            )}
-        </Pressable>
+            {/* Animated style owns opacity and transform, so the fill sits on an inner layer. */}
+            <View className="absolute inset-0 rounded-[26px]" style={{ backgroundColor: PAYWALL.indigo }} />
+            <SwapLabel swapKey={busy ? "busy" : label}>
+                {busy ? (
+                    <BusyText className="font-sans-bold text-[16.5px]" color={PAYWALL.surface}>
+                        {busyLabel}
+                    </BusyText>
+                ) : (
+                    <Text className="font-sans-bold text-[16.5px]" style={{ color: PAYWALL.surface }}>
+                        {label}
+                    </Text>
+                )}
+            </SwapLabel>
+        </PressScale>
     );
 }
 

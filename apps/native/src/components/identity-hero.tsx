@@ -7,6 +7,7 @@ import { Pressable, View } from "react-native";
 import Animated, {
     useAnimatedReaction,
     useAnimatedStyle,
+    useReducedMotion,
     useSharedValue,
     withSequence,
     withSpring,
@@ -15,10 +16,11 @@ import Animated, {
 import type { SharedValue } from "react-native-reanimated";
 import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
 
-import { LAUNCH_SPRING, useIdentityFlyUp } from "@/contexts/identity-draft-context";
+import { useIdentityFlyUp } from "@/contexts/identity-draft-context";
 import { LARGEST_STANDARD_FONT_SCALE } from "@/hooks/use-accessibility-text-size";
 import type { TranslationKey } from "@/i18n/catalog";
 import { useTranslation } from "@/i18n/context";
+import { SPRING } from "@/theme/motion";
 import { withAlpha } from "@/theme/shade";
 import { useColors } from "@/theme/use-colors";
 
@@ -33,9 +35,6 @@ const RADIUS = 20;
 
 export const FLOAT_TILE = 164;
 const FLOAT_SCALE = FLOAT_TILE / TILE;
-
-/** Response 0.25, dampingFraction 0.7, converted to stiffness/damping. */
-const PRESS_SPRING = { damping: 35, mass: 1, stiffness: 631 } as const;
 
 /**
  * Read by both heroes so exactly one tile is drawn. 0.01 is Reanimated's `restDisplacementThreshold`,
@@ -121,6 +120,7 @@ export function IdentityHero({
     const tint = color ?? (income ? colors.income : colors.foreground);
     const isEmpty = !(emoji || icon || photoUri);
 
+    const reduced = useReducedMotion();
     const pressScale = useSharedValue(1);
     const pressOpacity = useSharedValue(1);
     const popScale = useSharedValue(1);
@@ -141,13 +141,13 @@ export function IdentityHero({
             wasEmpty.set(isEmpty);
             if (becameEmpty) {
                 contentOpacity.set(0);
-                contentOpacity.set(withSpring(1, LAUNCH_SPRING));
+                contentOpacity.set(withSpring(1, SPRING.gentle));
                 return;
             }
             if (isEmpty || !pickerOpen) {
                 return;
             }
-            popScale.set(withSequence(withSpring(POP_SCALE, PRESS_SPRING), withSpring(1, PRESS_SPRING)));
+            popScale.set(withSequence(withSpring(POP_SCALE, SPRING.press), withSpring(1, SPRING.press)));
             contentOpacity.set(0);
             contentOpacity.set(withTiming(1, { duration: POP_FADE_MS }));
         }
@@ -230,12 +230,12 @@ export function IdentityHero({
                             accessibilityRole="button"
                             onPress={onPress}
                             onPressIn={() => {
-                                pressScale.set(withSpring(0.96, PRESS_SPRING));
-                                pressOpacity.set(withSpring(0.85, PRESS_SPRING));
+                                pressScale.set(withSpring(reduced ? 1 : 0.96, SPRING.press));
+                                pressOpacity.set(withSpring(0.85, SPRING.press));
                             }}
                             onPressOut={() => {
-                                pressScale.set(withSpring(1, PRESS_SPRING));
-                                pressOpacity.set(withSpring(1, PRESS_SPRING));
+                                pressScale.set(withSpring(1, SPRING.press));
+                                pressOpacity.set(withSpring(1, SPRING.press));
                             }}
                             style={{ height: HERO_RING, width: HERO_RING }}
                         >

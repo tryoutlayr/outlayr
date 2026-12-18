@@ -9,11 +9,12 @@ import type { SharedValue } from "react-native-reanimated";
 import type { IdentitySelection } from "@/components/identity-picker-shared";
 import { useHaptics } from "@/lib/use-haptics";
 import type { MerchantWebsiteLogo } from "@/state/entry-commands";
+import { SPRING } from "@/theme/motion";
 
-/** Launch spring (response 0.4, dampingFraction 0.85) as stiffness/damping. */
-export const LAUNCH_SPRING = { damping: 27, mass: 1, stiffness: 246 } as const;
+// `FLY_UP`/`FLY_BACK` in editor-style.ts derive their SwiftUI twins from these two, so the blur rides the same curve.
+export const LAUNCH_SPRING = SPRING.gentle;
 // Not the launch reversed: it must rest (~290ms) inside the ~350ms UIKit takes to dismiss the sheet.
-const RETURN_SPRING = { damping: 32, mass: 1, stiffness: 300 } as const;
+export const RETURN_SPRING = SPRING.snappy;
 
 interface IdentityDraftValue {
     draft: IdentitySelection;

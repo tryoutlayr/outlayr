@@ -16,7 +16,6 @@ import Svg, { Path } from "react-native-svg";
 import { scheduleOnRN } from "react-native-worklets";
 import { useCSSVariable } from "uniwind";
 
-import { EASE_OUT } from "@/components/first-run-motion";
 import { Text } from "@/components/text";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
@@ -28,6 +27,7 @@ import { clampTimeOfDay, formatTimeOfDay, reminderTime } from "@/domain/reminder
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { useOnMount } from "@/lib/lifecycle";
 import { DashedRule, GOAL_VALUE, ReceiptRow, RECEIPT_SLOT_HEIGHT } from "@/screens/onboarding/receipt-parts";
+import { EASE_OUT } from "@/theme/motion";
 import { useIsDark } from "@/theme/use-is-dark";
 
 import { PAYWALL } from "./paywall-palette";

@@ -22,7 +22,6 @@ import { useCSSVariable } from "uniwind";
 
 import { FlowAmount } from "@/components/amount-text";
 import { FirstRun, SHORT_SCREEN_HEIGHT } from "@/components/first-run";
-import { EASE_OUT } from "@/components/first-run-motion";
 import { Ori } from "@/components/ori";
 import { FontScaleCapContext, Text } from "@/components/text";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
@@ -43,6 +42,7 @@ import { SILENT } from "@/state/atom-command";
 import { askForReminderCommand, saveOnboardingPlanCommand } from "@/state/onboarding-commands";
 import { useAtomAction } from "@/state/use-atom-action";
 import { useAtomCommand } from "@/state/use-atom-command";
+import { EASE_OUT, SPRING } from "@/theme/motion";
 import { useIsDark } from "@/theme/use-is-dark";
 
 import { useAnalyticsChoices } from "./analytics";
@@ -182,7 +182,7 @@ export function OnboardingPlan() {
         if (message) {
             saving.current = false;
             setBusy(false);
-            tear.set(withSpring(0, { dampingRatio: 0.7, duration: 320 }));
+            tear.set(withSpring(0, SPRING.settle));
         }
     });
 
@@ -239,7 +239,7 @@ export function OnboardingPlan() {
                 console.error("Saving the onboarding plan failed", Cause.squash(cause));
                 saving.current = false;
                 setBusy(false);
-                tear.set(withSpring(0, { dampingRatio: 0.7, duration: 320 }));
+                tear.set(withSpring(0, SPRING.settle));
                 setSaveFailed(true);
             },
             onSuccess: () => {

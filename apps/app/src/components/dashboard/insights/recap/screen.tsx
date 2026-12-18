@@ -26,10 +26,10 @@ import { ShareDialog } from "./share";
 
 const RECAP_STYLES = `
 @media (prefers-reduced-motion: no-preference) {
-  [data-recap="lead"] { animation: recap-rise 140ms cubic-bezier(0.2, 0, 0, 1) both; }
-  [data-recap="bar"] { transform-origin: 50% 100%; animation: recap-bar 220ms cubic-bezier(0.2, 0, 0, 1) both; animation-delay: min(160ms, calc(var(--i, 0) * 8ms)); }
-  [data-recap="row"] { animation: recap-rise 220ms cubic-bezier(0.2, 0, 0, 1) both; animation-delay: min(144ms, calc(var(--i, 0) * 24ms)); }
-  [data-recap="evidence"] { animation: recap-evidence-in 220ms cubic-bezier(0.2, 0, 0, 1) both; }
+  [data-recap="lead"] { animation: recap-rise var(--duration-app-press) var(--ease-app-dissolve) both; }
+  [data-recap="bar"] { transform-origin: 50% 100%; animation: recap-bar var(--duration-app-dissolve) var(--ease-app-dissolve) both; animation-delay: min(160ms, calc(var(--i, 0) * 8ms)); }
+  [data-recap="row"] { animation: recap-rise var(--duration-app-dissolve) var(--ease-app-dissolve) both; animation-delay: min(144ms, calc(var(--i, 0) * 24ms)); }
+  [data-recap="evidence"] { animation: recap-evidence-in var(--duration-app-dissolve) var(--ease-app-dissolve) both; }
 }
 @keyframes recap-rise { from { opacity: 0; transform: translateY(3px); } }
 @keyframes recap-bar { from { transform: scaleY(0); } }

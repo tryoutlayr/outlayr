@@ -20,7 +20,7 @@ export function FindSettingButton({ showKeycap = true }: { showKeycap?: boolean 
     const search = useSettingsSearch();
     return (
         <button
-            className="border-app-rule bg-app-input text-app-muted hover:text-app-ink focus-visible:ring-app-tint/25 rounded-app-sm text-app-label flex h-[38px] w-full shrink-0 items-center gap-2 border px-3 transition-[border-color,color,box-shadow] duration-[140ms] ease-(--ease-app-dissolve) outline-none focus-visible:ring-3"
+            className="border-app-rule bg-app-input text-app-muted hover:text-app-ink focus-visible:ring-app-tint/25 rounded-app-sm text-app-label flex h-[38px] w-full shrink-0 items-center gap-2 border px-3 transition-[border-color,color,box-shadow] duration-(--duration-app-press) ease-(--ease-app-dissolve) outline-none focus-visible:ring-3"
             data-settings-search-trigger
             onClick={search.open}
             type="button"

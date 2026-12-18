@@ -1,8 +1,10 @@
-import { Pressable } from "react-native";
-
 import { BusyText } from "@/components/busy-text";
+import { PressScale } from "@/components/press-scale";
+import { SwapLabel } from "@/components/swap-label";
 import { Text } from "@/components/text";
 import { useColors } from "@/theme/use-colors";
+
+const DISABLED_OPACITY = 0.4;
 
 export interface SettingsActionProps {
     busy: boolean;
@@ -16,20 +18,22 @@ export interface SettingsActionProps {
 export function SettingsAction({ busy, busyLabel, disabled, label, onPress }: SettingsActionProps) {
     const colors = useColors();
     return (
-        <Pressable
+        <PressScale
             accessibilityRole="button"
-            className="bg-foreground h-14 items-center justify-center rounded-[28px] active:opacity-70"
+            className="bg-foreground h-14 items-center justify-center rounded-[28px]"
             disabled={disabled}
             onPress={onPress}
-            style={disabled && !busy ? { opacity: 0.4 } : undefined}
+            restOpacity={disabled && !busy ? DISABLED_OPACITY : 1}
         >
-            {busy ? (
-                <BusyText className="font-sans-semibold text-callout" color={colors.background}>
-                    {busyLabel}
-                </BusyText>
-            ) : (
-                <Text className="font-sans-semibold text-background text-callout">{label}</Text>
-            )}
-        </Pressable>
+            <SwapLabel swapKey={busy}>
+                {busy ? (
+                    <BusyText className="font-sans-semibold text-callout" color={colors.background}>
+                        {busyLabel}
+                    </BusyText>
+                ) : (
+                    <Text className="font-sans-semibold text-background text-callout">{label}</Text>
+                )}
+            </SwapLabel>
+        </PressScale>
     );
 }

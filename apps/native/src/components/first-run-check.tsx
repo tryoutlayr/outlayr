@@ -5,8 +5,8 @@ import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTimin
 import { useCSSVariable } from "uniwind";
 
 import { useOnChange, useOnMount } from "@/lib/lifecycle";
+import { EASE_OUT } from "@/theme/motion";
 
-import { EASE_OUT } from "./first-run-motion";
 import { cn } from "./tw";
 
 const CHECK_MS = 150;

@@ -12,8 +12,8 @@ import Animated, {
 } from "react-native-reanimated";
 
 import { ScanSweep } from "@/components/receipt/scan-sweep";
+import { SPRING } from "@/theme/motion";
 
-const STAGE_SPRING = { damping: 20, mass: 0.9, stiffness: 180 };
 const STAGE_RADIUS = 20;
 const THUMB_RADIUS = 12;
 const DIMMED_OPACITY = 0.55;
@@ -38,13 +38,13 @@ export function PhotoStage({ box, dimmed = false, scanning, tint, uri }: PhotoSt
     const { height: boxHeight, width: boxWidth } = box;
     const radiusTarget = compact ? THUMB_RADIUS : STAGE_RADIUS;
     const width = useDerivedValue(() =>
-        reducedMotion ? withTiming(boxWidth, { duration: 180 }) : withSpring(boxWidth, STAGE_SPRING)
+        reducedMotion ? withTiming(boxWidth, { duration: 180 }) : withSpring(boxWidth, SPRING.gentle)
     );
     const height = useDerivedValue(() =>
-        reducedMotion ? withTiming(boxHeight, { duration: 180 }) : withSpring(boxHeight, STAGE_SPRING)
+        reducedMotion ? withTiming(boxHeight, { duration: 180 }) : withSpring(boxHeight, SPRING.gentle)
     );
     const radius = useDerivedValue(() =>
-        reducedMotion ? withTiming(radiusTarget, { duration: 180 }) : withSpring(radiusTarget, STAGE_SPRING)
+        reducedMotion ? withTiming(radiusTarget, { duration: 180 }) : withSpring(radiusTarget, SPRING.gentle)
     );
     const opacity = useSharedValue(1);
 

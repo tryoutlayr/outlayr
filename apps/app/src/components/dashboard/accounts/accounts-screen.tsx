@@ -63,7 +63,7 @@ import type { AccountsSearch, AccountsTab } from "./search";
 
 const PHONE_BOOKS = 4;
 const TAB_TRIGGER =
-    "text-app-label text-muted-foreground data-active:text-app-ink after:bg-app-tint hover:text-app-ink h-11 flex-none gap-1.5 rounded-none border-0 bg-transparent px-0 font-medium shadow-none group-data-horizontal/tabs:after:bottom-0 after:h-0.5";
+    "text-app-label text-muted-foreground data-active:text-app-ink hover:text-app-ink h-11 flex-none gap-1.5 rounded-none border-0 bg-transparent px-0 font-medium shadow-none";
 const TAB_COUNT = "text-muted-foreground text-app-caption font-mono font-normal tabular-nums";
 
 type BookLayout = "plain" | "sections" | "two" | "three";
@@ -1099,6 +1099,8 @@ function TabsRow({
                 <TabsList
                     aria-label={list.title.value}
                     className="gap-5 bg-transparent p-0 group-data-horizontal/tabs:h-11"
+                    indicatorClassName="bg-app-tint"
+                    underline="flush"
                     variant="line"
                 >
                     <TabsTrigger className={TAB_TRIGGER} value="open">

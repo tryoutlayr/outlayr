@@ -1,16 +1,12 @@
 import { Animation } from "@expo/ui/swift-ui/modifiers";
 
+import { LAUNCH_SPRING, RETURN_SPRING } from "@/contexts/identity-draft-context";
+import { swiftUISpring } from "@/theme/motion";
+
 export const FORM_BLUR_RADIUS = 8;
-// MUST track `LAUNCH_SPRING`/`RETURN_SPRING` in the fly-up context: the hero is Reanimated and this blur SwiftUI,
-// and only this pairing keeps them on one curve.
-export const FLY_UP = Animation.spring({
-    dampingFraction: 0.85,
-    response: 0.4,
-});
-export const FLY_BACK = Animation.spring({
-    dampingFraction: 0.98,
-    response: 0.29,
-});
+// The hero flies on Reanimated and this blur on SwiftUI; converting the same springs keeps them on one curve.
+export const FLY_UP = Animation.spring(swiftUISpring(LAUNCH_SPRING));
+export const FLY_BACK = Animation.spring(swiftUISpring(RETURN_SPRING));
 
 // `UINavigationBar` in this form sheet reports y=16 (react-native-screens' grabber band) and a height of 54.
 export const HEADER_HEIGHT = 70;

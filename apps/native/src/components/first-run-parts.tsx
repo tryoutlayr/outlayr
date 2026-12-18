@@ -17,9 +17,9 @@ import { useCSSVariable } from "uniwind";
 
 import { LARGEST_STANDARD_FONT_SCALE } from "@/hooks/use-accessibility-text-size";
 import { useOnChange, useOnMount } from "@/lib/lifecycle";
+import { EASE_OUT } from "@/theme/motion";
 import { useIsDark } from "@/theme/use-is-dark";
 
-import { EASE_OUT } from "./first-run-motion";
 import type { OriPose } from "./ori";
 import { Text } from "./text";
 

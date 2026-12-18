@@ -22,18 +22,18 @@ const route = getRouteApi("/_account/_app/insights/year");
 const STYLES = `
 @media (prefers-reduced-motion: no-preference) {
   [data-year="lead"] {
-    animation: year-rise 140ms cubic-bezier(0.2, 0, 0, 1) both;
+    animation: year-rise var(--duration-app-press) var(--ease-app-dissolve) both;
   }
   /* A clip wipe, not a dash draw: dash lengths ignore pathLength under the line's non-scaling stroke. */
   [data-year="line"] {
-    animation: year-draw 280ms cubic-bezier(0.32, 0.72, 0, 1) both;
+    animation: year-draw var(--duration-app-dissolve) var(--ease-app-slide) both;
   }
   [data-year="dot"] {
-    animation: year-dot-in 220ms cubic-bezier(0.2, 0, 0, 1) both;
+    animation: year-dot-in var(--duration-app-dissolve) var(--ease-app-dissolve) both;
     animation-delay: calc(var(--i, 0) * 14ms);
   }
   [data-year="evidence"] {
-    animation: year-evidence-in 220ms cubic-bezier(0.2, 0, 0, 1) both;
+    animation: year-evidence-in var(--duration-app-dissolve) var(--ease-app-dissolve) both;
   }
 }
 @keyframes year-rise {

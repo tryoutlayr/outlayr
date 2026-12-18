@@ -3,6 +3,7 @@ import { useIntlayer } from "react-intlayer";
 
 import { Button } from "@/components/ui/button";
 import { RecoveryStatus } from "@/components/ui/recovery";
+import { SwapText } from "@/components/ui/swap-text";
 import { isRecoveryError } from "@/lib/recovery";
 
 import { SettingRow, SettingsSection } from "./parts";
@@ -133,7 +134,7 @@ function EndsSection({ plan }: { plan: Held }) {
                         type="button"
                         variant="outline"
                     >
-                        {portal.isPending ? copy.opening : copy.keepPro}
+                        <SwapText swapKey={portal.isPending}>{portal.isPending ? copy.opening : copy.keepPro}</SwapText>
                     </Button>
                 ) : null}
             </SettingRow>

@@ -15,6 +15,7 @@ import type { FormEvent, ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { FormError } from "@/components/ui/form-error";
+import { SwapText } from "@/components/ui/swap-text";
 import { TextField } from "@/components/ui/text-field";
 import { authClient } from "@/lib/auth-client";
 import { authorize, findAuthRequest, getAuthRequest, redirectHost } from "@/lib/consent";
@@ -178,7 +179,7 @@ function FindRequest() {
                     value={code}
                 />
                 <Button aria-busy={busy} className="w-full" disabled={busy || !code.trim()} size="lg" type="submit">
-                    {busy ? copy.checking : copy.continueLabel}
+                    <SwapText swapKey={busy}>{busy ? copy.checking : copy.continueLabel}</SwapText>
                 </Button>
             </form>
         </ConnectShell>

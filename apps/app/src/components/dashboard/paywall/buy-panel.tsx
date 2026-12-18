@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { RecoveryStatus, useRecovery } from "@/components/ui/recovery";
 import { Skeleton } from "@/components/ui/skeleton";
+import { SwapText } from "@/components/ui/swap-text";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { limitsQuery, planQuery } from "@/lib/account-state";
 import { purchaseMutationKey, usePurchaseBusy } from "@/lib/billing";
@@ -143,10 +144,13 @@ export function BuyPanel({
         );
     }
     let ctaLabel: ReactNode = cta;
+    let ctaKey = `${period}-${tier}`;
     if (confirming) {
         ctaLabel = copy.confirmingPurchase;
+        ctaKey = "confirming";
     } else if (busy) {
         ctaLabel = copy.openingCheckout;
+        ctaKey = "busy";
     }
     const tiers = [
         {
@@ -239,7 +243,7 @@ export function BuyPanel({
                         size="lg"
                         type="button"
                     >
-                        {ctaLabel}
+                        <SwapText swapKey={ctaKey}>{ctaLabel}</SwapText>
                     </Button>
                     <RecoveryStatus
                         failure={buy.recovery.failure}

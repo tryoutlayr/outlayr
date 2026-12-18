@@ -19,8 +19,9 @@ import proud from "@/assets/images/ori/proud.webp";
 import thinking from "@/assets/images/ori/thinking.webp";
 import waveCover from "@/assets/images/ori/wave-cover.webp";
 import { useOnChange, useOnMount } from "@/lib/lifecycle";
+import { EASE_OUT, SPRING } from "@/theme/motion";
 
-import { EASE_OUT, FADE_MS, HOP, ORI_IN } from "./first-run-motion";
+import { FADE_MS, HOP } from "./first-run-motion";
 
 const POSES = {
     celebrating,
@@ -44,6 +45,8 @@ const DROP_DELAY_MS = 120;
 const DROP_FROM = -60;
 const RISE_FROM = 28;
 const ENTER_SCALE = 0.94;
+// The wave starts once the arrival spring has visibly landed.
+const WAVE_DELAY_MS = 560;
 const WAVE_OUT_MS = 220;
 const WAVE_ACROSS_MS = 340;
 
@@ -84,12 +87,14 @@ export function Ori({ drop = false, hop = 0, onPress, pose, size, wave = false }
 
     useOnMount(() => {
         enter.set(
-            reduced ? withTiming(1, { duration: FADE_MS }) : withDelay(drop ? DROP_DELAY_MS : 0, withSpring(1, ORI_IN))
+            reduced
+                ? withTiming(1, { duration: FADE_MS })
+                : withDelay(drop ? DROP_DELAY_MS : 0, withSpring(1, SPRING.settle))
         );
         if (wave && !reduced) {
             rotate.set(
                 withDelay(
-                    ORI_IN.duration + 40,
+                    WAVE_DELAY_MS,
                     withSequence(
                         withTiming(-4, { duration: WAVE_OUT_MS, easing: EASE_OUT }),
                         withTiming(3, { duration: WAVE_ACROSS_MS, easing: EASE_OUT }),
@@ -109,7 +114,10 @@ export function Ori({ drop = false, hop = 0, onPress, pose, size, wave = false }
     useOnChange([hop], () => {
         if (!reduced) {
             hopY.set(
-                withSequence(withTiming(-HOP.upPx, { duration: HOP.upMs, easing: EASE_OUT }), withSpring(0, HOP.down))
+                withSequence(
+                    withTiming(-HOP.upPx, { duration: HOP.upMs, easing: EASE_OUT }),
+                    withSpring(0, SPRING.settle)
+                )
             );
         }
     });

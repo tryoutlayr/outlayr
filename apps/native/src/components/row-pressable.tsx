@@ -1,10 +1,12 @@
-import { Pressable } from "react-native";
 import type { PressableProps } from "react-native";
 
-import { cn } from "./tw";
+import { PressScale } from "./press-scale";
 
-export type RowPressableProps = PressableProps & { className?: string };
+export type RowPressableProps = Omit<PressableProps, "style"> & { className?: string };
 
-export function RowPressable({ className, ...props }: RowPressableProps) {
-    return <Pressable className={cn(className, "active:opacity-70")} {...props} />;
+const ROW_PRESS_OPACITY = 0.7;
+const ROW_PRESS_SCALE = 0.98;
+
+export function RowPressable(props: RowPressableProps) {
+    return <PressScale pressOpacity={ROW_PRESS_OPACITY} pressScale={ROW_PRESS_SCALE} {...props} />;
 }

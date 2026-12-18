@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { LoadError, StaleLine, useKeptFailure } from "@/components/ui/load-error";
 import { RecoveryStatus, useRecovery } from "@/components/ui/recovery";
+import { SwapText } from "@/components/ui/swap-text";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { referralsQuery } from "@/lib/account-state";
 import { convexClient } from "@/lib/convex";
@@ -167,7 +168,7 @@ function ClaimBody({
                 ) : null}
                 <Dialog.Close render={<Button disabled={busy} variant="ghost" />}>{copy.claim.notNow}</Dialog.Close>
                 <Button variant="default" aria-busy={busy} disabled={busy || recovery.blocked} onClick={claim}>
-                    {busy ? copy.claim.claiming : copy.claim.confirm}
+                    <SwapText swapKey={busy}>{busy ? copy.claim.claiming : copy.claim.confirm}</SwapText>
                 </Button>
             </SettingsDialogFooter>
         </>
@@ -259,7 +260,7 @@ function EnterCode() {
                         value={typed}
                     />
                     <Button aria-busy={busy} disabled={busy} size="sm" type="submit" variant="outline">
-                        {busy ? copy.checking : copy.apply}
+                        <SwapText swapKey={busy}>{busy ? copy.checking : copy.apply}</SwapText>
                     </Button>
                 </SettingRow>
             </form>

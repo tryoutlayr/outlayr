@@ -29,6 +29,7 @@ import { RecoveryStatus, useRecovery } from "@/components/ui/recovery";
 import type { RecoveryFailure } from "@/components/ui/recovery";
 import { Select, SelectContent, SelectIcon, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { SwapText } from "@/components/ui/swap-text";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { shiftPeriodKey } from "@/lib/dashboard-series-period";
@@ -682,7 +683,7 @@ function RestoreTab({ onExport }: { onExport: () => void }) {
                     ) : null}
                     {showDrop ? (
                         <div
-                            className={`rounded-app-md mt-1 flex flex-col items-center gap-1 border border-dashed px-4 py-8 text-center transition-colors duration-150 ${
+                            className={`rounded-app-md mt-1 flex flex-col items-center gap-1 border border-dashed px-4 py-8 text-center transition-colors duration-(--duration-app-press) ${
                                 over ? "border-app-tint bg-app-fill/60" : "border-app-strong"
                             }`}
                             onDragLeave={() => setOver(false)}
@@ -913,7 +914,7 @@ function DeletedTab() {
                                             type="button"
                                             variant="ghost"
                                         >
-                                            {busy ? copy.restoring : copy.restore}
+                                            <SwapText swapKey={busy}>{busy ? copy.restoring : copy.restore}</SwapText>
                                         </Button>
                                     </TableCell>
                                 </TableRow>
@@ -984,7 +985,7 @@ function EraseBody({
                         type="submit"
                         variant="destructive"
                     >
-                        {busy ? copy.erasing : actionLabel}
+                        <SwapText swapKey={busy}>{busy ? copy.erasing : actionLabel}</SwapText>
                     </Button>
                 </>
             }
@@ -1162,12 +1163,14 @@ export function DataSettings() {
             >
                 <TabsList
                     aria-label={settingsCopy.sections.data.value}
-                    className="border-app-rule flex w-full flex-wrap justify-start gap-x-5 rounded-none border-b bg-transparent p-0 shadow-none sm:gap-6"
+                    className="border-app-rule flex w-full flex-wrap justify-start gap-x-5 rounded-none border-b bg-transparent p-0 shadow-none group-data-horizontal/tabs:h-auto sm:gap-6"
+                    indicatorClassName="bg-app-ink"
+                    underline="flush"
                     variant="line"
                 >
                     {DATA_TABS.map((name) => (
                         <TabsTrigger
-                            className="text-app-label text-app-muted data-active:text-app-ink after:bg-app-ink hover:text-app-ink h-10 w-auto flex-none rounded-none border-0 bg-transparent px-0 font-medium shadow-none after:h-0.5 group-data-horizontal/tabs:after:bottom-0"
+                            className="text-app-label text-app-muted data-active:text-app-ink hover:text-app-ink h-10 w-auto flex-none rounded-none border-0 bg-transparent px-0 font-medium shadow-none"
                             data-setting-field={`data.${name}`}
                             key={name}
                             value={name}

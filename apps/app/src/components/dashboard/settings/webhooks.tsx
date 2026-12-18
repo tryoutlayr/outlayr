@@ -25,6 +25,7 @@ import { Input } from "@/components/ui/input";
 import { LoadError, StaleLine, useKeptFailure } from "@/components/ui/load-error";
 import { RecoveryStatus, useCooldown, useRecovery } from "@/components/ui/recovery";
 import { Skeleton } from "@/components/ui/skeleton";
+import { SwapText } from "@/components/ui/swap-text";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { limitsQuery, webhooksQuery } from "@/lib/account-state";
 import { convexClient, convexUrls } from "@/lib/convex";
@@ -435,7 +436,7 @@ function AddDialog({ onClose, open }: { onClose: () => void; open: boolean }) {
                                 {copy.cancel}
                             </Button>
                             <Button variant="default" disabled={busy || url.trim() === ""} form={formId} type="submit">
-                                {busy ? copy.addBusy : copy.add}
+                                <SwapText swapKey={busy}>{busy ? copy.addBusy : copy.add}</SwapText>
                             </Button>
                         </>
                     ) : (

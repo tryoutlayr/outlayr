@@ -37,7 +37,7 @@ const RADIO_SIZE_CLASS = {
 } as const;
 
 const RADIO_CLASS =
-    "group/radio border-app-strong bg-app-input shadow-xs dark:bg-app-edge/30 hover:not-data-disabled:border-[color-mix(in_oklab,var(--color-app-edge),var(--color-app-ink)_25%)] focus-visible:ring-2 focus-visible:ring-app-tint focus-visible:ring-offset-2 focus-visible:ring-offset-background data-checked:border-app-tint data-checked:bg-app-tint aria-invalid:border-app-warn relative inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full border outline-none transition-[border-color,border-width,box-shadow] duration-200 after:absolute after:-inset-2 after:content-[''] data-disabled:cursor-not-allowed data-disabled:opacity-45 disabled:opacity-45";
+    "group/radio border-app-strong bg-app-input shadow-xs dark:bg-app-edge/30 hover:not-data-disabled:border-[color-mix(in_oklab,var(--color-app-edge),var(--color-app-ink)_25%)] focus-visible:ring-2 focus-visible:ring-app-tint focus-visible:ring-offset-2 focus-visible:ring-offset-background data-checked:border-app-tint data-checked:bg-app-tint aria-invalid:border-app-warn relative inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full border outline-none transition-[border-color,border-width,box-shadow] duration-(--duration-app-dissolve) after:absolute after:-inset-2 after:content-[''] data-disabled:cursor-not-allowed data-disabled:opacity-45 disabled:opacity-45";
 
 export function Radio({ className, label, size = "md", ...props }: RadioProps) {
     return (
@@ -51,7 +51,7 @@ export function Radio({ className, label, size = "md", ...props }: RadioProps) {
             <RadioPrimitive.Indicator
                 data-slot="radio-indicator"
                 keepMounted
-                className="bg-app-tint pointer-events-none size-1.5 scale-0 rounded-full transition-transform duration-300 ease-[cubic-bezier(0.3,1.6,0.5,1)] group-data-checked/radio:scale-100 motion-reduce:transition-none"
+                className="bg-app-tint pointer-events-none size-1.5 scale-0 rounded-full transition-transform duration-(--duration-app-settle) ease-(--ease-app-settle) group-data-checked/radio:scale-100 motion-reduce:transition-none"
             />
         </RadioPrimitive.Root>
     );
@@ -70,9 +70,9 @@ function RadioCard({ className, children, ...props }: RadioPrimitive.Root.Props<
             <span
                 aria-hidden="true"
                 data-slot="radio-card-indicator"
-                className="border-app-edge bg-app-bg group-data-checked/card:border-app-tint relative z-10 mt-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded-full border transition-[border-color,border-width] duration-200 group-data-checked/card:border-[1.5px]"
+                className="border-app-edge bg-app-bg group-data-checked/card:border-app-tint relative z-10 mt-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded-full border transition-[border-color,border-width] duration-(--duration-app-dissolve) group-data-checked/card:border-[1.5px]"
             >
-                <span className="bg-app-tint size-[46%] scale-0 rounded-full transition-transform duration-300 ease-[cubic-bezier(0.3,1.6,0.5,1)] group-data-checked/card:scale-100 motion-reduce:transition-none" />
+                <span className="bg-app-tint size-[46%] scale-0 rounded-full transition-transform duration-(--duration-app-settle) ease-(--ease-app-settle) group-data-checked/card:scale-100 motion-reduce:transition-none" />
             </span>
             {children}
         </RadioPrimitive.Root>

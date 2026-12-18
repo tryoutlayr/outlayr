@@ -9,7 +9,7 @@ import { useCSSVariable } from "uniwind";
 
 import { FirstRun } from "@/components/first-run";
 import { FirstRunCheck } from "@/components/first-run-check";
-import { EASE_OUT, riseEntering } from "@/components/first-run-motion";
+import { riseEntering } from "@/components/first-run-motion";
 import { settingsIcon } from "@/components/settings/settings-icons";
 import type { SettingsIconName } from "@/components/settings/settings-icons";
 import { Text } from "@/components/text";
@@ -22,6 +22,7 @@ import { useHaptics } from "@/lib/use-haptics";
 import { SILENT } from "@/state/atom-command";
 import { setMoneyGoalCommand } from "@/state/onboarding-commands";
 import { useAtomAction } from "@/state/use-atom-action";
+import { EASE_OUT } from "@/theme/motion";
 
 import { LiveReceipt } from "./live-receipt";
 import { STEP_PROGRESS } from "./progress";

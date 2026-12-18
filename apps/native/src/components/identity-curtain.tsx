@@ -1,6 +1,7 @@
 import { MeshGradientView } from "expo-mesh-gradient";
-import Animated, { Easing, useAnimatedStyle, useDerivedValue, withTiming } from "react-native-reanimated";
+import Animated, { useAnimatedStyle, useDerivedValue, withTiming } from "react-native-reanimated";
 
+import { EASE_OUT } from "@/theme/motion";
 import { curtainShade, withAlpha } from "@/theme/shade";
 import { useIsDark } from "@/theme/use-is-dark";
 
@@ -73,7 +74,7 @@ export function IdentityCurtain({ hues }: IdentityCurtainProps) {
     const progress = useDerivedValue(() =>
         withTiming(revealed, {
             duration: 450,
-            easing: Easing.inOut(Easing.ease),
+            easing: EASE_OUT,
         })
     );
 

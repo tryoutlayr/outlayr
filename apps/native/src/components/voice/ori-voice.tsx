@@ -12,6 +12,7 @@ import type { SharedValue } from "react-native-reanimated";
 import oriDark from "@/assets/images/ori/voice-dark.webp";
 import oriLight from "@/assets/images/ori/voice-light.webp";
 import { useMirror, useTimers } from "@/lib/lifecycle";
+import { SPRING } from "@/theme/motion";
 import { useIsDark } from "@/theme/use-is-dark";
 
 export type OriState = "idle" | "listening" | "thinking" | "settled" | "failed";
@@ -43,7 +44,6 @@ const RELEASE_MS = 180;
 const MAX_FRAME_MS = 48;
 // The mic stands to her right, so her body sits left of the cell centre. Without the mic she is nudged back.
 const BODY_SHIFT = 0.056;
-const SHIFT_SPRING = { damping: 20, stiffness: 180 };
 
 const STILL_CELL: Record<OriState, number> = {
     failed: WORRIED,
@@ -143,7 +143,7 @@ export function OriVoice({ level, size, state }: OriVoiceProps) {
     const withMic = state === "idle" || state === "listening";
     const shift = useDerivedValue(() => {
         const target = withMic ? 0 : BODY_SHIFT * size;
-        return reducedMotion ? target : withSpring(target, SHIFT_SPRING);
+        return reducedMotion ? target : withSpring(target, SPRING.snappy);
     });
     const x = useDerivedValue(() => shift.get() - (cell.get() % COLUMNS) * size);
     const y = useDerivedValue(() => -Math.floor(cell.get() / COLUMNS) * size);
