@@ -165,19 +165,13 @@ export function PaceChart({
     });
     const xTicks = paceTickIndexes(phase, total, todayIndex);
     const formatTick = (value: string, index: number) => {
-        if (phase === "ahead") {
-            return date.day(value);
-        }
-        if (index === 0) {
-            return date.day(value);
-        }
-        if (phase === "current" && todayIndex !== null && index === todayIndex) {
+        if (value === resolvedToday) {
             return copy.month.today.value;
         }
-        if (phase === "current" || phase === "closed") {
-            return date.dayNumber(value);
+        if (phase === "ahead" || index === 0) {
+            return date.day(value);
         }
-        return date.day(value);
+        return date.dayNumber(value);
     };
     const config = {
         actual: { color: "var(--color-app-ink)", label: copy.kpi.spent.value },

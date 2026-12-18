@@ -2,8 +2,6 @@ import * as Schema from "effect/Schema";
 
 import { Param, searchPatcher } from "@/components/dashboard/search-params";
 
-import type { BudgetLine, OpenLine } from "./model";
-
 const Search = Schema.Struct({
     budget: Schema.optional(Param),
     tab: Schema.optional(Param),
@@ -26,30 +24,6 @@ export const tabOf = (search: BudgetsSearch): BudgetTab =>
 
 export const OVERALL = "overall";
 
-const OPEN = "open:";
-
-export type BudgetRow =
-    | { id: string; kind: "all" }
-    | { id: string; kind: "limit"; line: BudgetLine }
-    | { id: string; kind: "open"; line: OpenLine };
-
-export type LimitRow = Extract<BudgetRow, { kind: "limit" }>;
-
-/** The first row while no overall limit exists: every category limit read together. */
-export const allRowOf = (): BudgetRow => ({ id: OVERALL, kind: "all" });
-
-/** The param a row opens: the overall limit by name, a category budget by its id, an open category by its own. */
-export const rowOf = (line: BudgetLine): LimitRow => ({
-    id: line.categoryId === null ? OVERALL : line.id,
-    kind: "limit",
-    line,
-});
-
-export const openId = (categoryId: string) => `${OPEN}${categoryId}`;
-
-export const openRowOf = (line: OpenLine): BudgetRow => ({ id: openId(line.categoryId), kind: "open", line });
-
-/** An id this month no longer holds opens nothing. */
-export const rowFor = (rows: readonly BudgetRow[], id: string | undefined) => rows.find((row) => row.id === id) ?? null;
+export const OPEN_PREFIX = "open:";
 
 export const patched = searchPatcher<BudgetsSearch, BudgetsPatch>();

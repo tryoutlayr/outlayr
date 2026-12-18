@@ -41,7 +41,7 @@ import { BudgetFlowsProvider } from "./budget-flows";
 import { useBudgetFlows } from "./flow-context";
 import { budgetsOverview, headline, liveMainBudget, statusFor } from "./model";
 import type { BudgetLine, BudgetsOverview, OpenLine } from "./model";
-import { BUDGET_TABS, OVERALL, tabOf } from "./search";
+import { BUDGET_TABS, OPEN_PREFIX, OVERALL, tabOf } from "./search";
 import type { BudgetTab, BudgetsSearch, SetBudgetsSearch } from "./search";
 
 const TAB_TRIGGER =
@@ -82,8 +82,8 @@ function legacyDetailParam(ledger: ReturnType<typeof useDashboard>["ledger"], id
     if (id === OVERALL) {
         return OVERALL;
     }
-    if (id.startsWith("open:")) {
-        return id.slice("open:".length);
+    if (id.startsWith(OPEN_PREFIX)) {
+        return id.slice(OPEN_PREFIX.length);
     }
     const budget = ledger.books.budgets.find((row) => row.deletedAt === null && row.localId === id);
     if (budget?.categoryId) {
@@ -775,7 +775,7 @@ function OpenRow({ line }: { line: OpenLine }) {
                 <span className="min-w-0 [overflow-wrap:anywhere] whitespace-normal">{name}</span>
             </Link>
             <span className="dash-figure text-app-body shrink-0 whitespace-nowrap">{money(line.spent)}</span>
-            <span className="flex w-22.5 shrink-0 justify-end">
+            <span className="relative z-10 flex w-22.5 shrink-0 justify-end">
                 <Button
                     className={OPEN_ACTION}
                     onClick={() => open({ categoryId: line.categoryId, kind: "new" })}
@@ -833,11 +833,10 @@ function OpenList({ open }: { open: readonly OpenLine[] }) {
 function FooterTotals({ model }: { model: BudgetsOverview }) {
     const copy = useIntlayer("dashboard-budgets");
     const money = useMoney();
-    const uncategorized = Math.max(0, model.totals.total - model.totals.spent - model.totals.open);
     const items = [
-        { label: copy.month.budgeted, value: money(model.totals.spent), total: false },
+        { label: copy.month.budgeted, value: money(model.totals.budgeted), total: false },
         { label: copy.month.withoutLimit, value: money(model.totals.open), total: false },
-        { label: copy.month.uncategorized, value: money(uncategorized), total: false },
+        { label: copy.month.uncategorized, value: money(model.totals.uncategorized), total: false },
         { label: copy.footer.total, value: money(model.totals.total), total: true },
     ];
     return (

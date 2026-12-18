@@ -132,14 +132,16 @@ export interface BudgetsOverview {
     phase: Phase;
     sparkMonths: readonly string[];
     totals: {
-        /** Over the categories with a limit. */
+        /** Selected month, independent of the limits' own windows. */
+        budgeted: number;
         limits: number;
         onTrack: number;
         open: number;
         over: number;
+        /** Spending within each limit's own window. */
         spent: number;
-        /** Everything spent in the period, with or without a limit. */
         total: number;
+        uncategorized: number;
     };
 }
 
@@ -166,11 +168,15 @@ export function budgetOf(ledger: Ledger, categoryId: string) {
 const lastDay = (ledger: Ledger, period: Pick<Period, "to">) => (period.to < ledger.today ? period.to : ledger.today);
 
 function spentByDay(ledger: Ledger, categoryId: string | null, from: string, to: string) {
-    const totals = new Map<string, number>();
     const rows =
         categoryId === null
             ? ledger.rows.filter((row) => !row.income)
             : (ledger.expensesByCategory.get(categoryId) ?? []);
+    return amountsByDay(rows, from, to);
+}
+
+function amountsByDay(rows: readonly Pick<LedgerRow, "day" | "amount">[], from: string, to: string) {
+    const totals = new Map<string, number>();
     for (const row of rows) {
         if (row.day >= from && row.day <= to) {
             totals.set(row.day, (totals.get(row.day) ?? 0) + row.amount);
@@ -381,6 +387,46 @@ export function budgetsOverview(ledger: Ledger, period: Period): BudgetsOverview
     return overview;
 }
 
+const hasLimit = (ledger: Ledger, row: LedgerRow) =>
+    ledger.budgetTargets.has(row.topId) || (row.categoryId !== null && ledger.budgetTargets.has(row.categoryId));
+
+function monthSpending(ledger: Ledger, from: string, through: string) {
+    let total = 0;
+    let categorized = 0;
+    let budgeted = 0;
+    for (const row of ledger.parts) {
+        if (row.income || row.day < from || row.day > through) {
+            continue;
+        }
+        total += row.amount;
+        if (hasLimit(ledger, row)) {
+            budgeted += row.amount;
+        } else if (row.topId === UNCATEGORIZED_ID) {
+            continue;
+        }
+        categorized += row.amount;
+    }
+    // Converted splits can have fractional cents. Round the subtotals before taking differences.
+    categorized = round(ledger, categorized);
+    budgeted = round(ledger, budgeted);
+    total = round(ledger, total);
+    return {
+        budgeted,
+        open: round(ledger, categorized - budgeted),
+        total,
+        uncategorized: round(ledger, total - categorized),
+    };
+}
+
+const openParts = (ledger: Ledger, categoryId: string) =>
+    ledger.parts.filter((row) => !row.income && row.topId === categoryId && !hasLimit(ledger, row));
+
+const openSpend = (ledger: Ledger, parts: readonly LedgerRow[], from: string, to: string) =>
+    round(
+        ledger,
+        parts.reduce((sum, row) => (row.day >= from && row.day <= to ? sum + row.amount : sum), 0)
+    );
+
 /** Every limit read against one month; an ahead month reads each limit on its first day, before anything is spent. */
 function readOverview(ledger: Ledger, period: Period): BudgetsOverview {
     const phase = phaseOf(ledger, period.from, period.to);
@@ -403,38 +449,24 @@ function readOverview(ledger: Ledger, period: Period): BudgetsOverview {
     const main = liveMainBudget(ledger);
     const overall = main ? lineOf(ledger, main, null, asOf, sparkMonths) : null;
     const through = lastDay(ledger, period);
-    const total = phase === "ahead" ? 0 : spentIn(ledger, null, period.from, through);
-    // A limited subcategory's rows are already counted by its own line.
-    const openSpend = (categoryId: string, from: string, to: string) =>
-        round(
-            ledger,
-            ledger.parts
-                .filter(
-                    (row) =>
-                        !row.income &&
-                        row.topId === categoryId &&
-                        !(row.categoryId !== null && seen.has(row.categoryId)) &&
-                        row.day >= from &&
-                        row.day <= to
-                )
-                .reduce((sum, row) => sum + row.amount, 0)
-        );
+    const spending = monthSpending(ledger, period.from, through);
     const open =
         phase === "ahead"
             ? []
             : [...ledger.categories.values()]
                   .filter((category) => category.id !== UNCATEGORIZED_ID && !seen.has(category.id))
                   .map((category) => {
-                      const spent = openSpend(category.id, period.from, through);
+                      const parts = openParts(ledger, category.id);
+                      const spent = openSpend(ledger, parts, period.from, through);
                       return {
                           categoryId: category.id,
                           color: category.color,
                           history: sparkMonths.map((key) => {
                               const month = periodOf(key, ledger.firstDayOfMonth);
-                              return openSpend(category.id, month.from, lastDay(ledger, month));
+                              return openSpend(ledger, parts, month.from, lastDay(ledger, month));
                           }),
                           name: category.name,
-                          share: total > 0 ? spent / total : 0,
+                          share: spending.total > 0 ? spent / spending.total : 0,
                           spent,
                       };
                   })
@@ -462,12 +494,11 @@ function readOverview(ledger: Ledger, period: Period): BudgetsOverview {
         phase,
         sparkMonths,
         totals: {
+            ...spending,
             limits: sum(shares.map((share) => share.limit)),
             onTrack: lines.length - over,
-            open: sum(open.map((line) => line.spent)),
             over,
             spent: sum(shares.map((share) => share.spent)),
-            total,
         },
     };
 }
@@ -521,14 +552,14 @@ function windowsBack(
     return windows;
 }
 
-function monthsBack(ledger: Ledger, categoryId: string | null, key: string) {
+function monthsBack(ledger: Ledger, parts: readonly LedgerRow[], key: string) {
     return Array.from({ length: HISTORY_WINDOWS }, (_, index) => {
         const month = periodOf(shiftPeriodKey(key, index + 1 - HISTORY_WINDOWS), ledger.firstDayOfMonth);
         return {
             from: month.from,
             limit: null,
             phase: phaseOf(ledger, month.from, month.to),
-            spent: month.from > ledger.today ? 0 : spentIn(ledger, categoryId, month.from, lastDay(ledger, month)),
+            spent: openSpend(ledger, parts, month.from, lastDay(ledger, month)),
             to: month.to,
         } satisfies BudgetWindowSpend;
     });
@@ -576,30 +607,22 @@ export function budgetDetail(ledger: Ledger, categoryId: string, period: Period)
     const window = line ? { from: line.standing.from, to: line.standing.to } : { from: period.from, to: period.to };
     const phase = phaseOf(ledger, window.from, window.to);
     const through = lastDay(ledger, period.to < window.to ? period : window);
-    const rows =
-        phase === "ahead"
-            ? []
-            : foldParts(
-                  ledger.parts.filter(
-                      (row) =>
-                          !row.income && row.day >= window.from && row.day <= through && contributes(row, categoryId)
-                  )
-              ).toSorted((a, b) => b.at - a.at);
-    const spent = line
-        ? line.standing.spent
-        : round(
-              ledger,
-              rows.reduce((sum, row) => sum + row.amount, 0)
-          );
+    const parts = budget
+        ? ledger.parts.filter((row) => !row.income && contributes(row, categoryId))
+        : openParts(ledger, categoryId);
+    const rows = foldParts(parts.filter((row) => row.day >= window.from && row.day <= through)).toSorted(
+        (a, b) => b.at - a.at
+    );
+    const spent = line ? line.standing.spent : openSpend(ledger, parts, window.from, through);
     const days = phase === "ahead" ? [] : daysFrom(window.from, through);
-    const perDay = spentByDay(ledger, categoryId, window.from, through);
+    const perDay = amountsByDay(parts, window.from, through);
     let running = 0;
     const daily = days.map((day) => {
         running += perDay.get(day) ?? 0;
         return round(ledger, running);
     });
     const back = (at: number, key: string) =>
-        budget ? windowsBack(ledger, budget, categoryId, at) : monthsBack(ledger, categoryId, key);
+        budget ? windowsBack(ledger, budget, categoryId, at) : monthsBack(ledger, parts, key);
     // A closed or ahead window shows the bars up to the running one; a closed one further back shows its own.
     const currentKey = periodKeyOf(ledger.today, ledger.firstDayOfMonth);
     let history = phase === "current" ? back(asOf, period.key) : back(ledger.now, currentKey);

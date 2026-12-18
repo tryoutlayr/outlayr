@@ -27,7 +27,7 @@ const category = (localId: string, parentId: string | null = null) =>
         parentId,
     });
 
-const entry = (localId: string, categoryId: string, day: string, amount: number, income = false) =>
+const entry = (localId: string, categoryId: string | null, day: string, amount: number, income = false) =>
     transactionRow({
         accountId: "a",
         amount,
@@ -123,6 +123,31 @@ describe("budgetsOverview", () => {
         const mixed = budgetsOverview(ledgerWith([weeklyFood, groceriesLimit]), periodOf("2026-11", 1));
         expect(mixed.totals).toMatchObject({ limits: 369, spent: 200 });
         expect(mixed.pace).toMatchObject({ limit: 369, spent: 200 });
+    });
+
+    it("splits the month footer by category even when weekly and yearly limits span different days", () => {
+        const yearlyFood = { ...foodLimit, startDate: Date.parse("2026-01-01T00:00:00Z"), type: BUDGET_TYPE.year };
+        const weeklyFun = {
+            ...foodLimit,
+            categoryId: "fun",
+            localId: "fun-limit",
+            startDate: Date.parse("2026-11-08T00:00:00Z"),
+            type: BUDGET_TYPE.week,
+        };
+        const { books } = ledgerWith([yearlyFood, weeklyFun]);
+        const mixed = prepareLedger(
+            {
+                ...books,
+                transactions: [
+                    ...books.transactions,
+                    entry("other", "salary", "2026-11-09", 30),
+                    entry("unfiled", null, "2026-11-09", 20),
+                ],
+            },
+            NOW
+        );
+        const { totals } = budgetsOverview(mixed, periodOf("2026-11", 1));
+        expect(totals).toMatchObject({ budgeted: 400, open: 30, uncategorized: 20, total: 450 });
     });
 
     it("leaves a child's spending after the month being read out of its totals", () => {
@@ -377,6 +402,19 @@ describe("a budget on a split entry", () => {
         const detail = allBudgetsDetail(onlyGroceries, periodOf("2026-11", 1));
         expect(detail.rows.map((row) => [row.id, row.amount])).toStrictEqual([["run", 70]]);
         expect(detail.spent).toBe(70);
+    });
+
+    it("excludes a limited child's split from its open parent's detail, daily spending and history", () => {
+        const groceries = { ...foodLimit, categoryId: "groceries" };
+        const onlyGroceries = prepareLedger({ ...split.books, budgets: [groceries] }, NOW);
+        const period = periodOf("2026-11", 1);
+        const overview = budgetsOverview(onlyGroceries, period);
+        const detail = budgetDetail(onlyGroceries, "food", period);
+        expect(overview.open[0]).toMatchObject({ categoryId: "food", spent: 30 });
+        expect(detail?.spent).toBe(30);
+        expect(detail?.daily.at(-1)).toBe(30);
+        expect(detail?.history.at(-1)?.spent).toBe(30);
+        expect(detail?.rows.map((row) => [row.id, row.amount])).toStrictEqual([["run", 30]]);
     });
 
     it("counts each part against the category's limit and lists the entry once", () => {

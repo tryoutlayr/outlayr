@@ -1035,7 +1035,7 @@ function TrimDialog({
         : 0;
     const floorApplied = currentActual > 0 && amount < currentActual;
     const invalidIncrease = typed !== null && highest > 0 && amount >= highest;
-    const ready = typed !== null && amount > 0 && saves > 0 && !amountDraft.pending;
+    const ready = typed !== null && amount >= 0 && saves > 0 && !amountDraft.pending;
     const afterCurrent = after.months.find((month) => month.status === "current");
     const stillShortBy = afterCurrent && afterCurrent.left < -0.5 ? -afterCurrent.left : null;
     const selectedAfter = after.months.find((month) => month.key === through);
