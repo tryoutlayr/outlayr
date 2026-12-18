@@ -699,6 +699,34 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
     }
 }
 
+@keyframes app-drift-in {
+    from {
+        opacity: 0;
+        translate: 16px 0;
+    }
+}
+
+@keyframes app-drift-out {
+    to {
+        opacity: 0;
+        translate: -8px 0;
+    }
+}
+
+@keyframes app-drift-back-in {
+    from {
+        opacity: 0;
+        translate: -16px 0;
+    }
+}
+
+@keyframes app-drift-back-out {
+    to {
+        opacity: 0;
+        translate: 8px 0;
+    }
+}
+
 @keyframes app-dissolve-in {
     from {
         opacity: 0;
@@ -920,7 +948,8 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
 
 /* A route view transition owns the page entrance; nested page and row reveals would fight it. */
 html:active-view-transition-type(push-left, dissolve) :is(.app-page-in, .app-rise-in) {
-    animation: none;
+    animation-delay: 0s;
+    animation-duration: 0s;
 }
 
 /* Skullet draws static bones from the real screen; nothing inside the ghost may animate. */
@@ -957,12 +986,30 @@ html:active-view-transition-type(push-left):active-view-transition-type(back)::v
     animation-name: app-push-back-in;
 }
 
+@media (width >= 64rem) {
+    html:active-view-transition-type(push-left)::view-transition-old(app-content) {
+        animation: app-drift-out 140ms var(--ease-app-dissolve) both;
+    }
+
+    html:active-view-transition-type(push-left)::view-transition-new(app-content) {
+        animation: app-drift-in 260ms var(--ease-app-dissolve) both;
+    }
+
+    html:active-view-transition-type(push-left):active-view-transition-type(back)::view-transition-old(app-content) {
+        animation-name: app-drift-back-out;
+    }
+
+    html:active-view-transition-type(push-left):active-view-transition-type(back)::view-transition-new(app-content) {
+        animation-name: app-drift-back-in;
+    }
+}
+
 html:active-view-transition-type(dissolve)::view-transition-old(app-content) {
-    animation: app-dissolve-out var(--duration-app-dissolve) var(--ease-app-dissolve) both;
+    animation: app-dissolve-out 120ms var(--ease-app-dissolve) both;
 }
 
 html:active-view-transition-type(dissolve)::view-transition-new(app-content) {
-    animation: app-dissolve-in var(--duration-app-dissolve) var(--ease-app-dissolve) both;
+    animation: app-dissolve-in 220ms var(--ease-app-dissolve) both;
 }
 
 @media (prefers-reduced-motion: reduce) {

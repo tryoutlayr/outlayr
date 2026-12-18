@@ -77,7 +77,7 @@ function WorkspaceBar() {
     const { isMobile, state } = useSidebar();
     return (
         <header
-            className="app-rise-in border-app-rule text-app-label text-muted-foreground relative grid h-16 shrink-0 grid-cols-[minmax(0,1fr)_minmax(0,21.5rem)_minmax(0,1fr)] items-center gap-3 border-b px-4 lg:px-6"
+            className="border-app-rule text-app-label text-muted-foreground relative grid h-16 shrink-0 grid-cols-[minmax(0,1fr)_minmax(0,21.5rem)_minmax(0,1fr)] items-center gap-3 border-b px-4 lg:px-6"
             data-slot="workspace-bar"
         >
             <div className="flex min-w-0 items-center gap-2.5">
