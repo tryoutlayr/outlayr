@@ -591,10 +591,10 @@ function PlanYearTable({ plan }: { plan: YearPlan }) {
                                 <span className="text-app-danger-text">
                                     {copy.grid.over} <code className="dash-figure">{money(focusOver)}</code>
                                 </span>
+                                <span>=</span>
+                                <code className="dash-figure text-app-ink">{money(focus.out)}</code>
                             </>
                         ) : null}
-                        <span>=</span>
-                        <code className="dash-figure text-app-ink">{money(focus.out)}</code>
                     </span>
                 </div>
             ) : null}

@@ -19,7 +19,7 @@ export const features = {
         link: "/budgets",
         proves: "Budgets opens on the month's limits with spending against each, and Annual plan opens the plan for the year.",
         says: ["budgets", "my limits", "how much I have left this month"],
-        steps: [{ see: "Category 1" }, { press: 'label="Annual plan"' }, { see: "Year-end" }],
+        steps: [{ see: "Category 1" }, { press: 'label="Annual plan"' }, { see: "Left by month" }],
     },
     transactions: {
         link: "/transactions",
