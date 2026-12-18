@@ -170,13 +170,23 @@ describe("goal views", () => {
         }
     });
 
+    it("does not ask for a USD rate when a EUR entry in a USD account has no conversion", () => {
+        const mixed = views(
+            [goal("emergency")],
+            [{ ...deposit("old", "2026-02-01T12:00:00Z", 50), amountUsd: null, currency: "EUR" }]
+        );
+        expect(goalsSummary(mixed.ledger, mixed.views).excluded).toMatchObject([
+            { account: { name: "Savings" }, missingCurrency: "EUR" },
+        ]);
+    });
+
     it("names the missing historical EUR quote when a USD goal outlives a ledger currency change", () => {
         const switched = views([goal("trip")], [], { currency: "USD", initialBalance: 1000 }, NOW, {
             currency: "EUR",
             rates: [rateRow({ quote: "EUR", date: "2026-11-08", rate: 0.9 })],
         });
-        expect(goalsSummary(switched.ledger, switched.views).excluded).toStrictEqual([
-            { currency: "EUR", id: "trip", name: "trip" },
+        expect(goalsSummary(switched.ledger, switched.views).excluded).toMatchObject([
+            { missingCurrency: "EUR", id: "trip" },
         ]);
     });
 
@@ -485,7 +495,7 @@ describe("summary", () => {
         );
         const summary = goalsSummary(mixed.ledger, mixed.views);
         expect(summary.partial).toBe(true);
-        expect(summary.excluded).toStrictEqual([{ currency: "EUR", id: "berlin", name: "berlin" }]);
+        expect(summary.excluded).toMatchObject([{ missingCurrency: "EUR", id: "berlin" }]);
         expect(activeTotals(mixed.ledger, mixed.views)).toStrictEqual({ saved: 1000, target: 2000 });
     });
 });

@@ -52,6 +52,13 @@ export function useGoalDetail(view: GoalView | null): GoalDetailData | null {
     };
 }
 
+export function missingRateMessage(view: GoalView, copy: ReturnType<typeof useIntlayer<"dashboard-goals">>) {
+    const account = view.account.name;
+    return view.missingCurrency === null
+        ? copy.totals.needsRate({ account }).value
+        : copy.totals.needsCurrencyRate({ account, currency: view.missingCurrency }).value;
+}
+
 export function SectionHead({ className, right, title }: { className?: string; right?: ReactNode; title: ReactNode }) {
     return (
         <div className={cn("flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1", className)}>

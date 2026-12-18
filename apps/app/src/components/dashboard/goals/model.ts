@@ -88,13 +88,43 @@ function missingAccountRate(ledger: Ledger, account: AccountRow) {
     if (account.exact) {
         return null;
     }
-    const day = utcDateString(ledger.now);
-    if (!isUsdValued(account.currency) && ledger.rates.get(account.currency, day) === null) {
-        return account.currency;
+    const since = ledger.opening?.cutoff ?? Number.NEGATIVE_INFINITY;
+    const foreign = (currency: string | null) =>
+        currency !== null && currency !== account.currency && !isUsdValued(currency);
+    const booked = (row: { date: number; deletedAt: number | null }) =>
+        row.deletedAt === null && row.date >= since && row.date <= ledger.now;
+    for (const row of ledger.books.transactions) {
+        if (row.accountId === account.id && row.amountUsd === null && foreign(row.currency) && booked(row)) {
+            return row.currency;
+        }
     }
-    return !isUsdValued(ledger.currency) && ledger.rates.get(ledger.currency, day) === null
-        ? ledger.currency
-        : account.currency;
+    for (const row of ledger.books.transfers) {
+        if (
+            row.fromAccountId === account.id &&
+            row.fromAmountUsd === null &&
+            foreign(row.fromCurrency) &&
+            booked(row)
+        ) {
+            return row.fromCurrency;
+        }
+        if (row.toAccountId === account.id && row.toAmountUsd === null && foreign(row.toCurrency) && booked(row)) {
+            return row.toCurrency;
+        }
+    }
+    for (const cell of ledger.opening?.cells ?? []) {
+        if (cell.accountId === account.id && cell.unconvertedCount > 0 && foreign(cell.currencyCode)) {
+            return cell.currencyCode;
+        }
+    }
+    if (account.currency === ledger.currency) {
+        return null;
+    }
+    const day = utcDateString(ledger.now);
+    return (
+        [account.currency, ledger.currency].find(
+            (currency) => !isUsdValued(currency) && ledger.rates.get(currency, day) === null
+        ) ?? null
+    );
 }
 
 export interface GoalView {
@@ -130,7 +160,7 @@ export function goalViews(ledger: Ledger, rows: readonly AccountRow[]): GoalView
             const start = frozenIn(ledger, goal, goal.startAmount ?? 0, goal.startAmountUsd ?? null);
             const missingCurrency =
                 target.missingCurrency ?? start.missingCurrency ?? missingAccountRate(ledger, account);
-            const comparable = missingCurrency === null;
+            const comparable = account.exact && missingCurrency === null;
             const startDay = dayOf(ledger, goal.dateCreated);
             const targetDay = goal.targetDate === null ? null : dayOf(ledger, goal.targetDate);
             const saved = Math.max(0, account.exact ? account.value : account.balance);
@@ -218,16 +248,10 @@ export interface AccountNeed {
     toGo: number;
 }
 
-export interface ExcludedGoal {
-    currency: string;
-    id: string;
-    name: string;
-}
-
 export interface GoalsSummary {
     active: GoalView[];
     /** Active goals the totals leave out because a rate is missing. */
-    excluded: ExcludedGoal[];
+    excluded: GoalView[];
     monthly: number;
     needs: AccountNeed[];
     next: GoalView | null;
@@ -312,14 +336,11 @@ export function riskOrder(views: readonly GoalView[]): GoalView[] {
     return views.toSorted((a, b) => riskRank(a) - riskRank(b) || byTarget(a, b));
 }
 
-// The currency whose missing rate kept the goal out of the totals: the account balance first, then the target.
 export function goalsSummary(ledger: Ledger, views: readonly GoalView[]): GoalsSummary {
     const active = views.filter((view) => !view.progress.reached);
     const decimals = decimalsFor(ledger.currency);
     const needs = accountNeeds(ledger, active);
-    const excluded = active.flatMap(({ missingCurrency, id, name }) =>
-        missingCurrency === null ? [] : [{ currency: missingCurrency, id, name }]
-    );
+    const excluded = active.filter((view) => !view.comparable);
     const upcoming = active
         .flatMap((view): UpcomingGoal[] =>
             view.targetDay === null || view.targetDay < ledger.today ? [] : [{ day: view.targetDay, view }]
@@ -482,6 +503,7 @@ export interface ChartDatum {
     day: string;
     pace: number | null;
     projected: number | null;
+    timestamp: number;
 }
 
 export interface GoalChart {
@@ -682,6 +704,7 @@ export function goalChart(ledger: Ledger, view: GoalView, projection: string | n
             day,
             pace,
             projected: projection === null || projected === null || day > projection ? null : projected,
+            timestamp: Date.parse(day),
         };
     });
     return {

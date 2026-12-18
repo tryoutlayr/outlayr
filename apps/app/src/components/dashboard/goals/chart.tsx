@@ -1,7 +1,20 @@
+import { utcDateString } from "@outlayr/money/dates";
+import { useMirror } from "@outlayr/shared/lifecycle";
 import { useState } from "react";
 import { useIntlayer } from "react-intlayer";
-import { CartesianGrid, Line, LineChart, ReferenceDot, ReferenceLine, Text, XAxis, YAxis } from "recharts";
-import type { MouseHandlerDataParam, XAxisTickContentProps } from "recharts";
+import {
+    CartesianGrid,
+    Line,
+    LineChart,
+    ReferenceDot,
+    ReferenceLine,
+    Text,
+    XAxis,
+    YAxis,
+    useActiveTooltipLabel,
+    useIsTooltipActive,
+} from "recharts";
+import type { XAxisTickContentProps } from "recharts";
 
 import { useDateFormat, useWholeMoney } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
@@ -62,6 +75,17 @@ function GoalTick({
     );
 }
 
+function ChartCursor({ onChange }: { onChange: (timestamp: number | null) => void }) {
+    const label = useActiveTooltipLabel();
+    const timestamp = useIsTooltipActive() && label !== undefined ? Number(label) : null;
+    useMirror([timestamp], ([value]) => {
+        onChange(value);
+    });
+    return timestamp === null ? null : (
+        <ReferenceLine stroke={MUTED} strokeDasharray="4 4" strokeWidth={1} x={timestamp} />
+    );
+}
+
 function LegendMark({ color, dash }: { color: string; dash?: string }) {
     return (
         <svg aria-hidden className="flex-none" height="2" width="18">
@@ -79,7 +103,7 @@ export function BalanceChart({ chart, mode, view }: { chart: GoalChart; mode: "w
     const { whole } = useWholeMoney(ledger.currency);
 
     const { animationDuration } = useChartMotion();
-    const [hover, setHover] = useState<number | null>(null);
+    const [activeTime, setActiveTime] = useState<number | null>(null);
     const compact = mode === "compact";
     const axis = chartAxis(
         Math.max(
@@ -89,43 +113,34 @@ export function BalanceChart({ chart, mode, view }: { chart: GoalChart; mode: "w
                 .filter((value): value is number => value !== null && Number.isFinite(value))
         )
     );
-    const tickDays = tickIndexes(chart.data.length, compact ? 4 : X_TICKS)
-        .map((index) => chart.data[index]?.day)
-        .filter((day): day is string => day !== undefined);
-    const spansYears = Number(tickDays.at(-1)?.slice(0, 4)) - Number(view.startDay.slice(0, 4)) > 1;
-    const tickLabel = (day: string) => {
-        const month = monthOf(day);
-        const short = date.monthShort(month);
-        if (spansYears || day === tickDays[0] || day === tickDays.at(-1)) {
+    const ticks = tickIndexes(chart.data.length, compact ? 4 : X_TICKS)
+        .map((index) => chart.data[index]?.timestamp)
+        .filter((timestamp): timestamp is number => timestamp !== undefined);
+    const spansYears = Number(chart.data.at(-1)?.day.slice(0, 4)) - Number(view.startDay.slice(0, 4)) > 1;
+    const tickLabel = (value: string | number) => {
+        const timestamp = Number(value);
+        const day = utcDateString(timestamp);
+        const short = date.monthShort(monthOf(day));
+        if (spansYears || timestamp === ticks[0] || timestamp === ticks.at(-1)) {
             return `${short} \u2019${day.slice(2, 4)}`;
         }
         return short;
     };
-    const handleMove = (state: MouseHandlerDataParam) => {
-        const raw = state.activeTooltipIndex;
-        let index = raw === undefined || raw === "" ? Number.NaN : Number(raw);
-        if (!Number.isInteger(index) && state.activeLabel !== undefined) {
-            const label = String(state.activeLabel);
-            index = chart.data.findIndex((datum) => datum.day === label);
-        }
-        setHover(Number.isInteger(index) && index >= 0 && index < chart.data.length ? index : null);
-    };
-    const { todayIndex } = chart;
-    const today = chart.data[todayIndex];
-    const shownIndex = hover !== null && chart.data[hover] !== undefined ? hover : todayIndex;
-    const datum = chart.data[shownIndex];
+    const today = chart.data[chart.todayIndex];
+    const active = chart.data.find((point) => point.timestamp === activeTime);
+    const datum = active ?? today;
+    const amount = datum?.balance ?? datum?.projected;
     const hasPace = chart.data.some((point) => point.pace !== null);
     const hasProjection = chart.projectedDay !== null;
     const title = hasPace ? copy.chart.title : copy.chart.balance;
     let standing: Standing | null | undefined;
-    if (shownIndex === todayIndex) {
+    if (datum === today) {
         standing = standingOf(view) ?? undefined;
     } else if (datum && datum.balance !== null && datum.pace !== null) {
         standing = standingAt(ledger, view, datum.balance, datum.day) ?? undefined;
     }
     const figure = (value: number | null | undefined) =>
         value === null || value === undefined ? "–" : format(value, ledger.currency);
-    const hoverDay = hover === null ? undefined : chart.data[hover]?.day;
     const legend = "text-app-caption text-muted-foreground flex items-center gap-1.5 whitespace-nowrap";
     return (
         <section className="min-w-0">
@@ -150,7 +165,6 @@ export function BalanceChart({ chart, mode, view }: { chart: GoalChart; mode: "w
             </div>
             <div className={cn("mt-1 min-w-0", compact ? "h-[180px]" : "h-[240px]")}>
                 <ChartContainer
-                    aria-label={title.value}
                     className={cn("h-full w-full", animationDuration !== 0 && "app-goal-chart")}
                     config={{
                         balance: { color: INK, label: copy.chart.balance.value },
@@ -159,23 +173,24 @@ export function BalanceChart({ chart, mode, view }: { chart: GoalChart; mode: "w
                     }}
                 >
                     <LineChart
-                        data={[...chart.data]}
+                        accessibilityLayer
+                        aria-label={title.value}
+                        data={chart.data}
                         margin={{ bottom: 4, left: 0, right: 8, top: 14 }}
-                        onMouseLeave={() => setHover(null)}
-                        onMouseMove={handleMove}
-                        onTouchMove={handleMove}
-                        onTouchStart={handleMove}
+                        tabIndex={0}
                     >
                         <CartesianGrid stroke="var(--color-app-rule)" vertical={false} />
                         <XAxis
                             axisLine={false}
-                            dataKey="day"
+                            dataKey="timestamp"
+                            domain={["dataMin", "dataMax"]}
                             interval="preserveStartEnd"
                             minTickGap={12}
                             tick={GoalTick}
-                            tickFormatter={(value: string | number) => tickLabel(String(value))}
+                            tickFormatter={tickLabel}
                             tickLine={false}
-                            ticks={tickDays}
+                            ticks={ticks}
+                            type="number"
                         />
                         <YAxis
                             axisLine={false}
@@ -223,22 +238,20 @@ export function BalanceChart({ chart, mode, view }: { chart: GoalChart; mode: "w
                                 r={4}
                                 stroke="var(--color-app-bg)"
                                 strokeWidth={2}
-                                x={today.day}
+                                x={today.timestamp}
                                 y={today.balance}
                             />
                         )}
-                        {hoverDay === undefined ? null : (
-                            <ReferenceLine stroke={MUTED} strokeDasharray="4 4" strokeWidth={1} x={hoverDay} />
-                        )}
+                        <ChartCursor onChange={setActiveTime} />
                     </LineChart>
                 </ChartContainer>
             </div>
-            <div className="border-y">
+            <div aria-atomic="true" aria-live="polite" className="border-y">
                 <div
                     className={cn(
                         "rounded-app-sm -mx-3 grid gap-2 px-3 py-3 transition-colors",
                         compact ? "text-app-caption" : "text-app-label",
-                        hover !== null && "bg-app-fill"
+                        active !== undefined && "bg-app-fill"
                     )}
                 >
                     <div className="flex items-center justify-between gap-3">
@@ -249,8 +262,12 @@ export function BalanceChart({ chart, mode, view }: { chart: GoalChart; mode: "w
                         />
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1">
-                        <span>{copy.chart.balance}</span>
-                        <span className="dash-figure font-medium whitespace-nowrap">{figure(datum?.balance)}</span>
+                        {amount === null || amount === undefined ? null : (
+                            <>
+                                <span>{datum?.balance === null ? copy.chart.legendProjected : copy.chart.balance}</span>
+                                <span className="dash-figure font-medium whitespace-nowrap">{figure(amount)}</span>
+                            </>
+                        )}
                         {hasPace ? (
                             <>
                                 <span>{copy.chart.pace}</span>

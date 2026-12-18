@@ -26,7 +26,15 @@ import { GoalFlowsProvider } from "./goal-flows";
 import { goalViews, neededPerMonth } from "./model";
 import type { GoalChart, GoalView, MonthAdded } from "./model";
 import { GoalMenu, useGoalMoney } from "./parts";
-import { GoalMeter, GoalStandingText, GoalSummary, PairRow, SectionHead, useGoalDetail } from "./shared";
+import {
+    GoalMeter,
+    GoalStandingText,
+    GoalSummary,
+    PairRow,
+    SectionHead,
+    missingRateMessage,
+    useGoalDetail,
+} from "./shared";
 import type { GoalDetailData } from "./shared";
 
 export { GoalDetailSkeleton } from "./skeleton";
@@ -405,12 +413,12 @@ function BalanceArea({
     const date = useDateFormat();
     const { reached } = view.progress;
     const undated = view.targetDay === null;
-    if (view.missingCurrency !== null) {
+    if (!view.comparable) {
         return (
             <section className={cn("min-w-0", phone ? "mt-5" : "pt-6")}>
                 <SectionHead title={copy.chart.title} />
                 <p className="text-muted-foreground text-app-label mt-2 border-b pb-4">
-                    {copy.chart.waitingRate({ currency: view.missingCurrency })}
+                    {missingRateMessage(view, copy)}
                 </p>
             </section>
         );

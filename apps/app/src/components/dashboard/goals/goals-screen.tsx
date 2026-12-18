@@ -39,10 +39,11 @@ import {
     sharedAccounts,
     standingOf,
 } from "./model";
-import type { ExcludedGoal, GoalView, GoalsSummary, SharedAccount } from "./model";
+import type { GoalView, GoalsSummary, SharedAccount } from "./model";
 import { GoalBar, GoalMenu, ReachedBadge, StandingBadge, useGoalMoney } from "./parts";
 import { goalFor } from "./search";
 import type { GoalsSearch, SetGoalsSearch } from "./search";
+import { missingRateMessage } from "./shared";
 
 const PERCENT = 100;
 const GRID =
@@ -153,13 +154,10 @@ function Kpis({ phone, summary }: { phone: boolean; summary: GoalsSummary }) {
     );
 }
 
-function ExcludedLine({ active, excluded }: { active: number; excluded: readonly ExcludedGoal[] }) {
+function ExcludedLine({ active, excluded }: { active: number; excluded: readonly GoalView[] }) {
     const copy = useIntlayer("dashboard-goals");
     const included = active - excluded.length;
-    const sentences = excluded.map((goal) => {
-        const args = { currency: goal.currency, name: goal.name };
-        return /^[AEIO]/i.test(goal.currency) ? copy.totals.needsRateAn(args).value : copy.totals.needsRate(args).value;
-    });
+    const sentences = [...new Set(excluded.map((view) => missingRateMessage(view, copy)))];
     return (
         <KpiLine>
             {copy.totals.included({ included: String(included), total: String(active) }).value} {sentences.join(" ")}

@@ -427,21 +427,6 @@ const dashboardGoals = {
                 ja: "ペースに対する残高",
                 ko: "페이스 대비 잔액",
             }),
-            waitingRate: insert(
-                t({
-                    en: "Waiting for an {{currency}} rate to compare balances.",
-                    de: "Wartet auf einen {{currency}}-Kurs, um Kontostände zu vergleichen.",
-                    es: "Esperando una tasa de {{currency}} para comparar saldos.",
-                    "es-ES": "Esperando un tipo de cambio de {{currency}} para comparar saldos.",
-                    fr: "En attente d'un taux en {{currency}} pour comparer les soldes.",
-                    pt: "Aguardando uma cotação de {{currency}} para comparar saldos.",
-                    "pt-PT": "À espera de uma cotação de {{currency}} para comparar saldos.",
-                    it: "In attesa di un tasso in {{currency}} per confrontare i saldi.",
-                    nl: "Wacht op een {{currency}}-koers om saldi te vergelijken.",
-                    ja: "{{currency}}のレートを待って残高を比較します。",
-                    ko: "{{currency}} 환율을 기다린 뒤 잔액을 비교해요.",
-                })
-            ),
         },
         columns: {
             projected: t({
@@ -2671,34 +2656,34 @@ const dashboardGoals = {
                     ko: "진행 중인 목표 {{total}}개 중 {{included}}개를 포함했어요.",
                 })
             ),
-            needsRate: insert(
+            needsCurrencyRate: insert(
                 t({
-                    en: "{{name}} needs a {{currency}} rate.",
-                    de: "{{name}} braucht einen {{currency}}-Kurs.",
-                    es: "{{name}} necesita una tasa de {{currency}}.",
-                    "es-ES": "{{name}} necesita un tipo de cambio de {{currency}}.",
-                    fr: "{{name}} a besoin d'un taux {{currency}}.",
-                    pt: "{{name}} precisa de uma cotação de {{currency}}.",
-                    "pt-PT": "{{name}} precisa de uma taxa de câmbio de {{currency}}.",
-                    it: "{{name}} ha bisogno di un tasso {{currency}}.",
-                    nl: "{{name}} heeft een {{currency}}-koers nodig.",
-                    ja: "{{name}}には{{currency}}の為替レートが必要です。",
-                    ko: "{{name}}에는 {{currency}} 환율이 필요해요.",
+                    en: "{{account}} needs an exchange rate for {{currency}}.",
+                    de: "{{account}} braucht einen {{currency}}-Kurs.",
+                    es: "{{account}} necesita una tasa de {{currency}}.",
+                    "es-ES": "{{account}} necesita un tipo de cambio de {{currency}}.",
+                    fr: "{{account}} a besoin d'un taux {{currency}}.",
+                    pt: "{{account}} precisa de uma cotação de {{currency}}.",
+                    "pt-PT": "{{account}} precisa de uma taxa de câmbio de {{currency}}.",
+                    it: "{{account}} ha bisogno di un tasso {{currency}}.",
+                    nl: "{{account}} heeft een {{currency}}-koers nodig.",
+                    ja: "{{account}}には{{currency}}の為替レートが必要です。",
+                    ko: "{{account}}에는 {{currency}} 환율이 필요해요.",
                 })
             ),
-            needsRateAn: insert(
+            needsRate: insert(
                 t({
-                    en: "{{name}} needs an {{currency}} rate.",
-                    de: "{{name}} braucht einen {{currency}}-Kurs.",
-                    es: "{{name}} necesita una tasa de {{currency}}.",
-                    "es-ES": "{{name}} necesita un tipo de cambio de {{currency}}.",
-                    fr: "{{name}} a besoin d'un taux {{currency}}.",
-                    pt: "{{name}} precisa de uma cotação de {{currency}}.",
-                    "pt-PT": "{{name}} precisa de uma taxa de câmbio de {{currency}}.",
-                    it: "{{name}} ha bisogno di un tasso {{currency}}.",
-                    nl: "{{name}} heeft een {{currency}}-koers nodig.",
-                    ja: "{{name}}には{{currency}}の為替レートが必要です。",
-                    ko: "{{name}}에는 {{currency}} 환율이 필요해요.",
+                    en: "{{account}} needs an exchange rate.",
+                    de: "{{account}} braucht einen Wechselkurs.",
+                    es: "{{account}} necesita una tasa de cambio.",
+                    "es-ES": "{{account}} necesita un tipo de cambio.",
+                    fr: "{{account}} a besoin d'un taux de change.",
+                    pt: "{{account}} precisa de uma cotação.",
+                    "pt-PT": "{{account}} precisa de uma taxa de câmbio.",
+                    it: "{{account}} ha bisogno di un tasso di cambio.",
+                    nl: "{{account}} heeft een wisselkoers nodig.",
+                    ja: "{{account}}には為替レートが必要です。",
+                    ko: "{{account}}에는 환율이 필요해요.",
                 })
             ),
         },
