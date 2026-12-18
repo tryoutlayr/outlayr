@@ -14,7 +14,7 @@ import { nextRow, ratesLookup } from "../../../lib/account-writes";
 import { cashFlow } from "../../../lib/dashboard-series-insights";
 import { endOfDay, startOfDay } from "../../../lib/dashboard-series-ledger";
 import type { Ledger } from "../../../lib/dashboard-series-ledger";
-import { netWorthPoints } from "../../../lib/dashboard-series-net-worth";
+import { accountFlows, netWorthPoints } from "../../../lib/dashboard-series-net-worth";
 import { periodKeyOf, periodOf, shiftPeriodKey } from "../../../lib/dashboard-series-period";
 import { addDays, daysBetween } from "../../../lib/ledger";
 import type { CommitRow } from "../../../lib/ledger-committer";
@@ -27,6 +27,7 @@ const DAYS_PER_MONTH = 30.44;
 const MONTHS_PER_YEAR = 12;
 const PROJECTION_HORIZON_YEARS = 100;
 const CHART_SAMPLES = 120;
+const PLOT_SAMPLES = 36;
 export const MONTH_BARS = 12;
 const RISK_UNDATED = 4;
 const SCENARIO_DIVISOR = 3;
@@ -68,19 +69,32 @@ function wholeMonthsBefore(today: string, targetDay: string) {
 const later = (a: string, b: string) => (a > b ? a : b);
 
 interface Valued {
-    exact: boolean;
+    missingCurrency: string | null;
     value: number;
 }
 
 function frozenIn(ledger: Ledger, goal: Goal, face: number, usd: number | null): Valued {
     if (goal.currency === ledger.currency) {
-        return { exact: true, value: face };
+        return { missingCurrency: null, value: face };
     }
     if (usd === null) {
-        return { exact: false, value: face };
+        return { missingCurrency: goal.currency, value: face };
     }
     const converted = convertUsdSum(usd, utcDateString(goal.dateCreated), ledger.currency, ledger.rates);
-    return converted === null ? { exact: false, value: face } : { exact: true, value: converted };
+    return { missingCurrency: converted === null ? ledger.currency : null, value: converted ?? face };
+}
+
+function missingAccountRate(ledger: Ledger, account: AccountRow) {
+    if (account.exact) {
+        return null;
+    }
+    const day = utcDateString(ledger.now);
+    if (!isUsdValued(account.currency) && ledger.rates.get(account.currency, day) === null) {
+        return account.currency;
+    }
+    return !isUsdValued(ledger.currency) && ledger.rates.get(ledger.currency, day) === null
+        ? ledger.currency
+        : account.currency;
 }
 
 export interface GoalView {
@@ -88,6 +102,7 @@ export interface GoalView {
     comparable: boolean;
     goal: Goal;
     id: string;
+    missingCurrency: string | null;
     name: string;
     progress: GoalProgress;
     saved: number;
@@ -113,12 +128,14 @@ export function goalViews(ledger: Ledger, rows: readonly AccountRow[]): GoalView
             }
             const target = frozenIn(ledger, goal, goal.targetAmount, goal.targetAmountUsd);
             const start = frozenIn(ledger, goal, goal.startAmount ?? 0, goal.startAmountUsd ?? null);
-            const comparable = account.exact && target.exact && start.exact;
+            const missingCurrency =
+                target.missingCurrency ?? start.missingCurrency ?? missingAccountRate(ledger, account);
+            const comparable = missingCurrency === null;
             const startDay = dayOf(ledger, goal.dateCreated);
             const targetDay = goal.targetDate === null ? null : dayOf(ledger, goal.targetDate);
             const saved = Math.max(0, account.exact ? account.value : account.balance);
             const savedCurrency = account.exact ? ledger.currency : account.currency;
-            const targetCurrency = target.exact ? ledger.currency : goal.currency;
+            const targetCurrency = target.missingCurrency === null ? ledger.currency : goal.currency;
             const span =
                 comparable && targetDay !== null
                     ? {
@@ -134,6 +151,7 @@ export function goalViews(ledger: Ledger, rows: readonly AccountRow[]): GoalView
                     comparable,
                     goal,
                     id: goal.localId,
+                    missingCurrency,
                     name: goal.name,
                     progress: goalProgress(savedCurrency === targetCurrency ? saved : 0, target.value, span, decimals),
                     saved,
@@ -171,8 +189,7 @@ export function standingOf(view: GoalView): Standing | null {
     return readStanding(view, view.progress);
 }
 
-/** Where the goal would stand once more money landed, at the same pace line. */
-export function standingAt(ledger: Ledger, view: GoalView, saved: number): Standing | null {
+export function standingAt(ledger: Ledger, view: GoalView, saved: number, day = ledger.today): Standing | null {
     if (!view.comparable || view.targetDay === null) {
         return readStanding(view, view.progress);
     }
@@ -180,7 +197,7 @@ export function standingAt(ledger: Ledger, view: GoalView, saved: number): Stand
         saved,
         view.target,
         {
-            now: localMidnight(ledger.today),
+            now: localMidnight(day),
             startAmount: view.start,
             startDate: localMidnight(view.startDay),
             targetDate: localMidnight(view.targetDay),
@@ -201,8 +218,16 @@ export interface AccountNeed {
     toGo: number;
 }
 
+export interface ExcludedGoal {
+    currency: string;
+    id: string;
+    name: string;
+}
+
 export interface GoalsSummary {
     active: GoalView[];
+    /** Active goals the totals leave out because a rate is missing. */
+    excluded: ExcludedGoal[];
     monthly: number;
     needs: AccountNeed[];
     next: GoalView | null;
@@ -287,10 +312,14 @@ export function riskOrder(views: readonly GoalView[]): GoalView[] {
     return views.toSorted((a, b) => riskRank(a) - riskRank(b) || byTarget(a, b));
 }
 
+// The currency whose missing rate kept the goal out of the totals: the account balance first, then the target.
 export function goalsSummary(ledger: Ledger, views: readonly GoalView[]): GoalsSummary {
     const active = views.filter((view) => !view.progress.reached);
     const decimals = decimalsFor(ledger.currency);
     const needs = accountNeeds(ledger, active);
+    const excluded = active.flatMap(({ missingCurrency, id, name }) =>
+        missingCurrency === null ? [] : [{ currency: missingCurrency, id, name }]
+    );
     const upcoming = active
         .flatMap((view): UpcomingGoal[] =>
             view.targetDay === null || view.targetDay < ledger.today ? [] : [{ day: view.targetDay, view }]
@@ -298,13 +327,14 @@ export function goalsSummary(ledger: Ledger, views: readonly GoalView[]): GoalsS
         .toSorted((a, b) => a.day.localeCompare(b.day));
     return {
         active,
+        excluded,
         monthly: roundMoney(
             needs.reduce((sum, need) => sum + need.monthly, 0),
             decimals
         ),
         needs,
         next: upcoming[0]?.view ?? null,
-        partial: active.some((view) => !view.comparable),
+        partial: excluded.length > 0,
         reached: views.filter((view) => view.progress.reached),
         toGo: roundMoney(
             needs.reduce((sum, need) => sum + need.toGo, 0),
@@ -336,6 +366,25 @@ export function activeTotals(ledger: Ledger, views: readonly GoalView[]): Active
             ? [...target.values()].reduce((sum, value) => sum + value, 0)
             : null,
     };
+}
+
+export interface SharedAccount {
+    account: AccountRow;
+    views: GoalView[];
+}
+
+/** Accounts with more than one goal, in the order their first goal appears. */
+export function sharedAccounts(views: readonly GoalView[]): SharedAccount[] {
+    const groups = new Map<string, SharedAccount>();
+    for (const view of views) {
+        const held = groups.get(view.account.id);
+        if (held === undefined) {
+            groups.set(view.account.id, { account: view.account, views: [view] });
+        } else {
+            held.views.push(view);
+        }
+    }
+    return [...groups.values()].filter((group) => group.views.length > 1);
 }
 
 export function lastMonth(ledger: Ledger) {
@@ -559,85 +608,52 @@ export function pacePlan(ledger: Ledger, view: GoalView): PacePlan | null {
     };
 }
 
-export interface MonthTotal {
-    added: number;
-    current: boolean;
-    month: string;
-}
-
-export interface MonthTotals {
-    months: MonthTotal[];
-    partial: boolean;
-}
-
-/** Each active account's net money by month, in the ledger's currency, leaving out deposits no rate can value. */
-export function addedByMonth(ledger: Ledger, views: readonly GoalView[]): MonthTotals {
-    const thisMonth = monthOf(ledger.today);
-    const sums = new Map<string, number>();
-    let partial = false;
-    // Several goals can share one account, and its deposits are the account's: count them once, from its earliest goal.
-    const byAccount = new Map<string, GoalView>();
-    for (const view of views) {
-        const held = byAccount.get(view.account.id);
-        if (held === undefined || view.startDay < held.startDay) {
-            byAccount.set(view.account.id, view);
+function firstReachedDay(ledger: Ledger, view: GoalView) {
+    if (view.start >= view.target) {
+        return view.startDay;
+    }
+    const { account, goal } = view;
+    const changes = new Set(accountFlows(ledger, account.id).map((flow) => flow.at));
+    for (const flow of ledger.opening?.history?.flows ?? []) {
+        if (flow.accountId === account.id) {
+            changes.add(flow.last);
         }
     }
-    for (const view of byAccount.values()) {
-        for (const month of monthlyAdded(ledger, view)) {
-            const { exact, value } = inMain(ledger, month.net, view.account.currency);
-            if (!exact) {
-                partial ||= month.net !== 0;
-                continue;
+    // A new quote can carry the balance across the target without a deposit.
+    if (account.currency !== ledger.currency) {
+        for (const rate of ledger.books.exchangeRates) {
+            if (rate.quote === account.currency || rate.quote === ledger.currency) {
+                changes.add(Date.parse(rate.date));
             }
-            sums.set(month.month, (sums.get(month.month) ?? 0) + value);
         }
     }
-    const decimals = decimalsFor(ledger.currency);
-    return {
-        months: Array.from({ length: MONTH_BARS }, (_, index) => {
-            const month = addMonths(thisMonth, index + 1 - MONTH_BARS);
-            return {
-                added: Math.max(0, roundMoney(sums.get(month) ?? 0, decimals)),
-                current: month === thisMonth,
-                month,
-            };
-        }),
-        partial,
-    };
-}
-
-function snapped(days: string[], day: string) {
-    if (days.includes(day)) {
-        return days.indexOf(day);
-    }
-    let nearest = 0;
-    for (const [index, each] of days.entries()) {
-        if (Math.abs(daysBetween(each, day)) < Math.abs(daysBetween(days[nearest] ?? each, day))) {
-            nearest = index;
-        }
-    }
-    days[nearest] = day;
-    return nearest;
+    const instants = [...changes].filter((at) => at >= goal.dateCreated && at <= ledger.now).sort((a, b) => a - b);
+    const points = netWorthPoints(ledger, { accounts: [account.id] }, instants);
+    const crossing = points.findIndex((point) => (point.accounts[0]?.balance ?? 0) >= view.target);
+    return dayOf(ledger, instants[crossing] ?? ledger.now);
 }
 
 export function goalChart(ledger: Ledger, view: GoalView, projection: string | null): GoalChart {
     const { today } = ledger;
-    const startDay = view.startDay < today ? view.startDay : addDays(today, -1);
+    const startDay = view.startDay < today ? view.startDay : today;
     const targetDay = view.targetDay ?? today;
     const span = Math.max(1, daysBetween(startDay, targetDay));
     const { reached } = view.progress;
-    const limit = addDays(later(targetDay, today), span);
-    const capped = projection !== null && projection > limit ? limit : projection;
-    const end = reached ? today : [targetDay, today, capped ?? today].reduce(later);
-    const total = Math.max(1, daysBetween(startDay, end));
-    const step = Math.max(1, Math.ceil(total / CHART_SAMPLES));
-    const days: string[] = [];
-    for (let offset = 0; offset < total; offset += step) {
-        days.push(addDays(startDay, offset));
+    const reachedDay = reached ? firstReachedDay(ledger, view) : null;
+    const end = reached ? today : [targetDay, today, projection ?? today].reduce(later);
+    const total = daysBetween(startDay, end);
+    const step = Math.max(1, Math.ceil(total / (reached ? CHART_SAMPLES : PLOT_SAMPLES)));
+    const samples = new Set([startDay, today, end]);
+    for (const day of [view.targetDay, projection, reachedDay]) {
+        if (day !== null && day >= startDay && day <= end) {
+            samples.add(day);
+        }
     }
-    days.push(end);
-    const todayIndex = snapped(days, today);
+    for (let offset = step; offset < total; offset += step) {
+        samples.add(addDays(startDay, offset));
+    }
+    const days = [...samples].sort();
+    const todayIndex = days.indexOf(today);
     const past = days.slice(0, todayIndex + 1);
     const points = netWorthPoints(
         ledger,
@@ -650,7 +666,6 @@ export function goalChart(ledger: Ledger, view: GoalView, projection: string | n
         }
         return index === todayIndex ? view.saved : Math.max(0, point.accounts[0]?.balance ?? 0);
     });
-    const reachedAt = reached ? balances.findIndex((value) => value >= view.target) : -1;
     const toProjection = projection === null ? 0 : Math.max(1, daysBetween(today, projection));
     const data = days.map((day, index): ChartDatum => {
         const elapsed = daysBetween(startDay, day);
@@ -672,7 +687,7 @@ export function goalChart(ledger: Ledger, view: GoalView, projection: string | n
     return {
         data,
         projectedDay: projection,
-        reachedDay: reachedAt < 0 ? null : (days[reachedAt] ?? null),
+        reachedDay,
         todayIndex,
     };
 }

@@ -3,27 +3,25 @@ import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
 import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
 import { decimalsFor } from "@outlayr/money/currency";
 import { useOnChange } from "@outlayr/shared/lifecycle";
-import { Button } from "panelui-web/button";
-import { Frame } from "panelui-web/frame";
-import { Table } from "panelui-web/table";
-import { useState } from "react";
-import type { ReactNode } from "react";
+import { useSyncExternalStore, useState } from "react";
+import type { AnimationEvent, ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
-import { DataTable, MUTED } from "@/components/dashboard/accounts/accounts-ui";
 import { Glyph } from "@/components/dashboard/accounts/glyph";
 import { accountRows } from "@/components/dashboard/accounts/model";
-import { KpiBand, KpiCell } from "@/components/dashboard/accounts/parts";
-import { useMonthShort } from "@/components/dashboard/accounts/worth-chart";
-import { Empty } from "@/components/dashboard/home/empty";
-import { useMonthYear } from "@/components/dashboard/home/format";
+import { useDateFormat, useMonthYear } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { PageBar } from "@/components/dashboard/shell/page-bar";
+import { RollingMoney } from "@/components/dashboard/transactions/rolling-money";
 import { useRowsEnter } from "@/components/dashboard/use-rows-enter";
+import { Button } from "@/components/ui/button";
+import { Empty, EmptyContent, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useNumberLocale } from "@/lib/exchange-locale";
 import { wholePercentFormat } from "@/lib/percent-format";
+import { cn } from "@/lib/utils";
+import { useViewport } from "@/lib/viewport";
 
-import { useMonthNames } from "../budgets/parts";
 import { useDocked } from "../insights/use-wide";
 import { GoalPanel } from "./dock";
 import { useGoalFlows } from "./flow-context";
@@ -31,29 +29,28 @@ import { GoalFlowsProvider } from "./goal-flows";
 import {
     NUDGE_PERCENT,
     activeTotals,
-    addedByMonth,
+    addMonths,
     goalsSummary,
     goalViews,
     lastMonth,
-    neededPerMonth,
+    monthOf,
     nudgePlan,
-    projectedFinish,
     riskOrder,
+    sharedAccounts,
     standingOf,
 } from "./model";
-import type { GoalsSummary, GoalView, MonthTotal, Projection } from "./model";
-import { GoalBar, GoalMenu, GoalTile, PaceBadge, ReachedBadge, useGoalMoney } from "./parts";
+import type { ExcludedGoal, GoalView, GoalsSummary, SharedAccount } from "./model";
+import { GoalBar, GoalMenu, ReachedBadge, StandingBadge, useGoalMoney } from "./parts";
 import { goalFor } from "./search";
 import type { GoalsSearch, SetGoalsSearch } from "./search";
 
 const PERCENT = 100;
-const CHART_HEIGHT = 112;
-
-// The group headings span seven columns. Collapse hidden cells without creating phantom columns.
-const NARROW =
-    "@max-[25rem]:[&_tr>:nth-child(3)]:invisible @max-[25rem]:[&_tr>:nth-child(3)]:w-0! @max-[25rem]:[&_tr>:nth-child(3)]:p-0 @max-[25rem]:[&_tr>:nth-child(3)]:overflow-hidden @max-[56rem]:[&_tr>:is(:nth-child(4),:nth-child(5))]:invisible @max-[56rem]:[&_tr>:is(:nth-child(4),:nth-child(5))]:w-0! @max-[56rem]:[&_tr>:is(:nth-child(4),:nth-child(5))]:p-0 @max-[56rem]:[&_tr>:is(:nth-child(4),:nth-child(5))]:overflow-hidden @max-[40rem]:[&_tr>:is(:nth-child(2),:nth-child(6))]:invisible @max-[40rem]:[&_tr>:is(:nth-child(2),:nth-child(6))]:w-0! @max-[40rem]:[&_tr>:is(:nth-child(2),:nth-child(6))]:p-0 @max-[40rem]:[&_tr>:is(:nth-child(2),:nth-child(6))]:overflow-hidden";
-
-const ROW = "group relative hover:bg-app-hover aria-selected:bg-app-tint/10";
+const GRID =
+    "grid grid-cols-[1.62fr_1.48fr_1fr_1fr_1.3fr_1.12fr_36px] items-center gap-x-4 @max-[56rem]:grid-cols-[1.45fr_1.36fr_1fr_1.2fr_36px] @max-[56rem]:[&>*:nth-child(4)]:hidden @max-[56rem]:[&>*:nth-child(6)]:hidden";
+const ROW =
+    "app-goal-row group relative border-t border-app-rule transition-colors duration-150 hover:bg-app-hover active:bg-app-fill data-selected:bg-app-tint/6 data-selected:hover:bg-app-tint/6";
+const PHONE_ROW =
+    "app-goal-row relative border-t border-app-rule pt-2 pb-3 transition-colors duration-150 hover:bg-app-hover active:bg-app-fill data-selected:bg-app-tint/6 data-selected:hover:bg-app-tint/6";
 
 /** Back to the row that opened the panel, or the list itself when a direct link has no row to start from. */
 function openerOf(id: string | null) {
@@ -62,12 +59,21 @@ function openerOf(id: string | null) {
     return target ?? document.querySelector<HTMLElement>("[data-goals-list]");
 }
 
-// A pseudo-element on a table row lays out as an extra cell in Chrome, so the edge lives on the first cell.
-const FIRST =
-    "max-w-60 group-aria-selected:shadow-[inset_2px_0_0_var(--color-app-tint)] rtl:group-aria-selected:shadow-[inset_-2px_0_0_var(--color-app-tint)]";
+const subscribeOnline = (listener: () => void) => {
+    window.addEventListener("online", listener);
+    window.addEventListener("offline", listener);
+    return () => {
+        window.removeEventListener("online", listener);
+        window.removeEventListener("offline", listener);
+    };
+};
 
-const NAME =
-    "flex w-full min-w-0 items-center gap-2.5 text-start text-app-body font-medium outline-none after:absolute after:inset-0 focus-visible:underline";
+const useOnline = () =>
+    useSyncExternalStore(
+        subscribeOnline,
+        () => navigator.onLine,
+        () => true
+    );
 
 function useGoalsModel() {
     const { ledger, overview } = useDashboard();
@@ -76,590 +82,687 @@ function useGoalsModel() {
     const active = riskOrder(summary.active);
     return {
         active,
-        added: addedByMonth(ledger, active),
         last: lastMonth(ledger),
         reached: summary.reached,
         summary,
     };
 }
 
-const quiet = (children: ReactNode) => (
-    <span className="text-muted-foreground text-app-label min-w-0 truncate leading-5">{children}</span>
-);
+function KpiLine({ children, value }: { children: ReactNode; value?: ReactNode }) {
+    return (
+        <div className="text-app-label max-sm:border-app-rule flex min-h-[58px] items-center justify-between gap-3 max-sm:min-h-10 max-sm:border-b max-sm:py-2">
+            <span className="min-w-0 wrap-anywhere">{children}</span>
+            {value === undefined ? null : <span className="dash-figure shrink-0 font-medium">{value}</span>}
+        </div>
+    );
+}
 
-function Kpis({ income, summary }: { income: number; summary: GoalsSummary }) {
+function KpiCell({ index, label, value }: { index: number; label: ReactNode; value: ReactNode }) {
+    return (
+        <div
+            className={cn(
+                "flex min-w-0 flex-1 flex-col",
+                index > 0 && "border-app-rule border-l pl-6.5 @max-[35rem]:pl-3",
+                index < 2 && "pe-4 @max-[35rem]:pe-2"
+            )}
+        >
+            <span className="text-app-label text-muted-foreground truncate font-medium">{label}</span>
+            <span className="dash-figure text-app-figure @max-[35rem]:text-app-compact mt-1.5 block overflow-x-auto leading-[1.3] font-[550] tracking-tight whitespace-nowrap tabular-nums">
+                {value}
+            </span>
+        </div>
+    );
+}
+
+function Kpis({ phone, summary }: { phone: boolean; summary: GoalsSummary }) {
     const copy = useIntlayer("dashboard-goals");
     const { ledger } = useDashboard();
-    const format = useGoalMoney();
     const percent = wholePercentFormat(useNumberLocale());
-    const { active, monthly, partial, toGo } = summary;
-    const totals = activeTotals(ledger, active);
-    const savedShare =
-        totals.saved !== null && totals.target !== null && totals.target > 0 ? totals.saved / totals.target : 0;
-    const incomeShare = income > 0 ? monthly / income : 0;
-    let monthlyNote: ReactNode = quiet(copy.kpi.noIncome);
-    if (income > 0) {
-        monthlyNote = (
-            <span className="flex min-w-0 items-center gap-1.5">
-                <b className="dash-figure text-foreground font-medium">{percent(incomeShare)}</b>
-                {quiet(copy.kpi.ofIncome)}
-            </span>
+    const totals = activeTotals(ledger, summary.active);
+    const share =
+        totals.saved !== null && totals.target !== null && totals.target > 0 ? totals.saved / totals.target : null;
+    const savedLabel =
+        share === null ? copy.columns.saved.value : copy.kpi.savedWithShare({ percent: percent(share) }).value;
+    const savedValue = totals.saved === null ? "–" : <RollingMoney currency={ledger.currency} value={totals.saved} />;
+    const toGoValue = <RollingMoney currency={ledger.currency} value={summary.toGo} />;
+    const monthlyValue = <RollingMoney currency={ledger.currency} value={summary.monthly} />;
+    if (phone) {
+        return (
+            <dl className="border-app-rule border-b">
+                <div className="border-app-rule flex min-h-9.5 items-center justify-between gap-3 border-b py-2">
+                    <dt className="text-app-label text-muted-foreground">{savedLabel}</dt>
+                    <dd className="dash-figure text-app-label font-medium">{savedValue}</dd>
+                </div>
+                <div className="border-app-rule flex min-h-9.5 items-center justify-between gap-3 border-b py-2">
+                    <dt className="text-app-label text-muted-foreground">{copy.kpi.toGo}</dt>
+                    <dd className="dash-figure text-app-label font-medium">{toGoValue}</dd>
+                </div>
+                <div className="flex min-h-9.5 items-center justify-between gap-3 py-2">
+                    <dt className="text-app-label text-muted-foreground">{copy.panel.neededAMonth}</dt>
+                    <dd className="dash-figure text-app-label font-medium">{monthlyValue}</dd>
+                </div>
+            </dl>
         );
     }
-    if (partial) {
-        monthlyNote = quiet(copy.kpi.noRate);
-    }
-    let activeNote: ReactNode = quiet(copy.kpi.active({ count: String(active.length) }));
-    if (active.length === 1) {
-        activeNote = quiet(copy.kpi.activeOne);
-    } else if (active.length === 0) {
-        activeNote = quiet(copy.kpi.activeNone);
-    }
     return (
-        <KpiBand>
-            <KpiCell
-                color={MUTED}
-                label={copy.columns.saved}
-                value={partial || totals.saved === null ? "–" : format(totals.saved, ledger.currency)}
+        <div className="border-app-rule flex border-b py-5.5">
+            <KpiCell index={0} label={savedLabel} value={savedValue} />
+            <KpiCell index={1} label={copy.kpi.toGo} value={toGoValue} />
+            <KpiCell index={2} label={copy.panel.neededAMonth} value={monthlyValue} />
+        </div>
+    );
+}
+
+function ExcludedLine({ active, excluded }: { active: number; excluded: readonly ExcludedGoal[] }) {
+    const copy = useIntlayer("dashboard-goals");
+    const included = active - excluded.length;
+    const sentences = excluded.map((goal) => {
+        const args = { currency: goal.currency, name: goal.name };
+        return /^[AEIO]/i.test(goal.currency) ? copy.totals.needsRateAn(args).value : copy.totals.needsRate(args).value;
+    });
+    return (
+        <KpiLine>
+            {copy.totals.included({ included: String(included), total: String(active) }).value} {sentences.join(" ")}
+        </KpiLine>
+    );
+}
+
+function sharedLine(groups: readonly SharedAccount[], copy: ReturnType<typeof useIntlayer<"dashboard-goals">>) {
+    const sentences = groups.map((group) => {
+        const [first, second] = group.views;
+        if (group.views.length === 2) {
+            return copy.shared.two({
+                account: group.account.name,
+                first: first?.name ?? "",
+                second: second?.name ?? "",
+            }).value;
+        }
+        return copy.shared.many({ account: group.account.name, count: String(group.views.length) }).value;
+    });
+    if (groups.some((group) => group.views.length > 2)) {
+        sentences.push(copy.shared.countOnce.value);
+    }
+    return sentences.join(" ");
+}
+
+function ActiveHeading({
+    active,
+    groups,
+    phone,
+}: {
+    active: readonly GoalView[];
+    groups: readonly SharedAccount[];
+    phone: boolean;
+}) {
+    const copy = useIntlayer("dashboard-goals");
+    const line = sharedLine(groups, copy);
+    return (
+        <div className="flex min-h-[58px] items-center justify-between gap-3">
+            <h2 className="text-app-compact shrink-0 font-[550] tracking-tight">{copy.sections.active}</h2>
+            {!phone && line !== "" ? (
+                <span className="text-muted-foreground text-app-label min-w-0 flex-1 truncate text-center">{line}</span>
+            ) : null}
+            <span className="dash-figure text-muted-foreground text-app-label shrink-0 font-normal">
+                {phone ? active.length : copy.sections.goalCount({ count: active.length }).value}
+            </span>
+        </div>
+    );
+}
+
+function ReachedHeading({ count, expanded, onToggle }: { count: number; expanded: boolean; onToggle: () => void }) {
+    const copy = useIntlayer("dashboard-goals");
+    return (
+        <button
+            aria-expanded={expanded}
+            className="text-app-label hover:bg-app-hover flex min-h-[52px] w-full items-center gap-1.5 px-2.5 text-start font-[550] transition-colors"
+            onClick={onToggle}
+            type="button"
+        >
+            <span
+                aria-hidden
+                className="text-muted-foreground inline-flex size-6.5 shrink-0 items-center justify-center"
             >
-                {partial ? (
-                    quiet(copy.kpi.noRate)
-                ) : (
-                    <span className="flex w-full min-w-0 items-center gap-2">
-                        <GoalBar tone="income" className="min-w-0 flex-1" reached={false} value={savedShare} />
-                        <span className="dash-figure text-muted-foreground text-app-caption">
-                            {percent(savedShare)}
-                        </span>
-                    </span>
-                )}
-            </KpiCell>
-            <KpiCell color={MUTED} label={copy.kpi.toGo} value={format(toGo, ledger.currency)}>
-                {partial ? quiet(copy.kpi.noRate) : activeNote}
-            </KpiCell>
-            <KpiCell color={MUTED} label={copy.kpi.monthly} value={format(monthly, ledger.currency)}>
-                <span className="flex w-full min-w-0 items-center gap-2">
-                    <GoalBar tone="income" className="w-14 shrink-0" reached={false} value={incomeShare} />
-                    {monthlyNote}
-                </span>
-            </KpiCell>
-        </KpiBand>
+                <Glyph icon={expanded ? ArrowDown01Icon : ArrowRight01Icon} size={16} />
+            </span>
+            {copy.sections.reached}
+            <span className="dash-figure text-muted-foreground text-app-label font-normal">{count}</span>
+        </button>
     );
 }
 
-function AddedChart({
-    months,
-    last,
-    partial,
-    summary,
-}: {
-    months: readonly MonthTotal[];
-    last: ReturnType<typeof lastMonth>;
-    partial: boolean;
-    summary: GoalsSummary;
-}) {
+function LedgerHeader({ hidden = false }: { hidden?: boolean }) {
     const copy = useIntlayer("dashboard-goals");
-    const { ledger } = useDashboard();
-    const format = useGoalMoney();
-    const short = useMonthShort();
-    const monthYear = useMonthYear();
-    const names = useMonthNames();
-    const { monthly: needed, partial: targetPartial } = summary;
-    const free = last.kept - needed;
-    const top = Math.max(needed, ...months.map((month) => month.added), 1);
-    const item = "text-muted-foreground text-app-label flex items-center gap-1.5 whitespace-nowrap";
+    const { filters } = useIntlayer("dashboard");
+    const head = [
+        copy.columns.goal,
+        copy.columns.savedPace,
+        copy.columns.saved,
+        copy.columns.target,
+        copy.columns.standing,
+        copy.columns.due,
+    ];
     return (
-        <Frame className="min-w-0">
-            <Frame.Header className="max-sm:grid-cols-[minmax(0,1fr)]!">
-                <Frame.Title as="h2" className="min-w-0">
-                    {copy.monthly.all}
-                </Frame.Title>
-                <Frame.Action className="row-span-1 self-center justify-self-end max-sm:col-start-1 max-sm:row-start-2 max-sm:mt-2 max-sm:justify-self-start">
-                    <span className="flex flex-wrap items-center gap-x-3.5 gap-y-1">
-                        <span className={item}>
-                            <i aria-hidden className="border-app-ink/60 block w-3.5 border-t border-dashed" />
-                            {copy.monthly.needed({ amount: format(needed, ledger.currency) })}
-                        </span>
-                    </span>
-                </Frame.Action>
-            </Frame.Header>
-            <Frame.Panel className="px-4 pt-2 pb-3">
-                <div className="relative flex items-end gap-2" style={{ height: CHART_HEIGHT }}>
-                    {months.map((month) => (
-                        <span className="flex h-full min-w-0 flex-1 items-end" key={month.month}>
-                            <i
-                                aria-hidden
-                                className={`bg-app-income block w-full rounded-t-xs ${month.current ? "" : "opacity-45"}`}
-                                style={{
-                                    height: `${Math.max((month.added / top) * PERCENT, month.added > 0 ? 2 : 0)}%`,
-                                }}
-                                title={format(month.added, ledger.currency)}
-                            />
-                            <span className="sr-only">
-                                {monthYear(`${month.month}-15`)}: {format(month.added, ledger.currency)}
-                            </span>
-                        </span>
-                    ))}
-                    {needed > 0 ? (
-                        <i
-                            aria-hidden
-                            className="border-app-ink/60 pointer-events-none absolute inset-x-0 border-t border-dashed"
-                            style={{ bottom: `${(needed / top) * PERCENT}%` }}
-                        />
-                    ) : null}
-                </div>
-                <div className="mt-1.5 flex gap-2">
-                    {months.map((month) => (
-                        <span
-                            className={`dash-figure text-app-micro min-w-0 flex-1 text-center ${month.current ? "text-foreground" : "text-muted-foreground"}`}
-                            key={month.month}
-                        >
-                            {short(`${month.month}-15`).slice(0, 1)}
-                        </span>
-                    ))}
-                </div>
-                {partial || targetPartial ? (
-                    <p className="text-muted-foreground text-app-caption mt-1.5">{copy.monthly.noRate}</p>
-                ) : null}
-                <details className="text-app-label mt-3 border-t pt-3">
-                    <summary className="cursor-pointer font-medium">
-                        {copy.panel.capacity}
-                        <span className="text-muted-foreground ms-2 font-normal">
-                            {copy.panel.neededKept({
-                                needed: format(needed, ledger.currency),
-                                kept: format(last.kept, ledger.currency),
-                                month: names.month(last.month),
-                            })}
-                        </span>
-                    </summary>
-                    {targetPartial ? null : (
-                        <p className="mt-2">
-                            {free >= 0 ? (
-                                <>
-                                    {copy.panel.free}{" "}
-                                    <span className="dash-figure text-app-income">{format(free, ledger.currency)}</span>
-                                </>
-                            ) : (
-                                copy.panel.short({ amount: format(-free, ledger.currency) })
-                            )}
-                        </p>
-                    )}
-                    <dl className="mt-2">
-                        {summary.needs.map(({ account, monthly }) => (
-                            <div key={account.id} className="flex items-center justify-between gap-3 border-t py-2">
-                                <dt className="min-w-0 wrap-anywhere">{account.name}</dt>
-                                <dd className="dash-figure shrink-0">
-                                    {monthly === 0 ? copy.panel.none : format(monthly, ledger.currency)}
-                                </dd>
-                            </div>
-                        ))}
-                    </dl>
-                </details>
-            </Frame.Panel>
-        </Frame>
-    );
-}
-
-function FeaturedGoal({ onOpen, view }: { onOpen: () => void; view: GoalView }) {
-    const copy = useIntlayer("dashboard-goals");
-    const { ledger } = useDashboard();
-    const format = useGoalMoney();
-    const monthYear = useMonthYear();
-    const { open } = useGoalFlows();
-    const { reached } = view.progress;
-    const monthly = neededPerMonth(ledger, view);
-    const remaining = view.savedCurrency === view.targetCurrency ? view.progress.remaining : null;
-    return (
-        <Frame className="min-w-0">
-            <Frame.Header className="flex! flex-wrap items-center justify-between gap-2">
-                <Frame.Title as="h2" className="flex min-w-0 items-center gap-2.5">
-                    <GoalTile reached={reached} />
-                    <button
-                        className="min-w-0 text-start wrap-anywhere whitespace-normal outline-none focus-visible:underline"
-                        data-recurring-opener={view.id}
-                        onClick={onOpen}
-                        type="button"
+        <thead className={hidden ? "sr-only" : "block"}>
+            <tr className={cn(GRID, "text-muted-foreground text-app-caption h-8.5 px-2.5")}>
+                {head.map((label, index) => (
+                    <th
+                        className={cn("min-w-0 truncate text-start font-normal", index >= 2 && "text-end")}
+                        key={index}
+                        scope="col"
                     >
-                        {view.name}
-                    </button>
-                </Frame.Title>
-                <Frame.Action>{reached ? <ReachedBadge /> : <PaceBadge standing={standingOf(view)} />}</Frame.Action>
-            </Frame.Header>
-            <Frame.Panel className="flex flex-col gap-3 px-5 pb-4">
-                <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                    <span className="dash-figure text-app-figure font-semibold">
-                        {format(view.saved, view.savedCurrency)}
-                    </span>
-                    <span className="text-muted-foreground text-app-label">
-                        {copy.detail.ofTarget({ amount: format(view.target, view.targetCurrency) })}
-                    </span>
-                </p>
-                {view.comparable ? <GoalBar tone="income" reached={reached} value={view.progress.fraction} /> : null}
-                <dl className="text-app-label grid grid-cols-2 gap-3">
-                    <div className="min-w-0">
-                        <dt className="text-muted-foreground text-app-caption">{copy.kpi.toGo}</dt>
-                        <dd className="dash-figure mt-0.5 font-medium">
-                            {remaining === null ? "–" : format(remaining, view.savedCurrency)}
-                        </dd>
-                    </div>
-                    <div className="min-w-0">
-                        <dt className="text-muted-foreground text-app-caption">{copy.columns.due}</dt>
-                        <dd className="dash-figure mt-0.5 font-medium">
-                            {view.targetDay === null ? copy.panel.noDate : monthYear(view.targetDay)}
-                        </dd>
-                    </div>
-                </dl>
-                {monthly === null ? null : (
-                    <p className="text-muted-foreground text-app-label">
-                        {copy.panel.neededAMonth}{" "}
-                        <b className="dash-figure text-foreground font-medium">{format(monthly, ledger.currency)}</b>
-                    </p>
-                )}
-                {reached ? null : (
-                    <Button className="w-full" onClick={() => open({ goalId: view.id, kind: "add" })} variant="outline">
-                        <Glyph icon={Add01Icon} size={15} />
-                        {copy.menu.addMoney}
-                    </Button>
-                )}
-            </Frame.Panel>
-        </Frame>
+                        {label}
+                    </th>
+                ))}
+                <th scope="col">
+                    <span className="sr-only">{filters.more}</span>
+                </th>
+            </tr>
+        </thead>
     );
 }
 
-function ActiveGroup({ active }: { active: readonly GoalView[] }) {
+function GoalRow({ onOpen, selected, view }: { onOpen: () => void; selected: boolean; view: GoalView }) {
     const copy = useIntlayer("dashboard-goals");
     const { ledger } = useDashboard();
-    const format = useGoalMoney();
-    const { saved, target } = activeTotals(ledger, active);
-    return (
-        <Table.Row className="bg-muted/40 hover:bg-muted/40">
-            <Table.Cell colSpan={7}>
-                <div className="text-app-label flex min-h-8 flex-wrap items-center gap-2">
-                    <span className="font-medium">{copy.sections.active}</span>
-                    <span className="dash-figure text-muted-foreground font-normal">{active.length}</span>
-                    <span className="ms-auto flex items-center gap-4">
-                        <span className="dash-figure font-medium">
-                            {saved === null ? "–" : format(saved, ledger.currency)}
-                        </span>
-                        <span className="dash-figure text-muted-foreground font-normal">
-                            {target === null ? "–" : format(target, ledger.currency)}
-                        </span>
-                    </span>
-                </div>
-            </Table.Cell>
-        </Table.Row>
-    );
-}
-
-function ReachedGroup({
-    expanded,
-    onToggle,
-    reached,
-    selected,
-}: {
-    expanded: boolean;
-    onToggle: () => void;
-    reached: readonly GoalView[];
-    selected: boolean;
-}) {
-    const copy = useIntlayer("dashboard-goals");
-    const { ledger } = useDashboard();
-    const format = useGoalMoney();
-    const names = reached.map((view) => view.name).join(", ");
-    // A shared account counts once, as the active group does.
-    const total = reached.every((view) => view.savedCurrency === ledger.currency)
-        ? [...new Map(reached.map((view) => [view.account.id, view.saved])).values()].reduce(
-              (sum, value) => sum + value,
-              0
-          )
-        : null;
-    return (
-        <Table.Row aria-selected={selected} className="bg-muted/40 hover:bg-muted/40">
-            <Table.Cell colSpan={7}>
-                <button
-                    aria-expanded={expanded}
-                    className="text-app-label flex h-8 w-full min-w-0 items-center gap-2 text-start font-medium"
-                    onClick={onToggle}
-                    type="button"
-                >
-                    <Glyph icon={expanded ? ArrowDown01Icon : ArrowRight01Icon} size={16} />
-                    {copy.sections.reached}
-                    <span className="dash-figure text-muted-foreground font-normal">{reached.length}</span>
-                    <span className="text-muted-foreground min-w-0 truncate font-normal">{names}</span>
-                    {total === null ? null : (
-                        <span className="dash-figure ms-auto font-normal">{format(total, ledger.currency)}</span>
-                    )}
-                </button>
-            </Table.Cell>
-        </Table.Row>
-    );
-}
-
-function GoalRow({
-    onOpen,
-    projection,
-    selected,
-    view,
-}: {
-    onOpen: () => void;
-    projection: Projection | null;
-    selected: boolean;
-    view: GoalView;
-}) {
-    const copy = useIntlayer("dashboard-goals");
-    const { ledger } = useDashboard();
-    const monthYear = useMonthYear();
-    const format = useGoalMoney();
+    const date = useDateFormat();
     const percent = wholePercentFormat(useNumberLocale());
-    const monthly = neededPerMonth(ledger, view);
     const { reached } = view.progress;
     const expected = view.progress.standing?.expected;
     const even = expected !== undefined && view.target > 0 ? expected / view.target : null;
-    const due = view.targetDay ? monthYear(view.targetDay) : copy.panel.noDate;
+    const due = view.targetDay === null ? null : date.full(view.targetDay);
     return (
-        <Table.Row aria-selected={selected} className={ROW}>
-            <Table.Cell className={FIRST}>
+        <tr
+            data-selected={selected || undefined}
+            className={cn(GRID, ROW, "text-app-label min-h-0 grid-rows-[minmax(4.5rem,auto)] overflow-hidden px-2.5")}
+        >
+            <th scope="row" className="min-w-0 text-start font-normal" aria-label={view.name}>
                 <button
                     aria-current={selected ? "true" : undefined}
-                    className={NAME}
+                    className="flex w-full min-w-0 flex-col gap-0.5 text-start outline-none after:absolute after:inset-0"
                     data-recurring-opener={view.id}
                     onClick={onOpen}
                     type="button"
                 >
-                    <GoalTile reached={reached} />
-                    <span className="min-w-0 flex-1">
-                        <b className="block font-medium wrap-anywhere whitespace-normal">{view.name}</b>
-                        <small className="text-muted-foreground text-app-caption block wrap-anywhere whitespace-normal">
-                            {view.account.name}
-                        </small>
-                        <span className="dash-figure text-app-label block @min-[25rem]:hidden">
-                            {format(view.saved, view.savedCurrency)}
-                        </span>
-                        <span className="mt-1 flex flex-wrap items-center gap-x-1 gap-y-0.5 @min-[40rem]:hidden">
-                            {view.comparable ? (
-                                <GoalBar
-                                    tone="income"
-                                    className="min-w-8 flex-1"
-                                    even={even}
-                                    reached={reached}
-                                    value={view.progress.fraction}
-                                />
-                            ) : null}
-                            <span className="dash-figure text-muted-foreground text-app-caption flex-none">
-                                {view.comparable ? percent(view.progress.fraction) : null}
-                            </span>
-                            <span className="dash-figure text-muted-foreground text-app-caption w-full whitespace-normal">
-                                {due}
-                            </span>
-                        </span>
-                    </span>
+                    <b className="text-app-body block font-[550] wrap-anywhere whitespace-normal">{view.name}</b>
+                    <small className="text-muted-foreground text-app-caption block truncate">{view.account.name}</small>
                 </button>
-            </Table.Cell>
-            <Table.Cell className="w-44">
+            </th>
+            <td className="min-w-0">
                 {view.comparable ? (
-                    <span className="flex items-center gap-2.5">
+                    <div className="grid grid-cols-[minmax(0,1fr)_36px] items-center gap-3">
                         <GoalBar
-                            tone="income"
-                            className="w-24"
+                            currency={ledger.currency}
                             even={even}
+                            expected={expected}
                             reached={reached}
                             value={view.progress.fraction}
                         />
-                        <span className="dash-figure text-muted-foreground text-app-label w-9 text-end">
+                        <span className="dash-figure text-muted-foreground text-app-caption text-end">
                             {percent(view.progress.fraction)}
                         </span>
-                    </span>
-                ) : null}
-            </Table.Cell>
-            <Table.Cell className="dash-figure text-app-label w-28 text-end font-medium whitespace-nowrap">
-                {format(view.saved, view.savedCurrency)}
-            </Table.Cell>
-            <Table.Cell className="dash-figure text-muted-foreground text-app-label w-28 text-end whitespace-nowrap">
-                {format(view.target, view.targetCurrency)}
-            </Table.Cell>
-            <Table.Cell className="dash-figure text-muted-foreground text-app-label w-28 text-end whitespace-nowrap">
-                {monthly === null ? "–" : format(monthly, ledger.currency)}
-            </Table.Cell>
-            <Table.Cell className="w-32 text-end">
-                <span className="dash-figure text-muted-foreground text-app-caption block whitespace-nowrap">
-                    {due}
-                </span>
-                {projection === null ? null : (
-                    <span className="text-app-micro mt-0.5 flex items-center justify-end gap-1 whitespace-nowrap">
-                        <i
-                            aria-hidden
-                            className={`block size-1.5 rotate-45 rounded-xs ${projection.lateMonths > 0 ? "bg-app-spend" : "bg-muted-foreground"}`}
-                        />
-                        <span
-                            aria-hidden
-                            className={projection.lateMonths > 0 ? "text-app-spend" : "text-muted-foreground"}
-                        >
-                            {monthYear(projection.day)}
-                        </span>
-                        {projection.lateMonths > 0 ? (
-                            <span aria-hidden className="text-app-spend">
-                                {copy.panel.lateShort({ count: projection.lateMonths })}
-                            </span>
-                        ) : null}
-                        <span className="sr-only">{copy.chart.projected({ month: monthYear(projection.day) })}</span>
-                        {projection.lateMonths > 0 ? (
-                            <span className="sr-only">{copy.panel.lateMonths({ count: projection.lateMonths })}</span>
-                        ) : null}
-                    </span>
+                    </div>
+                ) : (
+                    <span>{copy.pace.noRate}</span>
                 )}
-            </Table.Cell>
-            <Table.Cell className="w-10">
-                <div className="relative flex justify-end">
-                    <GoalMenu view={view} />
-                </div>
-            </Table.Cell>
-        </Table.Row>
+            </td>
+            <td className="dash-figure text-end whitespace-nowrap">
+                <RollingMoney currency={view.savedCurrency} value={view.saved} />
+            </td>
+            <td className="dash-figure text-end whitespace-nowrap">
+                <RollingMoney currency={view.targetCurrency} value={view.target} />
+            </td>
+            <td className="flex min-w-0 justify-end text-end">
+                {reached ? (
+                    <ReachedBadge />
+                ) : (
+                    <StandingBadge standing={standingOf(view)} undated={view.targetDay === null} />
+                )}
+            </td>
+            <td className="text-end whitespace-nowrap">
+                {due === null ? (
+                    <span className="text-muted-foreground text-app-caption">{copy.panel.noDate}</span>
+                ) : (
+                    <span className="dash-figure">{due}</span>
+                )}
+            </td>
+            <td className="relative z-10 flex justify-end">
+                <GoalMenu view={view} />
+            </td>
+        </tr>
     );
 }
 
-function GoalsTable({
-    active,
-    expanded,
+function PhoneGoalRow({ onOpen, selected, view }: { onOpen: () => void; selected: boolean; view: GoalView }) {
+    const copy = useIntlayer("dashboard-goals");
+    const { ledger } = useDashboard();
+    const date = useDateFormat();
+    const format = useGoalMoney();
+    const percent = wholePercentFormat(useNumberLocale());
+    const { reached } = view.progress;
+    const expected = view.progress.standing?.expected;
+    const even = expected !== undefined && view.target > 0 ? expected / view.target : null;
+    const due = view.targetDay === null ? null : date.full(view.targetDay);
+    return (
+        <div data-selected={selected || undefined} className={PHONE_ROW}>
+            <div className="flex items-center justify-between gap-2">
+                <button
+                    aria-current={selected ? "true" : undefined}
+                    className="flex min-w-0 flex-1 items-center py-2 text-start outline-none after:absolute after:inset-0"
+                    data-recurring-opener={view.id}
+                    onClick={onOpen}
+                    type="button"
+                >
+                    <b className="text-app-body min-w-0 flex-1 font-[550] wrap-anywhere">{view.name}</b>
+                </button>
+                <div className="relative z-10 flex shrink-0">
+                    <GoalMenu view={view} />
+                </div>
+            </div>
+            <div className="text-app-label flex items-center justify-between gap-3">
+                <span className="dash-figure min-w-0 truncate">
+                    {format(view.saved, view.savedCurrency)}
+                    {view.comparable ? (
+                        <> {copy.detail.ofTarget({ amount: format(view.target, view.targetCurrency) })}</>
+                    ) : null}
+                </span>
+                <span className="dash-figure shrink-0">
+                    {view.comparable ? percent(view.progress.fraction) : copy.pace.noRate}
+                </span>
+            </div>
+            {view.comparable ? (
+                <div className="mt-2">
+                    <GoalBar
+                        currency={ledger.currency}
+                        even={even}
+                        expected={expected}
+                        reached={reached}
+                        value={view.progress.fraction}
+                    />
+                </div>
+            ) : null}
+            <div className="mt-2.5 flex items-center justify-between gap-3">
+                <span className="text-app-caption">
+                    {reached ? (
+                        <ReachedBadge />
+                    ) : (
+                        <StandingBadge standing={standingOf(view)} undated={view.targetDay === null} />
+                    )}
+                </span>
+                <span className="dash-figure text-muted-foreground text-app-caption whitespace-nowrap">
+                    {due ?? copy.panel.noDate}
+                </span>
+            </div>
+        </div>
+    );
+}
+
+// Keep only the departing rows in their old slots. Totals, selection and Undo always use the live ledger.
+function useLedgerRows(active: GoalView[], reached: GoalView[], showReached: boolean) {
+    const [previous, setPrevious] = useState({ active, reached });
+    const current = new Map([...active, ...reached].map((view) => [view.id, view]));
+    const moving = new Set(
+        previous.active.filter((view) => current.get(view.id)?.progress.reached).map((view) => view.id)
+    );
+    const leaving = new Set<string>();
+    const retain = (next: GoalView[], before: GoalView[]) => {
+        const result = [...next];
+        for (const [index, view] of before.entries()) {
+            const live = current.get(view.id);
+            if (!live) {
+                leaving.add(view.id);
+                result.splice(index, 0, view);
+            } else if (moving.has(view.id)) {
+                result.splice(index, 0, live);
+            }
+        }
+        return result;
+    };
+    const shownActive = retain(active, previous.active);
+    const shownReached = retain(
+        reached.filter((view) => !moving.has(view.id)),
+        showReached ? previous.reached : []
+    );
+    const settle = () => setPrevious({ active, reached });
+    if (
+        moving.size === 0 &&
+        leaving.size === 0 &&
+        (active.some((v, i) => v.id !== previous.active[i]?.id) ||
+            reached.some((v, i) => v.id !== previous.reached[i]?.id) ||
+            previous.reached.length !== reached.length)
+    ) {
+        settle();
+    }
+    return { active: shownActive, reached: shownReached, leaving, moving, settle };
+}
+
+function GoalLedger({
+    groups,
     onOpen,
     onToggle,
-    projections,
-    reached,
+    phone,
     selected,
+    shared,
+    showReached,
 }: {
-    active: readonly GoalView[];
-    expanded: boolean;
+    groups: ReturnType<typeof useLedgerRows>;
     onOpen: (view: GoalView) => void;
     onToggle: () => void;
-    projections: ReadonlyMap<string, Projection | null>;
-    reached: readonly GoalView[];
+    phone: boolean;
     selected: GoalView | null;
+    shared: readonly SharedAccount[];
+    showReached: boolean;
 }) {
     const copy = useIntlayer("dashboard-goals");
     const rowsEnter = useRowsEnter();
-    const head = [
-        copy.columns.goal,
-        copy.columns.progress,
-        copy.columns.saved,
-        copy.columns.target,
-        copy.kpi.monthly,
-        copy.columns.due,
-        "",
-    ];
-    return (
-        <Frame className="mt-4 min-w-0">
-            <Frame.Panel className="p-0">
-                <div
-                    className={`@container flex min-w-0 flex-col [&_table]:table-fixed [&_th:nth-child(2)]:w-44 [&_th:nth-child(3)]:w-28 [&_th:nth-child(4)]:w-28 [&_th:nth-child(5)]:w-28 [&_th:nth-child(6)]:w-32 [&_th:nth-child(7)]:w-10 ${NARROW}`}
-                    data-goals-list
-                    tabIndex={-1}
-                    {...rowsEnter}
-                >
-                    <DataTable density="comfortable" head={head} numbers={4}>
-                        {active.length === 0 ? null : <ActiveGroup active={active} />}
-                        {active.map((view) => (
-                            <GoalRow
-                                key={view.id}
-                                onOpen={() => onOpen(view)}
-                                projection={projections.get(view.id) ?? null}
-                                selected={selected?.id === view.id}
-                                view={view}
-                            />
-                        ))}
-                        {reached.length === 0 ? null : (
-                            <ReachedGroup
-                                expanded={expanded}
-                                onToggle={onToggle}
-                                reached={reached}
-                                selected={selected !== null && !expanded && selected.progress.reached}
-                            />
-                        )}
-                        {expanded
-                            ? reached.map((view) => (
-                                  <GoalRow
-                                      key={view.id}
-                                      onOpen={() => onOpen(view)}
-                                      projection={null}
-                                      selected={selected?.id === view.id}
-                                      view={view}
-                                  />
-                              ))
-                            : null}
-                    </DataTable>
+    const { active, reached, leaving, moving, settle } = groups;
+    const row = (view: GoalView) => {
+        const props = {
+            "data-goal-exit": leaving.has(view.id) || undefined,
+            "data-goal-reached": moving.has(view.id) || undefined,
+            inert: leaving.has(view.id),
+            onAnimationEnd: (event: AnimationEvent<HTMLElement>) => {
+                if (event.animationName === "goal-row-exit") {
+                    const openers = [
+                        ...document.querySelectorAll<HTMLElement>("[data-goals-list] [data-recurring-opener]"),
+                    ];
+                    const index = openers.findIndex((button) => button.dataset.recurringOpener === view.id);
+                    if (
+                        document.activeElement === document.body ||
+                        event.currentTarget.contains(document.activeElement)
+                    ) {
+                        (
+                            openers[index + 1] ??
+                            openers[index - 1] ??
+                            document.querySelector<HTMLElement>("[data-goal-new]")
+                        )?.focus();
+                    }
+                    settle();
+                } else if (moving.has(view.id) && event.animationName === "app-badge-tick") {
+                    settle();
+                }
+            },
+        };
+        const rowProps = { onOpen: () => onOpen(view), selected: selected?.id === view.id, view };
+        return phone ? (
+            <div key={view.id} {...props}>
+                <div>
+                    <PhoneGoalRow {...rowProps} />
                 </div>
-            </Frame.Panel>
-        </Frame>
+            </div>
+        ) : (
+            <tbody className="block" key={view.id} {...props}>
+                <GoalRow {...rowProps} />
+            </tbody>
+        );
+    };
+    return (
+        <div className="@container min-w-0" data-goals-list tabIndex={-1} {...rowsEnter}>
+            {active.length > 0 ? (
+                <>
+                    <ActiveHeading active={active} groups={shared} phone={phone} />
+                    {phone ? (
+                        active.map(row)
+                    ) : (
+                        <table className="block w-full" aria-label={copy.sections.active.value}>
+                            <LedgerHeader />
+                            {active.map(row)}
+                        </table>
+                    )}
+                </>
+            ) : null}
+            {reached.length > 0 ? (
+                <div className={cn("min-w-0", active.length > 0 && "border-app-rule border-t")}>
+                    <ReachedHeading count={reached.length} expanded={showReached} onToggle={onToggle} />
+                    {showReached &&
+                        (phone ? (
+                            reached.map(row)
+                        ) : (
+                            <table className="block w-full" aria-label={copy.sections.reached.value}>
+                                <LedgerHeader hidden={active.length > 0} />
+                                {reached.map(row)}
+                            </table>
+                        ))}
+                </div>
+            ) : null}
+        </div>
     );
 }
 
-function NewGoal() {
+function NewGoal({ variant = "default" }: { variant?: "default" | "outline" }) {
     const { newGoal } = useIntlayer("dashboard-goals");
     const { open } = useGoalFlows();
     return (
-        <Button data-goal-new onClick={() => open({ kind: "create" })}>
+        <Button className="max-sm:min-h-11" data-goal-new onClick={() => open({ kind: "create" })} variant={variant}>
             <Glyph icon={Add01Icon} size={16} />
             {newGoal}
         </Button>
     );
 }
 
-function EmptyGoals({ kept, month }: { kept: number; month: string }) {
-    const { ledger } = useDashboard();
-    const { empty } = useIntlayer("dashboard-goals");
-    const format = useGoalMoney();
-    const percent = wholePercentFormat(useNumberLocale());
-    const names = useMonthNames();
-    const nudge = nudgePlan(kept, decimalsFor(ledger.currency));
+function Pair({ label, value }: { label: ReactNode; value: ReactNode }) {
     return (
-        <Empty action={<NewGoal />} body={empty.line} flush kind="panel" title={empty.title}>
-            {kept > 0 ? (
-                <dl className="flex flex-col border-t">
-                    <div className="text-app-label flex min-h-9 flex-wrap items-center justify-between gap-3 border-b">
-                        <dt className="text-muted-foreground">{empty.keptIn({ month: names.month(month) })}</dt>
-                        <dd className="dash-figure">{format(kept, ledger.currency)}</dd>
-                    </div>
-                    <div className="text-app-label flex min-h-9 flex-wrap items-center justify-between gap-3 border-b">
-                        <dt className="text-muted-foreground">
-                            {empty.couldGo({ percent: percent(NUDGE_PERCENT / PERCENT) })}
-                        </dt>
-                        <dd className="dash-figure text-app-income">
-                            {empty.putAway({ amount: format(nudge.monthly, ledger.currency) })}
-                        </dd>
-                    </div>
-                    <div className="text-app-label flex min-h-9 flex-wrap items-center justify-between gap-3">
-                        <dt className="text-muted-foreground">{empty.inYear}</dt>
-                        <dd className="dash-figure">{format(nudge.year, ledger.currency)}</dd>
-                    </div>
-                </dl>
-            ) : (
-                <FirstGoalBars />
-            )}
-        </Empty>
+        <div className="text-app-body border-app-rule flex min-h-[54px] items-center justify-between gap-3 border-b">
+            <span className="text-muted-foreground min-w-0">{label}</span>
+            <span className="dash-figure shrink-0 text-end">{value}</span>
+        </div>
     );
 }
 
-const FIRST_GOAL_BARS = ["h-10", "h-16", "h-7", "h-20", "h-12", "h-24", "h-9", "h-14"] as const;
-
-/** First run with nothing to project from: a still sketch of the chart goals will fill, not a loading look. */
-function FirstGoalBars() {
+function YearBars() {
+    const { ledger } = useDashboard();
+    const monthYear = useMonthYear();
+    const start = addMonths(monthOf(ledger.today), 1);
+    const end = addMonths(start, 11);
     return (
-        <div aria-hidden className="flex h-24 max-w-96 items-end gap-1.5">
-            {FIRST_GOAL_BARS.map((height) => (
-                <span className={`border-app-ghost rounded-t-app-sm flex-1 border-x border-t ${height}`} key={height} />
-            ))}
+        <>
+            <div aria-hidden className="border-app-rule mt-9 flex h-45 items-end gap-[9px] border-b">
+                {Array.from({ length: 12 }, (_, index) => (
+                    <i
+                        className={cn(
+                            "min-w-0 flex-1 rounded-t-[3px]",
+                            index === 11 ? "bg-app-ink" : "bg-muted-foreground"
+                        )}
+                        key={index}
+                        style={{ height: `${((index + 1) / 12) * PERCENT}%` }}
+                    />
+                ))}
+            </div>
+            <div className="dash-figure text-muted-foreground text-app-label mt-2 flex justify-between">
+                <span>{monthYear(`${start}-15`)}</span>
+                <span>{monthYear(`${end}-15`)}</span>
+            </div>
+        </>
+    );
+}
+
+function EmptyGoals({ kept, month }: { kept: number; month: string }) {
+    const { ledger } = useDashboard();
+    const { empty, sections } = useIntlayer("dashboard-goals");
+    const date = useDateFormat();
+    const format = useGoalMoney();
+    const percent = wholePercentFormat(useNumberLocale());
+    const nudge = nudgePlan(kept, decimalsFor(ledger.currency));
+    const suggest = kept > 0 && nudge.monthly > 0;
+    const monthName = date.month(month);
+    return (
+        <div className="mx-auto mt-8 grid w-full max-w-[860px] grid-cols-1 gap-8 sm:mt-[88px] sm:grid-cols-[240px_minmax(0,1fr)] sm:gap-11">
+            <div className="min-w-0">
+                <div className="flex min-h-[58px] items-center justify-between gap-3">
+                    <h2 className="text-app-heading font-[550] tracking-tight">{sections.active}</h2>
+                    <span className="dash-figure text-muted-foreground text-app-label font-normal">0</span>
+                </div>
+                <NewGoal />
+                <div className="border-app-rule mt-5 border-t">
+                    <div className="flex min-h-[58px] items-center justify-between gap-3">
+                        <h2 className="text-app-heading font-[550] tracking-tight">{sections.reached}</h2>
+                        <span className="dash-figure text-muted-foreground text-app-label font-normal">0</span>
+                    </div>
+                </div>
+            </div>
+            <section className="border-app-rule min-w-0 border-t pt-6 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-[42px]">
+                {suggest ? (
+                    <>
+                        <div className="flex min-h-[58px] items-center">
+                            <h2 className="text-app-figure font-[550] tracking-tight">{empty.setAside}</h2>
+                        </div>
+                        <div>
+                            <Pair label={empty.keptIn({ month: monthName })} value={format(kept, ledger.currency)} />
+                            <Pair
+                                label={empty.couldGo({ percent: percent(NUDGE_PERCENT / PERCENT) })}
+                                value={empty.putAway({ amount: format(nudge.monthly, ledger.currency) })}
+                            />
+                            <Pair label={empty.inYear} value={format(nudge.year, ledger.currency)} />
+                        </div>
+                        <YearBars />
+                    </>
+                ) : (
+                    <>
+                        <div className="flex min-h-[58px] items-center">
+                            <h2 className="text-app-figure font-[550] tracking-tight">{empty.title}</h2>
+                        </div>
+                        <Pair label={empty.keptIn({ month: monthName })} value={format(kept, ledger.currency)} />
+
+                        <p className="text-muted-foreground text-app-label mt-3">{empty.line}</p>
+                    </>
+                )}
+            </section>
         </div>
+    );
+}
+
+export function GoalsListSkeleton() {
+    const { loadingLabel } = useIntlayer("dashboard");
+    const copy = useIntlayer("dashboard-goals");
+    const phone = useViewport({ below: 40 });
+    return (
+        <main aria-busy aria-label={loadingLabel.value} className="@container min-h-dvh min-w-0 px-4 pb-6 sm:px-6">
+            <div className="flex min-h-dvh min-w-0 flex-col">
+                <div className="border-b">
+                    <PageBar title={copy.title} />
+                </div>
+                {phone ? (
+                    <>
+                        <div className="border-app-rule border-b py-2">
+                            {[0, 1, 2].map((row) => (
+                                <div
+                                    className="border-app-rule flex min-h-9.5 items-center justify-between border-b py-2 last:border-b-0"
+                                    key={row}
+                                >
+                                    <Skeleton className="bg-app-fill rounded-app-xs h-3.5 w-24" />
+                                    <Skeleton className="bg-app-fill rounded-app-xs h-3.5 w-20" />
+                                </div>
+                            ))}
+                        </div>
+                        <div className="flex min-h-[58px] items-center">
+                            <h2 className="text-app-heading font-[550] tracking-tight">{copy.sections.active}</h2>
+                        </div>
+                        {[0, 1, 2, 3].map((row) => (
+                            <div aria-hidden className="border-app-rule space-y-2 border-t py-3" key={row}>
+                                <div className="flex items-center justify-between gap-3">
+                                    <Skeleton className="bg-app-fill rounded-app-xs h-4 w-32" />
+                                    <Skeleton className="bg-app-fill rounded-app-sm size-6" />
+                                </div>
+                                <div className="flex items-center justify-between gap-3">
+                                    <Skeleton className="bg-app-fill rounded-app-xs h-3.5 w-40" />
+                                    <Skeleton className="bg-app-fill rounded-app-xs h-3.5 w-8" />
+                                </div>
+                                <Skeleton className="bg-app-fill h-1.5 w-full rounded-full" />
+                                <div className="flex items-center justify-between gap-3">
+                                    <Skeleton className="bg-app-fill rounded-app-xs h-3 w-24" />
+                                    <Skeleton className="bg-app-fill rounded-app-xs h-3 w-16" />
+                                </div>
+                            </div>
+                        ))}
+                    </>
+                ) : (
+                    <>
+                        <div className="border-app-rule grid grid-cols-3 gap-11 border-b py-8">
+                            {[0, 1, 2].map((cell) => (
+                                <div className="min-w-0" key={cell}>
+                                    <Skeleton className="bg-app-fill rounded-app-xs h-3.5 w-[90px]" />
+                                    <Skeleton className="bg-app-fill rounded-app-xs mt-2.5 h-[29px] w-[156px] max-w-full" />
+                                </div>
+                            ))}
+                        </div>
+                        <div className="flex min-h-[58px] items-center">
+                            <h2 className="text-app-heading font-[550] tracking-tight">{copy.sections.active}</h2>
+                        </div>
+                        <table className="block w-full" aria-hidden>
+                            <LedgerHeader />
+                        </table>
+                        {[0, 1, 2, 3, 4].map((row) => (
+                            <div aria-hidden className={cn(GRID, "border-app-rule min-h-18 border-t px-2.5")} key={row}>
+                                {Array.from({ length: 7 }, (_, cell) => (
+                                    <div className={cn("min-w-0", cell === 6 && "flex justify-end")} key={cell}>
+                                        <Skeleton
+                                            className={cn(
+                                                "bg-app-fill rounded-app-xs h-3.5",
+                                                cell === 6 ? "w-5" : "w-[76%]"
+                                            )}
+                                        />
+                                    </div>
+                                ))}
+                            </div>
+                        ))}
+                    </>
+                )}
+            </div>
+        </main>
+    );
+}
+
+export function GoalsLoadError({ onRetry }: { onRetry?: () => void } = {}) {
+    const copy = useIntlayer("dashboard-goals");
+    const retry =
+        onRetry ??
+        (() => {
+            window.location.reload();
+        });
+    return (
+        <main className="@container min-h-dvh min-w-0 px-4 pb-6 sm:px-6">
+            <div className="flex min-h-dvh min-w-0 flex-col">
+                <div className="border-b">
+                    <PageBar title={copy.title} />
+                </div>
+                <div className="mx-auto mt-20 w-full max-w-[500px]">
+                    <Empty className="mt-6 gap-3 border-0 p-0">
+                        <EmptyHeader className="gap-2">
+                            <EmptyTitle className="text-app-heading font-semibold tracking-tight">
+                                {copy.errors.load}
+                            </EmptyTitle>
+                        </EmptyHeader>
+                        <EmptyContent>
+                            <Button onClick={retry} variant="outline">
+                                {copy.errors.retry}
+                            </Button>
+                        </EmptyContent>
+                    </Empty>
+                </div>
+            </div>
+        </main>
     );
 }
 
 function GoalsBody({ search, setSearch }: { search: GoalsSearch; setSearch: SetGoalsSearch }) {
     const copy = useIntlayer("dashboard-goals");
     const { ledger } = useDashboard();
+    const date = useDateFormat();
+    const phone = useViewport({ below: 40 });
+    const online = useOnline();
     const docked = useDocked();
-    const [expanded, setExpanded] = useState(false);
+    const [expanded, setExpanded] = useState<boolean | null>(null);
     const [step, setStep] = useState<{ dir: "next" | "prev"; id: string } | undefined>(undefined);
     const model = useGoalsModel();
-    const { active, added, last, reached, summary } = model;
+    const { active, last, reached, summary } = model;
     const all = [...active, ...reached];
     const selected = goalFor(all, search.goal);
-    const [featured] = active;
+    const shared = sharedAccounts(all);
+
+    const showReached = (expanded ?? active.length === 0) || selected?.progress.reached === true;
+    const groups = useLedgerRows(active, reached, showReached);
+    const empty = groups.active.length + groups.reached.length === 0;
+    const rows = showReached ? all : active;
+    const index = selected === null ? -1 : rows.findIndex((view) => view.id === selected.id);
 
     // A goal deleted while open leaves its id in the URL; clear it so the next visit starts from the list.
     useOnChange([selected?.id], () => {
@@ -668,12 +771,6 @@ function GoalsBody({ search, setSearch }: { search: GoalsSearch; setSearch: SetG
             setSearch({ goal: null }, { replace: true });
         }
     });
-
-    const showReached = expanded || selected?.progress.reached === true;
-    const rows = showReached ? all : active;
-    const index = selected === null ? -1 : rows.findIndex((view) => view.id === selected.id);
-    const projections = new Map(active.map((view) => [view.id, projectedFinish(ledger, view)]));
-    const empty = all.length === 0;
 
     const openRow = (view: GoalView) => {
         setStep(undefined);
@@ -705,41 +802,48 @@ function GoalsBody({ search, setSearch }: { search: GoalsSearch; setSearch: SetG
             openerOf(selected?.id ?? null)?.focus();
         }
     };
+    const toggleReached = () => {
+        if (showReached && selected?.progress.reached === true) {
+            setSearch({ goal: null });
+        }
+        setExpanded(!showReached);
+    };
     const position = index === -1 ? null : copy.panel.position({ at: String(index + 1), total: String(rows.length) });
     return (
-        <main className="flex min-h-dvh min-w-0 items-start gap-4.5 px-4 pb-6 sm:px-6">
+        <main className="app-goals app-page-in flex min-h-dvh min-w-0 items-start gap-4.5 px-4 pb-6 sm:px-6">
             <div className="@container flex min-h-dvh min-w-0 flex-1 flex-col">
-                <PageBar title={copy.title}>{empty ? null : <NewGoal />}</PageBar>
+                <div className="border-b">
+                    <PageBar title={copy.title}>
+                        {empty ? null : <NewGoal variant={selected === null ? "default" : "outline"} />}
+                    </PageBar>
+                </div>
+                {online ? null : (
+                    <KpiLine>
+                        <span>{copy.offline}</span>
+                    </KpiLine>
+                )}
                 {empty ? (
                     <EmptyGoals kept={last.kept} month={last.month} />
                 ) : (
                     <>
-                        <Kpis income={last.income} summary={summary} />
-                        <GoalsTable
-                            active={active}
-                            expanded={showReached}
+                        {active.length > 0 ? <Kpis phone={phone} summary={summary} /> : null}
+                        {last.income <= 0 ? (
+                            <KpiLine value={<RollingMoney currency={ledger.currency} value={last.income} />}>
+                                {copy.kpi.incomeMonth({ month: date.month(last.month) }).value}
+                            </KpiLine>
+                        ) : null}
+                        {active.length > 0 && summary.excluded.length > 0 ? (
+                            <ExcludedLine active={active.length} excluded={summary.excluded} />
+                        ) : null}
+                        <GoalLedger
+                            groups={groups}
+                            phone={phone}
                             onOpen={openRow}
-                            onToggle={() => {
-                                if (showReached && selected?.progress.reached === true) {
-                                    setSearch({ goal: null });
-                                }
-                                setExpanded(!showReached);
-                            }}
-                            projections={projections}
-                            reached={reached}
+                            onToggle={toggleReached}
                             selected={selected}
+                            shared={shared}
+                            showReached={showReached}
                         />
-                        {featured === undefined ? null : (
-                            <div className="mt-4 grid min-w-0 gap-4.5 @min-[64rem]:grid-cols-[1.9fr_1fr]">
-                                <AddedChart
-                                    months={added.months}
-                                    last={last}
-                                    partial={added.partial}
-                                    summary={summary}
-                                />
-                                <FeaturedGoal onOpen={() => openRow(featured)} view={featured} />
-                            </div>
-                        )}
                     </>
                 )}
             </div>

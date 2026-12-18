@@ -7,24 +7,36 @@ import { GoalFlowFrame } from "./goal-dialogs";
 
 interface OpenFlow {
     flow: GoalFlow | null;
+    instance: number;
     open: boolean;
 }
 
 export function GoalFlowsProvider({ children }: { children: ReactNode }) {
-    const [{ flow, open }, setState] = useState<OpenFlow>({ flow: null, open: false });
+    const [{ flow, instance, open }, setState] = useState<OpenFlow>({ flow: null, instance: 0, open: false });
     const opener = useRef<HTMLElement | null>(null);
     const setFlow = (next: GoalFlow | null) => {
         if (next !== null && !open) {
             const active = document.activeElement;
             opener.current = active instanceof HTMLElement && active !== document.body ? active : null;
         }
-        setState((last) => ({ flow: next ?? last.flow, open: next !== null }));
+        setState((last) => ({
+            flow: next ?? last.flow,
+            instance: last.instance + (next && !last.open ? 1 : 0),
+            open: next !== null,
+        }));
     };
     const openerOf = () => opener.current;
     return (
         <GoalFlowsContext value={{ open: setFlow }}>
             {children}
-            <GoalFlowFrame flow={flow} onClose={() => setFlow(null)} onSwitch={setFlow} open={open} opener={openerOf} />
+            <GoalFlowFrame
+                key={instance}
+                flow={flow}
+                onClose={() => setFlow(null)}
+                onSwitch={setFlow}
+                open={open}
+                opener={openerOf}
+            />
         </GoalFlowsContext>
     );
 }

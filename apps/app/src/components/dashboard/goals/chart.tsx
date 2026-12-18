@@ -1,163 +1,265 @@
-import { Plot, usePlot, xOf, yOf } from "panelui-web/plot";
-import type { PlotDatum } from "panelui-web/plot";
+import { useState } from "react";
 import { useIntlayer } from "react-intlayer";
+import { CartesianGrid, Line, LineChart, ReferenceDot, ReferenceLine, Text, XAxis, YAxis } from "recharts";
+import type { MouseHandlerDataParam, XAxisTickContentProps } from "recharts";
 
-import { MUTED } from "@/components/dashboard/accounts/accounts-ui";
-import { Y_LABEL, useMonthShort } from "@/components/dashboard/accounts/worth-chart";
-import { useDateFormat, useMonthYear, useWholeMoney } from "@/components/dashboard/home/format";
+import { useDateFormat, useWholeMoney } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
+import { ChartContainer } from "@/components/ui/chart";
 import { useChartMotion } from "@/lib/chart-motion";
+import { cn } from "@/lib/utils";
 
-import type { GoalChart, GoalView } from "./model";
+import { chartAxis } from "./detail-model";
+import { monthOf, standingAt, standingOf } from "./model";
+import type { GoalChart, GoalView, Standing } from "./model";
 import { useGoalMoney } from "./parts";
+import { SectionHead, StandingLabel } from "./shared";
 
-export const GOAL_CHART_RATIO = 778 / 250;
+const INK = "var(--color-app-ink)";
+const MUTED = "var(--color-app-muted)";
+const X_TICKS = 6;
 
-const X_TICKS = 7;
-const THOUSAND = 1000;
-const INCOME = "var(--color-app-income)";
-
-export function useAxisMoney() {
-    const { ledger } = useDashboard();
-    const { compact, whole } = useWholeMoney(ledger.currency);
-    return (value: number) =>
-        Math.abs(value) >= THOUSAND
-            ? compact(value).replace(/(\.\d)?K$/u, (_, tenth) => `${tenth ?? ""}k`)
-            : whole(value);
+function tickIndexes(length: number, max: number) {
+    if (length <= 0) {
+        return [];
+    }
+    if (length === 1) {
+        return [0];
+    }
+    const count = Math.min(max, length);
+    return [...new Set(Array.from({ length: count }, (_, index) => Math.round((index * (length - 1)) / (count - 1))))];
 }
 
-function TargetLabel({ target }: { target: number }) {
-    const { domainMax, domainMin, plot } = usePlot();
-    const axis = useAxisMoney();
+function GoalTick({
+    index,
+    payload,
+    textAnchor,
+    tickFormatter,
+    verticalAnchor,
+    visibleTicksCount,
+    x,
+    y,
+}: XAxisTickContentProps) {
+    const value = String(payload.value);
+    const label = tickFormatter?.(value, index) ?? value;
+    let anchor = textAnchor;
+    if (index === 0) {
+        anchor = "start";
+    } else if (index === visibleTicksCount - 1) {
+        anchor = "end";
+    }
     return (
-        <span
-            className={`${Y_LABEL} text-muted-foreground absolute -translate-x-full -translate-y-1/2 pe-2`}
-            style={{ left: plot.left, top: yOf(target, plot, domainMin, domainMax) }}
+        <Text
+            fill={MUTED}
+            style={{ fontFamily: "var(--font-mono)", fontSize: 11, fontVariantNumeric: "tabular-nums" }}
+            textAnchor={anchor}
+            verticalAnchor={verticalAnchor}
+            x={x}
+            y={y}
         >
-            {axis(target)}
-        </span>
+            {label}
+        </Text>
     );
 }
 
-function PointLabel({ index, value }: { index: number; value: number }) {
-    const { data, domainMax, domainMin, plot } = usePlot();
-    const format = useGoalMoney();
-    const { ledger } = useDashboard();
-    const x = xOf(index, data.length, plot);
-    const y = yOf(value, plot, domainMin, domainMax);
-    // Sits beside the point rather than over it, and below when near the top, so nearby labels keep their space.
-    const nearEnd = x > plot.left + plot.width - 72;
-    const nearTop = y < plot.top + 22;
+function LegendMark({ color, dash }: { color: string; dash?: string }) {
     return (
-        <span
-            className={`dash-figure text-foreground text-app-caption absolute font-semibold whitespace-nowrap ${nearEnd ? "-translate-x-full" : ""} ${nearTop ? "" : "-translate-y-full"}`}
-            style={{ left: nearEnd ? x - 6 : x + 6, top: nearTop ? y + 6 : y - 6 }}
-        >
-            {format(value, ledger.currency)}
-        </span>
-    );
-}
-
-function LegendMark({ dash, color }: { color: string; dash?: string }) {
-    return (
-        <svg aria-hidden className="flex-none" height="2" width="14">
-            <line stroke={color} strokeDasharray={dash} strokeWidth="2" x1="0" x2="14" y1="1" y2="1" />
+        <svg aria-hidden className="flex-none" height="2" width="18">
+            <line stroke={color} strokeDasharray={dash} strokeWidth="2" x1="0" x2="18" y1="1" y2="1" />
         </svg>
     );
 }
 
-export function GoalChartLegend({ projected }: { projected: string | null }) {
-    const { chart } = useIntlayer("dashboard-goals");
-    const monthYear = useMonthYear();
-    const item = "text-muted-foreground text-app-label flex items-center gap-1.5 whitespace-nowrap";
-    return (
-        <span className="flex flex-wrap items-center gap-x-3.5 gap-y-1">
-            <span className={item}>
-                <LegendMark color={INCOME} />
-                {chart.balance}
-            </span>
-            <span className={item}>
-                <LegendMark color={MUTED} dash="4 3" />
-                {chart.pace}
-            </span>
-            {projected ? (
-                <span className={item}>
-                    <LegendMark color={INCOME} dash="1.5 2.5" />
-                    {chart.projected({ month: monthYear(projected) })}
-                </span>
-            ) : null}
-        </span>
-    );
-}
-
-export function GoalChartPlot({ chart, ratio, view }: { chart: GoalChart; ratio: number; view: GoalView }) {
-    const copy = useIntlayer("dashboard-goals").chart;
-    const short = useMonthShort();
-    const date = useDateFormat();
-    const monthYear = useMonthYear();
-    const format = useGoalMoney();
+/** The balance, pace and projection lines with a fixed readout that follows the cursor. */
+export function BalanceChart({ chart, mode, view }: { chart: GoalChart; mode: "wide" | "compact"; view: GoalView }) {
+    const copy = useIntlayer("dashboard-goals");
     const { ledger } = useDashboard();
-    const axis = useAxisMoney();
-    const chartMotion = useChartMotion();
-    const { reached } = view.progress;
-    const spoken = (_datum: PlotDatum, index: number) => {
-        const point = chart.data[index];
-        if (point === undefined) {
-            return "";
+    const format = useGoalMoney();
+    const date = useDateFormat();
+    const { whole } = useWholeMoney(ledger.currency);
+
+    const { animationDuration } = useChartMotion();
+    const [hover, setHover] = useState<number | null>(null);
+    const compact = mode === "compact";
+    const axis = chartAxis(
+        Math.max(
+            view.target,
+            ...chart.data
+                .flatMap((datum) => [datum.balance, datum.pace, datum.projected])
+                .filter((value): value is number => value !== null && Number.isFinite(value))
+        )
+    );
+    const tickDays = tickIndexes(chart.data.length, compact ? 4 : X_TICKS)
+        .map((index) => chart.data[index]?.day)
+        .filter((day): day is string => day !== undefined);
+    const spansYears = Number(tickDays.at(-1)?.slice(0, 4)) - Number(view.startDay.slice(0, 4)) > 1;
+    const tickLabel = (day: string) => {
+        const month = monthOf(day);
+        const short = date.monthShort(month);
+        if (spansYears || day === tickDays[0] || day === tickDays.at(-1)) {
+            return `${short} \u2019${day.slice(2, 4)}`;
         }
-        const parts = [date.full(point.day)];
-        if (point.balance !== null) {
-            parts.push(`${copy.balance.value} ${format(point.balance, ledger.currency)}`);
-        }
-        if (point.pace !== null) {
-            parts.push(`${copy.pace.value} ${format(point.pace, ledger.currency)}`);
-        }
-        if (point.projected !== null) {
-            parts.push(
-                `${copy.projected({ month: monthYear(point.day) }).value} ${format(point.projected, ledger.currency)}`
-            );
-        }
-        return parts.join(", ");
+        return short;
     };
-    const marked = chart.data.map((datum, index) => ({
-        ...datum,
-        mark: index === chart.todayIndex ? datum.balance : null,
-    }));
-    const months = new Set(chart.data.map((datum) => String(datum.day).slice(0, 7))).size;
-    const values = chart.data.flatMap((datum) => [datum.balance, datum.pace, datum.projected]);
-    const known = values.filter((value): value is number => value !== null);
-    const floor = reached ? Math.floor(Math.min(view.target, ...known) / THOUSAND) * THOUSAND : 0;
-    const top = Math.max(view.target, ...known);
+    const handleMove = (state: MouseHandlerDataParam) => {
+        const raw = state.activeTooltipIndex;
+        let index = raw === undefined || raw === "" ? Number.NaN : Number(raw);
+        if (!Number.isInteger(index) && state.activeLabel !== undefined) {
+            const label = String(state.activeLabel);
+            index = chart.data.findIndex((datum) => datum.day === label);
+        }
+        setHover(Number.isInteger(index) && index >= 0 && index < chart.data.length ? index : null);
+    };
+    const { todayIndex } = chart;
+    const today = chart.data[todayIndex];
+    const shownIndex = hover !== null && chart.data[hover] !== undefined ? hover : todayIndex;
+    const datum = chart.data[shownIndex];
+    const hasPace = chart.data.some((point) => point.pace !== null);
+    const hasProjection = chart.projectedDay !== null;
+    const title = hasPace ? copy.chart.title : copy.chart.balance;
+    let standing: Standing | null | undefined;
+    if (shownIndex === todayIndex) {
+        standing = standingOf(view) ?? undefined;
+    } else if (datum && datum.balance !== null && datum.pace !== null) {
+        standing = standingAt(ledger, view, datum.balance, datum.day) ?? undefined;
+    }
+    const figure = (value: number | null | undefined) =>
+        value === null || value === undefined ? "–" : format(value, ledger.currency);
+    const hoverDay = hover === null ? undefined : chart.data[hover]?.day;
+    const legend = "text-app-caption text-muted-foreground flex items-center gap-1.5 whitespace-nowrap";
     return (
-        <div className="min-w-0 ps-4 pe-2">
-            <Plot
-                aspectRatio={ratio}
-                curve="linear"
-                data={marked}
-                label={(reached ? copy.reachedTitle : copy.title).value}
-                labelForDatum={spoken}
-                xDataKey="day"
-                yDomain={[floor, top]}
-                {...chartMotion}
-            >
-                <Plot.Rule color="var(--color-border)" y={view.target} />
-                {reached ? null : <Plot.Line color={MUTED} dashArray="4 3" dataKey="pace" strokeWidth={1.25} />}
-                {reached ? null : (
-                    <Plot.Line color={INCOME} dashArray="1.5 2.5" dataKey="projected" strokeWidth={1.5} />
-                )}
-                <Plot.Line color={INCOME} dataKey="balance" strokeWidth={1.75} />
-                <Plot.Dots color={INCOME} dataKey="mark" ringWidth={0} size={3.5} />
-                <Plot.XAxis
-                    className="dash-figure text-app-micro"
-                    format={(datum) => short(String(datum.day))}
-                    ticks={Math.min(ratio < GOAL_CHART_RATIO ? 4 : X_TICKS, months)}
-                />
-                <Plot.YAxis className={Y_LABEL} format={(value) => (value === floor ? axis(floor) : "")} ticks={1} />
-                <Plot.Overlay>
-                    <TargetLabel target={view.target} />
-                    <PointLabel index={chart.todayIndex} value={view.saved} />
-                </Plot.Overlay>
-            </Plot>
-        </div>
+        <section className="min-w-0">
+            <SectionHead title={title} />
+            <div className="mt-2 flex flex-wrap items-center gap-x-[18px] gap-y-1">
+                <span className={legend}>
+                    <LegendMark color={INK} />
+                    {copy.chart.balance}
+                </span>
+                {hasPace ? (
+                    <span className={legend}>
+                        <LegendMark color={MUTED} dash="6 4" />
+                        {copy.chart.pace}
+                    </span>
+                ) : null}
+                {hasProjection ? (
+                    <span className={legend}>
+                        <LegendMark color={INK} dash="2 5" />
+                        {copy.chart.legendProjected}
+                    </span>
+                ) : null}
+            </div>
+            <div className={cn("mt-1 min-w-0", compact ? "h-[180px]" : "h-[240px]")}>
+                <ChartContainer
+                    aria-label={title.value}
+                    className={cn("h-full w-full", animationDuration !== 0 && "app-goal-chart")}
+                    config={{
+                        balance: { color: INK, label: copy.chart.balance.value },
+                        pace: { color: MUTED, label: copy.chart.pace.value },
+                        projected: { color: INK, label: copy.chart.legendProjected.value },
+                    }}
+                >
+                    <LineChart
+                        data={[...chart.data]}
+                        margin={{ bottom: 4, left: 0, right: 8, top: 14 }}
+                        onMouseLeave={() => setHover(null)}
+                        onMouseMove={handleMove}
+                        onTouchMove={handleMove}
+                        onTouchStart={handleMove}
+                    >
+                        <CartesianGrid stroke="var(--color-app-rule)" vertical={false} />
+                        <XAxis
+                            axisLine={false}
+                            dataKey="day"
+                            interval="preserveStartEnd"
+                            minTickGap={12}
+                            tick={GoalTick}
+                            tickFormatter={(value: string | number) => tickLabel(String(value))}
+                            tickLine={false}
+                            ticks={tickDays}
+                        />
+                        <YAxis
+                            axisLine={false}
+                            domain={[axis.floor, axis.top]}
+                            interval={0}
+                            tick={{ fill: MUTED, fontFamily: "var(--font-mono)", fontSize: 11 }}
+                            tickFormatter={(value: string | number) => whole(Number(value))}
+                            tickLine={false}
+                            ticks={axis.ticks}
+                            width={56}
+                        />
+                        {hasPace ? (
+                            <Line
+                                dataKey="pace"
+                                dot={false}
+                                isAnimationActive={false}
+                                stroke={MUTED}
+                                strokeDasharray="6 4"
+                                strokeWidth={1.25}
+                                type="linear"
+                            />
+                        ) : null}
+                        {hasProjection ? (
+                            <Line
+                                dataKey="projected"
+                                dot={false}
+                                isAnimationActive={false}
+                                stroke={INK}
+                                strokeDasharray="2 5"
+                                strokeWidth={2}
+                                type="linear"
+                            />
+                        ) : null}
+                        <Line
+                            dataKey="balance"
+                            dot={false}
+                            isAnimationActive={false}
+                            stroke={INK}
+                            strokeWidth={2}
+                            type="monotone"
+                        />
+                        {today?.balance === null || today?.balance === undefined ? null : (
+                            <ReferenceDot
+                                fill={INK}
+                                r={4}
+                                stroke="var(--color-app-bg)"
+                                strokeWidth={2}
+                                x={today.day}
+                                y={today.balance}
+                            />
+                        )}
+                        {hoverDay === undefined ? null : (
+                            <ReferenceLine stroke={MUTED} strokeDasharray="4 4" strokeWidth={1} x={hoverDay} />
+                        )}
+                    </LineChart>
+                </ChartContainer>
+            </div>
+            <div className="border-y">
+                <div
+                    className={cn(
+                        "rounded-app-sm -mx-3 grid gap-2 px-3 py-3 transition-colors",
+                        compact ? "text-app-caption" : "text-app-label",
+                        hover !== null && "bg-app-fill"
+                    )}
+                >
+                    <div className="flex items-center justify-between gap-3">
+                        <span className="dash-figure">{date.full(datum?.day ?? ledger.today)}</span>
+                        <StandingLabel
+                            className={cn("shrink-0", compact ? "text-app-caption" : "text-app-label")}
+                            standing={standing}
+                        />
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1">
+                        <span>{copy.chart.balance}</span>
+                        <span className="dash-figure font-medium whitespace-nowrap">{figure(datum?.balance)}</span>
+                        {hasPace ? (
+                            <>
+                                <span>{copy.chart.pace}</span>
+                                <span className="dash-figure font-medium whitespace-nowrap">{figure(datum?.pace)}</span>
+                            </>
+                        ) : null}
+                    </div>
+                </div>
+            </div>
+        </section>
     );
 }

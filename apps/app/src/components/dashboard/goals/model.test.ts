@@ -1,6 +1,6 @@
 import type { Doc } from "@outlayr/backend/convex/_generated/dataModel";
 import { ledgerGlance } from "@outlayr/money/ledger-view";
-import { describe, expect, it } from "vite-plus/test";
+import { assert, describe, expect, it } from "vite-plus/test";
 
 import type { LedgerBooks, RateRow } from "@/lib/ledger-books";
 import { accountRow, docOf, ledgerBooks, rateRow, transactionRow, transferRow } from "@/lib/test-ledger";
@@ -9,13 +9,13 @@ import { prepareLedger } from "../../../lib/dashboard-series-ledger";
 import { accountRows } from "../accounts/model";
 import {
     activeTotals,
-    addedByMonth,
     afterDeposit,
     contributions,
     demand,
     draftProblems,
     editedGoal,
     editedTarget,
+    goalChart,
     goalsSummary,
     goalViews,
     monthlyAdded,
@@ -23,6 +23,7 @@ import {
     neededPerMonth,
     pacePlan,
     projectedFinish,
+    sharedAccounts,
     standingAt,
     standingOf,
 } from "./model";
@@ -122,6 +123,79 @@ function views(
 }
 
 describe("goal views", () => {
+    it("never dates an already covered goal before its creation", () => {
+        const {
+            ledger,
+            views: [view],
+        } = views([goal("headphones", { dateCreated: NOW, targetAmount: 500, targetAmountUsd: 500 })]);
+        expect(view && goalChart(ledger, view, null).reachedDay).toBe(ledger.today);
+    });
+
+    it("dates the first crossing between chart samples even when the balance dips back below target", () => {
+        const {
+            ledger,
+            views: [view],
+        } = views(
+            [goal("trip")],
+            [
+                deposit("first", "2026-01-02T12:00:00Z", 9000),
+                deposit("spent", "2026-01-03T12:00:00Z", 100, false),
+                deposit("again", "2026-05-01T12:00:00Z", 100),
+            ]
+        );
+        expect(view && goalChart(ledger, view, null).reachedDay).toBe("2026-01-02");
+    });
+
+    it("keeps today's deposit separate from yesterday's frozen balance and ends each line on its own date", () => {
+        const {
+            ledger,
+            views: [view],
+        } = views(
+            [goal("trip", { dateCreated: NOW - DAY_MS, targetDate: Date.parse("2029-01-01T12:00:00Z") })],
+            [deposit("today", "2026-11-08T12:00:00Z", 500)]
+        );
+        assert.isDefined(view);
+        for (const projection of ["2028-12-05", "2029-02-08"]) {
+            const chart = goalChart(ledger, view, projection);
+            expect(chart.data[0]).toMatchObject({ balance: 1000, day: "2026-11-07" });
+            expect(chart.data[chart.todayIndex]).toMatchObject({ balance: 1500, day: ledger.today, projected: 1500 });
+            expect(chart.data.findLast((point) => point.pace !== null)).toMatchObject({
+                day: "2029-01-01",
+                pace: 10_000,
+            });
+            expect(chart.data.findLast((point) => point.projected !== null)).toMatchObject({
+                day: projection,
+                projected: 10_000,
+            });
+        }
+    });
+
+    it("names the missing historical EUR quote when a USD goal outlives a ledger currency change", () => {
+        const switched = views([goal("trip")], [], { currency: "USD", initialBalance: 1000 }, NOW, {
+            currency: "EUR",
+            rates: [rateRow({ quote: "EUR", date: "2026-11-08", rate: 0.9 })],
+        });
+        expect(goalsSummary(switched.ledger, switched.views).excluded).toStrictEqual([
+            { currency: "EUR", id: "trip", name: "trip" },
+        ]);
+    });
+
+    it("keeps six-decimal historical differences and tolerates one day of drift", () => {
+        const {
+            ledger,
+            views: [view],
+        } = views(
+            [goal("gold", { currency: "XAU", startAmount: 0, targetAmount: 730 })],
+            [],
+            { currency: "XAU", initialBalance: 0 },
+            NOW,
+            { currency: "XAU" }
+        );
+        assert.isDefined(view);
+        expect(standingAt(ledger, view, 22, "2026-01-11")).toMatchObject({ kind: "onPace" });
+        expect(standingAt(ledger, view, 17.999999, "2026-01-11")).toStrictEqual({ amount: 2.000001, kind: "behind" });
+    });
+
     it("leaves out deleted goals and payoff plans, which store a zero target", () => {
         const found = views([
             goal("trip"),
@@ -179,24 +253,7 @@ describe("monthly added", () => {
         const [view] = found;
         expect(view && monthlyAdded(ledger, view)[0]).toMatchObject({ added: 150, month: "2026-10" });
     });
-});
-
-describe("added by month", () => {
-    it("counts one account's deposits once across its goals, from its earliest goal", () => {
-        const shared = views(
-            [
-                goal("early", { dateCreated: Date.parse("2026-01-01T12:00:00Z") }),
-                goal("late", { dateCreated: Date.parse("2026-03-01T12:00:00Z") }),
-            ],
-            [deposit("jan", "2026-01-15T12:00:00Z", 500), deposit("mar", "2026-03-15T12:00:00Z", 300)]
-        );
-        const { months } = addedByMonth(shared.ledger, shared.views);
-        expect(months.find((month) => month.month === "2026-01")?.added).toBe(500);
-        expect(months.find((month) => month.month === "2026-03")?.added).toBe(300);
-        expect(months.reduce((sum, month) => sum + month.added, 0)).toBe(800);
-    });
-
-    it("does not count a transfer between goal accounts as added money", () => {
+    it("keeps opposite signs on the two legs of a transfer between goal accounts", () => {
         const parked = views(
             [goal("first"), goal("second", { accountId: "second" })],
             [],
@@ -217,9 +274,6 @@ describe("added by month", () => {
             added: 200,
             net: 200,
         });
-        expect(
-            addedByMonth(parked.ledger, parked.views).months.find((month) => month.month === "2026-10")
-        ).toMatchObject({ added: 0 });
     });
 });
 
@@ -369,6 +423,12 @@ describe("summary", () => {
         const totals = activeTotals(shared.ledger, shared.views);
         expect(totals).toStrictEqual({ saved: 500, target: 2000 });
         expect((totals.target ?? 0) - (totals.saved ?? 0)).toBe(summary.toGo);
+        expect(
+            sharedAccounts(shared.views).map(({ account, views: each }) => ({
+                account: account.id,
+                ids: each.map((view) => view.id),
+            }))
+        ).toStrictEqual([{ account: "savings", ids: ["short", "long"] }]);
     });
 
     it("needs the whole remainder for a goal due today", () => {
@@ -396,6 +456,37 @@ describe("summary", () => {
         const totals = activeTotals(unrated.ledger, unrated.views);
         expect(totals).toStrictEqual({ saved: 0, target: 0 });
         expect((totals.target ?? 0) - (totals.saved ?? 0)).toBe(summary.toGo);
+    });
+
+    it("keeps the valued totals and names the goal whose rate is missing", () => {
+        const mixed = views(
+            [
+                goal("trip", { targetAmount: 2000, targetAmountUsd: 2000 }),
+                goal("berlin", {
+                    accountId: "n26",
+                    startAmount: 0,
+                    startAmountUsd: 0,
+                    targetAmount: 800,
+                    targetAmountUsd: 800,
+                }),
+            ],
+            [],
+            { currency: "USD", initialBalance: 1000 },
+            NOW,
+            {
+                accounts: [
+                    savingsAccount("n26", "N26", {
+                        currency: "EUR",
+                        initialBalance: 200,
+                        initialBalanceUsd: 200,
+                    }),
+                ],
+            }
+        );
+        const summary = goalsSummary(mixed.ledger, mixed.views);
+        expect(summary.partial).toBe(true);
+        expect(summary.excluded).toStrictEqual([{ currency: "EUR", id: "berlin", name: "berlin" }]);
+        expect(activeTotals(mixed.ledger, mixed.views)).toStrictEqual({ saved: 1000, target: 2000 });
     });
 });
 

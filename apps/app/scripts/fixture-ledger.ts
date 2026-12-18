@@ -248,6 +248,24 @@ export function fixtureRows({ features = false }: { features?: boolean } = {}) {
                 },
             });
         }
+        rows.push({
+            ...meta,
+            table: "savingsGoals",
+            localId: "g0",
+            fields: {
+                accountId: "a2",
+                currency: "USD",
+                dateCreated: start,
+                exchangeRate: null,
+                name: "Emergency fund",
+                sortOrder: 0,
+                startAmount: 250,
+                startAmountUsd: 250,
+                targetAmount: 2000,
+                targetAmountUsd: 2000,
+                targetDate: today + 365 * DAY_MS,
+            },
+        });
     }
     return rows;
 }

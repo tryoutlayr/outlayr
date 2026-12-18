@@ -54,6 +54,12 @@ export const features = {
             { see: "Open in Transactions" },
         ],
     },
+    goals: {
+        link: "/goals",
+        proves: "Goals lists each goal against its account balance, and a row opens its finish date and history beside the list.",
+        says: ["goals", "my savings goals", "how much to put away each month"],
+        steps: [{ see: "Emergency fund" }, { press: 'text="Emergency fund"' }, { see: "Full page" }],
+    },
     import: {
         link: "/import",
         proves: "Import offers files and other apps, and opening Bluecoins asks for its backup.",

@@ -1,55 +1,54 @@
-import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
-import Calendar03Icon from "@hugeicons/core-free-icons/Calendar03Icon";
-import Delete02Icon from "@hugeicons/core-free-icons/Delete02Icon";
-import SquareLock02Icon from "@hugeicons/core-free-icons/SquareLock02Icon";
+import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import { decimalsFor } from "@outlayr/money/currency";
 import { accountLook } from "@outlayr/money/ledger-log";
 import { useLocation, useNavigate } from "@tanstack/react-router";
-import { AlertDialog } from "panelui-web/alert-dialog";
-import { Button } from "panelui-web/button";
-import { Dialog } from "panelui-web/dialog";
-import { Field } from "panelui-web/field";
-import { Input } from "panelui-web/input";
-import { Select } from "panelui-web/select";
 import { useId, useRef, useState } from "react";
-import type { FormEvent, InputEvent, ReactNode } from "react";
+import type { FormEvent, ReactNode, RefObject } from "react";
 import { useIntlayer } from "react-intlayer";
 
-import { DayField, FlowDialog, plainAmount } from "@/components/dashboard/accounts/fields";
 import { useAccountFlows } from "@/components/dashboard/accounts/flows";
 import { Glyph } from "@/components/dashboard/accounts/glyph";
 import type { AccountRow } from "@/components/dashboard/accounts/model";
-import { useDateFormat } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
-import { focusAmount } from "@/components/dashboard/transactions/entry-form-parts";
 import { AccountTile } from "@/components/ledger/tiles";
-import { AlertDialogContent } from "@/components/ui/alert-dialog-content";
 import { anyPendingDraft, useAmountDraft } from "@/components/ui/amount-draft";
+import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
-import { DialogContent } from "@/components/ui/dialog-content";
-import { MoneyField } from "@/components/ui/money-field";
-import { SelectContent } from "@/components/ui/select-content";
+import { ExchangeField } from "@/components/ui/exchange-field";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { parseAmount } from "@/lib/account-writes";
 import { wallInstant, wallText } from "@/lib/entry-writes";
 import { useNumberLocale } from "@/lib/exchange-locale";
+import { quoteDirection } from "@/lib/exchange-quote";
 import { addDays } from "@/lib/ledger";
 import { viewTransition } from "@/lib/motion";
 import { wholePercentFormat } from "@/lib/percent-format";
 import {
+    arrivalAmount,
     createdTransfer,
+    currencyPerUsd,
+    marketRate,
     newTransferInput,
     newTransferProblem,
     newTransferValues,
     repriced,
+    resetRate,
     rewired,
     transferAccounts,
     withArrived,
+    withRate,
     withSent,
 } from "@/lib/transfer-create";
 import type { NewTransferProblem, NewTransferValues } from "@/lib/transfer-create";
 
 import type { GoalFlow } from "./flow-context";
+import { GoalConfirm, GoalDialog } from "./goal-dialog";
+import { GoalMoneyField } from "./goal-money-field";
+import { useGoalCommitter } from "./goal-toast";
 import {
     afterDeposit,
     createdGoal,
@@ -60,37 +59,18 @@ import {
     editedTarget,
     goalViews,
     monthlyNeed,
-    standingAt,
-    standingOf,
     targetInstant,
 } from "./model";
-import type { GoalView, Standing } from "./model";
-import { GoalBar, GoalTile, PaceBadge, PERCENT, ReachedBadge, useGoalMoney } from "./parts";
+import type { GoalView } from "./model";
+import { useGoalMoney } from "./parts";
 import { useAccountRows } from "./shared";
 
-const ACCOUNT_TRIGGER =
-    "h-auto min-h-9.5 min-w-0 flex-wrap py-1.5 [&>[data-slot=select-value]]:min-w-20! [&>[data-slot=select-value]]:wrap-anywhere [&>[data-slot=select-value]]:whitespace-normal";
-const FIELD = "min-h-9.5 py-1.5 [&>div]:flex-row-reverse [&_input]:text-app-compact [&_input]:leading-6";
 const DEFAULT_SPAN_DAYS = 365;
-const LABEL = "data-invalid:text-foreground has-[[aria-invalid=true]]:text-foreground";
-const LOCKED =
-    "bg-app-fill/40 text-muted-foreground rounded-app-md text-app-body flex h-9.5 w-full items-center gap-2 border px-3";
-const FIGURE_INPUT = /[^\d\s.,-]/u;
-
-// A standing's percent rounded the way its badge shows it, so the preview only changes when the badge does.
-const standingAmount = (standing: Standing | null) => {
-    if (standing === null) {
-        return null;
-    }
-    return "amount" in standing ? Math.round(standing.amount * PERCENT) : -1;
-};
-
-// A rejected key can stay visible until the next render, so stop the letter before it lands.
-// Firefox fires the keypress fallback without native data, but React fills the synthetic event.
-const figuresOnly = (event: InputEvent<HTMLDivElement>) => {
-    if (event.data != null && FIGURE_INPUT.test(event.data)) {
-        event.preventDefault();
-    }
+const plainAmount = (amount: number, currency: string) => {
+    const decimals = decimalsFor(currency);
+    return new Intl.NumberFormat("en-US", { maximumFractionDigits: decimals, minimumFractionDigits: decimals }).format(
+        amount
+    );
 };
 
 // The dialog stays mounted through its exit, so a second Enter must not send the row twice.
@@ -110,161 +90,177 @@ function useSubmitOnce() {
     };
 }
 
-function Locked({ row }: { row: Pick<AccountRow, "look" | "name"> }) {
+function PreviewRow({ children, label }: { children: ReactNode; label: ReactNode }) {
     return (
-        <div className={LOCKED}>
-            <AccountTile account={row.look} size="sm" />
-            <span className="min-w-0 truncate">{row.name}</span>
-            <Glyph icon={SquareLock02Icon} className="ml-auto flex-none" size={15} />
+        <div className="text-app-label flex min-h-8.5 items-center justify-between gap-3 border-b py-1 last:border-b-0">
+            <span className="text-muted-foreground min-w-0">{label}</span>
+            <span className="dash-figure shrink-0 whitespace-nowrap">{children}</span>
         </div>
     );
 }
 
-function Hint({ children, icon = Calendar03Icon }: { children: ReactNode; icon?: typeof Calendar03Icon }) {
-    return (
-        <p className="text-muted-foreground text-app-label flex items-center gap-2 border-t pt-3 leading-5">
-            <Glyph icon={icon} className="flex-none" size={15} />
-            {children}
-        </p>
-    );
-}
-
 function AccountPick({
+    invalid,
     onPick,
     rows,
     value,
 }: {
+    invalid: boolean;
     onPick: (id: string) => void;
     rows: readonly AccountRow[];
     value: string | null;
 }) {
     const { dialog } = useIntlayer("dashboard-goals");
-    const format = useGoalMoney();
-    const picked = rows.find((row) => row.id === value);
     return (
         <Select
             items={rows.map((row) => ({ label: row.name, value: row.id }))}
             onValueChange={(next) => next !== null && onPick(next)}
             value={value}
         >
-            <Select.Trigger aria-label={dialog.account.value} className={ACCOUNT_TRIGGER}>
-                {picked ? <AccountTile account={picked.look} size="sm" /> : null}
-                <Select.Value placeholder={dialog.noAccounts.value} />
-                {picked ? (
-                    <span className="dash-figure text-muted-foreground text-app-caption ml-auto truncate ps-2">
-                        {dialog.holdsToday({ amount: format(picked.balance, picked.currency) })}
-                    </span>
-                ) : null}
-            </Select.Trigger>
+            <SelectTrigger aria-invalid={invalid || undefined} aria-label={dialog.account.value}>
+                <SelectValue placeholder={dialog.noAccounts.value} />
+            </SelectTrigger>
             <SelectContent>
                 {rows.map((row) => (
-                    <Select.Item icon={<AccountTile account={row.look} size="sm" />} key={row.id} value={row.id}>
-                        {row.name}
-                    </Select.Item>
+                    <SelectItem className="data-selected:bg-app-fill" key={row.id} value={row.id}>
+                        <span className="flex w-full min-w-0 items-center justify-between gap-2">
+                            <span className="min-w-0 truncate">{row.name}</span>
+                            <span className="text-muted-foreground text-app-caption font-mono">{row.currency}</span>
+                        </span>
+                    </SelectItem>
                 ))}
             </SelectContent>
         </Select>
     );
 }
 
-function NoAccounts({ onClose }: { onClose: () => void }) {
-    const { cancel, dialog } = useIntlayer("dashboard-goals");
-    const { open } = useAccountFlows();
-    return (
-        <FlowDialog label={dialog.newTitle}>
-            <Dialog.Body className="min-w-0! gap-3">
-                <Field>
-                    <Field.Label className={LABEL}>{dialog.account}</Field.Label>
-                    <Select disabled items={[]} value={null}>
-                        <Select.Trigger aria-label={dialog.account.value}>
-                            <Select.Value placeholder={dialog.noAccounts.value} />
-                        </Select.Trigger>
-                    </Select>
-                </Field>
-                <p className="rounded-app-md text-app-label border px-3 py-2.5 leading-5">{dialog.noAccountsBody}</p>
-            </Dialog.Body>
-            <Dialog.Footer className="flex-wrap">
-                <Button onClick={onClose} variant="secondary">
-                    {cancel}
-                </Button>
-                <Button
-                    onClick={() => {
-                        onClose();
-                        open({ kind: "create", type: "bank" });
-                    }}
-                >
-                    <Glyph icon={Add01Icon} size={16} />
-                    {dialog.createAccount}
-                </Button>
-            </Dialog.Footer>
-        </FlowDialog>
-    );
-}
-
-function TargetDayField({
-    day,
-    footer,
-    invalid,
-    label,
-    min,
-    onDay,
-    onInvalid,
+function NoAccounts({
+    finalFocus,
+    onClose,
+    open,
 }: {
-    day: string | null;
-    footer?: ReactNode;
-    invalid: boolean;
-    label: string;
-    min?: string;
-    onDay: (day: string | null) => void;
-    onInvalid?: (invalid: boolean) => void;
+    finalFocus: () => HTMLElement | null;
+    onClose: () => void;
+    open: boolean;
 }) {
+    const { cancel, dialog } = useIntlayer("dashboard-goals");
+    const { open: openAccount } = useAccountFlows();
     return (
-        <DateField
-            ariaLabel={label}
-            footer={footer}
-            invalid={invalid}
-            min={min}
-            onInvalid={onInvalid}
-            onValue={onDay}
-            optional
-            value={day}
-        />
+        <GoalDialog
+            finalFocus={finalFocus}
+            footer={
+                <>
+                    <Button onClick={onClose} type="button" variant="outline">
+                        {cancel}
+                    </Button>
+                    <Button
+                        onClick={() => {
+                            onClose();
+                            openAccount({ kind: "create", type: "bank" });
+                        }}
+                        type="button"
+                        variant="default"
+                    >
+                        {dialog.createAccount}
+                    </Button>
+                </>
+            }
+            onClose={onClose}
+            open={open}
+            title={dialog.newTitle}
+        >
+            <Field className="gap-1.5">
+                <FieldLabel>{dialog.account}</FieldLabel>
+                <Select disabled items={[]} value={null}>
+                    <SelectTrigger aria-label={dialog.account.value}>
+                        <SelectValue placeholder={dialog.noAccounts.value} />
+                    </SelectTrigger>
+                </Select>
+            </Field>
+            <p className="text-muted-foreground text-app-label leading-5">{dialog.noAccountsBody}</p>
+        </GoalDialog>
     );
 }
 
-function GoalDateField({
+function LockedAccount({ row }: { row: Pick<AccountRow, "name"> }) {
+    const { dialog } = useIntlayer("dashboard-goals");
+    return <PreviewRow label={dialog.account}>{row.name}</PreviewRow>;
+}
+
+function DeadlineTabs({ onPick, value }: { onPick: (next: "none" | "date") => void; value: "none" | "date" }) {
+    const { dialog } = useIntlayer("dashboard-goals");
+    return (
+        <Tabs
+            className="gap-0"
+            onValueChange={(next) => {
+                if (next === "none" || next === "date") {
+                    onPick(next);
+                }
+            }}
+            value={value}
+        >
+            <TabsList aria-label={dialog.deadline.value} className="bg-app-fill w-full p-1" size="input">
+                <TabsTrigger
+                    className="flex-1 duration-(--duration-app-dissolve) ease-(--ease-app-dissolve)"
+                    value="none"
+                >
+                    {dialog.noDeadline}
+                </TabsTrigger>
+                <TabsTrigger
+                    className="flex-1 duration-(--duration-app-dissolve) ease-(--ease-app-dissolve)"
+                    value="date"
+                >
+                    {dialog.byDate}
+                </TabsTrigger>
+            </TabsList>
+        </Tabs>
+    );
+}
+
+function DeadlineField({
     bad,
     day,
-    footer,
+    focusRef,
     label,
-    labelText,
     min,
     onDay,
     onInvalid,
 }: {
     bad: boolean;
     day: string | null;
-    footer?: ReactNode;
-    label: ReactNode;
-    labelText: string;
+    focusRef: RefObject<HTMLDivElement | null>;
+    label: string;
     min?: string;
     onDay: (day: string | null) => void;
     onInvalid: (invalid: boolean) => void;
 }) {
     const { dateRequired } = useIntlayer("dashboard-goals");
     return (
-        <Field invalid={bad}>
-            <Field.Label className={LABEL}>{label}</Field.Label>
-            <TargetDayField
-                day={day}
-                footer={footer}
-                invalid={bad}
-                label={labelText}
-                min={min}
-                onDay={onDay}
-                onInvalid={onInvalid}
-            />
-            {bad ? <Field.Error match>{dateRequired}</Field.Error> : null}
+        <Field className="gap-1.5" data-invalid={bad ? true : undefined}>
+            <FieldLabel>{label}</FieldLabel>
+            <div ref={focusRef}>
+                {day === null ? (
+                    <DateField
+                        ariaLabel={label}
+                        invalid={bad}
+                        min={min}
+                        onInvalid={onInvalid}
+                        onValue={(next) => onDay(next)}
+                        optional
+                        value={null}
+                    />
+                ) : (
+                    <DateField
+                        ariaLabel={label}
+                        invalid={bad}
+                        min={min}
+                        onInvalid={onInvalid}
+                        onValue={(next) => onDay(next)}
+                        value={day}
+                    />
+                )}
+            </div>
+            {bad ? <FieldError>{dateRequired}</FieldError> : null}
         </Field>
     );
 }
@@ -286,72 +282,39 @@ function useSaveGoal({
     view: GoalView | null;
 }) {
     const { ledger } = useDashboard();
-    const committer = useLedgerCommitter();
-    const { dialog, toast: toastCopy } = useIntlayer("dashboard-goals");
-    const commit = (row: Parameters<typeof committer.commit>[0][number], saved: string) => {
-        void committer.commit([row], { failed: dialog.saveFailed.value, saved });
-        onClose();
-    };
-    return ({ account, day, name, target }: SaveDraft, at: number) => {
+    const committer = useGoalCommitter();
+    const copy = useIntlayer("dashboard-goals");
+    const save = ({ account, day, name, target }: SaveDraft, at: number) => {
+        if (!view && !account.exact) {
+            onSwitch({ account: account.name, currency: account.currency, kind: "unvalued" });
+            return true;
+        }
         const { books } = committer.current();
         const kept = view && day !== null && day === view.targetDay ? view.goal.targetDate : null;
         const targetDate = day === null ? null : (kept ?? targetInstant(ledger, day));
         const named = name.trim() === "" ? account.name : name.trim();
-        if (view) {
-            const row = editedGoal(books, view.goal, { name: named, targetAmount: target, targetDate }, at);
-            if (row !== null) {
-                commit(row, toastCopy.saved.value);
-            }
-            return row !== null;
+        const values = { name: named, targetAmount: target, targetDate };
+        const row = view
+            ? editedGoal(books, view.goal, values, at)
+            : createdGoal(
+                  books,
+                  { ...values, accountId: account.id, currency: ledger.currency, startAmount: account.value },
+                  crypto.randomUUID(),
+                  at
+              );
+        const failed = copy.dialog.saveFailed({ name: named }).value;
+        if (!row) {
+            committer.setError(failed);
+            return false;
         }
-        if (!account.exact) {
-            onSwitch({ account: account.name, kind: "unvalued" });
-            return true;
+        const saved = view ? copy.toast.saved({ name: named }).value : copy.toast.created({ name: named }).value;
+        if (!committer.commit([row], { failed, saved })) {
+            return false;
         }
-        const draft = {
-            accountId: account.id,
-            currency: ledger.currency,
-            name: named,
-            startAmount: account.value,
-            targetAmount: target,
-            targetDate,
-        };
-        const row = createdGoal(books, draft, crypto.randomUUID(), at);
-        if (row !== null) {
-            commit(row, toastCopy.created.value);
-        }
-        return row !== null;
+        onClose();
+        return true;
     };
-}
-
-function AccountField({
-    invalid,
-    onPick,
-    rows,
-    value,
-    view,
-}: {
-    invalid: boolean;
-    onPick: (id: string) => void;
-    rows: readonly AccountRow[];
-    value: string | null;
-    view: GoalView | null;
-}) {
-    const { dialog } = useIntlayer("dashboard-goals");
-    return (
-        <Field invalid={invalid}>
-            <Field.Label className={LABEL}>{dialog.account}</Field.Label>
-            {view ? (
-                <>
-                    <Locked row={view.account} />
-                    <Field.Description className="text-app-caption!">{dialog.accountLocked}</Field.Description>
-                </>
-            ) : (
-                <AccountPick onPick={onPick} rows={rows} value={value} />
-            )}
-            {invalid ? <Field.Error match>{dialog.accountRequired}</Field.Error> : null}
-        </Field>
-    );
+    return { error: committer.error, save };
 }
 
 function FormFooter({
@@ -369,24 +332,24 @@ function FormFooter({
 }) {
     const { cancel, dialog } = useIntlayer("dashboard-goals");
     return (
-        <Dialog.Footer className="flex-wrap">
+        <>
             {view ? (
                 <Button
-                    className="text-destructive me-auto max-sm:w-full"
+                    className="text-destructive me-auto px-2 max-sm:px-0"
                     onClick={() => onSwitch({ goalId: view.id, kind: "delete" })}
-                    variant="secondary"
+                    type="button"
+                    variant="ghost"
                 >
-                    <Glyph icon={Delete02Icon} size={16} />
                     {dialog.deleteGoal}
                 </Button>
             ) : null}
-            <Button onClick={onClose} variant="secondary">
+            <Button onClick={onClose} type="button" variant="outline">
                 {cancel}
             </Button>
-            <Button className={dim ? "opacity-50" : undefined} form={formId} type="submit">
+            <Button className={dim ? "opacity-50" : undefined} form={formId} type="submit" variant="default">
                 {view ? dialog.saveGoal : dialog.setGoal}
             </Button>
-        </Dialog.Footer>
+        </>
     );
 }
 
@@ -406,14 +369,21 @@ function FormPreview({
     view: GoalView | null;
 }) {
     const { ledger } = useDashboard();
-    const { columns, dialog } = useIntlayer("dashboard-goals");
+    const { dialog, panel } = useIntlayer("dashboard-goals");
     const format = useGoalMoney();
-    const percent = wholePercentFormat(useNumberLocale());
     if (view && !view.comparable) {
         return null;
     }
-    if (day === null || datedWrong) {
+    if (datedWrong) {
         return null;
+    }
+    const currency = view ? view.savedCurrency : ledger.currency;
+    if (day === null) {
+        return (
+            <div className="border-t pt-3">
+                <PreviewRow label={dialog.holdsTodayLabel}>{format(saved, currency)}</PreviewRow>
+            </div>
+        );
     }
     const goalTarget = view ? editedTarget(ledger, view, target) : target;
     const asked = view
@@ -423,124 +393,203 @@ function FormPreview({
         return null;
     }
     if (asked.reached) {
-        return <Hint>{dialog.already({ account: account.name })}</Hint>;
+        return (
+            <div className="border-t pt-3">
+                <PreviewRow label={dialog.already({ account: account.name })}>{format(saved, currency)}</PreviewRow>
+            </div>
+        );
     }
-    const fraction = view ? asked.fraction : Math.min(1, saved / goalTarget);
     const need = monthlyNeed(ledger, asked.remaining, day);
-    const perMonth = format(need.monthly, ledger.currency);
-    const { months } = need;
-    let note: ReactNode = dialog.dueNow;
-    if (months === 1) {
-        note = dialog.perMonthLeftOne;
-    } else if (months > 1) {
-        note = dialog.perMonthLeft({ count: months });
-    }
     return (
         <div className="border-t pt-3">
-            <small className="text-muted-foreground text-app-caption">
-                {view ? dialog.committingLabel : dialog.youNeed}
-            </small>
-            <p className="mt-0.5 flex flex-wrap items-baseline gap-2">
-                <b className="dash-figure text-app-title font-semibold">{perMonth}</b>
-                <small className="text-muted-foreground text-app-caption">{note}</small>
-            </p>
-            <div className="mt-1.5 flex flex-col gap-1.5">
-                <GoalBar tone="income" reached={false} value={fraction} />
-                <div className="text-app-caption flex items-baseline justify-between gap-3">
-                    <span className="text-muted-foreground">{columns.saved}</span>
-                    <span className="dash-figure">
-                        {format(saved, ledger.currency)}{" "}
-                        <span className="text-muted-foreground">{percent(Math.min(1, fraction))}</span>
-                    </span>
-                </div>
-            </div>
+            <PreviewRow label={panel.neededAMonth}>{format(need.monthly, ledger.currency)}</PreviewRow>
         </div>
     );
 }
 
-const nowMs = () => Date.now();
+const initialTabOf = (deadline: boolean, view: GoalView | null): "none" | "date" => {
+    if (deadline) {
+        return "date";
+    }
+    return view && view.targetDay === null ? "none" : "date";
+};
 
-function paceOf({
-    date,
-    day,
-    format,
-    ledger,
-    saved,
-    target,
-    view,
-}: {
-    date: ReturnType<typeof useDateFormat>;
-    day: string | null;
-    format: (amount: number, currency: string) => string;
-    ledger: ReturnType<typeof useDashboard>["ledger"];
-    saved: number;
-    target: number;
-    view: GoalView | null;
-}) {
-    if (day === null) {
-        return null;
-    }
-    const goalTarget = view ? editedTarget(ledger, view, target) : target;
-    if (goalTarget <= saved) {
-        return null;
-    }
-    const need = monthlyNeed(ledger, goalTarget - saved, day);
-    return need.monthly > 0
-        ? { amount: format(need.monthly, ledger.currency), date: date.monthYear(day.slice(0, 7)) }
-        : null;
+function useGoalDraft(today: string, view: GoalView | null, deadline: boolean) {
+    const initialDay = view ? view.targetDay : addDays(today, DEFAULT_SPAN_DAYS);
+    const [day, setDay] = useState<string | null>(initialDay);
+    const [tab, setTab] = useState<"none" | "date">(() => initialTabOf(deadline, view));
+    const lastDay = useRef<string | null>(initialDay ?? addDays(today, DEFAULT_SPAN_DAYS));
+    const pickTab = (next: "none" | "date") => {
+        if (next === "none") {
+            setTab("none");
+            setDay(null);
+            return;
+        }
+        setTab("date");
+        if (day === null) {
+            setDay(lastDay.current ?? addDays(today, DEFAULT_SPAN_DAYS));
+        }
+    };
+    const pickDay = (next: string | null) => {
+        setDay(next);
+        if (next !== null) {
+            lastDay.current = next;
+        }
+    };
+    return { day, pickDay, pickTab, tab };
 }
 
-function TargetField({
-    amount,
-    autoFocus,
-    currency,
-    error,
-    errorId,
-    errorText,
-    label,
-    onAmount,
-    onDraft,
+function AccountSection({
+    accountId,
+    invalid,
+    onPick,
+    rows,
+    view,
 }: {
-    amount: number | null;
-    autoFocus: boolean;
-    currency: string;
-    error: boolean;
-    errorId: string;
-    errorText: ReactNode;
-    label: ReactNode;
-    onAmount: (amount: number | null) => void;
-    onDraft: (pending: boolean) => void;
+    accountId: string | null;
+    invalid: boolean;
+    onPick: (id: string) => void;
+    rows: readonly AccountRow[];
+    view: GoalView | null;
 }) {
+    const { dialog } = useIntlayer("dashboard-goals");
+    if (view) {
+        return <LockedAccount row={view.account} />;
+    }
     return (
-        <Field invalid={error}>
-            <MoneyField
-                label={label}
-                className={`${FIELD} max-w-none ${error ? "border-destructive" : ""}`}
-                codes={[currency]}
-                describedBy={error ? errorId : undefined}
-                invalid={error}
-                onBeforeInput={figuresOnly}
-                onDraft={onDraft}
-                onValueChange={(next) => onAmount(next.amount)}
-                ref={autoFocus ? focusAmount : undefined}
-                value={{ amount, code: currency }}
-            />
-            {error ? (
-                <Field.Error id={errorId} match role="alert">
-                    {errorText}
-                </Field.Error>
-            ) : null}
+        <Field className="gap-1.5" data-invalid={invalid ? true : undefined}>
+            <FieldLabel>{dialog.account}</FieldLabel>
+            <AccountPick invalid={invalid} onPick={onPick} rows={rows} value={accountId} />
+            {invalid ? <FieldError>{dialog.accountRequired}</FieldError> : null}
         </Field>
     );
 }
 
-function GoalForm({
-    onClose,
-    onSwitch,
+function GoalDeadlineSection({
+    bad,
+    day,
+    focusRef,
+    min,
+    onDay,
+    onInvalid,
+    onPick,
+    tab,
+}: {
+    bad: boolean;
+    day: string | null;
+    focusRef: RefObject<HTMLDivElement | null>;
+    min: string;
+    onDay: (day: string | null) => void;
+    onInvalid: (invalid: boolean) => void;
+    onPick: (next: "none" | "date") => void;
+    tab: "none" | "date";
+}) {
+    const { dialog } = useIntlayer("dashboard-goals");
+    return (
+        <>
+            <DeadlineTabs onPick={onPick} value={tab} />
+            {tab === "date" ? (
+                <div className="app-goal-tab">
+                    <DeadlineField
+                        bad={bad}
+                        day={day}
+                        focusRef={focusRef}
+                        label={dialog.deadline.value}
+                        min={min}
+                        onDay={onDay}
+                        onInvalid={onInvalid}
+                    />
+                </div>
+            ) : null}
+        </>
+    );
+}
+
+function GoalPreview({
+    account,
+    datedWrong,
+    day,
+    pending,
+    saved,
+    target,
     view,
 }: {
+    account: AccountRow | null;
+    datedWrong: boolean;
+    day: string | null;
+    pending: boolean;
+    saved: number;
+    target: number;
+    view: GoalView | null;
+}) {
+    if (!account || target <= 0 || pending) {
+        return null;
+    }
+    return (
+        <FormPreview account={account} datedWrong={datedWrong} day={day} saved={saved} target={target} view={view} />
+    );
+}
+
+function submitGoalForm({
+    account,
+    amountDraft,
+    dateIncomplete,
+    dateInvalid,
+    day,
+    name,
+    once,
+    problems,
+    save,
+    setTried,
+    target,
+}: {
+    account: AccountRow | null;
+    amountDraft: { pending: boolean };
+    dateIncomplete: boolean;
+    dateInvalid: { current: boolean };
+    day: string | null;
+    name: string;
+    once: ReturnType<typeof useSubmitOnce>;
+    problems: ReturnType<typeof draftProblems>;
+    save: ReturnType<typeof useSaveGoal>["save"];
+    setTried: (tried: boolean) => void;
+    target: number | null;
+}) {
+    setTried(true);
+    if (problems.length > 0 || dateInvalid.current || dateIncomplete || !account || amountDraft.pending) {
+        return;
+    }
+    if (!once.claim()) {
+        return;
+    }
+    const done = save({ account, day, name, target: target ?? 0 }, Date.now());
+    if (!done) {
+        once.release();
+    }
+}
+
+const savedOf = (view: GoalView | null, account: AccountRow | null) =>
+    view ? view.saved : Math.max(0, account?.value ?? 0);
+
+const formDim = (shown: readonly string[], target: number | null, dateIncomplete: boolean, pending: boolean) =>
+    shown.length > 0 || target === null || dateIncomplete || pending;
+
+const dateBadOf = (dateShownInvalid: boolean, shown: readonly string[], tried: boolean, dateIncomplete: boolean) =>
+    dateShownInvalid || shown.includes("date") || (tried && dateIncomplete);
+
+function GoalForm({
+    deadline = false,
+    finalFocus,
+    onClose,
+    onSwitch,
+    open,
+    view,
+}: {
+    deadline?: boolean;
+    finalFocus: () => HTMLElement | null;
     onClose: () => void;
     onSwitch: (flow: GoalFlow) => void;
+    open: boolean;
     view: GoalView | null;
 }) {
     const { ledger } = useDashboard();
@@ -548,131 +597,163 @@ function GoalForm({
     const { dialog } = copy;
     const format = useGoalMoney();
     const formId = useId();
-    const amountErrorId = useId();
-    const save = useSaveGoal({ onClose, onSwitch, view });
+    const { error, save } = useSaveGoal({ onClose, onSwitch, view });
     const once = useSubmitOnce();
-    const date = useDateFormat();
     const amountDraft = useAmountDraft();
     const rows = useAccountRows();
     const [accountId, setAccountId] = useState(view?.account.id ?? rows[0]?.id ?? null);
     const [name, setName] = useState(view?.name ?? "");
-    const [day, setDay] = useState<string | null>(view ? view.targetDay : addDays(ledger.today, DEFAULT_SPAN_DAYS));
+    const { day, pickDay, pickTab, tab } = useGoalDraft(ledger.today, view, deadline);
     const [tried, setTried] = useState(false);
-    const [failed, setFailed] = useState(false);
     const dateInvalid = useRef(false);
     const [dateShownInvalid, setDateShownInvalid] = useState(false);
+    const deadlineRef = useRef<HTMLDivElement>(null);
+    const nameRef = useRef<HTMLInputElement>(null);
+    const targetRef = useRef<HTMLDivElement>(null);
     const onDateInvalid = (invalid: boolean) => {
         dateInvalid.current = invalid;
         setDateShownInvalid((last) => (last === invalid ? last : invalid));
+    };
+    const initialFocus = () => {
+        if (deadline) {
+            return deadlineRef.current?.querySelector<HTMLButtonElement>("button") ?? null;
+        }
+        if (view) {
+            return nameRef.current;
+        }
+        return targetRef.current?.querySelector<HTMLInputElement>("input") ?? null;
     };
     const account = rows.find((row) => row.id === accountId) ?? view?.account ?? null;
     const currency = view?.goal.currency ?? ledger.currency;
     const [target, setTarget] = useState<number | null>(view?.goal.targetAmount ?? null);
     if (!view && rows.length === 0) {
-        return <NoAccounts onClose={onClose} />;
+        return <NoAccounts finalFocus={finalFocus} onClose={onClose} open={open} />;
     }
     const problems = draftProblems(ledger, { accountId, amount: target, currency, day, name }, view?.targetDay ?? null);
     const shown = tried ? problems : [];
+    const dateIncomplete = tab === "date" && day === null;
     const zero = format(0, currency);
-    const saved = view ? view.saved : Math.max(0, account?.value ?? 0);
-    const pace = paceOf({ date, day, format, ledger, saved, target: target ?? 0, view });
-    const submit = (at: number) => {
-        setTried(true);
-        if (problems.length === 0 && !dateInvalid.current && account) {
-            if (!once.claim()) {
-                return;
-            }
-            const done = save({ account, day, name, target: target ?? 0 }, at);
-            setFailed(!done);
-            if (!done) {
-                once.release();
-            }
-        }
-    };
-    const dim = shown.length > 0 || target === null;
+    const saved = savedOf(view, account);
+    const dim = formDim(shown, target, dateIncomplete, amountDraft.pending);
+    const dateBad = dateBadOf(dateShownInvalid, shown, tried, dateIncomplete);
     const onSubmit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
-        submit(nowMs());
+        submitGoalForm({
+            account,
+            amountDraft,
+            dateIncomplete,
+            dateInvalid,
+            day,
+            name,
+            once,
+            problems,
+            save,
+            setTried,
+            target,
+        });
     };
     return (
-        <FlowDialog label={view ? dialog.editTitle : dialog.newTitle}>
-            <Dialog.Body className="min-w-0!">
-                <form className="flex min-w-0 flex-col gap-3.5" id={formId} noValidate onSubmit={onSubmit}>
-                    <AccountField
-                        invalid={shown.includes("account")}
-                        onPick={setAccountId}
-                        rows={rows}
-                        value={accountId}
-                        view={view}
+        <GoalDialog
+            finalFocus={finalFocus}
+            footer={<FormFooter dim={dim} formId={formId} onClose={onClose} onSwitch={onSwitch} view={view} />}
+            initialFocus={initialFocus}
+            onClose={onClose}
+            open={open}
+            title={view ? dialog.editTitle : dialog.newTitle}
+        >
+            <form className="flex min-w-0 flex-col gap-3" id={formId} noValidate onSubmit={onSubmit}>
+                <AccountSection
+                    accountId={accountId}
+                    invalid={shown.includes("account")}
+                    onPick={setAccountId}
+                    rows={rows}
+                    view={view}
+                />
+                <Field className="gap-1.5">
+                    <FieldLabel htmlFor={`${formId}-name`}>{dialog.name}</FieldLabel>
+                    <Input
+                        id={`${formId}-name`}
+                        onChange={(event) => setName(event.target.value)}
+                        placeholder={account?.name}
+                        ref={nameRef}
+                        value={name}
                     />
-                    <Field>
-                        <Field.Label className={LABEL}>{dialog.name}</Field.Label>
-                        <Input
-                            autoFocus={Boolean(view)}
-                            className="h-9.5"
-                            onChange={(event) => setName(event.target.value)}
-                            placeholder={account?.name}
-                            value={name}
-                        />
-                    </Field>
-                    <div className="grid min-w-0 grid-cols-1 gap-3">
-                        <TargetField
-                            amount={target}
-                            autoFocus={!view}
-                            currency={currency}
-                            error={shown.includes("amount")}
-                            errorId={amountErrorId}
-                            errorText={copy.amountRequired({ zero })}
-                            label={dialog.amount}
-                            onAmount={setTarget}
-                            onDraft={amountDraft.report}
-                        />
-                        <GoalDateField
-                            bad={dateShownInvalid || shown.includes("date")}
-                            day={day}
-                            footer={pace === null ? undefined : dialog.pace(pace)}
-                            label={dialog.by}
-                            labelText={dialog.by.value}
-                            min={addDays(ledger.today, 1)}
-                            onDay={setDay}
-                            onInvalid={onDateInvalid}
-                        />
-                    </div>
-                    {account && (target ?? 0) > 0 && !amountDraft.pending ? (
-                        <FormPreview
-                            account={account}
-                            datedWrong={problems.includes("date")}
-                            day={day}
-                            saved={saved}
-                            target={target ?? 0}
-                            view={view}
-                        />
-                    ) : null}
-                    {failed ? (
-                        <p className="text-destructive text-app-caption" role="alert">
-                            {dialog.saveFailed}
-                        </p>
-                    ) : null}
-                </form>
-            </Dialog.Body>
-            <FormFooter dim={dim} formId={formId} onClose={onClose} onSwitch={onSwitch} view={view} />
-        </FlowDialog>
+                </Field>
+                <div ref={targetRef}>
+                    <GoalMoneyField
+                        amount={target}
+                        currency={currency}
+                        error={shown.includes("amount") ? copy.amountRequired({ zero }) : null}
+                        invalid={shown.includes("amount")}
+                        label={dialog.target}
+                        onAmount={setTarget}
+                        onDraft={amountDraft.report}
+                        requiredMessage={copy.amountRequired({ zero })}
+                    />
+                </div>
+                <GoalDeadlineSection
+                    bad={dateBad}
+                    day={day}
+                    focusRef={deadlineRef}
+                    min={addDays(ledger.today, 1)}
+                    onDay={pickDay}
+                    onInvalid={onDateInvalid}
+                    onPick={(next) => {
+                        onDateInvalid(false);
+                        pickTab(next);
+                    }}
+                    tab={tab}
+                />
+                <GoalPreview
+                    account={account}
+                    datedWrong={problems.includes("date")}
+                    day={day}
+                    pending={amountDraft.pending}
+                    saved={saved}
+                    target={target ?? 0}
+                    view={view}
+                />
+                {error ? <FieldError>{error}</FieldError> : null}
+            </form>
+        </GoalDialog>
     );
 }
 
-function Unvalued({ account, onClose }: { account: string; onClose: () => void }) {
+function Unvalued({
+    account,
+    currency,
+    finalFocus,
+    onClose,
+    open,
+}: {
+    account: string;
+    currency: string;
+    finalFocus: () => HTMLElement | null;
+    onClose: () => void;
+    open: boolean;
+}) {
     const { dialog } = useIntlayer("dashboard-goals");
     return (
-        <FlowDialog label={dialog.unvaluedTitle}>
-            <Dialog.Body className="min-w-0!">
-                <Dialog.Description className="text-wrap">{dialog.unvaluedBody({ account })}</Dialog.Description>
-            </Dialog.Body>
-            <Dialog.Footer className="flex-wrap">
-                <Button onClick={onClose}>{dialog.ok}</Button>
-            </Dialog.Footer>
-        </FlowDialog>
+        <GoalDialog
+            finalFocus={finalFocus}
+            footer={
+                <Button onClick={onClose} type="button">
+                    {dialog.ok}
+                </Button>
+            }
+            onClose={onClose}
+            open={open}
+            showCloseButton={false}
+            title={dialog.unvaluedTitle}
+        >
+            <p className="text-muted-foreground text-app-body text-wrap">
+                {dialog.unvaluedBody({ account, currency })}
+            </p>
+        </GoalDialog>
     );
 }
+
+const nowMs = () => Date.now();
 
 function DeleteGoal({
     finalFocus,
@@ -685,114 +766,106 @@ function DeleteGoal({
     open: boolean;
     view: GoalView;
 }) {
-    const committer = useLedgerCommitter();
-    const { cancel, delete: copy, detail } = useIntlayer("dashboard-goals");
+    const committer = useLedgerCommitter({ holdMs: 6000, tone: "success" });
+    const [error, setError] = useState<string | null>(null);
+    const { cancel, delete: copy } = useIntlayer("dashboard-goals");
     const once = useSubmitOnce();
-    const format = useGoalMoney();
     const navigate = useNavigate();
     const onDetail = useLocation({ select: (location) => location.pathname.startsWith("/goals/") });
     const remove = () => {
         if (!once.claim()) {
             return;
         }
+        const failed = copy.failed({ name: view.name }).value;
+        try {
+            committer.commitWithUndo([deletedGoal(view.goal, nowMs())], {
+                failed,
+                text: copy.toast({ name: view.name }).value,
+            });
+        } catch {
+            setError(failed);
+            once.release();
+            return;
+        }
         onClose();
-        committer.commitWithUndo([deletedGoal(view.goal, nowMs())], {
-            after: onDetail
-                ? navigate({ to: "/goals", viewTransition: viewTransition("push-left", { back: true }) })
-                : undefined,
-            failed: copy.failed.value,
-            text: copy.toast.value,
-        });
+        if (onDetail) {
+            void navigate({ to: "/goals", viewTransition: viewTransition("push-left", { back: true }) });
+        }
     };
     return (
-        <AlertDialog onOpenChange={(next) => next || onClose()} open={open}>
-            <AlertDialogContent finalFocus={finalFocus} tone="destructive">
-                <AlertDialog.Title>{copy.title({ name: view.name })}</AlertDialog.Title>
-                <AlertDialog.Description className="text-wrap">
-                    {copy.body({
-                        account: view.account.name,
-                        amount: format(view.account.balance, view.account.currency),
-                    })}
-                </AlertDialog.Description>
-                <div className="rounded-app-md flex items-center gap-2.5 border px-3 py-2.5">
-                    <GoalTile reached={view.progress.reached} />
-                    <b className="min-w-0 truncate font-medium">{view.name}</b>
-                    <span className="dash-figure text-muted-foreground text-app-caption ms-auto whitespace-nowrap">
-                        {format(view.saved, view.savedCurrency)}{" "}
-                        {detail.ofTarget({ amount: format(view.target, view.targetCurrency) })}
-                    </span>
-                </div>
-                <AlertDialog.Footer>
-                    <AlertDialog.Cancel>{cancel}</AlertDialog.Cancel>
-                    <AlertDialog.Action onClick={remove}>{copy.confirm}</AlertDialog.Action>
-                </AlertDialog.Footer>
-            </AlertDialogContent>
-        </AlertDialog>
+        <GoalConfirm
+            description={
+                <>
+                    {copy.body({ account: view.account.name })}
+                    {error ? (
+                        <span className="text-destructive block" role="alert">
+                            {error}
+                        </span>
+                    ) : null}
+                </>
+            }
+            finalFocus={finalFocus}
+            footer={
+                <>
+                    <Button onClick={onClose} type="button" variant="outline">
+                        {cancel}
+                    </Button>
+                    <Button onClick={remove} type="button" variant="destructive">
+                        {copy.confirm}
+                    </Button>
+                </>
+            }
+            onClose={onClose}
+            open={open}
+            title={copy.title({ name: view.name })}
+        />
     );
 }
 
-function TransferPreview({ added, after, view }: { added: number; after: number; view: GoalView }) {
+function TransferPreview({ after, view }: { after: number; view: GoalView }) {
     const { ledger } = useDashboard();
-    const { add } = useIntlayer("dashboard-goals");
+    const { add, pace } = useIntlayer("dashboard-goals");
     const format = useGoalMoney();
     const percent = wholePercentFormat(useNumberLocale());
-    const before = standingOf(view);
-    const reachedAfter = after >= view.target;
-    const afterStanding = reachedAfter ? null : standingAt(ledger, view, after);
-    const beforePercent = Math.round(Math.min(PERCENT, Math.max(0, (view.saved / view.target) * PERCENT)));
-    const afterPercent = Math.round(Math.min(PERCENT, Math.max(0, (after / view.target) * PERCENT)));
-    const addedShare = Math.max(0, afterPercent - beforePercent);
-    const beforeKind = before === null ? null : before.kind;
-    const afterKind = afterStanding === null ? null : afterStanding.kind;
-    const standingChanged = beforeKind !== afterKind || standingAmount(before) !== standingAmount(afterStanding);
-    let afterBadge: ReactNode = null;
-    if (reachedAfter) {
-        afterBadge = <ReachedBadge />;
-    } else if (afterStanding) {
-        afterBadge = <PaceBadge standing={afterStanding} />;
-    }
+    const progress =
+        view.targetDay === null ? null : demand(ledger, after, view.start, view.startDay, view.target, view.targetDay);
+    const fraction = Math.min(1, Math.max(0, progress?.fraction ?? after / view.target));
+    const even = progress?.standing ? Math.min(1, Math.max(0, progress.standing.expected / view.target)) : null;
+    const reached = progress?.reached ?? after >= view.target;
+    const remaining = Math.max(0, view.target - after);
     return (
-        <div className="app-rise-in flex flex-col gap-2 border-t pt-3">
-            <small className="text-muted-foreground text-app-caption">{add.afterThis}</small>
-            <p className="-mt-1 flex flex-wrap items-baseline gap-2">
-                <b className="dash-figure text-app-title font-semibold">{format(after, view.savedCurrency)}</b>
-                <small className="dash-figure text-muted-foreground text-app-caption">
-                    {add.afterOfTarget({
-                        percent: percent(afterPercent / PERCENT),
-                        target: format(view.target, view.targetCurrency),
-                    })}
-                </small>
-            </p>
-            <div className="bg-app-fill flex h-2 overflow-hidden rounded-full">
-                <i className="bg-app-tint block h-full" style={{ width: `${beforePercent}%` }} />
-                <i className="bg-app-income block h-full" style={{ width: `${addedShare}%` }} />
+        <div className="app-rise-in flex flex-col gap-2 pt-1">
+            <div className="bg-app-strong rounded-app-xs relative h-1.5 overflow-hidden">
+                <i
+                    className="bg-app-ink block h-full rounded-[inherit] transition-[width] duration-(--duration-app-dissolve) ease-(--ease-app-dissolve)"
+                    style={{ width: `${fraction * 100}%` }}
+                />
+                {even === null ? null : (
+                    <i
+                        className="bg-app-ink absolute top-1/2 h-3.5 w-0.5 -translate-y-1/2"
+                        style={{ left: `calc(${even * 100}% - 1px)`, boxShadow: "0 0 0 1px var(--color-app-bg)" }}
+                    />
+                )}
             </div>
-            <div className="text-app-caption flex items-baseline justify-between gap-3">
-                <span className="text-muted-foreground">{add.before}</span>
-                <span className="dash-figure">
-                    {format(view.saved, view.savedCurrency)}{" "}
-                    <span className="text-muted-foreground">{percent(beforePercent / PERCENT)}</span>
-                </span>
-            </div>
-            {view.targetDay === null ? null : (
-                <div className="text-app-caption flex items-center justify-between gap-3">
-                    <span className="text-muted-foreground">{add.standing}</span>
-                    <span className="flex flex-wrap items-center justify-end gap-1.5">
-                        {standingChanged && before ? <PaceBadge standing={before} /> : null}
-                        {standingChanged ? (
-                            <span aria-hidden className="text-muted-foreground">
-                                →
+            <div className="flex flex-col">
+                <PreviewRow label={add.balanceAfter}>{format(after, view.savedCurrency)}</PreviewRow>
+                {reached ? (
+                    <PreviewRow
+                        label={
+                            <span className="text-app-ink flex items-center gap-1.5">
+                                <Glyph icon={Tick02Icon} size={14} />
+                                {pace.reached}
                             </span>
-                        ) : null}
-                        {afterBadge}
-                        <span className="dash-figure text-app-income">
-                            {format(added, view.savedCurrency, "always")}
+                        }
+                    >
+                        <span className="inline-block animate-[app-badge-tick_var(--duration-app-dissolve)_var(--ease-app-dissolve)_200ms_both]">
+                            {percent(1)}
                         </span>
-                    </span>
-                </div>
-            )}
-            {reachedAfter ? <p className="text-app-income text-app-caption">{add.reached}</p> : null}
-            <p className="text-muted-foreground text-app-caption">{add.note}</p>
+                    </PreviewRow>
+                ) : (
+                    <PreviewRow label={add.toGo}>{format(remaining, view.targetCurrency)}</PreviewRow>
+                )}
+            </div>
         </div>
     );
 }
@@ -801,82 +874,380 @@ function TransferPreview({ added, after, view }: { added: number; after: number;
 const showTransferPreview = (arriving: number, error: ReactNode, comparable: boolean, pending: boolean) =>
     !pending && arriving > 0 && error === null && comparable;
 
-const submitDimmed = (error: ReactNode, sent: number | null, pending: boolean) =>
-    error !== null || (sent ?? 0) <= 0 || pending;
+interface DraftState {
+    pending: boolean;
+    report: (pending: boolean) => void;
+}
 
-/** A transfer field's text as the number it holds; empty stays null. */
-const amountOfText = (text: string, currency: string) =>
-    text.trim() === "" ? null : parseAmount(text, decimalsFor(currency));
+const handPairOf = (values: NewTransferValues, sent: number | null, arrived: number | null) => {
+    if (!values.arrivedByHand) {
+        return null;
+    }
+    if (values.handRate !== null) {
+        return values.handRate;
+    }
+    return (sent ?? 0) > 0 && (arrived ?? 0) > 0 ? (arrived ?? 0) / (sent ?? 0) : null;
+};
 
-function AddMoney({ onClose, view }: { onClose: () => void; view: GoalView }) {
+const sourceNameOf = (fromCurrency: string, intoCurrency: string, official: string) =>
+    [fromCurrency, intoCurrency].includes("VES") ? "BCV" : official;
+
+function amountErrorOf({
+    add,
+    copy,
+    format,
+    from,
+    fromCurrency,
+    overdrawn,
+    problem,
+}: {
+    add: ReturnType<typeof useIntlayer<"dashboard-goals">>["add"];
+    copy: ReturnType<typeof useIntlayer<"dashboard-goals">>;
+    format: ReturnType<typeof useGoalMoney>;
+    from: AccountRow | null;
+    fromCurrency: string;
+    overdrawn: boolean;
+    problem: NewTransferProblem | "overdrawn" | null;
+}): ReactNode {
+    if (problem === "amount") {
+        return copy.amountRequired({ zero: format(0, fromCurrency) });
+    }
+    if ((problem === "overdrawn" || overdrawn) && from) {
+        return add.onlyHolds({ account: from.name, amount: format(from.balance, from.currency) });
+    }
+    return null;
+}
+
+const transferDim = (
+    amountError: ReactNode,
+    sent: number | null,
+    pending: boolean,
+    problem: NewTransferProblem | "overdrawn" | null
+) => amountError !== null || (sent ?? 0) <= 0 || pending || problem !== null;
+
+const submitLabelOf = ({
+    add,
+    currency,
+    dim,
+    format,
+    pending,
+    sent,
+}: {
+    add: ReturnType<typeof useIntlayer<"dashboard-goals">>["add"];
+    currency: string;
+    dim: boolean;
+    format: ReturnType<typeof useGoalMoney>;
+    pending: boolean;
+    sent: number | null;
+}) => {
+    if (!dim && (sent ?? 0) > 0 && !pending) {
+        return add.submit({ amount: format(sent ?? 0, currency) });
+    }
+    return add.submitEmpty;
+};
+
+function CombinedTransferField({
+    amountDraft,
+    amountError,
+    arrived,
+    arrivedDraft,
+    fromCurrency,
+    handPair,
+    intoCurrency,
+    locale,
+    official,
+    onChange,
+    onPick,
+    onRate,
+    onReset,
+    problem,
+    rateDraft,
+    rateReplaced,
+    sourceName,
+    sources,
+    to,
+    values,
+}: {
+    amountDraft: DraftState;
+    amountError: ReactNode;
+    arrived: number | null;
+    arrivedDraft: DraftState;
+    fromCurrency: string;
+    handPair: number | null;
+    intoCurrency: string;
+    locale: string;
+    official: number | null;
+    onChange: (next: NewTransferValues) => void;
+    onPick: (id: string) => void;
+    onRate: (pair: number) => void;
+    onReset: () => void;
+    problem: NewTransferProblem | "overdrawn" | null;
+    rateDraft: DraftState;
+    rateReplaced: number;
+    sourceName: string;
+    sources: ReturnType<typeof transferAccounts>;
+    to: AccountRow;
+    values: NewTransferValues;
+}) {
     const { ledger } = useDashboard();
-    const committer = useLedgerCommitter();
-    const { add, cancel, dialog } = useIntlayer("dashboard-goals");
-    const copy = useIntlayer("dashboard-goals");
+    const { add } = useIntlayer("dashboard-goals");
+    return (
+        <ExchangeField
+            amount={{
+                code: fromCurrency,
+                label: add.amount.value,
+                onChange: (text) => onChange(withSent(ledger, values, text, locale)),
+                onDraft: amountDraft.report,
+                text: values.sentText,
+            }}
+            error={amountError}
+            from={{
+                label: add.from.value,
+                onPick,
+                options: sources.map((row) => ({
+                    icon: <AccountTile account={accountLook(row)} size="sm" />,
+                    label: row.name,
+                    value: row.localId,
+                })),
+                value: values.fromId,
+            }}
+            rate={{
+                direction: quoteDirection(
+                    currencyPerUsd(ledger, fromCurrency, values.dateText),
+                    currencyPerUsd(ledger, intoCurrency, values.dateText)
+                ),
+                edited: values.arrivedByHand,
+                error: problem === "rateMissing" ? add.noRate : null,
+                officialAmount: amountDraft.pending ? null : arrivalAmount(ledger, values, official, locale),
+                officialPair: official,
+                officialSource: sourceName,
+                onDraft: rateDraft.report,
+                onPickSource: () => undefined,
+                onRate,
+                onReset,
+                pair: handPair ?? official,
+                replaceKey: rateReplaced,
+                sourceCode: fromCurrency,
+                sourceLabel: sourceName,
+                sourceOptions: [{ label: sourceName, value: "official" }],
+                sourceValue: "official",
+                targetCode: intoCurrency,
+            }}
+            result={{
+                code: intoCurrency,
+                label: add.arrives.value,
+                onChange: (text) => onChange(withArrived(ledger, values, text)),
+                onDraft: arrivedDraft.report,
+                replaceKey: rateReplaced,
+                text: values.arrivedText,
+                value: amountDraft.pending ? null : arrived,
+            }}
+            to={{
+                label: add.arrives.value,
+                onPick: () => undefined,
+                options: [
+                    {
+                        icon: <AccountTile account={to.look} size="sm" />,
+                        label: to.name,
+                        value: to.id,
+                    },
+                ],
+                value: to.id,
+            }}
+        />
+    );
+}
+
+function SeparateTransferFields({
+    amountDraft,
+    amountError,
+    arrived,
+    arrivedDraft,
+    crossed,
+    fromCurrency,
+    fromInvalid,
+    intoCurrency,
+    onAmount,
+    onArrived,
+    onPick,
+    problem,
+    sent,
+    sources,
+    values,
+}: {
+    amountDraft: DraftState;
+    amountError: ReactNode;
+    arrived: number | null;
+    arrivedDraft: DraftState;
+    crossed: boolean;
+    fromCurrency: string;
+    fromInvalid: boolean;
+    intoCurrency: string;
+    onAmount: (amount: number | null) => void;
+    onArrived: (amount: number | null) => void;
+    onPick: (id: string) => void;
+    problem: NewTransferProblem | "overdrawn" | null;
+    sent: number | null;
+    sources: ReturnType<typeof transferAccounts>;
+    values: NewTransferValues;
+}) {
+    const { add, amountRequired } = useIntlayer("dashboard-goals");
     const format = useGoalMoney();
+    return (
+        <>
+            <Field className="gap-1.5" data-invalid={fromInvalid ? true : undefined}>
+                <FieldLabel>{add.from}</FieldLabel>
+                <Select
+                    items={sources.map((row) => ({ label: row.name, value: row.localId }))}
+                    onValueChange={(next) => next !== null && onPick(next)}
+                    value={values.fromId}
+                >
+                    <SelectTrigger aria-invalid={fromInvalid || undefined} aria-label={add.from.value}>
+                        <SelectValue placeholder={add.noSourcePlaceholder.value} />
+                    </SelectTrigger>
+                    <SelectContent>
+                        {sources.map((row) => (
+                            <SelectItem className="data-selected:bg-app-fill" key={row.localId} value={row.localId}>
+                                <span className="flex w-full min-w-0 items-center justify-between gap-2">
+                                    <span className="min-w-0 truncate">{row.name}</span>
+                                    <span className="text-muted-foreground text-app-caption font-mono">
+                                        {row.currency}
+                                    </span>
+                                </span>
+                            </SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
+                {problem === "accounts" ? <FieldError>{add.noSource}</FieldError> : null}
+            </Field>
+            <GoalMoneyField
+                amount={sent}
+                currency={fromCurrency}
+                error={amountError}
+                invalid={Boolean(amountError)}
+                label={add.amount}
+                onAmount={onAmount}
+                onDraft={amountDraft.report}
+                requiredMessage={amountRequired({ zero: format(0, fromCurrency) })}
+            />
+            {crossed ? (
+                <GoalMoneyField
+                    amount={arrived}
+                    currency={intoCurrency}
+                    label={add.arrives}
+                    onAmount={onArrived}
+                    onDraft={arrivedDraft.report}
+                    requiredMessage={amountRequired({ zero: format(0, intoCurrency) })}
+                />
+            ) : null}
+        </>
+    );
+}
+
+function TransferDateField({
+    dayText,
+    onDay,
+    problem,
+}: {
+    dayText: string;
+    onDay: (day: string) => void;
+    problem: NewTransferProblem | "overdrawn" | null;
+}) {
+    const { add } = useIntlayer("dashboard-goals");
+    const invalid = problem === "date" || problem === "rateMissing";
+    return (
+        <Field className="gap-1.5" data-invalid={invalid ? true : undefined}>
+            <FieldLabel>{add.date}</FieldLabel>
+            <DateField ariaLabel={add.date.value} invalid={invalid} onValue={onDay} value={dayText} />
+            {problem === "rateMissing" ? <FieldError>{add.noRate}</FieldError> : null}
+        </Field>
+    );
+}
+
+function AddMoney({
+    finalFocus,
+    onClose,
+    open,
+    view,
+}: {
+    finalFocus: () => HTMLElement | null;
+    onClose: () => void;
+    open: boolean;
+    view: GoalView;
+}) {
+    const { ledger } = useDashboard();
+    const committer = useGoalCommitter();
+    const copy = useIntlayer("dashboard-goals");
+    const { add, cancel, dialog } = copy;
+    const format = useGoalMoney();
+    const locale = useNumberLocale();
     const formId = useId();
-    const amountErrorId = useId();
+    const amountRef = useRef<HTMLInputElement>(null);
     const once = useSubmitOnce();
     const amountDraft = useAmountDraft();
     const arrivedDraft = useAmountDraft();
+    const rateDraft = useAmountDraft();
     const [values, setValues] = useState<NewTransferValues>(() =>
         newTransferValues(ledger, view.account.id, 0, nowMs())
     );
-    const [sent, setSent] = useState<number | null>(null);
-    const [arrived, setArrived] = useState<number | null>(null);
     const [problem, setProblem] = useState<NewTransferProblem | "overdrawn" | null>(null);
+    const [rateReplaced, setRateReplaced] = useState(0);
     const rows = useAccountRows();
     const change = (next: NewTransferValues) => {
         setValues(next);
         setProblem(null);
     };
     const sources = transferAccounts(ledger.books).filter((row) => row.localId !== view.account.id);
-    const options = sources.map((row) => ({
-        icon: <AccountTile account={accountLook(row)} size="sm" />,
-        label: row.name,
-        value: row.localId,
-    }));
     const from = rows.find((row) => row.id === values.fromId) ?? null;
     const fromCurrency = from?.currency ?? ledger.currency;
     const intoCurrency = view.account.currency;
-    // The saved legs stay text, but the fields publish numbers; the text just carries them to the writers.
-    const commit = (next: NewTransferValues) => {
-        if (next.arrivedText !== values.arrivedText) {
-            setArrived(amountOfText(next.arrivedText, intoCurrency));
-        }
-        change(next);
-    };
+    const crossed = fromCurrency !== intoCurrency;
+    const sent = values.sentText.trim() === "" ? null : parseAmount(values.sentText, decimalsFor(fromCurrency));
+    const arrived =
+        values.arrivedText.trim() === "" ? null : parseAmount(values.arrivedText, decimalsFor(intoCurrency));
     const withSender = (amount: number | null) => {
-        setSent(amount);
-        commit(withSent(ledger, values, amount === null ? "" : plainAmount(amount, fromCurrency)));
+        change(withSent(ledger, values, amount === null ? "" : plainAmount(amount, fromCurrency), locale));
     };
     const withReceiver = (amount: number | null) => {
-        setArrived(amount);
         change(withArrived(ledger, values, amount === null ? "" : plainAmount(amount, intoCurrency)));
     };
     const rewire = (id: string) => {
-        const moved = rewired(ledger, values, id, view.account.id);
-        const nextCurrency = rows.find((row) => row.id === id)?.currency ?? ledger.currency;
-        setSent(amountOfText(moved.sentText, nextCurrency));
-        setArrived(amountOfText(moved.arrivedText, intoCurrency));
-        change(moved);
+        change(rewired(ledger, values, id, view.account.id));
     };
-    const input = newTransferInput(ledger, values);
+    const input = newTransferInput(ledger, values, "", locale);
     const arriving = input?.toAmount ?? 0;
     const overdrawn = from !== null && from.kind === "asset" && (sent ?? 0) > Math.max(0, from.balance);
-    const { added, after } = afterDeposit(ledger, view, arriving);
+    const { after } = afterDeposit(ledger, view, arriving);
     const [dayPart, timePart] = values.dateText.split("T");
     const dayText = dayPart ?? ledger.today;
     const time = timePart ?? "00:00";
+    const official = crossed ? marketRate(ledger, fromCurrency, intoCurrency, values.dateText) : null;
+    const handPair = handPairOf(values, sent, arrived);
+    const sourceName = sourceNameOf(fromCurrency, intoCurrency, add.official.value);
+    const combined = crossed && official !== null && from !== null;
+    const amountError = amountErrorOf({
+        add,
+        copy,
+        format,
+        from,
+        fromCurrency,
+        overdrawn,
+        problem,
+    });
+    const pending = anyPendingDraft(amountDraft, arrivedDraft, rateDraft);
+    const dim = transferDim(amountError, sent, pending, problem);
+    const showPreview = problem === null && showTransferPreview(arriving, amountError, view.comparable, pending);
+    const fromInvalid = problem === "accounts" || problem === "same-account";
+    const submitLabel = submitLabelOf({ add, currency: fromCurrency, dim, format, pending, sent });
     const submit = () => {
         const at = nowMs();
         const current = committer.current();
-        const found = newTransferProblem(current, values);
+        const found = newTransferProblem(current, values, locale);
         if (found !== null || overdrawn) {
             setProblem(found ?? "overdrawn");
             return;
         }
-        const draft = newTransferInput(current, values);
+        const draft = newTransferInput(current, values, "", locale);
         if (draft === null) {
             setProblem("accounts");
             return;
@@ -886,118 +1257,106 @@ function AddMoney({ onClose, view }: { onClose: () => void; view: GoalView }) {
         }
         const date = values.dateText === wallText(at, ledger) ? at : wallInstant(values.dateText, ledger);
         const created = createdTransfer(current, crypto.randomUUID(), { ...draft, date: new Date(date) }, at);
-        void committer.commit(created, {
-            failed: dialog.saveFailed.value,
+        const committed = committer.commit(created, {
+            failed: dialog.saveFailed({ name: view.name }).value,
             saved: add.saved({ amount: format(sent ?? 0, fromCurrency), name: view.name }).value,
         });
+        if (!committed) {
+            once.release();
+            return;
+        }
         onClose();
     };
-    const amountError =
-        (problem === "amount" && copy.amountRequired({ zero: format(0, fromCurrency) })) ||
-        ((problem === "overdrawn" || overdrawn) &&
-            from &&
-            add.onlyHolds({ account: from.name, amount: format(from.balance, from.currency) })) ||
-        null;
-    const pending = anyPendingDraft(amountDraft, arrivedDraft);
-    const dim = submitDimmed(amountError, sent, pending);
-    // A pending amount publishes nothing, so the preview and the button show their empty states.
-    const showPreview = showTransferPreview(arriving, amountError, view.comparable, pending);
     return (
-        <FlowDialog label={add.submitEmpty}>
-            <Dialog.Body className="min-w-0!">
-                <p className="text-muted-foreground text-app-label -mt-1 truncate">{view.name}</p>
-                <form
-                    className="flex min-w-0 flex-col gap-3.5"
-                    id={formId}
-                    noValidate
-                    onSubmit={(event) => {
-                        event.preventDefault();
-                        submit();
-                    }}
-                >
-                    <Field invalid={problem === "accounts" || problem === "same-account"}>
-                        <Field.Label className={LABEL}>{add.from}</Field.Label>
-                        <Select
-                            items={options.map((option) => ({ label: option.label, value: option.value }))}
-                            onValueChange={(next) => next !== null && rewire(next)}
-                            value={values.fromId}
-                        >
-                            <Select.Trigger aria-label={add.from.value} className={ACCOUNT_TRIGGER}>
-                                {options.find((option) => option.value === values.fromId)?.icon}
-                                <Select.Value placeholder={add.noSource.value} />
-                                {from ? (
-                                    <span className="dash-figure text-muted-foreground text-app-caption ms-auto truncate ps-2">
-                                        {format(from.balance, from.currency)}
-                                    </span>
-                                ) : null}
-                            </Select.Trigger>
-                            <SelectContent>
-                                {options.map((option) => (
-                                    <Select.Item icon={option.icon} key={option.value} value={option.value}>
-                                        {option.label}
-                                    </Select.Item>
-                                ))}
-                            </SelectContent>
-                        </Select>
-                        {problem === "accounts" ? <Field.Error match>{add.noSource}</Field.Error> : null}
-                    </Field>
-                    <div className="grid min-w-0 grid-cols-1 gap-3">
-                        <Field invalid={Boolean(amountError)}>
-                            <MoneyField
-                                label={add.amount}
-                                className={`${FIELD} max-w-none ${amountError ? "border-destructive" : ""}`}
-                                codes={[fromCurrency]}
-                                describedBy={amountError ? amountErrorId : undefined}
-                                invalid={Boolean(amountError)}
-                                onBeforeInput={figuresOnly}
-                                onDraft={amountDraft.report}
-                                onValueChange={(next) => withSender(next.amount)}
-                                ref={focusAmount}
-                                value={{ amount: sent, code: fromCurrency }}
-                            />
-                            {amountError ? (
-                                <Field.Error id={amountErrorId} match role="alert">
-                                    {amountError}
-                                </Field.Error>
-                            ) : null}
-                        </Field>
-                        <Field invalid={problem === "date" || problem === "rateMissing"}>
-                            <Field.Label className={LABEL}>{add.date}</Field.Label>
-                            <DayField
-                                day={dayText}
-                                label={add.date.value}
-                                onDay={(day) => commit(repriced(ledger, { ...values, dateText: `${day}T${time}` }))}
-                            />
-                            {problem === "rateMissing" ? <Field.Error match>{add.noRate}</Field.Error> : null}
-                        </Field>
-                    </div>
-                    {fromCurrency === intoCurrency ? null : (
-                        <Field>
-                            <MoneyField
-                                label={add.arrives}
-                                className={`${FIELD} max-w-none`}
-                                codes={[intoCurrency]}
-                                onBeforeInput={figuresOnly}
-                                onDraft={arrivedDraft.report}
-                                onValueChange={(next) => withReceiver(next.amount)}
-                                value={{ amount: arrived, code: intoCurrency }}
-                            />
-                        </Field>
-                    )}
-                    {showPreview ? <TransferPreview added={added} after={after} view={view} /> : null}
-                </form>
-            </Dialog.Body>
-            <Dialog.Footer className="flex-wrap">
-                <Button onClick={onClose} variant="secondary">
-                    {cancel}
-                </Button>
-                <Button className={dim ? "opacity-50" : undefined} form={formId} type="submit">
-                    {(sent ?? 0) > 0 && !pending
-                        ? add.submit({ amount: format(sent ?? 0, fromCurrency) })
-                        : add.submitEmpty}
-                </Button>
-            </Dialog.Footer>
-        </FlowDialog>
+        <GoalDialog
+            bodyClassName="min-w-0!"
+            finalFocus={finalFocus}
+            footer={
+                <>
+                    <Button onClick={onClose} type="button" variant="outline">
+                        {cancel}
+                    </Button>
+                    <Button className={dim ? "opacity-50" : undefined} form={formId} type="submit" variant="default">
+                        {submitLabel}
+                    </Button>
+                </>
+            }
+            initialFocus={() => amountRef.current}
+            onClose={onClose}
+            open={open}
+            title={add.title({ name: view.name })}
+        >
+            <PreviewRow label={add.to}>{view.account.name}</PreviewRow>
+            <form
+                className="flex min-w-0 flex-col gap-3"
+                id={formId}
+                noValidate
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    submit();
+                }}
+                ref={(form) => {
+                    amountRef.current = form?.querySelector<HTMLInputElement>('input[inputmode="decimal"]') ?? null;
+                }}
+            >
+                {combined ? (
+                    <CombinedTransferField
+                        amountDraft={amountDraft}
+                        amountError={amountError}
+                        arrived={arrived}
+                        arrivedDraft={arrivedDraft}
+                        fromCurrency={fromCurrency}
+                        handPair={handPair}
+                        intoCurrency={intoCurrency}
+                        locale={locale}
+                        official={official}
+                        onChange={change}
+                        onPick={rewire}
+                        onRate={(pair) => {
+                            setRateReplaced((count) => count + 1);
+                            change(withRate(ledger, values, pair, locale));
+                        }}
+                        onReset={() => {
+                            rateDraft.report(false);
+                            setRateReplaced((count) => count + 1);
+                            change(resetRate(ledger, values, locale));
+                        }}
+                        problem={problem}
+                        rateDraft={rateDraft}
+                        rateReplaced={rateReplaced}
+                        sourceName={sourceName}
+                        sources={sources}
+                        to={view.account}
+                        values={values}
+                    />
+                ) : (
+                    <SeparateTransferFields
+                        amountDraft={amountDraft}
+                        amountError={amountError}
+                        arrived={arrived}
+                        arrivedDraft={arrivedDraft}
+                        crossed={crossed}
+                        fromCurrency={fromCurrency}
+                        fromInvalid={fromInvalid}
+                        intoCurrency={intoCurrency}
+                        onAmount={withSender}
+                        onArrived={withReceiver}
+                        onPick={rewire}
+                        problem={problem}
+                        sent={sent}
+                        sources={sources}
+                        values={values}
+                    />
+                )}
+                <TransferDateField
+                    dayText={dayText}
+                    onDay={(day) => change(repriced(ledger, { ...values, dateText: `${day}T${time}` }, locale))}
+                    problem={problem}
+                />
+                {showPreview ? <TransferPreview after={after} view={view} /> : null}
+                {committer.error ? <FieldError>{committer.error}</FieldError> : null}
+            </form>
+        </GoalDialog>
     );
 }
 
@@ -1046,21 +1405,59 @@ export function GoalFlowFrame({
     if (flow.kind === "delete") {
         return view ? <DeleteGoal finalFocus={focusBack} onClose={onClose} open={open} view={view} /> : null;
     }
-    let body = null;
     if (flow.kind === "create") {
-        body = <GoalForm onClose={onClose} onSwitch={onSwitch} view={null} />;
-    } else if (flow.kind === "unvalued") {
-        body = <Unvalued account={flow.account} onClose={onClose} />;
-    } else if (view && flow.kind === "edit") {
-        body = <GoalForm key={view.id} onClose={onClose} onSwitch={onSwitch} view={view} />;
-    } else if (view && flow.kind === "add") {
-        body = <AddMoney onClose={onClose} view={view} />;
+        return (
+            <GoalForm
+                finalFocus={focusBack}
+                key="create"
+                onClose={onClose}
+                onSwitch={onSwitch}
+                open={open}
+                view={null}
+            />
+        );
     }
-    return (
-        <Dialog onOpenChange={(next) => next || onClose()} open={open}>
-            <DialogContent finalFocus={focusBack} showClose={flow.kind !== "unvalued"} size="md" variant="plain">
-                {body}
-            </DialogContent>
-        </Dialog>
-    );
+    if (flow.kind === "unvalued") {
+        return (
+            <Unvalued
+                account={flow.account}
+                currency={flow.currency ?? ""}
+                finalFocus={focusBack}
+                onClose={onClose}
+                open={open}
+            />
+        );
+    }
+    if (!view) {
+        return null;
+    }
+    if (flow.kind === "edit") {
+        return (
+            <GoalForm
+                finalFocus={focusBack}
+                key={`${view.id}-edit`}
+                onClose={onClose}
+                onSwitch={onSwitch}
+                open={open}
+                view={view}
+            />
+        );
+    }
+    if (flow.kind === "deadline") {
+        return (
+            <GoalForm
+                deadline
+                finalFocus={focusBack}
+                key={`${view.id}-deadline`}
+                onClose={onClose}
+                onSwitch={onSwitch}
+                open={open}
+                view={view}
+            />
+        );
+    }
+    if (flow.kind === "add") {
+        return <AddMoney finalFocus={focusBack} onClose={onClose} open={open} view={view} />;
+    }
+    return null;
 }

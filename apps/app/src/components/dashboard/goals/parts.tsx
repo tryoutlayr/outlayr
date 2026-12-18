@@ -1,27 +1,25 @@
-import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
-import ArrowUpRight01Icon from "@hugeicons/core-free-icons/ArrowUpRight01Icon";
-import Delete02Icon from "@hugeicons/core-free-icons/Delete02Icon";
-import Flag02Icon from "@hugeicons/core-free-icons/Flag02Icon";
-import MoreVerticalIcon from "@hugeicons/core-free-icons/MoreVerticalIcon";
-import PencilEdit01Icon from "@hugeicons/core-free-icons/PencilEdit01Icon";
-import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
+import MoreHorizontalIcon from "@hugeicons/core-free-icons/MoreHorizontalIcon";
 import { useNavigate } from "@tanstack/react-router";
-import { Badge } from "panelui-web/badge";
-import { Button } from "panelui-web/button";
-import { Kpi } from "panelui-web/kpi";
-import { Menu } from "panelui-web/menu";
 import { useContext } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
-import { ICON_TILE } from "@/components/dashboard/accounts/accounts-ui";
 import { Glyph } from "@/components/dashboard/accounts/glyph";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
-import { MenuContent } from "@/components/ui/menu-content";
+import { Button } from "@/components/ui/button";
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useNumberLocale } from "@/lib/exchange-locale";
 import { money } from "@/lib/ledger";
 import { LedgerSettingsContext } from "@/lib/ledger-settings";
 import { viewTransition } from "@/lib/motion";
+import { cn } from "@/lib/utils";
 
 import { useGoalFlows } from "./flow-context";
 import type { GoalView, Standing } from "./model";
@@ -32,101 +30,141 @@ export function useGoalMoney() {
     const { showCents } = useContext(LedgerSettingsContext);
     const numberLocale = useNumberLocale();
     return (amount: number, currency: string, sign?: "always" | "auto") =>
-        money(amount, currency, sign, showCents && Math.round(amount * PERCENT) % PERCENT !== 0, numberLocale);
+        money(amount, currency, sign, showCents, numberLocale);
 }
-
-export function GoalTile({ reached = false }: { reached?: boolean }) {
-    return (
-        <span className={`${ICON_TILE} ${reached ? "bg-app-income/14! text-app-income!" : ""}`}>
-            <Glyph icon={reached ? Tick02Icon : Flag02Icon} size={15} />
-        </span>
-    );
-}
-
-const BAR_TICK = "bg-app-ink absolute inset-y-0 w-px";
 
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
 
+const TRACK = "relative block h-1.5 w-full rounded-app-xs bg-[color-mix(in_srgb,var(--color-app-ink)_18%,transparent)]";
+const FILL = "app-chart-in bg-app-ink block h-full rounded-full";
+const TICK = "bg-app-ink block h-3.5 w-0.5 rounded-xs shadow-[0_0_0_1px_var(--color-app-bg)]";
+const TICK_BUTTON =
+    "focus-visible:outline-app-tint absolute top-1/2 z-10 flex h-5 w-5 -translate-x-1/2 -translate-y-1/2 cursor-default items-center justify-center rounded-app-xs outline-none focus-visible:outline-2 focus-visible:outline-offset-2";
+
+/**
+ * Savings progress in ink only: the track is fixed, the fill wipes in once, and the pace tick sits over it.
+ * The accent is reserved for primary actions, selection and focus.
+ */
 export function GoalBar({
     className = "",
+    currency,
     even,
+    expected,
     reached = false,
-    tone,
     value,
 }: {
     className?: string;
+    currency?: string;
     /** Where an even pace should stand today, drawn as a tick. */
     even?: number | null;
+    /** The balance the pace line expects today, shown on the tick's hover or focus. */
+    expected?: number;
     reached?: boolean;
-    /** Savings progress is green; a caller outside goals keeps the accent until it is reached. */
-    tone?: "income" | "tint";
     value: number;
 }) {
-    let color = tone;
-    if (color === undefined) {
-        color = reached ? "income" : "tint";
+    const { pace } = useIntlayer("dashboard-goals");
+    const format = useGoalMoney();
+    const share = clamp(value);
+    const tickShare = clamp(even ?? 0);
+    const showTick = !reached && even !== null && even !== undefined;
+    let tick: ReactNode = null;
+    if (showTick) {
+        const visual = <span aria-hidden className={TICK} />;
+        if (expected !== undefined && currency !== undefined) {
+            const label = pace.expected({ amount: format(expected, currency) }).value;
+            tick = (
+                <Tooltip>
+                    <TooltipTrigger
+                        render={
+                            <button
+                                aria-label={label}
+                                className={TICK_BUTTON}
+                                style={{ left: `${tickShare * PERCENT}%` }}
+                                type="button"
+                            >
+                                {visual}
+                            </button>
+                        }
+                    />
+                    <TooltipContent className="rounded-app-sm px-[11px] py-1.5" side="top" sideOffset={6}>
+                        {label}
+                    </TooltipContent>
+                </Tooltip>
+            );
+        } else {
+            tick = (
+                <span
+                    aria-hidden
+                    className="pointer-events-none absolute top-1/2 z-10 flex h-5 w-5 -translate-x-1/2 -translate-y-1/2 items-center justify-center"
+                    style={{ left: `${tickShare * PERCENT}%` }}
+                >
+                    {visual}
+                </span>
+            );
+        }
     }
     return (
-        <span className={`relative block ${className}`}>
-            <Kpi.Progress
-                className={`[&>[role=progressbar]]:bg-app-fill w-full gap-0 ${color === "income" ? "[--pu-color:var(--color-app-income)]" : "[--pu-color:var(--color-app-tint)]"}`}
-                maxValue={1}
-                value={clamp(value)}
-            />
-            {even === null || even === undefined ? null : (
-                <i className={BAR_TICK} style={{ left: `calc(${clamp(even) * 100}% - 1px)` }} />
-            )}
+        <span className={cn("relative block", className)}>
+            <span className={TRACK}>
+                <span className={FILL} style={{ width: `${(reached ? 1 : share) * PERCENT}%` }} />
+                {tick}
+            </span>
         </span>
     );
 }
 
-export const BADGE = "dash-figure text-app-caption! h-5.5 rounded-md px-2 font-medium normal-nums";
-
-export function PaceBadge({ standing }: { standing: Standing | null }) {
+export function StandingBadge({
+    standing,
+    undated = false,
+}: {
+    standing: Standing | null;
+    /** Draw "Undated" when the goal has no target date, instead of nothing. */
+    undated?: boolean;
+}) {
     const { pace } = useIntlayer("dashboard-goals");
     const format = useGoalMoney();
     const { currency } = useDashboard().ledger;
     if (standing === null) {
-        return null;
+        if (!undated) {
+            return null;
+        }
+        return (
+            <span className="text-muted-foreground text-app-label font-medium whitespace-nowrap">{pace.undated}</span>
+        );
     }
+    let tone = "text-app-ink";
+    let label: ReactNode;
     switch (standing.kind) {
         case "ahead": {
-            return (
-                <Badge className={BADGE} dot variant="success">
-                    {pace.ahead({ amount: format(standing.amount, currency) })}
-                </Badge>
-            );
+            label = pace.ahead({ amount: format(standing.amount, currency) });
+            break;
         }
         case "behind": {
-            return (
-                <Badge className={BADGE} dot variant="destructive">
-                    {pace.behind({ amount: format(standing.amount, currency) })}
-                </Badge>
-            );
+            tone = "text-app-warn";
+            label = pace.behind({ amount: format(standing.amount, currency) });
+            break;
         }
         case "onPace": {
-            return (
-                <Badge className={BADGE} dot variant="secondary">
-                    {pace.onPace}
-                </Badge>
-            );
+            label = pace.onPace;
+            break;
         }
         default: {
-            return (
-                <Badge className={BADGE} dot variant="warning">
-                    {pace.noRate}
-                </Badge>
-            );
+            tone = "text-app-warn";
+            label = pace.noRate;
         }
     }
+    return <span className={cn("text-app-label font-medium whitespace-nowrap", tone)}>{label}</span>;
 }
 
 export function ReachedBadge({ children }: { children?: ReactNode }) {
     const { pace } = useIntlayer("dashboard-goals");
     return (
-        <Badge className={BADGE} dot variant="success">
+        <span className="app-goal-badge-in text-app-ink text-app-label inline-flex items-center gap-1 font-medium whitespace-nowrap">
+            <span aria-hidden className="font-semibold">
+                ✓
+            </span>
             {children ?? pace.reached}
-        </Badge>
+        </span>
     );
 }
 
@@ -135,21 +173,21 @@ export function GoalMenu({ className = "", view }: { className?: string; view: G
     const { open } = useGoalFlows();
     const navigate = useNavigate();
     return (
-        <Menu>
-            <Menu.Trigger
-                aria-label={menu.more({ name: view.name }).value}
+        <DropdownMenu>
+            <DropdownMenuTrigger
                 render={
                     <Button
-                        className={`text-muted-foreground -mx-2 size-6.5 ${className}`}
+                        aria-label={menu.more({ name: view.name }).value}
+                        className={cn("text-muted-foreground size-7 max-sm:size-11", className)}
                         size="icon-sm"
                         variant="ghost"
                     />
                 }
             >
-                <Glyph icon={MoreVerticalIcon} size={17} />
-            </Menu.Trigger>
-            <MenuContent align="end" alignOffset={-4} className="w-60" sideOffset={4}>
-                <Menu.Item
+                <Glyph icon={MoreHorizontalIcon} size={18} />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" sideOffset={4} className="w-48 transition-none">
+                <DropdownMenuItem
                     onClick={() =>
                         navigate({
                             params: { goalId: view.id },
@@ -158,25 +196,19 @@ export function GoalMenu({ className = "", view }: { className?: string; view: G
                         })
                     }
                 >
-                    <Glyph icon={ArrowUpRight01Icon} size={16} />
                     {menu.open}
-                </Menu.Item>
-                <Menu.Item onClick={() => open({ goalId: view.id, kind: "edit" })}>
-                    <Glyph icon={PencilEdit01Icon} size={16} />
-                    {menu.edit}
-                </Menu.Item>
+                </DropdownMenuItem>
                 {view.progress.reached ? null : (
-                    <Menu.Item onClick={() => open({ goalId: view.id, kind: "add" })}>
-                        <Glyph icon={Add01Icon} size={16} />
+                    <DropdownMenuItem onClick={() => open({ goalId: view.id, kind: "add" })}>
                         {menu.addMoney}
-                    </Menu.Item>
+                    </DropdownMenuItem>
                 )}
-                <Menu.Separator />
-                <Menu.Item onClick={() => open({ goalId: view.id, kind: "delete" })} variant="destructive">
-                    <Glyph icon={Delete02Icon} size={16} />
+                <DropdownMenuItem onClick={() => open({ goalId: view.id, kind: "edit" })}>{menu.edit}</DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem variant="destructive" onClick={() => open({ goalId: view.id, kind: "delete" })}>
                     {menu.delete}
-                </Menu.Item>
-            </MenuContent>
-        </Menu>
+                </DropdownMenuItem>
+            </DropdownMenuContent>
+        </DropdownMenu>
     );
 }

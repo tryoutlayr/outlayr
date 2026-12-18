@@ -23,7 +23,6 @@
 @source "../node_modules/panelui-web/dist/components/kpi/index.js";
 @source "../node_modules/panelui-web/dist/components/label/index.js";
 @source "../node_modules/panelui-web/dist/components/menu/index.js";
-@source "../node_modules/panelui-web/dist/components/plot/index.js";
 @source "../node_modules/panelui-web/dist/components/rolling-number/index.js";
 @source "../node_modules/panelui-web/dist/components/sankey-chart/index.js";
 @source "../node_modules/panelui-web/dist/components/scroll-area/index.js";
@@ -828,6 +827,25 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
     animation: app-wipe-in var(--duration-app-dissolve) var(--ease-app-dissolve) both;
 }
 
+@keyframes goal-marker-in {
+    from {
+        opacity: 0;
+        scale: 0.92;
+    }
+}
+
+.goal-finish-marker {
+    animation: goal-marker-in var(--duration-app-dissolve) var(--ease-app-dissolve) both;
+    transition: left var(--duration-app-dissolve) var(--ease-app-dissolve);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .goal-finish-marker {
+        animation: none;
+        transition: none;
+    }
+}
+
 .app-bar-scale-in {
     transform-origin: 50% 100%;
     animation: app-bar-grow-in var(--duration-app-dissolve) var(--ease-app-dissolve) both;
@@ -1555,4 +1573,78 @@ div:has(> .app-sheet-phone[data-swipe-direction="down"]) {
         animation: none !important;
         opacity: 1;
     }
+}
+
+/* Goals ledger: rows revealed after first paint rise once, and phone rows share the table's reveal. */
+.app-goal-row:has([data-recurring-opener]:focus-visible) {
+    border-radius: var(--radius-app-sm);
+    outline: 2px solid var(--color-app-tint);
+    outline-offset: -2px;
+}
+
+[data-rows-enter] .app-goal-row {
+    transition:
+        opacity var(--duration-app-dissolve) var(--ease-app-dissolve),
+        transform var(--duration-app-dissolve) var(--ease-app-dissolve),
+        background-color 150ms var(--ease-app-dissolve);
+}
+
+@starting-style {
+    [data-rows-enter] .app-goal-row {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+}
+
+.app-goal-dock[data-closing] {
+    animation: goal-dock-close var(--duration-app-dissolve) var(--ease-app-dissolve) both;
+}
+
+@keyframes goal-dock-close {
+    to {
+        width: 0;
+        opacity: 0;
+        translate: 16px 0;
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .app-goals .dash-figure span.transition-transform {
+        transition-timing-function: var(--ease-app-slide);
+        transition-duration: var(--duration-app-slide) !important;
+    }
+}
+
+.app-goal-chart .recharts-line-curve {
+    animation: app-wipe-in var(--duration-app-dissolve) var(--ease-app-dissolve) both;
+}
+
+[data-goal-exit] {
+    display: grid;
+    grid-template-rows: 1fr;
+    animation: goal-row-exit var(--duration-app-dissolve) var(--ease-app-exit) both;
+}
+
+[data-goal-exit] > div {
+    min-height: 0;
+    overflow: hidden;
+}
+
+@keyframes goal-row-exit {
+    to {
+        opacity: 0;
+        grid-template-rows: 0fr;
+    }
+}
+
+.app-goal-tab {
+    animation: app-dissolve-in var(--duration-app-dissolve) var(--ease-app-dissolve) both;
+}
+
+.app-goal-row .app-chart-in {
+    transition: width var(--duration-app-dissolve) var(--ease-app-dissolve);
+}
+
+[data-goal-reached] .app-goal-badge-in {
+    animation: app-badge-tick var(--duration-app-dissolve) var(--ease-app-dissolve) 200ms both;
 }
