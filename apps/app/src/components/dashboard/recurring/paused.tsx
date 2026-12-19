@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
-import { staggerStyle, useDateFormat } from "@/components/dashboard/home/format";
+import { useDateFormat } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { RollingMoney } from "@/components/dashboard/transactions/rolling-money";
 import { Button } from "@/components/ui/button";
@@ -14,8 +14,9 @@ import { ScheduleAmount } from "./detail";
 import type { ScheduleActions } from "./menu";
 import { ScheduleMenu } from "./menu";
 import { useAccountName, useChargeMoney, useDay, useRepeatText } from "./parts";
+import { useLeavingRows } from "./row-motion";
 import { ROW_HEAD, ROW_MAIN, ROW_WRAP } from "./row-style";
-import { useEntering } from "./use-entering";
+import { useRowKeys } from "./use-row-keys";
 
 /** When a chain went quiet: the day it was paused, or its last charge once it ran out. */
 export const heldSince = (model: RecurringModel, schedule: Schedule) =>
@@ -104,25 +105,19 @@ function PausedGroup({ children, count }: { children: ReactNode; count: ReactNod
 function PausedRow({
     actions,
     children,
-    enterIndex,
     schedule,
     selected,
     subline,
 }: {
     actions: ScheduleActions;
     children: ReactNode;
-    enterIndex?: number;
     schedule: Schedule;
     selected: boolean;
     subline: ReactNode;
 }) {
+    const leaving = useLeavingRows();
     return (
-        <div
-            className={cn(ROW_WRAP, enterIndex !== undefined && "app-row-in")}
-            data-lit={selected || undefined}
-            data-paused-row
-            style={enterIndex === undefined ? undefined : staggerStyle(enterIndex)}
-        >
+        <div inert={leaving.has(schedule)} className={ROW_WRAP} data-lit={selected || undefined} data-paused-row>
             <div
                 className={cn(ROW_HEAD, "flex min-h-[60px] min-w-0 flex-wrap items-center gap-3 px-2 py-2")}
                 data-lit={selected || undefined}
@@ -149,13 +144,11 @@ function PausedRow({
 
 function HeldRow({
     actions,
-    enterIndex,
     model,
     schedule,
     selected,
 }: {
     actions: ScheduleActions;
-    enterIndex?: number;
     model: RecurringModel;
     schedule: Schedule;
     selected: boolean;
@@ -179,7 +172,7 @@ function HeldRow({
         subline = `${copy.paused.rowPaused({ date: day(sinceDay) }).value} · ${copy.paused.whenIResume.value}`;
     }
     return (
-        <PausedRow actions={actions} enterIndex={enterIndex} schedule={schedule} selected={selected} subline={subline}>
+        <PausedRow actions={actions} schedule={schedule} selected={selected} subline={subline}>
             <ScheduleAmount className="text-app-body shrink-0 font-medium whitespace-nowrap" schedule={schedule} />
             <Button
                 className="relative z-10 ms-auto shrink-0"
@@ -206,12 +199,10 @@ function HeldRow({
 
 function ChargingRow({
     actions,
-    enterIndex,
     schedule,
     selected,
 }: {
     actions: ScheduleActions;
-    enterIndex?: number;
     schedule: Schedule;
     selected: boolean;
 }) {
@@ -223,7 +214,7 @@ function ChargingRow({
         .filter(Boolean)
         .join(" · ");
     return (
-        <PausedRow actions={actions} enterIndex={enterIndex} schedule={schedule} selected={selected} subline={subline}>
+        <PausedRow actions={actions} schedule={schedule} selected={selected} subline={subline}>
             <span className="dash-figure text-app-body shrink-0 font-medium whitespace-nowrap">
                 {copy.detail.perYearShort({ amount: cash.plain(yearlyOf(schedule)) }).value}
             </span>
@@ -257,9 +248,9 @@ export function PausedBoard({
     model: RecurringModel;
     selected: string | null;
 }) {
+    useRowKeys(selected === null);
     const copy = useIntlayer("dashboard-recurring");
     const order = pausedOrder(model);
-    const enterIndex = useEntering(order.map((schedule) => schedule.id));
     const held = order.filter((schedule) => schedule.state !== "active");
     const charging = order.filter((schedule) => schedule.state === "active");
     return (
@@ -284,7 +275,6 @@ export function PausedBoard({
                             {held.map((schedule) => (
                                 <HeldRow
                                     actions={actions}
-                                    enterIndex={enterIndex.get(schedule.id)}
                                     key={schedule.id}
                                     model={model}
                                     schedule={schedule}
@@ -301,7 +291,6 @@ export function PausedBoard({
                             {charging.map((schedule) => (
                                 <ChargingRow
                                     actions={actions}
-                                    enterIndex={enterIndex.get(schedule.id)}
                                     key={schedule.id}
                                     schedule={schedule}
                                     selected={selected === schedule.id}

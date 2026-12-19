@@ -1,4 +1,4 @@
-import { useEventListener, useTimers } from "@outlayr/shared/lifecycle";
+import { useTimers } from "@outlayr/shared/lifecycle";
 import { createContext, useContext, useRef, useState } from "react";
 import { useIntlayer } from "react-intlayer";
 
@@ -14,6 +14,8 @@ import { CandidateReview, amountLine } from "./detected-review";
 import type { ReviewPosition } from "./detected-review";
 import type { ScheduleActions } from "./menu";
 import { useChargeMoney, useDay, useRepeatText } from "./parts";
+import { useLeavingRows } from "./row-motion";
+import { ROW_HEAD, ROW_WRAP } from "./row-style";
 
 export interface CandidateReviewState {
     candidate: Candidate | null;
@@ -36,78 +38,6 @@ export function useCandidateReview() {
 }
 
 const APPROX_PHONE = 48;
-
-function candidateRows() {
-    return [...document.querySelectorAll<HTMLElement>("[data-recurring-list] [data-candidate-row]")].filter(
-        (element) => element.getClientRects().length > 0 && element.closest("[inert]") === null
-    );
-}
-
-function inList(target: EventTarget | null) {
-    return (
-        target === document.body ||
-        target === document.documentElement ||
-        (target instanceof Element && target.closest("[data-recurring-list]") !== null)
-    );
-}
-
-function isField(target: EventTarget | null) {
-    return (
-        target instanceof HTMLElement && target.closest("input, textarea, select, [contenteditable='true']") !== null
-    );
-}
-
-function moveCandidateFocus(by: 1 | -1, event: KeyboardEvent) {
-    if (!inList(event.target) || isField(event.target)) {
-        return;
-    }
-    const openers = candidateRows();
-    if (openers.length === 0) {
-        return;
-    }
-    const active = document.activeElement;
-    let index = -1;
-    if (active instanceof HTMLElement) {
-        index = openers.findIndex((element) => element === active || element.contains(active));
-    }
-    let next: number;
-    if (index === -1) {
-        next = by === 1 ? 0 : openers.length - 1;
-    } else {
-        next = (index + by + openers.length) % openers.length;
-    }
-    openers[next]?.focus();
-    event.preventDefault();
-}
-
-function useCandidateKeys(enabled: boolean) {
-    useEventListener(
-        (listener: (event: KeyboardEvent) => void) => {
-            window.addEventListener("keydown", listener, true);
-            return () => window.removeEventListener("keydown", listener, true);
-        },
-        (event) => {
-            if (
-                !enabled ||
-                event.metaKey ||
-                event.ctrlKey ||
-                event.altKey ||
-                event.isComposing ||
-                document.querySelector(
-                    "[data-slot='dialog-content'], [data-slot='drawer-popup'], [data-slot='sheet-content'], [role='alertdialog']"
-                ) !== null
-            ) {
-                return;
-            }
-            const key = event.key.toLowerCase();
-            if (key === "j") {
-                moveCandidateFocus(1, event);
-            } else if (key === "k") {
-                moveCandidateFocus(-1, event);
-            }
-        }
-    );
-}
 
 function useCandidateLabel(candidate: Candidate) {
     const { ledger } = useDashboard();
@@ -141,19 +71,14 @@ function QueueRow({
 }) {
     const copy = useIntlayer("dashboard-recurring");
     const words = useIntlayer("dashboard-recurring-detected");
+    const leaving = useLeavingRows();
     const cash = useChargeMoney();
     return (
-        <div
-            className="relative data-[lit=true]:z-10 has-[+[data-lit=true]]:[&_[data-row-head]]:border-b-transparent"
-            data-lit={lit || undefined}
-        >
+        <div inert={leaving.has(candidate)} className={ROW_WRAP} data-lit={lit || undefined}>
             <div
                 className={cn(
-                    "border-app-rule hover:bg-app-hover active:bg-app-rule relative flex flex-col gap-2 border-b py-2 transition-colors duration-150",
-                    "data-[lit=true]:bg-app-fill data-[lit=true]:hover:bg-app-fill data-[lit=true]:border-b-transparent",
-                    "after:rounded-app-sm after:pointer-events-none after:absolute after:inset-0 after:z-20 after:content-['']",
-                    "data-[lit=true]:after:shadow-[inset_0_0_0_1px_var(--color-app-tint)]",
-                    "has-[[data-candidate-row]:focus-visible]:after:shadow-[inset_0_0_0_2px_var(--color-app-tint)]",
+                    ROW_HEAD,
+                    "flex flex-col gap-2 py-2",
                     "@min-[48rem]:grid @min-[48rem]:grid-cols-[1.3fr_.5fr_1fr_auto] @min-[48rem]:items-center @min-[48rem]:gap-x-[25px] @min-[48rem]:gap-y-0 @min-[48rem]:py-0"
                 )}
                 data-lit={lit || undefined}
@@ -161,7 +86,7 @@ function QueueRow({
             >
                 <button
                     className="rounded-app-sm flex min-w-0 cursor-pointer items-center justify-between gap-4 p-2 text-start outline-none @min-[48rem]:p-3.5"
-                    data-candidate-row
+                    data-row-main
                     data-recurring-opener={candidate.key}
                     onClick={() => onSelect(candidate.key)}
                     type="button"
@@ -208,14 +133,19 @@ function PickerRow({
     lit: boolean;
     onSelect: (key: string) => void;
 }) {
+    const leaving = useLeavingRows();
     const cash = useChargeMoney();
     return (
-        <div className="relative data-[lit=true]:z-10" data-lit={lit || undefined}>
+        <div
+            inert={leaving.has(candidate)}
+            className={cn(ROW_WRAP, ROW_HEAD, "border-b-0")}
+            data-lit={lit || undefined}
+            data-row-head
+        >
             <button
                 aria-current={lit ? "true" : undefined}
-                className="group/candidate rounded-app-sm hover:bg-app-hover active:bg-app-rule data-[lit=true]:bg-app-fill data-[lit=true]:hover:bg-app-fill after:rounded-app-sm relative flex min-h-[70px] w-full min-w-0 cursor-pointer items-center justify-between gap-4 p-3.5 text-start text-inherit transition-colors duration-150 outline-none after:pointer-events-none after:absolute after:inset-0 after:z-20 after:content-[''] focus-visible:after:shadow-[inset_0_0_0_2px_var(--color-app-tint)] data-[lit=true]:after:shadow-[inset_0_0_0_1px_var(--color-app-tint)]"
-                data-candidate-row
-                data-lit={lit || undefined}
+                className="flex min-h-[70px] w-full min-w-0 cursor-pointer items-center justify-between gap-4 p-3.5 text-start outline-none"
+                data-row-main
                 data-recurring-opener={candidate.key}
                 onClick={() => onSelect(candidate.key)}
                 type="button"
@@ -235,53 +165,23 @@ function PickerRow({
 export function DetectedStrip({
     actions,
     candidates,
-    expanded,
     onCollapse,
     onConfirmAll,
-    onExpand,
     onSelect,
     selected,
 }: {
     actions: ScheduleActions;
     candidates: readonly Candidate[];
-    expanded: boolean;
     onCollapse: () => void;
     onConfirmAll: () => void;
-    onExpand: () => void;
     onSelect: (key: string) => void;
     selected: string | null;
 }) {
     const copy = useIntlayer("dashboard-recurring");
-    const words = useIntlayer("dashboard-recurring-detected");
     const review = useCandidateReview();
     const phone = useViewport({ below: APPROX_PHONE });
     const surface = useRef<HTMLDivElement>(null);
     const timers = useTimers();
-    useCandidateKeys(expanded && selected === null);
-    if (candidates.length === 0) {
-        return null;
-    }
-    if (!expanded) {
-        return (
-            <section className="border-app-rule border-b">
-                <div className="flex min-h-13.5 flex-wrap items-center justify-between gap-2 py-2 @min-[48rem]:min-h-[62px]">
-                    <h2 className="text-app-heading font-semibold whitespace-nowrap">
-                        {words.queue.hiddenTitle({ count: String(candidates.length) })}
-                    </h2>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                        <Button onClick={onExpand} size="sm" type="button" variant="outline">
-                            {copy.timeline.review}
-                        </Button>
-                        {candidates.length > 1 ? (
-                            <Button onClick={onConfirmAll} size="sm" type="button" variant="outline">
-                                {copy.detected.confirmAll}
-                            </Button>
-                        ) : null}
-                    </div>
-                </div>
-            </section>
-        );
-    }
     const inlineCandidate =
         !phone && review?.inline && review.candidate
             ? (candidates.find((each) => each.key === review.candidate?.key) ?? null)

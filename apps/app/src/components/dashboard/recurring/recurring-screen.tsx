@@ -41,13 +41,15 @@ import {
 } from "@/lib/recurring-writes";
 import type { ScheduleDraft } from "@/lib/recurring-writes";
 import { cn } from "@/lib/utils";
+import { useViewport } from "@/lib/viewport";
 
 import { csvOf } from "../transactions/model";
 import { useHandler } from "../transactions/use-handler";
+import { useRowsEnter } from "../use-rows-enter";
 import { AllTable, allSchedules, nextDayOf } from "./all";
 import { ScheduleAsk } from "./ask";
 import type { AskKind } from "./ask";
-import { CalendarView } from "./calendar";
+import { CalendarView, calendarRows } from "./calendar";
 import { useRecurringData, useRecurringWrites } from "./data";
 import type { RecurringData, RecurringWrites } from "./data";
 import { DateStrip } from "./date-strip";
@@ -57,6 +59,7 @@ import { SchedulePanel } from "./drawer";
 import type { ScheduleActions } from "./menu";
 import { useCategoryLook, useDay, useRepeatText } from "./parts";
 import { PausedBoard, pausedOrder } from "./paused";
+import { LeavingRows, useDisplayedRows } from "./row-motion";
 import { ScheduleForm } from "./schedule-form";
 import { NEW_SCHEDULE, RECURRING_TABS, dayOf, monthOf, sortOf, tabOf } from "./search";
 import type { RecurringSearch, RecurringTab, SetRecurringSearch } from "./search";
@@ -88,12 +91,13 @@ const useOnline = () =>
     );
 
 const TAB_TRIGGER =
-    "text-app-label text-muted-foreground data-active:text-app-ink hover:text-app-ink h-11 flex-none gap-1.5 rounded-none border-0 bg-transparent px-0 font-medium shadow-none";
+    "text-app-label text-muted-foreground data-active:text-app-ink hover:text-app-ink h-full flex-none gap-1.5 rounded-none border-0 bg-transparent px-0 font-medium shadow-none";
 const TAB_COUNT = "text-muted-foreground text-app-caption font-mono font-normal tabular-nums";
 
 const unique = (schedules: readonly Schedule[]) => [...new Map(schedules.map((each) => [each.id, each])).values()];
 
 interface StepQuery {
+    dayRail: boolean;
     ledger: ReturnType<typeof useDashboard>["ledger"];
     locale: string;
     model: RecurringModel;
@@ -102,36 +106,33 @@ interface StepQuery {
     tab: RecurringTab;
 }
 
-const orderMemo = new WeakMap<RecurringModel, Map<string, readonly Schedule[]>>();
-
-/** The order the open panel steps through, kept per model so an open panel's step handler survives other params. */
-function stepOrder({ ledger, locale, model, month, search, tab }: StepQuery): readonly Schedule[] {
+/** Step once per schedule, following the order of the visible groups. */
+function stepOrder({ dayRail, ledger, locale, model, month, search, tab }: StepQuery): readonly Schedule[] {
     if (tab === "all") {
         return allSchedules({ locale, model, search, sort: sortOf(search), today: ledger.today });
     }
-    const memo = orderMemo.get(model) ?? new Map<string, readonly Schedule[]>();
-    orderMemo.set(model, memo);
-    const key = tab === "calendar" ? `calendar|${month}` : tab;
-    const kept = memo.get(key);
-    if (kept) {
-        return kept;
+    if (tab === "calendar") {
+        const day = dayOf(search);
+        const events = monthEvents(model, ledger, day?.slice(0, 7) ?? month);
+        const { visible } = calendarRows(events, { day, locale, month, phone: dayRail, today: ledger.today });
+        return unique(visible.map((event) => event.schedule));
     }
-    let order: readonly Schedule[] = [];
-    if (tab === "upcoming" || tab === "detected") {
-        order = unique(upcomingView(model, ledger).rows.map((row) => row.schedule));
-    } else if (tab === "calendar") {
-        order = unique(monthEvents(model, ledger, month).map((event) => event.schedule));
-    } else {
-        order = pausedOrder(model);
+    if (tab === "paused") {
+        return pausedOrder(model);
     }
-    memo.set(key, order);
-    return order;
+    return unique(upcomingView(model, ledger).rows.map((row) => row.schedule));
 }
 
-const openerOf = (key: string) => document.querySelector<HTMLElement>(`[data-recurring-opener="${CSS.escape(key)}"]`);
+const openerOf = (key: string) =>
+    document.querySelector<HTMLElement>(
+        `[data-recurring-opener="${CSS.escape(key)}"]:not([data-recurring-list] [inert] *)`
+    );
 
 const firstOpenerOf = (id: string) =>
-    openerOf(id) ?? document.querySelector<HTMLElement>(`[data-recurring-opener^="${CSS.escape(id)}:"]`);
+    openerOf(id) ??
+    document.querySelector<HTMLElement>(
+        `[data-recurring-opener^="${CSS.escape(id)}:"]:not([data-recurring-list] [inert] *)`
+    );
 
 const sheetOrList = () =>
     document.querySelector<HTMLElement>("[data-recurring-sheet]") ??
@@ -161,17 +162,17 @@ function KpiCell({
     value: ReactNode;
 }) {
     return (
-        <div className={cn("flex min-w-0 flex-col py-5 pe-4 max-sm:py-4", className)}>
+        <div className={cn("flex min-w-0 flex-col py-3 pe-4", className)}>
             <dt className="text-app-label text-muted-foreground truncate font-medium">{label}</dt>
             <dd
                 className={cn(
-                    "dash-figure text-app-figure max-sm:text-app-heading mt-1.5 block font-medium tracking-tight whitespace-nowrap",
+                    "dash-figure text-app-figure max-sm:text-app-heading block font-medium tracking-tight whitespace-nowrap",
                     muted && "text-muted-foreground"
                 )}
             >
                 {value}
             </dd>
-            <dd className="text-muted-foreground text-app-label mt-1.5 flex min-h-5 min-w-0 flex-wrap items-center gap-1">
+            <dd className="text-muted-foreground text-app-label flex min-h-5 min-w-0 flex-wrap items-center gap-1">
                 {sub}
             </dd>
         </div>
@@ -196,7 +197,7 @@ function KpiBand({
     const today = kpis.today > 0 ? copy.kpi.today({ count: String(kpis.today) }).value : null;
     const dueSub = [missed, today].filter((part) => part !== null).join(" · ") || copy.kpi.nothingDue.value;
     return (
-        <section className="border-app-rule grid border-b @min-[48rem]:grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)]">
+        <section className="border-app-rule grid border-b @min-[48rem]:grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)]">
             <dl className="grid min-w-0 grid-cols-2">
                 <KpiCell
                     label={copy.kpi.dueNow}
@@ -396,7 +397,7 @@ function ScreenTabs({
     );
     return (
         <>
-            <div className="border-app-rule flex min-h-11 items-center justify-between gap-2 border-b">
+            <div className="border-app-rule flex min-h-11 items-center justify-between gap-2 border-b @min-[48rem]:min-h-[62px]">
                 <Tabs
                     className="min-w-0 gap-0"
                     onValueChange={(value) =>
@@ -410,14 +411,14 @@ function ScreenTabs({
                 >
                     <TabsList
                         aria-label={copy.title.value}
-                        className="gap-4 bg-transparent p-0 group-data-horizontal/tabs:h-11 @min-[48rem]:gap-6"
+                        className="gap-4 bg-transparent p-0 group-data-horizontal/tabs:h-11 @min-[48rem]:gap-6 @min-[48rem]:group-data-horizontal/tabs:h-[61px]"
                         indicatorClassName="bg-app-ink"
                         underline="flush"
                         variant="line"
                     >
                         {visibleTabs.map((each) => (
                             <TabsTrigger className={TAB_TRIGGER} key={each} value={each}>
-                                {copy.tabs[each]}
+                                <span>{copy.tabs[each]}</span>
                                 {each === "detected" ? <span className={TAB_COUNT}>{candidates}</span> : null}
                             </TabsTrigger>
                         ))}
@@ -437,6 +438,7 @@ function ScreenTabs({
 
 function ScreenBody({
     actions,
+    dayRail,
     kpis,
     model,
     onConfirmAll,
@@ -446,6 +448,7 @@ function ScreenBody({
     setSearch,
     tab,
 }: {
+    dayRail: boolean;
     actions: ScheduleActions;
     kpis: RecurringData["kpis"];
     model: RecurringModel;
@@ -460,6 +463,7 @@ function ScreenBody({
     const month = monthOf(search, ledger.today);
     const calendar = {
         actions,
+        phone: dayRail,
         day: dayOf(search),
         item: search.item ?? null,
         model,
@@ -529,7 +533,7 @@ function ScreenDialogs({
     dialog,
     model,
     onAsked,
-    onClose,
+    onClose: onExited,
     onLogged,
     onRemoved,
     writes,
@@ -545,17 +549,21 @@ function ScreenDialogs({
 }) {
     const { toast } = useIntlayer("dashboard-recurring");
     const wrote = useRef(false);
+    const [closing, setClosing] = useState<RecurringModel | null>(null);
+    const onClose = () => setClosing(model);
+    const controls = { onClose, onExited, open: closing === null };
+    const shown = closing ?? model;
     // A write can land under an open dialog, so it resolves against the model each render.
     const schedule =
-        dialog.kind === "confirm" ? null : (model.schedules.find((row) => row.id === dialog.schedule.id) ?? null);
+        dialog.kind === "confirm" ? null : (shown.schedules.find((row) => row.id === dialog.schedule.id) ?? null);
     const charge = dialog.kind === "log" ? (schedule?.due.find((each) => each.at === dialog.charge.at) ?? null) : null;
     const candidate =
-        dialog.kind === "confirm" ? (model.candidates.find((row) => row.key === dialog.candidate.key) ?? null) : null;
+        dialog.kind === "confirm" ? (shown.candidates.find((row) => row.key === dialog.candidate.key) ?? null) : null;
     return (
         <>
             {dialog.kind === "pause" && schedule ? (
                 <PauseDialog
-                    onClose={onClose}
+                    {...controls}
                     onPause={(mode, until) => {
                         writes.run(
                             toast.paused({ name: schedule.name }).value,
@@ -569,7 +577,7 @@ function ScreenDialogs({
             {dialog.kind === "log" && schedule && charge ? (
                 <LogDialog
                     charge={charge}
-                    onClose={onClose}
+                    {...controls}
                     onLog={(override) => {
                         const rows = loggedCharge(writes.current(), schedule, charge, override, now());
                         writes.run(toast.logged({ name: schedule.name }).value, rows, onLogged(schedule, charge));
@@ -587,10 +595,10 @@ function ScreenDialogs({
             ) : null}
             {dialog.kind === "remove" && schedule ? (
                 <DeleteDialog
-                    entries={(model.history.get(schedule.id) ?? []).map((entry) => entry.id)}
-                    onClose={onClose}
+                    entries={(shown.history.get(schedule.id) ?? []).map((entry) => entry.id)}
+                    {...controls}
                     onDelete={(also) => {
-                        const entries = also ? (model.history.get(schedule.id) ?? []).map((entry) => entry.id) : [];
+                        const entries = also ? (shown.history.get(schedule.id) ?? []).map((entry) => entry.id) : [];
                         writes.run(
                             toast.deleted({ name: schedule.name }).value,
                             deletedSchedule(writes.current(), schedule, entries, now())
@@ -610,15 +618,14 @@ function ScreenDialogs({
                         wrote.current = true;
                         onAsked(dialog.kind, current);
                     }}
-                    onClose={onClose}
-                    open
+                    {...controls}
                     schedule={schedule}
                 />
             ) : null}
             {dialog.kind === "confirm" && candidate ? (
                 <ConfirmDialog
                     candidate={candidate}
-                    onClose={onClose}
+                    {...controls}
                     onConfirm={(linkPast, changed) => {
                         writes.run(
                             toast.confirmed({ name: candidate.name }).value,
@@ -755,7 +762,8 @@ export function RecurringScreen({ data, search, setSearch, writes }: ScreenProps
             ? (candidates.find((each) => each.key === search.item) ?? null)
             : null;
 
-    const list = schedule ? stepOrder({ ledger, locale, model, month, search, tab }) : [];
+    const dayRail = useViewport({ below: 80 });
+    const list = schedule ? stepOrder({ dayRail, ledger, locale, model, month, search, tab }) : [];
     const at = schedule ? list.findIndex((each) => each.id === schedule.id) : -1;
     let scheduleStep: ((by: 1 | -1) => void) | null = null;
     if (list.length > 1 && at !== -1) {
@@ -865,7 +873,9 @@ export function RecurringScreen({ data, search, setSearch, writes }: ScreenProps
         setSearch({ item: null });
     };
 
-    const fresh = model.schedules.length === 0 && candidates.length === 0;
+    const { leaving, shown } = useDisplayedRows(model);
+    const rowsEnter = useRowsEnter();
+    const fresh = shown.schedules.length === 0 && shown.candidates.length === 0;
     const add = (
         <Button
             className="max-sm:min-h-11"
@@ -890,7 +900,7 @@ export function RecurringScreen({ data, search, setSearch, writes }: ScreenProps
     const bodyKey = tab === "detected" ? "upcoming" : tab;
 
     return (
-        <main className="app-page-in @container flex min-h-dvh min-w-0 flex-col px-4 pb-6 sm:px-6">
+        <main className="@container flex min-h-dvh min-w-0 flex-col px-4 pb-6 motion-safe:animate-[app-rise-in_var(--duration-app-reveal)_var(--ease-app-dissolve)_both] sm:px-6 [[skullet-loading]_&]:animate-none!">
             <ScreenHeader add={add} exportCsv={exportCsv} fresh={fresh} />
             {online ? null : <OfflineLine />}
             {fresh ? (
@@ -913,32 +923,39 @@ export function RecurringScreen({ data, search, setSearch, writes }: ScreenProps
                         tabValue={tabValue}
                         visibleTabs={visibleTabs}
                     />
-                    <div className="flex min-w-0 flex-col" data-motion="dissolve" key={bodyKey}>
-                        <CandidateReviewProvider
-                            value={{
-                                candidate: picked,
-                                inline: picked !== null && tab === "detected",
-                                monthlySpend: data.kpis.perMonth,
-                                onClose: closePanel,
-                                onConfirm: confirmNow,
-                                onStep: candidateStep,
-                                position: candidatePosition,
-                                returnFocus,
-                                step: stepDir,
-                            }}
-                        >
-                            <ScreenBody
-                                actions={actions}
-                                kpis={data.kpis}
-                                model={model}
-                                onConfirmAll={confirmAll}
-                                onOpenCandidate={openCandidate}
-                                search={search}
-                                selectedId={schedule?.id ?? null}
-                                setSearch={setSearch}
-                                tab={tab}
-                            />
-                        </CandidateReviewProvider>
+                    <div
+                        className="group/rows app-swap-in flex min-w-0 flex-col [[skullet-loading]_&]:animate-none!"
+                        {...rowsEnter}
+                        key={bodyKey}
+                    >
+                        <LeavingRows value={leaving}>
+                            <CandidateReviewProvider
+                                value={{
+                                    candidate: picked,
+                                    inline: picked !== null && tab === "detected",
+                                    monthlySpend: data.kpis.perMonth,
+                                    onClose: closePanel,
+                                    onConfirm: confirmNow,
+                                    onStep: candidateStep,
+                                    position: candidatePosition,
+                                    returnFocus,
+                                    step: stepDir,
+                                }}
+                            >
+                                <ScreenBody
+                                    dayRail={dayRail}
+                                    actions={actions}
+                                    kpis={data.kpis}
+                                    model={shown}
+                                    onConfirmAll={confirmAll}
+                                    onOpenCandidate={openCandidate}
+                                    search={search}
+                                    selectedId={schedule?.id ?? null}
+                                    setSearch={setSearch}
+                                    tab={tab}
+                                />
+                            </CandidateReviewProvider>
+                        </LeavingRows>
                     </div>
                 </>
             )}

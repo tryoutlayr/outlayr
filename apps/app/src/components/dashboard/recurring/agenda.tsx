@@ -1,12 +1,10 @@
 import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
-import { useOnChange } from "@outlayr/shared/lifecycle";
-import { useHotkeys } from "@tanstack/react-hotkeys";
 import { useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { Glyph } from "@/components/dashboard/accounts/glyph";
-import { staggerStyle, useDateFormat } from "@/components/dashboard/home/format";
+import { useDateFormat } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -19,8 +17,11 @@ import { DetectedStrip } from "./detected";
 import type { ScheduleActions } from "./menu";
 import { ScheduleMenu } from "./menu";
 import { useAccountName, useCategoryLook, useDay, useRepeatText } from "./parts";
+import { useLeavingRows } from "./row-motion";
+import { ROW_HEAD, ROW_WRAP } from "./row-style";
 import type { RecurringSearch, SetRecurringSearch } from "./search";
 import { tabOf } from "./search";
+import { useRowKeys } from "./use-row-keys";
 
 type Ledger = ReturnType<typeof useDashboard>["ledger"];
 
@@ -230,14 +231,11 @@ function ExpandedContent({
 
 const GRID =
     "grid items-center gap-x-3 px-2 @min-[48rem]:gap-x-4 @min-[48rem]:px-3 @max-[47.99rem]:grid-cols-[minmax(64px,auto)_minmax(0,1fr)_auto] @min-[48rem]:grid-cols-[5.5rem_minmax(0,1.5fr)_minmax(0,1fr)_minmax(6rem,auto)_5rem_2rem]";
-const HEAD =
-    "group/rowhead relative min-h-15 border-app-rule border-b py-2 transition-colors duration-150 hover:bg-app-hover active:bg-app-rule data-[lit=true]:border-b-transparent data-[lit=true]:bg-app-fill data-[lit=true]:hover:bg-app-fill @max-[47.99rem]:min-h-[65px] after:pointer-events-none after:absolute after:inset-0 after:z-20 after:rounded-app-sm after:content-[''] data-[lit=true]:after:shadow-[inset_0_0_0_1px_var(--color-app-tint)] has-[[data-row-main]:focus-visible]:after:shadow-[inset_0_0_0_2px_var(--color-app-tint)]";
 const MAIN =
     "grid w-full min-w-0 grid-cols-subgrid appearance-none border-0 bg-transparent p-0 text-start font-[inherit] text-[inherit] outline-none after:absolute after:inset-0 after:z-0 @max-[47.99rem]:col-span-3 @min-[48rem]:col-span-4";
 
 function AgendaRow({
     actions,
-    enterIndex,
     expanded,
     lit,
     model,
@@ -248,7 +246,6 @@ function AgendaRow({
     selected,
 }: {
     actions: ScheduleActions;
-    enterIndex?: number;
     expanded: boolean;
     lit: boolean;
     model: RecurringModel;
@@ -288,18 +285,15 @@ function AgendaRow({
     } else if (today) {
         subline = <span className="text-muted-foreground text-app-caption leading-4">{copy.groups.today}</span>;
     }
+    const leaving = useLeavingRows();
     return (
-        <div
-            className={cn(
-                "relative data-[lit=true]:z-10 has-[+[data-lit=true]]:[&_[data-row-head]]:border-b-transparent",
-                enterIndex !== undefined && "app-row-in"
-            )}
-            data-agenda-row={rowKey}
-            data-lit={lit || undefined}
-            style={enterIndex === undefined ? undefined : staggerStyle(enterIndex)}
-        >
+        <div inert={leaving.has(schedule)} className={ROW_WRAP} data-agenda-row={rowKey} data-lit={lit || undefined}>
             <Collapsible onOpenChange={(open) => onOpenChange(rowKey, open)} open={expanded}>
-                <div className={cn(GRID, HEAD)} data-lit={lit || undefined} data-row-head>
+                <div
+                    className={cn(GRID, ROW_HEAD, "group/rowhead min-h-15 py-2 @max-[47.99rem]:min-h-[65px]")}
+                    data-lit={lit || undefined}
+                    data-row-head
+                >
                     <CollapsibleTrigger
                         ref={mainRef}
                         render={
@@ -374,73 +368,6 @@ function AgendaRow({
     );
 }
 
-function inList(target: EventTarget | null) {
-    return (
-        target === document.body ||
-        target === document.documentElement ||
-        (target instanceof Element && target.closest("[data-recurring-list]") !== null)
-    );
-}
-
-function isField(target: EventTarget | null) {
-    return (
-        target instanceof HTMLElement && target.closest("input, textarea, select, [contenteditable='true']") !== null
-    );
-}
-
-function rowOpeners() {
-    return [
-        ...document.querySelectorAll<HTMLElement>("[data-recurring-list] [data-agenda-row] [data-recurring-opener]"),
-    ].filter((element) => element.getClientRects().length > 0 && element.closest("[inert]") === null);
-}
-
-function moveRowFocus(by: 1 | -1, event: KeyboardEvent) {
-    if (!inList(event.target) || isField(event.target)) {
-        return;
-    }
-    const openers = rowOpeners();
-    if (openers.length === 0) {
-        return;
-    }
-    const active = document.activeElement;
-    let index = -1;
-    if (active instanceof HTMLElement) {
-        index = openers.findIndex((element) => element === active || element.contains(active));
-        if (index === -1) {
-            const row = active.closest("[data-agenda-row]");
-            index = row ? openers.findIndex((element) => row.contains(element)) : -1;
-        }
-    }
-    let next: number;
-    if (index === -1) {
-        next = by === 1 ? 0 : openers.length - 1;
-    } else {
-        next = (index + by + openers.length) % openers.length;
-    }
-    openers[next]?.focus();
-    event.preventDefault();
-}
-
-function useAgendaKeys(openKey: string | null, onCollapse: () => void, enabled: boolean) {
-    useHotkeys(
-        [
-            { callback: (event) => moveRowFocus(1, event), hotkey: "J" },
-            { callback: (event) => moveRowFocus(-1, event), hotkey: "K" },
-            {
-                callback: (event) => {
-                    if (openKey === null || !inList(event.target) || isField(event.target)) {
-                        return;
-                    }
-                    event.preventDefault();
-                    onCollapse();
-                },
-                hotkey: "Escape",
-            },
-        ],
-        { enabled, ignoreDefaultPrevented: true }
-    );
-}
-
 export function UpcomingTimeline({
     actions,
     model,
@@ -471,31 +398,6 @@ export function UpcomingTimeline({
     const selectedKey = firstSelected ? ROW_KEY(firstSelected) : null;
     const anySelected = selectedKey !== null || openKey !== null;
 
-    const [entering, setEntering] = useState<ReadonlySet<string>>(() => new Set());
-    const seen = useRef<ReadonlySet<string>>(new Set(keys));
-    useOnChange([keys.join("\u0000")], ([joined]) => {
-        const next = joined === "" ? [] : joined.split("\u0000");
-        const added = next.filter((key) => !seen.current.has(key));
-        seen.current = new Set(next);
-        if (added.length > 0) {
-            setEntering(new Set(added));
-        }
-    });
-
-    useAgendaKeys(
-        openKey,
-        () => {
-            if (openKey === null) {
-                return;
-            }
-            setExpandedKey(null);
-            document
-                .querySelector<HTMLElement>(`[data-recurring-list] [data-recurring-opener="${CSS.escape(openKey)}"]`)
-                ?.focus();
-        },
-        search.item === undefined
-    );
-
     const toggle = (key: string, open: boolean) => {
         setExpandedKey((current) => {
             if (open) {
@@ -509,20 +411,20 @@ export function UpcomingTimeline({
         actions.open(schedule, key);
     };
     const groups = groupRows(rows, ledger.today);
-    const enterIndex = new Map([...entering].map((key, index) => [key, index]));
+    useRowKeys(search.item === undefined, openKey, () => setExpandedKey(null));
 
     return (
         <div className="flex min-w-0 flex-col" data-recurring-list tabIndex={-1}>
-            <DetectedStrip
-                actions={actions}
-                candidates={model.candidates}
-                expanded={tab === "detected"}
-                onCollapse={() => setSearch({ tab: null })}
-                onConfirmAll={onConfirmAll}
-                onExpand={() => setSearch({ tab: "detected" })}
-                onSelect={onOpenCandidate}
-                selected={search.item ?? null}
-            />
+            {showTimeline ? null : (
+                <DetectedStrip
+                    actions={actions}
+                    candidates={model.candidates}
+                    onCollapse={() => setSearch({ tab: null })}
+                    onConfirmAll={onConfirmAll}
+                    onSelect={onOpenCandidate}
+                    selected={search.item ?? null}
+                />
+            )}
             {showTimeline && rows.length === 0 ? (
                 <p className="text-muted-foreground text-app-label px-4 py-12 text-center">
                     {copy.timeline.nothingScheduled}
@@ -537,11 +439,13 @@ export function UpcomingTimeline({
                                 const key = ROW_KEY(row);
                                 const isSelected = selectedKey === key;
                                 const isOpen = openKey === key;
-                                const lit = isSelected || isOpen || (!anySelected && row.charge.day === ledger.today);
+                                const lit =
+                                    selectedKey === null
+                                        ? isOpen || (!anySelected && row.charge.day === ledger.today)
+                                        : isSelected;
                                 return (
                                     <AgendaRow
                                         actions={actions}
-                                        enterIndex={enterIndex.get(key)}
                                         expanded={isOpen}
                                         key={key}
                                         lit={lit}

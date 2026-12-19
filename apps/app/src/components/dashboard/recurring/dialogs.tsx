@@ -22,9 +22,9 @@ import { resumeCharge } from "@/lib/recurring-writes";
 import type { PauseMode, ScheduleDraft } from "@/lib/recurring-writes";
 import { cn } from "@/lib/utils";
 
+import { GoalMoneyField } from "../goals/goal-money-field";
 import { ScheduleAsk } from "./ask";
 import { ConfirmShell, FormShell, usePhoneDialog } from "./dialog-shell";
-import { MoneyInput } from "./money-input";
 import { useChargeMoney, useDay, useRepeatText } from "./parts";
 import { AccountPick, CategoryPick } from "./picks";
 import { DayField } from "./schedule-form";
@@ -51,10 +51,14 @@ const roundedAmount = (amount: number, currency: string) =>
 
 export function PauseDialog({
     onClose,
+    onExited,
+    open,
     onPause,
     schedule,
 }: {
     onClose: () => void;
+    onExited: () => void;
+    open: boolean;
     onPause: (mode: PauseMode, until: string) => void;
     schedule: Schedule;
 }) {
@@ -108,7 +112,8 @@ export function PauseDialog({
                 </>
             }
             onClose={onClose}
-            open
+            onExited={onExited}
+            open={open}
             title={copy.pause.title({ name: schedule.name })}
         >
             <RadioGroup
@@ -176,12 +181,16 @@ export interface LogOverride {
 export function LogDialog({
     charge,
     onClose,
+    onExited,
+    open,
     onLog,
     onSkip,
     schedule,
 }: {
     charge: Charge;
     onClose: () => void;
+    onExited: () => void;
+    open: boolean;
     onLog: (override: LogOverride) => void;
     onSkip: (schedule: Schedule) => void;
     schedule: Schedule;
@@ -240,18 +249,20 @@ export function LogDialog({
                 }
                 footerLead={phone ? undefined : skipButton}
                 onClose={onClose}
-                open
+                onExited={onExited}
+                open={open}
                 title={copy.log.title({ name: schedule.name })}
             >
                 <p className="text-muted-foreground text-app-body">{line}</p>
-                <MoneyInput
+                <GoalMoneyField
+                    requiredMessage={copy.form.errors.amountRequired}
                     amount={amount}
                     currency={currency}
                     error={amountError}
                     invalid={!valid}
                     label={copy.fields.amount}
                     onDraft={amountDraft.report}
-                    onValueChange={setAmount}
+                    onAmount={setAmount}
                 />
                 <div className="grid grid-cols-2 gap-3.5">
                     <Slot error={dayInvalid ? copy.form.errors.date : null} label={copy.fields.paidOn}>
@@ -288,11 +299,15 @@ export function LogDialog({
 export function DeleteDialog({
     entries,
     onClose,
+    onExited,
+    open,
     onDelete,
     schedule,
 }: {
     entries: readonly string[];
     onClose: () => void;
+    onExited: () => void;
+    open: boolean;
     onDelete: (alsoEntries: boolean) => void;
     schedule: Schedule;
 }) {
@@ -313,13 +328,13 @@ export function DeleteDialog({
     const title = copy.remove.title({ name: schedule.name });
     if (count === 0) {
         return (
-            <ConfirmShell footer={footer} onClose={onClose} open title={title}>
+            <ConfirmShell footer={footer} onClose={onClose} onExited={onExited} open={open} title={title}>
                 <span className="block">{copy.remove.bodyNoHistory}</span>
             </ConfirmShell>
         );
     }
     return (
-        <FormShell footer={footer} onClose={onClose} open title={title}>
+        <FormShell footer={footer} onClose={onClose} onExited={onExited} open={open} title={title}>
             <p className="text-app-body text-app-ink">{copy.remove.bodyKeep}</p>
             <div className="flex items-center gap-2.5">
                 <Checkbox checked={also} id={checkId} onCheckedChange={setAlso} />
@@ -346,11 +361,15 @@ const repeatKey = (type: number, every: number) => `${type}:${every}`;
 export function ConfirmDialog({
     candidate,
     onClose,
+    onExited,
+    open,
     onConfirm,
     onDismiss,
 }: {
     candidate: Candidate;
     onClose: () => void;
+    onExited: () => void;
+    open: boolean;
     onConfirm: (linkPast: boolean, changed: ScheduleDraft | null) => void;
     onDismiss: () => void;
 }) {
@@ -451,17 +470,19 @@ export function ConfirmDialog({
             }
             footerLead={phone ? undefined : dismissButton}
             onClose={onClose}
-            open
+            onExited={onExited}
+            open={open}
             title={copy.confirm.title({ name: candidate.name })}
         >
-            <MoneyInput
+            <GoalMoneyField
+                requiredMessage={copy.form.errors.amountRequired}
                 amount={amount}
                 currency={candidate.currency}
                 error={amountError}
                 invalid={amountInvalid}
                 label={copy.fields.amount}
                 onDraft={amountDraft.report}
-                onValueChange={setAmount}
+                onAmount={setAmount}
             />
             <div className="grid grid-cols-2 gap-3.5">
                 <Slot label={copy.fields.account}>

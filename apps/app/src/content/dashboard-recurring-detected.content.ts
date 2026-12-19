@@ -36,21 +36,6 @@ const dashboardRecurringDetected = {
                     })
                 ),
             }),
-            hiddenTitle: insert(
-                t({
-                    en: "Detected · {{count}}",
-                    de: "Erkannt · {{count}}",
-                    es: "Detectados · {{count}}",
-                    "es-ES": "Detectados · {{count}}",
-                    fr: "Détectés · {{count}}",
-                    pt: "Detectados · {{count}}",
-                    "pt-PT": "Detetados · {{count}}",
-                    it: "Rilevati · {{count}}",
-                    nl: "Herkend · {{count}}",
-                    ja: "検出済み · {{count}}",
-                    ko: "감지됨 · {{count}}",
-                })
-            ),
         },
         review: {
             firstPayment: t({

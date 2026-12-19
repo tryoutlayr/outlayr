@@ -1,29 +1,29 @@
 import ArrowLeft01Icon from "@hugeicons/core-free-icons/ArrowLeft01Icon";
 import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
 import { wallNoon } from "@outlayr/money/ledger-zone";
-import { useHotkeys } from "@tanstack/react-hotkeys";
-import { useId, useState } from "react";
+import { useContext, useId, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
 import { Glyph } from "@/components/dashboard/accounts/glyph";
-import { staggerStyle, useDateFormat } from "@/components/dashboard/home/format";
+import { useDateFormat } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { LedgerSettingsContext } from "@/lib/ledger-settings";
 import { addDays, monthEvents, upcomingOf } from "@/lib/recurring";
 import type { MonthEvent, RecurringModel, Schedule } from "@/lib/recurring";
 import { cn } from "@/lib/utils";
-import { useViewport } from "@/lib/viewport";
 import { weekStartIso } from "@/lib/week-start";
 
 import { ScheduleAmount, useScheduleMoney } from "./detail";
 import type { ScheduleActions } from "./menu";
 import { ScheduleMenu } from "./menu";
 import { useAccountName, useCategoryLook, useChargeMoney, useDay, useRepeatText } from "./parts";
+import { useLeavingRows } from "./row-motion";
 import { ROW_HEAD, ROW_MAIN, ROW_WRAP } from "./row-style";
-import { useEntering } from "./use-entering";
+import { useRowKeys } from "./use-row-keys";
 
 const WEEK = 7;
 const SUNDAY = 7;
@@ -68,53 +68,6 @@ const sortEvents = (events: readonly MonthEvent[], locale: string) =>
 const weekRangeText = (from: string, to: string, formatDay: (day: string) => string) =>
     from.slice(0, 7) === to.slice(0, 7) ? String(Number(to.slice(8, 10))) : formatDay(to);
 
-function inList(target: EventTarget | null) {
-    return (
-        target === document.body ||
-        target === document.documentElement ||
-        (target instanceof Element && target.closest("[data-recurring-list]") !== null)
-    );
-}
-
-function isField(target: EventTarget | null) {
-    return (
-        target instanceof HTMLElement && target.closest("input, textarea, select, [contenteditable='true']") !== null
-    );
-}
-
-function rowOpeners() {
-    return [
-        ...document.querySelectorAll<HTMLElement>("[data-recurring-list] [data-month-row] [data-recurring-opener]"),
-    ].filter((element) => element.getClientRects().length > 0 && element.closest("[inert]") === null);
-}
-
-function moveRowFocus(by: 1 | -1, event: KeyboardEvent) {
-    if (!inList(event.target) || isField(event.target)) {
-        return;
-    }
-    const openers = rowOpeners();
-    if (openers.length === 0) {
-        return;
-    }
-    const active = document.activeElement;
-    let index = -1;
-    if (active instanceof HTMLElement) {
-        index = openers.findIndex((element) => element === active || element.contains(active));
-        if (index === -1) {
-            const row = active.closest("[data-month-row]");
-            index = row ? openers.findIndex((element) => row.contains(element)) : -1;
-        }
-    }
-    let next: number;
-    if (index === -1) {
-        next = by === 1 ? 0 : openers.length - 1;
-    } else {
-        next = (index + by + openers.length) % openers.length;
-    }
-    openers[next]?.focus();
-    event.preventDefault();
-}
-
 export interface CalendarProps {
     actions: ScheduleActions;
     day: string | null;
@@ -123,22 +76,37 @@ export interface CalendarProps {
     month: string;
     onDay: (day: string) => void;
     onMonth: (month: string | null) => void;
+    phone: boolean;
 }
 
-function useCalendar({ day, model, month }: Pick<CalendarProps, "day" | "model" | "month">) {
-    const { ledger } = useDashboard();
-    const days = gridDays(month, ledger.firstWeekday);
-    const months = [...new Set(days.map((each) => each.slice(0, 7)))];
-    const events = months.flatMap((key) => monthEvents(model, ledger, key));
-    const byDay = Map.groupBy(events, (event) => event.day);
+// Navigation and selection both follow the visible payments, including the default day on narrow screens.
+export function calendarRows(
+    events: readonly MonthEvent[],
+    {
+        day,
+        locale,
+        month,
+        phone,
+        today,
+    }: Pick<CalendarProps, "day" | "month" | "phone"> & { locale: string; today: string }
+) {
     const inMonth = events.filter((event) => event.day.startsWith(month));
-    const fallback = month === ledger.today.slice(0, 7) ? ledger.today : (inMonth.at(0)?.day ?? `${month}-01`);
-    return { byDay, days, events, firstWeekday: ledger.firstWeekday, inMonth, ledger, selected: day ?? fallback };
+    const fallback = month === today.slice(0, 7) ? today : (inMonth.at(0)?.day ?? `${month}-01`);
+    const selected = day ?? fallback;
+    const selectedEvents = sortEvents(
+        events.filter((event) => event.day === selected),
+        locale
+    );
+    const sorted = sortEvents(inMonth, locale);
+    const logged = sorted.filter((event) => event.kind === "logged");
+    const due = sorted.filter((event) => event.kind === "due");
+    const planned = sorted.filter((event) => event.kind === "planned");
+    const visible = day === null && !phone ? [...logged, ...due, ...planned] : selectedEvents;
+    return { due, inMonth, logged, planned, selected, selectedEvents, visible };
 }
 
 function MonthRow({
     actions,
-    enterIndex,
     event,
     expanded,
     lit,
@@ -149,7 +117,6 @@ function MonthRow({
     selected,
 }: {
     actions: ScheduleActions;
-    enterIndex?: number;
     event: MonthEvent;
     expanded: boolean;
     lit: boolean;
@@ -197,13 +164,9 @@ function MonthRow({
     const grid = phone
         ? "grid-cols-[4rem_minmax(0,1fr)_auto] gap-3 px-2.5 py-2"
         : "grid-cols-[4.5rem_minmax(0,1fr)_5.5rem_7rem_5rem_2rem] gap-2 px-2";
+    const leaving = useLeavingRows();
     return (
-        <div
-            className={cn(ROW_WRAP, enterIndex !== undefined && "app-row-in")}
-            data-lit={lit || undefined}
-            data-month-row={rowKey}
-            style={enterIndex === undefined ? undefined : staggerStyle(enterIndex)}
-        >
+        <div inert={leaving.has(schedule)} className={ROW_WRAP} data-lit={lit || undefined} data-month-row={rowKey}>
             <Collapsible open={expanded}>
                 <div
                     className={cn(
@@ -343,84 +306,34 @@ function RailGroup({ children, right }: { children: ReactNode; right: ReactNode 
     );
 }
 
-function RowList({
-    actions,
-    events,
-    enterIndex,
-    expandedKey,
-    item,
-    pickedKey,
-    phone,
-    today,
-    onDetails,
-    onToggle,
-}: {
-    actions: ScheduleActions;
-    events: readonly MonthEvent[];
-    enterIndex: ReadonlyMap<string, number>;
-    expandedKey: string | null;
-    item: string | null;
-    pickedKey: string | null;
-    phone: boolean;
-    today: string;
-    onDetails: (key: string, schedule: Schedule) => void;
-    onToggle: (key: string, open: boolean) => void;
-}) {
-    const { locale } = useLocale();
-    const ordered = sortEvents(events, locale);
-    const keys = new Set(ordered.map(eventKey));
-    const openKey = expandedKey !== null && keys.has(expandedKey) ? expandedKey : null;
-    const matches = item === null ? [] : ordered.filter((event) => event.schedule.id === item);
-    const picked = pickedKey === null ? undefined : matches.find((event) => eventKey(event) === pickedKey);
-    const chosen = picked ?? matches[0];
-    const selectedKey = chosen ? eventKey(chosen) : null;
-    const anySelected = selectedKey !== null || openKey !== null;
-    return (
-        <>
-            {ordered.map((event) => {
-                const key = eventKey(event);
-                const selected = selectedKey === key;
-                const open = openKey === key;
-                const lit = selected || open || (!anySelected && event.day === today);
-                return (
-                    <MonthRow
-                        actions={actions}
-                        enterIndex={enterIndex.get(key)}
-                        event={event}
-                        expanded={open}
-                        key={key}
-                        lit={lit}
-                        onDetails={onDetails}
-                        onToggle={onToggle}
-                        phone={phone}
-                        rowKey={key}
-                        selected={selected}
-                    />
-                );
-            })}
-        </>
-    );
-}
-
-export function CalendarView({ actions, day, item = null, model, month, onDay, onMonth }: CalendarProps) {
+export function CalendarView({ actions, day, item = null, model, month, onDay, onMonth, phone }: CalendarProps) {
     const copy = useIntlayer("dashboard-recurring");
-    const { ledger, byDay, days, events, inMonth, selected } = useCalendar({ day, model, month });
+    const { ledger } = useDashboard();
+    const days = gridDays(month, ledger.firstWeekday);
+    const months = [...new Set(days.map((each) => each.slice(0, 7)))];
+    const events = months.flatMap((key) => monthEvents(model, ledger, key));
+    const byDay = Map.groupBy(events, (event) => event.day);
     const format = useDay();
     const date = useDateFormat();
     const cash = useChargeMoney();
     const ledgerMoney = useScheduleMoney();
     const { locale } = useLocale();
-    const phone = useViewport({ below: 80 });
+    const { accent } = useContext(LedgerSettingsContext);
     const [expandedKey, setExpandedKey] = useState<string | null>(null);
     const [pickedKey, setPickedKey] = useState<string | null>(null);
     const todayMonth = ledger.today.slice(0, 7);
     const { today } = ledger;
-    const selectedEvents = sortEvents(byDay.get(selected) ?? [], locale);
-    const monthEventsSorted = sortEvents(inMonth, locale);
-    const railEvents = day === null ? monthEventsSorted : selectedEvents;
-    const enterIndex = useEntering(railEvents.map(eventKey));
-    const keys = new Set(railEvents.map(eventKey));
-    const openKey = expandedKey !== null && keys.has(expandedKey) ? expandedKey : null;
+    const { due, inMonth, logged, planned, selected, selectedEvents, visible } = calendarRows(events, {
+        day,
+        locale,
+        month,
+        phone,
+        today,
+    });
+    const openKey = visible.some((event) => eventKey(event) === expandedKey) ? expandedKey : null;
+    const matches = visible.filter((event) => event.schedule.id === item);
+    const chosen = matches.find((event) => eventKey(event) === pickedKey) ?? matches[0];
+    const selectedKey = chosen ? eventKey(chosen) : null;
 
     const toggle = (key: string, open: boolean) => {
         setExpandedKey((current) => {
@@ -435,29 +348,7 @@ export function CalendarView({ actions, day, item = null, model, month, onDay, o
         actions.open(schedule, key);
     };
 
-    useHotkeys(
-        [
-            { callback: (event) => moveRowFocus(1, event), hotkey: "J" },
-            { callback: (event) => moveRowFocus(-1, event), hotkey: "K" },
-            {
-                callback: (event) => {
-                    if (openKey === null || !inList(event.target) || isField(event.target)) {
-                        return;
-                    }
-                    event.preventDefault();
-                    setExpandedKey(null);
-                    document
-                        .querySelector<HTMLElement>(
-                            `[data-recurring-list] [data-recurring-opener="${CSS.escape(openKey)}"]`
-                        )
-                        ?.focus();
-                },
-                hotkey: "Escape",
-            },
-        ],
-        { enabled: item === null, ignoreDefaultPrevented: true }
-    );
-
+    useRowKeys(item === null, openKey, () => setExpandedKey(null));
     const selectDay = (target: string) => {
         onDay(target);
     };
@@ -571,9 +462,6 @@ export function CalendarView({ actions, day, item = null, model, month, onDay, o
         grid?.querySelector<HTMLElement>(`[data-day="${nextDay}"]`)?.focus();
     };
 
-    const logged = monthEventsSorted.filter((event) => event.kind === "logged");
-    const due = monthEventsSorted.filter((event) => event.kind === "due");
-    const planned = monthEventsSorted.filter((event) => event.kind === "planned");
     const dueSpend = spent(due);
     const paymentCount = (count: number) =>
         count === 1 ? copy.detail.paymentsOne : copy.detail.payments({ count: String(count) });
@@ -585,7 +473,7 @@ export function CalendarView({ actions, day, item = null, model, month, onDay, o
                     {copy.calendar.monthPayments({ month: format.month(month) })}
                 </h2>
                 <span className="text-muted-foreground text-app-label shrink-0">
-                    {copy.calendar.scheduled({ count: String(monthEventsSorted.length) })}
+                    {copy.calendar.scheduled({ count: String(inMonth.length) })}
                 </span>
             </div>
         ) : (
@@ -641,108 +529,55 @@ export function CalendarView({ actions, day, item = null, model, month, onDay, o
         </div>
     );
 
-    const dayList =
-        selectedEvents.length > 0 ? (
-            <RowList
-                actions={actions}
-                events={selectedEvents}
-                enterIndex={enterIndex}
-                expandedKey={expandedKey}
-                item={item}
-                pickedKey={pickedKey}
-                phone={phone}
-                today={today}
-                onDetails={details}
-                onToggle={toggle}
-            />
-        ) : null;
+    const rows = (group: readonly MonthEvent[]) =>
+        group.map((event) => {
+            const key = eventKey(event);
+            const isSelected = selectedKey === key;
+            const open = openKey === key;
+            return (
+                <MonthRow
+                    actions={actions}
+                    event={event}
+                    expanded={open}
+                    key={key}
+                    lit={item === null ? open || (openKey === null && event.day === today) : isSelected}
+                    onDetails={details}
+                    onToggle={toggle}
+                    phone={phone}
+                    rowKey={key}
+                    selected={isSelected}
+                />
+            );
+        });
+    const dayList = selectedEvents.length > 0 ? rows(selectedEvents) : emptyDay;
 
     const monthList = (
         <>
-            {logged.length > 0 ? (
-                <RowList
-                    actions={actions}
-                    events={logged}
-                    enterIndex={enterIndex}
-                    expandedKey={expandedKey}
-                    item={item}
-                    pickedKey={pickedKey}
-                    phone={false}
-                    today={today}
-                    onDetails={details}
-                    onToggle={toggle}
-                />
-            ) : null}
+            {rows(logged)}
             {due.length > 0 ? (
                 <>
                     <RailGroup right={ledgerMoney.ledger(dueSpend)}>{copy.calendar.dueNow}</RailGroup>
-                    <RowList
-                        actions={actions}
-                        events={due}
-                        enterIndex={enterIndex}
-                        expandedKey={expandedKey}
-                        item={item}
-                        pickedKey={pickedKey}
-                        phone={false}
-                        today={today}
-                        onDetails={details}
-                        onToggle={toggle}
-                    />
+                    {rows(due)}
                 </>
             ) : null}
             {planned.length > 0 ? (
                 <>
                     <RailGroup right={paymentCount(planned.length)}>{copy.calendar.laterThisMonth}</RailGroup>
-                    <RowList
-                        actions={actions}
-                        events={planned}
-                        enterIndex={enterIndex}
-                        expandedKey={expandedKey}
-                        item={item}
-                        pickedKey={pickedKey}
-                        phone={false}
-                        today={today}
-                        onDetails={details}
-                        onToggle={toggle}
-                    />
+                    {rows(planned)}
                 </>
             ) : null}
         </>
     );
 
-    let railBody: ReactNode;
-    if (day === null) {
-        railBody = monthList;
-    } else if (selectedEvents.length === 0) {
-        railBody = emptyDay;
-    } else {
-        railBody = dayList;
-    }
-
     const rail = phone ? (
         <div className="border-app-rule min-w-0 border-t">
             {dayHeader}
-            {selectedEvents.length > 0 ? (
-                <RowList
-                    actions={actions}
-                    events={selectedEvents}
-                    enterIndex={enterIndex}
-                    expandedKey={expandedKey}
-                    item={item}
-                    pickedKey={pickedKey}
-                    phone
-                    today={today}
-                    onDetails={details}
-                    onToggle={toggle}
-                />
-            ) : (
-                emptyDay
-            )}
+            {dayList}
         </div>
     ) : (
         <aside className="xl:border-app-rule min-w-0 flex-1 xl:border-s xl:ps-5">
             {railHeader}
-            {railBody}
+            {day === null ? monthList : dayList}
         </aside>
     );
 
@@ -843,7 +678,12 @@ export function CalendarView({ actions, day, item = null, model, month, onDay, o
                         </div>
                         <div className="text-app-label flex min-h-10 items-center justify-between gap-3 py-2.5">
                             <dt>{copy.calendar.income}</dt>
-                            <dd className="dash-figure text-app-income font-medium">
+                            <dd
+                                className={cn(
+                                    "dash-figure",
+                                    accent.key === "pine" ? "text-app-ink font-semibold" : "text-app-income font-medium"
+                                )}
+                            >
                                 {cash.signed(earned(inMonth), true)}
                             </dd>
                         </div>

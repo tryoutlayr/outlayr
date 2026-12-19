@@ -1,10 +1,11 @@
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
+import { useContext } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
 import { useDateFormat } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
-import { useDisplayFormat } from "@/lib/ledger-settings";
+import { LedgerSettingsContext, useDisplayFormat } from "@/lib/ledger-settings";
 import { lastPriceChange, nextCharges, perYearOf } from "@/lib/recurring";
 import type { HistoryEntry, Schedule } from "@/lib/recurring";
 import { cn } from "@/lib/utils";
@@ -42,13 +43,14 @@ export function useScheduleMoney() {
 
 export function ScheduleAmount({ className, schedule }: { className?: string; schedule: Schedule }) {
     const cash = useScheduleMoney();
+    const { accent } = useContext(LedgerSettingsContext);
     const sign = schedule.seed.income ? "always" : "auto";
     const approx = cash.approx(schedule, sign);
     return (
         <span
             className={cn(
                 "dash-figure inline-flex flex-col items-end whitespace-nowrap",
-                schedule.seed.income && "text-app-income",
+                schedule.seed.income && (accent.key === "pine" ? "text-app-ink font-semibold" : "text-app-income"),
                 className
             )}
         >

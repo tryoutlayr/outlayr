@@ -4,7 +4,6 @@ import type { ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
-import { useRowsEnter } from "@/components/dashboard/use-rows-enter";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
@@ -20,10 +19,12 @@ import { ScheduleAmount, lateDays } from "./detail";
 import type { ScheduleActions } from "./menu";
 import { ScheduleMenu } from "./menu";
 import { useAccountName, useCategoryLook, useChargeMoney, useDay, useRepeatText } from "./parts";
-import { ROW_HEAD } from "./row-style";
+import { useLeavingRows } from "./row-motion";
+import { ROW_HEAD, ROW_WRAP } from "./row-style";
 import { ALL_SORTS } from "./search";
 import type { AllSort, RecurringSearch, SetRecurringSearch } from "./search";
 import { Foot } from "./upcoming";
+import { useRowKeys } from "./use-row-keys";
 
 const STATES: readonly ScheduleState[] = ["active", "paused", "stopped"];
 const ALL = "__all__";
@@ -163,6 +164,7 @@ export function AllTable({
     setSearch: SetRecurringSearch;
     sort: AllSort;
 }) {
+    useRowKeys(search.item === undefined);
     const copy = useIntlayer("dashboard-recurring");
     const { ledger } = useDashboard();
     const { locale } = useLocale();
@@ -171,7 +173,7 @@ export function AllTable({
     const accountName = useAccountName();
     const categoryLook = useCategoryLook();
     const cash = useChargeMoney();
-    const rowsEnter = useRowsEnter();
+    const leaving = useLeavingRows();
     const id = useId();
     const [text, setText] = useUrlText(search.q ?? "", (q) => setSearch({ q }, { replace: true }));
     const rows = allSchedules({ locale, model, search, sort, today: ledger.today });
@@ -313,7 +315,7 @@ export function AllTable({
                     </EmptyContent>
                 </Empty>
             ) : (
-                <div className="@container w-full min-w-0" {...rowsEnter}>
+                <div className="@container w-full min-w-0">
                     <Table className="block w-full">
                         <TableHeader className="block">
                             <TableRow
@@ -377,7 +379,9 @@ export function AllTable({
                                             }
                                             return (
                                                 <TableRow
+                                                    inert={leaving.has(schedule)}
                                                     className={cn(
+                                                        ROW_WRAP,
                                                         ALL_GRID,
                                                         ROW_HEAD,
                                                         "min-h-[62px] py-2 has-[+[data-lit=true]]:border-b-transparent",

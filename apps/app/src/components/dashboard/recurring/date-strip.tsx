@@ -35,8 +35,8 @@ export function DateStrip({
     const activeDays = new Set(rows.map((row) => row.charge.day));
     const strip = Array.from({ length: DAYS }, (_, index) => addDays(start, index));
     return (
-        <div className="border-app-rule flex min-w-0 items-center border-s px-4 py-3 @max-[47.99rem]:hidden">
-            <div className="grid w-full grid-cols-[repeat(14,minmax(0,1fr))] gap-1">
+        <div className="border-app-rule flex min-w-0 items-center border-s py-2 ps-5 @max-[47.99rem]:hidden">
+            <div className="grid w-full grid-cols-[repeat(14,minmax(0,1fr))] gap-1 @min-[64rem]:gap-3">
                 {strip.map((day) => {
                     const marked = activeDays.has(day);
                     const late = marked && day < ledger.today;
@@ -46,7 +46,7 @@ export function DateStrip({
                             aria-label={`${days.weekday(day)} ${date.full(day)}`}
                             aria-pressed={selected}
                             className={cn(
-                                "focus-visible:outline-app-tint rounded-app-md hover:bg-app-hover flex h-15 min-w-0 flex-col items-center justify-center gap-1 text-center transition-[background-color,box-shadow,color] duration-(--duration-app-press) ease-(--ease-app-dissolve) outline-none focus-visible:outline-2 focus-visible:outline-offset-2",
+                                "focus-visible:outline-app-tint rounded-app-md hover:bg-app-hover flex h-[70px] min-w-0 flex-col items-center justify-center gap-1.5 text-center transition-[background-color,box-shadow,color] duration-(--duration-app-press) ease-(--ease-app-dissolve) outline-none focus-visible:outline-2 focus-visible:outline-offset-2 [[skullet-loading]_&]:overflow-clip [[skullet-loading]_&]:shadow-none! [[skullet-loading]_&]:ring-0!",
                                 selected && "ring-app-tint ring-1 ring-inset",
                                 late && "text-app-danger-text"
                             )}
@@ -60,7 +60,7 @@ export function DateStrip({
                                     late ? "text-app-danger-text" : "text-muted-foreground"
                                 )}
                             >
-                                {days.weekdayShort(day)}
+                                {days.weekdayShort(day).slice(0, 2)}
                             </span>
                             <span
                                 className={cn(
@@ -73,7 +73,7 @@ export function DateStrip({
                             <span
                                 aria-hidden
                                 className={cn(
-                                    "block size-1.5 rounded-full",
+                                    "block size-[5px] rounded-full",
                                     !marked && "opacity-0",
                                     marked && (late ? "bg-app-danger-text" : "bg-app-ink")
                                 )}

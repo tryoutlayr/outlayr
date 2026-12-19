@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { Glyph } from "@/components/dashboard/accounts/glyph";
+import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { Button } from "@/components/ui/button";
 import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -17,8 +18,6 @@ import { DetailFacts, HistoryRows, NextCharges, ScheduleAmount, useScheduleSubti
 import { DockedKeys } from "./dock";
 import type { ScheduleActions } from "./menu";
 import { ScheduleMenu } from "./menu";
-
-const DANGER_BUTTON = "text-app-danger-text hover:bg-app-highlight-spend hover:text-app-danger-text";
 
 function PanelHeader({
     actions,
@@ -37,6 +36,8 @@ function PanelHeader({
 }) {
     const copy = useIntlayer("dashboard-recurring");
     const subtitle = useScheduleSubtitle();
+    const { ledger } = useDashboard();
+    const overdue = schedule.due.length > 0 && schedule.due.every((charge) => charge.day < ledger.today);
     const history = model.history.get(schedule.id) ?? [];
     const icon = "text-muted-foreground size-7 max-sm:size-9";
     return (
@@ -95,7 +96,12 @@ function PanelHeader({
             <div className="mt-3 flex items-start justify-between gap-3">
                 <div className="min-w-0">
                     <h2 className="text-app-compact font-semibold wrap-anywhere">{schedule.name}</h2>
-                    <p className="text-muted-foreground text-app-label mt-0.5 wrap-anywhere">
+                    <p
+                        className={cn(
+                            "text-app-label mt-0.5 wrap-anywhere",
+                            overdue ? "text-app-danger-text" : "text-muted-foreground"
+                        )}
+                    >
                         {subtitle(schedule, history)}
                     </p>
                 </div>
@@ -122,7 +128,7 @@ function PanelActions({ actions, schedule }: { actions: ScheduleActions; schedul
         return null;
     }
     return (
-        <div className="mt-3.5 flex flex-wrap items-center gap-1.5">
+        <div className="mt-3.5 flex flex-wrap items-center gap-2.5 [&>button]:h-8">
             <Button onClick={() => actions.edit(schedule)} size="sm" type="button" variant="outline">
                 {copy.actions.edit}
             </Button>
@@ -130,7 +136,7 @@ function PanelActions({ actions, schedule }: { actions: ScheduleActions; schedul
                 {copy.actions.pause}
             </Button>
             <Button
-                className={DANGER_BUTTON}
+                className="text-app-danger-text! h-8"
                 onClick={() => actions.stop(schedule)}
                 size="sm"
                 type="button"

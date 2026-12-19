@@ -25,9 +25,9 @@ import { draftProblems } from "@/lib/recurring-writes";
 import type { DraftProblem, ScheduleDraft } from "@/lib/recurring-writes";
 import { cn } from "@/lib/utils";
 
+import { GoalMoneyField } from "../goals/goal-money-field";
 import { ScheduleAsk } from "./ask";
 import { FormShell, usePhoneDialog } from "./dialog-shell";
-import { MoneyInput } from "./money-input";
 import { useDay, useRepeatText } from "./parts";
 import { AccountPick, CategoryPick } from "./picks";
 
@@ -386,7 +386,6 @@ function CustomFields({
 
 function MainFields({
     amount,
-    amountDraftText,
     amountError,
     amountInvalid,
     categoryError,
@@ -394,7 +393,6 @@ function MainFields({
     nameError,
     nameId,
     onAmountDraft,
-    onAmountDraftText,
     onAmount,
     onCategory,
     onCustom,
@@ -409,7 +407,6 @@ function MainFields({
     values,
 }: {
     amount: number | null;
-    amountDraftText: string | null;
     amountError: ReactNode;
     amountInvalid: boolean;
     categoryError?: ReactNode;
@@ -417,7 +414,6 @@ function MainFields({
     nameError?: ReactNode;
     nameId: string;
     onAmountDraft: (pending: boolean) => void;
-    onAmountDraftText: (text: string | null) => void;
     onAmount: (amount: number | null) => void;
     onCategory: (id: string) => void;
     onCustom: () => void;
@@ -478,16 +474,15 @@ function MainFields({
                 />
             </Slot>
             <div className="grid grid-cols-2 gap-3.5">
-                <MoneyInput
+                <GoalMoneyField
+                    requiredMessage={copy.form.errors.amountRequired}
                     amount={amount}
                     currency={currency}
                     error={amountError}
-                    initialDraft={amountDraftText}
                     invalid={amountInvalid}
                     label={copy.fields.amount}
                     onDraft={onAmountDraft}
-                    onDraftText={onAmountDraftText}
-                    onValueChange={onAmount}
+                    onAmount={onAmount}
                 />
                 <Slot label={copy.fields.account}>
                     <AccountPick onPick={(accountId) => onValues({ accountId })} value={values.accountId} />
@@ -644,7 +639,6 @@ function FormBody({
     const phone = usePhoneDialog();
     const { schedule } = target;
     const [values, setValues] = useState(() => valuesOf(schedule, ledger.today));
-    const [amountDraftText, setAmountDraftText] = useState<string | null>(null);
     const [custom, setCustom] = useState(false);
     const [customDraft, setCustomDraft] = useState<CustomDraft>(() => ({
         endDay: values.endDay,
@@ -790,7 +784,6 @@ function FormBody({
     const mainBody = (
         <MainFields
             amount={amount}
-            amountDraftText={amountDraftText}
             amountError={amountError}
             amountInvalid={problems.has("amount")}
             categoryError={problems.has("category") ? copy.form.errors.category : null}
@@ -800,7 +793,6 @@ function FormBody({
             nameId={nameId}
             onAmount={(next) => set({ amount: next })}
             onAmountDraft={amountDraft.report}
-            onAmountDraftText={setAmountDraftText}
             onCategory={(categoryId) => set({ categoryId })}
             onCustom={openCustom}
             onEndInvalid={onEndInvalid}
@@ -860,13 +852,13 @@ function FormBody({
                 finalFocus={finalFocus}
                 footer={footer}
                 footerLead={footerLead}
-                inert={!open}
                 onClose={onClose}
                 onExited={onExited}
                 open={open}
                 title={title}
             >
-                {custom ? customBody : mainBody}
+                <div className={custom ? "hidden" : "contents"}>{mainBody}</div>
+                {custom ? customBody : null}
                 {phone && !custom && showStop ? (
                     <Button
                         className="text-app-danger-text hover:text-app-danger-text h-11 w-full"

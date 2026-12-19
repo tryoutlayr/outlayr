@@ -1990,18 +1990,6 @@ const dashboardRecurring = {
                 ja: "まだ予定はありません",
                 ko: "아직 예정된 항목이 없어요",
             }),
-            review: t({
-                en: "Review",
-                de: "Prüfen",
-                es: "Revisar",
-                fr: "Vérifier",
-                pt: "Revisar",
-                "pt-PT": "Rever",
-                it: "Rivedi",
-                nl: "Beoordelen",
-                ja: "確認",
-                ko: "검토",
-            }),
         },
         title: t({
             en: "Recurring",

@@ -36,6 +36,7 @@ export function ScheduleAsk({
     kind,
     onApprove,
     onClose,
+    onExited,
     open,
     schedule,
 }: {
@@ -43,6 +44,7 @@ export function ScheduleAsk({
     kind: AskKind;
     onApprove: (schedule: Schedule) => void;
     onClose: () => void;
+    onExited?: () => void;
     open: boolean;
     schedule: Schedule | null;
 }) {
@@ -193,6 +195,7 @@ export function ScheduleAsk({
             }
             onClose={onClose}
             open={open}
+            onExited={onExited}
             title={title}
         >
             {stale ? <span className="block">{copy.ask.staleChanged}</span> : null}
