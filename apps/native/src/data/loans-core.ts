@@ -41,6 +41,7 @@ const LoanRejection = Schema.Literals([
     "currency-mismatch",
     "fee-row",
     "from-missing",
+    "has-fee",
     "installment",
     "loan-missing",
     "no-account",
@@ -49,6 +50,7 @@ const LoanRejection = Schema.Literals([
     "not-loan-transfer",
     "payment-not-positive",
     "payment-not-principal",
+    "payment-over-balance",
     "recurring",
     "same-account",
     "split",
@@ -63,6 +65,7 @@ const REJECTION_TEXT: Record<LoanRejectionReason, string> = {
     "currency-mismatch": "A loan payment must use the loan's currency",
     "fee-row": "A fee cannot be linked to a loan",
     "from-missing": "The paying account no longer exists",
+    "has-fee": "An entry with a fee cannot be linked to a loan",
     installment: "An installment cannot be linked to a loan",
     "loan-missing": "The loan no longer exists",
     "no-account": "The entry needs an account before it can be linked",
@@ -71,6 +74,7 @@ const REJECTION_TEXT: Record<LoanRejectionReason, string> = {
     "not-loan-transfer": "The transfer does not pay a loan",
     "payment-not-positive": "A loan payment must be positive",
     "payment-not-principal": "The payment does not cover any principal",
+    "payment-over-balance": "A loan payment cannot exceed the balance plus its interest",
     recurring: "A recurring charge cannot be linked to a loan",
     "same-account": "The paying account cannot be the loan itself",
     split: "A split entry cannot be linked to a loan",
@@ -214,6 +218,9 @@ const stageLoanPayment = Effect.fn("Loans.stagePayment")(function* stageLoanPaym
     }
     const decimals = decimalsFor(loan.currency);
     const { interest, principal } = splitLoanPayment(owed, loan.interestRate ?? null, input.amount, decimals);
+    if (roundMoney(principal + interest, decimals) !== roundMoney(input.amount, decimals)) {
+        return yield* new LoansError({ operation, reason: "payment-over-balance" });
+    }
     if (!(principal > 0)) {
         return yield* new LoansError({ operation, reason: "payment-not-principal" });
     }
@@ -305,6 +312,16 @@ export const linkExpenseToLoan = Effect.fn("Loans.linkExpense")(function* linkEx
             if (row.feeForId !== null || row.transferId !== null) {
                 return yield* new LoansError({ operation, reason: "fee-row" });
             }
+            const fees = yield* query(operation, () =>
+                db
+                    .select({ id: transactions.id })
+                    .from(transactions)
+                    .where(and(eq(transactions.feeForId, row.id), isNull(transactions.deletedAt)))
+                    .limit(1)
+            );
+            if (fees.length > 0) {
+                return yield* new LoansError({ operation, reason: "has-fee" });
+            }
             const split = yield* query(operation, () =>
                 db
                     .select({ id: transactionSplits.id })
@@ -359,6 +376,14 @@ export const linkExpenseToLoan = Effect.fn("Loans.linkExpense")(function* linkEx
             );
             yield* tombstone(db, "row", row.id, now).pipe(Effect.mapError(asLoansError(operation)));
             yield* staged.write.pipe(Effect.mapError(asLoansError(operation)));
+            // Like a converted card payment, the deleted row keeps the transfer id so it stays out of Recently Deleted
+            // and cannot be restored on top of the payment.
+            yield* query(operation, () =>
+                db
+                    .update(transactions)
+                    .set({ transferId: staged.id, updatedAt: now })
+                    .where(eq(transactions.id, row.id))
+            ).pipe(Effect.mapError(asLoansError(operation)));
             return staged.id;
         }),
         (cause) => new LoansError({ cause, operation })

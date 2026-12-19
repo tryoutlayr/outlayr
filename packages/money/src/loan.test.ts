@@ -179,7 +179,7 @@ describe("loanStanding", () => {
         expect(zeroRate.next).toMatchObject({ amount: 100, interest: 0, principal: 100 });
     });
 
-    it("is paid off when the balance is gone or every installment is paid", () => {
+    it("is paid off only when the balance is gone", () => {
         const settled = loanStanding({
             calendar: utc,
             decimals: 2,
@@ -204,6 +204,45 @@ describe("loanStanding", () => {
             today,
             trackedSince,
         });
-        expect(covered).toMatchObject({ paidCount: 3, paidOff: true, next: null });
+        expect(covered).toMatchObject({
+            paidCount: 3,
+            paidOff: false,
+            next: { amount: 101, interest: 1, number: 4, principal: 100 },
+        });
+    });
+
+    it("clears a rounding residual on the final installment and stays owed when it is left", () => {
+        const yearly = terms({ annualRate: 0.1, payment: 439.58, principal: 5000, termMonths: 12 });
+        const payments = (count: number) =>
+            Array.from({ length: count }, (_, index) => ({
+                amount: 439.58,
+                date: new Date(Date.UTC(2026, 1 + index, 2, 12)),
+                id: `p${index}`,
+            }));
+        const beforeLast = loanStanding({
+            calendar: utc,
+            decimals: 2,
+            owed: scheduledLoanBalance(yearly, 11, 2),
+            payments: payments(11),
+            terms: yearly,
+            today,
+            trackedSince,
+        });
+        expect(beforeLast.paidCount).toBe(11);
+        expect(beforeLast.paidOff).toBeFalsy();
+        expect(beforeLast.next).toMatchObject({ amount: 439.59, interest: 3.63, number: 12, principal: 435.96 });
+
+        const residual = loanStanding({
+            calendar: utc,
+            decimals: 2,
+            owed: 0.01,
+            payments: payments(12),
+            terms: yearly,
+            today,
+            trackedSince,
+        });
+        expect(residual.paidCount).toBe(12);
+        expect(residual.paidOff).toBeFalsy();
+        expect(residual.next).toMatchObject({ amount: 0.01, interest: 0, number: 13, principal: 0.01 });
     });
 });

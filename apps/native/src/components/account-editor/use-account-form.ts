@@ -164,7 +164,8 @@ export function useAccountForm(props: AccountEditorProps) {
     const limitSheetRef = useRef<BottomSheetModal>(null);
     const loanAmountSheetRef = useRef<BottomSheetModal>(null);
     const loanFromPickerRef = useRef<BottomSheetModal>(null);
-    const loanPaymentManual = useRef(false);
+    // A saved loan's payment is explicit; only a create flow recomputes it until the user overrides it.
+    const loanPaymentManual = useRef(mode === "edit" && loaded?.loanTermMonths != null);
     const loanBalanceManual = useRef(mode === "edit");
 
     const startingCurrency = loaded?.currency ?? globalCurrency;
@@ -870,7 +871,6 @@ export function useAccountForm(props: AccountEditorProps) {
             ref: loanFromPickerRef,
             selectedId: loanFromAccount?.id ?? null,
         },
-        loanTermDialog: loanTermPrompt.dialog,
         currencySheet: {
             onSelect: (code: string) => {
                 currencySheetRef.current?.dismiss();

@@ -81,7 +81,7 @@ function TransactionSheet({ initial }: { initial: Transaction }) {
         const held = entryDrafts.take(initial.id);
         return held?.updatedAt === opened ? held.edits : undefined;
     });
-    const { leave, setDirty } = useDiscardGuard({
+    const { handOff, leave, setDirty } = useDiscardGuard({
         restore: (edits: TransactionFormDraft) => {
             const current = getTransactionById(db, initial.id);
             if (current == null || current.deletedAt !== null || current.updatedAt.getTime() !== version.current) {
@@ -122,6 +122,7 @@ function TransactionSheet({ initial }: { initial: Transaction }) {
                         version.current = null;
                         leave();
                     }}
+                    onHandOff={handOff}
                     rest={rest}
                     restore={restore}
                     versionRef={version}

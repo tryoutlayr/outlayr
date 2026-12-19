@@ -11,7 +11,7 @@ import { transactionalDatabase } from "@/db/test-database";
 import { settledBalanceAt } from "./accounts";
 import { accountsRepo, getAccountById } from "./accounts-core";
 import { linkExpenseToLoan, LoansError, readLoan, recordLoanPayment, unlinkLoanPayment } from "./loans-core";
-import { getTransactionById, transactionsRepo } from "./transactions-core";
+import { deletedTransactionsQuery, getTransactionById, transactionsRepo } from "./transactions-core";
 import { transfersRepo } from "./transfers-core";
 
 const SEP_20 = new Date("2026-09-20T12:00:00.000Z");
@@ -110,6 +110,37 @@ describe("recordLoanPayment", () => {
             },
         });
     });
+
+    it("rejects a payment larger than the balance plus interest instead of keeping the extra", async () => {
+        const db = transactionalDatabase();
+        const { bank } = await setup(db);
+        const loan = await Effect.runPromise(
+            accountsRepo.create(db, {
+                currency: "USD",
+                initialBalance: -100,
+                initialBalanceDate: SEP_20,
+                interestRate: 0.12,
+                kind: "liability",
+                loanTermMonths: 12,
+                name: "Small loan",
+            })
+        );
+        const failure = await Effect.runPromise(
+            Effect.flip(
+                recordLoanPayment(db, {
+                    amount: 120,
+                    date: OCT_2,
+                    fromAccountId: bank,
+                    loanId: loan,
+                })
+            )
+        );
+        expect(failure).toBeInstanceOf(LoansError);
+        expect(failure).toMatchObject({ _tag: "LoansError", reason: "payment-over-balance" });
+        expect(liveTransfers(db, loan)).toStrictEqual([]);
+        await expect(balanceOf(db, bank)).resolves.toBe(1000);
+        await expect(balanceOf(db, loan)).resolves.toBe(-100);
+    });
 });
 
 describe("linkExpenseToLoan and unlinkLoanPayment", () => {
@@ -143,10 +174,19 @@ describe("linkExpenseToLoan and unlinkLoanPayment", () => {
             toAccountId: loan,
             toAmount: 200.47,
         });
-        const [fee] = await db.select().from(transactions).where(eq(transactions.transferId, transferId)).all();
+        const [fee] = await db
+            .select()
+            .from(transactions)
+            .where(and(eq(transactions.transferId, transferId), isNull(transactions.deletedAt)))
+            .all();
         expect(fee).toMatchObject({ amount: 119.53, note: "Interest · Car loan" });
         await expect(balanceOf(db, bank)).resolves.toBe(680);
         await expect(balanceOf(db, loan)).resolves.toBeCloseTo(-11_752.71, 6);
+
+        expect(getTransactionById(db, expenseId)?.transferId).toBe(transferId);
+        expect((await deletedTransactionsQuery(db)).map((row) => row.id)).not.toContain(expenseId);
+        await Effect.runPromise(transactionsRepo.restore(db, expenseId, new Date("2026-10-03T12:00:00.000Z")));
+        expect(getTransactionById(db, expenseId)?.deletedAt).not.toBeNull();
 
         const newExpenseId = await Effect.runPromise(unlinkLoanPayment(db, { transferId }));
 
@@ -230,6 +270,36 @@ describe("linkExpenseToLoan and unlinkLoanPayment", () => {
         expect(getTransactionById(db, incomeId)?.deletedAt).toBeNull();
         expect(getTransactionById(db, recurringId)?.deletedAt).toBeNull();
         expect(getTransactionById(db, foreignId)?.deletedAt).toBeNull();
+        expect(liveTransfers(db, loan)).toStrictEqual([]);
+        await expect(balanceOf(db, bank)).resolves.toBe(bankBefore);
+        await expect(balanceOf(db, loan)).resolves.toBe(loanBefore);
+    });
+
+    it("refuses a purchase that carries a live card fee", async () => {
+        const db = transactionalDatabase();
+        const { bank, loan } = await setup(db);
+        const purchaseId = await Effect.runPromise(
+            transactionsRepo.create(db, {
+                accountId: bank,
+                amount: 320,
+                categoryId: null,
+                currency: "USD",
+                date: OCT_2,
+                details: null,
+                fee: { amount: 5, categoryId: null, currency: "USD", note: "Fee · Car payment", rate: null },
+                income: false,
+                note: "Car payment",
+            })
+        );
+        const bankBefore = await balanceOf(db, bank);
+        const loanBefore = await balanceOf(db, loan);
+
+        const failure = await Effect.runPromise(
+            Effect.flip(linkExpenseToLoan(db, { loanId: loan, transactionId: purchaseId }))
+        );
+        expect(failure).toBeInstanceOf(LoansError);
+        expect(failure).toMatchObject({ _tag: "LoansError", reason: "has-fee" });
+        expect(getTransactionById(db, purchaseId)?.deletedAt).toBeNull();
         expect(liveTransfers(db, loan)).toStrictEqual([]);
         await expect(balanceOf(db, bank)).resolves.toBe(bankBefore);
         await expect(balanceOf(db, loan)).resolves.toBe(loanBefore);

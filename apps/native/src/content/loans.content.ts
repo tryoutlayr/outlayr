@@ -286,6 +286,14 @@ const loans = {
             pt: "Só os {interest} de juros contam como gasto. O saldo de {account} permanece igual.",
             "pt-PT": "Só os {interest} de juros contam como despesa. O saldo de {account} mantém-se.",
         }),
+        "loans.link.overBalance": t({
+            en: "This is more than the loan's balance.",
+            de: "Das ist mehr als der Restbetrag des Kredits.",
+            es: "Es más que el saldo del préstamo.",
+            fr: "C'est plus que le solde du prêt.",
+            pt: "Isso é mais que o saldo do empréstimo.",
+            "pt-PT": "Isto é mais do que o saldo do empréstimo.",
+        }),
         "loans.link.row": t({
             en: "This is a loan payment",
             de: "Das ist eine Kreditzahlung",

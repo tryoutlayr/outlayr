@@ -6,6 +6,7 @@ import { splitLoanPayment } from "@outlayr/money/loan";
 import { roundMoney } from "@outlayr/money/round";
 import * as Cause from "effect/Cause";
 import { useRouter } from "expo-router";
+import type { Href } from "expo-router";
 import { Button } from "panelui-native/components/button";
 import { useRef, useState } from "react";
 import { Pressable, View } from "react-native";
@@ -193,6 +194,8 @@ function LinkLoanConfirm({ db, entry, loan, nowMs, onLinked }: LinkLoanConfirmPr
     const currency = entry.currency ?? loan.currency;
     const split = splitLoanPayment(view.owed, view.terms.annualRate, entry.amount, view.decimals);
     const newBalance = roundMoney(Math.max(0, view.owed - split.principal), view.decimals);
+    const overBalance =
+        roundMoney(split.principal + split.interest, view.decimals) !== roundMoney(entry.amount, view.decimals);
     const footnote =
         split.interest > 0
             ? t("loans.link.footnote", {
@@ -219,9 +222,10 @@ function LinkLoanConfirm({ db, entry, loan, nowMs, onLinked }: LinkLoanConfirmPr
             <LoanPaymentBody
                 amount={entry.amount}
                 busy={busy}
-                canPay={split.principal > 0}
+                canPay={split.principal > 0 && !overBalance}
                 ctaLabel={t("loans.link.action")}
                 currency={currency}
+                disabledReason={overBalance ? t("loans.link.overBalance") : null}
                 footnote={footnote}
                 interest={split.interest}
                 loanName={loan.name}
@@ -241,7 +245,7 @@ function LinkLoanConfirm({ db, entry, loan, nowMs, onLinked }: LinkLoanConfirmPr
 
 type Stage = "closed" | "choose" | "confirm";
 
-export function useLoanLink(db: Database, entry: Transaction | null) {
+export function useLoanLink(db: Database, entry: Transaction | null, handOff?: (href: Href) => void) {
     const t = useTranslation();
     const router = useRouter();
     const colors = useColors();
@@ -313,10 +317,15 @@ export function useLoanLink(db: Database, entry: Transaction | null) {
                             nowMs={nowMs}
                             onLinked={(loanId) => {
                                 sheetRef.current?.dismiss();
-                                router.replace({
+                                const href: Href = {
                                     params: { accountId: loanId },
                                     pathname: "/accounts/[accountId]",
-                                });
+                                };
+                                if (handOff === undefined) {
+                                    router.replace(href);
+                                } else {
+                                    handOff(href);
+                                }
                             }}
                         />
                     ) : null}

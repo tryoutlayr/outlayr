@@ -269,7 +269,7 @@ describe("archivePushes", () => {
             JSON.stringify({
                 format: ARCHIVE_FORMAT,
                 tables: { transactions: [{ amount: "ten", id: "e1" }] },
-                version: 5,
+                version: ARCHIVE_VERSION,
             })
         );
         expect(broken && archivePushes(broken, [entry("other")], NOW)).toBeNull();

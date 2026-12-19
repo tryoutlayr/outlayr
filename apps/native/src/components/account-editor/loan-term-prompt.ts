@@ -4,7 +4,7 @@ import { useTranslation } from "@/i18n/context";
 
 import { readLoanTerm } from "./loan-term";
 
-/** Android has no `Alert.prompt`, so its sibling draws a Compose dialog. */
+/** Android edits the term inline, so only iOS needs an alert prompt. */
 export function useLoanTermPrompt(text: string, onSave: (text: string) => void) {
     const t = useTranslation();
 
@@ -32,5 +32,5 @@ export function useLoanTermPrompt(text: string, onSave: (text: string) => void) 
         );
     };
 
-    return { dialog: null, open };
+    return { open };
 }

@@ -129,7 +129,7 @@ export function loanStanding({
         .sort((a, b) => a.date.getTime() - b.date.getTime());
     const paidCount = Math.min(term, impliedPaid + live.length);
     const balance = Math.max(0, owed);
-    const paidOff = paidCount >= term || balance <= 0;
+    const paidOff = balance <= 0;
     const firstUnpaid = paidCount + 1;
 
     const installments = dues.map((due, index): LoanInstallment => {
@@ -153,7 +153,10 @@ export function loanStanding({
     if (!paidOff) {
         const due = dues[firstUnpaid - 1] ?? loanDueDate(terms, firstUnpaid, calendar);
         const interestDue = monthlyInterestOf(balance, terms.annualRate, units);
-        const amount = roundMoney(Math.min(terms.payment, balance + interestDue), units);
+        const amount = roundMoney(
+            firstUnpaid === term ? balance + interestDue : Math.min(terms.payment, balance + interestDue),
+            units
+        );
         const { interest, principal } = splitLoanPayment(balance, terms.annualRate, amount, units);
         next = { amount, due, interest, number: firstUnpaid, principal };
     }

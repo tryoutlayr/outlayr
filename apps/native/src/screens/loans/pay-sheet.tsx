@@ -115,27 +115,25 @@ function LoanPayBody({ initialPayerId, onClose, payerAccounts, view }: Omit<Loan
 
     return (
         <>
-            {payer === null ? null : (
-                <LoanPaymentBody
-                    amount={next.amount}
-                    busy={busy}
-                    canPay={split.principal > 0}
-                    ctaLabel={t("loans.action.pay")}
-                    currency={view.account.currency}
-                    footnote={split.interest > 0 ? t("loans.pay.footnote", { interest: money(split.interest) }) : null}
-                    interest={split.interest}
-                    loanName={view.account.name}
-                    newBalance={newBalance}
-                    onCta={pay}
-                    onPickPayer={() => pickerRef.current?.present()}
-                    owed={view.owed}
-                    payer={payer}
-                    payerDate={new Date(nowMs)}
-                    paymentNumber={next.number}
-                    paymentTotal={view.terms.termMonths}
-                    principal={split.principal}
-                />
-            )}
+            <LoanPaymentBody
+                amount={next.amount}
+                busy={busy}
+                canPay={split.principal > 0 && payer !== null}
+                ctaLabel={t("loans.action.pay")}
+                currency={view.account.currency}
+                footnote={split.interest > 0 ? t("loans.pay.footnote", { interest: money(split.interest) }) : null}
+                interest={split.interest}
+                loanName={view.account.name}
+                newBalance={newBalance}
+                onCta={pay}
+                onPickPayer={() => pickerRef.current?.present()}
+                owed={view.owed}
+                payer={payer}
+                payerDate={new Date(nowMs)}
+                paymentNumber={next.number}
+                paymentTotal={view.terms.termMonths}
+                principal={split.principal}
+            />
             <AccountPickerSheet
                 accounts={[...payerAccounts]}
                 allowNone={false}

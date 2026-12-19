@@ -41,7 +41,6 @@ export default function AccountEditor(props: AccountEditorProps) {
         limitSheet,
         loanAmountSheet,
         loanPicker,
-        loanTermDialog,
         name,
         openPicker,
         person,
@@ -135,7 +134,6 @@ export default function AccountEditor(props: AccountEditorProps) {
             <AccountPickerSheet {...loanPicker} />
 
             {yieldRateDialog}
-            {loanTermDialog}
         </View>
     );
 }

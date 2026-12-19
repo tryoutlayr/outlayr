@@ -199,7 +199,7 @@ export function TransactionForm(props: TransactionFormProps) {
     const { db, draftRef, mode, onDelete, onDirtyChange, onDone, onHandOff, rest, restore } = props;
     const { copyOf, initial: opened, seed } = entrySources(props);
     const [initial, setInitial] = useState(opened);
-    const loanLink = useLoanLink(db, mode === "edit" ? (initial ?? opened ?? null) : null);
+    const loanLink = useLoanLink(db, mode === "edit" ? (initial ?? opened ?? null) : null, onHandOff);
     const resting = rest !== undefined;
     const colors = useColors();
     const haptics = useHaptics();

@@ -82,6 +82,7 @@ export interface LoanPaymentBodyProps {
     busy?: boolean;
     canPay?: boolean;
     ctaLabel: string;
+    disabledReason?: string | null;
     currency: string;
     footnote: string | null;
     interest: number;
@@ -90,7 +91,7 @@ export interface LoanPaymentBodyProps {
     onCta: () => void;
     onPickPayer?: () => void;
     owed: number;
-    payer: Account;
+    payer: Account | null;
     payerDate: Date;
     payerTitle?: string;
     paymentNumber: number;
@@ -104,6 +105,7 @@ export function LoanPaymentBody({
     canPay = true,
     ctaLabel,
     currency,
+    disabledReason = null,
     footnote,
     interest,
     loanName,
@@ -124,15 +126,14 @@ export function LoanPaymentBody({
     const zone = useLedgerZone(useDatabase());
     const { showCents } = useDisplaySettings().state;
     const money = (value: number) => formatAmount(value, currency, showCents, language);
-    const title = payerTitle ?? payer.name;
-    const detail =
-        title === payer.name
-            ? formatTargetDate(payerDate, language, zone)
-            : `${payer.name} · ${formatTargetDate(payerDate, language, zone)}`;
+    const payerName = payer?.name ?? null;
+    const title = payerTitle ?? payerName ?? t("loans.field.paidFrom");
+    const dateText = formatTargetDate(payerDate, language, zone);
+    const detail = payerName === null || title === payerName ? dateText : `${payerName} · ${dateText}`;
 
     const payerRow = (
         <>
-            <AccountTile account={payer} size={28} />
+            {payer === null ? null : <AccountTile account={payer} size={28} />}
             <View className="min-w-0 flex-1">
                 <Text className="font-sans-semibold text-body text-foreground" numberOfLines={1}>
                     {title}
@@ -185,6 +186,12 @@ export function LoanPaymentBody({
             </View>
 
             {footnote === null ? null : <Text className="text-muted text-subtitle leading-snug">{footnote}</Text>}
+
+            {disabledReason === null ? null : (
+                <Text accessibilityLiveRegion="polite" className="text-danger text-subtitle leading-snug">
+                    {disabledReason}
+                </Text>
+            )}
 
             <Button
                 accessibilityLabel={ctaLabel}

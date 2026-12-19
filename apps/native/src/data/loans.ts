@@ -9,7 +9,7 @@ import type { LedgerZone, ZonedCalendar } from "@outlayr/money/zoned-calendar";
 import { and, eq, isNull } from "drizzle-orm";
 
 import type { Database } from "@/db/client";
-import { installmentPlans, transactionSplits, transfers } from "@/db/schema";
+import { installmentPlans, transactionSplits, transactions, transfers } from "@/db/schema";
 
 import { useAccountBalanceDetails, useAccounts } from "./accounts";
 import type { Account } from "./accounts-core";
@@ -126,12 +126,27 @@ function entryPlansQuery(db: Database, transactionId: string | null) {
     };
 }
 
+function entryFeesQuery(db: Database, transactionId: string | null) {
+    return {
+        all: () =>
+            transactionId === null
+                ? []
+                : db
+                      .select({ id: transactions.id })
+                      .from(transactions)
+                      .where(and(eq(transactions.feeForId, transactionId), isNull(transactions.deletedAt)))
+                      .limit(1)
+                      .all(),
+    };
+}
+
 /** Same-currency live loans an expense row may be linked to, matching `linkExpenseToLoan`'s refusals. */
 export function useLinkableLoans(db: Database, entry: Transaction | null): Account[] {
     const accounts = useAccounts(db);
     const transactionId = entry?.id ?? null;
     const splits = useLiveQuery(transactionSplits, () => entrySplitsQuery(db, transactionId), [transactionId]);
     const plans = useLiveQuery(installmentPlans, () => entryPlansQuery(db, transactionId), [transactionId]);
+    const fees = useLiveQuery(transactions, () => entryFeesQuery(db, transactionId), [transactionId]);
     if (
         entry === null ||
         entry.deletedAt !== null ||
@@ -144,7 +159,8 @@ export function useLinkableLoans(db: Database, entry: Transaction | null): Accou
         entry.accountId === null ||
         entry.currency === null ||
         splits.length > 0 ||
-        plans.length > 0
+        plans.length > 0 ||
+        fees.length > 0
     ) {
         return [];
     }
