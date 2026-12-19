@@ -174,6 +174,45 @@ describe("autolog loan payments", () => {
         await expect(Effect.runPromise(pendingWriteTxId(db, debit.id))).resolves.toBeNull();
     });
 
+    it("pays a matching posted installment and keeps an unmatched repayment as a debt draft", async () => {
+        const installment = (amount: number) =>
+            walletWrite(`installment-${amount}`, {
+                amount: 0,
+                amountText: null,
+                card: bank.name,
+                dedupeKey: `notification:expense:installment:${amount}`,
+                note: "",
+                text: `Installment 3/12 paid: USD ${amount}.00`,
+            });
+        await Effect.runPromise(applyPendingWrites(db, [installment(40), installment(320)], NOW));
+
+        await expect(db.select().from(transfers)).resolves.toMatchObject([{ toAccountId: loan.id }]);
+        await expect(Effect.runPromise(Meta.get(db, "notificationDebts"))).resolves.toMatchObject([
+            { amount: 40, installment: { number: 3, of: 12 }, verb: "paidBack" },
+        ]);
+    });
+
+    it("does not pay a second equal installment when another feed omits the payer", async () => {
+        const other = { ...bank, id: "other", name: "Savings" };
+        await db.insert(accounts).values([other, { ...loan, id: "mortgage", loanFromAccountId: other.id }]);
+        const identified = { ...debit, card: bank.name };
+        const copy = { ...debit, dedupeKey: "wallet:expense:car:320", id: "copy" };
+        const result = await Effect.runPromise(applyPendingWrites(db, [identified, copy], NOW));
+
+        expect(result.applied).toBe(1);
+        await expect(db.select().from(transfers)).resolves.toMatchObject([{ toAccountId: loan.id }]);
+    });
+
+    it("keeps the cross-device transaction id for an inbound debit matching an installment", async () => {
+        const inbound = { ...debit, id: "inbound:installment" };
+        await Effect.runPromise(applyPendingWrites(db, [inbound], NOW));
+
+        await expect(db.select().from(transfers)).resolves.toHaveLength(0);
+        await expect(db.select().from(transactions)).resolves.toMatchObject([
+            { amount: debit.amount, id: inboundEntryId(inbound.id), transferId: null },
+        ]);
+    });
+
     it("rolls back principal and interest when the capture cannot be remembered", async () => {
         db.run(sql`CREATE TRIGGER block_capture BEFORE INSERT ON appMeta WHEN NEW.key = 'pendingWriteLedger'
             BEGIN SELECT RAISE(ABORT, 'ledger unavailable'); END`);

@@ -223,7 +223,9 @@ export function filedThisSession(id: string): boolean {
     return filedFresh.has(id);
 }
 
-type Batch = Pick<PendingWriteFacts, "access" | "captured" | "ledger" | "usage">;
+type Batch = Pick<PendingWriteFacts, "access" | "captured" | "ledger" | "usage"> & {
+    repayment: NotificationDebt | null;
+};
 
 const filedRows = Effect.fn("PendingWrites.filedRows")(function* filedRows(db: Database, ledger: Batch["ledger"]) {
     const ids = [...new Set(ledger.map((entry) => entry.txId))];
@@ -424,6 +426,10 @@ const decideInTransaction = Effect.fn("PendingWrites.decideInTransaction")(funct
         (decision.loanId !== expected.loanId || decision.fromAccountId !== expected.fromAccountId)
     ) {
         decision = decidePendingWrite(write, { ...facts, loans: [] }, zone);
+    }
+    // A repayment that misses the loan must stay a draft, even if a subscription could land here.
+    if (batch.repayment && decision.kind !== "loan" && decision.kind !== "duplicate") {
+        return { debt: batch.repayment, kind: "draft" } as const;
     }
     if (decision.kind !== "land") {
         return decision;
@@ -694,6 +700,21 @@ const rememberDismissedPurchases = (jobs: readonly PendingWrite[]) => {
     }
 };
 
+function readQueued(queued: PendingWrite, reads: NotificationReads | undefined) {
+    const debt = readDebt(queued, reads);
+    if (!debt) {
+        const write = readNotification(queued, reads);
+        return { amountText: write?.amountText ?? null, debt, write };
+    }
+    if (debt.verb !== "paidBack") {
+        return { amountText: debt.amountText, debt, write: null };
+    }
+    // A debt classification suppresses the purchase read. Check the posted debit locally in that case.
+    const debit = readNotification(queued, reads?.get(queued.id)?.kind === "debt" ? undefined : reads);
+    const write = debit && canPayLoan(debit) && debit.amount === debt.amount ? debit : null;
+    return { amountText: debt.amountText, debt, write };
+}
+
 // Each pending write is recorded against its row in the same SQLite transaction as the insert, which collapses the
 // queue's at-least-once delivery to exactly once.
 export const applyPendingWrites = Effect.fn("PendingWrites.applyPendingWrites")(function* applyPendingWrites(
@@ -721,31 +742,28 @@ export const applyPendingWrites = Effect.fn("PendingWrites.applyPendingWrites")(
         if (isDismissedPurchase(queued)) {
             continue;
         }
-        const debt = readDebt(queued, reads);
-        if (debt) {
-            yield* rememberNotification(
-                db,
-                { amountText: debt.amountText, at: queued.date, text: debt.text },
-                WALLET_DEDUPE_WINDOW_MS
-            );
-            ledger = yield* draftDebt(db, queued, debt, ledger, now);
-            continue;
-        }
-        const write = readNotification(queued, reads);
+        const { amountText, debt, write } = readQueued(queued, reads);
         if (queued.text && !queued.textRead) {
             yield* rememberNotification(
                 db,
-                { amountText: write?.amountText ?? null, at: queued.date, text: queued.text },
+                { amountText, at: queued.date, text: queued.text },
                 WALLET_DEDUPE_WINDOW_MS
             );
         }
         if (!write) {
+            if (debt) {
+                ledger = yield* draftDebt(db, queued, debt, ledger, now);
+            }
             continue;
         }
         if (yield* filedElsewhere(db, write)) {
             continue;
         }
-        const decision = yield* decide(db, write, { access, captured, ledger, usage }, now);
+        const decision = yield* decide(db, write, { access, captured, ledger, repayment: debt, usage }, now);
+        if (decision.kind === "draft") {
+            ledger = yield* draftDebt(db, queued, decision.debt, ledger, now);
+            continue;
+        }
         if (decision.kind === "paid") {
             ({ ledger } = decision);
             applied += 1;
@@ -760,7 +778,8 @@ export const applyPendingWrites = Effect.fn("PendingWrites.applyPendingWrites")(
                     at,
                     date: write.date,
                     id: write.id,
-                    key: null,
+                    key: decision.filing?.key ?? null,
+                    source: decision.filing?.source,
                     txId: decision.txId,
                     ...(write.reversal && { reversal: true }),
                 };

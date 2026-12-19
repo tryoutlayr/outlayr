@@ -113,7 +113,7 @@ export interface Filing {
 }
 
 export type PendingWriteDecision =
-    | { kind: "duplicate"; relink: boolean; txId: string }
+    | { filing?: Filing; kind: "duplicate"; relink: boolean; txId: string }
     | { kind: "drop" }
     | { filing: Filing; fromAccountId: string; kind: "loan"; loanId: string }
     | { attach: string | null; filing: Filing; kind: "merge"; txId: string }
@@ -322,7 +322,7 @@ function sameCharge(write: PendingWrite, facts: PendingWriteFacts, account: Matc
             .map((entry) => entry.txId)
     );
     const merchant = merchantOf(write.note);
-    const [match] = facts.filed
+    const matches = facts.filed
         .filter((row) => {
             if (!ids.has(row.id) || row.income !== write.income) {
                 return false;
@@ -339,7 +339,7 @@ function sameCharge(write: PendingWrite, facts: PendingWriteFacts, account: Matc
             return row.currency === code ? Math.abs(row.amount - write.amount) <= AMOUNT_EPSILON : named;
         })
         .sort((a, b) => Math.abs(a.date.getTime() - write.date) - Math.abs(b.date.getTime() - write.date));
-    return match ?? null;
+    return matches.find((row) => row.id.startsWith(LOAN_PREFIX)) ?? matches[0] ?? null;
 }
 
 const REVERSAL_WINDOW_MS = 72 * 60 * 60 * 1000;
@@ -409,7 +409,14 @@ export function settleWindow(at: number) {
 const UNDONE = /\b(?:reversed|voided|reversal|refund(?:ed)?|reverso|anulad[ao]|estornad[ao])\b/iu;
 
 export function canPayLoan(write: PendingWrite): boolean {
-    return fromAutomation(write) && !write.income && !write.reversal && !UNDONE.test(write.text ?? "");
+    // Only ordinary transactions share a deterministic id across devices adopting an inbox row.
+    return (
+        !write.id.startsWith("inbound:") &&
+        fromAutomation(write) &&
+        !write.income &&
+        !write.reversal &&
+        !UNDONE.test(write.text ?? "")
+    );
 }
 
 function matchingLoan(write: PendingWrite, facts: PendingWriteFacts, account: MatchedAccount | null, code: string) {
@@ -490,6 +497,14 @@ function reverseOrDrop(
     return write.income ? null : { kind: "drop" };
 }
 
+function filingCategory(write: PendingWrite, facts: PendingWriteFacts) {
+    const { fallback, known, lookups } = facts.category;
+    const captured = write.captureId != null && facts.captured?.has(write.captureId) === true;
+    const lookup = known == null && !captured && lookups && isMatchableKey(merchantKey(write.note));
+    const categoryId = known ?? (lookup || captured ? null : fallback);
+    return { captured, categoryId, lookup };
+}
+
 export function decidePendingWrite(
     write: PendingWrite,
     facts: PendingWriteFacts,
@@ -499,10 +514,6 @@ export function decidePendingWrite(
     if (duplicate) {
         return { kind: "duplicate", relink: duplicate.id !== write.id, txId: duplicate.txId };
     }
-    const { fallback, known, lookups } = facts.category;
-    const captured = write.captureId != null && facts.captured?.has(write.captureId) === true;
-    const lookup = known == null && !captured && lookups && isMatchableKey(merchantKey(write.note));
-    const categoryId = known ?? (lookup || captured ? null : fallback);
     const { account, asks, charged } = cardAccount(write, facts);
     const currency = printedCurrency(write, [facts.deviceCurrency, write.currencyHint]) ?? account?.currency ?? null;
     const code = currency ?? facts.ledgerCurrency;
@@ -518,15 +529,20 @@ export function decidePendingWrite(
     if (reversal) {
         return reversal;
     }
+    // Once the first feed pays an installment, its twin could uniquely match a different loan.
+    const twin = automated ? sameCharge(write, facts, account, code) : null;
+    if (twin?.id.startsWith(LOAN_PREFIX)) {
+        return { filing, kind: "duplicate", relink: true, txId: twin.id };
+    }
     // A subscription can match on price alone. Leave it open for its own debit when an autopay is due.
     const loan = matchingLoan(write, facts, account, code);
     if (loan) {
         return { filing, fromAccountId: loan.fromAccountId, kind: "loan", loanId: loan.loanId };
     }
+    const { captured, categoryId, lookup } = filingCategory(write, facts);
     if (categoryId == null && !lookup && !captured) {
         return { kind: "drop" };
     }
-    const twin = automated ? sameCharge(write, facts, account, code) : null;
     if (twin) {
         return { attach: !twin.accountId && account ? account.id : null, filing, kind: "merge", txId: twin.id };
     }
