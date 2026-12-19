@@ -126,6 +126,9 @@ Outlayr, the app by danestves LLC, is not affiliated with Outlayr, Inc. (outlayr
 - [No Spend January](https://tryoutlayr.com/blog/no-spend-january): rules, listing January's bills first, a dated goal for the money you save, logging what you still spend and planning February, in 7 steps
 - [New Year's resolutions for money](https://tryoutlayr.com/blog/propositos-de-ano-nuevo): turning resolutions into goals with an amount and a date, the monthly figure, checking pace, and twelve one-month actions, in 7 steps
 - [Credit card minimum payment](https://tryoutlayr.com/blog/pago-minimo-tarjeta): how issuers calculate it, the Minimum Payment Warning on US statements, a worked example against fixed payments, and 7 steps to a payoff date
+- [Monarch vs Rocket Money](https://tryoutlayr.com/blog/monarch-vs-rocket-money): prices, free tiers, subscription tracking and bill negotiation compared, with Outlayr as an open source third option, in 7 steps
+- [YNAB vs Monarch](https://tryoutlayr.com/blog/ynab-vs-monarch): zero-based against flexible budgeting, prices, trials and drawbacks of each, with Outlayr as an open source third option, in 7 steps
+- [Best Splitwise alternative](https://tryoutlayr.com/blog/splitwise-alternative): Tricount, Spliit, Splid and Settle Up compared for group trips with no daily limit, and when a shared household budget fits better, in 7 steps
 
 ## Comparisons
 
@@ -180,6 +183,9 @@ Outlayr, the app by danestves LLC, is not affiliated with Outlayr, Inc. (outlayr
 - [Propósitos de año nuevo](https://tryoutlayr.com/es/blog/propositos-de-ano-nuevo): money resolutions as goals with an amount and a date, plus twelve monthly actions tied to the 12 grapes tradition, in 7 steps
 - [Pago mínimo de la tarjeta de crédito](https://tryoutlayr.com/es/blog/pago-minimo-tarjeta): Banxico's minimum payment rule, a worked example in pesos against fixed payments, and 7 steps to get off the minimum
 - [Reto de las 52 semanas](https://tryoutlayr.com/es/blog/52-week-savings-challenge): the 52 week savings challenge, with a week-by-week table, 7 steps, and a checklist
+- [Monarch vs Rocket Money](https://tryoutlayr.com/es/blog/monarch-vs-rocket-money): the Monarch vs Rocket Money comparison in Spanish, with prices, free tiers and Outlayr as an open source third option, in 7 steps
+- [YNAB vs Monarch](https://tryoutlayr.com/es/blog/ynab-vs-monarch): the YNAB vs Monarch comparison in Spanish, zero-based against flexible budgeting, with Outlayr as an open source third option, in 7 steps
+- [Alternativa a Splitwise](https://tryoutlayr.com/es/blog/splitwise-alternative): Splitwise alternatives with no daily limit in Spanish, Tricount vs Splitwise, Spliit, Splid and Settle Up, in 7 steps
 
 ## Pages in Portuguese
 
