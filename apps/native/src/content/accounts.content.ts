@@ -559,6 +559,13 @@ const accounts = {
             fr: "Votre argent vit quelque part. Ajoutez son premier compte.",
             pt: "O dinheiro mora em lugares. Dê ao seu o primeiro.",
         }),
+        "accounts.emptyBankPlan": t({
+            en: "Bank sync comes with Pro + Banking.",
+            de: "Bank-Sync gehört zu Pro + Banking.",
+            es: "La sincronización bancaria viene con Pro + Banking.",
+            fr: "La synchro bancaire est incluse dans Pro + Banking.",
+            pt: "A sincronização bancária vem com o Pro + Banking.",
+        }),
         "accounts.error.deleteTitle": t({
             en: "Couldn't Delete Account",
             de: "Konto konnte nicht gelöscht werden",

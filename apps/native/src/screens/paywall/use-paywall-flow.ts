@@ -10,11 +10,13 @@ import { Platform } from "react-native";
 
 import { useDatabase } from "@/contexts/local-data-context";
 import { useRevenueCat } from "@/contexts/revenuecat-context";
+import { bankLinkRegion } from "@/domain/linked-banks";
 import { paywallTriggerOf } from "@/domain/paywall-trigger";
 import type { PaywallTrigger } from "@/domain/paywall-trigger";
 import type { Plan, Plans } from "@/domain/pro-plans";
 import { readErrorLink, storeErrorCodesOf } from "@/domain/store-error";
 import { proSellable } from "@/hooks/use-pro-locked";
+import { useRegionCode } from "@/hooks/use-region-code";
 import type { TranslationKey } from "@/i18n/catalog";
 import { useAuthSession } from "@/lib/auth-session";
 import { useOnUnmount, useWhen } from "@/lib/lifecycle";
@@ -66,15 +68,11 @@ const reportImpression = () => {
 
 // By tier and period, not list position: a guest made at checkout reloads the plans,
 // and a cancelled sheet keeps the pick.
-function pickTier(
-    pick: SoldTier | null,
-    buyable: readonly SoldTier[],
-    trigger: typeof PaywallTrigger.Type
-): SoldTier | null {
+function pickTier(pick: SoldTier | null, buyable: readonly SoldTier[], leadsBanking: boolean): SoldTier | null {
     if (pick !== null && buyable.includes(pick)) {
         return pick;
     }
-    const preferred = trigger === "banks" ? "pro_banking" : "pro";
+    const preferred = leadsBanking ? "pro_banking" : "pro";
     return buyable.includes(preferred) ? preferred : (buyable[0] ?? null);
 }
 
@@ -139,7 +137,10 @@ export function usePaywallFlow(options: PaywallFlowOptions = {}) {
     const tiers = tiersOf(mode, plans);
     const buyable = buyableTiers(mode, plans);
     const [tierPick, setTierPick] = useState<SoldTier | null>(null);
-    const tier = pickTier(tierPick, buyable, trigger);
+    // Banks link only in the US and Canada, so there bank sync leads the sale. Onboarding keeps its own offer so
+    // the onboarding-short-flow experiment is not changed underneath it.
+    const bankRegion = bankLinkRegion(useRegionCode()) && trigger !== "onboarding";
+    const tier = pickTier(tierPick, buyable, trigger === "banks" || bankRegion);
     const choices = (tier === null || plans === null ? [] : plans[tier]).map((choice) =>
         mode === "buy" ? choice : { ...choice, trial: null }
     );
@@ -338,6 +339,7 @@ export function usePaywallFlow(options: PaywallFlowOptions = {}) {
     });
 
     return {
+        bankRegion,
         banking: term.banking,
         bankingStatus: term.bankingStatus,
         answerCancel,

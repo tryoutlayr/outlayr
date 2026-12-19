@@ -141,6 +141,7 @@ export function ProStatusFixture({ onLeave, state }: { onLeave: () => void; stat
         tiers = ["pro", "pro_banking"];
     }
     const flow = {
+        bankRegion: false,
         banking: fixture.banking,
         bankingStatus: fixture.bankingStatus,
         answerCancel: noop,

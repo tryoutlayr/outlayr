@@ -50,6 +50,14 @@ export function fromPrice(plans: Plans | null, tier: SoldTier): string | null {
     return choices.find((plan) => plan.period === "monthly")?.priceString ?? null;
 }
 
+/** Where banks link, the Pro + Banking tile names its free trial instead of its price. */
+export function trialHighlight(plans: Plans | null, tier: SoldTier, bankRegion: boolean): number | null {
+    if (!bankRegion || tier !== "pro_banking") {
+        return null;
+    }
+    return plans?.pro_banking.find((plan) => plan.period === "annual")?.trial?.days ?? null;
+}
+
 export function BandGlow() {
     const id = useId().replaceAll(/[^a-zA-Z0-9]/g, "");
     return (
@@ -74,6 +82,7 @@ export function TierTile({
     selected,
     stacked,
     tier,
+    trialDays = null,
 }: {
     current: boolean;
     grow?: boolean;
@@ -82,12 +91,14 @@ export function TierTile({
     selected: boolean;
     stacked: boolean;
     tier: SoldTier;
+    trialDays?: number | null;
 }) {
     const t = useTranslation();
     const name = tier === "pro" ? t("pro.v2.tile.pro") : t("pro.v2.tile.proBanking");
     const ink = selected ? PAYWALL.surface : PAYWALL.ink;
     const quiet = selected ? PAYWALL.creamDeep : PAYWALL.faint;
-    const priceLine = price === null ? null : t("pro.v2.tile.from", { price });
+    const fromLine = price === null ? null : t("pro.v2.tile.from", { price });
+    const priceLine = trialDays === null ? fromLine : t("pro.v2.tile.trial", { days: trialDays });
     let priceNote: ReactNode = null;
     if (current) {
         priceNote = (
@@ -102,7 +113,7 @@ export function TierTile({
                 className="text-micro tracking-eyebrow font-mono uppercase"
                 minimumFontScale={0.7}
                 numberOfLines={1}
-                style={{ color: quiet }}
+                style={{ color: trialDays === null || selected ? quiet : PAYWALL.good }}
             >
                 {priceLine}
             </Text>
@@ -133,7 +144,9 @@ export function TierTile({
     }
     return (
         <Pressable
-            accessibilityLabel={[name, current ? t("pro.v2.tile.current") : priceLine].filter(Boolean).join(", ")}
+            accessibilityLabel={[name, current ? t("pro.v2.tile.current") : priceLine, current ? null : fromLine]
+                .filter((part, index, parts) => part !== null && parts.indexOf(part) === index)
+                .join(", ")}
             accessibilityRole="radio"
             accessibilityState={{ checked: selected, disabled: current, selected }}
             disabled={current}

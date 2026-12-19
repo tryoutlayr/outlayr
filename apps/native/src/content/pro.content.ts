@@ -1022,6 +1022,14 @@ const pro = {
             fr: "Pro + Banking",
             pt: "Pro + Banking",
         }),
+        "pro.v2.tile.trial": t({
+            en: "{days} days free",
+            de: "{days} Tage gratis",
+            es: "{days} días gratis",
+            fr: "{days} jours offerts",
+            pt: "{days} dias grátis",
+            "pt-PT": "{days} dias grátis",
+        }),
         "pro.v2.title": t({
             en: "Pick your Pro.",
             de: "Wähl dein Pro.",

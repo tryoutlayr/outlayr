@@ -38,7 +38,6 @@ import { ScrollView, View } from "react-native";
 import { CategoryIconTile } from "@/components/category-icon-tile";
 import { Eyebrow, PARENT_TILE } from "@/components/category-list-chrome";
 import { LABEL, PARENT_NAME } from "@/components/category-list-swift";
-import { EmptyState } from "@/components/empty-state";
 import { Tile } from "@/components/empty-state-parts";
 import { groupedList, groupedRows } from "@/components/native/styles";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
@@ -58,6 +57,7 @@ import type { BalancesViewToggleProps } from "@/screens/balances/view-toggle";
 import { useColors } from "@/theme/use-colors";
 import type { ThemeColors } from "@/theme/use-colors";
 
+import { AccountsEmpty } from "./accounts-empty";
 import { useSortMenu } from "./add-menu";
 import { listCheckedWording } from "./checked-wording";
 import { NetHeader } from "./components/net-header";
@@ -148,7 +148,7 @@ export function Accounts({ addMenu, onAddGoal, onSelect, selectedId, toggle }: A
                     contentInsetAdjustmentBehavior="automatic"
                 >
                     <BalancesViewToggle {...toggle} />
-                    <EmptyState body={t("accounts.empty")} mark={<AccountsMark />} tier="takeover" />
+                    <AccountsEmpty mark={<AccountsMark />} />
                 </ScrollView>
             ) : (
                 <Host style={{ flex: 1 }} useViewportSizeMeasurement>

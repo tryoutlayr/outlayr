@@ -12,7 +12,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { ActionMenuItem } from "@/components/action-menu";
 import { CategoryIconTile } from "@/components/category-icon-tile";
 import { Eyebrow, PARENT_TILE } from "@/components/category-list-chrome";
-import { EmptyState } from "@/components/empty-state";
 import { Tile } from "@/components/empty-state-parts";
 import { RowMenu } from "@/components/row-menu";
 import { SwipeToDelete } from "@/components/swipe-to-delete";
@@ -37,6 +36,7 @@ import type { ThemeColors } from "@/theme/use-colors";
 import { useColors } from "@/theme/use-colors";
 import { useMaterialColors } from "@/theme/use-material-colors";
 
+import { AccountsEmpty } from "./accounts-empty";
 import { useSortMenu } from "./add-menu";
 import { listCheckedWording } from "./checked-wording";
 import { NetHeader } from "./components/net-header";
@@ -62,7 +62,6 @@ interface AccountsProps {
 /** The Accounts view of Balances: money held, owed and saved toward goals. */
 export function Accounts({ addMenu, onAddGoal, onSelect, selectedId, toggle }: AccountsProps) {
     const router = useRouter();
-    const t = useTranslation();
     const colors = useColors();
     const { language } = useLanguage();
     const { showCents } = useDisplaySettings().state;
@@ -111,7 +110,7 @@ export function Accounts({ addMenu, onAddGoal, onSelect, selectedId, toggle }: A
                 <BalancesViewToggle {...toggle} />
             </View>
             {empty ? (
-                <EmptyState body={t("accounts.empty")} mark={<AccountsMark />} tier="takeover" />
+                <AccountsEmpty mark={<AccountsMark />} />
             ) : (
                 <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
                     <NetHeader currency={currency} db={db} debts={debts} />
