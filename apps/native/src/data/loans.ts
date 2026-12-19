@@ -6,7 +6,7 @@ import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { roundMoney } from "@outlayr/money/round";
 import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import type { LedgerZone, ZonedCalendar } from "@outlayr/money/zoned-calendar";
-import { and, asc, eq, isNull, ne } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 
 import type { Database } from "@/db/client";
 import { installmentPlans, transactionSplits, transfers } from "@/db/schema";
@@ -15,6 +15,7 @@ import { useAccountBalanceDetails, useAccounts } from "./accounts";
 import type { Account } from "./accounts-core";
 import { useLedgerZone } from "./ledger-zone";
 import { useLiveQuery } from "./live-query";
+import { liveLoanPayments, loanTermsOf } from "./loans-core";
 import type { Transaction } from "./transactions-core";
 import { usePendingDeletes } from "./use-deferred-delete";
 
@@ -28,18 +29,6 @@ export interface LoanView {
     terms: LoanTerms;
     today: Date;
     zone: LedgerZone;
-}
-
-export function loanTermsOf(account: Account, calendar: ZonedCalendar): LoanTerms {
-    const firstDue = account.loanFirstDue ?? account.initialBalanceDate;
-    return {
-        annualRate: account.interestRate ?? null,
-        firstDue,
-        payment: account.loanPayment ?? 0,
-        paymentDay: account.paymentDay ?? calendar.parts(firstDue.getTime()).date,
-        principal: account.loanPrincipal ?? 0,
-        termMonths: account.loanTermMonths ?? 0,
-    };
 }
 
 export function loanOwed(balanceTotal: number, currency: string): number {
@@ -75,26 +64,10 @@ export function sameCurrencyPayerAccounts(loan: Account, accounts: readonly Acco
     );
 }
 
-function liveLoanPaymentsQuery(db: Database, loanId: string) {
-    return db
-        .select({ amount: transfers.toAmount, date: transfers.date, id: transfers.id })
-        .from(transfers)
-        .where(
-            and(
-                isNull(transfers.deletedAt),
-                eq(transfers.toAccountId, loanId),
-                ne(transfers.fromAccountId, loanId),
-                isNull(transfers.installmentPlanId),
-                isNull(transfers.splitForId)
-            )
-        )
-        .orderBy(asc(transfers.date));
-}
-
 export function useLoanStanding(db: Database, account: Account, owed: number, nowMs: number): LoanView | null {
     const zone = useLedgerZone(db);
     const pending = usePendingDeletes();
-    const rows = useLiveQuery(transfers, () => liveLoanPaymentsQuery(db, account.id), [account.id]);
+    const rows = useLiveQuery(transfers, () => liveLoanPayments(db, account.id), [account.id]);
     const calendar = zonedCalendar(zone);
     if (account.loanTermMonths === null) {
         return null;

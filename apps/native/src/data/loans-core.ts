@@ -122,7 +122,7 @@ const requireLoan = Effect.fn("Loans.requireLoan")(function* requireLoan(
     return loan;
 });
 
-function termsOf(loan: Account, calendar: ZonedCalendar): LoanTerms {
+export function loanTermsOf(loan: Account, calendar: ZonedCalendar): LoanTerms {
     const firstDue = loan.loanFirstDue ?? loan.initialBalanceDate;
     return {
         annualRate: loan.interestRate ?? null,
@@ -134,15 +134,15 @@ function termsOf(loan: Account, calendar: ZonedCalendar): LoanTerms {
     };
 }
 
-function liveLoanPayments(db: Database, loan: Account) {
+export function liveLoanPayments(db: Database, loanId: string) {
     return db
         .select({ amount: transfers.toAmount, date: transfers.date, id: transfers.id })
         .from(transfers)
         .where(
             and(
                 isNull(transfers.deletedAt),
-                eq(transfers.toAccountId, loan.id),
-                ne(transfers.fromAccountId, loan.id),
+                eq(transfers.toAccountId, loanId),
+                ne(transfers.fromAccountId, loanId),
                 isNull(transfers.installmentPlanId),
                 isNull(transfers.splitForId)
             )
@@ -178,7 +178,7 @@ const loanState = Effect.fn("Loans.loanState")(function* loanState(db: Database,
         ],
         valuation.rates
     );
-    const rows = yield* query("read", () => liveLoanPayments(db, loan));
+    const rows = yield* query("read", () => liveLoanPayments(db, loan.id));
     const trackedDay = calendar.dayKey(loan.initialBalanceDate.getTime());
     const payments = rows.filter((payment) => calendar.dayKey(payment.date.getTime()) >= trackedDay);
     return {
@@ -186,7 +186,7 @@ const loanState = Effect.fn("Loans.loanState")(function* loanState(db: Database,
         calendar,
         owed: roundMoney(Math.max(0, -balance.total), decimalsFor(loan.currency)),
         payments,
-        terms: termsOf(loan, calendar),
+        terms: loanTermsOf(loan, calendar),
         trackedSince: loan.initialBalanceDate,
     } satisfies LoanRead;
 });
