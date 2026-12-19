@@ -116,19 +116,23 @@ export function LoanFieldsGroup({ fields }: { fields: LoanFields }) {
                     onPress={fields.onBalancePress}
                     value={fields.balanceDisplay}
                 />
-                <LoanFieldRow
-                    accessibilityValue={fields.interestDisplay}
+                <OutlinedTextField
+                    error={fields.interestInvalid}
+                    keyboardType="decimal-pad"
                     label={fields.annualInterestLabel}
-                    onPress={fields.onInterestPress}
-                    value={fields.interestDisplay}
-                    muted={fields.interestDisplay === t("accounts.field.notSet")}
+                    onChangeText={fields.onInterestChange}
+                    returnKeyType="done"
+                    supportingText={fields.interestInvalid ? t("debts.interest.invalid") : undefined}
+                    value={fields.interestText}
                 />
-                <LoanFieldRow
-                    accessibilityValue={fields.termValue}
+                <OutlinedTextField
+                    error={fields.termInvalid}
+                    keyboardType="number-pad"
                     label={fields.termLabel}
-                    onPress={fields.onTermPress}
-                    value={fields.termValue}
-                    muted={fields.termValue === t("accounts.field.notSet")}
+                    onChangeText={fields.onTermChange}
+                    returnKeyType="done"
+                    supportingText={fields.termInvalid ? t("loans.field.termInvalid") : undefined}
+                    value={fields.termText}
                 />
 
                 <Text className="font-sans-semibold text-title text-foreground pt-1">{fields.scheduleTitle}</Text>

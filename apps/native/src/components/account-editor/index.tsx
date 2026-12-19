@@ -1,7 +1,18 @@
 import { Host } from "@expo/ui";
 import { ScrollView, useNativeState, VStack } from "@expo/ui/swift-ui";
 import type { TextFieldRef } from "@expo/ui/swift-ui";
-import { animation, blur, opacity, overlay, padding, scrollDismissesKeyboard } from "@expo/ui/swift-ui/modifiers";
+import {
+    animation,
+    blur,
+    id as scrollId,
+    onAppear,
+    opacity,
+    overlay,
+    padding,
+    scrollDismissesKeyboard,
+    scrollPosition,
+    scrollTargetLayout,
+} from "@expo/ui/swift-ui/modifiers";
 import { Stack, useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import { useWindowDimensions, View } from "react-native";
@@ -90,7 +101,9 @@ export default function AccountEditor(props: AccountEditorProps) {
         tint,
     } = useAccountForm(props);
     const nameState = useNativeState(name);
+    const formScroll = useNativeState<string | null>(null);
     const nameRef = useRef<TextFieldRef>(null);
+    const scrollTarget = fields.loan === null ? "editor-top" : `loan-step-${fields.loan.step}`;
 
     const containerHeight = useSharedValue(0);
     const heroRestTop = useDerivedValue(() => HEADER_HEIGHT + HERO_TOP_PADDING);
@@ -167,10 +180,20 @@ export default function AccountEditor(props: AccountEditorProps) {
                         modifiers={[
                             // The decimal pad has no return key: a drag must dismiss it without collapsing the sheet.
                             scrollDismissesKeyboard("immediately"),
+                            scrollPosition(formScroll, { anchor: "top" }),
                             ...underPicker,
                         ]}
                     >
-                        <VStack modifiers={[padding({ horizontal: 20, top: FORM_TOP_MARGIN })]} spacing={0}>
+                        <VStack
+                            modifiers={[scrollTargetLayout(), padding({ horizontal: 20, top: FORM_TOP_MARGIN })]}
+                            spacing={0}
+                        >
+                            <VStack
+                                key={scrollTarget}
+                                modifiers={[scrollId(scrollTarget), onAppear(() => formScroll.set(scrollTarget))]}
+                            >
+                                {null}
+                            </VStack>
                             <AccountEditorDetailsSection
                                 {...fields}
                                 hairline={[overlay({ color: withAlpha(colors.foreground, 0.08) })]}

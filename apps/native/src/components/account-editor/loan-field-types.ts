@@ -21,6 +21,8 @@ export interface LoanFields {
     frequencyLabel: string;
     frequencyValue: string;
     interestDisplay: string;
+    interestInvalid: boolean;
+    interestText: string;
     lastPaymentLabel: string;
     lastPaymentValue: string;
     lender: string;
@@ -37,6 +39,7 @@ export interface LoanFields {
     onBalancePress: () => void;
     onCurrencyPress: () => void;
     onFirstDueChange: (date: Date) => void;
+    onInterestChange: (value: string) => void;
     onInterestPress: () => void;
     onLenderChange: (value: string) => void;
     onNameChange: (value: string) => void;
@@ -45,6 +48,7 @@ export interface LoanFields {
     onPaymentPress: () => void;
     onPrincipalPress: () => void;
     onSubmitName: () => void;
+    onTermChange: (value: string) => void;
     onTermPress: () => void;
     originalAmountLabel: string;
     paidFromLabel: string;
@@ -56,7 +60,9 @@ export interface LoanFields {
     principalDisplay: string;
     scheduleTitle: string;
     step: 1 | 2;
+    termInvalid: boolean;
     termLabel: string;
+    termText: string;
     termValue: string;
     termsTitle: string;
 }

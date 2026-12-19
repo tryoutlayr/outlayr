@@ -3,7 +3,7 @@ import Archive02Icon from "@hugeicons-pro/core-stroke-rounded/Archive02Icon";
 import Delete02Icon from "@hugeicons-pro/core-stroke-rounded/Delete02Icon";
 import { useRef } from "react";
 import { ScrollView, View } from "react-native";
-import type { TextInputInstance } from "react-native";
+import type { ScrollViewInstance, TextInputInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AccountPickerSheet } from "@/components/account-picker-sheet";
@@ -16,19 +16,13 @@ import { Text } from "@/components/text";
 import { identityPickerResetAtom } from "@/contexts/identity-draft-context";
 import { useKeyboardHeight } from "@/hooks/use-keyboard-height";
 import { useTranslation } from "@/i18n/context";
+import { useOnChange } from "@/lib/lifecycle";
 
 import { AccountDetailsFields } from "./details-fields";
 import { useAccountForm } from "./use-account-form";
 import type { AccountEditorProps } from "./use-account-form";
 
 const HERO_TOP = 8;
-
-function sheetTitle(props: AccountEditorProps) {
-    if (props.mode === "edit") {
-        return "accounts.nav.edit";
-    }
-    return props.liability === true ? "accounts.nav.newLiability" : "accounts.nav.new";
-}
 
 export default function AccountEditor(props: AccountEditorProps) {
     const t = useTranslation();
@@ -56,9 +50,15 @@ export default function AccountEditor(props: AccountEditorProps) {
         primaryPress,
         resetIdentity,
         tint,
+        title,
         yieldRateDialog,
     } = useAccountForm(props);
     const nameRef = useRef<TextInputInstance>(null);
+    const scrollRef = useRef<ScrollViewInstance>(null);
+
+    useOnChange([fields.loan?.step], () => {
+        scrollRef.current?.scrollTo({ animated: false, y: 0 });
+    });
 
     useAtomMount(identityPickerResetAtom);
 
@@ -71,7 +71,7 @@ export default function AccountEditor(props: AccountEditorProps) {
 
     return (
         <View className="bg-m3-surface-container-low flex-1">
-            <SheetHeader title={t(sheetTitle(props))}>
+            <SheetHeader title={title}>
                 {archiveAccount == null ? null : (
                     <SheetHeaderIconButton
                         accessibilityLabel={t("accounts.archive")}
@@ -100,6 +100,7 @@ export default function AccountEditor(props: AccountEditorProps) {
                 contentContainerStyle={{ paddingBottom: insets.bottom + 24 + keyboardHeight }}
                 keyboardDismissMode="on-drag"
                 keyboardShouldPersistTaps="handled"
+                ref={scrollRef}
             >
                 {/* A person is an initials tile, never a logo, emoji or photo. */}
                 {person ? null : (

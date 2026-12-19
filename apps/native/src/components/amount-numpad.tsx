@@ -192,6 +192,7 @@ function NumpadKeyTile({
                     ? undefined
                     : { borderRadius: keyRadius, minHeight: keySize }
             }
+            testID={`numpad-${label}`}
         >
             {GLASS ? (
                 <GlassView glassEffectStyle="regular" style={StyleSheet.absoluteFill} />

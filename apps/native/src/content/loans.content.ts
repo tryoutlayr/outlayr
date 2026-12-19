@@ -262,6 +262,14 @@ const loans = {
             pt: "Vincular pagamento",
             "pt-PT": "Associar pagamento",
         }),
+        "loans.link.balanceFootnote": t({
+            en: "{account}'s balance stays the same.",
+            de: "Der Saldo von {account} bleibt gleich.",
+            es: "El saldo de {account} se mantiene.",
+            fr: "Le solde de {account} reste le même.",
+            pt: "O saldo de {account} permanece igual.",
+            "pt-PT": "O saldo de {account} mantém-se.",
+        }),
         "loans.link.choose": t({
             en: "Choose loan",
             de: "Kredit wählen",

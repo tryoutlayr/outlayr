@@ -193,10 +193,13 @@ function LinkLoanConfirm({ db, entry, loan, nowMs, onLinked }: LinkLoanConfirmPr
     const currency = entry.currency ?? loan.currency;
     const split = splitLoanPayment(view.owed, view.terms.annualRate, entry.amount, view.decimals);
     const newBalance = roundMoney(Math.max(0, view.owed - split.principal), view.decimals);
-    const footnote = t("loans.link.footnote", {
-        account: from.name,
-        interest: formatAmount(split.interest, currency, showCents, language),
-    });
+    const footnote =
+        split.interest > 0
+            ? t("loans.link.footnote", {
+                  account: from.name,
+                  interest: formatAmount(split.interest, currency, showCents, language),
+              })
+            : t("loans.link.balanceFootnote", { account: from.name });
     const cta = () => {
         if (busy) {
             return;
@@ -206,25 +209,33 @@ function LinkLoanConfirm({ db, entry, loan, nowMs, onLinked }: LinkLoanConfirmPr
     };
 
     return (
-        <LoanPaymentBody
-            amount={entry.amount}
-            busy={busy}
-            canPay={split.principal > 0}
-            ctaLabel={t("loans.link.action")}
-            currency={currency}
-            footnote={footnote}
-            interest={split.interest}
-            loanName={loan.name}
-            newBalance={newBalance}
-            onCta={cta}
-            owed={view.owed}
-            payer={from}
-            payerDate={entry.date}
-            payerTitle={entry.note.trim() || from.name}
-            paymentNumber={paymentNumber}
-            paymentTotal={view.terms.termMonths}
-            principal={split.principal}
-        />
+        <View className="gap-3">
+            <View className="gap-3 px-5">
+                <Text accessibilityRole="header" className="font-sans-semibold text-title text-foreground">
+                    {t("loans.link.action")}
+                </Text>
+                <View className="bg-foreground h-[1.5px]" />
+            </View>
+            <LoanPaymentBody
+                amount={entry.amount}
+                busy={busy}
+                canPay={split.principal > 0}
+                ctaLabel={t("loans.link.action")}
+                currency={currency}
+                footnote={footnote}
+                interest={split.interest}
+                loanName={loan.name}
+                newBalance={newBalance}
+                onCta={cta}
+                owed={view.owed}
+                payer={from}
+                payerDate={entry.date}
+                payerTitle={entry.note.trim() || from.name}
+                paymentNumber={paymentNumber}
+                paymentTotal={view.terms.termMonths}
+                principal={split.principal}
+            />
+        </View>
     );
 }
 

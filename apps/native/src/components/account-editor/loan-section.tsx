@@ -139,7 +139,7 @@ export function LoanSection({ fields, hairline, mutedColor, tintColor }: LoanSec
                 />
 
                 <HStack modifiers={ROW}>
-                    <SwiftText modifiers={[BODY, rowLabel]}>{fields.scheduleTitle}</SwiftText>
+                    <SwiftText modifiers={[SECTION, foregroundStyle(tintColor)]}>{fields.scheduleTitle}</SwiftText>
                 </HStack>
                 <Divider modifiers={hairline} />
 

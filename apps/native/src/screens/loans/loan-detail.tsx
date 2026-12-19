@@ -144,6 +144,7 @@ export function LoanDetailHeader({
                 <View className="flex-row items-center justify-between gap-3">
                     <HeroNumber amount={next.amount} code={account.currency} showCents={showCents} sign="" />
                     <Pressable
+                        accessibilityLabel={t("loans.action.pay")}
                         accessibilityRole="button"
                         className="bg-tint h-11 items-center justify-center rounded-full px-6 active:opacity-80"
                         onPress={onPay}

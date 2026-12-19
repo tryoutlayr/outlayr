@@ -19,6 +19,9 @@ export function EditorCta({ label, canSave, busy = false, maxFontSizeMultiplier,
     return (
         <View style={{ minHeight: CTA_HEIGHT, opacity: canSave || busy ? 1 : DISABLED_OPACITY }} testID="editor-cta">
             <Button
+                accessibilityLabel={label}
+                accessibilityRole="button"
+                accessible
                 className="rounded-full"
                 disabled={!canSave || busy}
                 fullWidth

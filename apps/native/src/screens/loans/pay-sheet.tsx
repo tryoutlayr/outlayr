@@ -122,7 +122,7 @@ function LoanPayBody({ initialPayerId, onClose, payerAccounts, view }: Omit<Loan
                     canPay={split.principal > 0}
                     ctaLabel={t("loans.action.pay")}
                     currency={view.account.currency}
-                    footnote={t("loans.pay.footnote", { interest: money(split.interest) })}
+                    footnote={split.interest > 0 ? t("loans.pay.footnote", { interest: money(split.interest) }) : null}
                     interest={split.interest}
                     loanName={view.account.name}
                     newBalance={newBalance}

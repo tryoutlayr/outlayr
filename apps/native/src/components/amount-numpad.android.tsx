@@ -149,6 +149,7 @@ function NumpadKeyTile({
             }
             onLongPress={onLongPress}
             onPress={onPress}
+            testID={`numpad-${label}`}
         >
             {back ? (
                 // Material's own glyph: Hugeicons has no backspace key. The font it

@@ -83,7 +83,7 @@ export interface LoanPaymentBodyProps {
     canPay?: boolean;
     ctaLabel: string;
     currency: string;
-    footnote: string;
+    footnote: string | null;
     interest: number;
     loanName: string;
     newBalance: number;
@@ -184,9 +184,12 @@ export function LoanPaymentBody({
                 <BalanceRow bold label={t("loans.pay.newBalance")} value={money(newBalance)} />
             </View>
 
-            <Text className="text-muted text-subtitle leading-snug">{footnote}</Text>
+            {footnote === null ? null : <Text className="text-muted text-subtitle leading-snug">{footnote}</Text>}
 
             <Button
+                accessibilityLabel={ctaLabel}
+                accessibilityRole="button"
+                accessible
                 className="mt-2 rounded-full"
                 disabled={busy || !canPay}
                 fullWidth

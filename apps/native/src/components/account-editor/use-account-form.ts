@@ -322,7 +322,7 @@ export function useAccountForm(props: AccountEditorProps) {
                             haptics("error");
                             setFailure(t("accounts.error.saveFailed"));
                         },
-                        onSaved: () => {
+                        onSaved: (savedId) => {
                             if (isPerson(input)) {
                                 if (mode === "create") {
                                     posthog?.capture("person_saved", { created: true });
@@ -331,7 +331,14 @@ export function useAccountForm(props: AccountEditorProps) {
                                 posthog?.capture("account_saved", { account_kind: input.kind, mode });
                             }
                             haptics("success");
-                            router.back();
+                            if (mode === "create" && loanKind) {
+                                router.replace({
+                                    params: { accountId: savedId },
+                                    pathname: "/accounts/[accountId]",
+                                });
+                            } else {
+                                router.back();
+                            }
                             if (input.paymentDay !== null && input.statementDay !== null) {
                                 askForPaymentAlerts(db);
                             }
@@ -545,6 +552,7 @@ export function useAccountForm(props: AccountEditorProps) {
         submit();
     };
 
+    const loanTermValid = loanTerm != null && loanTerm > 0;
     const loanFields: LoanFields | null = loanActive
         ? {
               annualInterestLabel: t("loans.field.annualInterest"),
@@ -565,6 +573,8 @@ export function useAccountForm(props: AccountEditorProps) {
                   day: loanTermsForDisplay.paymentDay,
               }),
               interestDisplay: parsedRate == null ? t("accounts.field.notSet") : formatFeeRate(parsedRate, language),
+              interestInvalid: parsedRate === undefined,
+              interestText,
               lastPaymentLabel: t("loans.field.lastPayment"),
               lastPaymentValue:
                   loanTerm != null && loanTerm > 0
@@ -594,6 +604,10 @@ export function useAccountForm(props: AccountEditorProps) {
                   currencySheetRef.current?.present();
               },
               onFirstDueChange: changeLoanFirstDue,
+              onInterestChange: (value) => {
+                  form.setFieldValue("interestText", value);
+                  recomputeLoan({ interestText: value });
+              },
               onInterestPress: yieldRate.open,
               onLenderChange: (value) => form.setFieldValue("loanLender", value),
               onNameChange: (next) => {
@@ -608,6 +622,10 @@ export function useAccountForm(props: AccountEditorProps) {
               onPaymentPress: () => openLoanAmount("payment"),
               onPrincipalPress: () => openLoanAmount("principal"),
               onSubmitName: submitName,
+              onTermChange: (value) => {
+                  form.setFieldValue("loanTermText", value);
+                  recomputeLoan({ loanTermText: value });
+              },
               onTermPress: loanTermPrompt.open,
               originalAmountLabel: t("loans.field.originalAmount"),
               paidFromLabel: t("loans.field.paidFrom"),
@@ -622,7 +640,9 @@ export function useAccountForm(props: AccountEditorProps) {
                       : t("accounts.field.notSet"),
               scheduleTitle: t("loans.section.schedule"),
               step: loanStep,
+              termInvalid: !loanTermValid,
               termLabel: t("loans.field.termLabel"),
+              termText: loanTermText,
               termValue:
                   loanTerm != null && loanTerm > 0
                       ? t("loans.field.termMonths", { count: loanTerm })
@@ -651,6 +671,10 @@ export function useAccountForm(props: AccountEditorProps) {
             primaryLabel = mode === "create" ? t("loans.action.create") : t("common.save");
         }
     }
+    const title =
+        props.mode === "create"
+            ? t(props.liability === true ? "accounts.nav.newLiability" : "accounts.nav.new")
+            : t(loaded?.loanTermMonths == null ? "accounts.nav.edit" : "loans.action.edit");
     const primaryPress =
         loanActive && loanStep === 1
             ? () => {
@@ -901,6 +925,7 @@ export function useAccountForm(props: AccountEditorProps) {
         },
         submit,
         tint: draft.photoColor ?? draft.color ?? colors.foreground,
+        title,
         yieldRateDialog: yieldRate.dialog,
     };
 }

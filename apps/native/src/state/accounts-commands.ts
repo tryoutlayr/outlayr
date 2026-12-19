@@ -32,21 +32,20 @@ interface AccountSave {
     db: Database;
     draft: Omit<AccountInput, "initialBalance">;
     onFailure: (error: Error) => void;
-    onSaved: () => void;
+    onSaved: (id: string) => void;
     target: { mode: "create" } | { id: string; initialBalance: number; mode: "edit"; reopenAt: Date | null };
 }
 
 export const saveAccountCommand = accountsCommand(
     "save",
     Effect.fn("Accounts.save")(function* saveAccount({ balance, db, draft, onFailure, onSaved, target }: AccountSave) {
-        yield* Effect.gen(function* write() {
+        const savedId = yield* Effect.gen(function* write() {
             if (target.mode === "create") {
-                yield* accountsRepo.create(db, { ...draft, initialBalance: balance });
-                return;
+                return yield* accountsRepo.create(db, { ...draft, initialBalance: balance });
             }
             if (target.reopenAt === null) {
                 yield* accountsRepo.update(db, target.id, { ...draft, initialBalance: target.initialBalance });
-                return;
+                return target.id;
             }
             const { reopenAt } = target;
             yield* transaction(
@@ -57,8 +56,9 @@ export const saveAccountCommand = accountsCommand(
                 }),
                 (cause) => new AccountsError({ cause, operation: "update" })
             );
+            return target.id;
         }).pipe(tapFailure(onFailure));
-        yield* Effect.sync(onSaved).pipe(tapFailure(onFailure));
+        yield* Effect.sync(() => onSaved(savedId)).pipe(tapFailure(onFailure));
     })
 );
 

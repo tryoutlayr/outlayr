@@ -63,6 +63,7 @@ export function SheetHeaderTextButton({ label, onPress, disabled = false }: Shee
     const m3 = useMaterialColors();
     return (
         <Pressable
+            accessibilityLabel={label}
             accessibilityRole="button"
             accessibilityState={{ disabled }}
             android_ripple={{ color: withAlpha(m3.primary, PRESSED_ALPHA) }}
