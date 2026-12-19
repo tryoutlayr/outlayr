@@ -38,7 +38,6 @@ function PanelHeader({
     const subtitle = useScheduleSubtitle();
     const { ledger } = useDashboard();
     const overdue = schedule.due.length > 0 && schedule.due.every((charge) => charge.day < ledger.today);
-    const history = model.history.get(schedule.id) ?? [];
     const icon = "text-muted-foreground size-7 max-sm:size-9";
     return (
         <div className="shrink-0 px-5 pt-4 max-sm:px-4">
@@ -102,7 +101,7 @@ function PanelHeader({
                             overdue ? "text-app-danger-text" : "text-muted-foreground"
                         )}
                     >
-                        {subtitle(schedule, history)}
+                        {subtitle(schedule, model)}
                     </p>
                 </div>
                 <ScheduleAmount className="text-app-figure shrink-0 font-semibold" schedule={schedule} />
@@ -273,7 +272,12 @@ export function SchedulePanel({
     }
     const history = model.history.get(shown.id) ?? [];
     const content = (
-        <div className="flex h-full min-h-0 w-full min-w-0 flex-1 flex-col" data-recurring-sheet ref={surface}>
+        <div
+            className="flex h-full min-h-0 w-full min-w-0 flex-1 flex-col"
+            data-recurring-sheet
+            ref={surface}
+            tabIndex={-1}
+        >
             <DockedKeys active={schedule !== null} onClose={onClose} onStep={onStep} surface={surface} />
             <PanelHeader
                 actions={actions}
@@ -289,6 +293,7 @@ export function SchedulePanel({
                     step && "app-step-in"
                 )}
                 data-step={step}
+                key={shown.id}
             >
                 <DetailFacts schedule={shown} />
                 <NextCharges schedule={shown} />

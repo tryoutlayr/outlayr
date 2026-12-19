@@ -13,14 +13,11 @@ import { cn } from "@/lib/utils";
 import { ScheduleAmount } from "./detail";
 import type { ScheduleActions } from "./menu";
 import { ScheduleMenu } from "./menu";
+import { heldSince } from "./model";
 import { useAccountName, useChargeMoney, useDay, useRepeatText } from "./parts";
 import { useLeavingRows } from "./row-motion";
 import { ROW_HEAD, ROW_MAIN, ROW_WRAP } from "./row-style";
 import { useRowKeys } from "./use-row-keys";
-
-/** When a chain went quiet: the day it was paused, or its last charge once it ran out. */
-export const heldSince = (model: RecurringModel, schedule: Schedule) =>
-    schedule.pause?.since ?? model.history.get(schedule.id)?.at(0)?.day ?? schedule.chain.endDay ?? schedule.startDay;
 
 const yearlyOf = (schedule: Schedule) => perYearOf(schedule.worth, schedule.chain.type, schedule.chain.every);
 
@@ -241,14 +238,16 @@ export function PausedBoard({
     actions,
     kpis,
     model,
+    panelOpen,
     selected,
 }: {
     actions: ScheduleActions;
     kpis: RecurringKpis;
     model: RecurringModel;
+    panelOpen: boolean;
     selected: string | null;
 }) {
-    useRowKeys(selected === null);
+    useRowKeys(!panelOpen);
     const copy = useIntlayer("dashboard-recurring");
     const order = pausedOrder(model);
     const held = order.filter((schedule) => schedule.state !== "active");

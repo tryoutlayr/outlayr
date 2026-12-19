@@ -332,12 +332,7 @@ function RailReview({
         monthlySpend
     );
     return (
-        <div
-            className={cn("flex min-w-0 flex-col", step && "app-step-in")}
-            data-candidate-review
-            data-step={step}
-            ref={surface}
-        >
+        <div className="flex min-w-0 flex-col" data-candidate-review ref={surface}>
             <DockedKeys active={active} onClose={onClose} onStep={onStep} surface={surface} />
             <div className="flex items-start justify-between gap-3">
                 <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-1">
@@ -362,58 +357,60 @@ function RailReview({
                     ) : null}
                 </div>
             </div>
-            <section className="border-app-rule mt-1 border-b py-5">
-                <SelectedFacts
-                    account={account}
-                    candidate={candidate}
-                    category={category}
-                    date={date}
-                    frequency={frequency}
-                />
-            </section>
-            <div className="border-app-rule grid grid-cols-2 items-start gap-x-9 border-b pt-1.5 pb-4.5">
-                <section className="min-w-0">
-                    <div className="border-app-rule flex min-h-[62px] items-center justify-between gap-2 border-b">
-                        <h3 className="text-app-heading font-semibold">{copy.detected.matchedEntries}</h3>
-                        <Button className="-me-2" onClick={seeEntries} size="sm" type="button" variant="ghost">
-                            {copy.detected.seeEntries}
+            <div className={cn("flex min-w-0 flex-col", step && "app-step-in")} data-step={step} key={candidate.key}>
+                <section className="border-app-rule mt-1 border-b py-5">
+                    <SelectedFacts
+                        account={account}
+                        candidate={candidate}
+                        category={category}
+                        date={date}
+                        frequency={frequency}
+                    />
+                </section>
+                <div className="border-app-rule grid grid-cols-2 items-start gap-x-9 border-b pt-1.5 pb-4.5">
+                    <section className="min-w-0">
+                        <div className="border-app-rule flex min-h-[62px] items-center justify-between gap-2 border-b">
+                            <h3 className="text-app-heading font-semibold">{copy.detected.matchedEntries}</h3>
+                            <Button className="-me-2" onClick={seeEntries} size="sm" type="button" variant="ghost">
+                                {copy.detected.seeEntries}
+                            </Button>
+                        </div>
+                        <MatchedEvidence candidate={candidate} entries={entries} today={ledger.today} />
+                    </section>
+                    <section className="min-w-0">
+                        <div className="border-app-rule flex min-h-[62px] items-center justify-between gap-2 border-b">
+                            <h3 className="text-app-heading font-semibold">{copy.detected.ifConfirmed}</h3>
+                        </div>
+                        <ChargeRows candidate={candidate} charges={charges} today={ledger.today} />
+                        <div className="text-app-label flex items-center justify-between gap-3 py-3.5">
+                            <span className="min-w-0">{words.review.newMonthlySpend}</span>
+                            <span className="dash-figure shrink-0 whitespace-nowrap">{cash.plain(nextSpend)}</span>
+                        </div>
+                    </section>
+                </div>
+                <div className="border-app-rule flex min-h-20 flex-wrap items-center justify-between gap-2 border-b">
+                    <Button className="-ms-2" onClick={seeEntries} size="sm" type="button" variant="ghost">
+                        {copy.detected.seeEntries}
+                    </Button>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Button
+                            onClick={() => {
+                                actions.dismiss(candidate);
+                                onClose();
+                            }}
+                            size="sm"
+                            type="button"
+                            variant="ghost"
+                        >
+                            {copy.detected.notRecurring}
+                        </Button>
+                        <Button onClick={() => actions.confirm(candidate)} size="sm" type="button" variant="outline">
+                            {copy.detected.editFirst}
+                        </Button>
+                        <Button onClick={() => onConfirm(candidate)} size="sm" type="button" variant="default">
+                            {copy.detected.confirm}
                         </Button>
                     </div>
-                    <MatchedEvidence candidate={candidate} entries={entries} today={ledger.today} />
-                </section>
-                <section className="min-w-0">
-                    <div className="border-app-rule flex min-h-[62px] items-center justify-between gap-2 border-b">
-                        <h3 className="text-app-heading font-semibold">{copy.detected.ifConfirmed}</h3>
-                    </div>
-                    <ChargeRows candidate={candidate} charges={charges} today={ledger.today} />
-                    <div className="text-app-label flex items-center justify-between gap-3 py-3.5">
-                        <span className="min-w-0">{words.review.newMonthlySpend}</span>
-                        <span className="dash-figure shrink-0 whitespace-nowrap">{cash.plain(nextSpend)}</span>
-                    </div>
-                </section>
-            </div>
-            <div className="border-app-rule flex min-h-20 flex-wrap items-center justify-between gap-2 border-b">
-                <Button className="-ms-2" onClick={seeEntries} size="sm" type="button" variant="ghost">
-                    {copy.detected.seeEntries}
-                </Button>
-                <div className="flex flex-wrap items-center gap-2">
-                    <Button
-                        onClick={() => {
-                            actions.dismiss(candidate);
-                            onClose();
-                        }}
-                        size="sm"
-                        type="button"
-                        variant="ghost"
-                    >
-                        {copy.detected.notRecurring}
-                    </Button>
-                    <Button onClick={() => actions.confirm(candidate)} size="sm" type="button" variant="outline">
-                        {copy.detected.editFirst}
-                    </Button>
-                    <Button onClick={() => onConfirm(candidate)} size="sm" type="button" variant="default">
-                        {copy.detected.confirm}
-                    </Button>
                 </div>
             </div>
         </div>
@@ -469,6 +466,7 @@ function DrawerReview({
             <div
                 className={cn("min-h-0 flex-1 overflow-y-auto px-4 pt-4 pb-2", step && "app-step-in")}
                 data-step={step}
+                key={candidate.key}
             >
                 <div className="flex items-center justify-between gap-3">
                     <span className="dash-figure text-app-body whitespace-nowrap">

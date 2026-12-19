@@ -946,21 +946,36 @@ const dashboardRecurringDialogs = {
                 ja: "手動",
                 ko: "수동",
             }),
-            noteSkip: insert(
+            noteDueOne: insert(
                 t({
-                    en: "Pausing clears the unpaid {{due}} charge and skips {{next}}. Log {{due}} first to keep it.",
-                    de: "Pausieren entfernt die offene Zahlung vom {{due}} und überspringt den {{next}}. Erfasse den {{due}} zuerst, um sie zu behalten.",
-                    es: "Pausar elimina el cobro pendiente del {{due}} y omite el {{next}}. Registra el {{due}} primero para conservarlo.",
+                    en: "Pausing clears the unpaid {{date}} charge. Log it first to keep it.",
+                    de: "Pausieren entfernt die offene Zahlung vom {{date}}. Erfasse sie zuerst, um sie zu behalten.",
+                    es: "Pausar elimina el cobro pendiente del {{date}}. Regístralo primero para conservarlo.",
+                    "es-ES": "Pausar elimina el cargo pendiente del {{date}}. Regístralo primero para conservarlo.",
+                    fr: "La pause efface le prélèvement impayé du {{date}}. Saisissez-le d'abord pour le garder.",
+                    pt: "Pausar limpa a cobrança em aberto de {{date}}. Lance-a antes para mantê-la.",
+                    "pt-PT": "Pausar elimina a cobrança em aberto de {{date}}. Registe-a primeiro para a manter.",
+                    it: "La pausa annulla l'addebito non pagato del {{date}}. Registralo prima per tenerlo.",
+                    nl: "Pauzeren wist de openstaande afschrijving van {{date}}. Leg die eerst vast om hem te houden.",
+                    ja: "一時停止すると未払いの{{date}}の請求が消えます。残すには先に記録してください。",
+                    ko: "일시중지하면 미납 {{date}} 청구가 지워져요. 남기려면 먼저 기록하세요.",
+                })
+            ),
+            noteDueMany: insert(
+                t({
+                    en: "Pausing clears all {{count}} unpaid charges, from {{from}} to {{to}}. Log them first to keep them.",
+                    de: "Pausieren entfernt alle {{count}} offenen Zahlungen vom {{from}} bis {{to}}. Erfasse sie zuerst, um sie zu behalten.",
+                    es: "Pausar elimina todos los {{count}} cobros pendientes, del {{from}} al {{to}}. Regístralos primero para conservarlos.",
                     "es-ES":
-                        "Pausar elimina el cargo pendiente del {{due}} y omite el {{next}}. Registra el {{due}} primero para conservarlo.",
-                    fr: "La pause efface le prélèvement impayé du {{due}} et passe celui du {{next}}. Saisissez d'abord le {{due}} pour le garder.",
-                    pt: "Pausar limpa a cobrança em aberto de {{due}} e pula a de {{next}}. Lance {{due}} antes para mantê-la.",
+                        "Pausar elimina todos los {{count}} cargos pendientes, del {{from}} al {{to}}. Regístralos primero para conservarlos.",
+                    fr: "La pause efface les {{count}} prélèvements impayés, du {{from}} au {{to}}. Saisissez-les d'abord pour les garder.",
+                    pt: "Pausar limpa todas as {{count}} cobranças em aberto, de {{from}} a {{to}}. Lance-as antes para mantê-las.",
                     "pt-PT":
-                        "Pausar elimina a cobrança em aberto de {{due}} e salta a de {{next}}. Registe {{due}} primeiro para a manter.",
-                    it: "La pausa annulla l'addebito non pagato del {{due}} e salta quello del {{next}}. Registra prima il {{due}} per tenerlo.",
-                    nl: "Pauzeren wist de openstaande afschrijving van {{due}} en slaat die van {{next}} over. Leg {{due}} eerst vast om hem te houden.",
-                    ja: "一時停止すると未払いの{{due}}の請求が消え、{{next}}をスキップします。残すには先に{{due}}を記録してください。",
-                    ko: "일시중지하면 미납 {{due}} 청구가 지워지고 {{next}}을 건너뛰어요. 남기려면 먼저 {{due}}을 기록하세요.",
+                        "Pausar elimina todas as {{count}} cobranças em aberto, de {{from}} a {{to}}. Registe-as primeiro para as manter.",
+                    it: "La pausa annulla tutti i {{count}} addebiti non pagati, dal {{from}} al {{to}}. Registrali prima per tenerli.",
+                    nl: "Pauzeren wist alle {{count}} openstaande afschrijvingen, van {{from}} tot {{to}}. Leg ze eerst vast om ze te houden.",
+                    ja: "一時停止すると未払いの請求{{count}}件（{{from}}〜{{to}}）がすべて消えます。残すには先に記録してください。",
+                    ko: "일시중지하면 미납 청구 {{count}}건({{from}}~{{to}})이 모두 지워져요. 남기려면 먼저 기록하세요.",
                 })
             ),
             noteSkipOnly: insert(

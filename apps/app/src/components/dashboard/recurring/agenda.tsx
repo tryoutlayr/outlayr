@@ -8,8 +8,8 @@ import { useDateFormat } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { upcomingBuckets, upcomingOf } from "@/lib/recurring";
-import type { RecurringModel, Schedule, UpcomingBucket, UpcomingRow } from "@/lib/recurring";
+import { upcomingOf } from "@/lib/recurring";
+import type { RecurringModel, Schedule, UpcomingRow } from "@/lib/recurring";
 import { cn } from "@/lib/utils";
 
 import { HistoryRows, NextCharges, ScheduleAmount, lateDays, useRepeatLabel, useScheduleMoney } from "./detail";
@@ -26,7 +26,6 @@ import { useRowKeys } from "./use-row-keys";
 type Ledger = ReturnType<typeof useDashboard>["ledger"];
 
 interface UpcomingView {
-    buckets: UpcomingBucket[];
     rows: UpcomingRow[];
 }
 
@@ -40,8 +39,7 @@ export function upcomingView(model: RecurringModel, ledger: Ledger): UpcomingVie
     if (kept) {
         return kept;
     }
-    const rows = upcomingOf(model, ledger);
-    const view = { buckets: upcomingBuckets(rows, ledger.today, ledger.firstWeekday), rows };
+    const view = { rows: upcomingOf(model, ledger) };
     memo.set(key, view);
     return view;
 }
@@ -232,7 +230,7 @@ function ExpandedContent({
 const GRID =
     "grid items-center gap-x-3 px-2 @min-[48rem]:gap-x-4 @min-[48rem]:px-3 @max-[47.99rem]:grid-cols-[minmax(64px,auto)_minmax(0,1fr)_auto] @min-[48rem]:grid-cols-[5.5rem_minmax(0,1.5fr)_minmax(0,1fr)_minmax(6rem,auto)_5rem_2rem]";
 const MAIN =
-    "grid w-full min-w-0 grid-cols-subgrid appearance-none border-0 bg-transparent p-0 text-start font-[inherit] text-[inherit] outline-none after:absolute after:inset-0 after:z-0 @max-[47.99rem]:col-span-3 @min-[48rem]:col-span-4";
+    "grid w-full min-w-0 grid-cols-subgrid appearance-none items-center border-0 bg-transparent p-0 text-start font-[inherit] text-[inherit] outline-none after:absolute after:inset-0 after:z-0 @max-[47.99rem]:col-span-3 @min-[48rem]:col-span-4";
 
 function AgendaRow({
     actions,
@@ -373,6 +371,7 @@ export function UpcomingTimeline({
     model,
     onConfirmAll,
     onOpenCandidate,
+    panelOpen,
     search,
     setSearch,
 }: {
@@ -380,6 +379,7 @@ export function UpcomingTimeline({
     model: RecurringModel;
     onConfirmAll: () => void;
     onOpenCandidate: (key: string) => void;
+    panelOpen: boolean;
     search: RecurringSearch;
     setSearch: SetRecurringSearch;
 }) {
@@ -411,7 +411,7 @@ export function UpcomingTimeline({
         actions.open(schedule, key);
     };
     const groups = groupRows(rows, ledger.today);
-    useRowKeys(search.item === undefined, openKey, () => setExpandedKey(null));
+    useRowKeys(!panelOpen, openKey, () => setExpandedKey(null));
 
     return (
         <div className="flex min-w-0 flex-col" data-recurring-list tabIndex={-1}>
@@ -419,7 +419,7 @@ export function UpcomingTimeline({
                 <DetectedStrip
                     actions={actions}
                     candidates={model.candidates}
-                    onCollapse={() => setSearch({ tab: null })}
+                    onCollapse={() => setSearch({ item: null, tab: null })}
                     onConfirmAll={onConfirmAll}
                     onSelect={onOpenCandidate}
                     selected={search.item ?? null}

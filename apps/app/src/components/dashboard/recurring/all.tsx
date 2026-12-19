@@ -154,17 +154,19 @@ const ALL_GRID =
 export function AllTable({
     actions,
     model,
+    panelOpen,
     search,
     setSearch,
     sort,
 }: {
     actions: ScheduleActions;
     model: RecurringModel;
+    panelOpen: boolean;
     search: RecurringSearch;
     setSearch: SetRecurringSearch;
     sort: AllSort;
 }) {
-    useRowKeys(search.item === undefined);
+    useRowKeys(!panelOpen);
     const copy = useIntlayer("dashboard-recurring");
     const { ledger } = useDashboard();
     const { locale } = useLocale();

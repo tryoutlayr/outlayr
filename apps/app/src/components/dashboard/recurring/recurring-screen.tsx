@@ -1,7 +1,7 @@
 import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
 import MoreHorizontalIcon from "@hugeicons/core-free-icons/MoreHorizontalIcon";
 import { decimalsFor } from "@outlayr/money/currency";
-import { useLatest } from "@outlayr/shared/lifecycle";
+import { useLatest, useOnChange, useOnMount } from "@outlayr/shared/lifecycle";
 import { useLoaderData, useNavigate } from "@tanstack/react-router";
 import { useRef, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
@@ -230,7 +230,7 @@ function DetectedKpis({ data }: { data: RecurringData }) {
                 <KpiCell
                     label={copy.kpi.detected}
                     muted={muted}
-                    sub={words.review.toConfirm({ count: String(kpis.detectedCount) })}
+                    sub={words.review.toConfirm({ count: String(model.candidates.length) })}
                     value={<RollingMoney currency={ledger.currency} value={kpis.detected} />}
                 />
                 <KpiCell
@@ -443,6 +443,7 @@ function ScreenBody({
     model,
     onConfirmAll,
     onOpenCandidate,
+    panelOpen,
     search,
     selectedId,
     setSearch,
@@ -454,6 +455,7 @@ function ScreenBody({
     model: RecurringModel;
     onConfirmAll: () => void;
     onOpenCandidate: (key: string) => void;
+    panelOpen: boolean;
     search: RecurringSearch;
     selectedId: string | null;
     setSearch: SetRecurringSearch;
@@ -465,20 +467,33 @@ function ScreenBody({
         actions,
         phone: dayRail,
         day: dayOf(search),
-        item: search.item ?? null,
+        item: selectedId,
         model,
         month,
-        onDay: (day: string) => setSearch({ day: search.day === day ? null : day }, { replace: true }),
+        onDay: (day: string, nextMonth?: string) =>
+            setSearch(nextMonth ? { day, month: nextMonth } : { day: search.day === day ? null : day }, {
+                replace: true,
+            }),
         onMonth: (next: string | null) => setSearch({ day: null, month: next }, { replace: true }),
+        panelOpen,
     };
     if (tab === "calendar") {
         return <CalendarView {...calendar} />;
     }
     if (tab === "all") {
-        return <AllTable actions={actions} model={model} search={search} setSearch={setSearch} sort={sortOf(search)} />;
+        return (
+            <AllTable
+                actions={actions}
+                model={model}
+                panelOpen={panelOpen}
+                search={search}
+                setSearch={setSearch}
+                sort={sortOf(search)}
+            />
+        );
     }
     if (tab === "paused") {
-        return <PausedBoard actions={actions} kpis={kpis} model={model} selected={selectedId} />;
+        return <PausedBoard actions={actions} kpis={kpis} model={model} panelOpen={panelOpen} selected={selectedId} />;
     }
     return (
         <UpcomingTimeline
@@ -486,6 +501,7 @@ function ScreenBody({
             model={model}
             onConfirmAll={onConfirmAll}
             onOpenCandidate={onOpenCandidate}
+            panelOpen={panelOpen}
             search={search}
             setSearch={setSearch}
         />
@@ -761,6 +777,15 @@ export function RecurringScreen({ data, search, setSearch, writes }: ScreenProps
         schedule === null && search.item !== undefined
             ? (candidates.find((each) => each.key === search.item) ?? null)
             : null;
+    const panelOpen = schedule !== null || picked !== null;
+    const clearStaleItem = (): undefined => {
+        if (search.item !== undefined && !panelOpen) {
+            setSearch({ item: null }, { replace: true });
+        }
+        return undefined;
+    };
+    useOnMount(clearStaleItem);
+    useOnChange([search.item, panelOpen], clearStaleItem);
 
     const dayRail = useViewport({ below: 80 });
     const list = schedule ? stepOrder({ dayRail, ledger, locale, model, month, search, tab }) : [];
@@ -949,6 +974,7 @@ export function RecurringScreen({ data, search, setSearch, writes }: ScreenProps
                                     model={shown}
                                     onConfirmAll={confirmAll}
                                     onOpenCandidate={openCandidate}
+                                    panelOpen={panelOpen}
                                     search={search}
                                     selectedId={schedule?.id ?? null}
                                     setSearch={setSearch}

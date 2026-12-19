@@ -80,15 +80,32 @@ export function PauseDialog({
     } else if (!untilInvalid && mode !== "until") {
         resumesText = copy.pause.manual;
     }
-    let pauseNote: ReactNode = null;
-    const [firstDue] = schedule.due;
+    const notes: { key: string; text: ReactNode }[] = [];
+    const dueCharges = schedule.due;
+    const firstDue = dueCharges.at(0);
+    const lastDue = dueCharges.at(-1);
+    if (firstDue && lastDue) {
+        const from = days.day(firstDue.day, ledger.today);
+        notes.push({
+            key: "due",
+            text:
+                dueCharges.length === 1
+                    ? copy.pause.noteDueOne({ date: from })
+                    : copy.pause.noteDueMany({
+                          count: String(dueCharges.length),
+                          from,
+                          to: days.day(lastDue.day, ledger.today),
+                      }),
+        });
+    }
     if (mode === "next" && schedule.next) {
-        const nextDay = days.day(schedule.next.day, ledger.today);
-        pauseNote = firstDue
-            ? copy.pause.noteSkip({ due: days.day(firstDue.day, ledger.today), next: nextDay })
-            : copy.pause.noteSkipOnly({ next: nextDay });
-    } else if (schedule.perMonth > 0) {
-        pauseNote = copy.pause.leaves({ amount: cash.plain(schedule.perMonth) });
+        notes.push({
+            key: "skip",
+            text: copy.pause.noteSkipOnly({ next: days.day(schedule.next.day, ledger.today) }),
+        });
+    }
+    if (schedule.perMonth > 0) {
+        notes.push({ key: "leaves", text: copy.pause.leaves({ amount: cash.plain(schedule.perMonth) }) });
     }
     return (
         <FormShell
@@ -167,7 +184,15 @@ export function PauseDialog({
                     <span className="dash-figure text-app-label">{resumesText}</span>
                 </div>
             )}
-            {pauseNote ? <p className="text-muted-foreground text-app-label">{pauseNote}</p> : null}
+            {notes.length === 0 ? null : (
+                <div className="flex flex-col gap-1">
+                    {notes.map((note) => (
+                        <p className="text-muted-foreground text-app-label" key={note.key}>
+                            {note.text}
+                        </p>
+                    ))}
+                </div>
+            )}
         </FormShell>
     );
 }

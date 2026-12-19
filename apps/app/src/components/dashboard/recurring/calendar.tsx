@@ -17,9 +17,10 @@ import type { MonthEvent, RecurringModel, Schedule } from "@/lib/recurring";
 import { cn } from "@/lib/utils";
 import { weekStartIso } from "@/lib/week-start";
 
-import { ScheduleAmount, useScheduleMoney } from "./detail";
+import { EventAmount, useScheduleMoney } from "./detail";
 import type { ScheduleActions } from "./menu";
 import { ScheduleMenu } from "./menu";
+import { spent, weekSpending } from "./model";
 import { useAccountName, useCategoryLook, useChargeMoney, useDay, useRepeatText } from "./parts";
 import { useLeavingRows } from "./row-motion";
 import { ROW_HEAD, ROW_MAIN, ROW_WRAP } from "./row-style";
@@ -54,9 +55,6 @@ function gridDays(month: string, firstWeekday: number) {
     return days;
 }
 
-const spent = (events: readonly MonthEvent[]) =>
-    events.filter((event) => !event.schedule.seed.income).reduce((sum, event) => sum + event.worth, 0);
-
 const earned = (events: readonly MonthEvent[]) =>
     events.filter((event) => event.schedule.seed.income).reduce((sum, event) => sum + event.worth, 0);
 
@@ -74,8 +72,9 @@ export interface CalendarProps {
     item?: string | null;
     model: RecurringModel;
     month: string;
-    onDay: (day: string) => void;
+    onDay: (day: string, month?: string) => void;
     onMonth: (month: string | null) => void;
+    panelOpen: boolean;
     phone: boolean;
 }
 
@@ -213,10 +212,7 @@ function MonthRow({
                     {phone ? null : (
                         <>
                             <span className={cn("text-app-label truncate", statusTone)}>{status}</span>
-                            <ScheduleAmount
-                                className="text-app-body justify-self-end font-medium"
-                                schedule={schedule}
-                            />
+                            <EventAmount className="text-app-body justify-self-end font-medium" event={event} />
                             <div className="relative z-10 flex justify-end">
                                 {charge ? (
                                     <Button
@@ -236,7 +232,7 @@ function MonthRow({
                         </>
                     )}
                     {phone ? (
-                        <ScheduleAmount className="text-app-body justify-self-end font-medium" schedule={schedule} />
+                        <EventAmount className="text-app-body justify-self-end font-medium" event={event} />
                     ) : null}
                 </div>
                 <CollapsibleContent
@@ -306,7 +302,17 @@ function RailGroup({ children, right }: { children: ReactNode; right: ReactNode 
     );
 }
 
-export function CalendarView({ actions, day, item = null, model, month, onDay, onMonth, phone }: CalendarProps) {
+export function CalendarView({
+    actions,
+    day,
+    item = null,
+    model,
+    month,
+    onDay,
+    onMonth,
+    panelOpen,
+    phone,
+}: CalendarProps) {
     const copy = useIntlayer("dashboard-recurring");
     const { ledger } = useDashboard();
     const days = gridDays(month, ledger.firstWeekday);
@@ -348,9 +354,10 @@ export function CalendarView({ actions, day, item = null, model, month, onDay, o
         actions.open(schedule, key);
     };
 
-    useRowKeys(item === null, openKey, () => setExpandedKey(null));
+    useRowKeys(!panelOpen, openKey, () => setExpandedKey(null));
     const selectDay = (target: string) => {
-        onDay(target);
+        const targetMonth = target.slice(0, 7);
+        onDay(target, targetMonth === month ? undefined : targetMonth);
     };
 
     const monthNav = (full: boolean) => (
@@ -597,8 +604,7 @@ export function CalendarView({ actions, day, item = null, model, month, onDay, o
                         {weeks.map((week) => {
                             const from = week[0] ?? `${month}-01`;
                             const to = week.at(-1) ?? from;
-                            const weekEvents = events.filter((event) => event.day >= from && event.day <= to);
-                            const total = spent(weekEvents);
+                            const total = weekSpending(events, month, from, to);
                             return (
                                 <div className="border-app-rule border-b py-2.5" key={from}>
                                     <div className="grid grid-cols-7">

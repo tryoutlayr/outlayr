@@ -7,9 +7,10 @@ import { useDateFormat } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { LedgerSettingsContext, useDisplayFormat } from "@/lib/ledger-settings";
 import { lastPriceChange, nextCharges, perYearOf } from "@/lib/recurring";
-import type { HistoryEntry, Schedule } from "@/lib/recurring";
+import type { HistoryEntry, MonthEvent, RecurringModel, Schedule } from "@/lib/recurring";
 import { cn } from "@/lib/utils";
 
+import { eventFigure, heldSince } from "./model";
 import { useAccountName, useCategoryLook, useDay, useRepeatText } from "./parts";
 
 const ORDINAL = new Map([
@@ -62,6 +63,28 @@ export function ScheduleAmount({ className, schedule }: { className?: string; sc
     );
 }
 
+export function EventAmount({ className, event }: { className?: string; event: MonthEvent }) {
+    const cash = useScheduleMoney();
+    const { accent } = useContext(LedgerSettingsContext);
+    const { schedule } = event;
+    const figure = eventFigure(event);
+    if (figure.currency !== "ledger") {
+        return <ScheduleAmount className={className} schedule={schedule} />;
+    }
+    const { income } = schedule.seed;
+    return (
+        <span
+            className={cn(
+                "dash-figure inline-flex flex-col items-end whitespace-nowrap",
+                income && (accent.key === "pine" ? "text-app-ink font-semibold" : "text-app-income"),
+                className
+            )}
+        >
+            <span>{cash.ledger(figure.amount, income ? "always" : "auto")}</span>
+        </span>
+    );
+}
+
 export function useRepeatLabel() {
     const repeat = useRepeatText();
     const days = useDay();
@@ -84,10 +107,10 @@ export function useScheduleSubtitle() {
     const { ledger } = useDashboard();
     const date = useDateFormat();
     const repeat = useRepeatText();
-    return (schedule: Schedule, history: readonly HistoryEntry[]) => {
+    return (schedule: Schedule, model: RecurringModel) => {
+        const history = model.history.get(schedule.id) ?? [];
         if (schedule.state === "stopped") {
-            const ended = history.toSorted((a, b) => a.at - b.at)[0]?.day ?? schedule.chain.endDay ?? schedule.startDay;
-            return copy.detail.stopped({ date: date.full(ended) }).value;
+            return copy.detail.stopped({ date: date.full(heldSince(model, schedule)) }).value;
         }
         if (schedule.state === "paused") {
             const resumes = schedule.pause?.resumes;
