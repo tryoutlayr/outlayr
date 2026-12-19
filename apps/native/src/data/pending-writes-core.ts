@@ -469,7 +469,7 @@ const decide = Effect.fn("PendingWrites.decide")(function* decide(
                 db,
                 {
                     amount: write.amount,
-                    date: new Date(write.date),
+                    date: DateTime.toDate(DateTime.makeUnsafe(write.date)),
                     fromAccountId: fresh.fromAccountId,
                     loanId: fresh.loanId,
                     note: write.note,

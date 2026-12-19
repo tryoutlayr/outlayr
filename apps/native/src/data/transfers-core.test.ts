@@ -32,6 +32,8 @@ function makeStore(): { db: Database; sqlite: BetterSqlite3.Database } {
 			checkedAt integer,
 			archivedAt integer,
 			creditLimit real, paymentDay integer, statementDay integer, interestRate real, maturityDate integer,
+			loanAutopay integer NOT NULL DEFAULT 0, loanFirstDue integer, loanFromAccountId text, loanLender text,
+			loanPayment real, loanPrincipal real, loanTermMonths integer,
 			icon text, emoji text, customColor text, imageColor text, imageUri text, imageKey text,
 			sortOrder integer DEFAULT 0 NOT NULL,
 			dateCreated integer NOT NULL,
