@@ -1,13 +1,13 @@
-import { AlertDialog } from "panelui-web/alert-dialog";
 import { useState } from "react";
-import type { MouseEvent, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
-import { AlertDialogContent } from "@/components/ui/alert-dialog-content";
+import { Button } from "@/components/ui/button";
 import type { Schedule } from "@/lib/recurring";
 import { restartCharge } from "@/lib/recurring-writes";
 
+import { ConfirmShell } from "./dialog-shell";
 import { useDay, useRepeatText } from "./parts";
 
 // Two equal answers share 288px at 320, so a long label like German Stop wraps instead of widening the dialog.
@@ -46,7 +46,7 @@ export function ScheduleAsk({
     open: boolean;
     schedule: Schedule | null;
 }) {
-    const { ask, actions, cancel } = useIntlayer("dashboard-recurring");
+    const copy = useIntlayer("dashboard-recurring-dialogs");
     const { ledger } = useDashboard();
     const days = useDay();
     const repeat = useRepeatText();
@@ -73,82 +73,134 @@ export function ScheduleAsk({
     const day = (each: string) => days.day(each, ledger.today);
     const { due, next } = shown;
     const lines: { key: string; text: ReactNode }[] = [];
-    let title: ReactNode = ask.skip;
-    let action: ReactNode = ask.skip;
+    let title: ReactNode = copy.actions.skip;
+    let action: ReactNode = copy.actions.skip;
+    let actionVariant: "default" | "destructive" = "default";
     if (kind === "skip") {
         const [first] = due;
         const last = due.at(-1);
         if (first && last && due.length > 1) {
-            title = ask.skipMany({ count: String(due.length) });
-            lines.push({ key: "range", text: ask.skipRange({ from: day(first.day), to: day(last.day) }) });
+            title = copy.ask.skipMany({ count: String(due.length) });
+            action = due.length === 2 ? copy.ask.skipActionTwo : copy.actions.skip;
+            lines.push(
+                {
+                    key: "clear",
+                    text:
+                        due.length === 2
+                            ? copy.ask.skipBodyTwo({
+                                  from: day(first.day),
+                                  name: shown.name,
+                                  to: day(last.day),
+                              })
+                            : copy.ask.skipBodyMany({
+                                  from: day(first.day),
+                                  name: shown.name,
+                                  to: day(last.day),
+                              }),
+                },
+                {
+                    key: "next",
+                    text: next ? copy.ask.skipNextMany({ date: day(next.day) }) : copy.ask.skipEndNote,
+                }
+            );
         } else if (first) {
-            title = ask.skipOne({ date: day(first.day) });
+            title = copy.ask.skipOne({ date: day(first.day) });
+            if (next) {
+                lines.push(
+                    { key: "clear", text: copy.ask.skipBodyOne({ name: shown.name }) },
+                    { key: "next", text: copy.ask.skipNext({ date: day(next.day) }) }
+                );
+            } else {
+                lines.push({ key: "clear", text: copy.ask.skipBodyLast({ name: shown.name }) });
+            }
         }
-        lines.push({ key: "next", text: next ? ask.skipNext({ date: day(next.day) }) : ask.skipLast });
     } else if (kind === "stop") {
-        title = ask.stopTitle({ name: shown.name });
-        action = actions.stop;
-        lines.push({ key: "body", text: ask.stopBody });
-        if (due.length > 0) {
-            lines.push({ key: "due", text: ask.stopDue });
+        title = copy.ask.stopTitle({ name: shown.name });
+        action = copy.actions.stop;
+        actionVariant = "destructive";
+        const [first] = due;
+        if (due.length === 1 && first) {
+            lines.push({ key: "body", text: copy.ask.stopBodyDue({ date: day(first.day) }) });
+        } else if (due.length > 1) {
+            lines.push({ key: "body", text: copy.ask.stopBodyDueMany({ count: String(due.length) }) });
         } else if (next && next.at === shown.carrier?.date) {
-            lines.push({ key: "pending", text: ask.stopPending({ date: day(next.day) }) });
+            lines.push({ key: "body", text: copy.ask.stopBodyPending({ date: day(next.day) }) });
+        } else {
+            lines.push({ key: "body", text: copy.ask.stopBody });
         }
     } else {
         const resume = restartCharge(ledger, shown);
-        title = ask.restartTitle({ name: shown.name });
-        action = actions.restart;
+        title = copy.ask.restartTitle({ name: shown.name });
+        action = copy.actions.restart;
         if (resume) {
             lines.push({
                 key: "resume",
-                text: ask.restartBody({
-                    date: day(resume.day),
-                    repeats: repeat.word(shown.chain.type, shown.chain.every),
+                text: copy.ask.restartBody({
+                    date: days.day(resume.day, ""),
+                    repeats: repeat.short(shown.chain.type, shown.chain.every),
                 }),
             });
         }
     }
     const stale = changed || schedule === null || seen !== askSeen(kind, schedule, ledger);
-    const approve = (event: MouseEvent) => {
+    if (stale && kind === "skip" && due.length > 1 && next) {
+        const [first] = due;
+        const last = due.at(-1);
+        if (first && last) {
+            lines.length = 0;
+            lines.push({
+                key: "stale",
+                text: copy.ask.staleSkipMany({
+                    date: day(next.day),
+                    from: day(first.day),
+                    name: shown.name,
+                    to: day(last.day),
+                }),
+            });
+        }
+    }
+    const approve = () => {
         if (sent) {
-            event.preventDefault();
             return;
         }
         // Gone, or no longer in a state this applies to: the action just closes.
         if (!schedule || !askable(kind, schedule, ledger)) {
+            onClose();
             return;
         }
         const now = askSeen(kind, schedule, ledger);
         if (now !== seen) {
-            event.preventDefault();
             setSeen(now);
             setChanged(true);
             return;
         }
         setSent(true);
         onApprove(schedule);
+        onClose();
     };
     return (
-        <AlertDialog onOpenChange={(opening) => opening || onClose()} open={open}>
-            <AlertDialogContent finalFocus={finalFocus}>
-                <AlertDialog.Title className="wrap-anywhere">{title}</AlertDialog.Title>
-                <AlertDialog.Description className="text-wrap">
-                    {lines.map((line) => (
-                        <span className="block" key={line.key}>
-                            {line.text}
-                        </span>
-                    ))}
-                </AlertDialog.Description>
-                <output className="text-app-warn text-app-label block empty:hidden">
-                    {stale ? ask.changed : null}
-                </output>
-                <AlertDialog.Footer>
-                    <AlertDialog.Cancel className={ANSWER}>{cancel}</AlertDialog.Cancel>
-                    <AlertDialog.Action className={ANSWER} onClick={approve}>
+        <ConfirmShell
+            finalFocus={finalFocus}
+            footer={
+                <>
+                    <Button className={ANSWER} onClick={onClose} type="button" variant="outline">
+                        {copy.actions.cancel}
+                    </Button>
+                    <Button className={ANSWER} onClick={approve} type="button" variant={actionVariant}>
                         {action}
-                    </AlertDialog.Action>
-                </AlertDialog.Footer>
-            </AlertDialogContent>
-        </AlertDialog>
+                    </Button>
+                </>
+            }
+            onClose={onClose}
+            open={open}
+            title={title}
+        >
+            {stale ? <span className="block">{copy.ask.staleChanged}</span> : null}
+            {lines.map((line) => (
+                <span className="block" key={line.key}>
+                    {line.text}
+                </span>
+            ))}
+        </ConfirmShell>
     );
 }

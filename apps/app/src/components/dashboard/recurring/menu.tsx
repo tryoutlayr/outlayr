@@ -1,20 +1,17 @@
-import CalendarRemove01Icon from "@hugeicons/core-free-icons/CalendarRemove01Icon";
-import Copy01Icon from "@hugeicons/core-free-icons/Copy01Icon";
-import Delete02Icon from "@hugeicons/core-free-icons/Delete02Icon";
-import MoreVerticalIcon from "@hugeicons/core-free-icons/MoreVerticalIcon";
-import PauseIcon from "@hugeicons/core-free-icons/PauseIcon";
-import PencilEdit01Icon from "@hugeicons/core-free-icons/PencilEdit01Icon";
-import PlayIcon from "@hugeicons/core-free-icons/PlayIcon";
-import SearchList01Icon from "@hugeicons/core-free-icons/SearchList01Icon";
-import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
-import { Button } from "panelui-web/button";
-import { Menu } from "panelui-web/menu";
+import MoreHorizontalIcon from "@hugeicons/core-free-icons/MoreHorizontalIcon";
 import { useIntlayer } from "react-intlayer";
 
-import { MenuContent } from "@/components/ui/menu-content";
+import { Glyph } from "@/components/dashboard/accounts/glyph";
+import { Button } from "@/components/ui/button";
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import type { Candidate, Charge, Schedule } from "@/lib/recurring";
-
-import { Glyph } from "../accounts/glyph";
+import { cn } from "@/lib/utils";
 
 export interface ScheduleActions {
     confirm: (candidate: Candidate) => void;
@@ -31,13 +28,18 @@ export interface ScheduleActions {
     stop: (schedule: Schedule) => void;
 }
 
+export const DANGER_ITEM =
+    "text-app-danger-text! data-highlighted:bg-app-highlight-spend data-highlighted:text-app-danger-text!";
+
 export function ScheduleMenu({
     actions,
+    className,
     dueCharge,
     schedule,
     withEntries = false,
 }: {
     actions: ScheduleActions;
+    className?: string;
     dueCharge?: Charge;
     schedule: Schedule;
     withEntries?: boolean;
@@ -46,67 +48,57 @@ export function ScheduleMenu({
     const copy = words.actions;
     const { state } = schedule;
     return (
-        <Menu>
-            <Menu.Trigger
-                aria-label={copy.more({ name: schedule.name }).value}
-                onClick={(event) => event.stopPropagation()}
-                render={<Button className="text-muted-foreground" size="icon-sm" variant="ghost" />}
+        <DropdownMenu>
+            <DropdownMenuTrigger
+                render={
+                    <Button
+                        aria-label={copy.more({ name: schedule.name }).value}
+                        className={cn("text-muted-foreground hover:text-app-ink", className)}
+                        onClick={(event) => event.stopPropagation()}
+                        size="icon-sm"
+                        type="button"
+                        variant="ghost"
+                    />
+                }
             >
-                <Glyph icon={MoreVerticalIcon} size={17} />
-            </Menu.Trigger>
-            <MenuContent align="end" alignOffset={-4} className="w-60" sideOffset={4}>
+                <Glyph icon={MoreHorizontalIcon} size={18} />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" alignOffset={-4} className="w-52 transition-none" sideOffset={4}>
                 {dueCharge ? (
-                    <Menu.Item onClick={() => actions.log(schedule, dueCharge)}>
-                        <Glyph icon={Tick02Icon} size={16} />
-                        {copy.logIt}
-                    </Menu.Item>
+                    <DropdownMenuItem onClick={() => actions.log(schedule, dueCharge)}>{copy.logIt}</DropdownMenuItem>
                 ) : null}
                 {state === "stopped" ? null : (
-                    <Menu.Item onClick={() => actions.edit(schedule)}>
-                        <Glyph icon={PencilEdit01Icon} size={16} />
-                        {copy.edit}
-                    </Menu.Item>
+                    <DropdownMenuItem onClick={() => actions.edit(schedule)}>{copy.edit}</DropdownMenuItem>
                 )}
                 {state === "active" ? (
-                    <Menu.Item onClick={() => actions.pause(schedule)}>
-                        <Glyph icon={PauseIcon} size={16} />
-                        {copy.pause}
-                    </Menu.Item>
+                    <DropdownMenuItem onClick={() => actions.pause(schedule)}>{copy.pause}</DropdownMenuItem>
                 ) : null}
                 {state === "paused" ? (
-                    <Menu.Item onClick={() => actions.resume(schedule)}>
-                        <Glyph icon={PlayIcon} size={16} />
-                        {copy.resume}
-                    </Menu.Item>
+                    <DropdownMenuItem onClick={() => actions.resume(schedule)}>{copy.resume}</DropdownMenuItem>
                 ) : null}
                 {state === "stopped" ? (
-                    <Menu.Item onClick={() => actions.restart(schedule)}>
-                        <Glyph icon={PlayIcon} size={16} />
-                        {copy.restart}
-                    </Menu.Item>
+                    <DropdownMenuItem onClick={() => actions.restart(schedule)}>{copy.restart}</DropdownMenuItem>
                 ) : null}
-                <Menu.Item onClick={() => actions.logAgain(schedule)}>
-                    <Glyph icon={Copy01Icon} size={16} />
-                    {copy.logAgain}
-                </Menu.Item>
+                <DropdownMenuItem onClick={() => actions.logAgain(schedule)}>{copy.logAgain}</DropdownMenuItem>
                 {withEntries && state !== "paused" ? (
-                    <Menu.Item onClick={() => actions.entries(schedule)}>
-                        <Glyph icon={SearchList01Icon} size={16} />
+                    <DropdownMenuItem onClick={() => actions.entries(schedule)}>
                         {words.drawer.allEntries}
-                    </Menu.Item>
+                    </DropdownMenuItem>
                 ) : null}
                 {state === "active" ? (
-                    <Menu.Item onClick={() => actions.stop(schedule)}>
-                        <Glyph icon={CalendarRemove01Icon} size={16} />
+                    <DropdownMenuItem className={DANGER_ITEM} onClick={() => actions.stop(schedule)}>
                         {copy.stop}
-                    </Menu.Item>
+                    </DropdownMenuItem>
                 ) : null}
-                <Menu.Separator />
-                <Menu.Item onClick={() => actions.remove(schedule)} variant="destructive">
-                    <Glyph icon={Delete02Icon} size={16} />
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                    className={DANGER_ITEM}
+                    onClick={() => actions.remove(schedule)}
+                    variant="destructive"
+                >
                     {copy.delete}
-                </Menu.Item>
-            </MenuContent>
-        </Menu>
+                </DropdownMenuItem>
+            </DropdownMenuContent>
+        </DropdownMenu>
     );
 }

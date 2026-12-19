@@ -1,56 +1,72 @@
-import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
-import ArrowLeft02Icon from "@hugeicons/core-free-icons/ArrowLeft02Icon";
-import CalendarRemove01Icon from "@hugeicons/core-free-icons/CalendarRemove01Icon";
-import MinusSignIcon from "@hugeicons/core-free-icons/MinusSignIcon";
-import Settings02Icon from "@hugeicons/core-free-icons/Settings02Icon";
 import { decimalsFor } from "@outlayr/money/currency";
-import { accountLook } from "@outlayr/money/ledger-log";
 import { fromWall, wallDay, wallNoon } from "@outlayr/money/ledger-zone";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { roundMoney } from "@outlayr/money/round";
 import { monthlyChargeCount } from "@outlayr/money/subscription-cost";
 import { useOnChange } from "@outlayr/shared/lifecycle";
-import { Badge } from "panelui-web/badge";
-import { Button } from "panelui-web/button";
-import { Dialog } from "panelui-web/dialog";
-import { Field } from "panelui-web/field";
-import { Input } from "panelui-web/input";
-import { Select } from "panelui-web/select";
-import { Tabs } from "panelui-web/tabs";
 import { useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
-import { AccountTile } from "@/components/ledger/tiles";
 import { useAmountDraft } from "@/components/ui/amount-draft";
+import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
-import { DialogContent } from "@/components/ui/dialog-content";
-import { MoneyField } from "@/components/ui/money-field";
-import { SelectContent } from "@/components/ui/select-content";
-import { openAccounts } from "@/lib/dashboard-series-ledger";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useNumberLocale } from "@/lib/exchange-locale";
+import { money } from "@/lib/ledger";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { addDays, walk } from "@/lib/recurring";
 import type { Schedule } from "@/lib/recurring";
 import { draftProblems } from "@/lib/recurring-writes";
 import type { DraftProblem, ScheduleDraft } from "@/lib/recurring-writes";
+import { cn } from "@/lib/utils";
 
-import { amountText, FlowDialog } from "../accounts/fields";
-import { Glyph } from "../accounts/glyph";
-import { NoteSlot, Pick, useCategoryNoun, useCategoryOptions } from "../transactions/entry-form-parts";
 import { ScheduleAsk } from "./ask";
-import { ScheduleTile, useDay, useRepeatText } from "./parts";
+import { FormShell, usePhoneDialog } from "./dialog-shell";
+import { MoneyInput } from "./money-input";
+import { useDay, useRepeatText } from "./parts";
+import { AccountPick, CategoryPick } from "./picks";
 
-const NO_ACCOUNT = "none";
+export { AccountPick } from "./picks";
+
+const suffixOf = (rule: string) => {
+    switch (rule) {
+        case "one": {
+            return "st";
+        }
+        case "two": {
+            return "nd";
+        }
+        case "few": {
+            return "rd";
+        }
+        default: {
+            return "th";
+        }
+    }
+};
+
+const ordinalOf = (day: number, locale: string) => {
+    if (!locale.startsWith("en")) {
+        return String(day);
+    }
+    return `${day}${suffixOf(new Intl.PluralRules("en-US", { type: "ordinal" }).select(day))}`;
+};
+
 const PREVIEW = 3;
 const MAX_EVERY = 99;
 
+const amountText = (amount: number, currency: string, locale: string) => money(amount, currency, "auto", true, locale);
+
 const UNITS = [
-    { type: RECURRING_TYPE.daily, unit: "days" },
-    { type: RECURRING_TYPE.weekly, unit: "weeks" },
-    { type: RECURRING_TYPE.monthly, unit: "months" },
-    { type: RECURRING_TYPE.yearly, unit: "years" },
+    { key: "day", type: RECURRING_TYPE.daily },
+    { key: "week", type: RECURRING_TYPE.weekly },
+    { key: "month", type: RECURRING_TYPE.monthly },
+    { key: "year", type: RECURRING_TYPE.yearly },
 ] as const;
 
 const PRESETS = [
@@ -130,264 +146,446 @@ export function DayField({
     );
 }
 
-function Slot({ children, error, label }: { children: ReactNode; error?: ReactNode; label: ReactNode }) {
+function Slot({
+    children,
+    error,
+    htmlFor,
+    label,
+}: {
+    children: ReactNode;
+    error?: ReactNode;
+    htmlFor?: string;
+    label: ReactNode;
+}) {
     return (
-        <Field className="min-w-0" invalid={Boolean(error)}>
-            <Field.Label>{label}</Field.Label>
+        <Field className="min-w-0 gap-1.5" data-invalid={error ? true : undefined}>
+            <FieldLabel htmlFor={htmlFor}>{label}</FieldLabel>
             {children}
-            {error ? <Field.Error match>{error}</Field.Error> : null}
+            {error ? <FieldError>{error}</FieldError> : null}
         </Field>
     );
 }
 
-function EndingField({
-    onChange,
-    onInvalid,
-    values,
-}: {
-    onChange: (endDay: string | null) => void;
-    onInvalid?: (invalid: boolean) => void;
-    values: Values;
-}) {
-    const copy = useIntlayer("dashboard-recurring");
-    const choice = values.endDay === null ? "never" : "date";
-    return (
-        <div className="flex gap-3">
-            <Select
-                items={[
-                    { label: copy.form.never.value, value: "never" },
-                    { label: copy.form.onDate.value, value: "date" },
-                ]}
-                onValueChange={(next) => {
-                    if (next === "never") {
-                        onInvalid?.(false);
-                        onChange(null);
-                    } else if (next === "date" && values.endDay === null) {
-                        onChange(addDays(values.startDay, 365));
-                    }
-                }}
-                value={choice}
-            >
-                <Select.Trigger aria-label={copy.fields.ending.value} className="min-w-0 flex-1">
-                    <Select.Value />
-                </Select.Trigger>
-                <SelectContent>
-                    <Select.Item value="never">{copy.form.never}</Select.Item>
-                    <Select.Item value="date">{copy.form.onDate}</Select.Item>
-                </SelectContent>
-            </Select>
-            {values.endDay === null ? null : (
-                <div className="min-w-0 flex-1">
-                    <DayField
-                        label={copy.fields.ending.value}
-                        onChange={onChange}
-                        onInvalid={onInvalid}
-                        value={values.endDay}
-                    />
-                </div>
-            )}
-        </div>
-    );
-}
-
-function PreviewList({ amount, first, rows }: { amount: string; first: boolean; rows: readonly Preview[] }) {
-    const copy = useIntlayer("dashboard-recurring");
+function PreviewList({ amount, rows }: { amount: string; rows: readonly Preview[] }) {
+    const copy = useIntlayer("dashboard-recurring-dialogs");
     const days = useDay();
     return (
-        <div className="bg-background/40 rounded-xl border px-4">
-            {rows.map((row, index) => (
-                <div className="text-app-body flex h-11.25 items-center gap-3 border-b last:border-0" key={row.day}>
-                    <span className="dash-figure">{days.day(row.day, "")}</span>
-                    {first && index === 0 ? (
-                        <Badge className="text-app-caption! h-6 rounded-md px-2 font-medium" variant="outline">
-                            {copy.form.firstPayment}
-                        </Badge>
-                    ) : null}
+        <div className="flex flex-col">
+            {rows.map((row) => (
+                <div className="flex min-h-9.5 items-center gap-2 border-b last:border-0" key={row.day}>
+                    <span className="dash-figure text-app-label">{days.day(row.day, row.day)}</span>
                     {row.short ? (
-                        <Badge
-                            className="bg-app-warn/14 text-app-warn text-app-caption! h-6 rounded-md px-2 font-medium"
-                            variant="secondary"
-                        >
-                            {copy.form.shortMonth}
-                        </Badge>
+                        <span className="text-muted-foreground text-app-caption">· {copy.form.shortMonth}</span>
                     ) : null}
-                    {amount === "" ? null : <span className="dash-figure text-muted-foreground ml-auto">{amount}</span>}
+                    {amount === "" ? null : <span className="dash-figure text-app-label ms-auto">{amount}</span>}
                 </div>
             ))}
         </div>
     );
 }
 
-function Stepper({ onChange, value }: { onChange: (every: number) => void; value: number }) {
-    const copy = useIntlayer("dashboard-recurring");
+function EndingSelect({
+    onChange,
+    onInvalid,
+    values,
+}: {
+    onChange: (endDay: string | null) => void;
+    onInvalid: (invalid: boolean) => void;
+    values: Values;
+}) {
+    const copy = useIntlayer("dashboard-recurring-dialogs");
+    const choice = values.endDay === null ? "never" : "date";
+    const items = [
+        { label: copy.form.never.value, value: "never" },
+        { label: copy.form.onDate.value, value: "date" },
+    ];
     return (
-        <div className="flex h-10 items-center rounded-lg border">
-            <Button
-                aria-label="-1"
-                disabled={value <= 1}
-                onClick={() => onChange(value - 1)}
-                size="icon-sm"
-                type="button"
-                variant="ghost"
-            >
-                <Glyph icon={MinusSignIcon} size={16} />
-            </Button>
-            <input
-                aria-label={copy.form.every.value}
-                className="dash-figure text-app-body w-10 bg-transparent text-center outline-none"
-                inputMode="numeric"
-                onChange={(event) => {
-                    const next = Number.parseInt(event.target.value, 10);
-                    if (Number.isFinite(next)) {
-                        onChange(Math.min(MAX_EVERY, Math.max(1, next)));
-                    }
-                }}
-                value={value}
-            />
-            <Button
-                aria-label="+1"
-                disabled={value >= MAX_EVERY}
-                onClick={() => onChange(value + 1)}
-                size="icon-sm"
-                type="button"
-                variant="ghost"
-            >
-                <Glyph icon={Add01Icon} size={16} />
-            </Button>
-        </div>
+        <Select
+            items={items}
+            onValueChange={(next) => {
+                if (next === "never") {
+                    onInvalid(false);
+                    onChange(null);
+                } else if (next === "date" && values.endDay === null) {
+                    onChange(addDays(values.startDay, 365));
+                }
+            }}
+            value={choice}
+        >
+            <SelectTrigger aria-label={copy.fields.ending.value}>
+                <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+                {items.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                        {item.label}
+                    </SelectItem>
+                ))}
+            </SelectContent>
+        </Select>
     );
 }
 
-function CustomView({
-    locked,
-    onBack,
-    onDone,
+function EndingTabs({
+    onChange,
+    onInvalid,
     values,
 }: {
-    locked: boolean;
-    onBack: () => void;
-    onDone: (patch: Pick<Values, "endDay" | "every" | "startDay" | "type">) => void;
-    values: Values;
+    onChange: (endDay: string | null) => void;
+    onInvalid: (invalid: boolean) => void;
+    values: Pick<Values, "endDay" | "startDay">;
 }) {
-    const copy = useIntlayer("dashboard-recurring");
-    const repeat = useRepeatText();
+    const copy = useIntlayer("dashboard-recurring-dialogs");
+    const choice = values.endDay === null ? "never" : "date";
+    return (
+        <Tabs
+            className="gap-0"
+            onValueChange={(next) => {
+                if (next === "never") {
+                    onInvalid(false);
+                    onChange(null);
+                } else if (next === "date" && values.endDay === null) {
+                    onChange(addDays(values.startDay, 365));
+                }
+            }}
+            value={choice}
+        >
+            <TabsList aria-label={copy.fields.ending.value} className="bg-app-fill w-full p-1" size="input">
+                <TabsTrigger className="flex-1" value="never">
+                    {copy.form.never}
+                </TabsTrigger>
+                <TabsTrigger className="flex-1" value="date">
+                    {copy.form.onDate}
+                </TabsTrigger>
+            </TabsList>
+        </Tabs>
+    );
+}
+
+type CustomDraft = Pick<Values, "endDay" | "every" | "startDay" | "type">;
+
+function CustomFields({
+    customDraft,
+    customStartShownInvalid,
+    customEndShownInvalid,
+    locked,
+    onChange,
+    onEndInvalid,
+    onStartInvalid,
+    shownAmount,
+}: {
+    customDraft: CustomDraft;
+    customEndShownInvalid: boolean;
+    customStartShownInvalid: boolean;
+    locked: boolean;
+    onChange: (next: CustomDraft) => void;
+    onEndInvalid: (invalid: boolean) => void;
+    onStartInvalid: (invalid: boolean) => void;
+    shownAmount: string;
+}) {
+    const copy = useIntlayer("dashboard-recurring-dialogs");
+    const { ledger } = useDashboard();
+    const { locale } = useLocale();
+    const everyId = useId();
+    const rows = previewOf(customDraft, PREVIEW);
+    const short = rows.some((row) => row.short);
+    const anchor = Number(customDraft.startDay.slice(8, 10));
+    const badEnd = customDraft.endDay !== null && customDraft.endDay <= customDraft.startDay;
     const days = useDay();
-    const [draft, setDraft] = useState({
-        endDay: values.endDay,
-        every: values.every,
-        startDay: values.startDay,
-        type: values.type,
-    });
-    const startInvalid = useRef(false);
-    const [startShownInvalid, setStartShownInvalid] = useState(false);
-    const onStartInvalid = (invalid: boolean) => {
-        startInvalid.current = invalid;
-        setStartShownInvalid((last) => (last === invalid ? last : invalid));
-    };
-    const endInvalid = useRef(false);
-    const [endShownInvalid, setEndShownInvalid] = useState(false);
-    const onEndInvalid = (invalid: boolean) => {
-        endInvalid.current = invalid;
-        setEndShownInvalid((last) => (last === invalid ? last : invalid));
-    };
-    const rows = previewOf(draft, PREVIEW);
-    const every = repeat.everyText(draft.type, draft.every);
-    const split = every.lastIndexOf(" ") + 1;
-    const marker = "\u0000";
-    const sentence = copy.form
-        .sentence({
-            end: `${marker}${draft.endDay === null ? copy.form.sentenceNever.value : days.day(draft.endDay, "")}${marker}`,
-            every: `${every.slice(0, split)}${marker}${every.slice(split)}${marker}`,
-            start: `${marker}${days.day(draft.startDay, draft.startDay)}${marker}`,
-        })
-        .value.split(marker);
-    const clamps = rows.some((row) => row.short);
-    const badEnd = draft.endDay !== null && draft.endDay <= draft.startDay;
     let endingError: ReactNode = null;
     if (badEnd) {
-        endingError = copy.form.errors.ending;
-    } else if (endShownInvalid) {
+        endingError = copy.form.errors.endingCustom({ date: days.day(customDraft.startDay, ledger.today) }).value;
+    } else if (customEndShownInvalid) {
         endingError = copy.form.errors.date;
     }
+    const unitItems: { label: string; value: string }[] = UNITS.map((each) => ({
+        label: copy.form.units[each.key].value,
+        value: String(each.type),
+    }));
     return (
         <>
-            <Dialog.Header data-view="custom">
-                <div className="flex items-center gap-1">
-                    <Button aria-label={copy.form.back.value} onClick={onBack} size="icon-sm" variant="ghost">
-                        <Glyph icon={ArrowLeft02Icon} size={18} />
-                    </Button>
-                    <Dialog.Title>{copy.form.customTitle}</Dialog.Title>
-                </div>
-            </Dialog.Header>
-            <Dialog.Body className="min-w-0! gap-3.5">
-                <p aria-live="polite" className="text-app-figure mb-0.5 font-medium">
-                    {sentence.map((part, index) => (
-                        // Odd parts are the values the sentence was built around.
-                        <span className={index % 2 === 1 ? "text-app-tint/90" : undefined} key={index}>
-                            {part}
-                        </span>
-                    ))}
-                </p>
-                <Slot label={copy.form.every}>
-                    <div className="flex gap-2">
-                        <Stepper onChange={(next) => setDraft({ ...draft, every: next })} value={draft.every} />
-                        <Tabs
-                            className="flex-1"
-                            onValueChange={(next: string) => setDraft({ ...draft, type: Number(next) })}
-                            value={String(draft.type)}
-                        >
-                            <Tabs.List className="w-full">
-                                {UNITS.map(({ type, unit }) => (
-                                    <Tabs.Trigger className="flex-1" key={unit} value={String(type)}>
-                                        {copy.form.units[unit]}
-                                    </Tabs.Trigger>
-                                ))}
-                            </Tabs.List>
-                        </Tabs>
-                    </div>
+            <div className="grid grid-cols-2 gap-3.5">
+                <Slot htmlFor={everyId} label={copy.fields.every}>
+                    <Input
+                        className="dash-figure"
+                        id={everyId}
+                        inputMode="numeric"
+                        onChange={(event) => {
+                            const next = Number.parseInt(event.target.value, 10);
+                            if (Number.isFinite(next)) {
+                                onChange({ ...customDraft, every: Math.min(MAX_EVERY, Math.max(1, next)) });
+                            }
+                        }}
+                        value={customDraft.every}
+                    />
                 </Slot>
-                <div className="grid gap-4 sm:grid-cols-2">
-                    <Slot error={startShownInvalid ? copy.form.errors.date : null} label={copy.fields.starting}>
+                <Slot label={copy.fields.unit}>
+                    <Select
+                        items={unitItems}
+                        onValueChange={(next) => {
+                            const picked = UNITS.find((each) => String(each.type) === next);
+                            if (picked) {
+                                onChange({ ...customDraft, type: picked.type });
+                            }
+                        }}
+                        value={String(customDraft.type)}
+                    >
+                        <SelectTrigger aria-label={copy.fields.unit.value}>
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {unitItems.map((item) => (
+                                <SelectItem key={item.value} value={item.value}>
+                                    {item.label}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                </Slot>
+            </div>
+            <Slot error={customStartShownInvalid ? copy.form.errors.date : null} label={copy.fields.firstPayment}>
+                <DayField
+                    disabled={locked}
+                    invalid={customStartShownInvalid}
+                    label={copy.fields.firstPayment.value}
+                    onChange={(startDay) => onChange({ ...customDraft, startDay })}
+                    onInvalid={onStartInvalid}
+                    value={customDraft.startDay}
+                />
+            </Slot>
+            <div className="flex flex-col gap-2">
+                <span className="text-app-body text-app-ink font-medium">{copy.fields.ending}</span>
+                <EndingTabs
+                    onChange={(endDay) => onChange({ ...customDraft, endDay })}
+                    onInvalid={onEndInvalid}
+                    values={customDraft}
+                />
+                {customDraft.endDay === null ? null : (
+                    <Slot error={endingError} label={copy.fields.endDate}>
                         <DayField
-                            disabled={locked}
-                            invalid={startShownInvalid}
-                            label={copy.fields.starting.value}
-                            onChange={(startDay) => setDraft({ ...draft, startDay })}
-                            onInvalid={onStartInvalid}
-                            value={draft.startDay}
-                        />
-                    </Slot>
-                    <Slot error={endingError} label={copy.fields.ending}>
-                        <EndingField
-                            onChange={(endDay) => setDraft({ ...draft, endDay })}
+                            invalid={endingError !== null}
+                            label={copy.fields.endDate.value}
+                            onChange={(endDay) => onChange({ ...customDraft, endDay })}
                             onInvalid={onEndInvalid}
-                            values={{ ...values, ...draft }}
+                            value={customDraft.endDay}
                         />
                     </Slot>
-                </div>
-                <Slot label={copy.fields.nextCharges}>
-                    <PreviewList amount="" first rows={rows} />
-                    {clamps ? <p className="text-muted-foreground text-app-caption">{copy.form.shortNote}</p> : null}
-                </Slot>
-            </Dialog.Body>
-            <Dialog.Footer className="flex-wrap">
-                <Button className="flex-1" onClick={onBack} variant="secondary">
-                    {copy.form.back}
-                </Button>
-                <Button
-                    className="flex-1"
-                    disabled={badEnd || startShownInvalid || endShownInvalid}
-                    onClick={() => {
-                        if (!startInvalid.current && !endInvalid.current) {
-                            onDone(draft);
-                        }
-                    }}
-                >
-                    {copy.form.done}
-                </Button>
-            </Dialog.Footer>
+                )}
+            </div>
+            <Slot label={copy.fields.nextCharges}>
+                <PreviewList amount={shownAmount} rows={rows} />
+                {short ? (
+                    <p className="text-muted-foreground text-app-caption">
+                        {copy.form.shortNote({ date: ordinalOf(anchor, locale) }).value}
+                    </p>
+                ) : null}
+            </Slot>
         </>
     );
+}
+
+function MainFields({
+    amount,
+    amountDraftText,
+    amountError,
+    amountInvalid,
+    categoryError,
+    currency,
+    nameError,
+    nameId,
+    onAmountDraft,
+    onAmountDraftText,
+    onAmount,
+    onCategory,
+    onCustom,
+    onEndInvalid,
+    onStartInvalid,
+    onValues,
+    problems,
+    schedule,
+    shownAmount,
+    startShownInvalid,
+    endShownInvalid,
+    values,
+}: {
+    amount: number | null;
+    amountDraftText: string | null;
+    amountError: ReactNode;
+    amountInvalid: boolean;
+    categoryError?: ReactNode;
+    currency: string;
+    nameError?: ReactNode;
+    nameId: string;
+    onAmountDraft: (pending: boolean) => void;
+    onAmountDraftText: (text: string | null) => void;
+    onAmount: (amount: number | null) => void;
+    onCategory: (id: string) => void;
+    onCustom: () => void;
+    onEndInvalid: (invalid: boolean) => void;
+    onStartInvalid: (invalid: boolean) => void;
+    onValues: (patch: Partial<Values>) => void;
+    problems: Set<DraftProblem>;
+    schedule: Schedule | null;
+    shownAmount: string;
+    startShownInvalid: boolean;
+    endShownInvalid: boolean;
+    values: Values;
+}) {
+    const copy = useIntlayer("dashboard-recurring-dialogs");
+    const repeat = useRepeatText();
+    const noteId = useId();
+    const { errors } = copy.form;
+    const preset = values.every === 1 ? PRESETS.find((each) => each.type === values.type) : undefined;
+    const customValue = `custom:${values.type}:${values.every}`;
+    const repeatItems: { label: string; value: string }[] = [
+        ...PRESETS.map((each) => ({ label: copy.repeat[each.key].value, value: each.key })),
+        ...(preset ? [] : [{ label: repeat.short(values.type, values.every), value: customValue }]),
+        { label: copy.form.custom.value, value: "custom" },
+    ];
+    let endingError: ReactNode = null;
+    if (problems.has("ending")) {
+        endingError = schedule ? errors.endingEdit : errors.endingNew;
+    } else if (endShownInvalid) {
+        endingError = errors.date;
+    }
+    const startError = startShownInvalid ? errors.date : null;
+    return (
+        <>
+            {schedule ? null : (
+                <Tabs
+                    className="gap-0"
+                    onValueChange={(next) => onValues({ categoryId: null, income: next === "income" })}
+                    value={values.income ? "income" : "expense"}
+                >
+                    <TabsList aria-label={copy.form.direction.value} className="bg-app-fill w-full p-1" size="input">
+                        <TabsTrigger className="flex-1" value="expense">
+                            {copy.form.expense}
+                        </TabsTrigger>
+                        <TabsTrigger className="flex-1" value="income">
+                            {copy.form.income}
+                        </TabsTrigger>
+                    </TabsList>
+                </Tabs>
+            )}
+            <Slot error={nameError} htmlFor={nameId} label={copy.fields.name}>
+                <Input
+                    aria-invalid={problems.has("name") || undefined}
+                    autoFocus={schedule === null}
+                    id={nameId}
+                    onChange={(event) => onValues({ note: event.target.value })}
+                    placeholder={copy.form.namePlaceholder.value}
+                    value={values.note}
+                />
+            </Slot>
+            <div className="grid grid-cols-2 gap-3.5">
+                <MoneyInput
+                    amount={amount}
+                    currency={currency}
+                    error={amountError}
+                    initialDraft={amountDraftText}
+                    invalid={amountInvalid}
+                    label={copy.fields.amount}
+                    onDraft={onAmountDraft}
+                    onDraftText={onAmountDraftText}
+                    onValueChange={onAmount}
+                />
+                <Slot label={copy.fields.account}>
+                    <AccountPick onPick={(accountId) => onValues({ accountId })} value={values.accountId} />
+                </Slot>
+            </div>
+            <div className="grid grid-cols-2 gap-3.5">
+                <Slot error={categoryError} label={copy.fields.category}>
+                    <CategoryPick
+                        income={values.income}
+                        invalid={problems.has("category")}
+                        onPick={onCategory}
+                        value={values.categoryId}
+                    />
+                </Slot>
+                <Slot label={copy.fields.repeats}>
+                    <Select
+                        items={repeatItems}
+                        onValueChange={(next) => {
+                            const picked = PRESETS.find((each) => each.key === next);
+                            if (picked) {
+                                onValues({ every: 1, type: picked.type });
+                            } else if (next === "custom") {
+                                onCustom();
+                            }
+                        }}
+                        value={preset ? preset.key : customValue}
+                    >
+                        <SelectTrigger aria-label={copy.fields.repeats.value}>
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {repeatItems.map((item) => (
+                                <SelectItem key={item.value} value={item.value}>
+                                    {item.label}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                </Slot>
+            </div>
+            <div
+                className={cn(
+                    "grid grid-cols-2 gap-3.5",
+                    values.endDay !== null && "@min-[450px]:grid-cols-[1fr_.85fr_1.2fr]"
+                )}
+            >
+                <Slot error={startError} label={schedule ? copy.fields.nextCharge : copy.fields.firstPayment}>
+                    <DayField
+                        disabled={schedule?.pause != null}
+                        invalid={startShownInvalid}
+                        label={(schedule ? copy.fields.nextCharge : copy.fields.firstPayment).value}
+                        onChange={(startDay) => onValues({ startDay })}
+                        onInvalid={onStartInvalid}
+                        value={values.startDay}
+                    />
+                </Slot>
+                <Slot label={copy.fields.ending}>
+                    <EndingSelect
+                        onChange={(endDay) => onValues({ endDay })}
+                        onInvalid={onEndInvalid}
+                        values={values}
+                    />
+                </Slot>
+                {values.endDay === null ? null : (
+                    <div className="col-span-2 @min-[450px]:col-span-1">
+                        <Slot error={endingError} label={copy.fields.endDate}>
+                            <DayField
+                                invalid={endingError !== null}
+                                label={copy.fields.endDate.value}
+                                onChange={(endDay) => onValues({ endDay })}
+                                onInvalid={onEndInvalid}
+                                value={values.endDay}
+                            />
+                        </Slot>
+                    </div>
+                )}
+            </div>
+            <Slot htmlFor={noteId} label={copy.fields.note}>
+                <Input
+                    id={noteId}
+                    onChange={(event) => onValues({ details: event.target.value })}
+                    value={values.details}
+                />
+            </Slot>
+            <Slot label={copy.fields.nextCharges}>
+                <PreviewList amount={shownAmount} rows={previewOf(values, schedule ? 2 : PREVIEW)} />
+                {schedule ? <p className="text-muted-foreground text-app-caption">{copy.form.keepNote}</p> : null}
+            </Slot>
+        </>
+    );
+}
+
+/** A schedule keeps its own currency until the account changes, then the picked account's wins. */
+function useCurrency(schedule: Schedule | null, accountId: string | null) {
+    const { ledger } = useDashboard();
+    const account = ledger.books.accounts.find((row) => row.localId === accountId);
+    const kept = schedule && accountId === schedule.seed.accountId ? schedule.seed.currency : null;
+    return kept ?? account?.currency ?? ledger.currency;
 }
 
 function valuesOf(schedule: Schedule | null, today: string): Values {
@@ -421,127 +619,51 @@ function valuesOf(schedule: Schedule | null, today: string): Values {
     };
 }
 
-/** Open accounts, plus the picked one when it has since been closed. */
-export function AccountPick({ onPick, value }: { onPick: (id: string | null) => void; value: string | null }) {
-    const copy = useIntlayer("dashboard-recurring");
-    const { ledger } = useDashboard();
-    const accounts = openAccounts(ledger.books);
-    const picked = ledger.books.accounts.find((row) => row.localId === value);
-    const shown = picked && !accounts.includes(picked) ? [...accounts, picked] : accounts;
-    return (
-        <Pick
-            onPick={(id) => onPick(id === NO_ACCOUNT ? null : id)}
-            options={[
-                { label: copy.form.noAccount.value, value: NO_ACCOUNT },
-                ...shown.map((row) => ({
-                    icon: <AccountTile account={accountLook(row)} size="sm" />,
-                    label: row.name,
-                    value: row.localId,
-                })),
-            ]}
-            quiet={false}
-            value={value ?? NO_ACCOUNT}
-        />
-    );
-}
-
-function AmountSlot({
-    amount,
-    currency,
-    draftText,
-    error,
-    errorId,
-    onAmount,
-    onDraft,
-    onDraftText,
-}: {
-    amount: number | null;
-    currency: string;
-    draftText: string | null;
-    error: boolean;
-    errorId: string;
-    onAmount: (amount: number | null) => void;
-    onDraft: (pending: boolean) => void;
-    onDraftText: (text: string | null) => void;
-}) {
-    const copy = useIntlayer("dashboard-recurring");
-    const numberLocale = useNumberLocale();
-    return (
-        <Field className="min-w-0 sm:col-span-2" invalid={error}>
-            <MoneyField
-                label={copy.fields.amount}
-                className={`[&_input]:text-app-compact min-h-9.5 max-w-none py-1.5 [&_input]:leading-6 [&>div]:flex-row-reverse ${error ? "border-destructive" : ""}`}
-                codes={[currency]}
-                describedBy={error ? errorId : undefined}
-                initialDraft={draftText}
-                invalid={error}
-                onDraft={onDraft}
-                onDraftText={onDraftText}
-                onValueChange={(next) => onAmount(next.amount)}
-                value={{ amount, code: currency }}
-            />
-            {error ? (
-                <Field.Error id={errorId} match role="alert">
-                    {copy.form.errors.amount({ zero: amountText(0, currency, numberLocale) })}
-                </Field.Error>
-            ) : null}
-        </Field>
-    );
-}
-
-/** A schedule keeps its own currency until the account changes, then the picked account's wins. */
-function useCurrency(schedule: Schedule | null, accountId: string | null) {
-    const { ledger } = useDashboard();
-    const account = ledger.books.accounts.find((row) => row.localId === accountId);
-    const kept = schedule && accountId === schedule.seed.accountId ? schedule.seed.currency : null;
-    return kept ?? account?.currency ?? ledger.currency;
-}
-
-function FormView({
-    amountDraftText,
-    onAmountDraftText,
+function FormBody({
+    finalFocus,
     onClose,
-    onCustom,
+    onExited,
     onSave,
     onStop,
-    schedule,
-    setValues,
-    values,
+    open,
+    target,
 }: {
-    amountDraftText: string | null;
-    onAmountDraftText: (text: string | null) => void;
+    finalFocus: () => HTMLElement | null;
     onClose: () => void;
-    onCustom: () => void;
-    onSave: (draft: ScheduleDraft) => void;
-    onStop: ((schedule: Schedule) => void) | null;
-    schedule: Schedule | null;
-    setValues: (values: Values) => void;
-    values: Values;
+    onExited: () => void;
+    onSave: (schedule: Schedule | null, draft: ScheduleDraft) => void;
+    onStop: (schedule: Schedule) => void;
+    open: boolean;
+    target: FormTarget;
 }) {
-    const copy = useIntlayer("dashboard-recurring");
-    const [stopping, setStopping] = useState(false);
+    const copy = useIntlayer("dashboard-recurring-dialogs");
     const { ledger } = useDashboard();
-    const { money } = useDisplayFormat();
+    const { money: moneyFormat } = useDisplayFormat();
     const numberLocale = useNumberLocale();
     const { locale } = useLocale();
-    const repeat = useRepeatText();
-    const categoryOptions = useCategoryOptions(ledger, values.income);
-    const categoryNoun = useCategoryNoun();
+    const phone = usePhoneDialog();
+    const { schedule } = target;
+    const [values, setValues] = useState(() => valuesOf(schedule, ledger.today));
+    const [amountDraftText, setAmountDraftText] = useState<string | null>(null);
+    const [custom, setCustom] = useState(false);
+    const [customDraft, setCustomDraft] = useState<CustomDraft>(() => ({
+        endDay: values.endDay,
+        every: values.every,
+        startDay: values.startDay,
+        type: values.type,
+    }));
+    const [stopping, setStopping] = useState(false);
     const [tried, setTried] = useState(false);
     const startInvalid = useRef(false);
     const [startShownInvalid, setStartShownInvalid] = useState(false);
-    const onStartInvalid = (invalid: boolean) => {
-        startInvalid.current = invalid;
-        setStartShownInvalid((last) => (last === invalid ? last : invalid));
-    };
     const endInvalid = useRef(false);
     const [endShownInvalid, setEndShownInvalid] = useState(false);
-    const onEndInvalid = (invalid: boolean) => {
-        endInvalid.current = invalid;
-        setEndShownInvalid((last) => (last === invalid ? last : invalid));
-    };
+    const customStartInvalid = useRef(false);
+    const [customStartShownInvalid, setCustomStartShownInvalid] = useState(false);
+    const customEndInvalid = useRef(false);
+    const [customEndShownInvalid, setCustomEndShownInvalid] = useState(false);
     const amountDraft = useAmountDraft();
-    const amountErrorId = useId();
+    const nameId = useId();
     const currency = useCurrency(schedule, values.accountId);
     // A figure entered in the old account's currency must match the new currency's precision as shown.
     useOnChange([currency], () => {
@@ -550,6 +672,22 @@ function FormView({
             amount: values.amount === null ? null : roundMoney(values.amount, decimalsFor(currency)),
         });
     });
+    const onStartInvalid = (invalid: boolean) => {
+        startInvalid.current = invalid;
+        setStartShownInvalid((last) => (last === invalid ? last : invalid));
+    };
+    const onEndInvalid = (invalid: boolean) => {
+        endInvalid.current = invalid;
+        setEndShownInvalid((last) => (last === invalid ? last : invalid));
+    };
+    const onCustomStartInvalid = (invalid: boolean) => {
+        customStartInvalid.current = invalid;
+        setCustomStartShownInvalid((last) => (last === invalid ? last : invalid));
+    };
+    const onCustomEndInvalid = (invalid: boolean) => {
+        customEndInvalid.current = invalid;
+        setCustomEndShownInvalid((last) => (last === invalid ? last : invalid));
+    };
     const { amount } = values;
     const { offsetAt } = ledger;
     const draft: ScheduleDraft = {
@@ -569,170 +707,178 @@ function FormView({
     if (tried && amountDraft.pending) {
         problems.add("amount");
     }
-    const preset = values.every === 1 ? PRESETS.find((each) => each.type === values.type) : undefined;
     const perMonth = draft.amount * monthlyChargeCount(values.type, values.every);
     const shownAmount = previewAmount(amountDraft.pending, draft.amount, currency, numberLocale);
+    const set = (patch: Partial<Values>) => setValues({ ...values, ...patch });
+    const customBadEnd = customDraft.endDay !== null && customDraft.endDay <= customDraft.startDay;
+    const openCustom = () => {
+        setCustomDraft({
+            endDay: values.endDay,
+            every: values.every,
+            startDay: values.startDay,
+            type: values.type,
+        });
+        customStartInvalid.current = false;
+        setCustomStartShownInvalid(false);
+        customEndInvalid.current = false;
+        setCustomEndShownInvalid(false);
+        setCustom(true);
+    };
     const save = () => {
         setTried(true);
         if (amountDraft.held.current) {
             return;
         }
         if (!startInvalid.current && !endInvalid.current && draftProblems(draft).length === 0) {
-            onSave(draft);
+            onSave(schedule, draft);
         }
     };
-    const set = (patch: Partial<Values>) => setValues({ ...values, ...patch });
-    const { errors } = copy.form;
-    let endingError: ReactNode = null;
-    if (problems.has("ending")) {
-        endingError = errors.ending;
-    } else if (endShownInvalid) {
-        endingError = errors.date;
+    const applyCustom = () => {
+        if (customBadEnd || customStartInvalid.current || customEndInvalid.current) {
+            return;
+        }
+        setValues({ ...values, ...customDraft });
+        setCustom(false);
+    };
+    let amountError: ReactNode = null;
+    if (problems.has("amount")) {
+        amountError = copy.form.errors.amount({ zero: amountText(0, currency, numberLocale) }).value;
     }
-    return (
-        <FlowDialog
-            head={schedule ? <ScheduleTile name={schedule.name} seed={schedule.seed} size="md" /> : null}
-            label={schedule ? copy.form.editTitle({ name: schedule.name }) : copy.form.addTitle}
-        >
-            <Dialog.Body className="min-w-0! gap-3.5">
-                {schedule ? null : (
-                    <Tabs
-                        onValueChange={(next: string) => set({ categoryId: null, income: next === "income" })}
-                        value={values.income ? "income" : "expense"}
-                    >
-                        <Tabs.List>
-                            <Tabs.Trigger value="expense">{copy.form.expense}</Tabs.Trigger>
-                            <Tabs.Trigger value="income">{copy.form.income}</Tabs.Trigger>
-                        </Tabs.List>
-                    </Tabs>
+    const showStop = Boolean(onStop) && schedule?.state === "active";
+    let additions: ReactNode = null;
+    if (perMonth > 0 && !amountDraft.pending) {
+        const formatted = moneyFormat(perMonth, currency);
+        const text = copy.form.adds({ amount: formatted }).value;
+        additions = (
+            <span className="text-muted-foreground text-app-label">
+                {text.split(formatted).flatMap((part, index) =>
+                    index === 0
+                        ? [part]
+                        : [
+                              <b className="dash-figure text-app-ink font-medium" key={`${locale}-${index}`}>
+                                  {formatted}
+                              </b>,
+                              part,
+                          ]
                 )}
-                <div className="grid gap-3 gap-y-3.5 sm:grid-cols-2">
-                    <Slot error={problems.has("name") ? errors.name : null} label={copy.fields.name}>
-                        <Input
-                            aria-invalid={problems.has("name") || undefined}
-                            autoFocus={schedule === null}
-                            className="h-9.5"
-                            onChange={(event) => set({ note: event.target.value })}
-                            placeholder={copy.form.namePlaceholder.value}
-                            value={values.note}
-                        />
-                    </Slot>
-                    <Slot error={problems.has("category") ? errors.category : null} label={copy.fields.category}>
-                        <Pick
-                            className="h-auto min-h-9.5 py-1.5 [&>span]:wrap-anywhere [&>span]:whitespace-normal"
-                            invalid={problems.has("category")}
-                            noun={categoryNoun}
-                            onPick={(categoryId) => set({ categoryId })}
-                            options={categoryOptions}
-                            placeholder={copy.form.pickCategory.value}
-                            quiet={false}
-                            value={values.categoryId}
-                        />
-                    </Slot>
-                </div>
-                <div className="grid gap-3 gap-y-3.5 sm:grid-cols-2">
-                    <AmountSlot
-                        amount={amount}
-                        currency={currency}
-                        draftText={amountDraftText}
-                        error={problems.has("amount")}
-                        errorId={amountErrorId}
-                        onAmount={(next) => set({ amount: next })}
-                        onDraft={amountDraft.report}
-                        onDraftText={onAmountDraftText}
-                    />
-                    <Slot label={copy.fields.account}>
-                        <AccountPick onPick={(accountId) => set({ accountId })} value={values.accountId} />
-                    </Slot>
-                    <Slot
-                        error={startShownInvalid ? errors.date : null}
-                        label={schedule ? copy.fields.nextCharge : copy.fields.starting}
+            </span>
+        );
+    }
+    let footerLead: ReactNode = undefined;
+    if (!custom) {
+        if (showStop) {
+            if (!phone) {
+                footerLead = (
+                    <Button
+                        className="text-app-danger-text hover:text-app-danger-text px-0"
+                        onClick={() => setStopping(true)}
+                        type="button"
+                        variant="ghost"
                     >
-                        <DayField
-                            disabled={schedule?.pause != null}
-                            invalid={startShownInvalid}
-                            label={(schedule ? copy.fields.nextCharge : copy.fields.starting).value}
-                            onChange={(startDay) => set({ startDay })}
-                            onInvalid={onStartInvalid}
-                            value={values.startDay}
-                        />
-                    </Slot>
-                </div>
-                <Slot label={copy.fields.repeats}>
-                    <div className="flex flex-wrap gap-2">
-                        {PRESETS.map((each) => (
-                            <Button
-                                aria-pressed={preset?.key === each.key}
-                                className={`rounded-full px-3 ${preset?.key === each.key ? "border-app-tint/60 bg-app-tint/14 text-app-tint hover:bg-app-tint/18" : ""}`}
-                                key={each.key}
-                                onClick={() => set({ every: 1, type: each.type })}
-                                size="sm"
-                                type="button"
-                                variant="outline"
-                            >
-                                {copy.repeat[each.key]}
-                            </Button>
-                        ))}
-                        <Button
-                            aria-pressed={preset === undefined}
-                            className={`rounded-full px-3 ${preset === undefined ? "border-app-tint/60 bg-app-tint/14 text-app-tint hover:bg-app-tint/18" : ""}`}
-                            onClick={onCustom}
-                            size="sm"
-                            type="button"
-                            variant="outline"
-                        >
-                            <Glyph icon={Settings02Icon} size={16} />
-                            {preset === undefined ? repeat.short(values.type, values.every) : copy.form.custom}
-                        </Button>
-                    </div>
-                </Slot>
-                <Slot error={endingError} label={copy.fields.ending}>
-                    <EndingField onChange={(endDay) => set({ endDay })} onInvalid={onEndInvalid} values={values} />
-                </Slot>
-                <NoteSlot onChange={(details) => set({ details })} quiet={false} text={values.details} />
-                <Slot label={copy.fields.nextCharges}>
-                    <PreviewList
-                        amount={shownAmount}
-                        first={schedule === null}
-                        rows={previewOf(values, schedule ? 2 : PREVIEW)}
-                    />
-                    {schedule ? <p className="text-muted-foreground text-app-caption">{copy.form.keepNote}</p> : null}
-                </Slot>
-            </Dialog.Body>
-            <Dialog.Footer className="flex-wrap items-center">
-                {onStop && schedule?.state === "active" ? (
-                    <Button className="me-auto max-sm:w-full" onClick={() => setStopping(true)} variant="outline">
-                        <Glyph icon={CalendarRemove01Icon} size={16} />
                         {copy.actions.stop}
                     </Button>
-                ) : (
-                    <span className="text-muted-foreground text-app-label me-auto max-sm:hidden">
-                        {perMonth > 0 && !amountDraft.pending
-                            ? copy.form
-                                  .adds({ amount: money(perMonth, currency) })
-                                  .value.split(money(perMonth, currency))
-                                  .flatMap((part, index) =>
-                                      index === 0
-                                          ? [part]
-                                          : [
-                                                <b className="dash-figure text-foreground font-medium" key={locale}>
-                                                    {money(perMonth, currency)}
-                                                </b>,
-                                                part,
-                                            ]
-                                  )
-                            : null}
-                    </span>
-                )}
-                <Button onClick={onClose} variant="secondary">
-                    {copy.cancel}
-                </Button>
-                <Button disabled={problems.size > 0 || startShownInvalid || endShownInvalid} onClick={save}>
-                    {copy.form.save}
-                </Button>
-            </Dialog.Footer>
-            {/* Stays while the schedule does, so a stop from elsewhere shows as a change instead of vanishing. */}
-            {onStop ? (
+                );
+            }
+        } else {
+            footerLead = additions;
+        }
+    }
+    let title: ReactNode = schedule ? copy.form.editTitle({ name: schedule.name }) : copy.form.add;
+    if (custom) {
+        title = copy.form.customTitle;
+    }
+    const mainBody = (
+        <MainFields
+            amount={amount}
+            amountDraftText={amountDraftText}
+            amountError={amountError}
+            amountInvalid={problems.has("amount")}
+            categoryError={problems.has("category") ? copy.form.errors.category : null}
+            currency={currency}
+            endShownInvalid={endShownInvalid}
+            nameError={problems.has("name") ? copy.form.errors.name : null}
+            nameId={nameId}
+            onAmount={(next) => set({ amount: next })}
+            onAmountDraft={amountDraft.report}
+            onAmountDraftText={setAmountDraftText}
+            onCategory={(categoryId) => set({ categoryId })}
+            onCustom={openCustom}
+            onEndInvalid={onEndInvalid}
+            onStartInvalid={onStartInvalid}
+            onValues={set}
+            problems={problems}
+            schedule={schedule}
+            shownAmount={shownAmount}
+            startShownInvalid={startShownInvalid}
+            values={values}
+        />
+    );
+    const customBody = (
+        <CustomFields
+            customDraft={customDraft}
+            customEndShownInvalid={customEndShownInvalid}
+            customStartShownInvalid={customStartShownInvalid}
+            locked={schedule?.pause != null}
+            onChange={setCustomDraft}
+            onEndInvalid={onCustomEndInvalid}
+            onStartInvalid={onCustomStartInvalid}
+            shownAmount={shownAmount}
+        />
+    );
+    const footer = custom ? (
+        <>
+            <Button onClick={() => setCustom(false)} type="button" variant="outline">
+                {copy.form.back}
+            </Button>
+            <Button
+                disabled={customBadEnd || customStartShownInvalid || customEndShownInvalid}
+                onClick={applyCustom}
+                type="button"
+                variant="default"
+            >
+                {copy.form.done}
+            </Button>
+        </>
+    ) : (
+        <>
+            <Button onClick={onClose} type="button" variant="outline">
+                {copy.actions.cancel}
+            </Button>
+            <Button
+                disabled={problems.size > 0 || startShownInvalid || endShownInvalid}
+                onClick={save}
+                type="button"
+                variant="default"
+            >
+                {schedule ? copy.actions.save : copy.form.add}
+            </Button>
+        </>
+    );
+    return (
+        <>
+            <FormShell
+                finalFocus={finalFocus}
+                footer={footer}
+                footerLead={footerLead}
+                inert={!open}
+                onClose={onClose}
+                onExited={onExited}
+                open={open}
+                title={title}
+            >
+                {custom ? customBody : mainBody}
+                {phone && !custom && showStop ? (
+                    <Button
+                        className="text-app-danger-text hover:text-app-danger-text h-11 w-full"
+                        onClick={() => setStopping(true)}
+                        type="button"
+                        variant="ghost"
+                    >
+                        {copy.actions.stop}
+                    </Button>
+                ) : null}
+            </FormShell>
+            {schedule ? (
                 <ScheduleAsk
                     kind="stop"
                     onApprove={onStop}
@@ -741,7 +887,7 @@ function FormView({
                     schedule={schedule}
                 />
             ) : null}
-        </FlowDialog>
+        </>
     );
 }
 
@@ -772,76 +918,23 @@ export function ScheduleForm({
         });
     }
     const shown = session.target;
+    if (!shown) {
+        return null;
+    }
     return (
-        <Dialog
-            onOpenChange={(next) => (next ? undefined : onClose())}
-            onOpenChangeComplete={(visible) => {
-                if (!visible && !open) {
+        <FormBody
+            finalFocus={shown.schedule === null ? addFocus : editFocus}
+            key={`${session.revision}:${shown.key}`}
+            onClose={onClose}
+            onExited={() => {
+                if (!open) {
                     setSession({ open: false, revision: 0, target: null });
                 }
             }}
+            onSave={onSave}
+            onStop={onStop}
             open={open}
-        >
-            <DialogContent
-                finalFocus={shown?.schedule === null ? addFocus : editFocus}
-                inert={!open}
-                size="md"
-                variant="plain"
-            >
-                {shown ? (
-                    <FormBody
-                        key={`${session.revision}:${shown.key}`}
-                        onClose={onClose}
-                        onSave={onSave}
-                        onStop={onStop}
-                        target={shown}
-                    />
-                ) : null}
-            </DialogContent>
-        </Dialog>
-    );
-}
-
-function FormBody({
-    onClose,
-    onSave,
-    onStop,
-    target,
-}: {
-    onClose: () => void;
-    onSave: (schedule: Schedule | null, draft: ScheduleDraft) => void;
-    onStop: (schedule: Schedule) => void;
-    target: FormTarget;
-}) {
-    const { ledger } = useDashboard();
-    const { schedule } = target;
-    const [values, setValues] = useState(() => valuesOf(schedule, ledger.today));
-    const [amountDraftText, setAmountDraftText] = useState<string | null>(null);
-    const [custom, setCustom] = useState(false);
-    if (custom) {
-        return (
-            <CustomView
-                locked={schedule?.pause != null}
-                onBack={() => setCustom(false)}
-                onDone={(patch) => {
-                    setValues({ ...values, ...patch });
-                    setCustom(false);
-                }}
-                values={values}
-            />
-        );
-    }
-    return (
-        <FormView
-            amountDraftText={amountDraftText}
-            onAmountDraftText={setAmountDraftText}
-            onClose={onClose}
-            onCustom={() => setCustom(true)}
-            onSave={(draft) => onSave(schedule, draft)}
-            onStop={schedule ? onStop : null}
-            schedule={schedule}
-            setValues={setValues}
-            values={values}
+            target={shown}
         />
     );
 }

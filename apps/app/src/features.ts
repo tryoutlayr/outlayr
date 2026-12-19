@@ -60,6 +60,18 @@ export const features = {
         says: ["goals", "my savings goals", "how much to put away each month"],
         steps: [{ see: "Emergency fund" }, { press: 'text="Emergency fund"' }, { see: "Full page" }],
     },
+    recurring: {
+        link: "/recurring",
+        proves: "Recurring opens on the agenda with a due charge and an upcoming charge, a row expands inline, and Details opens the detail sheet.",
+        says: ["recurring", "my repeating payments", "what bills are coming up"],
+        steps: [
+            { see: "Streaming plan" },
+            { press: 'text="Streaming plan"' },
+            { see: "Payment details" },
+            { press: 'text="Details"' },
+            { see: "Category" },
+        ],
+    },
     import: {
         link: "/import",
         proves: "Import offers files and other apps, and opening Bluecoins asks for its backup.",

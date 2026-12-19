@@ -2,7 +2,6 @@ import { entryLook } from "@outlayr/money/ledger-log";
 import { wallNoon } from "@outlayr/money/ledger-zone";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { LANGUAGES } from "@outlayr/shared/i18n";
-import { Badge } from "panelui-web/badge";
 import type { ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
@@ -217,13 +216,10 @@ export function CategoryBadge({ id }: { id: string | null }) {
         );
     }
     return (
-        <Badge
-            className="text-app-caption! h-auto min-h-6 max-w-full min-w-0 gap-1.5 overflow-hidden rounded-md px-2 py-0.5 font-medium whitespace-normal"
-            variant="outline"
-        >
+        <span className="border-border text-app-caption inline-flex min-h-6 max-w-full min-w-0 items-center gap-1.5 overflow-hidden rounded-md border px-2 py-0.5 font-medium whitespace-normal">
             <i className="size-1.5 flex-none rounded-full" style={{ backgroundColor: found.color }} />
             <span className="min-w-0 wrap-anywhere">{found.name}</span>
-        </Badge>
+        </span>
     );
 }
 

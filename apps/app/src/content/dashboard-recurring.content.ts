@@ -16,6 +16,19 @@ const dashboardRecurring = {
                 ja: "削除",
                 ko: "삭제",
             }),
+            details: t({
+                en: "Details",
+                de: "Details",
+                es: "Detalles",
+                "es-ES": "Detalles",
+                fr: "Détails",
+                pt: "Detalhes",
+                "pt-PT": "Detalhes",
+                it: "Dettagli",
+                nl: "Details",
+                ja: "詳細",
+                ko: "세부 정보",
+            }),
             edit: t({
                 en: "Edit",
                 de: "Bearbeiten",
@@ -820,6 +833,219 @@ const dashboardRecurring = {
                 ja: "検出回数",
                 ko: "감지 횟수",
             }),
+        },
+        detail: {
+            dueToday: insert(
+                t({
+                    en: "Due today · {{date}}",
+                    de: "Heute fällig · {{date}}",
+                    es: "Vence hoy · {{date}}",
+                    fr: "Dû aujourd'hui · {{date}}",
+                    pt: "Vence hoje · {{date}}",
+                    it: "In scadenza oggi · {{date}}",
+                    nl: "Vervalt vandaag · {{date}}",
+                    ja: "今日が期日 · {{date}}",
+                    ko: "오늘 납부 · {{date}}",
+                })
+            ),
+            each: insert(
+                t({
+                    en: "{{amount}} each",
+                    de: "{{amount}} je",
+                    es: "{{amount}} cada uno",
+                    "es-ES": "{{amount}} cada uno",
+                    fr: "{{amount}} chacun",
+                    pt: "{{amount}} cada",
+                    it: "{{amount}} ciascuno",
+                    nl: "{{amount}} per stuk",
+                    ja: "各{{amount}}",
+                    ko: "각 {{amount}}",
+                })
+            ),
+            firstPayment: insert(
+                t({
+                    en: "First payment · {{date}}",
+                    de: "Erste Zahlung · {{date}}",
+                    es: "Primer pago · {{date}}",
+                    fr: "Premier paiement · {{date}}",
+                    pt: "Primeiro pagamento · {{date}}",
+                    it: "Primo pagamento · {{date}}",
+                    nl: "Eerste betaling · {{date}}",
+                    ja: "初回支払い · {{date}}",
+                    ko: "첫 결제 · {{date}}",
+                })
+            ),
+            history: t({
+                en: "History",
+                de: "Verlauf",
+                es: "Historial",
+                "es-ES": "Historial",
+                fr: "Historique",
+                pt: "Histórico",
+                "pt-PT": "Histórico",
+                it: "Cronologia",
+                nl: "Geschiedenis",
+                ja: "履歴",
+                ko: "내역",
+            }),
+            noHistory: t({
+                en: "No payments logged yet.",
+                de: "Noch keine Zahlungen erfasst.",
+                es: "Aún no hay pagos registrados.",
+                "es-ES": "Aún no hay pagos registrados.",
+                fr: "Aucun paiement saisi pour l'instant.",
+                pt: "Nenhum pagamento registrado ainda.",
+                "pt-PT": "Ainda não há pagamentos registados.",
+                it: "Ancora nessun pagamento registrato.",
+                nl: "Nog geen betalingen vastgelegd.",
+                ja: "まだ支払いの記録がありません。",
+                ko: "아직 기록된 결제가 없어요.",
+            }),
+            none: t({
+                en: "None",
+                de: "Keine",
+                es: "Ninguno",
+                fr: "Aucun",
+                pt: "Nenhum",
+                it: "Nessuno",
+                nl: "Geen",
+                ja: "なし",
+                ko: "없음",
+            }),
+            overdue: insert(
+                t({
+                    en: "Overdue · {{date}}",
+                    de: "Überfällig · {{date}}",
+                    es: "Atrasado · {{date}}",
+                    fr: "En retard · {{date}}",
+                    pt: "Atrasado · {{date}}",
+                    it: "Scaduto · {{date}}",
+                    nl: "Te laat · {{date}}",
+                    ja: "期限超過 · {{date}}",
+                    ko: "연체 · {{date}}",
+                })
+            ),
+            pausedOpen: t({
+                en: "Paused · No set date",
+                de: "Pausiert · Kein Datum",
+                es: "En pausa · Sin fecha",
+                fr: "Suspendu · Sans date",
+                pt: "Pausado · Sem data",
+                "pt-PT": "Em pausa · Sem data",
+                it: "In pausa · Nessuna data",
+                nl: "Gepauzeerd · Geen datum",
+                ja: "一時停止中 · 日付なし",
+                ko: "일시중지 · 날짜 없음",
+            }),
+            pausedResumes: insert(
+                t({
+                    en: "Paused · Resumes {{date}}",
+                    de: "Pausiert · Weiter am {{date}}",
+                    es: "En pausa · Se reanuda el {{date}}",
+                    fr: "Suspendu · Reprend le {{date}}",
+                    pt: "Pausado · Retoma em {{date}}",
+                    "pt-PT": "Em pausa · Retoma a {{date}}",
+                    it: "In pausa · Riprende il {{date}}",
+                    nl: "Gepauzeerd · Hervat op {{date}}",
+                    ja: "一時停止中 · {{date}}に再開",
+                    ko: "일시중지 · {{date}} 재개",
+                })
+            ),
+            payments: insert(
+                t({
+                    en: "{{count}} payments",
+                    de: "{{count}} Zahlungen",
+                    es: "{{count}} pagos",
+                    fr: "{{count}} paiements",
+                    pt: "{{count}} pagamentos",
+                    "pt-PT": "{{count}} pagamentos",
+                    it: "{{count}} pagamenti",
+                    nl: "{{count}} betalingen",
+                    ja: "{{count}}件の支払い",
+                    ko: "결제 {{count}}건",
+                })
+            ),
+            paymentsOne: t({
+                en: "1 payment",
+                de: "1 Zahlung",
+                es: "1 pago",
+                fr: "1 paiement",
+                pt: "1 pagamento",
+                it: "1 pagamento",
+                nl: "1 betaling",
+                ja: "1件の支払い",
+                ko: "결제 1건",
+            }),
+            perYearShort: insert(
+                t({
+                    en: "{{amount}} / yr",
+                    de: "{{amount}} / Jahr",
+                    es: "{{amount}} / año",
+                    "es-ES": "{{amount}} / año",
+                    fr: "{{amount}} / an",
+                    pt: "{{amount}} / ano",
+                    "pt-PT": "{{amount}} / ano",
+                    it: "{{amount}} / anno",
+                    nl: "{{amount}} / jaar",
+                    ja: "{{amount}} / 年",
+                    ko: "{{amount}} / 년",
+                })
+            ),
+            periodic: insert(
+                t({
+                    en: "{{repeats}} · {{date}}",
+                    de: "{{repeats}} · {{date}}",
+                    es: "{{repeats}} · {{date}}",
+                    fr: "{{repeats}} · {{date}}",
+                    pt: "{{repeats}} · {{date}}",
+                    it: "{{repeats}} · {{date}}",
+                    nl: "{{repeats}} · {{date}}",
+                    ja: "{{repeats}} · {{date}}",
+                    ko: "{{repeats}} · {{date}}",
+                })
+            ),
+            priceChange: insert(
+                t({
+                    en: "Price change · {{date}}",
+                    de: "Preisänderung · {{date}}",
+                    es: "Cambio de precio · {{date}}",
+                    fr: "Changement de prix · {{date}}",
+                    pt: "Mudança de preço · {{date}}",
+                    "pt-PT": "Alteração de preço · {{date}}",
+                    it: "Cambio di prezzo · {{date}}",
+                    nl: "Prijsverandering · {{date}}",
+                    ja: "価格変更 · {{date}}",
+                    ko: "가격 변경 · {{date}}",
+                })
+            ),
+            range: insert(
+                t({
+                    en: "{{from}} to {{to}}",
+                    de: "{{from}} bis {{to}}",
+                    es: "{{from}} a {{to}}",
+                    fr: "{{from}} à {{to}}",
+                    pt: "{{from}} a {{to}}",
+                    "pt-PT": "{{from}} a {{to}}",
+                    it: "{{from}} a {{to}}",
+                    nl: "{{from}} tot {{to}}",
+                    ja: "{{from}}〜{{to}}",
+                    ko: "{{from}}~{{to}}",
+                })
+            ),
+            stopped: insert(
+                t({
+                    en: "Stopped · Ended {{date}}",
+                    de: "Beendet · Ende {{date}}",
+                    es: "Terminado · Terminó el {{date}}",
+                    fr: "Arrêté · Terminé le {{date}}",
+                    pt: "Encerrado · Encerrado em {{date}}",
+                    "pt-PT": "Terminado · Terminou em {{date}}",
+                    it: "Interrotto · Terminato il {{date}}",
+                    nl: "Gestopt · Geëindigd op {{date}}",
+                    ja: "停止済み · {{date}}に終了",
+                    ko: "중지됨 · {{date}} 종료",
+                })
+            ),
         },
         confirm: {
             link: insert(
@@ -2187,6 +2413,21 @@ const dashboardRecurring = {
             }),
         },
         kpi: {
+            active: insert(
+                t({
+                    en: "{{count}} active",
+                    de: "{{count}} aktiv",
+                    es: "{{count}} activos",
+                    "es-ES": "{{count}} activos",
+                    fr: "{{count}} actifs",
+                    pt: "{{count}} ativos",
+                    "pt-PT": "{{count}} ativos",
+                    it: "{{count}} attivi",
+                    nl: "{{count}} actief",
+                    ja: "{{count}}件アクティブ",
+                    ko: "{{count}}개 활성",
+                })
+            ),
             aMonth: t({
                 en: "a month",
                 de: "pro Monat",
@@ -2394,6 +2635,19 @@ const dashboardRecurring = {
                 })
             ),
         },
+        offline: t({
+            en: "Offline · Showing saved data",
+            de: "Offline · Gespeicherte Daten werden angezeigt",
+            es: "Sin conexión · Mostrando datos guardados",
+            "es-ES": "Sin conexión · Mostrando datos guardados",
+            fr: "Hors ligne · Données enregistrées affichées",
+            pt: "Offline · Mostrando dados salvos",
+            "pt-PT": "Offline · A mostrar dados guardados",
+            it: "Offline · Dati salvati visualizzati",
+            nl: "Offline · Opgeslagen gegevens worden getoond",
+            ja: "オフライン · 保存済みデータを表示中",
+            ko: "오프라인 · 저장된 데이터 표시 중",
+        }),
         paused: {
             emptyLine: t({
                 en: "Pause a subscription and it waits here until it comes back.",

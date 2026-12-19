@@ -1,27 +1,29 @@
 import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
-import Calendar03Icon from "@hugeicons/core-free-icons/Calendar03Icon";
-import Download01Icon from "@hugeicons/core-free-icons/Download01Icon";
-import ListViewIcon from "@hugeicons/core-free-icons/ListViewIcon";
-import Upload04Icon from "@hugeicons/core-free-icons/Upload04Icon";
+import MoreHorizontalIcon from "@hugeicons/core-free-icons/MoreHorizontalIcon";
 import { decimalsFor } from "@outlayr/money/currency";
 import { useLatest } from "@outlayr/shared/lifecycle";
 import { useLoaderData, useNavigate } from "@tanstack/react-router";
-import { Badge } from "panelui-web/badge";
-import { Button } from "panelui-web/button";
-import { Frame } from "panelui-web/frame";
-import { Kpi } from "panelui-web/kpi";
-import { Tabs } from "panelui-web/tabs";
-import { useRef, useState } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
+import { Glyph } from "@/components/dashboard/accounts/glyph";
 import { download } from "@/components/dashboard/download";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { PageBar } from "@/components/dashboard/shell/page-bar";
-import { useNumberLocale } from "@/lib/exchange-locale";
-import { useDisplayFormat } from "@/lib/ledger-settings";
-import { wholePercentFormat } from "@/lib/percent-format";
-import { carriedId, monthEvents } from "@/lib/recurring";
+import { RollingMoney } from "@/components/dashboard/transactions/rolling-money";
+import { Button } from "@/components/ui/button";
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { carriedId, monthEvents, perYearOf } from "@/lib/recurring";
 import type { Candidate, Charge, RecurringModel, Schedule } from "@/lib/recurring";
 import {
     confirmedCandidate,
@@ -38,10 +40,8 @@ import {
     stoppedSchedule,
 } from "@/lib/recurring-writes";
 import type { ScheduleDraft } from "@/lib/recurring-writes";
+import { cn } from "@/lib/utils";
 
-import { Glyph } from "../accounts/glyph";
-import { Trend } from "../accounts/parts";
-import { Empty } from "../home/empty";
 import { csvOf } from "../transactions/model";
 import { useHandler } from "../transactions/use-handler";
 import { AllTable, allSchedules, nextDayOf } from "./all";
@@ -50,6 +50,7 @@ import type { AskKind } from "./ask";
 import { CalendarGrid, CalendarSide } from "./calendar";
 import { useRecurringData, useRecurringWrites } from "./data";
 import type { RecurringData, RecurringWrites } from "./data";
+import { DateStrip } from "./date-strip";
 import { CandidatePanel } from "./detected";
 import { ConfirmDialog, DeleteDialog, LogDialog, PauseDialog } from "./dialogs";
 import { SchedulePanel } from "./drawer";
@@ -70,152 +71,25 @@ type Dialogs =
 
 const now = () => Date.now();
 
-const MIN_CHANGE = 0.05;
-const PERCENT = 100;
+const subscribeOnline = (listener: () => void) => {
+    window.addEventListener("online", listener);
+    window.addEventListener("offline", listener);
+    return () => {
+        window.removeEventListener("online", listener);
+        window.removeEventListener("offline", listener);
+    };
+};
 
-const KPI_BAND =
-    "rounded-app-3xl @max-[44rem]:grid @max-[44rem]:grid-cols-2 @max-[44rem]:gap-y-5 @max-[44rem]:divide-x-0 @max-[44rem]:*:odd:border-e @max-[44rem]:*:odd:ps-0 @max-[44rem]:*:odd:pe-3 @max-[44rem]:*:even:ps-3 @max-[44rem]:*:even:pe-0 @min-[44rem]:grid @min-[44rem]:auto-cols-fr @min-[44rem]:grid-flow-col @min-[44rem]:divide-x-0 @min-[44rem]:*:not-first:border-s @min-[44rem]:*:not-first:border-border @min-[44rem]:*:not-first:ps-4!";
+const useOnline = () =>
+    useSyncExternalStore(
+        subscribeOnline,
+        () => navigator.onLine,
+        () => true
+    );
 
-function Figure({
-    children,
-    label,
-    muted,
-    sub,
-}: {
-    children: ReactNode;
-    label: ReactNode;
-    muted: boolean;
-    sub?: ReactNode;
-}) {
-    return (
-        <Kpi className="min-w-0 gap-0">
-            <Kpi.Header>
-                <Kpi.Title className="wrap-anywhere whitespace-normal">{label}</Kpi.Title>
-            </Kpi.Header>
-            <Kpi.Value
-                className={`dash-figure text-app-figure @max-sm:text-app-title @min-[44rem]:@max-[56rem]:text-app-heading mt-1 font-semibold whitespace-nowrap ${muted ? "text-muted-foreground" : ""}`}
-            >
-                {children}
-            </Kpi.Value>
-            <div className="text-muted-foreground text-app-caption mt-2 flex min-h-5 min-w-0 flex-wrap items-center gap-1 wrap-anywhere whitespace-normal">
-                {sub}
-            </div>
-        </Kpi>
-    );
-}
-
-const DUE_BADGE =
-    "text-app-caption! h-auto min-h-6 max-w-full rounded-app-md px-2 font-medium tracking-normal wrap-anywhere whitespace-normal";
-
-function Kpis({ data, tab }: { data: RecurringData; tab: RecurringTab }) {
-    const copy = useIntlayer("dashboard-recurring");
-    const { ledger } = useDashboard();
-    const { money } = useDisplayFormat();
-    const days = useDay();
-    const numberLocale = useNumberLocale();
-    const percent = wholePercentFormat(numberLocale);
-    const changeFormat = new Intl.NumberFormat(numberLocale, {
-        maximumFractionDigits: 1,
-        minimumFractionDigits: 1,
-        signDisplay: "exceptZero",
-        style: "unit",
-        unit: "percent",
-    });
-    const { kpis } = data;
-    const cash = (amount: number) => money(amount, ledger.currency);
-    const muted = data.model.schedules.length === 0 && data.model.candidates.length === 0;
-    const second = (
-        <Figure
-            label={days.month(ledger.today.slice(0, 7))}
-            muted={muted}
-            sub={kpis.monthCount === 1 ? copy.chargesOne : copy.charges({ count: String(kpis.monthCount) })}
-        >
-            {cash(kpis.month)}
-        </Figure>
-    );
-    const dueBadges = (
-        <>
-            {kpis.missed > 0 ? (
-                <Badge className={DUE_BADGE} variant="destructive">
-                    {copy.kpi.missed({ count: String(kpis.missed) })}
-                </Badge>
-            ) : null}
-            {kpis.today > 0 ? (
-                <Badge className={`bg-app-warn/14 text-app-warn ${DUE_BADGE}`} variant="secondary">
-                    {copy.kpi.today({ count: String(kpis.today) })}
-                </Badge>
-            ) : null}
-        </>
-    );
-    const third =
-        tab === "paused" ? (
-            <Figure label={copy.kpi.pausedSaves} muted={muted} sub={copy.kpi.aMonth}>
-                {cash(kpis.pausedSaves)}
-            </Figure>
-        ) : (
-            <Figure label={copy.kpi.dueNow} muted={muted} sub={kpis.due > 0 ? dueBadges : copy.kpi.nothingDue}>
-                {cash(kpis.due)}
-            </Figure>
-        );
-    return (
-        <Kpi.Group className={KPI_BAND} surface>
-            <Figure
-                label={copy.kpi.perMonth}
-                muted={muted}
-                sub={
-                    <>
-                        {kpis.change === null || Math.abs(kpis.change) < MIN_CHANGE ? null : (
-                            <Trend goodWhenUp={false} value={kpis.change}>
-                                {changeFormat.format(Number(kpis.change.toFixed(1)))}
-                            </Trend>
-                        )}
-                        {copy.kpi.ofIncome({ share: percent((kpis.ofIncome ?? 0) / PERCENT) })}
-                    </>
-                }
-            >
-                {cash(kpis.perMonth)}
-            </Figure>
-            {second}
-            {third}
-            <Figure
-                label={copy.tabs.detected}
-                muted={muted}
-                sub={
-                    kpis.detectedCount > 0
-                        ? copy.kpi.aboutMonth({ amount: cash(kpis.detected) })
-                        : copy.kpi.nothingToConfirm
-                }
-            >
-                {String(kpis.detectedCount)}
-            </Figure>
-        </Kpi.Group>
-    );
-}
-
-function NothingYet({ add }: { add: ReactNode }) {
-    const copy = useIntlayer("dashboard-recurring");
-    const navigate = useNavigate();
-    return (
-        <Empty
-            action={
-                <>
-                    {add}
-                    <Button
-                        className="h-auto min-h-9 max-w-full py-2 whitespace-normal"
-                        onClick={() => navigate({ to: "/settings/data" })}
-                        variant="outline"
-                    >
-                        <Glyph icon={Upload04Icon} size={16} />
-                        {copy.empty.import}
-                    </Button>
-                </>
-            }
-            body={copy.empty.line}
-            kind="list"
-            title={copy.empty.title}
-        />
-    );
-}
+const TAB_TRIGGER =
+    "text-app-label text-muted-foreground data-active:text-app-ink hover:text-app-ink h-11 flex-none gap-1.5 rounded-none border-0 bg-transparent px-0 font-medium shadow-none";
+const TAB_COUNT = "text-muted-foreground text-app-caption font-mono font-normal tabular-nums";
 
 const unique = (schedules: readonly Schedule[]) => [...new Map(schedules.map((each) => [each.id, each])).values()];
 
@@ -266,6 +140,359 @@ const sheetOrList = () =>
 /** A menu item opener is gone by close, so fall back to the row, then the open sheet or the list. */
 const askFocus = (opener: HTMLElement | null, id: string) =>
     (opener?.isConnected ? opener : null) ?? firstOpenerOf(id) ?? sheetOrList();
+
+const focusFor = (item: string, key: string | null) =>
+    (key ? openerOf(key) : null) ?? firstOpenerOf(item) ?? document.querySelector<HTMLElement>("[data-recurring-list]");
+
+const isUpcomingTab = (tab: RecurringTab, candidates: number) =>
+    tab === "upcoming" || tab === "calendar" || (tab === "detected" && candidates === 0);
+
+function KpiCell({
+    className,
+    label,
+    muted,
+    sub,
+    value,
+}: {
+    className?: string;
+    label: ReactNode;
+    muted: boolean;
+    sub?: ReactNode;
+    value: ReactNode;
+}) {
+    return (
+        <div className={cn("flex min-w-0 flex-col py-5 pe-4 max-sm:py-4", className)}>
+            <dt className="text-app-label text-muted-foreground truncate font-medium">{label}</dt>
+            <dd
+                className={cn(
+                    "dash-figure text-app-figure max-sm:text-app-heading mt-1.5 block font-medium tracking-tight whitespace-nowrap",
+                    muted && "text-muted-foreground"
+                )}
+            >
+                {value}
+            </dd>
+            <dd className="text-muted-foreground text-app-label mt-1.5 flex min-h-5 min-w-0 flex-wrap items-center gap-1">
+                {sub}
+            </dd>
+        </div>
+    );
+}
+
+function KpiBand({
+    data,
+    onPickDay,
+    selectedDay,
+}: {
+    data: RecurringData;
+    onPickDay: (day: string) => void;
+    selectedDay: string;
+}) {
+    const copy = useIntlayer("dashboard-recurring");
+    const { ledger } = useDashboard();
+    const { kpis, model } = data;
+    const muted = model.schedules.length === 0 && model.candidates.length === 0;
+    const active = model.schedules.filter((schedule) => schedule.state === "active").length;
+    const missed = kpis.missed > 0 ? copy.kpi.missed({ count: String(kpis.missed) }).value : null;
+    const today = kpis.today > 0 ? copy.kpi.today({ count: String(kpis.today) }).value : null;
+    const dueSub = [missed, today].filter((part) => part !== null).join(" · ") || copy.kpi.nothingDue.value;
+    return (
+        <section className="border-app-rule grid border-b @min-[48rem]:grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)]">
+            <dl className="grid min-w-0 grid-cols-2">
+                <KpiCell
+                    label={copy.kpi.dueNow}
+                    muted={muted}
+                    sub={dueSub}
+                    value={<RollingMoney currency={ledger.currency} value={kpis.due} />}
+                />
+                <KpiCell
+                    className="border-app-rule border-s ps-4"
+                    label={copy.kpi.perMonth}
+                    muted={muted}
+                    sub={copy.kpi.active({ count: String(active) }).value}
+                    value={<RollingMoney currency={ledger.currency} value={kpis.perMonth} />}
+                />
+            </dl>
+            <DateStrip model={model} onPick={onPickDay} selectedDay={selectedDay} />
+        </section>
+    );
+}
+
+function PausedKpis({ data }: { data: RecurringData }) {
+    const copy = useIntlayer("dashboard-recurring");
+    const { ledger } = useDashboard();
+    const { kpis, model } = data;
+    const muted = model.schedules.length === 0 && model.candidates.length === 0;
+    const wouldCost = model.schedules
+        .filter((schedule) => schedule.state === "paused" && !schedule.seed.income)
+        .reduce((sum, schedule) => sum + perYearOf(schedule.worth, schedule.chain.type, schedule.chain.every), 0);
+    return (
+        <section className="border-app-rule border-b">
+            <dl className="grid min-w-0 grid-cols-2">
+                <KpiCell
+                    label={copy.kpi.pausedSaves}
+                    muted={muted}
+                    sub={copy.fields.perMonth}
+                    value={<RollingMoney currency={ledger.currency} value={kpis.pausedSaves} />}
+                />
+                <KpiCell
+                    className="border-app-rule border-s ps-4"
+                    label={copy.paused.wouldCost}
+                    muted={muted}
+                    sub={copy.fields.perYear}
+                    value={<RollingMoney currency={ledger.currency} value={wouldCost} />}
+                />
+            </dl>
+        </section>
+    );
+}
+
+function OfflineLine() {
+    const copy = useIntlayer("dashboard-recurring");
+    return (
+        <div className="border-app-rule text-app-label flex items-center gap-2.5 border-b py-2.5">
+            <span aria-hidden className="bg-muted-foreground size-1.5 rounded-full" />
+            {copy.offline}
+        </div>
+    );
+}
+
+function NothingYet({ add }: { add: ReactNode }) {
+    const copy = useIntlayer("dashboard-recurring");
+    const navigate = useNavigate();
+    return (
+        <div className="flex flex-1 flex-col items-center justify-center px-4 py-20 text-center">
+            <div
+                aria-hidden
+                className="border-app-rule mb-12 flex w-full max-w-[620px] flex-col gap-4 [mask-image:linear-gradient(to_bottom,black,transparent)] opacity-50"
+            >
+                {[0, 1, 2, 3].map((row) => (
+                    <div className="border-app-rule flex items-center gap-4 border-b pb-4" key={row}>
+                        <Skeleton className="bg-app-fill size-9 rounded-full" />
+                        <div className="flex flex-1 flex-col gap-2">
+                            <Skeleton className="bg-app-fill h-3.5 w-2/5" />
+                            <Skeleton className="bg-app-fill h-3 w-1/4" />
+                        </div>
+                        <Skeleton className="bg-app-fill h-3.5 w-16" />
+                    </div>
+                ))}
+            </div>
+            <Empty className="gap-3 border-0 p-0">
+                <EmptyHeader className="gap-2">
+                    <EmptyTitle className="text-app-heading font-semibold tracking-tight">
+                        {copy.empty.title}
+                    </EmptyTitle>
+                    <EmptyDescription className="text-app-label text-muted-foreground max-w-[380px]">
+                        {copy.empty.line}
+                    </EmptyDescription>
+                </EmptyHeader>
+                <EmptyContent className="flex-row flex-wrap justify-center gap-2">
+                    {add}
+                    <Button onClick={() => navigate({ to: "/settings/data" })} type="button" variant="ghost">
+                        {copy.empty.import}
+                    </Button>
+                </EmptyContent>
+            </Empty>
+        </div>
+    );
+}
+
+function ScreenHeader({ add, exportCsv, fresh }: { add: ReactNode; exportCsv: () => void; fresh: boolean }) {
+    const copy = useIntlayer("dashboard-recurring");
+    return (
+        <div className="border-app-rule border-b">
+            <PageBar title={copy.title}>
+                {fresh ? null : (
+                    <>
+                        <Button className="max-sm:hidden" onClick={exportCsv} type="button" variant="outline">
+                            {copy.export}
+                        </Button>
+                        {add}
+                        <div className="sm:hidden">
+                            <DropdownMenu>
+                                <DropdownMenuTrigger
+                                    render={
+                                        <Button
+                                            aria-label={copy.actions.more({ name: copy.title.value }).value}
+                                            size="icon"
+                                            type="button"
+                                            variant="ghost"
+                                        />
+                                    }
+                                >
+                                    <Glyph icon={MoreHorizontalIcon} size={18} />
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end" className="w-40 transition-none" sideOffset={4}>
+                                    <DropdownMenuItem onClick={exportCsv}>{copy.export}</DropdownMenuItem>
+                                </DropdownMenuContent>
+                            </DropdownMenu>
+                        </div>
+                    </>
+                )}
+            </PageBar>
+        </div>
+    );
+}
+
+function ScreenKpis({
+    data,
+    onPickDay,
+    selectedDay,
+    tab,
+}: {
+    data: RecurringData;
+    onPickDay: (day: string) => void;
+    selectedDay: string;
+    tab: RecurringTab;
+}) {
+    if (tab === "calendar" || tab === "all") {
+        return null;
+    }
+    if (tab === "paused") {
+        return <PausedKpis data={data} />;
+    }
+    return <KpiBand data={data} onPickDay={onPickDay} selectedDay={selectedDay} />;
+}
+
+function ScreenTabs({
+    calendarOn,
+    candidates,
+    monthLabel,
+    setSearch,
+    showToggle,
+    tabValue,
+    visibleTabs,
+}: {
+    calendarOn: boolean;
+    candidates: number;
+    monthLabel: ReactNode;
+    setSearch: SetRecurringSearch;
+    showToggle: boolean;
+    tabValue: string;
+    visibleTabs: readonly (typeof RECURRING_TABS)[number][];
+}) {
+    const copy = useIntlayer("dashboard-recurring");
+    const toggle = (
+        <ToggleGroup
+            aria-label={copy.title.value}
+            className="h-app-control rounded-app-lg w-[184px] max-sm:w-[166px]"
+            onValueChange={(values) => {
+                const [value] = values;
+                if (value === "list") {
+                    setSearch({ day: null, item: null, tab: null });
+                } else if (value === "calendar") {
+                    setSearch({ day: null, item: null, tab: "calendar" });
+                }
+            }}
+            value={[calendarOn ? "calendar" : "list"]}
+            variant="segmented"
+        >
+            <ToggleGroupItem className="text-app-label h-full px-3" value="list">
+                {copy.tabs.list}
+            </ToggleGroupItem>
+            <ToggleGroupItem className="text-app-label h-full px-3" value="calendar">
+                {copy.tabs.calendar}
+            </ToggleGroupItem>
+        </ToggleGroup>
+    );
+    return (
+        <>
+            <div className="border-app-rule flex min-h-11 items-center justify-between gap-2 border-b">
+                <Tabs
+                    className="min-w-0 gap-0"
+                    onValueChange={(value) =>
+                        setSearch({
+                            day: null,
+                            item: null,
+                            tab: value === "upcoming" ? null : String(value),
+                        })
+                    }
+                    value={tabValue}
+                >
+                    <TabsList
+                        aria-label={copy.title.value}
+                        className="gap-4 bg-transparent p-0 group-data-horizontal/tabs:h-11 @min-[48rem]:gap-6"
+                        indicatorClassName="bg-app-ink"
+                        underline="flush"
+                        variant="line"
+                    >
+                        {visibleTabs.map((each) => (
+                            <TabsTrigger className={TAB_TRIGGER} key={each} value={each}>
+                                {copy.tabs[each]}
+                                {each === "detected" ? <span className={TAB_COUNT}>{candidates}</span> : null}
+                            </TabsTrigger>
+                        ))}
+                    </TabsList>
+                </Tabs>
+                {showToggle ? <div className="hidden @min-[48rem]:flex">{toggle}</div> : null}
+            </div>
+            {showToggle ? (
+                <div className="border-app-rule flex min-h-[52px] items-center justify-between gap-2 border-b py-2 @min-[48rem]:hidden">
+                    <span className="text-app-title font-semibold">{monthLabel}</span>
+                    {toggle}
+                </div>
+            ) : null}
+        </>
+    );
+}
+
+function ScreenBody({
+    actions,
+    model,
+    onConfirmAll,
+    onOpenCandidate,
+    search,
+    selectedId,
+    setSearch,
+    tab,
+}: {
+    actions: ScheduleActions;
+    model: RecurringModel;
+    onConfirmAll: () => void;
+    onOpenCandidate: (key: string) => void;
+    search: RecurringSearch;
+    selectedId: string | null;
+    setSearch: SetRecurringSearch;
+    tab: RecurringTab;
+}) {
+    const { ledger } = useDashboard();
+    const month = monthOf(search, ledger.today);
+    const calendar = {
+        actions,
+        day: dayOf(search),
+        model,
+        month,
+        onDay: (day: string) => setSearch({ day: search.day === day ? null : day }, { replace: true }),
+        onMonth: (next: string | null) => setSearch({ day: null, month: next }, { replace: true }),
+    };
+    if (tab === "calendar") {
+        return (
+            <div className="flex min-w-0 gap-4.5 max-lg:flex-col">
+                <div className="flex min-w-0 flex-1 flex-col">
+                    <CalendarGrid {...calendar} />
+                </div>
+                <aside className="flex min-h-0 shrink-0 flex-col gap-4 overflow-y-auto lg:w-75">
+                    <CalendarSide {...calendar} />
+                </aside>
+            </div>
+        );
+    }
+    if (tab === "all") {
+        return <AllTable actions={actions} model={model} search={search} setSearch={setSearch} sort={sortOf(search)} />;
+    }
+    if (tab === "paused") {
+        return <PausedBoard actions={actions} model={model} selected={selectedId} />;
+    }
+    return (
+        <UpcomingTimeline
+            actions={actions}
+            model={model}
+            onConfirmAll={onConfirmAll}
+            onOpenCandidate={onOpenCandidate}
+            search={search}
+            setSearch={setSearch}
+        />
+    );
+}
 
 function useExport(data: RecurringData) {
     const copy = useIntlayer("dashboard-recurring");
@@ -418,96 +645,30 @@ function ScreenDialogs({
     );
 }
 
-export function RecurringScreen({ data, search, setSearch, writes }: ScreenProps) {
-    const copy = useIntlayer("dashboard-recurring");
-    const { locale } = useLocale();
-    const { ledger } = useDashboard();
-    const navigate = useNavigate();
-    const exportCsv = useExport(data);
-    const [dialog, setDialog] = useState<Dialogs | null>(null);
-    const addButton = useRef<HTMLButtonElement>(null);
-    const stoppedInForm = useRef(false);
-    const [stepDir, setStepDir] = useState<"next" | "prev" | undefined>(undefined);
-    const opened = useRef<{ item: string; key: string } | null>(null);
-    const latestSearch = useLatest(search);
-    const closePanel = useHandler(() => {
-        setStepDir(undefined);
-        setSearch({ item: null });
-    });
-    // The page stays inert until the sheet exits. Resolve the row after any stepping or ledger update.
-    const returnFocus = (item: string) => {
-        const remembered = opened.current;
-        const key = remembered?.item === item ? remembered.key : null;
-        return (
-            (key ? openerOf(key) : null) ??
-            firstOpenerOf(item) ??
-            document.querySelector<HTMLElement>("[data-recurring-list]")
-        );
-    };
-    const { model } = data;
-    const tab = tabOf(search);
-    const month = monthOf(search, ledger.today);
-    const { toast } = copy;
-    const close = () => setDialog(null);
+type RecurringCopy = ReturnType<typeof useIntlayer<"dashboard-recurring">>;
 
-    const byId = new Map(model.schedules.map((schedule) => [schedule.id, schedule]));
-    const schedule = search.item === undefined ? null : (byId.get(search.item) ?? null);
-    const editing = search.edit === undefined ? null : (byId.get(search.edit) ?? null);
-    const formOpen = search.edit === NEW_SCHEDULE || editing !== null;
-    const { candidates } = model;
-    const picked =
-        schedule === null && search.item !== undefined
-            ? (candidates.find((each) => each.key === search.item) ?? null)
-            : null;
-
-    const list = schedule ? stepOrder({ ledger, locale, model, month, search, tab }) : [];
-    const at = schedule ? list.findIndex((each) => each.id === schedule.id) : -1;
-    const scheduleStep =
-        list.length > 1 && at !== -1
-            ? (by: 1 | -1) => {
-                  const next = list[(at + by + list.length) % list.length];
-                  if (next) {
-                      const key = firstOpenerOf(next.id)?.dataset.recurringOpener ?? next.id;
-                      opened.current = { item: next.id, key };
-                      setStepDir(by === 1 ? "next" : "prev");
-                      setSearch({ item: next.id }, { replace: true });
-                  }
-              }
-            : null;
-    const candidateAt = picked ? candidates.findIndex((each) => each.key === picked.key) : -1;
-    const candidateStep =
-        candidates.length > 1 && candidateAt !== -1
-            ? (by: 1 | -1) => {
-                  const next = candidates[(candidateAt + by + candidates.length) % candidates.length];
-                  if (next) {
-                      opened.current = { item: next.key, key: next.key };
-                      setStepDir(by === 1 ? "next" : "prev");
-                      setSearch({ item: next.key }, { replace: true });
-                  }
-              }
-            : null;
-
-    const live = (each: Schedule) => byId.get(each.id) ?? null;
-    const askAbout = (kind: AskKind, each: Schedule) => {
-        const current = live(each);
-        if (current) {
-            const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-            setDialog({ kind, opener, schedule: current });
-        }
-    };
-    const asked = (kind: AskKind, current: Schedule) => {
-        if (kind === "skip") {
-            writes.run(toast.skipped({ name: current.name }).value, skippedDue(writes.current(), current, now()));
-        } else if (kind === "stop") {
-            writes.run(toast.stopped({ name: current.name }).value, stoppedSchedule(current, now()));
-        } else {
-            writes.run(
-                toast.restarted({ name: current.name }).value,
-                restartedSchedule(writes.current(), current, now())
-            );
-        }
-    };
-    const actions: ScheduleActions = {
+function actionsOf({
+    askAbout,
+    live,
+    navigate,
+    remember,
+    setDialog,
+    setSearch,
+    setStepDir,
+    toast,
+    writes,
+}: {
+    askAbout: (kind: AskKind, schedule: Schedule) => void;
+    live: (schedule: Schedule) => Schedule | undefined;
+    navigate: ReturnType<typeof useNavigate>;
+    remember: (value: { item: string; key: string } | null) => void;
+    setDialog: (dialog: Dialogs | null) => void;
+    setSearch: SetRecurringSearch;
+    setStepDir: (dir: "next" | "prev" | undefined) => void;
+    toast: RecurringCopy["toast"];
+    writes: RecurringWrites;
+}): ScheduleActions {
+    return {
         confirm: (candidate) => setDialog({ candidate, kind: "confirm" }),
         dismiss: (candidate) =>
             writes.run(toast.dismissed({ name: candidate.name }).value, {
@@ -534,7 +695,7 @@ export function RecurringScreen({ data, search, setSearch, writes }: ScreenProps
         },
         open: (each, opener) => {
             if (live(each)) {
-                opened.current = { item: each.id, key: opener ?? each.id };
+                remember({ item: each.id, key: opener ?? each.id });
                 setStepDir(undefined);
                 setSearch({ item: each.id });
             }
@@ -563,9 +724,104 @@ export function RecurringScreen({ data, search, setSearch, writes }: ScreenProps
         },
         stop: (each) => askAbout("stop", each),
     };
+}
+
+export function RecurringScreen({ data, search, setSearch, writes }: ScreenProps) {
+    const copy = useIntlayer("dashboard-recurring");
+    const { locale } = useLocale();
+    const { ledger } = useDashboard();
+    const navigate = useNavigate();
+    const exportCsv = useExport(data);
+    const online = useOnline();
+    const days = useDay();
+    const [dialog, setDialog] = useState<Dialogs | null>(null);
+    const addButton = useRef<HTMLButtonElement>(null);
+    const stoppedInForm = useRef(false);
+    const [stepDir, setStepDir] = useState<"next" | "prev" | undefined>(undefined);
+    const [opened, setOpened] = useState<{ item: string; key: string } | null>(null);
+    const latestSearch = useLatest(search);
+    const closePanel = useHandler(() => {
+        setStepDir(undefined);
+        setSearch({ item: null });
+    });
+    const returnFocus = (item: string) => focusFor(item, opened?.item === item ? opened.key : null);
+    const { model } = data;
+    const tab = tabOf(search);
+    const month = monthOf(search, ledger.today);
+    const { toast } = copy;
+    const close = () => setDialog(null);
+
+    const byId = new Map(model.schedules.map((schedule) => [schedule.id, schedule]));
+    const schedule = search.item === undefined ? null : (byId.get(search.item) ?? null);
+    const editing = search.edit === undefined ? null : (byId.get(search.edit) ?? null);
+    const formOpen = search.edit === NEW_SCHEDULE || editing !== null;
+    const { candidates } = model;
+    const picked =
+        schedule === null && search.item !== undefined
+            ? (candidates.find((each) => each.key === search.item) ?? null)
+            : null;
+
+    const list = schedule ? stepOrder({ ledger, locale, model, month, search, tab }) : [];
+    const at = schedule ? list.findIndex((each) => each.id === schedule.id) : -1;
+    let scheduleStep: ((by: 1 | -1) => void) | null = null;
+    if (list.length > 1 && at !== -1) {
+        scheduleStep = (by) => {
+            const next = list[(at + by + list.length) % list.length];
+            if (next) {
+                const key = firstOpenerOf(next.id)?.dataset.recurringOpener ?? next.id;
+                setOpened({ item: next.id, key });
+                setStepDir(by === 1 ? "next" : "prev");
+                setSearch({ item: next.id }, { replace: true });
+            }
+        };
+    }
+    const candidateAt = picked ? candidates.findIndex((each) => each.key === picked.key) : -1;
+    let candidateStep: ((by: 1 | -1) => void) | null = null;
+    if (candidates.length > 1 && candidateAt !== -1) {
+        candidateStep = (by) => {
+            const next = candidates[(candidateAt + by + candidates.length) % candidates.length];
+            if (next) {
+                setOpened({ item: next.key, key: next.key });
+                setStepDir(by === 1 ? "next" : "prev");
+                setSearch({ item: next.key }, { replace: true });
+            }
+        };
+    }
+
+    const live = (each: Schedule) => byId.get(each.id);
+    const askAbout = (kind: AskKind, each: Schedule) => {
+        const current = live(each);
+        if (current) {
+            const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+            setDialog({ kind, opener, schedule: current });
+        }
+    };
+    const asked = (kind: AskKind, current: Schedule) => {
+        if (kind === "skip") {
+            writes.run(toast.skipped({ name: current.name }).value, skippedDue(writes.current(), current, now()));
+        } else if (kind === "stop") {
+            writes.run(toast.stopped({ name: current.name }).value, stoppedSchedule(current, now()));
+        } else {
+            writes.run(
+                toast.restarted({ name: current.name }).value,
+                restartedSchedule(writes.current(), current, now())
+            );
+        }
+    };
+    const actions = actionsOf({
+        askAbout,
+        live,
+        navigate,
+        remember: setOpened,
+        setDialog,
+        setSearch,
+        setStepDir,
+        toast,
+        writes,
+    });
 
     const openCandidate = (key: string) => {
-        opened.current = { item: key, key };
+        setOpened({ item: key, key });
         setStepDir(undefined);
         setSearch({ item: key });
     };
@@ -616,168 +872,70 @@ export function RecurringScreen({ data, search, setSearch, writes }: ScreenProps
     const fresh = model.schedules.length === 0 && candidates.length === 0;
     const add = (
         <Button
-            className={fresh ? "h-auto min-h-9 max-w-full py-2 whitespace-normal" : undefined}
+            className="max-sm:min-h-11"
             onClick={() => setSearch({ edit: NEW_SCHEDULE })}
             ref={addButton}
+            type="button"
+            variant="default"
         >
             <Glyph icon={Add01Icon} size={16} />
             {copy.add}
         </Button>
     );
 
-    const pausedTotal = model.schedules.filter((each) => each.state !== "active").length;
-    const badges: Record<(typeof RECURRING_TABS)[number], number> = {
-        all: model.schedules.length,
-        detected: candidates.length,
-        paused: pausedTotal,
-        upcoming: 0,
-    };
-    const upcomingTab = tab === "upcoming" || tab === "calendar" || (tab === "detected" && candidates.length === 0);
     const calendarOn = tab === "calendar";
-    const toggle = (
-        <div className="rounded-app-md flex items-center border p-0.5">
-            <Button
-                aria-label={copy.tabs.list.value}
-                aria-pressed={!calendarOn}
-                className={calendarOn ? "text-muted-foreground" : "bg-muted text-foreground"}
-                onClick={() => setSearch({ day: null, item: null, tab: null })}
-                size="icon-sm"
-                variant="ghost"
-            >
-                <Glyph icon={ListViewIcon} size={16} />
-            </Button>
-            <Button
-                aria-label={copy.tabs.calendar.value}
-                aria-pressed={calendarOn}
-                className={calendarOn ? "bg-muted text-foreground" : "text-muted-foreground"}
-                onClick={() => setSearch({ day: null, item: null, tab: "calendar" })}
-                size="icon-sm"
-                variant="ghost"
-            >
-                <Glyph icon={Calendar03Icon} size={16} />
-            </Button>
-        </div>
-    );
-    const tabs = (
-        <div className="border-border flex flex-wrap items-center gap-2 border-b px-3 py-1">
-            <Tabs
-                className="min-w-0 flex-1 max-sm:basis-full"
-                onValueChange={(value) =>
-                    setSearch({
-                        day: null,
-                        item: null,
-                        tab: value === "upcoming" ? null : String(value),
-                    })
-                }
-                value={upcomingTab ? "upcoming" : tab}
-                variant="underline"
-            >
-                <Tabs.List
-                    aria-label={copy.title.value}
-                    className="h-auto max-w-full flex-wrap @max-[34rem]:[&>[data-slot=tabs-indicator]]:hidden"
-                >
-                    {RECURRING_TABS.filter((each) => each !== "detected" || candidates.length > 0).map((each) => (
-                        <Tabs.Trigger
-                            className="max-sm:px-1.5 @max-[34rem]:data-active:underline @max-[34rem]:data-active:underline-offset-4"
-                            key={each}
-                            value={each}
-                        >
-                            {copy.tabs[each]}
-                            {each === "upcoming" ? null : (
-                                <span className="dash-figure text-muted-foreground text-app-caption">
-                                    {badges[each]}
-                                </span>
-                            )}
-                        </Tabs.Trigger>
-                    ))}
-                </Tabs.List>
-            </Tabs>
-            {upcomingTab ? toggle : null}
-        </div>
-    );
-
-    const calendar = {
-        actions,
-        day: dayOf(search),
-        model,
-        month,
-        onDay: (day: string) => setSearch({ day: search.day === day ? null : day }, { replace: true }),
-        onMonth: (next: string | null) => setSearch({ day: null, month: next }, { replace: true }),
+    const showToggle = isUpcomingTab(tab, candidates.length);
+    const tabValue = showToggle ? "upcoming" : tab;
+    const visibleTabs = RECURRING_TABS.filter((each) => each !== "detected" || candidates.length > 0);
+    const pickDay = (day: string) => {
+        setSearch({ day, item: null, month: day.slice(0, 7), tab: "calendar" });
     };
-    const body = () => {
-        if (fresh && (tab === "upcoming" || tab === "all")) {
-            return <NothingYet add={add} />;
-        }
-        if (tab === "calendar") {
-            return <CalendarGrid {...calendar} />;
-        }
-        if (tab === "all") {
-            return (
-                <AllTable actions={actions} model={model} search={search} setSearch={setSearch} sort={sortOf(search)} />
-            );
-        }
-        if (tab === "paused") {
-            return <PausedBoard actions={actions} model={model} selected={schedule?.id ?? null} />;
-        }
-        return (
-            <UpcomingTimeline
-                actions={actions}
-                model={model}
-                onConfirmAll={confirmAll}
-                onOpenCandidate={openCandidate}
-                search={search}
-                setSearch={setSearch}
-            />
-        );
-    };
+    const activeMonth = calendarOn ? month : ledger.today.slice(0, 7);
+    const bodyKey = tab === "detected" ? "upcoming" : tab;
 
     return (
-        <main className="flex min-h-dvh min-w-0 items-start gap-4.5 px-4 pb-6 sm:px-6">
-            <div className="@container flex min-h-dvh min-w-0 flex-1 flex-col gap-4.5">
-                <PageBar title={copy.title}>
-                    {fresh ? null : (
-                        <>
-                            <Button aria-label={copy.exportCsv.value} onClick={exportCsv} variant="outline">
-                                <Glyph icon={Download01Icon} size={16} />
-                                <span className="max-sm:hidden">{copy.exportCsv}</span>
-                            </Button>
-                            {add}
-                        </>
-                    )}
-                </PageBar>
-                {tab === "calendar" ? null : <Kpis data={data} tab={tab} />}
-                {/* One tree for both layouts, so the view toggle keeps focus when the calendar comes and goes. */}
-                <div className={`flex min-w-0 gap-4.5 ${tab === "calendar" ? "max-lg:flex-col" : "flex-col"}`}>
-                    <Frame className="flex min-w-0 flex-col" variant="plain">
-                        <Frame.Panel className="rounded-app-xl">
-                            {tabs}
-                            <div
-                                className="flex min-w-0 flex-col"
-                                data-motion="dissolve"
-                                key={tab === "detected" ? "upcoming" : tab}
-                            >
-                                {body()}
-                            </div>
-                        </Frame.Panel>
-                    </Frame>
-                    {tab === "calendar" ? (
-                        <aside className="flex min-h-0 shrink-0 flex-col gap-4 overflow-y-auto lg:w-75">
-                            <CalendarSide {...calendar} />
-                        </aside>
-                    ) : null}
-                </div>
-                {dialog ? (
-                    <ScreenDialogs
-                        dialog={dialog}
-                        model={model}
-                        onAsked={asked}
-                        onClose={close}
-                        onLogged={follow}
-                        onRemoved={(id) => (search.item === id ? setSearch({ item: null }) : undefined)}
-                        writes={writes}
+        <main className="app-page-in @container flex min-h-dvh min-w-0 flex-col px-4 pb-6 sm:px-6">
+            <ScreenHeader add={add} exportCsv={exportCsv} fresh={fresh} />
+            {online ? null : <OfflineLine />}
+            {fresh ? (
+                <NothingYet add={add} />
+            ) : (
+                <>
+                    <ScreenKpis data={data} onPickDay={pickDay} selectedDay={dayOf(search) ?? ledger.today} tab={tab} />
+                    <ScreenTabs
+                        calendarOn={calendarOn}
+                        candidates={candidates.length}
+                        monthLabel={days.month(activeMonth)}
+                        setSearch={setSearch}
+                        showToggle={showToggle}
+                        tabValue={tabValue}
+                        visibleTabs={visibleTabs}
                     />
-                ) : null}
-            </div>
+                    <div className="flex min-w-0 flex-col" data-motion="dissolve" key={bodyKey}>
+                        <ScreenBody
+                            actions={actions}
+                            model={model}
+                            onConfirmAll={confirmAll}
+                            onOpenCandidate={openCandidate}
+                            search={search}
+                            selectedId={schedule?.id ?? null}
+                            setSearch={setSearch}
+                            tab={tab}
+                        />
+                    </div>
+                </>
+            )}
+            {dialog ? (
+                <ScreenDialogs
+                    dialog={dialog}
+                    model={model}
+                    onAsked={asked}
+                    onClose={close}
+                    onLogged={follow}
+                    onRemoved={(id) => (search.item === id ? setSearch({ item: null }) : undefined)}
+                    writes={writes}
+                />
+            ) : null}
             <SchedulePanel
                 actions={actions}
                 model={model}

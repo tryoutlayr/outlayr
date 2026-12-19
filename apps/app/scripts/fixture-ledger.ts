@@ -6,6 +6,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import type { PushRow } from "@outlayr/backend/confect/sync";
 import { api } from "@outlayr/backend/convex/_generated/api";
 import { FREE_BUDGETS } from "@outlayr/money/free-limits";
+import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import type { ConvexHttpClient } from "convex/browser";
 
 import type { ImportRecord } from "../src/components/dashboard/import/store";
@@ -265,6 +266,24 @@ export function fixtureRows({ features = false }: { features?: boolean } = {}) {
                 targetAmountUsd: 2000,
                 targetDate: today + 365 * DAY_MS,
             },
+        });
+        transaction("recurring-streaming", 80, today - 30 * DAY_MS + 9 * 3_600_000, "Streaming plan", {
+            accountId: "a0",
+            amount: 12.99,
+            amountUsd: 12.99,
+            categoryId: "c2",
+            income: false,
+            recurringCoefficient: 1,
+            recurringType: RECURRING_TYPE.monthly,
+        });
+        transaction("recurring-gym", 81, today - 29 * DAY_MS + 9 * 3_600_000, "Gym membership", {
+            accountId: "a0",
+            amount: 25,
+            amountUsd: 25,
+            categoryId: "c3",
+            income: false,
+            recurringCoefficient: 1,
+            recurringType: RECURRING_TYPE.monthly,
         });
     }
     return rows;
