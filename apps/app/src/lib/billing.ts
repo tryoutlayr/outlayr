@@ -1,12 +1,13 @@
 import { decodeCheckoutFailure } from "@outlayr/backend/confect/checkout";
 import type { CheckoutOptions } from "@outlayr/backend/confect/checkout";
+import { api } from "@outlayr/backend/convex/_generated/api";
 import type { OfferId } from "@outlayr/money/pro-catalog";
 import { useIsFetching, useIsMutating } from "@tanstack/react-query";
 import { ConvexError } from "convex/values";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
-import { convexUrls } from "./convex";
+import { convexClient, convexUrls } from "./convex";
 
 export const purchaseMutationKey = ["billing", "purchase"] as const;
 
@@ -47,4 +48,15 @@ export async function startCheckout(offer: OfferId, token: string | null, option
         throw new ConvexError(failure);
     }
     return Option.getOrElse(decodeAnswer(body), () => ({ kind: "unavailable" as const }));
+}
+
+/** Every return from Stripe confirms here, so the sale it started is finished exactly once. */
+export async function confirmCheckout(sessionId: string) {
+    const answer = await convexClient().action(api.billing.confirmCheckout, { sessionId });
+    if (answer === "unlocked" || answer === "unpaid") {
+        // Loaded on return from Stripe only: the price catalog it reads would otherwise ride into Home's bundle.
+        const { finishSale } = await import("./purchase-analytics");
+        finishSale(answer === "unlocked" ? "pro" : "unpaid", sessionId);
+    }
+    return answer;
 }

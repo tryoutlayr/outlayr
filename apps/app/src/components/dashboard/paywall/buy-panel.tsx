@@ -1,7 +1,6 @@
 import AlertCircleIcon from "@hugeicons/core-free-icons/AlertCircleIcon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { api } from "@outlayr/backend/convex/_generated/api";
-import { OFFERS } from "@outlayr/money/pro-catalog";
 import type { Period, SoldTier } from "@outlayr/money/pro-catalog";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLoaderData } from "@tanstack/react-router";
@@ -20,8 +19,8 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { limitsQuery, planQuery } from "@/lib/account-state";
 import { purchaseMutationKey, usePurchaseBusy } from "@/lib/billing";
 import { convexClient } from "@/lib/convex";
-import { track } from "@/lib/launch-analytics";
 import { paywallPrices } from "@/lib/paywall-prices";
+import { currentPaywall } from "@/lib/paywall-trigger";
 import { isRecoveryError } from "@/lib/recovery";
 
 import { SettingsSection } from "../settings/parts";
@@ -50,11 +49,8 @@ export function BuyPanel({
     const [period, setPeriod] = useState<Period>("annual");
     const prices = paywallPrices(country, locale);
     const mode = { onTier: setTier, tier };
-    const buy = useOfferCheckout(
-        (offer) =>
-            track({ event: "purchase_started", properties: { plan: OFFERS[offer].period, tier: OFFERS[offer].tier } }),
-        { returnTo: "plan" }
-    );
+    // The refusal dialog opens over a capped write; the plan page has no open paywall.
+    const buy = useOfferCheckout({ trigger: currentPaywall()?.trigger ?? "settings" }, { returnTo: "plan" });
     const restoreRecovery = useRecovery();
     const restore = useMutation({
         mutationKey: purchaseMutationKey,

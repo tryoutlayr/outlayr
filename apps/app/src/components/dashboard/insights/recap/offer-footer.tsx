@@ -27,7 +27,7 @@ export function RecapOfferFooter({ month }: { month: Period }) {
     const { locale } = useLocale();
     const { country } = useLoaderData({ from: "__root__" });
     const navigate = useNavigate();
-    const checkout = useOfferCheckout(undefined, { returnTo: "plan" });
+    const checkout = useOfferCheckout({ trigger: "monthly_recap" }, { returnTo: "plan" });
     const busy = usePurchaseBusy() || checkout.isPending || checkout.data?.kind === "redirect";
     if (!locked) {
         return null;

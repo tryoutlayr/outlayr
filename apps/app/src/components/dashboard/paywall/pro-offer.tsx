@@ -3,7 +3,7 @@ import Clock01Icon from "@hugeicons/core-free-icons/Clock01Icon";
 import ReloadIcon from "@hugeicons/core-free-icons/ReloadIcon";
 import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
-import type { CheckoutOptions } from "@outlayr/backend/confect/checkout";
+import type { Campaign, CheckoutOptions } from "@outlayr/backend/confect/checkout";
 import { OFFERS, OfferId } from "@outlayr/money/pro-catalog";
 import type { Period, SoldTier } from "@outlayr/money/pro-catalog";
 import { SUPPORT_EMAIL } from "@outlayr/shared/urls";
@@ -22,6 +22,8 @@ import { purchaseMutationKey, startCheckout } from "@/lib/billing";
 import { useNumberLocale } from "@/lib/exchange-locale";
 import { paywallPrices } from "@/lib/paywall-prices";
 import { wholePercentFormat } from "@/lib/percent-format";
+import { bindSale, finishSale, purchaseSale, startSale } from "@/lib/purchase-analytics";
+import type { PurchaseTrigger } from "@/lib/purchase-analytics";
 import { currentToken } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
@@ -51,16 +53,25 @@ export function offerOf(mode: ProOfferMode, period: Period): OfferId | null {
 }
 
 /** The checkout every card uses, so a redirect and an already-Pro answer land in the same place. */
-export function useOfferCheckout(onStarted?: (offer: OfferId) => void, options?: CheckoutOptions) {
+export interface CheckoutSale {
+    campaign?: Campaign & { from?: string };
+    trigger: PurchaseTrigger;
+}
+
+export function useOfferCheckout(sale: CheckoutSale, options?: CheckoutOptions) {
     const { session } = useRouteContext({ from: "__root__" });
+    const { country } = useLoaderData({ from: "__root__" });
     const recovery = useRecovery();
     const mutation = useMutation({
         mutationKey: purchaseMutationKey,
         mutationFn: async (offer: OfferId) => {
-            onStarted?.(offer);
+            startSale(purchaseSale(offer, country, sale.trigger), sale.campaign);
             const answer = await startCheckout(offer, await currentToken(session), options);
             if (answer.kind === "redirect") {
+                bindSale(answer.url);
                 window.location.assign(answer.url);
+            } else {
+                finishSale(answer.kind === "alreadyPro" ? "already_pro" : "unavailable");
             }
             if (answer.kind === "alreadyPro") {
                 window.location.assign(options?.returnTo === "plan" ? "/settings/plan" : "/");
@@ -68,6 +79,7 @@ export function useOfferCheckout(onStarted?: (offer: OfferId) => void, options?:
             return answer;
         },
         onError: (error) => {
+            finishSale("failed");
             recovery.fail(error);
         },
         onMutate: () => {

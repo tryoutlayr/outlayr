@@ -18,8 +18,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { limitsQuery, planQuery } from "@/lib/account-state";
 import {
     CHECKOUT_CONFIRMED,
-    confirmationOptions,
     HELD_STATES,
+    confirmCheckout,
+    confirmationOptions,
     purchaseMutationKey,
     usePurchaseBusy,
 } from "@/lib/billing";
@@ -835,7 +836,7 @@ function usePlanCheckout() {
     const confirm = useQuery({
         enabled: checkout !== undefined && checkout !== CHECKOUT_CONFIRMED,
         queryFn: async () => {
-            const answer = await convexClient().action(api.billing.confirmCheckout, { sessionId: checkout ?? "" });
+            const answer = await confirmCheckout(checkout ?? "");
             if (answer === "unlocked") {
                 await Promise.all([
                     client.invalidateQueries({ queryKey: planQuery.queryKey }),

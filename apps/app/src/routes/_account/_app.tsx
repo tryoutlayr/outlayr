@@ -44,7 +44,7 @@ import { RecoveryMessage, useQueryRecovery } from "@/components/ui/recovery";
 import { offerProfile, joinedProfilesQuery, limitsQuery, profileMembersQuery } from "@/lib/account-state";
 import { accountFigures, accountViews, currentFigures } from "@/lib/account-view";
 import { useBankBalanceRefresh } from "@/lib/bank-balance-refresh";
-import { CHECKOUT_CONFIRMED, confirmationOptions, HELD_STATES, usePurchaseBusy } from "@/lib/billing";
+import { CHECKOUT_CONFIRMED, HELD_STATES, confirmCheckout, confirmationOptions, usePurchaseBusy } from "@/lib/billing";
 import { convexClient } from "@/lib/convex";
 import { prepareLedger } from "@/lib/dashboard-series-ledger";
 import type { Ledger } from "@/lib/dashboard-series-ledger";
@@ -252,10 +252,7 @@ function Unlocked() {
     const unlocked = useQuery({
         enabled: checkout !== undefined || restore !== undefined,
         queryFn: async () => {
-            const confirmation =
-                sessionId === null
-                    ? "unlocked"
-                    : await convexClient().action(api.billing.confirmCheckout, { sessionId });
+            const confirmation = sessionId === null ? "unlocked" : await confirmCheckout(sessionId);
             if (confirmation === "unconfirmed") {
                 return false;
             }

@@ -21,6 +21,8 @@ export interface PlanChoicesProps {
     onSelect: (period: SoldPeriod) => void;
     plans: readonly Plan[] | null;
     selected: Period | null;
+    /** Off in onboarding, whose offer stays as the onboarding-short-flow experiment started it. */
+    trialPerMonth: boolean;
 }
 
 const PERIOD_NAME = {
@@ -51,20 +53,23 @@ function PlanRow({
     onSelect,
     plan,
     selected,
+    trialPerMonth,
 }: {
     disabled: boolean;
     onSelect: () => void;
     plan: Plan;
     selected: boolean;
+    trialPerMonth: boolean;
 }) {
     const t = useTranslation();
     const name = t(PERIOD_NAME[plan.period]);
     const note = noteOf(plan, t);
     const unit = t(PERIOD_UNIT[plan.period]);
     const { trial } = plan;
-    const savings = plan.savingsPercent === null ? null : t("pro.plan.save", { percent: plan.savingsPercent });
     const trialLine = trial === null ? null : t("pro.plan.trialThen", { days: trial.days, price: plan.priceString });
-    const label = trialLine === null ? [name, note, plan.priceString, unit] : [name, trialLine, savings];
+    const savings = plan.savingsPercent === null ? null : t("pro.plan.save", { percent: plan.savingsPercent });
+    const label =
+        trialLine === null ? [name, note, plan.priceString, unit] : [name, trialLine, trialPerMonth ? note : savings];
     const split = trialLine === null ? null : splitAroundPrice(trialLine, plan.priceString);
     let detail: ReactNode = null;
     if (trialLine === null) {
@@ -106,7 +111,18 @@ function PlanRow({
             </Text>
         </View>
     );
-    if (trialLine !== null) {
+    // A trial line replaces the note, so the yearly plan's monthly figure moves to the aside.
+    if (trialLine !== null && trialPerMonth) {
+        aside =
+            note === null ? null : (
+                <Text
+                    className="text-micro tracking-eyebrow text-right font-mono uppercase"
+                    style={{ color: PAYWALL.good, maxWidth: 136 }}
+                >
+                    {note}
+                </Text>
+            );
+    } else if (trialLine !== null) {
         aside =
             savings === null ? null : (
                 <Text className="text-micro tracking-eyebrow font-mono uppercase" style={{ color: PAYWALL.good }}>
@@ -159,7 +175,7 @@ function PlanRow({
 }
 
 /** The plans as radio rows; the wait and the retry stay inside the dock so the pinned CTA never leaves the screen. */
-export function PlanChoices({ disabled, empty, onRetry, onSelect, plans, selected }: PlanChoicesProps) {
+export function PlanChoices({ disabled, empty, onRetry, onSelect, plans, selected, trialPerMonth }: PlanChoicesProps) {
     const t = useTranslation();
     const slow = useLongWait(plans === null && !empty);
 
@@ -195,6 +211,7 @@ export function PlanChoices({ disabled, empty, onRetry, onSelect, plans, selecte
                     onSelect={() => onSelect(plan.period)}
                     plan={plan}
                     selected={plan.period === selected}
+                    trialPerMonth={trialPerMonth}
                 />
             ))}
         </View>

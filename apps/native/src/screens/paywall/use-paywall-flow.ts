@@ -37,7 +37,9 @@ import { useProSetupStart } from "./use-pro-setup-start";
 function purchaseProperties(plan: Plan | null, trigger: typeof PaywallTrigger.Type) {
     return {
         offering_id: plan?.offer.presentedOfferingContext?.offeringIdentifier ?? null,
+        currency: plan?.offer.product.currencyCode ?? null,
         period: plan?.period ?? null,
+        price_local: plan?.offer.product.price ?? null,
         product_id: plan?.offer.product.identifier ?? null,
         tier: plan?.tier ?? null,
         trial_days: plan?.trial?.days ?? null,

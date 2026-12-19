@@ -289,6 +289,7 @@ export function PaywallView({
                             onSelect={flow.select}
                             plans={flow.plans === null ? null : flow.choices}
                             selected={flow.period}
+                            trialPerMonth={flow.trigger !== "onboarding"}
                         />
                         <StoreTerms plan={flow.plan} />
                         {flow.plan?.trial == null ? <KeepLine /> : null}

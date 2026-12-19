@@ -6,6 +6,7 @@ import { analyticsStarted, captureConsented, identify, resetIdentity } from "@ou
 
 import type { LinkResult } from "./linked-banks";
 import type { PaywallTrigger, PaywallVia } from "./paywall-trigger";
+import type { PurchaseOutcome, PurchaseSale } from "./purchase-analytics";
 
 export type SignInMethod = "apple" | "email" | "google";
 
@@ -25,7 +26,8 @@ type LaunchEvent =
           event: "paywall_viewed";
           properties?: Campaign & { from?: string; plan?: SoldPeriod; tier?: SoldTier };
       }
-    | { event: "purchase_started"; properties: Campaign & { from?: string; plan: SoldPeriod; tier: SoldTier } }
+    | { event: "purchase_finished"; properties: PurchaseSale & { outcome: PurchaseOutcome } }
+    | { event: "purchase_started"; properties: Campaign & PurchaseSale & { from?: string } }
     | { event: "signed_in"; properties: { method: string } }
     | { event: "transaction_saved"; properties: WebTransactionSaved };
 

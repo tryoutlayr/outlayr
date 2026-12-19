@@ -1,7 +1,6 @@
 import type { Campaign } from "@outlayr/backend/confect/checkout";
 import { api } from "@outlayr/backend/convex/_generated/api";
 import { wallNoon } from "@outlayr/money/ledger-zone";
-import { OFFERS } from "@outlayr/money/pro-catalog";
 import type { Period, SoldPeriod, SoldTier } from "@outlayr/money/pro-catalog";
 import { useOnMount } from "@outlayr/shared/lifecycle";
 import { SUPPORT_EMAIL } from "@outlayr/shared/urls";
@@ -23,7 +22,7 @@ import { SiteLink } from "@/components/site-link";
 import { LoadError, StaleLine, useKeptFailure } from "@/components/ui/load-error";
 import { RecoveryMessage, RecoveryStatus, useQueryRecovery, useRecovery } from "@/components/ui/recovery";
 import type { RecoveryFailure } from "@/components/ui/recovery";
-import { CHECKOUT_CONFIRMED, confirmationOptions, HELD_STATES } from "@/lib/billing";
+import { CHECKOUT_CONFIRMED, HELD_STATES, confirmCheckout, confirmationOptions } from "@/lib/billing";
 import { billingDate } from "@/lib/billing-date";
 import { convexClient } from "@/lib/convex";
 import { track } from "@/lib/launch-analytics";
@@ -772,16 +771,7 @@ function usePaywallOffer({ checkout, entry }: PaywallProps) {
     const [period, setPeriod] = useState<Period>(entry?.period ?? "annual");
     const mode: ProOfferMode = { onTier: setTier, tier };
     const buy = useOfferCheckout(
-        (offer) =>
-            track({
-                event: "purchase_started",
-                properties: {
-                    ...entry?.campaign,
-                    from: entry?.from,
-                    plan: OFFERS[offer].period,
-                    tier: OFFERS[offer].tier,
-                },
-            }),
+        { campaign: entry && { ...entry.campaign, from: entry.from }, trigger: "pro_page" },
         entry && { ...entry.campaign, from: entry.from, returnTo: "pro" }
     );
     useOnMount(() => {
@@ -808,7 +798,7 @@ function useCheckoutConfirm({ checkout, entry }: PaywallProps) {
     const confirm = useQuery({
         enabled: confirming,
         queryFn: async () => {
-            const answer = await convexClient().action(api.billing.confirmCheckout, { sessionId: checkout ?? "" });
+            const answer = await confirmCheckout(checkout ?? "");
             if (answer === "unlocked" && entry === undefined) {
                 window.location.replace(`/?checkout=${CHECKOUT_CONFIRMED}`);
             }
