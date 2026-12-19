@@ -27,4 +27,6 @@ export default {
 ["reconcileFromStore"]: RegisteredConvexFunction.register({ ...definitions["reconcileFromStore"], handler: forward(definitions["reconcileFromStore"].handler) }),
 ["planReportUsers"]: RegisteredConvexFunction.register({ ...definitions["planReportUsers"], handler: forward(definitions["planReportUsers"].handler) }),
 ["backfillPlans"]: RegisteredConvexFunction.register({ ...definitions["backfillPlans"], handler: forward(definitions["backfillPlans"].handler) }),
+["subscriptionReport"]: RegisteredConvexFunction.register({ ...definitions["subscriptionReport"], handler: forward(definitions["subscriptionReport"].handler) }),
+["reportSubscriptionEvent"]: RegisteredConvexFunction.register({ ...definitions["reportSubscriptionEvent"], handler: forward(definitions["reportSubscriptionEvent"].handler) }),
 } as RegisteredFunctions.FromGroupSpec<typeof import("../../revenuecat.spec")["default"]>;

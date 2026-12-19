@@ -10,5 +10,7 @@ export const planReportUsers = registeredFunctions.planReportUsers;
 export const preparePlanReport = registeredFunctions.preparePlanReport;
 export const reconcileFromStore = registeredFunctions.reconcileFromStore;
 export const reportPlan = registeredFunctions.reportPlan;
+export const reportSubscriptionEvent = registeredFunctions.reportSubscriptionEvent;
 export const sessionUserId = registeredFunctions.sessionUserId;
+export const subscriptionReport = registeredFunctions.subscriptionReport;
 export const syncFromStore = registeredFunctions.syncFromStore;

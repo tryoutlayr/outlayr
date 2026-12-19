@@ -2,7 +2,7 @@ import { FunctionSpec, GroupSpec } from "@confect/core";
 import * as Schema from "effect/Schema";
 
 import { EntitlementHook } from "./mail.spec";
-import { PlanProperties } from "./proAnalytics";
+import { PlanProperties, SubscriptionCapture, SubscriptionWebhook } from "./proAnalytics";
 
 const ReportPage = Schema.Struct({
     continueCursor: Schema.String,
@@ -93,5 +93,19 @@ export default GroupSpec.make()
             name: "backfillPlans",
             args: () => ({ cursor: Schema.optional(Schema.String) }),
             returns: () => Schema.Null,
+        })
+    )
+    .addFunction(
+        FunctionSpec.internalQuery({
+            name: "subscriptionReport",
+            args: () => ({ webhook: SubscriptionWebhook }),
+            returns: () => Schema.NullOr(SubscriptionCapture),
+        })
+    )
+    .addFunction(
+        FunctionSpec.internalAction({
+            name: "reportSubscriptionEvent",
+            args: () => ({ webhook: SubscriptionWebhook }),
+            returns: () => Schema.Boolean,
         })
     );

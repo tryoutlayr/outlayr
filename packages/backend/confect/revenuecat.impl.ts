@@ -1,13 +1,15 @@
 import { PRO_ENTITLEMENT_ID } from "@outlayr/money/contract";
-import { Entitlement } from "@outlayr/money/pro-catalog";
+import { Entitlement, planOfProduct } from "@outlayr/money/pro-catalog";
 import type { RevenueCatSubscriber } from "convex-revenuecat";
 import * as Console from "effect/Console";
+import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
+import { components } from "../convex/_generated/api";
 import refs from "./_generated/refs";
 import { FunctionImpl, GroupImpl } from "./_generated/server";
 import {
@@ -27,11 +29,14 @@ import { revenueCatSecretKey } from "./lib/config";
 import { outboundHttp } from "./lib/http";
 import { afterUpstreamWrite, unsettled } from "./lib/lateWrites";
 import { capturePostHogEvent } from "./lib/posthog";
+import { sha256Hex } from "./lib/sha256Hex";
 import { liveUser, refuseWhileDeleting } from "./lib/syncGuards";
-import { planEventBody, planProperties } from "./proAnalytics";
+import { eventUuid, planEventBody, planProperties, subscriptionCapture, trialOf } from "./proAnalytics";
+import type { SubscriptionWebhook } from "./proAnalytics";
 import { forgetRevokedGrant } from "./referrals";
 import { grantedPro, isPro, listsEntitlement, revenuecat, storeSubscriber, syncLimiter } from "./revenuecat";
 import spec from "./revenuecat.spec";
+import { catalogPrice } from "./stripe";
 
 const decodeSubscriber = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
 const encodeSubscriber = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
@@ -137,10 +142,29 @@ const preparePlanReport = FunctionImpl.make(
     }, Effect.orDie)
 );
 
-const planUnsent = (cause: unknown) =>
-    Console.warn("[revenuecat] plan not sent to PostHog", cause).pipe(Effect.as(false));
+const unsent = (what: string) => (cause: unknown) =>
+    Console.warn(`[revenuecat] ${what} not sent to PostHog`, cause).pipe(Effect.as(false));
 
-const planCaptured = (status: number) => (status >= 200 && status < 300 ? Effect.succeed(true) : planUnsent(status));
+// A capture tied to a person, so a deletion that starts meanwhile still erases what lands upstream.
+const captureForUser = (appUserId: string, what: string, event: Parameters<typeof capturePostHogEvent>[0]) =>
+    capturePostHogEvent(event, PLAN_CAPTURE_TIMEOUT).pipe(
+        afterUpstreamWrite(appUserId, (sent: Option.Option<{ readonly status: number }>) =>
+            Option.exists(sent, unsettled)
+        ),
+        Effect.provide(outboundHttp),
+        Effect.flatMap(
+            Option.match({
+                onNone: () => unsent(what)("POSTHOG_PROJECT_TOKEN is not set"),
+                onSome: ({ status }) => (status >= 200 && status < 300 ? Effect.succeed(true) : unsent(what)(status)),
+            })
+        ),
+        Effect.catchTags({
+            ConfigError: unsent(what),
+            HttpClientError: unsent(what),
+            HttpBodyError: unsent(what),
+            TimeoutError: unsent(what),
+        })
+    );
 
 const reportPlan = FunctionImpl.make(
     spec,
@@ -151,27 +175,82 @@ const reportPlan = FunctionImpl.make(
         if (report === null) {
             return false;
         }
-        return yield* capturePostHogEvent(
-            { distinct_id: appUserId, event: "$set", properties: planEventBody(report) },
-            PLAN_CAPTURE_TIMEOUT
-        ).pipe(
-            afterUpstreamWrite(appUserId, (sent: Option.Option<{ readonly status: number }>) =>
-                Option.exists(sent, unsettled)
-            ),
-            Effect.provide(outboundHttp),
-            Effect.flatMap(
-                Option.match({
-                    onNone: () => planUnsent("POSTHOG_PROJECT_TOKEN is not set"),
-                    onSome: ({ status }) => planCaptured(status),
-                })
-            ),
-            Effect.catchTags({
-                ConfigError: planUnsent,
-                HttpClientError: planUnsent,
-                HttpBodyError: planUnsent,
-                TimeoutError: planUnsent,
-            })
-        );
+        return yield* captureForUser(appUserId, "plan", {
+            distinct_id: appUserId,
+            event: "$set",
+            properties: planEventBody(report),
+        });
+    }, Effect.orDie)
+);
+
+const subscriptionReport = FunctionImpl.make(
+    spec,
+    "subscriptionReport",
+    Effect.fn("RevenueCat.subscriptionReport")(
+        function* subscriptionReport({ webhook }) {
+            const appUserId = webhook.app_user_id;
+            yield* refuseWhileDeleting(appUserId);
+            if (!(yield* sharesAnalytics(appUserId))) {
+                return null;
+            }
+            if (webhook.is_trial_conversion !== true) {
+                return subscriptionCapture(webhook, null);
+            }
+            const ctx = yield* QueryCtx;
+            // The component keeps 30 days of webhooks, longer than any trial, so the trial's purchase is still there.
+            const prior = yield* Effect.promise(() =>
+                ctx.runQuery(components.revenuecat.webhookEvents.listByUser, { appUserId, limit: 200 })
+            );
+            return subscriptionCapture(
+                webhook,
+                trialOf(
+                    webhook,
+                    prior.map(({ payload }) => payload)
+                )
+            );
+        },
+        Effect.catchTags({ AccountDeleting: () => Effect.succeed(null) }),
+        Effect.orDie
+    )
+);
+
+// RevenueCat names a web purchase by its Stripe price id, so only the price's lookup key says what it is. A
+// failed lookup still reports the event, without its plan.
+const stripePlan = (webhook: SubscriptionWebhook) =>
+    webhook.store === "STRIPE" && webhook.product_id != null && planOfProduct(webhook.product_id) === null
+        ? catalogPrice(webhook.product_id).pipe(
+              Effect.map(({ plan }) => plan),
+              Effect.provide(outboundHttp),
+              Effect.catchCause((cause) =>
+                  Console.warn("[revenuecat] Stripe plan lookup failed", cause).pipe(Effect.as(null))
+              )
+          )
+        : Effect.succeed(null);
+
+// The route schedules this only when the component processed the event the first time, so a retried delivery
+// emits nothing. The uuid and $insert_id let PostHog drop a capture this action repeats itself.
+const reportSubscriptionEvent = FunctionImpl.make(
+    spec,
+    "reportSubscriptionEvent",
+    Effect.fn("RevenueCat.reportSubscriptionEvent")(function* reportSubscriptionEvent({ webhook }) {
+        const { runQuery } = yield* QueryRunner;
+        const report = yield* runQuery(refs.internal.revenuecat.subscriptionReport, { webhook });
+        if (report === null) {
+            return false;
+        }
+        const plan = (yield* stripePlan(webhook)) ?? report.properties;
+        return yield* captureForUser(webhook.app_user_id, report.event, {
+            distinct_id: webhook.app_user_id,
+            event: report.event,
+            properties: {
+                ...report.properties,
+                period: plan.period,
+                tier: plan.tier,
+                $insert_id: webhook.id,
+            },
+            timestamp: DateTime.formatIso(DateTime.makeUnsafe(webhook.event_timestamp_ms)),
+            uuid: eventUuid(yield* sha256Hex(`revenuecat:${webhook.id}`)),
+        });
     }, Effect.orDie)
 );
 
@@ -316,5 +395,7 @@ export default GroupImpl.make(spec).pipe(
     Layer.provide(planReportUsers),
     Layer.provide(backfillPlans),
     Layer.provide(syncFromStore),
+    Layer.provide(subscriptionReport),
+    Layer.provide(reportSubscriptionEvent),
     GroupImpl.finalize
 );

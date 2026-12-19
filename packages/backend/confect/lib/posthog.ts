@@ -21,6 +21,8 @@ interface CaptureEvent {
     distinct_id: string;
     event: string;
     properties: object;
+    timestamp?: string;
+    uuid?: string;
 }
 
 export const capturePostHogEvent = Effect.fn("PostHog.capture")(function* capturePostHogEvent(

@@ -129,6 +129,7 @@ describe("the plan in PostHog", () => {
     };
 
     const stubPostHog = () => {
+        // Subscription events go to the same endpoint; these tests follow the plan's $set only.
         const captures: { body: unknown; url: string }[] = [];
         vi.stubGlobal(
             "fetch",
@@ -136,7 +137,10 @@ describe("the plan in PostHog", () => {
                 if (!String(input).includes("/i/v0/e/")) {
                     return Response.json({ errors: [], success: true });
                 }
-                captures.push({ body: JSON.parse(String(init?.body)), url: String(input) });
+                const body: unknown = JSON.parse(String(init?.body));
+                if (typeof body === "object" && body !== null && "event" in body && body.event === "$set") {
+                    captures.push({ body, url: String(input) });
+                }
                 return Response.json({ status: 1 });
             })
         );
@@ -304,6 +308,138 @@ describe("the plan in PostHog", () => {
         await t.finishAllScheduledFunctions(vi.runAllTimers);
 
         expect(captures).toStrictEqual([]);
+    });
+});
+
+type WebhookEvent = ReturnType<typeof initialPurchase>["event"] & Readonly<Record<string, unknown>>;
+
+describe("subscription events in PostHog", () => {
+    afterEach(() => {
+        vi.useRealTimers();
+        vi.unstubAllEnvs();
+        vi.unstubAllGlobals();
+    });
+
+    const deliver = (t: ReturnType<typeof convexTest>, event: WebhookEvent) =>
+        t.fetch(WEBHOOK_PATH, {
+            body: JSON.stringify({ api_version: "1.0", event }),
+            headers: { Authorization: `Bearer ${process.env.REVENUECAT_WEBHOOK_AUTH}` },
+            method: "POST",
+        });
+
+    const sharingUser = async () => {
+        vi.useFakeTimers();
+        const t = convexTest(schema, modules);
+        rateLimiterTest.register(t);
+        revenuecatTest.register(t);
+        workpoolTest.register(t, "emailPool");
+        const identity = await seedAuthUser(t);
+        await authenticatedAs(t, identity).mutation(api.analyticsChoices.set, {
+            deviceId: "device-1",
+            profileId: "profile-1",
+            share: true,
+        });
+        vi.stubEnv("POSTHOG_PROJECT_TOKEN", "phc_test");
+        const captures: { event: string; properties: Record<string, unknown>; uuid?: string }[] = [];
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(async (input: URL, init?: RequestInit) => {
+                if (String(input).includes("/i/v0/e/")) {
+                    captures.push(JSON.parse(String(init?.body)));
+                }
+                if (String(input).endsWith("/v1/prices/price_web_banking_annual")) {
+                    return Response.json({
+                        currency: "usd",
+                        lookup_key: "v2_pro_banking_annual_usd_5699",
+                        unit_amount: 5699,
+                    });
+                }
+                return Response.json({ status: 1 });
+            })
+        );
+        const trial = {
+            ...initialPurchase(identity.userId, { environment: "PRODUCTION" }).event,
+            country_code: "CA",
+            expiration_at_ms: Date.now() + 14 * 86_400_000,
+            id: `evt-trial-${identity.userId}`,
+            period_type: "TRIAL",
+            price: 0,
+            product_id: "com.tryoutlayr.app.pro.v2.annual.trial14d",
+        };
+        const drain = () => t.finishAllScheduledFunctions(() => vi.advanceTimersByTime(1000));
+        const subscriptionCaptures = () => captures.filter(({ event }) => event.startsWith("subscription_"));
+        return { deliver: (event: WebhookEvent) => deliver(t, event), drain, subscriptionCaptures, trial };
+    };
+
+    it("counts a retried delivery of one RevenueCat event once", async () => {
+        const user = await sharingUser();
+
+        await user.deliver(user.trial);
+        await user.drain();
+        await user.deliver(user.trial);
+        await user.drain();
+
+        const sent = user.subscriptionCaptures();
+        expect(sent).toHaveLength(1);
+        expect(sent[0]).toMatchObject({
+            event: "subscription_trial_started",
+            properties: {
+                $insert_id: user.trial.id,
+                country: "CA",
+                period: "annual",
+                store: "app_store",
+                tier: "pro",
+                trial_days: 14,
+            },
+        });
+        expect(sent[0]?.uuid).toMatch(/^[0-9a-f-]{36}$/u);
+    });
+
+    it("names a web renewal's plan from its Stripe price, which RevenueCat reports instead of a product", async () => {
+        const user = await sharingUser();
+        vi.stubEnv("STRIPE_SECRET_KEY", "sk_test");
+
+        await user.deliver({
+            ...user.trial,
+            period_type: "NORMAL",
+            price: 56.99,
+            product_id: "price_web_banking_annual",
+            store: "STRIPE",
+            type: "RENEWAL",
+        });
+        await user.drain();
+
+        expect(user.subscriptionCaptures()).toMatchObject([
+            {
+                event: "subscription_renewed",
+                properties: { period: "annual", price_usd: 56.99, store: "stripe", tier: "pro_banking" },
+            },
+        ]);
+    });
+
+    it("gives a conversion the trial length of the purchase it converts", async () => {
+        const user = await sharingUser();
+        await user.deliver(user.trial);
+        await user.drain();
+
+        await user.deliver({
+            ...user.trial,
+            event_timestamp_ms: user.trial.expiration_at_ms,
+            expiration_at_ms: user.trial.expiration_at_ms + 365 * 86_400_000,
+            id: `${user.trial.id}-converted`,
+            is_trial_conversion: true,
+            period_type: "NORMAL",
+            price: 34.99,
+            purchased_at_ms: user.trial.expiration_at_ms,
+            transaction_id: `${user.trial.transaction_id}-2`,
+            type: "RENEWAL",
+        });
+        await user.drain();
+
+        expect(user.subscriptionCaptures().at(-1)).toMatchObject({
+            event: "subscription_trial_converted",
+            properties: { price_usd: 34.99, trial_days: 14 },
+        });
     });
 });
 

@@ -22,6 +22,7 @@ import { revenueCatWebhookAuth, siteUrl } from "../confect/lib/config";
 import { runEdge, runEdgeSync } from "../confect/lib/runEdge";
 import { sha256Hex } from "../confect/lib/sha256Hex";
 import { mcp } from "../confect/mcp";
+import { SUBSCRIPTION_WEBHOOK_TYPES, SubscriptionWebhook } from "../confect/proAnalytics";
 import { revenuecat } from "../confect/revenuecat";
 import { receiveInbound } from "../confect/webhooks";
 import { components, internal } from "./_generated/api";
@@ -62,6 +63,8 @@ const WebhookCustomer = Schema.Struct({
     redeemed_from: Schema.optional(Schema.Unknown),
 });
 const hasPayload = Schema.is(Schema.Struct({ payload: WebhookCustomer }));
+const firstProcessed = Schema.is(Schema.Struct({ processed: Schema.Literal(true) }));
+const decodeSubscriptionWebhook = Schema.decodeUnknownOption(SubscriptionWebhook);
 const isRefundPrice = Schema.is(Schema.Number.check(Schema.isLessThan(0)));
 const processWebhook = getFunctionAddress(components.revenuecat.webhooks.process).reference;
 
@@ -106,6 +109,18 @@ http.route({
                 throw skipped;
             }
             const result = await ctx.runMutation(ref, ...args);
+            // The component answers `processed: false` to a delivery it has already stored, so retries report nothing.
+            const subscriptionEvent =
+                getFunctionAddress(ref).reference === processWebhook &&
+                firstProcessed(result) &&
+                SUBSCRIPTION_WEBHOOK_TYPES.has(String(payload?.type))
+                    ? decodeSubscriptionWebhook(payload)
+                    : Option.none();
+            if (Option.isSome(subscriptionEvent) && (await authUserById(ctx, subscriptionEvent.value.app_user_id))) {
+                await ctx.scheduler.runAfter(0, internal.revenuecat.reportSubscriptionEvent, {
+                    webhook: subscriptionEvent.value,
+                });
+            }
             await Promise.all(
                 ids.map(async (appUserId) => {
                     if (!(await authUserById(ctx, appUserId))) {
