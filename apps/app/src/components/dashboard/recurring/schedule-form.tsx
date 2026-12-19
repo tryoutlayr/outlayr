@@ -31,8 +31,6 @@ import { FormShell, usePhoneDialog } from "./dialog-shell";
 import { useDay, useRepeatText } from "./parts";
 import { AccountPick, CategoryPick } from "./picks";
 
-export { AccountPick } from "./picks";
-
 const suffixOf = (rule: string) => {
     switch (rule) {
         case "one": {

@@ -68,7 +68,7 @@ function groupRows(rows: readonly UpcomingRow[], today: string): AgendaGroup[] {
         const { day } = row.charge;
         if (row.group === "later") {
             add("later", () => ({ key: "later", kind: "later", month: null }), row);
-        } else if (day <= today) {
+        } else if (row.due) {
             add("due", () => ({ key: "due", kind: "due", month: null }), row);
         } else if (day.slice(0, 7) === month) {
             add(`rest:${month}`, () => ({ key: `rest:${month}`, kind: "rest", month }), row);
@@ -260,6 +260,7 @@ function AgendaRow({
     const repeat = useRepeatText();
     const accountName = useAccountName();
     const categoryLook = useCategoryLook();
+    const cash = useScheduleMoney();
     const mainRef = useRef<HTMLButtonElement>(null);
     const panelId = useId();
     const { charge, schedule } = row;
@@ -297,7 +298,16 @@ function AgendaRow({
                         render={
                             <button
                                 aria-current={selected ? "true" : undefined}
-                                aria-label={`${schedule.name}, ${category}, ${days.day(day, ledger.today)}`}
+                                aria-label={[
+                                    schedule.name,
+                                    category,
+                                    days.day(day, ledger.today),
+                                    late > 0 ? copy.timeline.daysLate({ count: late }).value : null,
+                                    today ? copy.groups.today.value : null,
+                                    cash.original(schedule, schedule.seed.income ? "always" : "auto"),
+                                ]
+                                    .filter(Boolean)
+                                    .join(", ")}
                                 className={MAIN}
                                 data-recurring-opener={rowKey}
                                 data-row-main
