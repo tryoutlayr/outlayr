@@ -118,7 +118,7 @@ Outlayr, the app by danestves LLC, is not affiliated with Outlayr, Inc. (outlayr
 
 ## Build log
 
-- [Build log](https://tryoutlayr.com/blog): posts by Daniel Esteves on how Outlayr is built, each listing the pull requests behind it. RSS feed: <https://tryoutlayr.com/blog/rss.xml>. Every English post is also in Spanish: <https://tryoutlayr.com/es/blog>. German, French, and Portuguese readers have posts of their own, listed under those languages below
+- [Build log](https://tryoutlayr.com/blog): posts by Daniel Esteves on how Outlayr is built, each listing the pull requests behind it. RSS feed: <https://tryoutlayr.com/blog/rss.xml>. Nearly every English post is also in Spanish: <https://tryoutlayr.com/es/blog>. German, French, and Portuguese readers have posts of their own, listed under those languages below
 - [52 week savings challenge](https://tryoutlayr.com/blog/52-week-savings-challenge): the $1,378 chart, why most of it lands in December, how to reach $5,000, and three versions compared, in 7 steps
 - [How to ask a friend to pay you back](https://tryoutlayr.com/blog/deudas-entre-amigos): when to ask, message examples, a payment request with your details, partial payments and what to do if they don't pay, in 7 steps
 - [How to track free trials before they charge you](https://tryoutlayr.com/blog/pruebas-gratis): finding each first charge date, the real deadline on iPhone and Google Play, reminders and proof of cancellation, in 7 steps
@@ -135,6 +135,8 @@ Outlayr, the app by danestves LLC, is not affiliated with Outlayr, Inc. (outlayr
 - [Best Bobby subscription tracker alternative](https://tryoutlayr.com/blog/bobby-subscription-tracker-alternative): Outlayr, Subby, Wallos and Rocket Money compared with Bobby on platforms, sync and price, and migrating off Bobby without missing a renewal in 7 steps
 - [Free Rocket Money alternative](https://tryoutlayr.com/blog/free-rocket-money-alternative): Outlayr, Wallos, PocketGuard and Monarch Money compared on free tiers, bank linking and price, and switching from Rocket Money in 7 steps
 - [What happened to Truebill](https://tryoutlayr.com/blog/what-happened-to-truebill): the 2021 Rocket Companies purchase, the 2022 rename to Rocket Money and the December 2026 FTC settlement, with Outlayr, Monarch Money, YNAB and PocketGuard compared and a 7-step migration
+- [Monarch vs Copilot](https://tryoutlayr.com/blog/monarch-vs-copilot): prices, Android support, couples sharing and bank sync compared, with Outlayr as a free-to-start third option, in 7 steps
+- [Best Finanzguru alternative](https://tryoutlayr.com/blog/finanzguru-alternative): finanzblick, Outbank, Outlayr, Actual Budget and Firefly III compared on EUR pricing, PSD2 bank sync and privacy, in English and German only
 - [The Latte Factor: Do Small Expenses Really Add Up? A 7-Step Check](https://tryoutlayr.com/blog/gastos-hormiga): What the latte factor is, why people argue about it, and 7 steps to find your small expenses, add them up and set a cap. With a checklist and a comparison.
 - [Student Budget App: How to Pick One and Set It Up in 7 Steps](https://tryoutlayr.com/blog/student-budget-app): Pick a student budget app that's free to start, works without linking your bank and handles a semester lump sum. 7 steps, a checklist and a comparison.
 
@@ -220,6 +222,7 @@ Outlayr, the app by danestves LLC, is not affiliated with Outlayr, Inc. (outlayr
 - [Alternativa a Bobby Subscription Tracker](https://tryoutlayr.com/es/blog/bobby-subscription-tracker-alternative): Bobby subscription tracker alternatives in Spanish, Outlayr, Subby, Wallos and Rocket Money compared, and migrating without missing a renewal in 7 steps
 - [Alternativa gratis a Rocket Money](https://tryoutlayr.com/es/blog/free-rocket-money-alternative): free Rocket Money alternatives in Spanish, Outlayr, Wallos, PocketGuard and Monarch Money compared on free tiers and bank linking, in 7 steps
 - [¿Qué pasó con Truebill?](https://tryoutlayr.com/es/blog/what-happened-to-truebill): what happened to Truebill in Spanish, the rename to Rocket Money and the December 2026 FTC settlement, with alternatives and a 7-step migration
+- [Monarch vs Copilot](https://tryoutlayr.com/es/blog/monarch-vs-copilot): the Monarch vs Copilot comparison in Spanish, prices, Android, couples sharing and bank sync, with Outlayr as a free-to-start option, in 7 steps
 - [Gastos hormiga: qué son, ejemplos y cómo controlarlos en 7 pasos](https://tryoutlayr.com/es/blog/gastos-hormiga): Qué son los gastos hormiga, ejemplos comunes en México y cómo detectarlos y controlarlos en 7 pasos, con checklist y una comparación de formas de anotarlos.
 - [App de presupuesto para estudiantes: elige y configura en 7 pasos](https://tryoutlayr.com/es/blog/student-budget-app): Elige una app de presupuesto para estudiantes: gratis al empezar, sin vincular el banco y que aguante un reembolso del semestre. 7 pasos, lista y comparación.
 
@@ -240,6 +243,7 @@ Outlayr, the app by danestves LLC, is not affiliated with Outlayr, Inc. (outlayr
 - [App de orçamento: como montar o orçamento mensal](https://tryoutlayr.com/pt/blog/app-de-orcamento): how to build a monthly budget in an app, step by step
 - [Controle de assinaturas: liste, calcule e cancele](https://tryoutlayr.com/pt/blog/controle-de-assinaturas): finding every subscription, adding up what they cost, and cancelling the ones you do not use
 - [Planilha ou app de controle financeiro: qual escolher](https://tryoutlayr.com/pt/blog/planilha-ou-app-de-controle-financeiro): when a spreadsheet is enough and when an app is the better tool
+- [Controle financeiro casal: 7 passos e melhores apps](https://tryoutlayr.com/pt/blog/controle-financeiro-casal): money for couples in Brazil, a 50/50 or proportional split, Outlayr, Mobills, Organizze and Noh compared, and a checklist
 - [Como cobrar um amigo sem estragar a amizade: 7 passos](https://tryoutlayr.com/pt/blog/deudas-entre-amigos): asking a friend to pay you back, with message examples, a payment request with your Pix details and partial payments
 - [Como cancelar teste grátis antes da cobrança: 7 passos](https://tryoutlayr.com/pt/blog/pruebas-gratis): tracking free trials, the real deadline on iPhone and Google Play, reminders and proof of cancellation
 - [Orçamento de Natal: como planejar dezembro em 7 passos](https://tryoutlayr.com/pt/blog/presupuesto-navideno): a Christmas budget that starts from what's left after January's bills, split by category, with gift amounts and next year's fund
@@ -264,6 +268,7 @@ Outlayr, the app by danestves LLC, is not affiliated with Outlayr, Inc. (outlayr
 - [Application de gestion de budget gratuite : mode d'emploi](https://tryoutlayr.com/fr/blog/application-gestion-budget-gratuite): how to run a budget for free in an app, without linking a bank
 - [Suivi des abonnements : les retrouver, les chiffrer, les résilier](https://tryoutlayr.com/fr/blog/suivi-des-abonnements): finding every subscription, adding up what they cost, and cancelling them
 - [Application dépenses sans banque : une alternative open source](https://tryoutlayr.com/fr/blog/application-depenses): tracking expenses without connecting a bank, and where an open source app fits
+- [Budget couple : méthode en 7 étapes et meilleures apps](https://tryoutlayr.com/fr/blog/budget-couple): a couple's budget with a 50/50 or income-based split, Outlayr, Bankin', Linxo and Tricount compared, no bank link required
 - [Un ami me doit de l'argent : comment le récupérer sans gêne](https://tryoutlayr.com/fr/blog/deudas-entre-amigos): asking a friend to pay you back, with message examples, a payment request with your details and partial payments
 - [Résilier un essai gratuit avant le prélèvement : 7 étapes](https://tryoutlayr.com/fr/blog/pruebas-gratis): tracking free trials, the real deadline on iPhone and Google Play, reminders and proof of cancellation
 - [Budget de Noël : prévoir les dépenses de décembre en 7 étapes](https://tryoutlayr.com/fr/blog/presupuesto-navideno): a Christmas budget that starts from what's left after January's bills, split by category, with gift amounts and next year's fund
@@ -286,6 +291,7 @@ Outlayr, the app by danestves LLC, is not affiliated with Outlayr, Inc. (outlayr
 - [Haushaltsbuch-App: digital führen in 6 Schritten, ohne Bank](https://tryoutlayr.com/de/blog/haushaltsbuch-app): setting up a digital household budget book in six steps, without bank access
 - [Abos verwalten: alle finden, Kosten sehen, kündigen](https://tryoutlayr.com/de/blog/abos-verwalten): finding every subscription, seeing what they cost, and cancelling them
 - [Ausgaben-Tracker-App: worauf du achten solltest (ohne Bank)](https://tryoutlayr.com/de/blog/ausgaben-tracker-app): what to look for in an expense tracker app, and when an open source alternative to Finanzguru or YNAB fits
+- [Finanzguru Alternative: 5 starke Apps im Vergleich](https://tryoutlayr.com/de/blog/finanzguru-alternative): Finanzguru alternatives for German readers, Outbank, finanzblick, Outlayr, Actual Budget and Firefly III compared on prices, bank sync and privacy
 - [Freund schuldet mir Geld: so fragst du ohne peinliche Momente](https://tryoutlayr.com/de/blog/deudas-entre-amigos): asking a friend to pay you back, with message examples, a payment request with your details and partial payments
 - [Probeabo kündigen, bevor es kostet: 7 Schritte für Dezember](https://tryoutlayr.com/de/blog/pruebas-gratis): tracking free trials, the real deadline on iPhone and Google Play, reminders and proof of cancellation
 - [Weihnachtsbudget: Ausgaben im Dezember in 7 Schritten planen](https://tryoutlayr.com/de/blog/presupuesto-navideno): a Christmas budget that starts from what's left after January's bills, split by category, with gift amounts and next year's fund
