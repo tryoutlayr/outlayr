@@ -28,7 +28,7 @@ export const PAGES_UPDATED = {
     "/": new Date(Date.UTC(2026, 11, 13)),
     "/about": new Date(Date.UTC(2026, 11, 5)),
     "/brand": new Date(Date.UTC(2026, 11, 5)),
-    "/faq": new Date(Date.UTC(2026, 11, 9)),
+    "/faq": new Date(Date.UTC(2026, 11, 19)),
     "/open": new Date(Date.UTC(2026, 10, 19)),
     "/pricing": new Date(Date.UTC(2026, 11, 13)),
     "/support": new Date(Date.UTC(2026, 10, 21)),
