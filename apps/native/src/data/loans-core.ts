@@ -1,3 +1,4 @@
+import { accountBalance } from "@outlayr/money/account-balance";
 import { decimalsFor } from "@outlayr/money/currency";
 import { splitLoanPayment } from "@outlayr/money/loan";
 import type { LoanPayment, LoanTerms } from "@outlayr/money/loan";
@@ -16,12 +17,19 @@ import type { Database } from "@/db/client";
 import { installmentPlans, transactionSplits, transactions, transfers } from "@/db/schema";
 import { transaction } from "@/db/transaction";
 
-import { settledBalanceAt } from "./accounts";
 import { getAccountById } from "./accounts-core";
 import type { Account } from "./accounts-core";
+import { settledAccountCellQuery, toCurrencyCells } from "./cell-query";
 import { tombstone } from "./deletion-plan";
 import { ledgerZoneOf } from "./ledger-zone";
 import { getTransactionById, transactionsRepo } from "./transactions-core";
+import {
+    settledOutsideMoveQuery,
+    settledOutsidePaymentQuery,
+    settledTransferInboundQuery,
+    settledTransferOutboundQuery,
+    toTransferCell,
+} from "./transfer-cells";
 import { stageTransfer } from "./transfers-core";
 import { loadValuationIn } from "./valuation-source";
 
@@ -155,14 +163,28 @@ const loanState = Effect.fn("Loans.loanState")(function* loanState(db: Database,
     const zone = yield* ledgerZoneOf(db).pipe(Effect.mapError(asLoansError("read")));
     const calendar = zonedCalendar(zone);
     const valuation = yield* loadValuationIn(db, loan.currency).pipe(Effect.mapError(asLoansError("read")));
-    const balance = yield* settledBalanceAt(db, loan, valuation, at, zone).pipe(Effect.mapError(asLoansError("read")));
+    // Importing the account hooks here would pull the pending-write drain back into itself.
+    const entries = yield* query("read", () => settledAccountCellQuery(db, loan.id, at, undefined, zone));
+    const outbound = yield* query("read", () => settledTransferOutboundQuery(db, loan.id, at, undefined, zone));
+    const inbound = yield* query("read", () => settledTransferInboundQuery(db, loan.id, at, undefined, zone));
+    const outside = yield* query("read", () => settledOutsidePaymentQuery(db, loan.id, at, undefined, zone));
+    const moves = yield* query("read", () => settledOutsideMoveQuery(db, loan.id, at, undefined, zone));
+    const balance = accountBalance(
+        loan,
+        [
+            ...toCurrencyCells(entries),
+            ...outbound.map((row) => toTransferCell(row, false)),
+            ...[...inbound, ...outside, ...moves].map((row) => toTransferCell(row, true)),
+        ],
+        valuation.rates
+    );
     const rows = yield* query("read", () => liveLoanPayments(db, loan));
     const trackedDay = calendar.dayKey(loan.initialBalanceDate.getTime());
     const payments = rows.filter((payment) => calendar.dayKey(payment.date.getTime()) >= trackedDay);
     return {
         account: loan,
         calendar,
-        owed: roundMoney(Math.max(0, -balance.value), decimalsFor(loan.currency)),
+        owed: roundMoney(Math.max(0, -balance.total), decimalsFor(loan.currency)),
         payments,
         terms: termsOf(loan, calendar),
         trackedSince: loan.initialBalanceDate,
@@ -227,32 +249,35 @@ export interface RecordLoanPaymentInput {
     note?: string;
 }
 
+export const recordLoanPaymentInTransaction = Effect.fn("Loans.recordPaymentInTransaction")(
+    function* recordLoanPaymentInTransaction(db: Database, input: RecordLoanPaymentInput, now?: Date) {
+        const operation: LoanOperation = "record-payment";
+        const loan = yield* requireLoan(operation, db, input.loanId);
+        if (input.fromAccountId === input.loanId) {
+            return yield* new LoansError({ operation, reason: "same-account" });
+        }
+        const from = yield* read(operation, () => getAccountById(db, input.fromAccountId));
+        if (from === null) {
+            return yield* new LoansError({ operation, reason: "from-missing" });
+        }
+        if (from.currency !== loan.currency) {
+            return yield* new LoansError({ operation, reason: "currency-mismatch" });
+        }
+        const state = yield* loanState(db, loan, now ?? (yield* DateTime.nowAsDate));
+        const staged = yield* stageLoanPayment(operation, db, loan, from, input, state.owed);
+        yield* staged.write.pipe(Effect.mapError(asLoansError(operation)));
+        return staged.id;
+    }
+);
+
 export const recordLoanPayment = Effect.fn("Loans.recordPayment")(function* recordLoanPayment(
     db: Database,
     input: RecordLoanPaymentInput
 ) {
-    const operation: LoanOperation = "record-payment";
     return yield* transaction(
         db,
-        Effect.gen(function* write() {
-            const loan = yield* requireLoan(operation, db, input.loanId);
-            if (input.fromAccountId === input.loanId) {
-                return yield* new LoansError({ operation, reason: "same-account" });
-            }
-            const from = yield* read(operation, () => getAccountById(db, input.fromAccountId));
-            if (from === null) {
-                return yield* new LoansError({ operation, reason: "from-missing" });
-            }
-            if (from.currency !== loan.currency) {
-                return yield* new LoansError({ operation, reason: "currency-mismatch" });
-            }
-            const now = yield* DateTime.nowAsDate;
-            const state = yield* loanState(db, loan, now);
-            const staged = yield* stageLoanPayment(operation, db, loan, from, input, state.owed);
-            yield* staged.write.pipe(Effect.mapError(asLoansError(operation)));
-            return staged.id;
-        }),
-        (cause) => new LoansError({ cause, operation })
+        recordLoanPaymentInTransaction(db, input),
+        (cause) => new LoansError({ cause, operation: "record-payment" })
     );
 });
 

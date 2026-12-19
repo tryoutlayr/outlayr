@@ -1,3 +1,6 @@
+import { isPerson } from "@outlayr/money/account-kind";
+import { decimalsFor } from "@outlayr/money/currency";
+import { loanStanding } from "@outlayr/money/loan";
 import { occurrenceId, occurrenceSlot } from "@outlayr/money/occurrence";
 import { anchorDayOf, RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { zonedCalendar } from "@outlayr/money/zoned-calendar";
@@ -19,6 +22,7 @@ import { autologSourceOf } from "@/lib/queue-file";
 import type { ClaimedWrites, PendingWrite } from "@/lib/queue-file";
 
 import { accountsRepo, getAccountById } from "./accounts-core";
+import type { Account } from "./accounts-core";
 import { Meta } from "./app-meta-core";
 import {
     countAutologEntry,
@@ -35,10 +39,13 @@ import { captureEntrySaved, usualCardFee } from "./entry-filed-core";
 import { inboundEntryId } from "./inbound-entry-id";
 import { readPlans } from "./installments-core";
 import { ledgerZoneOf } from "./ledger-zone";
+import { readLoan, recordLoanPaymentInTransaction } from "./loans-core";
 import {
     alreadyApplied,
     AMOUNT_EPSILON,
+    canPayLoan,
     decidePendingWrite,
+    LOAN_PREFIX,
     matchInstallmentPlan,
     readDebt,
     readNotification,
@@ -46,10 +53,16 @@ import {
     settleWindow,
     WALLET_DEDUPE_WINDOW_MS,
 } from "./pending-write-decision";
-import type { PendingWriteDecision, PendingWriteFacts, SettledOccurrence } from "./pending-write-decision";
+import type {
+    AutopayInstallment,
+    PendingWriteDecision,
+    PendingWriteFacts,
+    SettledOccurrence,
+} from "./pending-write-decision";
 import { backfillInTransaction } from "./recurrence-backfill";
 import { readRemoteEnrichment } from "./settings-core";
 import { transactionsRepo } from "./transactions-core";
+import { savedTransfer } from "./transfers-core";
 import { rememberCard, rememberNotification, rememberRepriced, rememberWalletEntry } from "./wallet-state-core";
 
 const PendingWritesOperation = Schema.Literals(["read", "write", "account", "claim", "release"]);
@@ -66,9 +79,9 @@ class PendingWritesError extends Schema.TaggedError<PendingWritesError>()("Pendi
 const attempt = <A>(operation: typeof PendingWritesOperation.Type, run: () => PromiseLike<A>) =>
     Effect.tryPromise({ catch: (cause) => new PendingWritesError({ cause, operation }), try: run });
 
-const listBanks = (db: Database) =>
+const listActive = (db: Database) =>
     accountsRepo
-        .listBanks(db)
+        .listActive(db)
         .pipe(Effect.mapError((cause) => new PendingWritesError({ cause, operation: "account" })));
 
 const attemptSync = <A>(operation: typeof PendingWritesOperation.Type, run: () => A) =>
@@ -94,7 +107,9 @@ export const writeIdsByTransaction = Effect.fn("PendingWrites.writeIdsByTransact
     db: SpendDb
 ) {
     const ledger = yield* readLedger(db);
-    return new Map(ledger.map((entry) => [entry.txId, entry.id]));
+    return new Map(
+        ledger.filter((entry) => !entry.txId.startsWith(LOAN_PREFIX)).map((entry) => [entry.txId, entry.id])
+    );
 });
 
 const readLedger = (db: SpendDb) => Meta.get(db, "pendingWriteLedger");
@@ -161,7 +176,7 @@ export const pendingWriteTxId = Effect.fn("PendingWrites.pendingWriteTxId")(func
 ) {
     const ledger = yield* readLedger(db);
     const entry = ledger.find((kept) => kept.id === id);
-    return entry && (yield* stillOnLedger(db, entry.txId)) ? entry.txId : null;
+    return entry && !entry.txId.startsWith(LOAN_PREFIX) && (yield* stillOnLedger(db, entry.txId)) ? entry.txId : null;
 });
 
 interface DrainResult {
@@ -215,7 +230,7 @@ const filedRows = Effect.fn("PendingWrites.filedRows")(function* filedRows(db: D
     if (ids.length === 0) {
         return [];
     }
-    return yield* attempt("read", () =>
+    const rows = yield* attempt("read", () =>
         db
             .select({
                 accountId: transactions.accountId,
@@ -231,6 +246,27 @@ const filedRows = Effect.fn("PendingWrites.filedRows")(function* filedRows(db: D
             .from(transactions)
             .where(and(inArray(transactions.id, ids), isNull(transactions.deletedAt)))
     );
+    for (const id of ids) {
+        if (!id.startsWith(LOAN_PREFIX)) {
+            continue;
+        }
+        const payment = yield* attemptSync("read", () => savedTransfer(db, id.slice(LOAN_PREFIX.length)));
+        if (payment) {
+            rows.push({
+                accountId: payment.fromAccountId,
+                amount: payment.sent,
+                currency: payment.fromCurrency,
+                date: payment.date,
+                id,
+                income: false,
+                note: payment.note,
+                recurringType: RECURRING_TYPE.none,
+                // Never a reversal target: a cancelled debit leaves the payment for the user to unlink.
+                unreviewed: false,
+            });
+        }
+    }
+    return rows;
 });
 
 const openSubscriptions = (db: Database, write: PendingWrite) => {
@@ -265,14 +301,53 @@ const openSubscriptions = (db: Database, write: PendingWrite) => {
     );
 };
 
+const openLoans = Effect.fn("PendingWrites.openLoans")(function* openLoans(
+    db: Database,
+    accounts: readonly Account[],
+    write: PendingWrite,
+    now: Date
+) {
+    const loans: AutopayInstallment[] = [];
+    if (!canPayLoan(write)) {
+        return loans;
+    }
+    for (const loan of accounts) {
+        if (loan.loanTermMonths === null || !loan.loanAutopay || loan.loanFromAccountId === loan.id) {
+            continue;
+        }
+        const from = accounts.find((account) => account.id === loan.loanFromAccountId);
+        if (!from || from.currency !== loan.currency) {
+            continue;
+        }
+        const state = yield* readLoan(db, loan.id, now);
+        // A payment before tracking began would never advance the installment.
+        if (!state || state.calendar.dayKey(write.date) < state.calendar.dayKey(state.trackedSince.getTime())) {
+            continue;
+        }
+        const { next } = loanStanding({ ...state, decimals: decimalsFor(loan.currency), today: now });
+        if (next && next.principal > 0) {
+            loans.push({
+                amount: next.amount,
+                currency: loan.currency,
+                due: next.due,
+                fromAccountId: from.id,
+                loanId: loan.id,
+            });
+        }
+    }
+    return loans;
+});
+
 const gatherFacts = Effect.fn("PendingWrites.gatherFacts")(function* gatherFacts(
     db: Database,
     write: PendingWrite,
-    batch: Batch
+    batch: Batch,
+    now: Date
 ) {
+    const accounts = yield* listActive(db);
     return {
         ...batch,
-        banks: yield* listBanks(db),
+        banks: accounts.filter((account) => !isPerson(account)),
         cards: yield* Meta.get(db, "walletCards"),
         category: {
             fallback: yield* firstCategory(db, write.income),
@@ -282,6 +357,7 @@ const gatherFacts = Effect.fn("PendingWrites.gatherFacts")(function* gatherFacts
         deviceCurrency: firstLocale()?.currencyCode ?? null,
         filed: yield* filedRows(db, batch.ledger),
         ledgerCurrency: yield* Meta.get(db, "currency"),
+        loans: yield* openLoans(db, accounts, write, now),
         subscriptions: yield* openSubscriptions(db, write),
     } satisfies PendingWriteFacts;
 });
@@ -332,20 +408,81 @@ const writeLanding = Effect.fn("PendingWrites.writeLanding")(function* writeLand
     return written ? { ...written, currency } : null;
 });
 
-const decide = Effect.fn("PendingWrites.decide")(
-    function* decide(db: Database, write: PendingWrite, batch: Batch, now: Date) {
-        const decision = decidePendingWrite(write, yield* gatherFacts(db, write, batch), yield* ledgerZoneOf(db));
-        if (decision.kind !== "land") {
-            return decision;
-        }
-        if (isDismissedPurchase(write)) {
-            return decision.otherwise;
-        }
-        const occurrence = yield* writeLanding(db, decision, now);
-        return occurrence ? ({ filing: decision.filing, kind: "settle", occurrence } as const) : decision.otherwise;
-    },
-    (effect, db) => transaction(db, effect, (cause) => new PendingWritesError({ cause, operation: "write" }))
-);
+const decideInTransaction = Effect.fn("PendingWrites.decideInTransaction")(function* decideInTransaction(
+    db: Database,
+    write: PendingWrite,
+    batch: Batch,
+    now: Date,
+    expected?: Extract<PendingWriteDecision, { kind: "loan" }>
+) {
+    const facts = yield* gatherFacts(db, write, batch, now);
+    const zone = yield* ledgerZoneOf(db);
+    let decision = decidePendingWrite(write, facts, zone);
+    if (
+        expected &&
+        decision.kind === "loan" &&
+        (decision.loanId !== expected.loanId || decision.fromAccountId !== expected.fromAccountId)
+    ) {
+        decision = decidePendingWrite(write, { ...facts, loans: [] }, zone);
+    }
+    if (decision.kind !== "land") {
+        return decision;
+    }
+    if (isDismissedPurchase(write)) {
+        return decision.otherwise;
+    }
+    const occurrence = yield* writeLanding(db, decision, now);
+    return occurrence ? ({ filing: decision.filing, kind: "settle", occurrence } as const) : decision.otherwise;
+});
+
+const writeError = (cause: unknown) => new PendingWritesError({ cause, operation: "write" });
+
+const decide = Effect.fn("PendingWrites.decide")(function* decide(
+    db: Database,
+    write: PendingWrite,
+    batch: Batch,
+    now: Date
+) {
+    const decision = yield* transaction(db, decideInTransaction(db, write, batch, now), writeError);
+    if (decision.kind !== "loan") {
+        return decision;
+    }
+    return yield* transaction(
+        db,
+        Effect.gen(function* payLoan() {
+            // A manual payment or an account edit can change which installment is due between transactions.
+            const ledger = yield* readLedger(db);
+            const fresh = yield* decideInTransaction(db, write, { ...batch, ledger }, now, decision);
+            if (fresh.kind !== "loan") {
+                return fresh;
+            }
+            if (isDismissedPurchase(write)) {
+                return { kind: "drop" } as const;
+            }
+            const transferId = yield* recordLoanPaymentInTransaction(
+                db,
+                {
+                    amount: write.amount,
+                    date: new Date(write.date),
+                    fromAccountId: fresh.fromAccountId,
+                    loanId: fresh.loanId,
+                    note: write.note,
+                },
+                now
+            );
+            const at = now.getTime();
+            const { key, source } = fresh.filing;
+            const next = remember(
+                ledger,
+                { at, date: write.date, id: write.id, key, source, txId: LOAN_PREFIX + transferId },
+                at
+            );
+            yield* Meta.set(db, "pendingWriteLedger", next);
+            return { kind: "paid", ledger: next } as const;
+        }),
+        writeError
+    );
+});
 
 const settleOccurrence = Effect.fn("PendingWrites.settleOccurrence")(function* settleOccurrence(
     db: Database,
@@ -454,10 +591,10 @@ const fileDecision = Effect.fn("PendingWrites.fileDecision")(function* fileDecis
             const usage = counted ? yield* countAutologEntry(db, batch.usage, write.date) : batch.usage;
             const ledger = remember(batch.ledger, { at, date: write.date, id: write.id, key, source, txId }, at);
             yield* Meta.set(db, "pendingWriteLedger", ledger);
-            if (wallet) {
+            if (wallet && !txId.startsWith(LOAN_PREFIX)) {
                 yield* rememberWalletEntry(db, txId, at, wallet.push);
             }
-            if (card) {
+            if (card && !txId.startsWith(LOAN_PREFIX)) {
                 yield* rememberCard(db, card.text, write.date, card.waits ? txId : null);
             }
             return { ledger, usage };
@@ -609,6 +746,11 @@ export const applyPendingWrites = Effect.fn("PendingWrites.applyPendingWrites")(
             continue;
         }
         const decision = yield* decide(db, write, { access, captured, ledger, usage }, now);
+        if (decision.kind === "paid") {
+            ({ ledger } = decision);
+            applied += 1;
+            continue;
+        }
         if (isDismissedPurchase(queued)) {
             continue;
         }

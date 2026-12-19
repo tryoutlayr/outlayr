@@ -6,7 +6,7 @@ import * as Exit from "effect/Exit";
 import { afterEach, beforeEach, describe, expect, it, test, vi, onTestFinished } from "vite-plus/test";
 
 import type { Database } from "@/db/client";
-import { accounts, categories, transactions } from "@/db/schema";
+import { accounts, categories, transactions, transfers } from "@/db/schema";
 import { migratedDatabase, transactionalDatabase } from "@/db/test-database";
 import { withAutologEntry } from "@/domain/autolog-cap";
 import type { AutologUsage } from "@/domain/meta-values";
@@ -106,6 +106,159 @@ async function liveRows(db: Database) {
 async function undeleted(db: Database) {
     return db.select({ id: transactions.id }).from(transactions).where(isNull(transactions.deletedAt));
 }
+
+describe("autolog loan payments", () => {
+    let db: Database;
+    const bank = {
+        currency: "USD",
+        dateCreated: NOW,
+        id: "bank",
+        initialBalanceDate: new Date("2026-02-01T12:00:00Z"),
+        name: "Checking",
+        updatedAt: NOW,
+    };
+    const loan = {
+        ...bank,
+        id: "loan",
+        initialBalance: -11_953.18,
+        interestRate: 0.12,
+        kind: "liability",
+        loanAutopay: true,
+        loanFirstDue: NOW,
+        loanFromAccountId: bank.id,
+        loanPayment: 320,
+        loanPrincipal: 12_000,
+        loanTermMonths: 60,
+        name: "Car loan",
+    } as const;
+    const debit = walletWrite("debit", {
+        amount: 320,
+        amountText: "320 USD",
+        dedupeKey: "notification:expense:car:320",
+        note: "Car payment",
+    });
+
+    beforeEach(async () => {
+        db = transactionalDatabase();
+        await seedCategories(db);
+        await db.insert(accounts).values([bank, loan]);
+    });
+
+    it("files only principal and interest, even on replay or a second feed of the same charge", async () => {
+        const write = { ...debit, card: bank.name };
+        await Effect.runPromise(applyPendingWrites(db, [write], NOW));
+        const replay = await Effect.runPromise(applyPendingWrites(db, [write], NOW));
+        expect(replay.applied).toBe(0);
+        const tap = { ...debit, dedupeKey: "wallet:expense:car:320", id: "tap" };
+        await Effect.runPromise(applyPendingWrites(db, [tap], NOW));
+
+        const payments = await db.select().from(transfers);
+        expect(payments).toMatchObject([
+            {
+                date: NOW,
+                fromAccountId: bank.id,
+                fromAmount: 200.47,
+                note: debit.note,
+                toAccountId: loan.id,
+                toAmount: 200.47,
+            },
+        ]);
+        await expect(db.select().from(transactions)).resolves.toMatchObject([
+            {
+                accountId: bank.id,
+                amount: 119.53,
+                income: false,
+                transferId: payments[0]?.id,
+            },
+        ]);
+        await expect(Effect.runPromise(pendingWriteTxId(db, debit.id))).resolves.toBeNull();
+    });
+
+    it("rolls back principal and interest when the capture cannot be remembered", async () => {
+        db.run(sql`CREATE TRIGGER block_capture BEFORE INSERT ON appMeta WHEN NEW.key = 'pendingWriteLedger'
+            BEGIN SELECT RAISE(ABORT, 'ledger unavailable'); END`);
+        const result = await Effect.runPromiseExit(applyPendingWrites(db, [debit], NOW));
+        expect(Exit.isFailure(result)).toBe(true);
+        await expect(db.select().from(transfers)).resolves.toHaveLength(0);
+        await expect(db.select().from(transactions)).resolves.toHaveLength(0);
+    });
+
+    it("settles a separate subscription from another feed at the same price without merging it into the loan", async () => {
+        await db.insert(transactions).values({
+            amount: debit.amount,
+            categoryId: "cat-expense",
+            currency: "USD",
+            date: new Date(debit.date + HOUR),
+            day: NOW,
+            id: "subscription",
+            income: false,
+            month: NOW,
+            note: "Health Club",
+            onceRecurring: true,
+            updatedAt: NOW,
+        });
+        const club = { ...debit, dedupeKey: "wallet:expense:club:320", id: "club", note: "Health Club" };
+        await Effect.runPromise(applyPendingWrites(db, [debit, club], NOW));
+        await expect(Effect.runPromise(pendingWriteTxId(db, club.id))).resolves.toBe("subscription");
+        await expect(db.select().from(transfers)).resolves.toMatchObject([{ toAccountId: loan.id }]);
+    });
+
+    it("recognizes a smaller final payment without a fee and leaves the next real debit alone", async () => {
+        await db
+            .update(accounts)
+            .set({ initialBalance: -320, interestRate: null, loanPayment: 400 })
+            .where(eq(accounts.id, loan.id));
+        const later = { ...debit, date: debit.date + HOUR, id: "second" };
+        await Effect.runPromise(applyPendingWrites(db, [debit, debit, later], NOW));
+        await expect(db.select().from(transfers)).resolves.toMatchObject([{ fromAmount: 320 }]);
+        await expect(db.select().from(transactions)).resolves.toMatchObject([
+            { amount: 320, date: new Date(later.date), transferId: null },
+        ]);
+    });
+
+    it("advances the installment before matching another identical debit in the same month", async () => {
+        const later = { ...debit, date: debit.date + HOUR, id: "another" };
+        await Effect.runPromise(applyPendingWrites(db, [debit, later], NOW));
+        await expect(db.select().from(transfers)).resolves.toHaveLength(1);
+        await expect(db.select().from(transactions).where(isNull(transactions.transferId))).resolves.toMatchObject([
+            { amount: 320, date: new Date(later.date) },
+        ]);
+    });
+
+    it.each([
+        ["autopay off", loan.id, { loanAutopay: false }],
+        ["archived loan", loan.id, { archivedAt: NOW }],
+        ["archived payer", bank.id, { archivedAt: NOW }],
+        ["missing payer", loan.id, { loanFromAccountId: "missing" }],
+        ["other payer currency", bank.id, { currency: "EUR" }],
+        ["no principal covered", loan.id, { interestRate: 0.48 }],
+    ])("keeps the expense with %s", async (_case, id, change) => {
+        await db.update(accounts).set(change).where(eq(accounts.id, id));
+        await Effect.runPromise(applyPendingWrites(db, [debit], NOW));
+        await expect(db.select().from(transfers)).resolves.toHaveLength(0);
+        await expect(db.select().from(transactions)).resolves.toMatchObject([{ amount: 320, transferId: null }]);
+    });
+
+    it("keeps an ambiguous debit as an expense until the card identifies just one paying account", async () => {
+        const other = { ...bank, id: "other", name: "Savings" };
+        await db.insert(accounts).values([other, { ...loan, id: "mortgage", loanFromAccountId: other.id }]);
+        await Effect.runPromise(applyPendingWrites(db, [debit], NOW));
+        await expect(db.select().from(transactions)).resolves.toMatchObject([{ amount: 320, transferId: null }]);
+        const identified = { ...debit, card: other.name, date: debit.date + HOUR, id: "identified" };
+        await Effect.runPromise(applyPendingWrites(db, [identified], NOW));
+        await expect(db.select().from(transfers)).resolves.toMatchObject([
+            { fromAccountId: other.id, toAccountId: "mortgage" },
+        ]);
+    });
+
+    it("keeps the debit in the resolved account when it differs from the autopay account", async () => {
+        const other = { ...bank, id: "other", name: "Savings" };
+        await db.insert(accounts).values(other);
+        await Effect.runPromise(applyPendingWrites(db, [{ ...debit, card: other.name }], NOW));
+        await expect(db.select().from(transfers)).resolves.toHaveLength(0);
+        await expect(db.select().from(transactions)).resolves.toMatchObject([{ accountId: other.id, amount: 320 }]);
+    });
+});
 
 describe("applyPendingWrites", () => {
     let db: Database;

@@ -36,6 +36,8 @@ const REPEATS_ON_SETTLE = /payoneer/i;
 
 const SUBSCRIPTION_SETTLE_WINDOW_MS = 4 * 24 * 60 * 60 * 1000;
 const SUBSCRIPTION_PRICE_BAND = { max: 2, min: 0.5 } as const;
+// Tag transfers in the existing ledger so transaction lookups never open a fee as the purchase.
+export const LOAN_PREFIX = "loan:";
 export const AMOUNT_EPSILON = 0.005;
 const MAX_MISSED_LANDINGS = 60;
 
@@ -54,6 +56,14 @@ export interface FiledRow {
     note: string;
     recurringType: number;
     unreviewed: boolean;
+}
+
+export interface AutopayInstallment {
+    amount: number;
+    currency: string;
+    due: Date;
+    fromAccountId: string;
+    loanId: string;
 }
 
 export interface SubscriptionRow {
@@ -90,6 +100,7 @@ export interface PendingWriteFacts {
     filed: readonly FiledRow[];
     ledger: readonly LedgerEntry[];
     ledgerCurrency: string;
+    loans: readonly AutopayInstallment[];
     subscriptions: readonly SubscriptionRow[];
     usage: AutologUsage;
 }
@@ -104,6 +115,7 @@ export interface Filing {
 export type PendingWriteDecision =
     | { kind: "duplicate"; relink: boolean; txId: string }
     | { kind: "drop" }
+    | { filing: Filing; fromAccountId: string; kind: "loan"; loanId: string }
     | { attach: string | null; filing: Filing; kind: "merge"; txId: string }
     | { account: MatchedAccount | null; filing: Filing; kind: "reverse"; txId: string }
     | { filing: Filing; kind: "settle"; occurrence: SettledOccurrence }
@@ -318,11 +330,13 @@ function sameCharge(write: PendingWrite, facts: PendingWriteFacts, account: Matc
             if (account && row.accountId && row.accountId !== account.id) {
                 return false;
             }
-            if (row.currency === code) {
-                return Math.abs(row.amount - write.amount) <= AMOUNT_EPSILON;
-            }
             const filed = merchantOf(row.note);
-            return merchant !== "" && filed !== "" && (filed.includes(merchant) || merchant.includes(filed));
+            const named = merchant !== "" && filed !== "" && (filed.includes(merchant) || merchant.includes(filed));
+            // A different merchant can be the subscription that shared the installment's price.
+            if (row.id.startsWith(LOAN_PREFIX) && merchant && filed && !named) {
+                return false;
+            }
+            return row.currency === code ? Math.abs(row.amount - write.amount) <= AMOUNT_EPSILON : named;
         })
         .sort((a, b) => Math.abs(a.date.getTime() - write.date) - Math.abs(b.date.getTime() - write.date));
     return match ?? null;
@@ -388,6 +402,29 @@ export function reversedMatch(
 
 export function settleWindow(at: number) {
     return { hi: at + SUBSCRIPTION_SETTLE_WINDOW_MS, lo: at - SUBSCRIPTION_SETTLE_WINDOW_MS };
+}
+
+// Wider than the reversal parser on purpose: paying a loan on a reversed debit moves money twice.
+// "Cancelado" stays out: in Latin America a "cuota cancelada" is a paid one.
+const UNDONE = /\b(?:reversed|voided|reversal|refund(?:ed)?|reverso|anulad[ao]|estornad[ao])\b/iu;
+
+export function canPayLoan(write: PendingWrite): boolean {
+    return fromAutomation(write) && !write.income && !write.reversal && !UNDONE.test(write.text ?? "");
+}
+
+function matchingLoan(write: PendingWrite, facts: PendingWriteFacts, account: MatchedAccount | null, code: string) {
+    if (!facts.loans.length || !canPayLoan(write)) {
+        return null;
+    }
+    const amount = roundToMinorUnits(write.amount, code);
+    const matches = facts.loans.filter(
+        (loan) =>
+            loan.currency === code &&
+            (!account || account.id === loan.fromAccountId) &&
+            Math.abs(amount - loan.amount) <= AMOUNT_EPSILON &&
+            Math.abs(write.date - loan.due.getTime()) <= SUBSCRIPTION_SETTLE_WINDOW_MS
+    );
+    return matches.length === 1 ? matches[0] : null;
 }
 
 function openOccurrence(
@@ -466,9 +503,6 @@ export function decidePendingWrite(
     const captured = write.captureId != null && facts.captured?.has(write.captureId) === true;
     const lookup = known == null && !captured && lookups && isMatchableKey(merchantKey(write.note));
     const categoryId = known ?? (lookup || captured ? null : fallback);
-    if (categoryId == null && !lookup && !captured) {
-        return { kind: "drop" };
-    }
     const { account, asks, charged } = cardAccount(write, facts);
     const currency = printedCurrency(write, [facts.deviceCurrency, write.currencyHint]) ?? account?.currency ?? null;
     const code = currency ?? facts.ledgerCurrency;
@@ -483,6 +517,14 @@ export function decidePendingWrite(
     const reversal = reverseOrDrop(write, facts, account, filing);
     if (reversal) {
         return reversal;
+    }
+    // A subscription can match on price alone. Leave it open for its own debit when an autopay is due.
+    const loan = matchingLoan(write, facts, account, code);
+    if (loan) {
+        return { filing, fromAccountId: loan.fromAccountId, kind: "loan", loanId: loan.loanId };
+    }
+    if (categoryId == null && !lookup && !captured) {
+        return { kind: "drop" };
     }
     const twin = automated ? sameCharge(write, facts, account, code) : null;
     if (twin) {

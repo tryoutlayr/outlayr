@@ -68,6 +68,7 @@ function facts(overrides: Partial<PendingWriteFacts> = {}): PendingWriteFacts {
         filed: [],
         ledger: [],
         ledgerCurrency: "USD",
+        loans: [],
         subscriptions: [],
         usage: {},
         ...overrides,
@@ -119,6 +120,47 @@ const inEachCurrency = (bank: string, currencies: readonly string[]) =>
         name: `${bank} ${currency}`,
     }));
 const RAKUTEN = inEachCurrency("Rakuten", ["JPY", "USD"]);
+
+describe("an autopay installment", () => {
+    const loan = { amount: 6.4, currency: "USD", due: new Date(NOW), fromAccountId: "bank", loanId: "loan" };
+    const due = facts({ loans: [loan] });
+
+    it("leaves an equal-price subscription open until its own charge arrives", () => {
+        const subscriptions = [netflix({ amount: loan.amount })];
+        const write = walletWrite("debit");
+        expect(decidePendingWrite(write, { ...due, subscriptions })).toMatchObject({
+            fromAccountId: "bank",
+            kind: "loan",
+            loanId: "loan",
+        });
+        expect(decidePendingWrite(write, facts({ subscriptions })).kind).toBe("settle");
+    });
+
+    it.each([
+        ["a shortcut", walletWrite("manual", { dedupeKey: null })],
+        ["a refund", push("refund", "Refund of $6.40 from Blue Bottle")],
+        ["another currency", walletWrite("eur", { currency: "EUR" })],
+        ["another cent", walletWrite("price", { amount: 6.41 })],
+        ["too early", walletWrite("early", { date: NOW - 96 * HOUR - 1 })],
+        ["too late", walletWrite("late", { date: NOW + 96 * HOUR + 1 })],
+    ])("files %s normally", (_case, write) => {
+        expect(decidePendingWrite(write, due).kind).toBe("file");
+    });
+
+    it.each([
+        ["a reversal", push("reversal", "Reversal of $6.40 from Blue Bottle")],
+        ["a voided debit", push("void", "Your USD 6.40 transaction at Blue Bottle was reversed")],
+    ])("never pays the loan on %s", (_case, write) => {
+        expect(decidePendingWrite(write, due).kind).toBe("drop");
+    });
+
+    it("compares the final yen at the inclusive edge of the window", () => {
+        const yen = facts({ loans: [{ ...loan, amount: 640, currency: "JPY" }] });
+        const write = walletWrite("yen", { amount: 639.99, currency: "JPY", date: NOW - 96 * HOUR });
+        expect(decidePendingWrite(write, yen).kind).toBe("loan");
+        expect(decidePendingWrite({ ...write, amount: 639 }, yen).kind).toBe("file");
+    });
+});
 
 describe("a purchase the ledger already holds", () => {
     const authorized = facts({ filed: [row("tx-auth")], ledger: [filedAs("auth", "tx-auth")] });
