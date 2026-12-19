@@ -10,6 +10,7 @@ import { decodeGuideTable } from "@/server/guide-table";
 import type { Compare, Country, Guide, Help, GuideMoreBlock } from "../../emdash-env";
 import { collection } from "./cms";
 import { copyFor } from "./copy";
+import { lastEdited } from "./last-edited";
 import type { PageRef } from "./site";
 import { paragraphText } from "./text";
 
@@ -95,6 +96,8 @@ function common(page: Guide | Compare | Country | Help) {
         faq: faq ?? [],
         meta: { title: meta_title ?? title, description: description ?? lead },
         updated: new Date(updated ?? updatedAt),
+        // JSON-LD dateModified must match the sitemap lastmod; `updated` stays the visible date.
+        lastEdited: lastEdited(page),
     };
 }
 

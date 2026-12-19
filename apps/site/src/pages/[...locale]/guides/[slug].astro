@@ -31,7 +31,7 @@ const guide = page.body?.length ? null : page;
 const plate = screenPlate(slug);
 const screens = guide && plate ? await screenImages(plate, locale, PLATE_SIZES) : null;
 const [compared, cards] = await Promise.all([answerPages("compare", locale), pageLinks(page.related, locale)]);
-const { updated } = page;
+const { updated, lastEdited } = page;
 ---
 
 <Answer
@@ -39,7 +39,7 @@ const { updated } = page;
     scripts={[
         ldJson(
             article(locale, path, {
-                dateModified: updated,
+                dateModified: lastEdited,
                 datePublished: page.date,
                 description: page.description,
                 headline: page.title,
@@ -56,7 +56,7 @@ const { updated } = page;
                   ldJson(
                       webPage(locale, path, {
                           "@id": url,
-                          dateModified: updated.toISOString().slice(0, 10),
+                          dateModified: lastEdited.toISOString().slice(0, 10),
                           mainEntity: { "@id": `${url}#list` },
                           name: guide.meta.title,
                       })

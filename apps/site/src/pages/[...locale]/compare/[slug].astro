@@ -29,7 +29,7 @@ const path = `/compare/${slug}`;
         ldJson(
             webPage(locale, path, {
                 author: { "@id": FOUNDER_ID },
-                dateModified: page.updated.toISOString().slice(0, 10),
+                dateModified: page.lastEdited.toISOString().slice(0, 10),
                 description: page.meta.description,
                 name: page.title,
             })

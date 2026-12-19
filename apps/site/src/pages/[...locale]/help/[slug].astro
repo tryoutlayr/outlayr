@@ -26,7 +26,7 @@ const path = `/help/${slug}`;
     scripts={[
         ldJson(
             article(locale, path, {
-                dateModified: page.updated,
+                dateModified: page.lastEdited,
                 datePublished: page.date,
                 description: page.meta.description,
                 headline: page.title,
