@@ -1,140 +1,97 @@
-import CreditCardIcon from "@hugeicons/core-free-icons/CreditCardIcon";
-import RepeatIcon from "@hugeicons/core-free-icons/RepeatIcon";
 import Search01Icon from "@hugeicons/core-free-icons/Search01Icon";
-import Sorting05Icon from "@hugeicons/core-free-icons/Sorting05Icon";
-import Tag01Icon from "@hugeicons/core-free-icons/Tag01Icon";
-import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
-import type { IconSvgElement } from "@hugeicons/react";
-import { Badge } from "panelui-web/badge";
-import { Button } from "panelui-web/button";
-import { Input } from "panelui-web/input";
-import { Menu } from "panelui-web/menu";
-import { Table } from "panelui-web/table";
-import { Fragment } from "react";
+import { Fragment, useId } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
-import { MenuContent } from "@/components/ui/menu-content";
+import { useRowsEnter } from "@/components/dashboard/use-rows-enter";
+import { Button } from "@/components/ui/button";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { RecurringModel, Schedule, ScheduleState } from "@/lib/recurring";
 import { remember } from "@/lib/remember";
 import { useUrlText } from "@/lib/url-text";
+import { cn } from "@/lib/utils";
 
 import { Glyph } from "../accounts/glyph";
-import { Empty } from "../home/empty";
+import { ScheduleAmount, lateDays } from "./detail";
 import type { ScheduleActions } from "./menu";
 import { ScheduleMenu } from "./menu";
-import {
-    CELL,
-    FIGURE,
-    HEAD,
-    MUTED,
-    ScheduleTile,
-    useAccountName,
-    useCategoryLook,
-    useChargeMoney,
-    useDay,
-    useRepeatText,
-} from "./parts";
+import { useAccountName, useCategoryLook, useChargeMoney, useDay, useRepeatText } from "./parts";
+import { ROW_HEAD } from "./row-style";
 import { ALL_SORTS } from "./search";
 import type { AllSort, RecurringSearch, SetRecurringSearch } from "./search";
 import { Foot } from "./upcoming";
 
 const STATES: readonly ScheduleState[] = ["active", "paused", "stopped"];
+const ALL = "__all__";
+const DASH = "–";
 
 /** The day a schedule is next worth looking at: a charge due today first, else the next one. */
 export const nextDayOf = (schedule: Schedule, today: string) =>
     schedule.due.find((charge) => charge.day === today)?.day ?? schedule.next?.day ?? null;
 
-const GROUP_CELL = "text-muted-foreground text-app-caption! h-8 px-4 font-medium first:ps-4";
-
-function GroupRow({ children }: { children: ReactNode }) {
+function GroupRow({ children, count }: { children: ReactNode; count: number }) {
     return (
-        <tr className="bg-background/30 @max-[44rem]:block">
-            <td className={GROUP_CELL} colSpan={6}>
-                {children}
-            </td>
-        </tr>
+        <TableRow className="border-app-rule flex h-8 items-center justify-between border-b px-2 hover:bg-transparent has-[+[data-lit=true]]:border-b-transparent">
+            <TableCell className="text-muted-foreground text-app-caption flex h-8 w-full items-center justify-between px-0 py-0 font-medium">
+                <span>{children}</span>
+                <span className="dash-figure font-normal">{count}</span>
+            </TableCell>
+        </TableRow>
     );
 }
 
-export function StateBadge({ schedule }: { schedule: Schedule }) {
-    const { badge } = useIntlayer("dashboard-recurring");
-    const { ledger } = useDashboard();
-    const missed = schedule.due.some((charge) => charge.day < ledger.today);
-    const today = schedule.due.some((charge) => charge.day === ledger.today);
-    if (schedule.state !== "active" || !(missed || today)) {
-        return null;
-    }
+function FilterField({ children, id, label }: { children: ReactNode; id: string; label: ReactNode }) {
     return (
-        <Badge
-            className={`text-app-caption! rounded-app-md h-auto min-h-6 max-w-full px-1 font-medium wrap-anywhere whitespace-normal ${missed ? "bg-destructive/12 text-destructive" : "bg-app-warn/14 text-app-warn"}`}
-            variant="secondary"
-        >
-            {missed ? badge.missed : badge.today}
-        </Badge>
+        <div className="flex min-w-0 flex-col gap-1.5">
+            <label className="text-app-label text-muted-foreground font-medium" htmlFor={id}>
+                {label}
+            </label>
+            {children}
+        </div>
     );
 }
 
-export function HeldBadge({ state }: { state: ScheduleState }) {
-    const { badge } = useIntlayer("dashboard-recurring");
-    return (
-        <Badge
-            className={`text-app-caption! rounded-app-md h-auto min-h-6 max-w-full px-1 font-medium wrap-anywhere whitespace-normal ${state === "paused" ? "bg-app-warn/14 text-app-warn" : "text-muted-foreground"}`}
-            variant="secondary"
-        >
-            {state === "paused" ? badge.paused : badge.stopped}
-        </Badge>
-    );
-}
-
-function FilterMenu({
-    icon,
+function FilterSelect({
+    allLabel,
+    id,
     label,
     onPick,
     options,
     value,
 }: {
-    icon: IconSvgElement;
-    label: ReactNode;
+    allLabel?: string;
+    id: string;
+    label: string;
     onPick: (value: string | null) => void;
     options: readonly { label: string; value: string }[];
     value: string | undefined;
 }) {
-    const { all } = useIntlayer("dashboard-recurring");
-    const picked = options.find((option) => option.value === value);
+    const items = allLabel === undefined ? options : [{ label: allLabel, value: ALL }, ...options];
     return (
-        <Menu>
-            <Menu.Trigger
-                render={
-                    <Button
-                        className={`h-auto min-h-9 max-w-full py-1 ${picked ? "border-app-tint/50 bg-app-tint/8" : ""}`}
-                        variant="outline"
-                    />
+        <Select
+            items={items}
+            onValueChange={(next) => {
+                if (next !== null) {
+                    onPick(next === ALL ? null : next);
                 }
-            >
-                <Glyph icon={icon} className="text-muted-foreground" size={16} />
-                <span className="max-w-44 min-w-0 wrap-anywhere whitespace-normal">{picked?.label ?? label}</span>
-            </Menu.Trigger>
-            <MenuContent align="start" className="max-h-80 w-60" sideOffset={4}>
-                {options.map((option) => (
-                    <Menu.Item key={option.value} onClick={() => onPick(option.value === value ? null : option.value)}>
-                        <span className="min-w-0 wrap-anywhere whitespace-normal">{option.label}</span>
-                        <Glyph
-                            icon={Tick02Icon}
-                            className={`text-app-tint! ml-auto ${option.value === value ? "" : "invisible"}`}
-                            size={16}
-                        />
-                    </Menu.Item>
+            }}
+            value={value ?? ALL}
+        >
+            <SelectTrigger aria-label={label} className="w-full" id={id}>
+                <SelectValue />
+            </SelectTrigger>
+            <SelectContent className="w-(--anchor-width) max-w-[min(22rem,var(--available-width))]">
+                {items.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                        {item.label}
+                    </SelectItem>
                 ))}
-                {picked ? (
-                    <>
-                        <Menu.Separator />
-                        <Menu.Item onClick={() => onPick(null)}>{all.clear}</Menu.Item>
-                    </>
-                ) : null}
-            </MenuContent>
-        </Menu>
+            </SelectContent>
+        </Select>
     );
 }
 
@@ -190,6 +147,9 @@ function filterSchedules({ locale, model, search, sort, today }: AllQuery): Sche
     return STATES.flatMap((state) => shown.filter((schedule) => schedule.state === state).toSorted(order));
 }
 
+const ALL_GRID =
+    "grid items-center gap-3 px-2 @max-[47.99rem]:grid-cols-[minmax(0,1fr)_auto_2rem] @max-[47.99rem]:py-3 @min-[47.99rem]:grid-cols-[minmax(0,1.35fr)_minmax(0,0.9fr)_minmax(0,1.1fr)_minmax(0,1fr)_2rem] @min-[56rem]:grid-cols-[minmax(0,1.35fr)_minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,1.1fr)_minmax(0,1fr)_2rem]";
+
 export function AllTable({
     actions,
     model,
@@ -211,6 +171,8 @@ export function AllTable({
     const accountName = useAccountName();
     const categoryLook = useCategoryLook();
     const cash = useChargeMoney();
+    const rowsEnter = useRowsEnter();
+    const id = useId();
     const [text, setText] = useUrlText(search.q ?? "", (q) => setSearch({ q }, { replace: true }));
     const rows = allSchedules({ locale, model, search, sort, today: ledger.today });
     const accounts = unique(
@@ -232,6 +194,7 @@ export function AllTable({
             value: repeatKey(schedule),
         }))
     );
+    const sortItems = ALL_SORTS.map((each) => ({ label: copy.all.sort[each].value, value: each }));
     const groups = STATES.map((state) => ({
         rows: rows.filter((schedule) => schedule.state === state),
         state,
@@ -240,222 +203,281 @@ export function AllTable({
     const perMonth = rows
         .filter((schedule) => !schedule.seed.income)
         .reduce((sum, schedule) => sum + schedule.perMonth, 0);
+    const noteOf = (schedule: Schedule) => {
+        if (schedule.state !== "active") {
+            return { late: false, text: copy.groups[schedule.state] };
+        }
+        const missed = schedule.due.filter((charge) => charge.day < ledger.today);
+        const latest = missed.at(-1);
+        if (latest !== undefined) {
+            return {
+                late: true,
+                text: copy.timeline.daysLate({ count: lateDays(latest.day, ledger.today) }),
+            };
+        }
+        if (schedule.due.some((charge) => charge.day === ledger.today)) {
+            return { late: false, text: copy.groups.today };
+        }
+        return { late: false, text: categoryLook(schedule.seed.categoryId)?.name ?? null };
+    };
     return (
-        <>
-            <div className="flex flex-col gap-2 border-b px-5 py-3">
-                <Input.Group className="w-full">
-                    <Input.Addon>
-                        <Glyph icon={Search01Icon} className="text-muted-foreground" size={16} />
-                    </Input.Addon>
-                    <Input
-                        aria-label={copy.all.search.value}
-                        onChange={(event) => setText(event.target.value)}
-                        placeholder={copy.all.search.value}
-                        type="search"
-                        value={text}
-                    />
-                </Input.Group>
-                <div className="flex flex-wrap items-center gap-2">
-                    <FilterMenu
-                        icon={CreditCardIcon}
-                        label={copy.all.account}
+        <div className="flex min-w-0 flex-col" data-recurring-list tabIndex={-1}>
+            <div className="border-app-rule grid grid-cols-1 gap-3 border-b py-3 @min-[34rem]:grid-cols-2 @min-[56rem]:grid-cols-[minmax(0,1.3fr)_repeat(4,minmax(0,1fr))]">
+                <FilterField id={`${id}-search`} label={copy.all.searchLabel}>
+                    <InputGroup>
+                        <InputGroupAddon className="ps-3">
+                            <Glyph icon={Search01Icon} className="text-muted-foreground" size={16} />
+                        </InputGroupAddon>
+                        <InputGroupInput
+                            aria-label={copy.all.search.value}
+                            id={`${id}-search`}
+                            onChange={(event) => setText(event.target.value)}
+                            placeholder={copy.all.search.value}
+                            type="search"
+                            value={text}
+                        />
+                    </InputGroup>
+                </FilterField>
+                <FilterField id={`${id}-account`} label={copy.all.account}>
+                    <FilterSelect
+                        allLabel={copy.all.anyAccount.value}
+                        id={`${id}-account`}
+                        label={copy.all.account.value}
                         onPick={(account) => setSearch({ account })}
                         options={accounts}
                         value={search.account}
                     />
-                    <FilterMenu
-                        icon={Tag01Icon}
-                        label={copy.all.category}
+                </FilterField>
+                <FilterField id={`${id}-category`} label={copy.all.category}>
+                    <FilterSelect
+                        allLabel={copy.all.anyCategory.value}
+                        id={`${id}-category`}
+                        label={copy.all.category.value}
                         onPick={(category) => setSearch({ category })}
                         options={categories}
                         value={search.category}
                     />
-                    <FilterMenu
-                        icon={RepeatIcon}
-                        label={copy.all.repeats}
+                </FilterField>
+                <FilterField id={`${id}-repeats`} label={copy.all.repeats}>
+                    <FilterSelect
+                        allLabel={copy.all.anyRepeat.value}
+                        id={`${id}-repeats`}
+                        label={copy.all.repeats.value}
                         onPick={(value) => setSearch({ repeats: value })}
                         options={repeats}
                         value={search.repeats}
                     />
-                    <Menu>
-                        <Menu.Trigger render={<Button className="ms-auto" variant="outline" />}>
-                            <Glyph icon={Sorting05Icon} className="text-muted-foreground" size={16} />
-                            {copy.all.sort[sort]}
-                        </Menu.Trigger>
-                        <MenuContent align="end" className="w-60" sideOffset={4}>
-                            {ALL_SORTS.map((each) => (
-                                <Menu.Item
-                                    key={each}
-                                    onClick={() => setSearch({ sort: each === "next" ? null : each })}
-                                >
-                                    {copy.all.sort[each]}
-                                    <Glyph
-                                        icon={Tick02Icon}
-                                        className={`text-app-tint! ml-auto ${sort === each ? "" : "invisible"}`}
-                                        size={16}
-                                    />
-                                </Menu.Item>
+                </FilterField>
+                <FilterField id={`${id}-sort`} label={copy.all.sortBy}>
+                    <Select
+                        items={sortItems}
+                        onValueChange={(next) => {
+                            if (next !== null) {
+                                setSearch({ sort: next === "next" ? null : next });
+                            }
+                        }}
+                        value={sort}
+                    >
+                        <SelectTrigger aria-label={copy.all.sortBy.value} className="w-full" id={`${id}-sort`}>
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent className="w-(--anchor-width) max-w-[min(22rem,var(--available-width))]">
+                            {sortItems.map((item) => (
+                                <SelectItem key={item.value} value={item.value}>
+                                    {item.label}
+                                </SelectItem>
                             ))}
-                        </MenuContent>
-                    </Menu>
-                </div>
+                        </SelectContent>
+                    </Select>
+                </FilterField>
             </div>
-            <div className="@container w-full min-w-0" data-recurring-list tabIndex={-1}>
-                <Table className="w-full table-fixed @max-[44rem]:block @max-[44rem]:[&_tbody]:block @max-[44rem]:[&_thead]:sr-only @max-[44rem]:[&_tr]:w-full">
-                    <Table.Header className="in-data-[sticky]:bg-card">
-                        <Table.Row className="border-0 hover:bg-transparent">
-                            <Table.Head className={HEAD}>{copy.columns.name}</Table.Head>
-                            <Table.Head className={`${HEAD} w-28 @max-[44rem]:hidden`}>
-                                {copy.columns.nextDate}
-                            </Table.Head>
-                            <Table.Head
-                                className={`${HEAD} w-24 @max-[56rem]:invisible @max-[56rem]:w-0 @max-[56rem]:overflow-hidden @max-[56rem]:p-0 @max-[44rem]:hidden`}
+            {groups.length === 0 ? (
+                <Empty className="gap-3 border-0 p-0 py-24">
+                    <EmptyHeader className="gap-2">
+                        <EmptyTitle className="text-app-heading font-semibold tracking-tight">
+                            {copy.all.noMatch}
+                        </EmptyTitle>
+                        <EmptyDescription className="text-app-label text-muted-foreground max-w-[380px]">
+                            {copy.all.noMatchDetail}
+                        </EmptyDescription>
+                    </EmptyHeader>
+                    <EmptyContent>
+                        <Button
+                            onClick={() => setSearch({ account: null, category: null, q: null, repeats: null })}
+                            size="sm"
+                            type="button"
+                            variant="outline"
+                        >
+                            {copy.all.clear}
+                        </Button>
+                    </EmptyContent>
+                </Empty>
+            ) : (
+                <div className="@container w-full min-w-0" {...rowsEnter}>
+                    <Table className="block w-full">
+                        <TableHeader className="block">
+                            <TableRow
+                                className={cn(
+                                    ALL_GRID,
+                                    "text-muted-foreground text-app-caption h-9 border-0 hover:bg-transparent"
+                                )}
                             >
-                                {copy.columns.account}
-                            </Table.Head>
-                            <Table.Head
-                                className={`${HEAD} w-28 @max-[56rem]:invisible @max-[56rem]:w-0 @max-[56rem]:overflow-hidden @max-[56rem]:p-0 @max-[44rem]:hidden`}
-                            >
-                                {copy.columns.repeats}
-                            </Table.Head>
-                            <Table.Head align="end" className={`${HEAD} w-28 min-w-28`}>
-                                {copy.columns.amount}
-                                {sort === "perMonth" ? (
-                                    <span className="text-muted-foreground block">{copy.columns.perMonth}</span>
-                                ) : null}
-                            </Table.Head>
-                            <Table.Head className={`${HEAD} w-10`} />
-                        </Table.Row>
-                    </Table.Header>
-                    <Table.Body>
-                        {groups.length === 0 ? (
-                            <Empty
-                                action={
-                                    <Button
-                                        onClick={() =>
-                                            setSearch({ account: null, category: null, q: null, repeats: null })
-                                        }
-                                        size="sm"
-                                        variant="outline"
-                                    >
-                                        {copy.all.clear}
-                                    </Button>
+                                <TableHead className="text-app-caption! h-9 px-0 font-medium">
+                                    {copy.columns.name}
+                                </TableHead>
+                                <TableHead className="text-app-caption! h-9 px-0 font-medium @max-[56rem]:hidden">
+                                    {copy.columns.account}
+                                </TableHead>
+                                <TableHead className="text-app-caption! h-9 px-0 font-medium @max-[56rem]:hidden">
+                                    {copy.columns.repeats}
+                                </TableHead>
+                                <TableHead className="text-app-caption! h-9 px-0 font-medium @max-[47.99rem]:hidden">
+                                    {copy.columns.nextDate}
+                                </TableHead>
+                                <TableHead align="end" className="text-app-caption! h-9 px-0 font-medium">
+                                    {copy.columns.amount}
+                                </TableHead>
+                                <TableHead
+                                    align="end"
+                                    className="text-app-caption! h-9 px-0 font-medium @max-[47.99rem]:hidden"
+                                >
+                                    {copy.columns.perMonth}
+                                </TableHead>
+                                <TableHead className="h-9 px-0" />
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody className="block">
+                            {STATES.map((state) => {
+                                const group = groups.find((each) => each.state === state);
+                                if (!group) {
+                                    return null;
                                 }
-                                kind="row"
-                                span={6}
-                                title={copy.all.noMatch}
-                            />
-                        ) : null}
-                        {groups.map((group) => (
-                            <Fragment key={group.state}>
-                                <GroupRow>{copy.groups[group.state]}</GroupRow>
-                                {group.rows.map((schedule) => {
-                                    const next = nextDayOf(schedule, ledger.today);
-                                    const selected = search.item === schedule.id;
-                                    const category = categoryLook(schedule.seed.categoryId);
-                                    const when =
-                                        schedule.state === "active" && next !== null ? (
-                                            <span className="dash-figure">{days.day(next, ledger.today)}</span>
-                                        ) : (
-                                            <HeldBadge state={schedule.state} />
-                                        );
-                                    let amountTone = "text-muted-foreground";
-                                    if (schedule.state === "active") {
-                                        amountTone = schedule.seed.income ? "text-app-income" : "text-app-spend";
-                                    }
-                                    return (
-                                        <Table.Row
-                                            aria-selected={selected}
-                                            className={`hover:bg-muted/40 relative @max-[44rem]:grid @max-[44rem]:grid-cols-[minmax(0,1fr)_auto_2.5rem] @max-[44rem]:items-center @max-[44rem]:py-3 @max-[44rem]:[&>td]:h-auto @max-[44rem]:[&>td]:px-1 ${selected ? "bg-app-tint/10 hover:bg-app-tint/10 shadow-[inset_3px_0_0_var(--color-app-tint)]" : ""} ${schedule.state === "active" ? "" : "text-muted-foreground"}`}
-                                            key={schedule.id}
-                                        >
-                                            <Table.Cell className={`${CELL} min-w-0`}>
-                                                <span className="flex min-w-0 items-center gap-2">
-                                                    <ScheduleTile name={schedule.name} seed={schedule.seed} size="md" />
-                                                    <span className="min-w-0">
-                                                        <span className="flex min-w-0 flex-wrap items-center gap-2">
-                                                            <button
-                                                                aria-current={selected ? "true" : undefined}
-                                                                className="text-app-body text-start font-medium wrap-anywhere whitespace-normal outline-none after:absolute after:inset-0 focus-visible:underline"
-                                                                data-recurring-opener={schedule.id}
-                                                                onClick={() => actions.open(schedule, schedule.id)}
-                                                                type="button"
-                                                            >
+                                return (
+                                    <Fragment key={state}>
+                                        {state === "active" ? null : (
+                                            <GroupRow count={group.rows.length}>{copy.groups[state]}</GroupRow>
+                                        )}
+                                        {group.rows.map((schedule) => {
+                                            const next = nextDayOf(schedule, ledger.today);
+                                            const selected = search.item === schedule.id;
+                                            const note = noteOf(schedule);
+                                            let when: ReactNode;
+                                            if (schedule.state === "active" && next !== null) {
+                                                when = (
+                                                    <span className="dash-figure">{days.day(next, ledger.today)}</span>
+                                                );
+                                            } else if (schedule.state === "active") {
+                                                when = <span className="text-muted-foreground">{DASH}</span>;
+                                            } else {
+                                                when = (
+                                                    <span className="text-muted-foreground">
+                                                        {copy.groups[schedule.state]}
+                                                    </span>
+                                                );
+                                            }
+                                            return (
+                                                <TableRow
+                                                    className={cn(
+                                                        ALL_GRID,
+                                                        ROW_HEAD,
+                                                        "min-h-[62px] py-2 has-[+[data-lit=true]]:border-b-transparent",
+                                                        schedule.state !== "active" && "text-muted-foreground"
+                                                    )}
+                                                    data-lit={selected || undefined}
+                                                    data-row-head
+                                                    key={schedule.id}
+                                                >
+                                                    <TableCell className="min-w-0 px-0 py-0 align-middle">
+                                                        <button
+                                                            aria-current={selected ? "true" : undefined}
+                                                            className="flex w-full min-w-0 flex-col gap-0.5 text-start outline-none after:absolute after:inset-0"
+                                                            data-recurring-opener={schedule.id}
+                                                            data-row-main
+                                                            onClick={() => actions.open(schedule, schedule.id)}
+                                                            type="button"
+                                                        >
+                                                            <span className="text-app-body text-app-ink block min-w-0 font-medium wrap-anywhere whitespace-normal">
                                                                 {schedule.name}
-                                                            </button>
-                                                            <StateBadge schedule={schedule} />
-                                                        </span>
-                                                        {category ? (
-                                                            <span className="text-muted-foreground text-app-caption mt-0.5 flex min-w-0 items-center gap-1.5 whitespace-normal">
-                                                                <i
-                                                                    aria-hidden
-                                                                    className="size-1.5 shrink-0 rounded-full"
-                                                                    style={{ backgroundColor: category.color }}
-                                                                />
-                                                                <span className="min-w-0 wrap-anywhere">
-                                                                    {category.name}
-                                                                </span>
                                                             </span>
-                                                        ) : null}
-                                                        <span className="text-muted-foreground text-app-caption mt-0.5 flex items-center gap-1 @min-[44rem]:hidden">
-                                                            {when}
+                                                            {note.text === null ? null : (
+                                                                <span
+                                                                    className={cn(
+                                                                        "text-app-caption block truncate",
+                                                                        note.late
+                                                                            ? "text-app-danger-text"
+                                                                            : "text-muted-foreground"
+                                                                    )}
+                                                                >
+                                                                    {note.text}
+                                                                </span>
+                                                            )}
+                                                        </button>
+                                                    </TableCell>
+                                                    <TableCell className="text-muted-foreground text-app-label truncate px-0 py-0 align-middle @max-[56rem]:hidden">
+                                                        {accountName(schedule.seed.accountId)}
+                                                    </TableCell>
+                                                    <TableCell className="text-muted-foreground text-app-label truncate px-0 py-0 align-middle @max-[56rem]:hidden">
+                                                        {repeat.short(schedule.chain.type, schedule.chain.every)}
+                                                    </TableCell>
+                                                    <TableCell className="text-app-label px-0 py-0 align-middle @max-[47.99rem]:hidden">
+                                                        {when}
+                                                    </TableCell>
+                                                    <TableCell align="end" className="px-0 py-0 align-middle">
+                                                        <span className="flex flex-col items-end">
+                                                            <ScheduleAmount
+                                                                className={cn(
+                                                                    "text-app-body font-medium",
+                                                                    schedule.state !== "active" &&
+                                                                        "text-muted-foreground"
+                                                                )}
+                                                                schedule={schedule}
+                                                            />
+                                                            <span className="text-muted-foreground text-app-caption mt-0.5 block font-normal @min-[47.99rem]:hidden">
+                                                                <span className="font-sans">
+                                                                    {copy.columns.perMonth}{" "}
+                                                                </span>
+                                                                {schedule.state === "active"
+                                                                    ? cash.plain(schedule.perMonth)
+                                                                    : DASH}
+                                                            </span>
                                                         </span>
-                                                    </span>
-                                                </span>
-                                            </Table.Cell>
-                                            <Table.Cell
-                                                className={`${CELL} ${FIGURE} text-muted-foreground @max-[44rem]:hidden`}
-                                            >
-                                                {when}
-                                            </Table.Cell>
-                                            <Table.Cell
-                                                className={`${CELL} ${MUTED} truncate @max-[56rem]:invisible @max-[56rem]:p-0 @max-[44rem]:hidden`}
-                                            >
-                                                {accountName(schedule.seed.accountId)}
-                                            </Table.Cell>
-                                            <Table.Cell
-                                                className={`${CELL} ${MUTED} @max-[56rem]:invisible @max-[56rem]:overflow-hidden @max-[56rem]:p-0 @max-[44rem]:hidden`}
-                                            >
-                                                {repeat.short(schedule.chain.type, schedule.chain.every)}
-                                            </Table.Cell>
-                                            <Table.Cell
-                                                align="end"
-                                                className={`${CELL} ${FIGURE} text-app-body! font-medium ${amountTone}`}
-                                            >
-                                                {cash.signed(schedule.worth, schedule.seed.income)}
-                                                {sort === "perMonth" ? (
-                                                    <span className="text-muted-foreground text-app-caption block font-normal">
-                                                        <span className="block font-sans @min-[44rem]:sr-only">
-                                                            {copy.columns.perMonth}
-                                                        </span>
-                                                        {cash.plain(schedule.perMonth)}
-                                                    </span>
-                                                ) : null}
-                                            </Table.Cell>
-                                            <Table.Cell className={CELL}>
-                                                <div className="relative flex justify-end">
-                                                    <ScheduleMenu actions={actions} schedule={schedule} />
-                                                </div>
-                                            </Table.Cell>
-                                        </Table.Row>
-                                    );
-                                })}
-                            </Fragment>
-                        ))}
-                    </Table.Body>
-                </Table>
-            </div>
-            <Foot>
-                <span>{copy.all.footer({ active: String(count("active")), paused: String(count("paused")) })}</span>
-                <span className="ms-auto flex items-center gap-2">
-                    <span>{copy.fields.perMonth}</span>
-                    <span className="dash-figure text-foreground font-medium">{cash.plain(perMonth)}</span>
-                </span>
-                <span className="flex items-center gap-2">
-                    <span>{copy.fields.perYear}</span>
-                    <span className="dash-figure text-foreground font-medium">{cash.plain(perMonth * 12)}</span>
-                </span>
-            </Foot>
-        </>
+                                                    </TableCell>
+                                                    <TableCell
+                                                        align="end"
+                                                        className="dash-figure text-app-body px-0 py-0 align-middle @max-[47.99rem]:hidden"
+                                                    >
+                                                        {schedule.state === "active" ? (
+                                                            cash.plain(schedule.perMonth)
+                                                        ) : (
+                                                            <span className="text-muted-foreground">{DASH}</span>
+                                                        )}
+                                                    </TableCell>
+                                                    <TableCell className="relative z-10 flex justify-end px-0 py-0 align-middle">
+                                                        <ScheduleMenu actions={actions} schedule={schedule} />
+                                                    </TableCell>
+                                                </TableRow>
+                                            );
+                                        })}
+                                    </Fragment>
+                                );
+                            })}
+                        </TableBody>
+                    </Table>
+                </div>
+            )}
+            {groups.length === 0 ? null : (
+                <Foot>
+                    <span>{copy.all.footer({ active: String(count("active")), paused: String(count("paused")) })}</span>
+                    <span className="ms-auto flex items-center gap-2">
+                        <span>{copy.fields.perMonth}</span>
+                        <span className="dash-figure text-foreground font-medium">{cash.plain(perMonth)}</span>
+                    </span>
+                    <span className="flex items-center gap-2">
+                        <span>{copy.fields.perYear}</span>
+                        <span className="dash-figure text-foreground font-medium">{cash.plain(perMonth * 12)}</span>
+                    </span>
+                </Foot>
+            )}
+        </div>
     );
 }

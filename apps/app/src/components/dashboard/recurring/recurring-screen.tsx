@@ -23,7 +23,7 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { carriedId, monthEvents, perYearOf } from "@/lib/recurring";
+import { carriedId, monthEvents } from "@/lib/recurring";
 import type { Candidate, Charge, RecurringModel, Schedule } from "@/lib/recurring";
 import {
     confirmedCandidate,
@@ -47,11 +47,11 @@ import { useHandler } from "../transactions/use-handler";
 import { AllTable, allSchedules, nextDayOf } from "./all";
 import { ScheduleAsk } from "./ask";
 import type { AskKind } from "./ask";
-import { CalendarGrid, CalendarSide } from "./calendar";
+import { CalendarView } from "./calendar";
 import { useRecurringData, useRecurringWrites } from "./data";
 import type { RecurringData, RecurringWrites } from "./data";
 import { DateStrip } from "./date-strip";
-import { CandidatePanel } from "./detected";
+import { CandidatePanel, CandidateReviewProvider } from "./detected";
 import { ConfirmDialog, DeleteDialog, LogDialog, PauseDialog } from "./dialogs";
 import { SchedulePanel } from "./drawer";
 import type { ScheduleActions } from "./menu";
@@ -217,29 +217,27 @@ function KpiBand({
     );
 }
 
-function PausedKpis({ data }: { data: RecurringData }) {
+function DetectedKpis({ data }: { data: RecurringData }) {
     const copy = useIntlayer("dashboard-recurring");
+    const words = useIntlayer("dashboard-recurring-detected");
     const { ledger } = useDashboard();
     const { kpis, model } = data;
     const muted = model.schedules.length === 0 && model.candidates.length === 0;
-    const wouldCost = model.schedules
-        .filter((schedule) => schedule.state === "paused" && !schedule.seed.income)
-        .reduce((sum, schedule) => sum + perYearOf(schedule.worth, schedule.chain.type, schedule.chain.every), 0);
     return (
         <section className="border-app-rule border-b">
             <dl className="grid min-w-0 grid-cols-2">
                 <KpiCell
-                    label={copy.kpi.pausedSaves}
+                    label={copy.kpi.detected}
                     muted={muted}
-                    sub={copy.fields.perMonth}
-                    value={<RollingMoney currency={ledger.currency} value={kpis.pausedSaves} />}
+                    sub={words.review.toConfirm({ count: String(kpis.detectedCount) })}
+                    value={<RollingMoney currency={ledger.currency} value={kpis.detected} />}
                 />
                 <KpiCell
                     className="border-app-rule border-s ps-4"
-                    label={copy.paused.wouldCost}
+                    label={copy.kpi.ifConfirmed}
                     muted={muted}
-                    sub={copy.fields.perYear}
-                    value={<RollingMoney currency={ledger.currency} value={wouldCost} />}
+                    sub={copy.kpi.perMonth}
+                    value={<RollingMoney currency={ledger.currency} value={kpis.perMonth + kpis.detected} />}
                 />
             </dl>
         </section>
@@ -336,19 +334,21 @@ function ScreenHeader({ add, exportCsv, fresh }: { add: ReactNode; exportCsv: ()
 function ScreenKpis({
     data,
     onPickDay,
+    reviewing,
     selectedDay,
     tab,
 }: {
     data: RecurringData;
     onPickDay: (day: string) => void;
+    reviewing: boolean;
     selectedDay: string;
     tab: RecurringTab;
 }) {
-    if (tab === "calendar" || tab === "all") {
+    if (tab === "calendar" || tab === "all" || tab === "paused") {
         return null;
     }
-    if (tab === "paused") {
-        return <PausedKpis data={data} />;
+    if (tab === "detected" && reviewing) {
+        return <DetectedKpis data={data} />;
     }
     return <KpiBand data={data} onPickDay={onPickDay} selectedDay={selectedDay} />;
 }
@@ -437,6 +437,7 @@ function ScreenTabs({
 
 function ScreenBody({
     actions,
+    kpis,
     model,
     onConfirmAll,
     onOpenCandidate,
@@ -446,6 +447,7 @@ function ScreenBody({
     tab,
 }: {
     actions: ScheduleActions;
+    kpis: RecurringData["kpis"];
     model: RecurringModel;
     onConfirmAll: () => void;
     onOpenCandidate: (key: string) => void;
@@ -459,28 +461,20 @@ function ScreenBody({
     const calendar = {
         actions,
         day: dayOf(search),
+        item: search.item ?? null,
         model,
         month,
         onDay: (day: string) => setSearch({ day: search.day === day ? null : day }, { replace: true }),
         onMonth: (next: string | null) => setSearch({ day: null, month: next }, { replace: true }),
     };
     if (tab === "calendar") {
-        return (
-            <div className="flex min-w-0 gap-4.5 max-lg:flex-col">
-                <div className="flex min-w-0 flex-1 flex-col">
-                    <CalendarGrid {...calendar} />
-                </div>
-                <aside className="flex min-h-0 shrink-0 flex-col gap-4 overflow-y-auto lg:w-75">
-                    <CalendarSide {...calendar} />
-                </aside>
-            </div>
-        );
+        return <CalendarView {...calendar} />;
     }
     if (tab === "all") {
         return <AllTable actions={actions} model={model} search={search} setSearch={setSearch} sort={sortOf(search)} />;
     }
     if (tab === "paused") {
-        return <PausedBoard actions={actions} model={model} selected={selectedId} />;
+        return <PausedBoard actions={actions} kpis={kpis} model={model} selected={selectedId} />;
     }
     return (
         <UpcomingTimeline
@@ -776,6 +770,8 @@ export function RecurringScreen({ data, search, setSearch, writes }: ScreenProps
         };
     }
     const candidateAt = picked ? candidates.findIndex((each) => each.key === picked.key) : -1;
+    const candidatePosition =
+        candidateAt === -1 ? null : { at: String(candidateAt + 1), total: String(candidates.length) };
     let candidateStep: ((by: 1 | -1) => void) | null = null;
     if (candidates.length > 1 && candidateAt !== -1) {
         candidateStep = (by) => {
@@ -901,7 +897,13 @@ export function RecurringScreen({ data, search, setSearch, writes }: ScreenProps
                 <NothingYet add={add} />
             ) : (
                 <>
-                    <ScreenKpis data={data} onPickDay={pickDay} selectedDay={dayOf(search) ?? ledger.today} tab={tab} />
+                    <ScreenKpis
+                        data={data}
+                        onPickDay={pickDay}
+                        reviewing={picked !== null}
+                        selectedDay={dayOf(search) ?? ledger.today}
+                        tab={tab}
+                    />
                     <ScreenTabs
                         calendarOn={calendarOn}
                         candidates={candidates.length}
@@ -912,16 +914,31 @@ export function RecurringScreen({ data, search, setSearch, writes }: ScreenProps
                         visibleTabs={visibleTabs}
                     />
                     <div className="flex min-w-0 flex-col" data-motion="dissolve" key={bodyKey}>
-                        <ScreenBody
-                            actions={actions}
-                            model={model}
-                            onConfirmAll={confirmAll}
-                            onOpenCandidate={openCandidate}
-                            search={search}
-                            selectedId={schedule?.id ?? null}
-                            setSearch={setSearch}
-                            tab={tab}
-                        />
+                        <CandidateReviewProvider
+                            value={{
+                                candidate: picked,
+                                inline: picked !== null && tab === "detected",
+                                monthlySpend: data.kpis.perMonth,
+                                onClose: closePanel,
+                                onConfirm: confirmNow,
+                                onStep: candidateStep,
+                                position: candidatePosition,
+                                returnFocus,
+                                step: stepDir,
+                            }}
+                        >
+                            <ScreenBody
+                                actions={actions}
+                                kpis={data.kpis}
+                                model={model}
+                                onConfirmAll={confirmAll}
+                                onOpenCandidate={openCandidate}
+                                search={search}
+                                selectedId={schedule?.id ?? null}
+                                setSearch={setSearch}
+                                tab={tab}
+                            />
+                        </CandidateReviewProvider>
                     </div>
                 </>
             )}
@@ -950,18 +967,13 @@ export function RecurringScreen({ data, search, setSearch, writes }: ScreenProps
             <CandidatePanel
                 actions={actions}
                 candidate={picked}
+                inline={tab === "detected"}
+                monthlySpend={data.kpis.perMonth}
                 onClose={closePanel}
                 returnFocus={returnFocus}
                 onConfirm={confirmNow}
                 onStep={candidateStep}
-                position={
-                    candidateAt === -1
-                        ? null
-                        : copy.detected.position({
-                              at: String(candidateAt + 1),
-                              total: String(candidates.length),
-                          })
-                }
+                position={candidatePosition}
                 step={stepDir}
             />
             <ScheduleForm

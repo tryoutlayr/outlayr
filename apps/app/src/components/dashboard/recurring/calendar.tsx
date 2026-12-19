@@ -1,31 +1,32 @@
 import ArrowLeft01Icon from "@hugeicons/core-free-icons/ArrowLeft01Icon";
 import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
 import { wallNoon } from "@outlayr/money/ledger-zone";
-import { Button } from "panelui-web/button";
-import { useIntlayer } from "react-intlayer";
+import { useHotkeys } from "@tanstack/react-hotkeys";
+import { useId, useState } from "react";
+import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
+import { useIntlayer, useLocale } from "react-intlayer";
 
+import { Glyph } from "@/components/dashboard/accounts/glyph";
+import { staggerStyle, useDateFormat } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
-import { NEUTRAL_COLOR } from "@/lib/dashboard-series-ledger";
-import { addDays, isActive, monthEvents, nextCharges } from "@/lib/recurring";
-import type { MonthEvent, RecurringModel } from "@/lib/recurring";
+import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { addDays, monthEvents, upcomingOf } from "@/lib/recurring";
+import type { MonthEvent, RecurringModel, Schedule } from "@/lib/recurring";
+import { cn } from "@/lib/utils";
+import { useViewport } from "@/lib/viewport";
 import { weekStartIso } from "@/lib/week-start";
 
-import { Glyph } from "../accounts/glyph";
+import { ScheduleAmount, useScheduleMoney } from "./detail";
 import type { ScheduleActions } from "./menu";
-import {
-    CategoryBadge,
-    ScheduleTile,
-    useAccountName,
-    useCategoryLook,
-    useChargeMoney,
-    useDay,
-    useRepeatText,
-} from "./parts";
-import { SideCard } from "./upcoming";
+import { ScheduleMenu } from "./menu";
+import { useAccountName, useCategoryLook, useChargeMoney, useDay, useRepeatText } from "./parts";
+import { ROW_HEAD, ROW_MAIN, ROW_WRAP } from "./row-style";
+import { useEntering } from "./use-entering";
 
 const WEEK = 7;
 const SUNDAY = 7;
-const NEXT_SHOWN = 2;
 
 const shiftMonth = (month: string, by: number) => {
     const date = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1 + by, 1));
@@ -56,9 +57,68 @@ function gridDays(month: string, firstWeekday: number) {
 const spent = (events: readonly MonthEvent[]) =>
     events.filter((event) => !event.schedule.seed.income).reduce((sum, event) => sum + event.worth, 0);
 
+const earned = (events: readonly MonthEvent[]) =>
+    events.filter((event) => event.schedule.seed.income).reduce((sum, event) => sum + event.worth, 0);
+
+const eventKey = (event: MonthEvent) => `${event.schedule.id}:${event.day}:${event.kind}`;
+
+const sortEvents = (events: readonly MonthEvent[], locale: string) =>
+    events.toSorted((a, b) => a.day.localeCompare(b.day) || a.schedule.name.localeCompare(b.schedule.name, locale));
+
+const weekRangeText = (from: string, to: string, formatDay: (day: string) => string) =>
+    from.slice(0, 7) === to.slice(0, 7) ? String(Number(to.slice(8, 10))) : formatDay(to);
+
+function inList(target: EventTarget | null) {
+    return (
+        target === document.body ||
+        target === document.documentElement ||
+        (target instanceof Element && target.closest("[data-recurring-list]") !== null)
+    );
+}
+
+function isField(target: EventTarget | null) {
+    return (
+        target instanceof HTMLElement && target.closest("input, textarea, select, [contenteditable='true']") !== null
+    );
+}
+
+function rowOpeners() {
+    return [
+        ...document.querySelectorAll<HTMLElement>("[data-recurring-list] [data-month-row] [data-recurring-opener]"),
+    ].filter((element) => element.getClientRects().length > 0 && element.closest("[inert]") === null);
+}
+
+function moveRowFocus(by: 1 | -1, event: KeyboardEvent) {
+    if (!inList(event.target) || isField(event.target)) {
+        return;
+    }
+    const openers = rowOpeners();
+    if (openers.length === 0) {
+        return;
+    }
+    const active = document.activeElement;
+    let index = -1;
+    if (active instanceof HTMLElement) {
+        index = openers.findIndex((element) => element === active || element.contains(active));
+        if (index === -1) {
+            const row = active.closest("[data-month-row]");
+            index = row ? openers.findIndex((element) => row.contains(element)) : -1;
+        }
+    }
+    let next: number;
+    if (index === -1) {
+        next = by === 1 ? 0 : openers.length - 1;
+    } else {
+        next = (index + by + openers.length) % openers.length;
+    }
+    openers[next]?.focus();
+    event.preventDefault();
+}
+
 export interface CalendarProps {
     actions: ScheduleActions;
     day: string | null;
+    item?: string | null;
     model: RecurringModel;
     month: string;
     onDay: (day: string) => void;
@@ -73,294 +133,724 @@ function useCalendar({ day, model, month }: Pick<CalendarProps, "day" | "model" 
     const byDay = Map.groupBy(events, (event) => event.day);
     const inMonth = events.filter((event) => event.day.startsWith(month));
     const fallback = month === ledger.today.slice(0, 7) ? ledger.today : (inMonth.at(0)?.day ?? `${month}-01`);
-    return { byDay, days, firstWeekday: ledger.firstWeekday, inMonth, selected: day ?? fallback };
+    return { byDay, days, events, firstWeekday: ledger.firstWeekday, inMonth, ledger, selected: day ?? fallback };
 }
 
-export function CalendarGrid(props: CalendarProps) {
+function MonthRow({
+    actions,
+    enterIndex,
+    event,
+    expanded,
+    lit,
+    onDetails,
+    onToggle,
+    phone,
+    rowKey,
+    selected,
+}: {
+    actions: ScheduleActions;
+    enterIndex?: number;
+    event: MonthEvent;
+    expanded: boolean;
+    lit: boolean;
+    onDetails: (key: string, schedule: Schedule) => void;
+    onToggle: (key: string, open: boolean) => void;
+    phone: boolean;
+    rowKey: string;
+    selected: boolean;
+}) {
     const copy = useIntlayer("dashboard-recurring");
+    const { test } = useIntlayer("dashboard-rules");
     const { ledger } = useDashboard();
+    const days = useDay();
+    const repeat = useRepeatText();
+    const accountName = useAccountName();
     const categoryLook = useCategoryLook();
-    const format = useDay();
-    const cash = useChargeMoney();
-    const { month, onDay, onMonth } = props;
-    const { byDay, days, inMonth, selected } = useCalendar(props);
+    const panelId = useId();
+    const { schedule } = event;
+    const { chain, seed } = schedule;
+    const late = event.kind === "due" && event.day < ledger.today;
+    const charge = event.kind === "due" ? schedule.due.find((each) => each.day === event.day) : undefined;
+    const lateCount = late
+        ? Math.max(1, Math.round((Date.parse(ledger.today) - Date.parse(event.day)) / 86_400_000))
+        : 0;
+    const category = categoryLook(seed.categoryId)?.name ?? test.noCategory.value;
+    const account = accountName(seed.accountId);
+    let status: ReactNode;
+    if (late) {
+        status = copy.timeline.daysLate({ count: lateCount });
+    } else if (event.kind === "due") {
+        status = copy.groups.today;
+    } else if (event.kind === "logged") {
+        status = copy.drawer.logged;
+    } else {
+        status = repeat.short(chain.type, chain.every);
+    }
+    const statusTone = late ? "text-app-danger-text" : "text-muted-foreground";
+    const periodic = schedule.next
+        ? copy.detail.periodic({
+              date: days.day(schedule.next.day, ledger.today),
+              repeats: repeat.short(chain.type, chain.every),
+          }).value
+        : repeat.short(chain.type, chain.every);
+    const dayText = days.day(event.day, ledger.today);
+    const grid = phone
+        ? "grid-cols-[4rem_minmax(0,1fr)_auto] gap-3 px-2.5 py-2"
+        : "grid-cols-[4.5rem_minmax(0,1fr)_5.5rem_7rem_5rem_2rem] gap-2 px-2";
     return (
-        <div className="flex flex-1 flex-col lg:min-h-140" data-recurring-list tabIndex={-1}>
-            <div className="flex min-h-13 flex-wrap items-center gap-2 border-b px-4 py-0">
-                <Button
-                    aria-label={copy.calendar.previousMonth.value}
-                    onClick={() => onMonth(shiftMonth(month, -1))}
-                    className="size-7.5"
-                    size="icon"
-                    variant="outline"
+        <div
+            className={cn(ROW_WRAP, enterIndex !== undefined && "app-row-in")}
+            data-lit={lit || undefined}
+            data-month-row={rowKey}
+            style={enterIndex === undefined ? undefined : staggerStyle(enterIndex)}
+        >
+            <Collapsible open={expanded}>
+                <div
+                    className={cn(
+                        ROW_HEAD,
+                        "grid w-full min-w-0 items-center",
+                        grid,
+                        phone ? "min-h-[65px]" : "min-h-[72px]"
+                    )}
+                    data-lit={lit || undefined}
+                    data-row-head
                 >
-                    <Glyph icon={ArrowLeft01Icon} size={16} />
-                </Button>
-                <Button
-                    aria-label={copy.calendar.nextMonth.value}
-                    onClick={() => onMonth(shiftMonth(month, 1))}
-                    className="size-7.5"
-                    size="icon"
-                    variant="outline"
-                >
-                    <Glyph icon={ArrowRight01Icon} size={16} />
-                </Button>
-                <h2 aria-live="polite" className="text-app-title ms-2 me-1 font-semibold">
-                    {format.monthYear(month)}
-                </h2>
-                <Button
-                    disabled={month === ledger.today.slice(0, 7)}
-                    onClick={() => onMonth(null)}
-                    size="sm"
-                    variant="outline"
-                >
-                    {copy.calendar.today}
-                </Button>
-            </div>
-            <div className="grid grid-cols-7 border-b">
-                {days.slice(0, WEEK).map((each) => (
-                    <span className="text-muted-foreground text-app-caption px-2.5 py-1.5 font-medium" key={each}>
-                        {format.weekdayShort(each)}
-                    </span>
-                ))}
-            </div>
-            <div className="grid flex-1 auto-rows-[minmax(38px,1fr)] grid-cols-7 lg:auto-rows-[minmax(96px,1fr)]">
-                {days.map((each, index) => {
-                    const outside = !each.startsWith(month);
-                    const isToday = each === ledger.today;
-                    const isSelected = each === selected;
-                    const events = byDay.get(each) ?? [];
-                    return (
-                        <button
-                            aria-pressed={isSelected}
-                            className={`focus-visible:ring-ring flex min-w-0 flex-col items-start gap-1.5 overflow-hidden border-e border-b px-2 py-1.75 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset ${index % WEEK === WEEK - 1 ? "border-e-0" : ""} ${index >= days.length - WEEK ? "border-b-0" : ""} ${isSelected ? "bg-app-tint/10 ring-app-tint/45 ring-1 ring-inset" : "hover:bg-muted/25"}`}
-                            key={each}
-                            onClick={() => onDay(each)}
-                            type="button"
+                    <button
+                        aria-controls={panelId}
+                        aria-current={selected ? "true" : undefined}
+                        aria-expanded={expanded}
+                        aria-label={`${schedule.name}, ${category}, ${dayText}`}
+                        className={ROW_MAIN}
+                        data-recurring-opener={rowKey}
+                        data-row-main
+                        onClick={() => onToggle(rowKey, !expanded)}
+                        type="button"
+                    />
+                    <span className="flex min-w-0 flex-col gap-0.5">
+                        <span
+                            className={cn(
+                                "dash-figure text-app-label whitespace-nowrap",
+                                late && "text-app-danger-text"
+                            )}
                         >
-                            <span className="sr-only">
-                                {format.day(each, ledger.today)},{" "}
-                                {events.length === 1 ? copy.chargesOne : copy.charges({ count: String(events.length) })}
+                            {dayText}
+                        </span>
+                        {phone ? (
+                            <span className={cn("text-app-caption leading-4 whitespace-nowrap", statusTone)}>
+                                {status}
                             </span>
-                            <span
-                                aria-hidden
-                                className={`dash-figure text-app-caption flex h-5 min-w-5 items-center justify-center rounded-md px-1 ${isToday ? "bg-primary text-primary-foreground font-semibold" : ""} ${isSelected && !isToday ? "text-app-tint font-semibold" : ""} ${outside && !isToday ? "text-muted-foreground/60" : ""}`}
-                            >
-                                {Number(each.slice(8, 10))}
-                            </span>
-                            <span className="flex w-full min-w-0 flex-wrap gap-0.5 lg:flex-col lg:gap-1">
-                                {events.map((event) => (
-                                    <span
-                                        className={`text-app-caption flex min-w-0 flex-col leading-3.75 max-lg:size-1 max-lg:rounded-full max-lg:border-2 lg:w-full lg:border-s-2 lg:ps-1.5 ${outside ? "opacity-55" : ""}`}
-                                        key={`${event.schedule.id}:${event.kind}`}
-                                        style={{
-                                            borderColor:
-                                                event.kind === "due"
-                                                    ? "var(--color-app-warn)"
-                                                    : (categoryLook(event.schedule.seed.categoryId)?.color ??
-                                                      NEUTRAL_COLOR),
-                                        }}
-                                    >
-                                        <span className="truncate font-medium max-lg:sr-only">
-                                            {event.schedule.name}
-                                        </span>
-                                        <span className="dash-figure text-muted-foreground truncate max-lg:sr-only">
-                                            {cash.plain(event.worth)}
-                                        </span>
-                                    </span>
-                                ))}
-                            </span>
-                        </button>
-                    );
-                })}
-            </div>
-            <div className="text-app-label flex min-h-11 shrink-0 flex-wrap items-center gap-2 border-t px-4 py-2">
-                <span className="text-muted-foreground">
-                    {inMonth.length === 1 ? copy.chargesOne : copy.charges({ count: String(inMonth.length) })}
-                </span>
-                <span className="ms-auto flex items-center gap-2">
-                    <span className="text-muted-foreground">{copy.footer.total}</span>
-                    <span className="dash-figure text-foreground text-app-body font-medium">
-                        {cash.plain(spent(inMonth))}
+                        ) : null}
                     </span>
-                </span>
-            </div>
+                    <span className="flex min-w-0 flex-col gap-0.5">
+                        <span className="text-app-body font-medium wrap-anywhere">{schedule.name}</span>
+                        <span className="text-muted-foreground text-app-caption truncate">
+                            {phone ? category : account}
+                        </span>
+                    </span>
+                    {phone ? null : (
+                        <>
+                            <span className={cn("text-app-label truncate", statusTone)}>{status}</span>
+                            <ScheduleAmount
+                                className="text-app-body justify-self-end font-medium"
+                                schedule={schedule}
+                            />
+                            <div className="relative z-10 flex justify-end">
+                                {charge ? (
+                                    <Button
+                                        className="h-8"
+                                        onClick={() => actions.log(schedule, charge)}
+                                        size="sm"
+                                        type="button"
+                                        variant="outline"
+                                    >
+                                        {copy.actions.logIt}
+                                    </Button>
+                                ) : null}
+                            </div>
+                            <div className="relative z-10 flex justify-end">
+                                <ScheduleMenu actions={actions} dueCharge={charge} schedule={schedule} />
+                            </div>
+                        </>
+                    )}
+                    {phone ? (
+                        <ScheduleAmount className="text-app-body justify-self-end font-medium" schedule={schedule} />
+                    ) : null}
+                </div>
+                <CollapsibleContent
+                    className="border-app-rule h-[var(--collapsible-panel-height)] overflow-hidden border-b opacity-100 transition-[height,opacity] duration-(--duration-app-slide) ease-(--ease-app-slide) data-ending-style:h-0 data-ending-style:opacity-0 data-ending-style:duration-(--duration-app-dissolve) data-ending-style:ease-(--ease-app-dissolve) data-starting-style:h-0 data-starting-style:opacity-0 [&[hidden]:not([hidden='until-found'])]:hidden"
+                    id={panelId}
+                >
+                    <div className="min-h-0">
+                        {phone ? (
+                            <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-3">
+                                <span className="text-muted-foreground text-app-label min-w-0 truncate">
+                                    {periodic}
+                                </span>
+                                <div className="flex shrink-0 items-center gap-1.5">
+                                    {charge ? (
+                                        <Button
+                                            className="max-sm:min-h-11"
+                                            onClick={() => actions.log(schedule, charge)}
+                                            size="sm"
+                                            type="button"
+                                            variant="outline"
+                                        >
+                                            {copy.actions.logIt}
+                                        </Button>
+                                    ) : null}
+                                    <Button
+                                        className="max-sm:min-h-11"
+                                        onClick={() => onDetails(rowKey, schedule)}
+                                        size="sm"
+                                        type="button"
+                                        variant="outline"
+                                    >
+                                        {copy.actions.details}
+                                    </Button>
+                                </div>
+                            </div>
+                        ) : (
+                            <div className="flex min-h-13 items-center justify-between gap-3 px-3 py-2">
+                                <span className="flex min-w-0 items-baseline gap-2">
+                                    <span className="text-app-body min-w-0 truncate font-medium">{schedule.name}</span>
+                                    <span className="dash-figure text-muted-foreground text-app-label truncate">
+                                        {periodic}
+                                    </span>
+                                </span>
+                                <Button
+                                    onClick={() => onDetails(rowKey, schedule)}
+                                    size="sm"
+                                    type="button"
+                                    variant="outline"
+                                >
+                                    {copy.actions.details}
+                                </Button>
+                            </div>
+                        )}
+                    </div>
+                </CollapsibleContent>
+            </Collapsible>
         </div>
     );
 }
 
-export function CalendarSide(props: CalendarProps) {
-    const copy = useIntlayer("dashboard-recurring");
-    const { ledger } = useDashboard();
-    const format = useDay();
-    const repeat = useRepeatText();
-    const cash = useChargeMoney();
-    const accountName = useAccountName();
-    const { actions, model, month } = props;
-    const { byDay, firstWeekday, inMonth, selected } = useCalendar(props);
-    const events = byDay.get(selected) ?? [];
-    const [only] = events.length === 1 ? events : [];
-    const due = model.schedules
-        .filter(isActive)
-        .flatMap((schedule) => schedule.due.map((charge) => ({ charge, schedule })));
-    const last = lastDayOf(month);
-    const start = weekStartIso(firstWeekday);
-    const weeks: { from: string; to: string }[] = [];
-    for (let from = `${month}-01`; from <= last;) {
-        const end = addDays(from, trailDays(weekdayOf(from), start));
-        const to = end < last ? end : last;
-        weeks.push({ from, to });
-        from = addDays(to, 1);
-    }
-    const dayText = (day: string) => format.day(day, ledger.today);
+function RailGroup({ children, right }: { children: ReactNode; right: ReactNode }) {
+    return (
+        <div className="text-muted-foreground border-app-rule text-app-label flex min-h-10 items-center justify-between gap-3 border-b px-2 py-1 font-medium has-[+[data-lit=true]]:border-b-transparent">
+            <span className="min-w-0 wrap-anywhere">{children}</span>
+            <span className="dash-figure shrink-0 font-normal whitespace-nowrap">{right}</span>
+        </div>
+    );
+}
+
+function RowList({
+    actions,
+    events,
+    enterIndex,
+    expandedKey,
+    item,
+    pickedKey,
+    phone,
+    today,
+    onDetails,
+    onToggle,
+}: {
+    actions: ScheduleActions;
+    events: readonly MonthEvent[];
+    enterIndex: ReadonlyMap<string, number>;
+    expandedKey: string | null;
+    item: string | null;
+    pickedKey: string | null;
+    phone: boolean;
+    today: string;
+    onDetails: (key: string, schedule: Schedule) => void;
+    onToggle: (key: string, open: boolean) => void;
+}) {
+    const { locale } = useLocale();
+    const ordered = sortEvents(events, locale);
+    const keys = new Set(ordered.map(eventKey));
+    const openKey = expandedKey !== null && keys.has(expandedKey) ? expandedKey : null;
+    const matches = item === null ? [] : ordered.filter((event) => event.schedule.id === item);
+    const picked = pickedKey === null ? undefined : matches.find((event) => eventKey(event) === pickedKey);
+    const chosen = picked ?? matches[0];
+    const selectedKey = chosen ? eventKey(chosen) : null;
+    const anySelected = selectedKey !== null || openKey !== null;
     return (
         <>
-            <SideCard
-                aside={events.length > 0 ? cash.plain(spent(events)) : undefined}
-                foot={
-                    only ? (
-                        <div className="flex w-full flex-wrap items-center gap-2">
-                            {only.schedule.state === "active" ? (
-                                <>
-                                    <Button onClick={() => actions.edit(only.schedule)} size="sm" variant="outline">
-                                        {copy.actions.edit}
-                                    </Button>
-                                    <Button onClick={() => actions.pause(only.schedule)} size="sm" variant="outline">
-                                        {copy.actions.pause}
-                                    </Button>
-                                </>
-                            ) : null}
-                            <Button
-                                className="ml-auto"
-                                data-recurring-opener={only.schedule.id}
-                                onClick={() => actions.open(only.schedule, only.schedule.id)}
-                                size="sm"
-                                variant="outline"
-                            >
-                                {copy.actions.open}
-                            </Button>
-                        </div>
-                    ) : undefined
-                }
-                title={`${format.weekdayShort(selected)}, ${dayText(selected)}`}
-            >
-                {events.length === 0 ? (
-                    <p className="text-muted-foreground text-app-label py-6 text-center">{copy.calendar.nothingOn}</p>
-                ) : null}
-                {events.map((event) => (
-                    <button
-                        className="flex h-14.25 w-full items-center gap-3 border-b text-left last:border-0"
-                        data-recurring-opener={`${event.schedule.id}:${event.day}:${event.kind}`}
-                        key={`${event.schedule.id}:${event.kind}`}
-                        onClick={() => actions.open(event.schedule, `${event.schedule.id}:${event.day}:${event.kind}`)}
-                        type="button"
-                    >
-                        <ScheduleTile name={event.schedule.name} seed={event.schedule.seed} />
-                        <span className="min-w-0 flex-1">
-                            <span className="text-app-body block truncate font-medium">{event.schedule.name}</span>
-                            <span className="text-muted-foreground text-app-label block truncate">
-                                {[
-                                    accountName(event.schedule.seed.accountId),
-                                    repeat.word(event.schedule.chain.type, event.schedule.chain.every),
-                                ]
-                                    .filter(Boolean)
-                                    .join(", ")}
-                            </span>
-                        </span>
-                        <span
-                            className={`dash-figure text-app-body shrink-0 font-medium ${event.schedule.seed.income ? "text-app-income" : "text-app-spend"}`}
-                        >
-                            {cash.signed(event.worth, event.schedule.seed.income)}
-                        </span>
-                    </button>
-                ))}
-                {only ? (
-                    <>
-                        <div className="text-app-body flex min-h-9 items-center gap-2 border-t px-1.5 py-1">
-                            <span className="text-muted-foreground">{copy.fields.category}</span>
-                            <span className="ms-auto min-w-0">
-                                <CategoryBadge id={only.schedule.seed.categoryId} />
-                            </span>
-                        </div>
-                        <div className="text-app-body flex min-h-9 items-center gap-2 border-t px-1.5 py-1">
-                            <span className="text-muted-foreground">{copy.fields.nextCharges}</span>
-                            <span className="dash-figure text-muted-foreground ml-auto">
-                                {nextCharges(only.schedule, ledger, NEXT_SHOWN + 1)
-                                    .filter((charge) => charge.day > selected)
-                                    .slice(0, NEXT_SHOWN)
-                                    .map((charge) => dayText(charge.day))
-                                    .join(", ") || "-"}
-                            </span>
-                        </div>
-                    </>
-                ) : null}
-            </SideCard>
-            {due.length > 0 ? (
-                <SideCard
-                    aside={cash.plain(due.reduce((sum, { schedule }) => sum + schedule.worth, 0))}
-                    title={copy.calendar.dueNow}
-                >
-                    {due.map(({ charge, schedule }) => (
-                        <div
-                            className="flex h-14.25 items-center gap-3 border-b last:border-0"
-                            key={`${schedule.id}:${charge.day}`}
-                        >
-                            <ScheduleTile name={schedule.name} seed={schedule.seed} />
-                            <button
-                                className="min-w-0 flex-1 text-left"
-                                data-recurring-opener={`${schedule.id}:${charge.day}:due-now`}
-                                onClick={() => actions.open(schedule, `${schedule.id}:${charge.day}:due-now`)}
-                                type="button"
-                            >
-                                <span className="text-app-body block truncate font-medium">{schedule.name}</span>
-                                <span className="text-muted-foreground text-app-label block truncate">
-                                    {charge.day === ledger.today
-                                        ? copy.calendar.todayLine({ amount: cash.plain(schedule.worth) })
-                                        : copy.calendar.missedOn({
-                                              amount: cash.plain(schedule.worth),
-                                              date: dayText(charge.day),
-                                          })}
-                                </span>
-                            </button>
-                            <Button onClick={() => actions.log(schedule, charge)} size="sm" variant="outline">
-                                {copy.actions.logIt}
-                            </Button>
-                        </div>
-                    ))}
-                </SideCard>
-            ) : null}
-            <SideCard
-                foot={
-                    <div className="flex w-full items-center">
-                        {format.month(month)}
-                        <span className="dash-figure text-foreground text-app-body ml-auto font-medium">
-                            {cash.plain(spent(inMonth))}
-                        </span>
-                    </div>
-                }
-                title={copy.calendar.byWeek}
-            >
-                {weeks.map(({ from, to }) => {
-                    const total = spent(inMonth.filter((event) => event.day >= from && event.day <= to));
-                    return (
-                        <div className="text-app-body flex h-9 items-center border-b px-1.5 last:border-0" key={from}>
-                            <span className="text-muted-foreground">
-                                {from === to
-                                    ? dayText(from)
-                                    : copy.calendar.weekRange({
-                                          from: dayText(from),
-                                          to: String(Number(to.slice(8, 10))),
-                                      })}
-                            </span>
-                            <span
-                                className={`dash-figure ml-auto ${total > 0 ? "font-medium" : "text-muted-foreground"}`}
-                            >
-                                {cash.plain(total)}
-                            </span>
-                        </div>
-                    );
-                })}
-            </SideCard>
+            {ordered.map((event) => {
+                const key = eventKey(event);
+                const selected = selectedKey === key;
+                const open = openKey === key;
+                const lit = selected || open || (!anySelected && event.day === today);
+                return (
+                    <MonthRow
+                        actions={actions}
+                        enterIndex={enterIndex.get(key)}
+                        event={event}
+                        expanded={open}
+                        key={key}
+                        lit={lit}
+                        onDetails={onDetails}
+                        onToggle={onToggle}
+                        phone={phone}
+                        rowKey={key}
+                        selected={selected}
+                    />
+                );
+            })}
         </>
+    );
+}
+
+export function CalendarView({ actions, day, item = null, model, month, onDay, onMonth }: CalendarProps) {
+    const copy = useIntlayer("dashboard-recurring");
+    const { ledger, byDay, days, events, inMonth, selected } = useCalendar({ day, model, month });
+    const format = useDay();
+    const date = useDateFormat();
+    const cash = useChargeMoney();
+    const ledgerMoney = useScheduleMoney();
+    const { locale } = useLocale();
+    const phone = useViewport({ below: 80 });
+    const [expandedKey, setExpandedKey] = useState<string | null>(null);
+    const [pickedKey, setPickedKey] = useState<string | null>(null);
+    const todayMonth = ledger.today.slice(0, 7);
+    const { today } = ledger;
+    const selectedEvents = sortEvents(byDay.get(selected) ?? [], locale);
+    const monthEventsSorted = sortEvents(inMonth, locale);
+    const railEvents = day === null ? monthEventsSorted : selectedEvents;
+    const enterIndex = useEntering(railEvents.map(eventKey));
+    const keys = new Set(railEvents.map(eventKey));
+    const openKey = expandedKey !== null && keys.has(expandedKey) ? expandedKey : null;
+
+    const toggle = (key: string, open: boolean) => {
+        setExpandedKey((current) => {
+            if (open) {
+                return key;
+            }
+            return current === key ? null : current;
+        });
+    };
+    const details = (key: string, schedule: Schedule) => {
+        setPickedKey(key);
+        actions.open(schedule, key);
+    };
+
+    useHotkeys(
+        [
+            { callback: (event) => moveRowFocus(1, event), hotkey: "J" },
+            { callback: (event) => moveRowFocus(-1, event), hotkey: "K" },
+            {
+                callback: (event) => {
+                    if (openKey === null || !inList(event.target) || isField(event.target)) {
+                        return;
+                    }
+                    event.preventDefault();
+                    setExpandedKey(null);
+                    document
+                        .querySelector<HTMLElement>(
+                            `[data-recurring-list] [data-recurring-opener="${CSS.escape(openKey)}"]`
+                        )
+                        ?.focus();
+                },
+                hotkey: "Escape",
+            },
+        ],
+        { enabled: item === null, ignoreDefaultPrevented: true }
+    );
+
+    const selectDay = (target: string) => {
+        onDay(target);
+    };
+
+    const monthNav = (full: boolean) => (
+        <div className={cn("border-app-rule flex min-h-13 items-center gap-0.5 border-b px-1", full && "w-full")}>
+            <Button
+                aria-label={copy.calendar.previousMonth.value}
+                className="size-7 max-xl:size-10"
+                onClick={() => onMonth(shiftMonth(month, -1))}
+                size="icon-sm"
+                type="button"
+                variant="ghost"
+            >
+                <Glyph icon={ArrowLeft01Icon} size={16} />
+            </Button>
+            <h2 aria-live="polite" className="text-app-title mx-1 font-semibold whitespace-nowrap">
+                {format.monthYear(month)}
+            </h2>
+            <Button
+                aria-label={copy.calendar.nextMonth.value}
+                className="size-7 max-xl:size-10"
+                onClick={() => onMonth(shiftMonth(month, 1))}
+                size="icon-sm"
+                type="button"
+                variant="ghost"
+            >
+                <Glyph icon={ArrowRight01Icon} size={16} />
+            </Button>
+            <Button
+                className={cn("max-sm:min-h-11", full ? "ms-auto" : "ms-2")}
+                onClick={() => onMonth(null)}
+                size="sm"
+                type="button"
+                variant="outline"
+            >
+                {copy.calendar.today}
+            </Button>
+        </div>
+    );
+
+    if (inMonth.length === 0) {
+        return (
+            <div className="flex min-w-0 flex-col" data-recurring-list tabIndex={-1}>
+                {monthNav(true)}
+                <Empty className="gap-3 border-0 p-0 py-24">
+                    <EmptyHeader className="gap-2">
+                        <EmptyTitle className="text-app-heading font-semibold tracking-tight">
+                            {copy.calendar.emptyMonth({ month: format.month(month) })}
+                        </EmptyTitle>
+                        <EmptyDescription className="text-app-label text-muted-foreground max-w-[380px]">
+                            {copy.calendar.emptyMonthLine}
+                        </EmptyDescription>
+                    </EmptyHeader>
+                    {month === todayMonth ? null : (
+                        <EmptyContent>
+                            <Button onClick={() => onMonth(null)} size="sm" type="button" variant="outline">
+                                {copy.calendar.backToMonth({ month: format.month(todayMonth) })}
+                            </Button>
+                        </EmptyContent>
+                    )}
+                </Empty>
+            </div>
+        );
+    }
+
+    const [nextEvent] = events
+        .filter((event) => event.kind !== "logged" && event.day > selected)
+        .toSorted((a, b) => a.day.localeCompare(b.day) || a.schedule.name.localeCompare(b.schedule.name, locale));
+    const nextUpcoming = nextEvent
+        ? undefined
+        : upcomingOf(model, ledger)
+              .filter((row) => row.charge.day > selected)
+              .toSorted(
+                  (a, b) =>
+                      a.charge.day.localeCompare(b.charge.day) || a.schedule.name.localeCompare(b.schedule.name, locale)
+              )[0];
+    const nextAfter = nextEvent?.day ?? nextUpcoming?.charge.day ?? null;
+    const nextName = nextEvent?.schedule.name ?? nextUpcoming?.schedule.name ?? "";
+
+    const gridColumns = 7;
+    const weeks: string[][] = [];
+    for (let index = 0; index < days.length; index += gridColumns) {
+        weeks.push(days.slice(index, index + gridColumns));
+    }
+
+    const moveDayFocus = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
+        const dayButton = event.currentTarget;
+        const current = days.indexOf(dayButton.dataset.day ?? "");
+        if (current === -1) {
+            return;
+        }
+        let next = current;
+        if (event.key === "ArrowLeft") {
+            next = current - 1;
+        } else if (event.key === "ArrowRight") {
+            next = current + 1;
+        } else if (event.key === "ArrowUp") {
+            next = current - WEEK;
+        } else if (event.key === "ArrowDown") {
+            next = current + WEEK;
+        } else {
+            return;
+        }
+        const nextDay = days[next];
+        if (nextDay === undefined) {
+            return;
+        }
+        event.preventDefault();
+        const grid = dayButton.closest<HTMLElement>("[data-month-grid]");
+        grid?.querySelector<HTMLElement>(`[data-day="${nextDay}"]`)?.focus();
+    };
+
+    const logged = monthEventsSorted.filter((event) => event.kind === "logged");
+    const due = monthEventsSorted.filter((event) => event.kind === "due");
+    const planned = monthEventsSorted.filter((event) => event.kind === "planned");
+    const dueSpend = spent(due);
+    const paymentCount = (count: number) =>
+        count === 1 ? copy.detail.paymentsOne : copy.detail.payments({ count: String(count) });
+
+    const railHeader =
+        day === null ? (
+            <div className="border-app-rule flex min-h-13 items-center justify-between gap-3 border-b px-2">
+                <h2 className="text-app-title min-w-0 font-semibold wrap-anywhere">
+                    {copy.calendar.monthPayments({ month: format.month(month) })}
+                </h2>
+                <span className="text-muted-foreground text-app-label shrink-0">
+                    {copy.calendar.scheduled({ count: String(monthEventsSorted.length) })}
+                </span>
+            </div>
+        ) : (
+            <div className="border-app-rule flex min-h-13 items-center justify-between gap-3 border-b px-2">
+                <h2 className="text-app-title min-w-0 font-semibold wrap-anywhere">{date.full(selected)}</h2>
+                {selectedEvents.length > 0 ? (
+                    <span className="text-muted-foreground text-app-label shrink-0">
+                        {paymentCount(selectedEvents.length)}
+                    </span>
+                ) : null}
+            </div>
+        );
+
+    const dayHeader = (
+        <div className="border-app-rule flex min-h-10 items-center justify-between gap-3 border-b px-2 py-1">
+            <h2 className="text-app-label text-muted-foreground min-w-0 font-medium wrap-anywhere">
+                {selected === today
+                    ? copy.calendar.todayHeading({ date: format.day(selected, today) })
+                    : date.full(selected)}
+            </h2>
+            {selectedEvents.length > 0 ? (
+                <span className="text-muted-foreground text-app-label shrink-0">
+                    {paymentCount(selectedEvents.length)}
+                </span>
+            ) : null}
+        </div>
+    );
+
+    const emptyDay = (
+        <div className="flex min-w-0 flex-col px-2">
+            <Empty className="gap-3 border-0 p-0 py-20">
+                <EmptyHeader className="gap-2">
+                    <EmptyTitle className="text-app-heading font-semibold tracking-tight">
+                        {copy.calendar.nothingOn}
+                    </EmptyTitle>
+                    {nextAfter === null ? null : (
+                        <EmptyDescription className="text-app-label text-muted-foreground max-w-[380px]">
+                            {copy.calendar.nextCharge({
+                                date: format.day(nextAfter, today),
+                                name: nextName,
+                            })}
+                        </EmptyDescription>
+                    )}
+                </EmptyHeader>
+                {nextAfter === null ? null : (
+                    <EmptyContent>
+                        <Button onClick={() => selectDay(nextAfter)} size="sm" type="button" variant="outline">
+                            {copy.calendar.showDay({ date: format.day(nextAfter, today) })}
+                        </Button>
+                    </EmptyContent>
+                )}
+            </Empty>
+        </div>
+    );
+
+    const dayList =
+        selectedEvents.length > 0 ? (
+            <RowList
+                actions={actions}
+                events={selectedEvents}
+                enterIndex={enterIndex}
+                expandedKey={expandedKey}
+                item={item}
+                pickedKey={pickedKey}
+                phone={phone}
+                today={today}
+                onDetails={details}
+                onToggle={toggle}
+            />
+        ) : null;
+
+    const monthList = (
+        <>
+            {logged.length > 0 ? (
+                <RowList
+                    actions={actions}
+                    events={logged}
+                    enterIndex={enterIndex}
+                    expandedKey={expandedKey}
+                    item={item}
+                    pickedKey={pickedKey}
+                    phone={false}
+                    today={today}
+                    onDetails={details}
+                    onToggle={toggle}
+                />
+            ) : null}
+            {due.length > 0 ? (
+                <>
+                    <RailGroup right={ledgerMoney.ledger(dueSpend)}>{copy.calendar.dueNow}</RailGroup>
+                    <RowList
+                        actions={actions}
+                        events={due}
+                        enterIndex={enterIndex}
+                        expandedKey={expandedKey}
+                        item={item}
+                        pickedKey={pickedKey}
+                        phone={false}
+                        today={today}
+                        onDetails={details}
+                        onToggle={toggle}
+                    />
+                </>
+            ) : null}
+            {planned.length > 0 ? (
+                <>
+                    <RailGroup right={paymentCount(planned.length)}>{copy.calendar.laterThisMonth}</RailGroup>
+                    <RowList
+                        actions={actions}
+                        events={planned}
+                        enterIndex={enterIndex}
+                        expandedKey={expandedKey}
+                        item={item}
+                        pickedKey={pickedKey}
+                        phone={false}
+                        today={today}
+                        onDetails={details}
+                        onToggle={toggle}
+                    />
+                </>
+            ) : null}
+        </>
+    );
+
+    let railBody: ReactNode;
+    if (day === null) {
+        railBody = monthList;
+    } else if (selectedEvents.length === 0) {
+        railBody = emptyDay;
+    } else {
+        railBody = dayList;
+    }
+
+    const rail = phone ? (
+        <div className="border-app-rule min-w-0 border-t">
+            {dayHeader}
+            {selectedEvents.length > 0 ? (
+                <RowList
+                    actions={actions}
+                    events={selectedEvents}
+                    enterIndex={enterIndex}
+                    expandedKey={expandedKey}
+                    item={item}
+                    pickedKey={pickedKey}
+                    phone
+                    today={today}
+                    onDetails={details}
+                    onToggle={toggle}
+                />
+            ) : (
+                emptyDay
+            )}
+        </div>
+    ) : (
+        <aside className="xl:border-app-rule min-w-0 flex-1 xl:border-s xl:ps-5">
+            {railHeader}
+            {railBody}
+        </aside>
+    );
+
+    return (
+        <div className="flex min-w-0 flex-col xl:flex-row xl:items-start xl:gap-6" data-recurring-list tabIndex={-1}>
+            <div className="min-w-0 xl:w-80 xl:shrink-0">
+                {monthNav(false)}
+                <div className="pt-4">
+                    <div className="text-muted-foreground text-app-label grid grid-cols-7 text-center font-medium">
+                        {days.slice(0, WEEK).map((each) => (
+                            <span className="py-1.5" key={each}>
+                                {format.weekdayShort(each)}
+                            </span>
+                        ))}
+                    </div>
+                    <div data-month-grid>
+                        {weeks.map((week) => {
+                            const from = week[0] ?? `${month}-01`;
+                            const to = week.at(-1) ?? from;
+                            const weekEvents = events.filter((event) => event.day >= from && event.day <= to);
+                            const total = spent(weekEvents);
+                            return (
+                                <div className="border-app-rule border-b py-2.5" key={from}>
+                                    <div className="grid grid-cols-7">
+                                        {week.map((each) => {
+                                            const outside = !each.startsWith(month);
+                                            const isSelected = each === selected;
+                                            const dayEvents = byDay.get(each) ?? [];
+                                            const late = dayEvents.some(
+                                                (event) => event.kind === "due" && event.day < today
+                                            );
+                                            let tone = "text-app-ink";
+                                            if (late) {
+                                                tone = "text-app-danger-text";
+                                            } else if (outside) {
+                                                tone = "text-muted-foreground";
+                                            }
+                                            return (
+                                                <button
+                                                    aria-label={`${format.day(each, today)}, ${
+                                                        dayEvents.length === 1
+                                                            ? copy.chargesOne.value
+                                                            : copy.charges({ count: String(dayEvents.length) }).value
+                                                    }`}
+                                                    aria-pressed={isSelected}
+                                                    className={cn(
+                                                        "rounded-app-sm after:rounded-app-sm relative flex h-[38px] min-w-0 flex-col items-center gap-0.75 pt-1 transition-[background-color,color] duration-(--duration-app-press) ease-(--ease-app-dissolve) outline-none after:pointer-events-none after:absolute after:inset-0 after:content-[''] focus-visible:after:shadow-[inset_0_0_0_2px_var(--color-app-tint)]",
+                                                        isSelected &&
+                                                            "bg-app-fill after:shadow-[inset_0_0_0_1px_var(--color-app-tint)]",
+                                                        tone
+                                                    )}
+                                                    data-day={each}
+                                                    key={each}
+                                                    onClick={() => onDay(each)}
+                                                    onKeyDown={moveDayFocus}
+                                                    tabIndex={isSelected ? 0 : -1}
+                                                    type="button"
+                                                >
+                                                    <span className="dash-figure text-app-label leading-5">
+                                                        {Number(each.slice(8, 10))}
+                                                    </span>
+                                                    <span
+                                                        aria-hidden
+                                                        className={cn(
+                                                            "block size-1 rounded-full bg-current",
+                                                            dayEvents.length === 0 && "opacity-0",
+                                                            outside && dayEvents.length > 0 && "opacity-45"
+                                                        )}
+                                                    />
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                    <div className="text-app-label flex items-center justify-between px-2.5 py-1">
+                                        <span className="text-muted-foreground">
+                                            {copy.calendar.weekRange({
+                                                from: date.day(from),
+                                                to: weekRangeText(from, to, (each) => date.day(each)),
+                                            })}
+                                        </span>
+                                        <span
+                                            className={cn(
+                                                "dash-figure",
+                                                total > 0 ? "font-medium" : "text-muted-foreground"
+                                            )}
+                                        >
+                                            {cash.plain(total)}
+                                        </span>
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
+                    <dl className="border-app-rule mt-1 border-t">
+                        <div className="border-app-rule text-app-label flex min-h-10 items-center justify-between gap-3 border-b py-2.5">
+                            <dt>{copy.calendar.monthSpending({ month: format.month(month) })}</dt>
+                            <dd className="dash-figure font-medium">{cash.plain(spent(inMonth))}</dd>
+                        </div>
+                        <div className="text-app-label flex min-h-10 items-center justify-between gap-3 py-2.5">
+                            <dt>{copy.calendar.income}</dt>
+                            <dd className="dash-figure text-app-income font-medium">
+                                {cash.signed(earned(inMonth), true)}
+                            </dd>
+                        </div>
+                    </dl>
+                </div>
+            </div>
+            {rail}
+        </div>
     );
 }

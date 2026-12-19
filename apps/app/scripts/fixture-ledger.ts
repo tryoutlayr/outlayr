@@ -285,6 +285,27 @@ export function fixtureRows({ features = false }: { features?: boolean } = {}) {
             recurringCoefficient: 1,
             recurringType: RECURRING_TYPE.monthly,
         });
+        // Three steady charges nobody marked recurring, so the Detected queue has candidates to review.
+        for (const [name, index, amount, accountId, categoryId] of [
+            ["Figma", 82, 12, "a0", "c5"],
+            ["Dropbox", 85, 10, "a1", "c6"],
+        ] as const) {
+            for (const [step, offset] of [88, 58, 27].entries()) {
+                transaction(
+                    `${name.toLowerCase()}-${step}`,
+                    index + step,
+                    today - offset * DAY_MS + 9 * 3_600_000,
+                    name,
+                    {
+                        accountId,
+                        amount,
+                        amountUsd: amount,
+                        categoryId,
+                        income: false,
+                    }
+                );
+            }
+        }
     }
     return rows;
 }
