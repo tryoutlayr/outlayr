@@ -332,8 +332,9 @@ function sameCharge(write: PendingWrite, facts: PendingWriteFacts, account: Matc
             }
             const filed = merchantOf(row.note);
             const named = merchant !== "" && filed !== "" && (filed.includes(merchant) || merchant.includes(filed));
-            // A different merchant can be the subscription that shared the installment's price.
-            if (row.id.startsWith(LOAN_PREFIX) && merchant && filed && !named) {
+            // A different merchant can be the subscription that shared the installment's price, and a loan
+            // in another currency is never this debit's twin.
+            if (row.id.startsWith(LOAN_PREFIX) && ((merchant && filed && !named) || row.currency !== code)) {
                 return false;
             }
             return row.currency === code ? Math.abs(row.amount - write.amount) <= AMOUNT_EPSILON : named;

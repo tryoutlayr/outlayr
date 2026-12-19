@@ -244,5 +244,17 @@ describe("loanStanding", () => {
         expect(residual.paidCount).toBe(12);
         expect(residual.paidOff).toBeFalsy();
         expect(residual.next).toMatchObject({ amount: 0.01, interest: 0, number: 13, principal: 0.01 });
+
+        const stillOwed = loanStanding({
+            calendar: utc,
+            decimals: 2,
+            owed: 120,
+            payments: payments(13),
+            terms: yearly,
+            today,
+            trackedSince,
+        });
+        expect(stillOwed.next).toMatchObject({ amount: 121, number: 14 });
+        expect(stillOwed.next?.due.getTime()).toBeGreaterThan(residual.next?.due.getTime() ?? Infinity);
     });
 });
