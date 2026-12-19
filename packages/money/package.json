@@ -50,6 +50,7 @@
         "./ledger-view": "./src/ledger-view.ts",
         "./ledger-zone": "./src/ledger-zone.ts",
         "./logo-acceptance": "./src/logo-acceptance.ts",
+        "./loan": "./src/loan.ts",
         "./memo": "./src/memo.ts",
         "./limit-projection": "./src/limit-projection.ts",
         "./match-card-account": "./src/match-card-account.ts",

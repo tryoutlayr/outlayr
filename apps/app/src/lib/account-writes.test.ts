@@ -236,6 +236,17 @@ describe("balances", () => {
         expect(row).toMatchObject({ fields: { initialBalance: 100, initialBalanceUsd: 100 } });
     });
 
+    it("keeps a loan's terms when the form does not show them", () => {
+        const car = account("car", {
+            kind: "liability",
+            loanPayment: 320,
+            loanPrincipal: 12_000,
+            loanTermMonths: 60,
+        });
+        const row = editedAccount(books({ accounts: [car] }), car, draft, null, AT, null);
+        expect(row.fields).toMatchObject({ loanPayment: 320, loanPrincipal: 12_000, loanTermMonths: 60 });
+    });
+
     it("books a difference as an adjustment and stamps the check", () => {
         const rows = checkedAccount(books({}), chase, { amount: -12, id: "move", note: "Balance adjustment" }, AT);
         expect(rows[0]).toMatchObject({

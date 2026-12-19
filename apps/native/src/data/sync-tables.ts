@@ -100,7 +100,10 @@ function synced<T extends SQLiteTable & { updatedAt: SQLiteColumn }, Id extends 
 /** In restore order: with foreign keys enforced, a row written before the one it points at fails. */
 export const SYNCED_SPECS = {
     categories: synced(categories, categories.id, { defaults: { customName: false } }),
-    accounts: synced(accounts, accounts.id, { defaults: { kind: "asset" }, deviceLocal: ["imageUri"] }),
+    accounts: synced(accounts, accounts.id, {
+        defaults: { kind: "asset", loanAutopay: false },
+        deviceLocal: ["imageUri"],
+    }),
     transfers: synced(transfers, transfers.id, { serverStamped: ["createdBy"] }),
     transactions: synced(transactions, transactions.id, {
         // No `imageUri`: a peer cannot resolve the device-local path, nulls it, and pushes that null back over the

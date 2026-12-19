@@ -37,6 +37,7 @@ describe("the migration that adds outside moves", () => {
             "installmentAllocations",
             "accounts",
             "transfers",
+            "accounts",
         ]);
     });
 });

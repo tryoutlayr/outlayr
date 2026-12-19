@@ -1,0 +1,400 @@
+import { decimalsFor } from "@outlayr/money/currency";
+import { splitLoanPayment } from "@outlayr/money/loan";
+import type { LoanPayment, LoanTerms } from "@outlayr/money/loan";
+import { RECURRING_TYPE } from "@outlayr/money/recurrence";
+import { roundMoney } from "@outlayr/money/round";
+import { feeSideOf } from "@outlayr/money/transfer-row";
+import type { TransferInput } from "@outlayr/money/transfer-row";
+import { zonedCalendar } from "@outlayr/money/zoned-calendar";
+import type { ZonedCalendar } from "@outlayr/money/zoned-calendar";
+import { and, asc, eq, isNull, ne } from "drizzle-orm";
+import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
+
+import type { Database } from "@/db/client";
+import { installmentPlans, transactionSplits, transactions, transfers } from "@/db/schema";
+import { transaction } from "@/db/transaction";
+
+import { settledBalanceAt } from "./accounts";
+import { getAccountById } from "./accounts-core";
+import type { Account } from "./accounts-core";
+import { tombstone } from "./deletion-plan";
+import { ledgerZoneOf } from "./ledger-zone";
+import { getTransactionById, transactionsRepo } from "./transactions-core";
+import { stageTransfer } from "./transfers-core";
+import { loadValuationIn } from "./valuation-source";
+
+const LOAN_INTEREST_NOTE = "Interest";
+
+const LoansOperation = Schema.Literals(["link-expense", "read", "record-payment", "unlink-payment"]);
+
+const LoanRejection = Schema.Literals([
+    "currency-mismatch",
+    "fee-row",
+    "from-missing",
+    "installment",
+    "loan-missing",
+    "no-account",
+    "not-expense",
+    "not-loan",
+    "not-loan-transfer",
+    "payment-not-positive",
+    "payment-not-principal",
+    "recurring",
+    "same-account",
+    "split",
+    "transaction-missing",
+    "transfer-missing",
+]);
+
+type LoanOperation = typeof LoansOperation.Type;
+type LoanRejectionReason = typeof LoanRejection.Type;
+
+const REJECTION_TEXT: Record<LoanRejectionReason, string> = {
+    "currency-mismatch": "A loan payment must use the loan's currency",
+    "fee-row": "A fee cannot be linked to a loan",
+    "from-missing": "The paying account no longer exists",
+    installment: "An installment cannot be linked to a loan",
+    "loan-missing": "The loan no longer exists",
+    "no-account": "The entry needs an account before it can be linked",
+    "not-expense": "Only an expense can be linked to a loan",
+    "not-loan": "The account is not a loan",
+    "not-loan-transfer": "The transfer does not pay a loan",
+    "payment-not-positive": "A loan payment must be positive",
+    "payment-not-principal": "The payment does not cover any principal",
+    recurring: "A recurring charge cannot be linked to a loan",
+    "same-account": "The paying account cannot be the loan itself",
+    split: "A split entry cannot be linked to a loan",
+    "transaction-missing": "The entry no longer exists",
+    "transfer-missing": "The transfer no longer exists",
+};
+
+export class LoansError extends Schema.TaggedError<LoansError>()("LoansError", {
+    cause: Schema.optional(Schema.Defect()),
+    operation: LoansOperation,
+    reason: Schema.optional(LoanRejection),
+}) {
+    override get message(): string {
+        return this.reason === undefined ? `Loans ${this.operation} failed` : REJECTION_TEXT[this.reason];
+    }
+}
+
+const query = <A>(operation: LoanOperation, run: () => PromiseLike<A>) =>
+    Effect.tryPromise({ catch: (cause) => new LoansError({ cause, operation }), try: run });
+
+const read = <A>(operation: LoanOperation, run: () => A) =>
+    Effect.try({ catch: (cause) => new LoansError({ cause, operation }), try: run });
+
+const asLoansError = (operation: LoanOperation) => (cause: unknown) =>
+    cause instanceof LoansError ? cause : new LoansError({ cause, operation });
+
+function liveTransfer(db: Database, id: string) {
+    const [row] = db
+        .select()
+        .from(transfers)
+        .where(and(eq(transfers.id, id), isNull(transfers.deletedAt)))
+        .limit(1)
+        .all();
+    return row ?? null;
+}
+
+const requireLoan = Effect.fn("Loans.requireLoan")(function* requireLoan(
+    operation: LoanOperation,
+    db: Database,
+    loanId: string
+) {
+    const loan = yield* read(operation, () => getAccountById(db, loanId));
+    if (loan === null) {
+        return yield* new LoansError({ operation, reason: "loan-missing" });
+    }
+    if (loan.loanTermMonths === null) {
+        return yield* new LoansError({ operation, reason: "not-loan" });
+    }
+    return loan;
+});
+
+function termsOf(loan: Account, calendar: ZonedCalendar): LoanTerms {
+    const firstDue = loan.loanFirstDue ?? loan.initialBalanceDate;
+    return {
+        annualRate: loan.interestRate ?? null,
+        firstDue,
+        payment: loan.loanPayment ?? 0,
+        paymentDay: loan.paymentDay ?? calendar.parts(firstDue.getTime()).date,
+        principal: loan.loanPrincipal ?? 0,
+        termMonths: loan.loanTermMonths ?? 0,
+    };
+}
+
+function liveLoanPayments(db: Database, loan: Account) {
+    return db
+        .select({ amount: transfers.toAmount, date: transfers.date, id: transfers.id })
+        .from(transfers)
+        .where(
+            and(
+                isNull(transfers.deletedAt),
+                eq(transfers.toAccountId, loan.id),
+                ne(transfers.fromAccountId, loan.id),
+                isNull(transfers.installmentPlanId),
+                isNull(transfers.splitForId)
+            )
+        )
+        .orderBy(asc(transfers.date));
+}
+
+export interface LoanRead {
+    account: Account;
+    calendar: ZonedCalendar;
+    owed: number;
+    payments: LoanPayment[];
+    terms: LoanTerms;
+    trackedSince: Date;
+}
+
+const loanState = Effect.fn("Loans.loanState")(function* loanState(db: Database, loan: Account, at: Date) {
+    const zone = yield* ledgerZoneOf(db).pipe(Effect.mapError(asLoansError("read")));
+    const calendar = zonedCalendar(zone);
+    const valuation = yield* loadValuationIn(db, loan.currency).pipe(Effect.mapError(asLoansError("read")));
+    const balance = yield* settledBalanceAt(db, loan, valuation, at, zone).pipe(Effect.mapError(asLoansError("read")));
+    const rows = yield* query("read", () => liveLoanPayments(db, loan));
+    const trackedDay = calendar.dayKey(loan.initialBalanceDate.getTime());
+    const payments = rows.filter((payment) => calendar.dayKey(payment.date.getTime()) >= trackedDay);
+    return {
+        account: loan,
+        calendar,
+        owed: roundMoney(Math.max(0, -balance.value), decimalsFor(loan.currency)),
+        payments,
+        terms: termsOf(loan, calendar),
+        trackedSince: loan.initialBalanceDate,
+    } satisfies LoanRead;
+});
+
+/** Read helper for `loanStanding`: terms, the live owed balance and its live payments. Null when not a loan. */
+export const readLoan = Effect.fn("Loans.read")(function* readLoan(db: Database, loanId: string, now?: Date) {
+    const loan = yield* read("read", () => getAccountById(db, loanId));
+    if (loan === null || loan.loanTermMonths === null) {
+        return null;
+    }
+    const at = now ?? (yield* DateTime.nowAsDate);
+    return yield* loanState(db, loan, at);
+});
+
+const stageLoanPayment = Effect.fn("Loans.stagePayment")(function* stageLoanPayment(
+    operation: LoanOperation,
+    db: Database,
+    loan: Account,
+    from: Account,
+    input: { amount: number; date: Date; note?: string },
+    owed: number
+) {
+    if (!(input.amount > 0)) {
+        return yield* new LoansError({ operation, reason: "payment-not-positive" });
+    }
+    const decimals = decimalsFor(loan.currency);
+    const { interest, principal } = splitLoanPayment(owed, loan.interestRate ?? null, input.amount, decimals);
+    if (!(principal > 0)) {
+        return yield* new LoansError({ operation, reason: "payment-not-principal" });
+    }
+    const transfer: TransferInput = {
+        date: input.date,
+        exchangeRate: 1,
+        exchangeRateType: null,
+        fromAccountId: from.id,
+        fromAmount: principal,
+        fromCurrency: loan.currency,
+        note: input.note ?? "",
+        toAccountId: loan.id,
+        toAmount: principal,
+        toCurrency: loan.currency,
+        ...(interest > 0 && {
+            fees: {
+                source: {
+                    amount: interest,
+                    note: `${LOAN_INTEREST_NOTE} · ${loan.name}`,
+                },
+            },
+        }),
+    };
+    const staged = yield* stageTransfer(db, transfer).pipe(Effect.mapError(asLoansError(operation)));
+    return staged;
+});
+
+export interface RecordLoanPaymentInput {
+    amount: number;
+    date: Date;
+    fromAccountId: string;
+    loanId: string;
+    note?: string;
+}
+
+export const recordLoanPayment = Effect.fn("Loans.recordPayment")(function* recordLoanPayment(
+    db: Database,
+    input: RecordLoanPaymentInput
+) {
+    const operation: LoanOperation = "record-payment";
+    return yield* transaction(
+        db,
+        Effect.gen(function* write() {
+            const loan = yield* requireLoan(operation, db, input.loanId);
+            if (input.fromAccountId === input.loanId) {
+                return yield* new LoansError({ operation, reason: "same-account" });
+            }
+            const from = yield* read(operation, () => getAccountById(db, input.fromAccountId));
+            if (from === null) {
+                return yield* new LoansError({ operation, reason: "from-missing" });
+            }
+            if (from.currency !== loan.currency) {
+                return yield* new LoansError({ operation, reason: "currency-mismatch" });
+            }
+            const now = yield* DateTime.nowAsDate;
+            const state = yield* loanState(db, loan, now);
+            const staged = yield* stageLoanPayment(operation, db, loan, from, input, state.owed);
+            yield* staged.write.pipe(Effect.mapError(asLoansError(operation)));
+            return staged.id;
+        }),
+        (cause) => new LoansError({ cause, operation })
+    );
+});
+
+export interface LinkExpenseToLoanInput {
+    loanId: string;
+    transactionId: string;
+}
+
+export const linkExpenseToLoan = Effect.fn("Loans.linkExpense")(function* linkExpenseToLoan(
+    db: Database,
+    input: LinkExpenseToLoanInput
+) {
+    const operation: LoanOperation = "link-expense";
+    return yield* transaction(
+        db,
+        Effect.gen(function* write() {
+            const loan = yield* requireLoan(operation, db, input.loanId);
+            const row = yield* read(operation, () => getTransactionById(db, input.transactionId));
+            if (row === null || row.deletedAt !== null) {
+                return yield* new LoansError({ operation, reason: "transaction-missing" });
+            }
+            if (row.income) {
+                return yield* new LoansError({ operation, reason: "not-expense" });
+            }
+            if (row.feeForId !== null || row.transferId !== null) {
+                return yield* new LoansError({ operation, reason: "fee-row" });
+            }
+            const split = yield* query(operation, () =>
+                db
+                    .select({ id: transactionSplits.id })
+                    .from(transactionSplits)
+                    .where(and(eq(transactionSplits.transactionId, row.id), isNull(transactionSplits.deletedAt)))
+                    .limit(1)
+            );
+            if (split.length > 0) {
+                return yield* new LoansError({ operation, reason: "split" });
+            }
+            if (row.installmentId !== null) {
+                return yield* new LoansError({ operation, reason: "installment" });
+            }
+            const planned = yield* query(operation, () =>
+                db
+                    .select({ id: installmentPlans.id })
+                    .from(installmentPlans)
+                    .where(and(eq(installmentPlans.transactionId, row.id), isNull(installmentPlans.deletedAt)))
+                    .limit(1)
+            );
+            if (planned.length > 0) {
+                return yield* new LoansError({ operation, reason: "installment" });
+            }
+            if (row.recurringType !== RECURRING_TYPE.none || row.onceRecurring) {
+                return yield* new LoansError({ operation, reason: "recurring" });
+            }
+            if (row.currency !== loan.currency) {
+                return yield* new LoansError({ operation, reason: "currency-mismatch" });
+            }
+            if (row.accountId === null) {
+                return yield* new LoansError({ operation, reason: "no-account" });
+            }
+            if (row.accountId === loan.id) {
+                return yield* new LoansError({ operation, reason: "same-account" });
+            }
+            const from = yield* read(operation, () => getAccountById(db, row.accountId ?? ""));
+            if (from === null) {
+                return yield* new LoansError({ operation, reason: "from-missing" });
+            }
+            if (from.currency !== loan.currency) {
+                return yield* new LoansError({ operation, reason: "currency-mismatch" });
+            }
+            const now = yield* DateTime.nowAsDate;
+            const state = yield* loanState(db, loan, now);
+            const staged = yield* stageLoanPayment(
+                operation,
+                db,
+                loan,
+                from,
+                { amount: row.amount, date: row.date, note: row.note },
+                state.owed
+            );
+            yield* tombstone(db, "row", row.id, now).pipe(Effect.mapError(asLoansError(operation)));
+            yield* staged.write.pipe(Effect.mapError(asLoansError(operation)));
+            return staged.id;
+        }),
+        (cause) => new LoansError({ cause, operation })
+    );
+});
+
+export interface UnlinkLoanPaymentInput {
+    transferId: string;
+}
+
+export const unlinkLoanPayment = Effect.fn("Loans.unlinkPayment")(function* unlinkLoanPayment(
+    db: Database,
+    input: UnlinkLoanPaymentInput
+) {
+    const operation: LoanOperation = "unlink-payment";
+    return yield* transaction(
+        db,
+        Effect.gen(function* write() {
+            const transfer = yield* read(operation, () => liveTransfer(db, input.transferId));
+            if (transfer === null) {
+                return yield* new LoansError({ operation, reason: "transfer-missing" });
+            }
+            const loan = yield* read(operation, () => getAccountById(db, transfer.toAccountId));
+            if (loan === null) {
+                return yield* new LoansError({ operation, reason: "not-loan-transfer" });
+            }
+            if (loan.loanTermMonths === null) {
+                return yield* new LoansError({ operation, reason: "not-loan-transfer" });
+            }
+            const fees = yield* query(operation, () =>
+                db
+                    .select()
+                    .from(transactions)
+                    .where(and(eq(transactions.transferId, transfer.id), isNull(transactions.deletedAt)))
+            );
+            const sourceFee = fees
+                .filter((fee) => feeSideOf(transfer, fee) === "source")
+                .reduce((sum, fee) => sum + fee.amount, 0);
+            const decimals = decimalsFor(transfer.fromCurrency);
+            const amount = roundMoney(transfer.fromAmount + sourceFee, decimals);
+            const now = yield* DateTime.nowAsDate;
+            yield* tombstone(db, "row", transfer.id, now).pipe(Effect.mapError(asLoansError(operation)));
+            const id = yield* transactionsRepo
+                .createInTransaction(
+                    db,
+                    {
+                        accountId: transfer.fromAccountId,
+                        amount,
+                        categoryId: null,
+                        currency: transfer.fromCurrency,
+                        date: transfer.date,
+                        details: null,
+                        income: false,
+                        note: transfer.note,
+                        unreviewed: true,
+                    },
+                    { logoCandidate: false }
+                )
+                .pipe(Effect.mapError(asLoansError(operation)));
+            return id;
+        }),
+        (cause) => new LoansError({ cause, operation })
+    );
+});

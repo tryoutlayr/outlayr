@@ -114,10 +114,17 @@ export const accountFields = {
     initialBalance: Schema.Number,
     initialBalanceDate: Schema.Number,
     initialBalanceUsd: Schema.NullOr(Schema.Number),
-    /** Annual fraction (0.18 = 18%), display only. Optional so older builds still validate. */
+    /** Annual fraction (0.18 = 18%). Optional so older builds still validate. */
     interestRate: Schema.optional(Schema.NullOr(Schema.Number)),
     /** Optional for older builds; absent reads as `asset` (`@outlayr/money/account-kind`). */
     kind: Schema.optional(Schema.NullOr(Schema.String)),
+    loanAutopay: Schema.optional(Schema.NullOr(Schema.Boolean)),
+    loanFirstDue: Schema.optional(Schema.NullOr(Schema.Number)),
+    loanFromAccountId: Schema.optional(Schema.NullOr(Schema.String)),
+    loanLender: Schema.optional(Schema.NullOr(Schema.String)),
+    loanPayment: Schema.optional(Schema.NullOr(Schema.Number)),
+    loanPrincipal: Schema.optional(Schema.NullOr(Schema.Number)),
+    loanTermMonths: Schema.optional(Schema.NullOr(Schema.Number)),
     /** Epoch ms when an asset's fixed yield pays out. Optional so older builds still validate. */
     maturityDate: Schema.optional(Schema.NullOr(Schema.Number)),
     name: Schema.String,

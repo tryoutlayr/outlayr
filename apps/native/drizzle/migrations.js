@@ -58,6 +58,7 @@ import m0054 from './20261204061352_0054_account_maturity_date/migration.sql';
 import m0055 from './20261207004647_0055_split_for_id/migration.sql';
 import m0056 from './20261215071532_0056_occurrence_period/migration.sql';
 import m0057 from './20261217151159_0057_app_meta_updated_at/migration.sql';
+import m0058 from './20261219050817_0058_account_loan_terms/migration.sql';
 
   export default {
     migrations: {
@@ -118,7 +119,8 @@ import m0057 from './20261217151159_0057_app_meta_updated_at/migration.sql';
       "20261204061352_0054_account_maturity_date": m0054,
       "20261207004647_0055_split_for_id": m0055,
       "20261215071532_0056_occurrence_period": m0056,
-      "20261217151159_0057_app_meta_updated_at": m0057
+      "20261217151159_0057_app_meta_updated_at": m0057,
+      "20261219050817_0058_account_loan_terms": m0058
 }
   }
   

@@ -23,6 +23,14 @@ export interface AccountDraft {
     imageColor: string | null;
     imageKey: string | null;
     kind: "asset" | "liability" | "person";
+    /** Omitted by editors that do not show loans, so an edit keeps the stored terms. */
+    loanAutopay?: boolean;
+    loanFirstDue?: number | null;
+    loanFromAccountId?: string | null;
+    loanLender?: string | null;
+    loanPayment?: number | null;
+    loanPrincipal?: number | null;
+    loanTermMonths?: number | null;
     name: string;
     paymentDay: number | null;
     statementDay: number | null;

@@ -26,8 +26,13 @@ interface CardLinesProps {
     rates: RateTable;
 }
 
-export function hasCardLines(account: Pick<Account, "creditLimit" | "paymentDay" | "statementDay">): boolean {
-    return account.creditLimit !== null || (account.paymentDay !== null && account.statementDay !== null);
+export function hasCardLines(
+    account: Pick<Account, "creditLimit" | "paymentDay" | "statementDay"> & { loanTermMonths?: number | null }
+): boolean {
+    return (
+        account.loanTermMonths == null &&
+        (account.creditLimit !== null || (account.paymentDay !== null && account.statementDay !== null))
+    );
 }
 
 export function CardLines({ account, balance, cells, db, nowMs, rates }: CardLinesProps) {

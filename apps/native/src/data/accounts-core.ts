@@ -31,6 +31,13 @@ export interface AccountInput {
     initialBalanceDate?: Date;
     interestRate?: number | null;
     kind?: AccountKind;
+    loanAutopay?: boolean;
+    loanFirstDue?: Date | null;
+    loanFromAccountId?: string | null;
+    loanLender?: string | null;
+    loanPayment?: number | null;
+    loanPrincipal?: number | null;
+    loanTermMonths?: number | null;
     maturityDate?: Date | null;
     name: string;
     paymentDay?: number | null;
@@ -150,6 +157,13 @@ export const accountsRepo = {
                 initialBalanceUsd,
                 interestRate: input.interestRate ?? null,
                 kind: input.kind ?? DEFAULT_ACCOUNT_KIND,
+                loanAutopay: input.loanAutopay ?? false,
+                loanFirstDue: input.loanFirstDue ?? null,
+                loanFromAccountId: input.loanFromAccountId ?? null,
+                loanLender: input.loanLender ?? null,
+                loanPayment: input.loanPayment ?? null,
+                loanPrincipal: input.loanPrincipal ?? null,
+                loanTermMonths: input.loanTermMonths ?? null,
                 maturityDate: input.maturityDate ?? null,
                 name: input.name,
                 paymentDay: input.paymentDay ?? null,

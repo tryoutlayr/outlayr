@@ -53,9 +53,21 @@ export const accounts = sqliteTable(
         }).notNull(),
         /** USD at `initialBalanceDate`'s rate, frozen at write; null when no rate existed. */
         initialBalanceUsd: real("initialBalanceUsd"),
-        /** Annual, stored as a fraction (0.18 = 18%). Display only: the balance never moves with it. */
+        /**
+         * Annual, stored as a fraction (0.18 = 18%). For loans it splits each payment into interest and principal;
+         * it never moves the balance by itself.
+         */
         interestRate: real("interestRate"),
         kind: text("kind").notNull().default("asset"),
+        loanAutopay: integer("loanAutopay", { mode: "boolean" }).notNull().default(false),
+        loanFirstDue: integer("loanFirstDue", { mode: "timestamp_ms" }),
+        /** No foreign key: same restore-order reason as `transfers.installmentPlanId`. */
+        loanFromAccountId: text("loanFromAccountId"),
+        loanLender: text("loanLender"),
+        loanPayment: real("loanPayment"),
+        loanPrincipal: real("loanPrincipal"),
+        /** Non-null marks the account as a loan. */
+        loanTermMonths: integer("loanTermMonths"),
         /** Epoch ms when an asset's fixed yield pays out; null when it never matures. */
         maturityDate: integer("maturityDate", { mode: "timestamp_ms" }),
         name: text("name").notNull(),

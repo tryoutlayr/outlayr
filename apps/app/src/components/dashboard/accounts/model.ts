@@ -32,6 +32,13 @@ export interface AccountRow {
     id: string;
     initialBalance: number;
     kind: AccountKind;
+    loanAutopay?: boolean;
+    loanFirstDue?: number | null;
+    loanFromAccountId?: string | null;
+    loanLender?: string | null;
+    loanPayment?: number | null;
+    loanPrincipal?: number | null;
+    loanTermMonths?: number | null;
     look: ReturnType<typeof accountLook>;
     name: string;
     openedDay: string;
@@ -43,7 +50,7 @@ export interface AccountRow {
 
 /** `accountBalances` keeps open accounts in `sortOrder` and one row each, so the two line up by index. */
 export const isCard = (row: AccountRow) =>
-    row.kind === "liability" && (row.statementDay !== null || row.creditLimit !== null);
+    row.kind === "liability" && row.loanTermMonths == null && (row.statementDay !== null || row.creditLimit !== null);
 
 export function accountRows(ledger: Ledger, overview: Overview): AccountRow[] {
     return openAccounts(ledger.books).flatMap((row, index) => {
@@ -61,6 +68,13 @@ export function accountRows(ledger: Ledger, overview: Overview): AccountRow[] {
                 id: row.localId,
                 initialBalance: row.initialBalance,
                 kind: toAccountKind(row.kind),
+                loanAutopay: row.loanAutopay ?? false,
+                loanFirstDue: row.loanFirstDue ?? null,
+                loanFromAccountId: row.loanFromAccountId ?? null,
+                loanLender: row.loanLender ?? null,
+                loanPayment: row.loanPayment ?? null,
+                loanPrincipal: row.loanPrincipal ?? null,
+                loanTermMonths: row.loanTermMonths ?? null,
                 look: accountLook(row),
                 name: row.name,
                 openedDay: openedOn(ledger, row),

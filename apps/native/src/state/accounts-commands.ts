@@ -16,6 +16,8 @@ import { rearmInstallmentReminders } from "@/state/surfaces-commands";
 import { createRuntimeCommand, tapFailure } from "./atom-command";
 import { logged } from "./entry-save";
 
+export { linkExpenseToLoanCommand, recordLoanPaymentCommand, unlinkLoanPaymentCommand } from "./loans-commands";
+
 const accountsCommand = <W, A, E>(label: string, execute: (input: W) => Effect.Effect<A, E>) =>
     createRuntimeCommand(appRuntime, { execute, label: `accounts:${label}` });
 
