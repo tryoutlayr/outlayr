@@ -810,11 +810,8 @@ export function useAccountForm(props: AccountEditorProps) {
         loanAmountValue = loanPrincipalText;
     }
 
-    let canSave = name.trim() !== "";
-    if (loanActive) {
-        canSave = loanStep === 1 ? loanCanContinue : loanCanSave;
-    }
-    canSave &&= !isSubmitting;
+    const loanReady = loanStep === 1 ? loanCanContinue : loanCanSave;
+    const canSave = (loanActive ? loanReady : name.trim() !== "") && !isSubmitting;
 
     return {
         archiveAccount,
