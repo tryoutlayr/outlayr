@@ -41,7 +41,7 @@ export default {
         },
         {
             label: "Price",
-            text: "Free to start. In the United States, Pro is $4.99 a month or $29.99 a year. Pro + Banking is $9.99 a month or $59.99 a year in the US, and CAD 11.99 a month or CAD 69.99 a year in Canada. Your app store shows the price for your country. There are no ads on any plan.",
+            text: "Free to start. In the United States, Pro is $4.99 a month or $34.99 a year. Pro + Banking is $9.99 a month or $59.99 a year in the US, and CAD 11.99 a month or CAD 69.99 a year in Canada. Your app store shows the price for your country. There are no ads on any plan.",
         },
         {
             label: "Free plan",

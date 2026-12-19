@@ -10,7 +10,7 @@ describe("proPrices", () => {
             const prices = proPrices(country, "en");
             expect(prices.country).toBeNull();
             expect(`${prices.monthly.whole}${prices.monthly.fraction}`).toBe("$4.99");
-            expect(prices.yearly).toBe("$29.99");
+            expect(prices.yearly).toBe("$34.99");
         }
     });
 
