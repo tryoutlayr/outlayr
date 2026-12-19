@@ -129,6 +129,9 @@ Outlayr, the app by danestves LLC, is not affiliated with Outlayr, Inc. (outlayr
 - [Monarch vs Rocket Money](https://tryoutlayr.com/blog/monarch-vs-rocket-money): prices, free tiers, subscription tracking and bill negotiation compared, with Outlayr as an open source third option, in 7 steps
 - [YNAB vs Monarch](https://tryoutlayr.com/blog/ynab-vs-monarch): zero-based against flexible budgeting, prices, trials and drawbacks of each, with Outlayr as an open source third option, in 7 steps
 - [Best Splitwise alternative](https://tryoutlayr.com/blog/splitwise-alternative): Tricount, Spliit, Splid and Settle Up compared for group trips with no daily limit, and when a shared household budget fits better, in 7 steps
+- [Best budgeting app for ADHD](https://tryoutlayr.com/blog/budgeting-app-for-adhd): Outlayr, YNAB, Monarch Money, Rocket Money and PocketGuard compared on capture speed, bank-free onboarding and price, with a 3-bucket budget set up in 7 steps
+- [Best Quicken Simplifi alternative](https://tryoutlayr.com/blog/quicken-simplifi-alternative): Outlayr, Monarch Money, YNAB, Copilot Money and Actual Budget compared on renewal prices, monthly billing and bank sync, and switching without losing history in 7 steps
+- [Tricount vs Splitwise](https://tryoutlayr.com/blog/tricount-vs-splitwise): free daily caps, ads, offline travel and Splitwise Pro pricing compared, and when a shared household budget fits better, in 7 steps
 - [The Latte Factor: Do Small Expenses Really Add Up? A 7-Step Check](https://tryoutlayr.com/blog/gastos-hormiga): What the latte factor is, why people argue about it, and 7 steps to find your small expenses, add them up and set a cap. With a checklist and a comparison.
 - [Student Budget App: How to Pick One and Set It Up in 7 Steps](https://tryoutlayr.com/blog/student-budget-app): Pick a student budget app that's free to start, works without linking your bank and handles a semester lump sum. 7 steps, a checklist and a comparison.
 
@@ -208,6 +211,9 @@ Outlayr, the app by danestves LLC, is not affiliated with Outlayr, Inc. (outlayr
 - [Monarch vs Rocket Money](https://tryoutlayr.com/es/blog/monarch-vs-rocket-money): the Monarch vs Rocket Money comparison in Spanish, with prices, free tiers and Outlayr as an open source third option, in 7 steps
 - [YNAB vs Monarch](https://tryoutlayr.com/es/blog/ynab-vs-monarch): the YNAB vs Monarch comparison in Spanish, zero-based against flexible budgeting, with Outlayr as an open source third option, in 7 steps
 - [Alternativa a Splitwise](https://tryoutlayr.com/es/blog/splitwise-alternative): Splitwise alternatives with no daily limit in Spanish, Tricount vs Splitwise, Spliit, Splid and Settle Up, in 7 steps
+- [App de presupuesto para TDAH](https://tryoutlayr.com/es/blog/budgeting-app-for-adhd): the budgeting app for ADHD comparison in Spanish, Outlayr, YNAB, Monarch Money, Rocket Money and PocketGuard, with a 3-bucket budget in 7 steps
+- [Alternativa a Quicken Simplifi](https://tryoutlayr.com/es/blog/quicken-simplifi-alternative): Quicken Simplifi alternatives in Spanish, renewal prices compared with Outlayr, Monarch Money, YNAB, Copilot Money and Actual Budget, in 7 steps
+- [Tricount vs Splitwise](https://tryoutlayr.com/es/blog/tricount-vs-splitwise): the Tricount vs Splitwise comparison in Spanish, free daily caps, ads, offline travel and Splitwise Pro pricing, in 7 steps
 - [Gastos hormiga: qué son, ejemplos y cómo controlarlos en 7 pasos](https://tryoutlayr.com/es/blog/gastos-hormiga): Qué son los gastos hormiga, ejemplos comunes en México y cómo detectarlos y controlarlos en 7 pasos, con checklist y una comparación de formas de anotarlos.
 - [App de presupuesto para estudiantes: elige y configura en 7 pasos](https://tryoutlayr.com/es/blog/student-budget-app): Elige una app de presupuesto para estudiantes: gratis al empezar, sin vincular el banco y que aguante un reembolso del semestre. 7 pasos, lista y comparación.
 
