@@ -8,6 +8,7 @@ import { useWindowDimensions, View } from "react-native";
 import Animated, { useAnimatedStyle, useDerivedValue, useSharedValue, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { AccountPickerSheet } from "@/components/account-picker-sheet";
 import { AmountEntrySheet } from "@/components/amount-entry-sheet";
 import { CurrencyPickerSheet } from "@/components/currency-picker-sheet";
 import { EditorCta } from "@/components/editor-cta";
@@ -77,12 +78,15 @@ export default function AccountEditor(props: AccountEditorProps) {
         isSubmitting,
         lastFree,
         limitSheet,
+        loanAmountSheet,
+        loanPicker,
         name,
         openPicker,
         person,
         pickerOpen,
+        primaryLabel,
+        primaryPress,
         resetIdentity,
-        submit,
         tint,
     } = useAccountForm(props);
     const nameState = useNativeState(name);
@@ -209,12 +213,7 @@ export default function AccountEditor(props: AccountEditorProps) {
                     {lastFree ? (
                         <Text className="text-footnote text-muted px-1 pb-2">{t("accounts.lastFree")}</Text>
                     ) : null}
-                    <EditorCta
-                        busy={isSubmitting}
-                        canSave={canSave}
-                        label={t(props.mode === "create" ? "accounts.addAccount" : "accounts.saveAccount")}
-                        onPress={submit}
-                    />
+                    <EditorCta busy={isSubmitting} canSave={canSave} label={primaryLabel} onPress={primaryPress} />
                 </View>
             </Animated.View>
 
@@ -222,6 +221,8 @@ export default function AccountEditor(props: AccountEditorProps) {
 
             <AmountEntrySheet {...balanceSheet} />
             <AmountEntrySheet {...limitSheet} />
+            <AmountEntrySheet {...loanAmountSheet} />
+            <AccountPickerSheet {...loanPicker} />
 
             <IdentityFlyUpLayer
                 color={tint}

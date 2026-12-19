@@ -6,6 +6,7 @@ import { ScrollView, View } from "react-native";
 import type { TextInputInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { AccountPickerSheet } from "@/components/account-picker-sheet";
 import { AmountEntrySheet } from "@/components/amount-entry-sheet";
 import { CurrencyPickerSheet } from "@/components/currency-picker-sheet";
 import { InlineFailure } from "@/components/form/inline-failure";
@@ -44,12 +45,16 @@ export default function AccountEditor(props: AccountEditorProps) {
         fields,
         lastFree,
         limitSheet,
+        loanAmountSheet,
+        loanPicker,
+        loanTermDialog,
         name,
         openPicker,
         person,
         pickerOpen,
+        primaryLabel,
+        primaryPress,
         resetIdentity,
-        submit,
         tint,
         yieldRateDialog,
     } = useAccountForm(props);
@@ -84,7 +89,11 @@ export default function AccountEditor(props: AccountEditorProps) {
                         onPress={deleteAccount}
                     />
                 )}
-                <SheetHeaderTextButton disabled={!canSave || pickerOpen} label={t("common.save")} onPress={submit} />
+                <SheetHeaderTextButton
+                    disabled={!canSave || pickerOpen}
+                    label={fields.loan === null ? t("common.save") : primaryLabel}
+                    onPress={primaryPress}
+                />
             </SheetHeader>
 
             <ScrollView
@@ -121,8 +130,11 @@ export default function AccountEditor(props: AccountEditorProps) {
 
             <AmountEntrySheet {...balanceSheet} />
             <AmountEntrySheet {...limitSheet} />
+            <AmountEntrySheet {...loanAmountSheet} />
+            <AccountPickerSheet {...loanPicker} />
 
             {yieldRateDialog}
+            {loanTermDialog}
         </View>
     );
 }

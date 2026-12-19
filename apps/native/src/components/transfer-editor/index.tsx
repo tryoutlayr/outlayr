@@ -1,4 +1,6 @@
 import { RegistryContext } from "@effect/atom-react/RegistryContext";
+import RepeatIcon from "@hugeicons-pro/core-stroke-rounded/RepeatIcon";
+import { HugeiconsIcon } from "@hugeicons/react-native";
 import type { FeeSide } from "@outlayr/money/transfer-reconcile";
 import type { TransferInput } from "@outlayr/money/transfer-row";
 import * as Cause from "effect/Cause";
@@ -80,6 +82,7 @@ type TransferEditorProps = {
     onDirtyChange?: (dirty: boolean) => void;
     onDone: () => void;
     restore?: TransferEditorDraft;
+    unlink?: { busy: boolean; label: string; onPress: () => void };
 } & (
     | { rest?: SheetRest; saved: SavedTransfer; seed?: never }
     | { rest?: never; saved?: never; seed?: TransferSeed & { note?: string } }
@@ -224,6 +227,7 @@ export default function TransferEditor({
     restore,
     saved,
     seed,
+    unlink,
 }: TransferEditorProps) {
     const nowMs = useNow();
     const db = useDatabase();
@@ -896,6 +900,20 @@ export default function TransferEditor({
                         }}
                         rest={rest}
                     />
+
+                    {unlink === undefined ? null : (
+                        <Pressable
+                            accessibilityLabel={unlink.label}
+                            accessibilityRole="button"
+                            accessibilityState={{ disabled: unlink.busy }}
+                            className="border-border flex-row items-center gap-2.5 border-t pt-3.5 active:opacity-60"
+                            disabled={unlink.busy}
+                            onPress={unlink.onPress}
+                        >
+                            <HugeiconsIcon color={colors.tint} icon={RepeatIcon} size={20} strokeWidth={2} />
+                            <Text className="font-sans-medium text-body text-tint">{unlink.label}</Text>
+                        </Pressable>
+                    )}
 
                     {largeText && !resting ? (
                         <View onLayout={stageScroll.onLayout}>

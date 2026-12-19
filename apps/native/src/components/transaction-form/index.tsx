@@ -111,6 +111,7 @@ import { useEntrySchedule } from "./use-entry-schedule";
 import { useEntryTags } from "./use-entry-tags";
 import { useEntryUncleared } from "./use-entry-uncleared";
 import { useInstallmentOrder } from "./use-installment-order";
+import { useLoanLink } from "./use-loan-link";
 import { useMerchantLookup } from "./use-merchant-lookup";
 import { useMissingFlags } from "./use-missing-flags";
 import { usePeopleSplit } from "./use-people-split";
@@ -198,6 +199,7 @@ export function TransactionForm(props: TransactionFormProps) {
     const { db, draftRef, mode, onDelete, onDirtyChange, onDone, onHandOff, rest, restore } = props;
     const { copyOf, initial: opened, seed } = entrySources(props);
     const [initial, setInitial] = useState(opened);
+    const loanLink = useLoanLink(db, mode === "edit" ? (initial ?? opened ?? null) : null);
     const resting = rest !== undefined;
     const colors = useColors();
     const haptics = useHaptics();
@@ -1510,6 +1512,12 @@ export function TransactionForm(props: TransactionFormProps) {
                                 )}
                             </SubscribeFields>
 
+                            {loanLink.row === null ? null : (
+                                <FormScrollItem>
+                                    <View style={{ width: contentWidth }}>{loanLink.row}</View>
+                                </FormScrollItem>
+                            )}
+
                             {attachments.length > 0 && !resting ? (
                                 <FormScrollItem>
                                     <View style={{ width: contentWidth }}>
@@ -1578,6 +1586,8 @@ export function TransactionForm(props: TransactionFormProps) {
                 {tags.sheet}
 
                 {schedule.sheet}
+
+                {loanLink.sheet}
 
                 <IdentityFlyUpLayer
                     color={identity.color}

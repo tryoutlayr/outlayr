@@ -18,23 +18,27 @@ export function LiabilityToolbar({ account, db, plan }: { account: Account; db: 
     const t = useTranslation();
     const importScreenshot = useScreenshotImport(account.id);
     const interest = useInterestRateAction(account, db);
-    const actions: ToolbarAction[] = [
-        {
-            icon: "cart.badge.plus",
-            id: "installments",
-            label: t("accounts.add.installments"),
-            onPress: () => router.push({ params: { accountId: account.id }, pathname: "/installments/new" }),
-        },
-        { icon: "text.viewfinder", id: "scan", label: t("installments.scan.import"), onPress: importScreenshot },
-        {
-            icon: "pencil",
-            id: "edit",
-            label: t("common.edit"),
-            onPress: () => router.push({ params: { accountId: account.id }, pathname: "/accounts/[accountId]/edit" }),
-        },
-        ...payoffMenuItems(plan, t("debts.plan.payOffBy"), t),
-        interest.item,
-    ];
+    const isLoan = account.loanTermMonths !== null;
+    const edit = {
+        icon: "pencil" as const,
+        id: "edit",
+        label: isLoan ? t("loans.action.edit") : t("common.edit"),
+        onPress: () => router.push({ params: { accountId: account.id }, pathname: "/accounts/[accountId]/edit" }),
+    };
+    const actions: ToolbarAction[] = isLoan
+        ? [interest.item, ...payoffMenuItems(plan, t("debts.plan.payOffBy"), t), edit]
+        : [
+              {
+                  icon: "cart.badge.plus",
+                  id: "installments",
+                  label: t("accounts.add.installments"),
+                  onPress: () => router.push({ params: { accountId: account.id }, pathname: "/installments/new" }),
+              },
+              { icon: "text.viewfinder", id: "scan", label: t("installments.scan.import"), onPress: importScreenshot },
+              edit,
+              ...payoffMenuItems(plan, t("debts.plan.payOffBy"), t),
+              interest.item,
+          ];
     const addEntry: ToolbarButtonAction = {
         icon: "plus",
         id: "add",
@@ -49,12 +53,14 @@ export function LiabilityToolbar({ account, db, plan }: { account: Account; db: 
                         <Stack.Toolbar.Icon {...toolbarIcon("more")} />
                         {stackMenuActions(actions)}
                     </Stack.Toolbar.Menu>
-                    <Stack.Toolbar.Button accessibilityLabel={addEntry.label} onPress={addEntry.onPress}>
-                        <Stack.Toolbar.Icon {...toolbarIcon("add")} />
-                    </Stack.Toolbar.Button>
+                    {isLoan ? null : (
+                        <Stack.Toolbar.Button accessibilityLabel={addEntry.label} onPress={addEntry.onPress}>
+                            <Stack.Toolbar.Icon {...toolbarIcon("add")} />
+                        </Stack.Toolbar.Button>
+                    )}
                 </Stack.Toolbar>
             </ScreenChrome>
-            <DetailActions actions={[addEntry]} menu={{ actions, label: t("debts.a11y.more") }} />
+            <DetailActions actions={isLoan ? [] : [addEntry]} menu={{ actions, label: t("debts.a11y.more") }} />
             {interest.dialog}
         </>
     );

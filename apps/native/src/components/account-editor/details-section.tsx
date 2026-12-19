@@ -48,6 +48,7 @@ import { useTranslation } from "@/i18n/context";
 import { hitArea, outline } from "@/lib/swift-ui-geometry";
 import { useDatePickerLocale } from "@/screens/budgets/components/compact-date-picker";
 
+import { LoanSection } from "./loan-section";
 import type { AccountFields, CardFields, YieldFields } from "./use-account-form";
 
 const SIGN_FONT = font({
@@ -84,7 +85,9 @@ export function AccountEditorDetailsSection({
     namePlaceholder,
     nameState,
     kindLabel,
+    kindSwitch,
     liability,
+    loan,
     negative,
     onBalancePress,
     onCurrencyPress,
@@ -121,100 +124,133 @@ export function AccountEditorDetailsSection({
     );
     return (
         <VStack spacing={0}>
-            <Divider modifiers={hairline} />
+            {kindSwitch === null ? null : (
+                <Picker
+                    label=""
+                    modifiers={[pickerStyle("segmented")]}
+                    onSelectionChange={(next) => {
+                        const picked = kindSwitch.options.find((option) => option.value === next);
+                        if (picked !== undefined) {
+                            kindSwitch.onChange(picked.value);
+                        }
+                    }}
+                    selection={kindSwitch.value}
+                >
+                    {kindSwitch.options.map((option) => (
+                        <SwiftText key={option.value} modifiers={[tag(option.value)]}>
+                            {option.label}
+                        </SwiftText>
+                    ))}
+                </Picker>
+            )}
 
-            <HStack modifiers={ROW}>
-                <SwiftText modifiers={[BODY, rowLabel, accessibilityHidden()]}>{nameLabel}</SwiftText>
-                <Spacer />
-                <TextField
-                    modifiers={[
-                        BODY,
-                        foregroundStyle(tintColor),
-                        multilineTextAlignment("trailing"),
-                        textInputAutocapitalization("words"),
-                        submitLabel("done"),
-                        onSubmit(onSubmitName),
-                        accessibilityLabel(nameLabel),
-                    ]}
-                    onTextChange={onNameChange}
-                    placeholder={namePlaceholder}
-                    ref={nameFieldRef}
-                    text={nameState}
-                />
-            </HStack>
-
-            <Divider modifiers={hairline} />
-
-            <HStack
-                modifiers={[
-                    ...ROW,
-                    hitArea(outline.rectangle()),
-                    onTapGesture(onCurrencyPress),
-                    accessibilityElement("combine"),
-                    accessibilityAddTraits(["isButton"]),
-                    accessibilityLabel(currencyLabel),
-                    accessibilityValue(currencyCode),
-                ]}
-            >
-                <SwiftText modifiers={[BODY, rowLabel]}>{currencyLabel}</SwiftText>
-                <Spacer />
-                <SwiftText modifiers={[BODY, foregroundStyle(tintColor)]}>{currencyCode}</SwiftText>
-                <Image
-                    color={mutedColor}
-                    modifiers={[
-                        font({
-                            design: "rounded",
-                            textStyle: "footnote",
-                            weight: "semibold",
-                        }),
-                    ]}
-                    systemName="chevron.up.chevron.down"
-                />
-            </HStack>
-
-            <Divider modifiers={hairline} />
-
-            {/* The only thing that tells a card from an overdrawn current account. */}
-            {onToggleLiability ? (
+            {loan === null ? (
                 <>
+                    <Divider modifiers={hairline} />
+
                     <HStack modifiers={ROW}>
-                        <SwiftText modifiers={[BODY, rowLabel, accessibilityHidden()]}>{kindLabel}</SwiftText>
+                        <SwiftText modifiers={[BODY, rowLabel, accessibilityHidden()]}>{nameLabel}</SwiftText>
                         <Spacer />
-                        <Toggle
-                            isOn={liability}
-                            label={kindLabel}
-                            modifiers={[tint(tintColor), labelsHidden()]}
-                            onIsOnChange={onToggleLiability}
+                        <TextField
+                            modifiers={[
+                                BODY,
+                                foregroundStyle(tintColor),
+                                multilineTextAlignment("trailing"),
+                                textInputAutocapitalization("words"),
+                                submitLabel("done"),
+                                onSubmit(onSubmitName),
+                                accessibilityLabel(nameLabel),
+                            ]}
+                            onTextChange={onNameChange}
+                            placeholder={namePlaceholder}
+                            ref={nameFieldRef}
+                            text={nameState}
                         />
                     </HStack>
 
                     <Divider modifiers={hairline} />
+
+                    <HStack
+                        modifiers={[
+                            ...ROW,
+                            hitArea(outline.rectangle()),
+                            onTapGesture(onCurrencyPress),
+                            accessibilityElement("combine"),
+                            accessibilityAddTraits(["isButton"]),
+                            accessibilityLabel(currencyLabel),
+                            accessibilityValue(currencyCode),
+                        ]}
+                    >
+                        <SwiftText modifiers={[BODY, rowLabel]}>{currencyLabel}</SwiftText>
+                        <Spacer />
+                        <SwiftText modifiers={[BODY, foregroundStyle(tintColor)]}>{currencyCode}</SwiftText>
+                        <Image
+                            color={mutedColor}
+                            modifiers={[
+                                font({
+                                    design: "rounded",
+                                    textStyle: "footnote",
+                                    weight: "semibold",
+                                }),
+                            ]}
+                            systemName="chevron.up.chevron.down"
+                        />
+                    </HStack>
+
+                    <Divider modifiers={hairline} />
+
+                    {/* The only thing that tells a card from an overdrawn current account. */}
+                    {onToggleLiability ? (
+                        <>
+                            <HStack modifiers={ROW}>
+                                <SwiftText modifiers={[BODY, rowLabel, accessibilityHidden()]}>{kindLabel}</SwiftText>
+                                <Spacer />
+                                <Toggle
+                                    isOn={liability}
+                                    label={kindLabel}
+                                    modifiers={[tint(tintColor), labelsHidden()]}
+                                    onIsOnChange={onToggleLiability}
+                                />
+                            </HStack>
+
+                            <Divider modifiers={hairline} />
+                        </>
+                    ) : null}
+
+                    {stacked ? (
+                        <HStack modifiers={ROW}>
+                            <VStack alignment="leading" spacing={0}>
+                                <SwiftText modifiers={[BODY, rowLabel]}>{balanceLabel}</SwiftText>
+                                <HStack>{balanceControls}</HStack>
+                            </VStack>
+                            <Spacer />
+                        </HStack>
+                    ) : (
+                        <HStack modifiers={ROW}>
+                            <SwiftText modifiers={[BODY, rowLabel]}>{balanceLabel}</SwiftText>
+                            <Spacer />
+                            {balanceControls}
+                        </HStack>
+                    )}
+
+                    <Divider modifiers={hairline} />
+
+                    {yieldFields ? (
+                        <YieldRows
+                            fields={yieldFields}
+                            hairline={hairline}
+                            mutedColor={mutedColor}
+                            tintColor={tintColor}
+                        />
+                    ) : null}
+
+                    {card ? (
+                        <CardRows card={card} hairline={hairline} mutedColor={mutedColor} tintColor={tintColor} />
+                    ) : null}
                 </>
-            ) : null}
-
-            {stacked ? (
-                <HStack modifiers={ROW}>
-                    <VStack alignment="leading" spacing={0}>
-                        <SwiftText modifiers={[BODY, rowLabel]}>{balanceLabel}</SwiftText>
-                        <HStack>{balanceControls}</HStack>
-                    </VStack>
-                    <Spacer />
-                </HStack>
             ) : (
-                <HStack modifiers={ROW}>
-                    <SwiftText modifiers={[BODY, rowLabel]}>{balanceLabel}</SwiftText>
-                    <Spacer />
-                    {balanceControls}
-                </HStack>
+                <LoanSection fields={loan} hairline={hairline} mutedColor={mutedColor} tintColor={tintColor} />
             )}
-
-            <Divider modifiers={hairline} />
-
-            {yieldFields ? (
-                <YieldRows fields={yieldFields} hairline={hairline} mutedColor={mutedColor} tintColor={tintColor} />
-            ) : null}
-
-            {card ? <CardRows card={card} hairline={hairline} mutedColor={mutedColor} tintColor={tintColor} /> : null}
         </VStack>
     );
 }

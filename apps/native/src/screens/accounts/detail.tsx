@@ -9,6 +9,7 @@ import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import * as Cause from "effect/Cause";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { Stack, useRouter } from "expo-router";
+import type { Href } from "expo-router";
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Alert, Pressable, View } from "react-native";
@@ -34,6 +35,7 @@ import { useAccountPayoff, useOutsideMoveRows } from "@/data/debts";
 import { UNDO_WINDOW_MS } from "@/data/deferred-delete-registry";
 import { useOutsidePaymentRows, usePendingPurchaseRows } from "@/data/installment-reads";
 import { useLedgerZone } from "@/data/ledger-zone";
+import { loanOwed, loanPayerOf, sameCurrencyPayerAccounts, useLoanStanding } from "@/data/loans";
 import type { TransactionWithCategory } from "@/data/transactions";
 import { useDeferredDelete } from "@/data/use-deferred-delete";
 import { useNow } from "@/data/use-now";
@@ -63,6 +65,8 @@ import { DebtTerms } from "@/screens/debts/debt-terms";
 import { PayoffSummary } from "@/screens/debts/payoff-line";
 import { PersonHero, PersonToolbar } from "@/screens/debts/person-header";
 import { usePayoffPlan } from "@/screens/debts/use-payoff-plan";
+import { LoanDetailHeader, LoanSchedulePreview } from "@/screens/loans/loan-detail";
+import { LoanPaySheet } from "@/screens/loans/pay-sheet";
 import { confirmCardPaymentCommand, dismissCardPaymentCommand } from "@/state/banking-commands";
 import { setUnclearedCommand } from "@/state/uncleared-commands";
 import { useAtomAction } from "@/state/use-atom-action";
@@ -212,6 +216,7 @@ function DebtDetail({ account, db, details, nowMs }: DetailProps) {
     );
 }
 
+// oxlint-disable-next-line complexity -- renders the account, person and loan detail headers and their sheets.
 function DetailBody({
     account,
     db,
@@ -241,6 +246,11 @@ function DetailBody({
     const cardDetailsRef = useRef<BottomSheetModal>(null);
     const balanceSheetRef = useRef<BottomSheetModal>(null);
     const paymentSheetRef = useRef<BottomSheetModal>(null);
+    const loanPaySheetRef = useRef<BottomSheetModal>(null);
+    const loanView = useLoanStanding(db, account, loanOwed(balance.total, account.currency), nowMs);
+    const loanPayer = loanView === null ? null : loanPayerOf(account, accounts);
+    const loanPayerAccounts = loanView === null ? [] : sameCurrencyPayerAccounts(account, accounts);
+    const initialLoanPayerId = loanPayer?.id ?? loanPayerAccounts[0]?.id ?? null;
     const [balanceSignIn, setBalanceSignIn] = useState<LinkedBankAccount | null>(null);
     const moveRows = useOutsideMoveRows(db, account, t("debts.field.outside"));
     const pendingPurchase = usePendingPurchaseRows(db);
@@ -531,7 +541,7 @@ function DetailBody({
                 ListHeaderComponent={
                     <>
                         {inDetailPane ? toolbar : null}
-                        {person ? (
+                        {loanView === null && person ? (
                             <PersonHero
                                 account={account}
                                 balance={balance.total}
@@ -539,7 +549,8 @@ function DetailBody({
                                 showCents={showCents}
                                 terms={terms}
                             />
-                        ) : (
+                        ) : null}
+                        {loanView === null && !person ? (
                             <View className="items-center gap-1 pt-6 pb-4">
                                 <View className="flex-row items-center gap-2">
                                     <HeroNumber
@@ -619,6 +630,24 @@ function DetailBody({
                                 <YieldEntryRow account={account} balance={balance.total} nowMs={nowMs} />
                                 {liability ? <InstallmentSections account={account} db={db} nowMs={nowMs} /> : null}
                             </View>
+                        ) : null}
+                        {loanView === null ? null : (
+                            <View className="w-full">
+                                <LoanDetailHeader
+                                    nowMs={nowMs}
+                                    onPay={() => loanPaySheetRef.current?.present()}
+                                    payerName={loanPayer?.name ?? null}
+                                    view={loanView}
+                                />
+                                <LoanSchedulePreview
+                                    onSeeAll={() => {
+                                        // SAFETY: typed routes regenerate on Expo start; the route file is under app/.
+                                        const href = `/accounts/${account.id}/schedule` as Href;
+                                        router.push(href);
+                                    }}
+                                    view={loanView}
+                                />
+                            </View>
                         )}
                     </>
                 }
@@ -681,9 +710,18 @@ function DetailBody({
                         suggestion={paymentPick?.suggestion ?? null}
                         to={paymentPick?.to ?? ""}
                     />
+                    {loanView === null ? null : (
+                        <LoanPaySheet
+                            initialPayerId={initialLoanPayerId}
+                            onClose={() => loanPaySheetRef.current?.dismiss()}
+                            payerAccounts={loanPayerAccounts}
+                            ref={loanPaySheetRef}
+                            view={loanView}
+                        />
+                    )}
                 </>
             )}
-            {liability ? (
+            {liability && loanView === null ? (
                 <CardDetailsSheet
                     account={account}
                     onClose={() => cardDetailsRef.current?.dismiss()}

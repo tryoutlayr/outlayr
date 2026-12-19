@@ -9,6 +9,7 @@ import { DateDialog } from "@/components/material/outlined-date-field";
 import { OutlinedDropdownField } from "@/components/material/outlined-dropdown-field";
 import { OutlinedSelectField, OutlinedTextField } from "@/components/material/outlined-field";
 import { SwitchRow } from "@/components/material/switch-row";
+import { SegmentedControl } from "@/components/settings/segmented-control";
 import { Text } from "@/components/text";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useLedgerZone } from "@/data/ledger-zone";
@@ -18,6 +19,7 @@ import { useLanguage, useTranslation } from "@/i18n/context";
 import { withAlpha } from "@/theme/shade";
 import { useMaterialColors } from "@/theme/use-material-colors";
 
+import { LoanFieldsGroup } from "./loan-fields";
 import type { AccountFields, CardFields, YieldFields } from "./use-account-form";
 
 const SIGN_TARGET = 48;
@@ -39,7 +41,9 @@ export function AccountDetailsFields({
     currencyCode,
     currencyLabel,
     kindLabel,
+    kindSwitch,
     liability,
+    loan,
     name,
     nameFieldRef,
     nameLabel,
@@ -56,64 +60,87 @@ export function AccountDetailsFields({
     const m3 = useMaterialColors();
     return (
         <View className="gap-4">
-            <OutlinedTextField
-                autoCapitalize="words"
-                label={nameLabel}
-                onChangeText={onNameChange}
-                onSubmitEditing={onSubmitName}
-                placeholder={namePlaceholder}
-                ref={nameFieldRef}
-                returnKeyType="done"
-                value={name}
-            />
+            {kindSwitch === null ? null : (
+                <SegmentedControl
+                    onChange={(value) => {
+                        const picked = kindSwitch.options[value];
+                        if (picked !== undefined) {
+                            kindSwitch.onChange(picked.value);
+                        }
+                    }}
+                    options={kindSwitch.options.map((option, index) => ({ label: option.label, value: index }))}
+                    value={Math.max(
+                        0,
+                        kindSwitch.options.findIndex((option) => option.value === kindSwitch.value)
+                    )}
+                />
+            )}
+            {loan === null ? (
+                <>
+                    <OutlinedTextField
+                        autoCapitalize="words"
+                        label={nameLabel}
+                        onChangeText={onNameChange}
+                        onSubmitEditing={onSubmitName}
+                        placeholder={namePlaceholder}
+                        ref={nameFieldRef}
+                        returnKeyType="done"
+                        value={name}
+                    />
 
-            <OutlinedSelectField
-                accessibilityValue={currencyCode}
-                label={currencyLabel}
-                onPress={onCurrencyPress}
-                value={
-                    <Text className="text-body font-sans" style={{ color: m3.onSurface }}>
-                        {currencyCode}
-                    </Text>
-                }
-            />
+                    <OutlinedSelectField
+                        accessibilityValue={currencyCode}
+                        label={currencyLabel}
+                        onPress={onCurrencyPress}
+                        value={
+                            <Text className="text-body font-sans" style={{ color: m3.onSurface }}>
+                                {currencyCode}
+                            </Text>
+                        }
+                    />
 
-            {/* The only thing that tells a card from an overdrawn current account. */}
-            {onToggleLiability ? <SwitchRow label={kindLabel} onChange={onToggleLiability} value={liability} /> : null}
+                    {/* The only thing that tells a card from an overdrawn current account. */}
+                    {onToggleLiability ? (
+                        <SwitchRow label={kindLabel} onChange={onToggleLiability} value={liability} />
+                    ) : null}
 
-            <OutlinedSelectField
-                accessibilityHint={balanceEditA11y}
-                accessibilityValue={`${negative ? "−" : "+"}${balanceValue}`}
-                dropdown={false}
-                label={balanceLabel}
-                leading={
-                    <Pressable
-                        accessibilityLabel={balanceSignA11y}
-                        accessibilityRole="button"
-                        android_ripple={{ borderless: true, color: withAlpha(m3.onSurface, PRESSED_ALPHA) }}
-                        className="items-center justify-center"
-                        onPress={onToggleSign}
-                        style={{ height: SIGN_TARGET, width: SIGN_TARGET }}
-                    >
-                        <Text
-                            className="text-body font-mono"
-                            style={{ color: negative ? m3.onSurface : m3.onSurfaceVariant }}
-                        >
-                            {negative ? "−" : "+"}
-                        </Text>
-                    </Pressable>
-                }
-                onPress={onBalancePress}
-                value={
-                    <Text className="text-body font-mono" numberOfLines={1} style={{ color: m3.onSurface }}>
-                        {balanceValue}
-                    </Text>
-                }
-            />
+                    <OutlinedSelectField
+                        accessibilityHint={balanceEditA11y}
+                        accessibilityValue={`${negative ? "−" : "+"}${balanceValue}`}
+                        dropdown={false}
+                        label={balanceLabel}
+                        leading={
+                            <Pressable
+                                accessibilityLabel={balanceSignA11y}
+                                accessibilityRole="button"
+                                android_ripple={{ borderless: true, color: withAlpha(m3.onSurface, PRESSED_ALPHA) }}
+                                className="items-center justify-center"
+                                onPress={onToggleSign}
+                                style={{ height: SIGN_TARGET, width: SIGN_TARGET }}
+                            >
+                                <Text
+                                    className="text-body font-mono"
+                                    style={{ color: negative ? m3.onSurface : m3.onSurfaceVariant }}
+                                >
+                                    {negative ? "−" : "+"}
+                                </Text>
+                            </Pressable>
+                        }
+                        onPress={onBalancePress}
+                        value={
+                            <Text className="text-body font-mono" numberOfLines={1} style={{ color: m3.onSurface }}>
+                                {balanceValue}
+                            </Text>
+                        }
+                    />
 
-            {yieldFields ? <YieldFieldsGroup fields={yieldFields} /> : null}
+                    {yieldFields ? <YieldFieldsGroup fields={yieldFields} /> : null}
 
-            {card ? <CardFieldsGroup card={card} /> : null}
+                    {card ? <CardFieldsGroup card={card} /> : null}
+                </>
+            ) : (
+                <LoanFieldsGroup fields={loan} />
+            )}
         </View>
     );
 }

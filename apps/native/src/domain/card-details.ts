@@ -18,7 +18,7 @@ export function needsCardDetails(account: CardDetailsCandidate): boolean {
     return (
         toAccountKind(account.kind) === "liability" &&
         account.archivedAt === null &&
-        account.loanTermMonths == null &&
+        account.loanTermMonths === null &&
         !isInstallmentAppAccount(account) &&
         account.creditLimit === null &&
         (account.statementDay === null || account.paymentDay === null)

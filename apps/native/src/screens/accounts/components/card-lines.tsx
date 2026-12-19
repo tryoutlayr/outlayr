@@ -30,7 +30,7 @@ export function hasCardLines(
     account: Pick<Account, "creditLimit" | "paymentDay" | "statementDay"> & { loanTermMonths?: number | null }
 ): boolean {
     return (
-        account.loanTermMonths == null &&
+        account.loanTermMonths === null &&
         (account.creditLimit !== null || (account.paymentDay !== null && account.statementDay !== null))
     );
 }
