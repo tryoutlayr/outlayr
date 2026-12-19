@@ -39,7 +39,7 @@ Outlayr, the app by danestves LLC, is not affiliated with Outlayr, Inc. (outlayr
 
 ## Plans
 
-- Free: logging, budgets, goals, insights, subscriptions, debts, installments, and widgets, plus sync across devices with an account and 500 MB of receipt photo backup. 10 payment notifications, voice entries and receipt scans a month, 4 accounts and people, 2 installment apps, 2 payoff plans, 2 category budgets, and 2 account currencies.
+- Free: logging, budgets, goals, insights, subscriptions, debts, installments, and widgets, plus sync across devices with an account and 500 MB of receipt photo backup. 10 payment notifications, voice entries and receipt scans a month, 4 accounts and people, 2 installment apps, 2 payoff plans, 2 category budgets, and 2 account currencies. The web app at https://app.tryoutlayr.com is free with a free account.
 - Outlayr Pro: unlimited payment notifications, voice entries and receipt scans, accounts and people, installment apps, payoff plans, category budgets, and account currencies, 2 GB of receipt photo backup, AI matching on CSV import, bank statement PDF import, a Notion connection (the Notion export zip imports on any plan), profiles besides Personal, each with its own ledger and shareable with up to 5 people under the owner's Pro, web merchant lookup, and 5 app icons on iPhone.
 - Pro + Banking: everything in Pro plus bank sync, where linked accounts in the US and Canada log themselves.
 - Pro is billed monthly or yearly. US prices: {price:US:pro_monthly} a month or {price:US:pro_annual} a year. Pro + Banking is {price:US:pro_banking_monthly} a month or {price:US:pro_banking_annual} a year. In Canada, Pro is {price:CA:pro_monthly} a month or {price:CA:pro_annual} a year, and Pro + Banking is {price:CA:pro_banking_monthly} a month or {price:CA:pro_banking_annual} a year. In Mexico, Pro is {price:MX:pro_monthly} a month or {price:MX:pro_annual} a year, and Pro + Banking is {price:MX:pro_banking_monthly} a month or {price:MX:pro_banking_annual} a year. Outlayr Pro yearly bought on the web is {price:US:pro_annual:web} a year in the US, {price:CA:pro_annual:web} a year in Canada, and {price:MX:pro_annual:web} a year in Mexico. Prices vary by country and the app store shows yours before purchase.
@@ -129,6 +129,8 @@ Outlayr, the app by danestves LLC, is not affiliated with Outlayr, Inc. (outlayr
 - [Monarch vs Rocket Money](https://tryoutlayr.com/blog/monarch-vs-rocket-money): prices, free tiers, subscription tracking and bill negotiation compared, with Outlayr as an open source third option, in 7 steps
 - [YNAB vs Monarch](https://tryoutlayr.com/blog/ynab-vs-monarch): zero-based against flexible budgeting, prices, trials and drawbacks of each, with Outlayr as an open source third option, in 7 steps
 - [Best Splitwise alternative](https://tryoutlayr.com/blog/splitwise-alternative): Tricount, Spliit, Splid and Settle Up compared for group trips with no daily limit, and when a shared household budget fits better, in 7 steps
+- [The Latte Factor: Do Small Expenses Really Add Up? A 7-Step Check](https://tryoutlayr.com/blog/gastos-hormiga): What the latte factor is, why people argue about it, and 7 steps to find your small expenses, add them up and set a cap. With a checklist and a comparison.
+- [Student Budget App: How to Pick One and Set It Up in 7 Steps](https://tryoutlayr.com/blog/student-budget-app): Pick a student budget app that's free to start, works without linking your bank and handles a semester lump sum. 7 steps, a checklist and a comparison.
 
 ## Comparisons
 
@@ -169,6 +171,26 @@ Outlayr, the app by danestves LLC, is not affiliated with Outlayr, Inc. (outlayr
 - [Términos de uso](https://tryoutlayr.com/es/terms): the Terms of Use in Spanish
 - [Elimina tu cuenta](https://tryoutlayr.com/es/delete-account): account deletion in Spanish
 - Every comparison and calculator, and most guides, have a Spanish version under <https://tryoutlayr.com/es>, for example <https://tryoutlayr.com/es/guides/receipt-scanner>
+- [Outlayr vs YNAB, Monarch, Copilot y más: comparativas](https://tryoutlayr.com/es/compare): Outlayr junto a YNAB, Monarch, Copilot, Spendee y ocho apps más: precio, cómo registras y plataformas, revisados en cada sitio.
+- [Outlayr como alternativa a Copilot](https://tryoutlayr.com/es/compare/copilot): Copilot es una app de pago para Apple y la web que sincroniza tus cuentas. Outlayr es de código abierto y gratis para empezar.
+- [Outlayr como alternativa a EveryDollar](https://tryoutlayr.com/es/compare/everydollar): EveryDollar es una app de presupuesto de Ramsey para EE. UU. Outlayr es una alternativa de código abierto y gratis, con 165 monedas.
+- [Outlayr como alternativa a Goodbudget](https://tryoutlayr.com/es/compare/goodbudget): Outlayr vs Goodbudget: sobres o límites con ritmo, monedas, planes gratis y precio. Revisado en su sitio, octubre de 2026.
+- [Outlayr como alternativa a Monarch](https://tryoutlayr.com/es/compare/monarch): Monarch es un panel de finanzas de pago para EE. UU. y Canadá. Outlayr es una alternativa de código abierto y gratis en 175 países.
+- [Outlayr como alternativa a Monefy](https://tryoutlayr.com/es/compare/monefy): Outlayr vs Monefy: tasas del día o a mano, registros recurrentes, sincronización y precio. Revisado en su sitio, octubre de 2026.
+- [Outlayr como alternativa a Money Lover](https://tryoutlayr.com/es/compare/money-lover): Outlayr vs Money Lover: anuncios, recurrentes gratis, IA y recibos, plataformas y precio. Revisado en su ayuda, octubre de 2026.
+- [Outlayr como alternativa a PocketGuard](https://tryoutlayr.com/es/compare/pocketguard): PocketGuard es una app de presupuesto de pago que sincroniza tus cuentas. Outlayr es de código abierto y lo llenas con tu voz.
+- [Outlayr como alternativa a Rocket Money](https://tryoutlayr.com/es/compare/rocket-money): Rocket Money es una app de suscripciones de EE. UU. que las cancela en Premium. Outlayr es una alternativa de código abierto.
+- [Outlayr como alternativa a Spendee](https://tryoutlayr.com/es/compare/spendee): Spendee es una app de presupuesto con banco en Premium. Outlayr es una alternativa de código abierto con la tasa del día.
+- [Outlayr como alternativa a Wallet by BudgetBakers](https://tryoutlayr.com/es/compare/wallet): Wallet by BudgetBakers registra a mano gratis y sincroniza bancos en Premium. Outlayr es de código abierto y gratis para empezar.
+- [Outlayr vs YNAB](https://tryoutlayr.com/es/compare/ynab): YNAB cuesta US$14.99 al mes o US$109 al año, con una moneda por plan. Outlayr empieza gratis, con 165 monedas. Lado a lado.
+- [Alternativas a Mint, y cómo traer tu CSV de Mint](https://tryoutlayr.com/es/guides/mint-alternative): Mint ahora vive en Credit Karma. Ocho apps a las que cambiarte, de Monarch a YNAB, y cómo importar tu CSV de Mint a Outlayr.
+- [Alternativas a YNAB, según lo que necesitas](https://tryoutlayr.com/es/guides/ynab-alternatives): 7 alternativas a YNAB por precio, plataformas, monedas y cómo registras: Actual Budget, Copilot, Monarch, Outlayr y tres más.
+- [Las mejores apps de presupuesto, según cómo presupuestas](https://tryoutlayr.com/es/guides/best-budget-apps): Ocho apps de presupuesto por estilo: sobres, base cero o un límite con ritmo. Precio, plataformas y monedas, a octubre de 2026.
+- [Gestores de suscripciones: cómo elegir uno y controlar lo que pagas](https://tryoutlayr.com/es/guides/best-subscription-tracker-apps): Seis gestores de suscripciones personales comparados para México: para quién es cada uno, si hay que vincular el banco, precio y privacidad. Outlayr es nuestra.
+- [La mejor app de gastos de código abierto, según lo que necesitas](https://tryoutlayr.com/es/guides/best-open-source-expense-tracker-apps): Actual Budget, Firefly III, Flow y Outlayr comparadas por licencia, última versión y plataformas, y por qué Cashew ya no es de código abierto. Outlayr es nuestra.
+- [Cómo llevar la cuenta de Netflix, Spotify y todo lo que te cobran cada mes](https://tryoutlayr.com/es/guides/subscription-tracker): Cómo llevar la cuenta de Netflix, Spotify y todo lo que te cobran cada mes: dónde encontrar cada cobro, cómo sumarlo y una app gratis que te puede avisar antes.
+- [Las mejores apps de presupuesto multimoneda en 2026](https://tryoutlayr.com/es/guides/best-multi-currency-budget-apps): Siete apps de presupuesto multimoneda: cómo convierten, conexión al banco y precio, cada dato con su fuente. Outlayr es nuestra.
+- [La mejor app de control financiero en Brasil](https://tryoutlayr.com/es/guides/best-expense-tracker-apps-brazil): Compara 7 apps de control financiero para Brasil: precio en reales, Open Finance, tarjetas y cuotas. Outlayr es nuestra.
 - [App para controlar gastos en Argentina](https://tryoutlayr.com/es/guides/app-para-controlar-gastos-argentina): choosing an expense app in Argentina for pesos, dollars, cuotas, and Mercado Pago, in 7 steps with a checklist. Written for Argentina, in Spanish only
 - [Cuotas o contado](https://tryoutlayr.com/es/guides/cuotas-o-contado): deciding between paying in installments or up front in Argentina, with the CFT and inflation, in 7 steps. Written for Argentina, in Spanish only
 - [Meses sin intereses](https://tryoutlayr.com/es/guides/meses-sin-intereses): what interest-free months (MSI) are in Mexico, when they pay off, and how to track them, in 7 steps. Written for Mexico, in Spanish only
@@ -186,6 +208,8 @@ Outlayr, the app by danestves LLC, is not affiliated with Outlayr, Inc. (outlayr
 - [Monarch vs Rocket Money](https://tryoutlayr.com/es/blog/monarch-vs-rocket-money): the Monarch vs Rocket Money comparison in Spanish, with prices, free tiers and Outlayr as an open source third option, in 7 steps
 - [YNAB vs Monarch](https://tryoutlayr.com/es/blog/ynab-vs-monarch): the YNAB vs Monarch comparison in Spanish, zero-based against flexible budgeting, with Outlayr as an open source third option, in 7 steps
 - [Alternativa a Splitwise](https://tryoutlayr.com/es/blog/splitwise-alternative): Splitwise alternatives with no daily limit in Spanish, Tricount vs Splitwise, Spliit, Splid and Settle Up, in 7 steps
+- [Gastos hormiga: qué son, ejemplos y cómo controlarlos en 7 pasos](https://tryoutlayr.com/es/blog/gastos-hormiga): Qué son los gastos hormiga, ejemplos comunes en México y cómo detectarlos y controlarlos en 7 pasos, con checklist y una comparación de formas de anotarlos.
+- [App de presupuesto para estudiantes: elige y configura en 7 pasos](https://tryoutlayr.com/es/blog/student-budget-app): Elige una app de presupuesto para estudiantes: gratis al empezar, sin vincular el banco y que aguante un reembolso del semestre. 7 pasos, lista y comparación.
 
 ## Pages in Portuguese
 
@@ -210,6 +234,8 @@ Outlayr, the app by danestves LLC, is not affiliated with Outlayr, Inc. (outlayr
 - [Janeiro sem gastos](https://tryoutlayr.com/pt/blog/no-spend-january): the no spend January challenge, with rules, January's bills and a dated goal for the money you save, in 7 steps
 - [Metas financeiras de ano novo](https://tryoutlayr.com/pt/blog/propositos-de-ano-nuevo): money resolutions as goals with an amount and a date, the monthly figure and twelve one-month actions, in 7 steps
 - [Pagamento mínimo do cartão: o que acontece e quanto custa](https://tryoutlayr.com/pt/blog/pago-minimo-tarjeta): what paying only the minimum costs, a worked example against fixed payments, and 7 steps to a payoff date
+- [Gastos formiga: o que são, exemplos e como controlar em 7 passos](https://tryoutlayr.com/pt/blog/gastos-hormiga): O que são gastos formiga (ou formiguinha), exemplos no Brasil e 7 passos para achar, somar e controlar, com lista e comparação de jeitos de anotar.
+- [App de orçamento para estudantes: escolha e configure em 7 passos](https://tryoutlayr.com/pt/blog/student-budget-app): Escolha uma app de orçamento para estudantes grátis no começo, que funcione sem ligar o banco e aguente um reembolso do semestre. 7 passos, lista e comparação.
 
 ## Pages in French
 
@@ -232,6 +258,8 @@ Outlayr, the app by danestves LLC, is not affiliated with Outlayr, Inc. (outlayr
 - [Janvier sans dépenses](https://tryoutlayr.com/fr/blog/no-spend-january): the no spend January challenge, with rules, January's bills and a dated goal for the money you save, in 7 steps
 - [Résolutions du Nouvel An pour l'argent](https://tryoutlayr.com/fr/blog/propositos-de-ano-nuevo): money resolutions as goals with an amount and a date, the monthly figure and twelve one-month actions, in 7 steps
 - [Paiement minimum de la carte de crédit](https://tryoutlayr.com/fr/blog/pago-minimo-tarjeta): what paying only the minimum costs, a worked example against fixed payments, and 7 steps to a payoff date
+- [Petites dépenses du quotidien : 7 étapes pour les maîtriser](https://tryoutlayr.com/fr/blog/gastos-hormiga): Que sont les petites dépenses du quotidien, des exemples et 7 étapes pour les repérer, les additionner et les plafonner, avec une liste et une comparaison.
+- [Application budget étudiant : la choisir et la régler en 7 étapes](https://tryoutlayr.com/fr/blog/student-budget-app): Choisissez une application budget étudiant gratuite au départ, qui marche sans lien bancaire et tient un remboursement de semestre. 7 étapes, liste et comparatif.
 
 ## Pages in German
 
@@ -252,6 +280,8 @@ Outlayr, the app by danestves LLC, is not affiliated with Outlayr, Inc. (outlayr
 - [No Spend January](https://tryoutlayr.com/de/blog/no-spend-january): the no spend January challenge, with rules, January's bills and a dated goal for the money you save, in 7 steps
 - [Neujahrsvorsätze für Finanzen](https://tryoutlayr.com/de/blog/propositos-de-ano-nuevo): money resolutions as goals with an amount and a date, the monthly figure and twelve one-month actions, in 7 steps
 - [Mindestrate der Kreditkarte](https://tryoutlayr.com/de/blog/pago-minimo-tarjeta): what paying only the minimum costs, a worked example against fixed payments, and 7 steps to a payoff date
+- [Geldfresser im Alltag: kleine Ausgaben in 7 Schritten im Griff](https://tryoutlayr.com/de/blog/gastos-hormiga): Geldfresser im Alltag erkennen: Beispiele für kleine Ausgaben und 7 Schritte zum Aufschreiben, Zusammenrechnen und Deckeln. Mit Checkliste und Vergleich.
+- [Budget-App für Studenten: auswählen und in 7 Schritten einrichten](https://tryoutlayr.com/de/blog/student-budget-app): Wähle eine Budget-App für Studenten, die gratis startet, ohne Bankverknüpfung auskommt und eine Semester-Erstattung aushält. 7 Schritte, Liste und Vergleich.
 
 ## Links
 

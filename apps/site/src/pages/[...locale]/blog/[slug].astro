@@ -6,6 +6,7 @@ import Body from "@/components/mdx/body.astro";
 import Base from "@/layouts/base.astro";
 import { detail } from "@/lib/cms";
 import { useLocale } from "@/lib/copy";
+import { lastEdited } from "@/lib/last-edited";
 import { postDay, postData, postsIn } from "@/lib/posts";
 import { answerTrail, article, branded, faqPage, ldJson, pageMeta } from "@/lib/seo";
 
@@ -43,7 +44,7 @@ const published = postDay(post.published);
     scripts={[
         ldJson(
             article(locale, `/blog/${post.slug}`, {
-                dateModified: published,
+                dateModified: lastEdited(data),
                 datePublished: published,
                 description: post.description,
                 headline: post.title,

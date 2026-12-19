@@ -50,7 +50,7 @@ export default {
             question: "Does Outlayr need my bank login?",
         },
         {
-            answer: `Yes. Logging, budgets, goals, insights, subscriptions, and widgets are free. The free plan includes ${FREE_CAPTURES} payment notifications, voice entries and receipt scans a month, 4 accounts and people, and 2 category budgets. Outlayr Pro raises those limits. Sync across devices is free with an account.`,
+            answer: `Yes. Logging, budgets, goals, insights, subscriptions, and widgets are free. The free plan includes ${FREE_CAPTURES} payment notifications, voice entries and receipt scans a month, 4 accounts and people, and 2 category budgets. Outlayr Pro raises those limits. Sync across devices is free with an account. The web app at https://app.tryoutlayr.com is free with a free account.`,
             question: "Is Outlayr free?",
         },
         {

@@ -247,27 +247,27 @@
     },
     {
       "fileId": "b07b64d3d8fd5e1f8be12ee19cdc7147463d1f3b9d008a9368f12129a0f4a481",
-      "versionId": "9db2ff3dda715ae63884af9b5f62529e9cfee58946d72e59dae3f539b7b7b01c",
+      "versionId": "8c1ad9414d5f6a2bff6668d65d7a8c9fdb4c190f2f4d80f7f365929a60d598a6",
       "translations": {
         "es": {
-          "updatedAt": "2026-12-17T11:49:29.619Z",
+          "updatedAt": "2026-12-19T06:16:22.493Z",
           "fileName": "src/i18n/es/home.json",
-          "postProcessHash": "5a6dec615008e21431503db901107900b4f29fc4bdef9132e44adac07378ea73"
+          "postProcessHash": "6684004f2e3f842a35b661beb9feaa4699da92b463c2e80862e27fbb0047e4c5"
         },
         "pt": {
-          "updatedAt": "2026-12-17T11:49:29.619Z",
+          "updatedAt": "2026-12-19T06:16:22.494Z",
           "fileName": "src/i18n/pt/home.json",
-          "postProcessHash": "c3bb4b9fa52c0608abc19d71da8874ef893b889fe3414426dba7c4eb8cc536c8"
+          "postProcessHash": "c858f5c77a17565c8c36f5aeebeb8659232891215815f51139654242cf073589"
         },
         "fr": {
-          "updatedAt": "2026-12-17T11:49:29.620Z",
+          "updatedAt": "2026-12-19T06:16:22.494Z",
           "fileName": "src/i18n/fr/home.json",
-          "postProcessHash": "cb10f47718c7c1a383bc04565d02ea477694b9cdf4539e95ed27808ab5483aa8"
+          "postProcessHash": "1976eafc74d7cf67bde7d203583c1af1bcc07b2d83885964bc6e0c99c757399f"
         },
         "de": {
-          "updatedAt": "2026-12-17T11:49:29.620Z",
+          "updatedAt": "2026-12-19T06:16:22.494Z",
           "fileName": "src/i18n/de/home.json",
-          "postProcessHash": "dce2b668ab92efdf0ac6fda568a3e7a6bc98863f01e2ca3b31683d8136b03ec6"
+          "postProcessHash": "bef54af20add52ac2996be72f4f8bbf378b5048cd350227308e20a4e3c09ff2d"
         }
       },
       "fileName": "src/i18n/en/home.json"
@@ -625,27 +625,27 @@
     },
     {
       "fileId": "4cdd3013c75630fbd1d3afe320ebc8bd71151751e9c2edc69e2172d59fac2e59",
-      "versionId": "9050a047d2bf3619244bc1f75123195bdf361da11068385256a456926392a6ee",
+      "versionId": "10fcb095d2efc52a0d519f11b6b9dcdd802587216341dd6ec59c6bb5214f33cf",
       "translations": {
         "es": {
-          "updatedAt": "2026-12-12T17:11:07.858Z",
+          "updatedAt": "2026-12-19T06:16:22.494Z",
           "fileName": "src/i18n/es/site.json",
-          "postProcessHash": "a2d85433613c953b915d4458568db379de769ba2c96d9cc7ced61a0fe04fe083"
+          "postProcessHash": "33efe196f0a8c9d7bb3342701636d4a6e9f9af28e662306716f9fad137f614ef"
         },
         "pt": {
-          "updatedAt": "2026-12-12T17:11:07.871Z",
+          "updatedAt": "2026-12-19T06:16:22.494Z",
           "fileName": "src/i18n/pt/site.json",
-          "postProcessHash": "0505348082228c9c5165abddaa25e27fabd5d2ca09b40769d6f5c2c88d585a7c"
+          "postProcessHash": "c5758d833b07e884fce25d8a21a63d1a80510dcc75ab7c4af75442697f208daa"
         },
         "fr": {
-          "updatedAt": "2026-12-12T17:11:07.872Z",
+          "updatedAt": "2026-12-19T06:16:22.495Z",
           "fileName": "src/i18n/fr/site.json",
-          "postProcessHash": "89d0df438bc31357ee9dcba8e9fc14cab3323544e8cff9dbf7718bb9fc63d425"
+          "postProcessHash": "8d9479d390cbd111b818af78edfbfab9cfec58fd980b5b3802ff31da8cd96e3f"
         },
         "de": {
-          "updatedAt": "2026-12-12T17:11:07.872Z",
+          "updatedAt": "2026-12-19T06:16:22.495Z",
           "fileName": "src/i18n/de/site.json",
-          "postProcessHash": "448fa23e70f99ba9760d4e86d9d0141903beda9a9abb3af26b0d5e163b2d61d3"
+          "postProcessHash": "7434fd0b020ee2ea4e947fbd5acd8dd03ead5ff4588bdd8c6583aab5b95908b2"
         }
       },
       "fileName": "src/i18n/en/site.json"
