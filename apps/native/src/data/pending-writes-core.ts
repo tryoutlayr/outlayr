@@ -29,6 +29,7 @@ import {
     writeAutologWaiting,
 } from "./autolog-cap-core";
 import type { SpendDb } from "./budget-spent";
+import { tombstone } from "./deletion-plan";
 import { queueEnrichment } from "./enrichment-queue-core";
 import { captureEntrySaved, usualCardFee } from "./entry-filed-core";
 import { inboundEntryId } from "./inbound-entry-id";
@@ -41,6 +42,7 @@ import {
     matchInstallmentPlan,
     readDebt,
     readNotification,
+    reversedMatch,
     settleWindow,
     WALLET_DEDUPE_WINDOW_MS,
 } from "./pending-write-decision";
@@ -223,6 +225,8 @@ const filedRows = Effect.fn("PendingWrites.filedRows")(function* filedRows(db: D
                 id: transactions.id,
                 income: transactions.income,
                 note: transactions.note,
+                recurringType: transactions.recurringType,
+                unreviewed: transactions.unreviewed,
             })
             .from(transactions)
             .where(and(inArray(transactions.id, ids), isNull(transactions.deletedAt)))
@@ -462,6 +466,38 @@ const fileDecision = Effect.fn("PendingWrites.fileDecision")(function* fileDecis
     );
 });
 
+type Reverse = Extract<PendingWriteDecision, { kind: "reverse" }>;
+
+const reverseDecision = Effect.fn("PendingWrites.reverseDecision")(function* reverseDecision(
+    db: Database,
+    write: PendingWrite,
+    decision: Reverse,
+    ledger: LedgerEntry[],
+    now: Date
+) {
+    const at = now.getTime();
+    const { key, source } = decision.filing;
+    return yield* transaction(
+        db,
+        Effect.gen(function* reverse() {
+            // The editor can commit between the decision and this transaction.
+            const filed = yield* filedRows(db, ledger);
+            if (reversedMatch(write, { filed, ledger }, decision.account)?.id !== decision.txId) {
+                return ledger;
+            }
+            yield* tombstone(db, "row", decision.txId, now);
+            const next = remember(
+                ledger,
+                { at, date: write.date, id: write.id, key, reversal: true, source, txId: decision.txId },
+                at
+            );
+            yield* Meta.set(db, "pendingWriteLedger", next);
+            return next;
+        }),
+        (cause) => new PendingWritesError({ cause, operation: "write" })
+    );
+});
+
 const openPlans = (db: Database, now: Date) =>
     readPlans(db, now).map(({ plan, purchase, standing }) => ({
         currency: plan.currency,
@@ -578,7 +614,14 @@ export const applyPendingWrites = Effect.fn("PendingWrites.applyPendingWrites")(
         }
         if (decision.kind === "duplicate") {
             if (decision.relink) {
-                const entry = { at, date: write.date, id: write.id, key: null, txId: decision.txId };
+                const entry = {
+                    at,
+                    date: write.date,
+                    id: write.id,
+                    key: null,
+                    txId: decision.txId,
+                    ...(write.reversal && { reversal: true }),
+                };
                 ledger = remember(ledger, entry, at);
                 yield* Meta.set(db, "pendingWriteLedger", ledger);
             }
@@ -595,6 +638,10 @@ export const applyPendingWrites = Effect.fn("PendingWrites.applyPendingWrites")(
                 const held = write.text ? { ...write, textRead: true } : write;
                 usage = yield* holdAutologWrite(db, usage, held, write.date);
             }
+            continue;
+        }
+        if (decision.kind === "reverse") {
+            ledger = yield* reverseDecision(db, write, decision, ledger, now);
             continue;
         }
         ({ ledger, usage } = yield* fileDecision(db, write, decision, { ledger, usage }, now));

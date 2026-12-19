@@ -14,6 +14,7 @@ import type {
     PendingWriteLedgerEntry as LedgerEntry,
     WalletCard,
 } from "@/domain/meta-values";
+import { currencySymbol, roundToMinorUnits } from "@/domain/money";
 import {
     cleanMerchant,
     mergeDebtRead,
@@ -51,6 +52,8 @@ export interface FiledRow {
     id: string;
     income: boolean;
     note: string;
+    recurringType: number;
+    unreviewed: boolean;
 }
 
 export interface SubscriptionRow {
@@ -102,6 +105,7 @@ export type PendingWriteDecision =
     | { kind: "duplicate"; relink: boolean; txId: string }
     | { kind: "drop" }
     | { attach: string | null; filing: Filing; kind: "merge"; txId: string }
+    | { account: MatchedAccount | null; filing: Filing; kind: "reverse"; txId: string }
     | { filing: Filing; kind: "settle"; occurrence: SettledOccurrence }
     | { currency: string; filing: Filing; kind: "land"; landing: Date; otherwise: Fresh; parentId: string }
     | Fresh;
@@ -153,8 +157,9 @@ export function readNotification(queued: PendingWrite, reads: NotificationReads 
         amount: parsed.amount,
         amountText: parsed.amountText,
         currencyHint: parsed.currencyHint,
-        income: queued.income || parsed.income,
+        income: parsed.income || (!parsed.reversal && queued.income),
         note: parsed.merchant ?? "",
+        reversal: parsed.reversal,
     };
 }
 
@@ -258,6 +263,10 @@ function filedBefore(write: PendingWrite, facts: PendingWriteFacts): LedgerEntry
     if (!seen) {
         return settleRepeatOf(facts.ledger, write);
     }
+    // A reversed row is a tombstone, but every capture merged into it has already been applied.
+    if (facts.ledger.some((entry) => entry.txId === seen.txId && entry.reversal)) {
+        return seen;
+    }
     return seen.txId === seen.id || facts.filed.some((row) => row.id === seen.txId) ? seen : null;
 }
 
@@ -278,7 +287,6 @@ function cardAccount(write: PendingWrite, facts: PendingWriteFacts) {
     };
 }
 
-// A symbol several currencies print ("$", "Bs") is the posting app's home currency when it can be, then the device's.
 function merchantOf(note: string): string {
     return cleanMerchant(note)?.toLowerCase() ?? "";
 }
@@ -318,6 +326,64 @@ function sameCharge(write: PendingWrite, facts: PendingWriteFacts, account: Matc
         })
         .sort((a, b) => Math.abs(a.date.getTime() - write.date) - Math.abs(b.date.getTime() - write.date));
     return match ?? null;
+}
+
+const REVERSAL_WINDOW_MS = 72 * 60 * 60 * 1000;
+
+// Older captures can identify the channel without naming a card or bank.
+function namedSource(source: string | null | undefined): string | null {
+    return source && !/^(?:wallet|notification):\s*$/.test(source) ? source : null;
+}
+
+// The account or device currency is only a guess, so the printed unit must fit the charge's own currency. A bare "$"
+// fits any dollar: the charge was read from the same app with the same symbol.
+function printedFits(amountText: string, code: string): boolean {
+    const printed = detectCurrency(amountText);
+    if (printed) {
+        return printed === code;
+    }
+    const unit = amountText.replaceAll(/[\d\s.,]/g, "");
+    const symbol = currencySymbol(code).replaceAll(/[\s.]/g, "");
+    return unit !== "" && (unit === symbol || (unit === "$" && symbol.endsWith("$")));
+}
+
+export function reversedMatch(
+    write: PendingWrite,
+    facts: Pick<PendingWriteFacts, "filed" | "ledger">,
+    account: MatchedAccount | null
+): FiledRow | null {
+    const source = namedSource(sourceOf(write));
+    const merchant = merchantKey(write.note);
+    const printed = write.amountText?.trim();
+    if (!source || !isMatchableKey(merchant) || !printed) {
+        return null;
+    }
+    const candidates = facts.filed.filter((row) => {
+        const age = write.date - row.date.getTime();
+        if (age < 0 || age > REVERSAL_WINDOW_MS || row.currency === null || !printedFits(printed, row.currency)) {
+            return false;
+        }
+        if (account && row.accountId !== null && account.id !== row.accountId) {
+            return false;
+        }
+        const amountsDiffer =
+            roundToMinorUnits(row.amount, row.currency) !== roundToMinorUnits(write.amount, row.currency);
+        if (amountsDiffer || merchantKey(row.note) !== merchant) {
+            return false;
+        }
+        const entries = facts.ledger.filter((entry) => entry.txId === row.id);
+        if (entries.some((entry) => entry.reversal)) {
+            return false;
+        }
+        const sources = new Set(entries.map((entry) => namedSource(entry.source)));
+        sources.delete(null);
+        return sources.size === 1 && sources.has(source);
+    });
+    // A reviewed or scheduled twin could be the charge the bank meant.
+    const [row] = candidates;
+    return candidates.length === 1 && row?.unreviewed && !row.income && row.recurringType === RECURRING_TYPE.none
+        ? row
+        : null;
 }
 
 export function settleWindow(at: number) {
@@ -371,6 +437,22 @@ function openOccurrence(
     return samePrice[0] ?? repriced[0] ?? null;
 }
 
+function reverseOrDrop(
+    write: PendingWrite,
+    facts: PendingWriteFacts,
+    account: MatchedAccount | null,
+    filing: Filing
+): Extract<PendingWriteDecision, { kind: "reverse" | "drop" }> | null {
+    if (!write.reversal) {
+        return null;
+    }
+    const reversed = reversedMatch(write, facts, account);
+    if (reversed) {
+        return { account, filing, kind: "reverse", txId: reversed.id };
+    }
+    return write.income ? null : { kind: "drop" };
+}
+
 export function decidePendingWrite(
     write: PendingWrite,
     facts: PendingWriteFacts,
@@ -398,6 +480,10 @@ export function decidePendingWrite(
         source: sourceOf(write) ?? undefined,
         wallet: automated ? { push: Boolean(write.text) } : null,
     };
+    const reversal = reverseOrDrop(write, facts, account, filing);
+    if (reversal) {
+        return reversal;
+    }
     const twin = automated ? sameCharge(write, facts, account, code) : null;
     if (twin) {
         return { attach: !twin.accountId && account ? account.id : null, filing, kind: "merge", txId: twin.id };

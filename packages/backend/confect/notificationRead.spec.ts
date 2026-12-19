@@ -9,7 +9,7 @@ export const readArgs = {
     text: Schema.String,
 };
 
-export const NotificationKind = Schema.Literals(["purchase", "income", "declined", "debt", "other"]);
+export const NotificationKind = Schema.Literals(["purchase", "income", "declined", "reversal", "debt", "other"]);
 
 export const DebtVerb = Schema.Literals(["borrowed", "gotPaidBack", "lent", "paidBack"]);
 

@@ -19,6 +19,7 @@ describe("parseNotification", () => {
             amountText: "€22.60",
             income: false,
             merchant: "Fantoni Grazia",
+            reversal: false,
         });
     });
 
@@ -39,7 +40,13 @@ describe("parseNotification", () => {
             parseNotification(
                 "Your transaction was successful\nYour SiteGround transaction in the amount of USD 22.99 on Nov 02 2026, 20:44 CST was approved on the card ending with 7909."
             )
-        ).toStrictEqual({ amount: 22.99, amountText: "USD 22.99", income: false, merchant: "SiteGround" });
+        ).toStrictEqual({
+            amount: 22.99,
+            amountText: "USD 22.99",
+            income: false,
+            merchant: "SiteGround",
+            reversal: false,
+        });
         expect(
             parseNotification(
                 "Your transaction was successful\nPayment of USD 22.99 approved on the card ending with 7909."
@@ -67,7 +74,13 @@ describe("parseNotification", () => {
             parseNotification(
                 "USD card charge\nA charge of 1.86 USD was made to your Payoneer USD card XXXX-3111 (TRANSPORTES ROBER S A)"
             )
-        ).toStrictEqual({ amount: 1.86, amountText: "1.86 USD", income: false, merchant: "TRANSPORTES ROBER S A" });
+        ).toStrictEqual({
+            amount: 1.86,
+            amountText: "1.86 USD",
+            income: false,
+            merchant: "TRANSPORTES ROBER S A",
+            reversal: false,
+        });
         expect(
             parseNotification(
                 "USD card charge\nA charge of 11.63 USD was made to your Payoneer USD card XXXX-3111 (ANDALUCIA A PIE)"
@@ -102,6 +115,7 @@ describe("parseNotification", () => {
             amountText: "150.00 USD",
             income: true,
             merchant: "Jane Marie Doe Smith",
+            reversal: false,
         });
     });
 
@@ -190,22 +204,46 @@ describe("parseNotification", () => {
             parseNotification(
                 "Recibiste un PagomovilBDV por Bs.5.953,10 del 0424-5550103 Ref: 000717000003 en fecha 27-03-26 hora: 22:25."
             )
-        ).toStrictEqual({ amount: 5953.1, amountText: "Bs.5.953,10", income: true, merchant: null });
+        ).toStrictEqual({
+            amount: 5953.1,
+            amountText: "Bs.5.953,10",
+            income: true,
+            merchant: null,
+            reversal: false,
+        });
         expect(
             parseNotification(
                 "BNC Pago Movil Recibido Bs.250000,00 Telf.0412***9999 Dia:15/07/26-10:31 Ref:987654321 Llamar al 0500-2625000 si no realizo esta Operacion"
             )
-        ).toStrictEqual({ amount: 250_000, amountText: "Bs.250000,00", income: true, merchant: null });
+        ).toStrictEqual({
+            amount: 250_000,
+            amountText: "Bs.250000,00",
+            income: true,
+            merchant: null,
+            reversal: false,
+        });
         expect(
             parseNotification(
                 "BBVA Provincial informa Pago Movil desde cuenta 5256 por Bs. 30,206.00. Si no la realizaste envia N al 77106 o llama al 0212-5550199 F2026/08/05H15:51:44"
             )
-        ).toStrictEqual({ amount: 30_206, amountText: "Bs. 30,206.00", income: false, merchant: null });
+        ).toStrictEqual({
+            amount: 30_206,
+            amountText: "Bs. 30,206.00",
+            income: false,
+            merchant: null,
+            reversal: false,
+        });
         expect(
             parseNotification(
                 "Operacion en linea con tu Tarjeta Internacional #4325 por $.300,00 el 15-04-26 a las 14:04. Inf. 0500-6425283"
             )
-        ).toStrictEqual({ amount: 300, amountText: "$.300,00", income: false, merchant: null });
+        ).toStrictEqual({
+            amount: 300,
+            amountText: "$.300,00",
+            income: false,
+            merchant: null,
+            reversal: false,
+        });
     });
 
     it("names who sent the money when the bank puts the name before the amount", () => {
@@ -218,17 +256,30 @@ describe("parseNotification", () => {
             amountText: "Bs. 15.900,00",
             income: true,
             merchant: "JUAN CARLOS RODRIGUEZ DIAZ",
+            reversal: false,
         });
         expect(
             parseNotification(
                 "Has recibido un Pago Movil\nBANESCO REGISTRO: Pago recibido a traves de Pago Movil de LOPEZ M por Bs. 1900.0 el 31/08/2026; 15:43 REF 062400000018. Para mas inf. llama..."
             )
-        ).toStrictEqual({ amount: 1900, amountText: "Bs. 1900.0", income: true, merchant: "LOPEZ M" });
+        ).toStrictEqual({
+            amount: 1900,
+            amountText: "Bs. 1900.0",
+            income: true,
+            merchant: "LOPEZ M",
+            reversal: false,
+        });
         expect(
             parseNotification(
                 "BANESCO REGISTRO: Pago recibido a traves de Pago Movil por Bs.1880.00 el 26/01/2023; 12:04 REF 047300000903. Para mas inf. llama +582125550111"
             )
-        ).toStrictEqual({ amount: 1880, amountText: "Bs.1880.00", income: true, merchant: null });
+        ).toStrictEqual({
+            amount: 1880,
+            amountText: "Bs.1880.00",
+            income: true,
+            merchant: null,
+            reversal: false,
+        });
     });
 
     it("names nobody from a date, a time or an operation number", () => {
@@ -236,12 +287,24 @@ describe("parseNotification", () => {
             parseNotification(
                 "Realizaste un PagomovilBDV por Bs. 150,30 al 0416-5550104, comisión Bs. 0,66 Ref: 000226000004 en fecha: 10-07-24 hora: 11:05"
             )
-        ).toStrictEqual({ amount: 150.3, amountText: "Bs. 150,30", income: false, merchant: null });
+        ).toStrictEqual({
+            amount: 150.3,
+            amountText: "Bs. 150,30",
+            income: false,
+            merchant: null,
+            reversal: false,
+        });
         expect(
             parseNotification(
                 "Pago sin contacto realizado en punto de venta por Bs. 5.910,00, bajo el #2977, disp. 366.258,19 el 15-04-26 a las 17:46."
             )
-        ).toStrictEqual({ amount: 5910, amountText: "Bs. 5.910,00", income: false, merchant: null });
+        ).toStrictEqual({
+            amount: 5910,
+            amountText: "Bs. 5.910,00",
+            income: false,
+            merchant: null,
+            reversal: false,
+        });
         expect(NOTIFICATION_PATTERNS.receivedFrom.exec(" bajo el numero de operacion 005700000011")).toBeNull();
     });
 
@@ -251,6 +314,7 @@ describe("parseNotification", () => {
             amountText: "$500.00",
             income: true,
             merchant: "Acme Inc",
+            reversal: false,
         });
         expect(parseNotification("Refund of $12.40 from STARBUCKS")).toMatchObject({
             income: true,
@@ -272,6 +336,121 @@ describe("parseNotification", () => {
             income: true,
         });
         expect(parseNotification("Transferiste Bs. 275,50 a Maria")).toMatchObject({ income: false });
+    });
+
+    it.each([
+        ["Transaction reverted: USD 1.00 at AMAZON", 1],
+        ["Reversal of USD 1.50 at AMAZON", 1.5],
+        ["Reversal of $1.50 at AMAZON", 1.5],
+        ["Compra anulada\nUSD 1.00 en AMAZON", 1],
+        ["Anulación de compra por USD 1,00 en AMAZON", 1],
+        ["Anulación de compra por $1,00 en AMAZON", 1],
+        ["Tu compra en AMAZON por USD 1.00 fue cancelada", 1],
+        ["Your $1.00 transaction at AMAZON was reversed", 1],
+        ["Authorization of USD 1.00 at Amazon voided", 1],
+        ["Estorno de R$ 1,00 AMAZON", 1],
+    ] as const)("reads the amount and merchant on a completed reversal: %s", (text, amount) => {
+        const parsed = parseNotification(text);
+        expect(parsed).toMatchObject({ amount, income: false, reversal: true });
+        expect(parsed?.merchant?.toUpperCase()).toBe("AMAZON");
+    });
+
+    it.each([
+        "Your purchase of USD 1.00 at AMAZON was approved. Your payment of USD 10.00 at STARBUCKS was reversed.",
+        "Your payment of USD 1.00 at AMAZON was reversed. Available balance: USD 10.00",
+    ])("never reverses a charge when another amount is printed: %s", (text) => {
+        expect(parseNotification(text)?.reversal).toBe(false);
+    });
+
+    it("scans 10,000 newlines without retrying the entire whitespace run", () => {
+        const text = `USD 1.00${"\n".repeat(10_000)}x`;
+        const start = performance.now();
+        const declined = NOTIFICATION_PATTERNS.declined.test(text);
+        const parsed = parseNotification(text);
+        expect(performance.now() - start).toBeLessThan(100);
+        expect(declined).toBe(false);
+        expect(parsed?.reversal).toBe(false);
+    });
+
+    it.each([
+        "You paid $1.00 at AMAZON. This payment cannot be reversed.",
+        "You paid $1.00 at AMAZON. For cancellation call 8080",
+        "Compra aprobada por $1 en AMAZON. Ver el reverso de tu tarjeta.",
+        "Tu compra por USD 1.00 no fue anulada",
+        "Tu compra por USD 1.00 en AMAZON no fue anulada",
+        "Your authorization of USD 1.00 at VOIDED STORE was approved",
+        "No transaction voided for USD 1.00",
+        "Your payment of USD 1.00 may be cancelled",
+        "You paid USD 1.00 at AMAZON. If your payment was reversed, call support.",
+        "Compra por USD 1.00 en AMAZON. Si tu compra fue anulada, llámanos.",
+        "Your transaction of USD 1.00 was not voided",
+        "Your purchase of USD 1.00 was approved. Your order was cancelled.",
+        "Your payment of USD 1.00 at AMAZON was approved, your order was cancelled.",
+        "Your payment of USD 1.00 at AMAZON went through, your reservation was cancelled.",
+        "Authorization of USD 1.00 at AMAZON wasn't voided",
+        "Reversal of charge in process for USD 1.00 at AMAZON",
+        "Reversal of charge requested for USD 1.00 at AMAZON",
+        "Reversal of charge pending for USD 1.00 at AMAZON",
+        "Reversal of charge will be processed for USD 1.00 at AMAZON",
+        "Anulación de compra solicitada por USD 1.00 en AMAZON",
+        "Reverso de consumo solicitado por USD 1.00 en AMAZON",
+        "Anulación de compra pendiente por USD 1.00 en AMAZON",
+        "Anulación de compra en proceso por USD 1.00 en AMAZON",
+        "Anulación de compra será procesada por USD 1.00 en AMAZON",
+    ])("keeps the charge despite cancellation terms: %s", (text) => {
+        expect(parseNotification(text)?.reversal).toBe(false);
+        expect(NOTIFICATION_PATTERNS.declined.test(text)).toBe(false);
+    });
+
+    it("does not apply a different sentence's reversal to a completed purchase", () => {
+        const text = "You paid USD 1.00 at AMAZON. Your other payment was reversed.";
+        expect(parseNotification(text)?.reversal).toBe(false);
+    });
+
+    it("keeps reversal words inside a merchant name", () => {
+        expect(parseNotification("You paid $1.00 at THE VOID STORE")).toMatchObject({
+            merchant: "THE VOID STORE",
+            reversal: false,
+        });
+    });
+
+    it("keeps Éxito when it follows the merchant preposition", () => {
+        expect(parseNotification("Compra por USD 1.00 en ÉXITO")?.merchant).toBe("ÉXITO");
+    });
+
+    it.each(["con éxito", "exitosamente"])("does not read the status %s as a merchant", (status) => {
+        expect(parseNotification(`Compra por USD 1.00 ${status}`)?.merchant).toBeNull();
+        expect(parseNotification(`Tu compra en AMAZON por USD 1.00 ${status}`)?.merchant).toBe("AMAZON");
+        expect(parseNotification(`Compra por USD 1.00 en AMAZON ${status}`)?.merchant).toBe("AMAZON");
+    });
+
+    it.each([
+        "Anulación de la compra por USD 1.00 en AMAZON",
+        "Reverso de consumo por USD 1.00",
+        "Reversal of your charge of USD 1.00",
+        "Transaction voided: USD 1.00",
+        "Authorization of $1.00 at Amazon voided",
+        "Compra estornada de R$ 1,00",
+        "Tu compra por USD 1.00 ha sido anulada",
+        "Your payment of USD 1.00 has been cancelled",
+    ])("suppresses the native confirmation but sends the reversal to JS: %s", (text) => {
+        expect(NOTIFICATION_PATTERNS.declined.test(text)).toBe(true);
+        expect(hasChargeAmount(text)).toBe(true);
+        expect(parseNotification(text)?.reversal).toBe(true);
+    });
+
+    it('reads a paid bill\'s "cancelado" as a payment, not a reversal', () => {
+        expect(parseNotification("Pago de $320,00 a BANESCO cancelado exitosamente")).toMatchObject({
+            amount: 320,
+            reversal: false,
+        });
+    });
+
+    it("keeps a plain refund as income and not a reversal", () => {
+        expect(parseNotification("Refund of $12.40 from STARBUCKS")).toMatchObject({
+            income: true,
+            reversal: false,
+        });
     });
 
     it("does not read a card's last digits or a word as a currency", () => {
@@ -411,6 +590,7 @@ describe("parseNotification", () => {
             amountText: "1.234,56\u00A0€",
             income: false,
             merchant: "Test Market",
+            reversal: false,
         });
         expect(NOTIFICATION_PATTERNS.cardUsed.exec(spanish)?.[1]).toBe("Mastercard Open Debit\u202F••0000");
         expect(NOTIFICATION_PATTERNS.cardUsed.exec("CULVERS\n$31.64 with Like U •• 0780")?.[1]).toBe("Like U •• 0780");
@@ -429,7 +609,7 @@ describe("parseNotification", () => {
 
 describe("mergeNotificationRead", () => {
     const TEXT = "Your SiteGround transaction in the amount of USD 22.99 was approved";
-    const parsed = { amount: 22.99, amountText: "USD 22.99", income: false, merchant: null };
+    const parsed = { amount: 22.99, amountText: "USD 22.99", income: false, merchant: null, reversal: false };
 
     it("logs nothing when the AI reads a decline the parser took for a purchase", () => {
         expect(
@@ -441,6 +621,80 @@ describe("mergeNotificationRead", () => {
                 merchant: "SiteGround",
             })
         ).toBeNull();
+    });
+
+    it("marks an AI reversal as a reversal that is not income", () => {
+        expect(
+            mergeNotificationRead("SiteGround USD 22.99 Rückbuchung", parsed, {
+                amount: 22.99,
+                currency: "USD",
+                debt: null,
+                kind: "reversal",
+                merchant: "SiteGround",
+            })
+        ).toStrictEqual({
+            amount: 22.99,
+            amountText: "USD 22.99",
+            income: false,
+            merchant: "SiteGround",
+            reversal: true,
+        });
+    });
+
+    it.each([
+        "Your payment of USD 1.00 at AMAZON was not reversed",
+        "Your payment of USD 1.00 at AMAZON was approved",
+        "Reversal of charge requested for USD 1.00 at AMAZON",
+        "Transaction voided: USD 1.00",
+        "You paid USD 1.00 at AMAZON. Your other payment was reversed.",
+        "Your payment of USD 1.00 at AMAZON GO was reversed",
+        "Your payment of USD 1.00 at AMAZON was reversed. Balance: USD 2.00",
+    ])("rejects an AI reversal without unambiguous local evidence: %s", (text) => {
+        expect(
+            mergeNotificationRead(text, parseNotification(text), {
+                amount: 1,
+                currency: "USD",
+                debt: null,
+                kind: "reversal",
+                merchant: "AMAZON",
+            })
+        ).toBeNull();
+    });
+
+    it("drops AI income on a plain reversal without a refund cue", () => {
+        const text = "Your payment of USD 1.00 at AMAZON was reversed";
+        expect(
+            mergeNotificationRead(text, parseNotification(text), {
+                amount: 1,
+                currency: "USD",
+                debt: null,
+                kind: "income",
+                merchant: "AMAZON",
+            })
+        ).toBeNull();
+    });
+
+    it.each([
+        ["reversal", true, true],
+        ["purchase", false, false],
+        ["income", true, true],
+        ["other", true, true],
+        ["declined", null, null],
+        ["debt", null, null],
+    ] as const)("keeps refund evidence separate from an AI %s verdict", (kind, income, reversal) => {
+        const text = "Refund of USD 1.00 from AMAZON. Your charge was reversed.";
+        const merged = mergeNotificationRead(text, parseNotification(text), {
+            amount: 1,
+            currency: "USD",
+            debt: null,
+            kind,
+            merchant: "AMAZON",
+        });
+        if (income === null) {
+            expect(merged).toBeNull();
+        } else {
+            expect(merged).toMatchObject({ income, reversal });
+        }
     });
 
     it("still logs what the parser read when the AI calls it something other than a purchase", () => {
@@ -464,7 +718,13 @@ describe("mergeNotificationRead", () => {
                 kind: "purchase",
                 merchant: "SiteGround",
             })
-        ).toStrictEqual({ amount: 22.99, amountText: "USD 22.99", income: false, merchant: "SiteGround" });
+        ).toStrictEqual({
+            amount: 22.99,
+            amountText: "USD 22.99",
+            income: false,
+            merchant: "SiteGround",
+            reversal: false,
+        });
     });
 
     it("logs a transfer the parser missed, with the currency the text names", () => {
@@ -476,7 +736,7 @@ describe("mergeNotificationRead", () => {
                 kind: "income",
                 merchant: "Juan",
             })
-        ).toStrictEqual({ amount: 1500, amountText: "ARS 1500", income: true, merchant: "Juan" });
+        ).toStrictEqual({ amount: 1500, amountText: "ARS 1500", income: true, merchant: "Juan", reversal: false });
     });
 
     it("drops the parser's currency when the AI read a different amount", () => {

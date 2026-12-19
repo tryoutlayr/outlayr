@@ -97,6 +97,8 @@ export const PendingWrite = Schema.Struct({
     id: Schema.String,
     income: Schema.Boolean,
     note: Schema.String,
+    /** A bank push that cancels an earlier charge rather than filing a new one. */
+    reversal: Schema.optional(Schema.Boolean),
     /** The native append counter, absent on Watch and older captures. */
     sequence: Schema.optional(Schema.Finite),
     text: Schema.optional(Schema.NullOr(Schema.String)),
@@ -160,6 +162,7 @@ export const PendingWriteLedgerEntry = Schema.Struct({
     date: Schema.optional(Schema.Finite),
     id: Schema.String,
     key: Schema.NullOr(Schema.String),
+    reversal: Schema.optional(Schema.Boolean),
     source: Schema.optional(Schema.String),
     txId: Schema.String,
 });

@@ -87,6 +87,8 @@ function row(id: string, overrides: Partial<FiledRow> = {}): FiledRow {
         id,
         income: false,
         note: "Blue Bottle",
+        recurringType: 0,
+        unreviewed: true,
         ...overrides,
     };
 }
@@ -224,6 +226,257 @@ describe("a bank push for a Wallet tap", () => {
         });
 
         expect(decision.kind).toBe("file");
+    });
+});
+
+describe("a push that reverses an earlier charge", () => {
+    const MINUTE = 60 * 1000;
+    const DAY = 24 * HOUR;
+    const reversalText = "Your USD 1.00 transaction at AMAZON was reversed";
+    const reversal = (id: string, overrides: Partial<PendingWrite> = {}) =>
+        push(id, reversalText, { card: "Payoneer", ...overrides });
+    const charged = (txId: string, date = NOW - 3 * MINUTE) =>
+        row(txId, { amount: 1, currency: "USD", date: new Date(date), income: false, note: "AMAZON" });
+    const entry = (id: string, txId: string, source = "notification:payoneer") =>
+        filedAs(id, txId, { date: NOW, source });
+
+    it("reverses the matching expense from the same source", () => {
+        const decision = decidePendingWrite(reversal("reversal"), {
+            ...facts(),
+            filed: [charged("tx-amazon")],
+            ledger: [entry("purchase", "tx-amazon")],
+        });
+
+        expect(decision).toMatchObject({ kind: "reverse", txId: "tx-amazon" });
+    });
+
+    it.each(["Reversal of $1.50 at AMAZON", "Reversal of a charge of USD 1.50 at AMAZON"])(
+        "drops a reversal whose amount does not match: %s",
+        (text) => {
+            const decision = decidePendingWrite(push("reversal", text, { card: "Payoneer" }), {
+                ...facts(),
+                filed: [charged("tx-amazon")],
+                ledger: [entry("purchase", "tx-amazon")],
+            });
+
+            expect(decision).toStrictEqual({ kind: "drop" });
+        }
+    );
+
+    it("drops a reversal four days after the charge", () => {
+        const decision = decidePendingWrite(reversal("reversal", { date: NOW + 4 * DAY }), {
+            ...facts(),
+            filed: [charged("tx-amazon", NOW)],
+            ledger: [entry("purchase", "tx-amazon")],
+        });
+
+        expect(decision).toStrictEqual({ kind: "drop" });
+    });
+
+    it("drops a reversal from another source whose account differs", () => {
+        const decision = decidePendingWrite(reversal("reversal", { card: "Chase" }), {
+            ...facts({ banks: [{ currency: "USD", id: "acc-chase", name: "Chase" }] }),
+            filed: [
+                row("tx-amazon", {
+                    accountId: "acc-payoneer",
+                    amount: 1,
+                    note: "AMAZON",
+                    date: new Date(NOW - 3 * MINUTE),
+                }),
+            ],
+            ledger: [entry("purchase", "tx-amazon", "notification:payoneer")],
+        });
+
+        expect(decision).toStrictEqual({ kind: "drop" });
+    });
+
+    const bank = { currency: "USD", id: "acc-payoneer", name: "Payoneer" };
+    const linked = facts({
+        banks: [bank],
+        cards: [{ accountId: bank.id, lastAt: NOW, text: bank.name }],
+        filed: [{ ...charged("tx"), accountId: bank.id }],
+        ledger: [entry("purchase", "tx")],
+    });
+
+    it.each(["notification", "wallet"])("does not treat two empty %s labels as a shared source", (kind) => {
+        const write = reversal("reverse", { card: " ", dedupeKey: `${kind}:expense:reverse` });
+        expect(
+            decidePendingWrite(
+                write,
+                facts({
+                    filed: [charged("tx")],
+                    ledger: [entry("purchase", "tx", `${kind}:`)],
+                })
+            ).kind
+        ).toBe("drop");
+    });
+
+    it("rejects a conflicting account even when the source matches", () => {
+        expect(
+            decidePendingWrite(reversal("reverse"), {
+                ...linked,
+                filed: [{ ...charged("tx"), accountId: "another" }],
+            }).kind
+        ).toBe("drop");
+    });
+
+    it("rejects a conflicting source on another write merged into the charge", () => {
+        expect(
+            decidePendingWrite(reversal("reverse"), {
+                ...linked,
+                ledger: [...linked.ledger, entry("tap", "tx", "wallet:visa")],
+            }).kind
+        ).toBe("drop");
+    });
+
+    it("requires a recorded source on both sides even with a matching account", () => {
+        const noSource = reversal("reverse", { dedupeKey: null });
+        expect(decidePendingWrite(noSource, linked).kind).toBe("drop");
+        expect(
+            decidePendingWrite(reversal("reverse"), {
+                ...linked,
+                ledger: [filedAs("purchase", "tx")],
+            }).kind
+        ).toBe("drop");
+    });
+
+    it("does not delete a bus ticket for an unnamed card void", () => {
+        const write = push("reverse", "Transaction voided: USD 1.00", { card: bank.name });
+        expect(
+            decidePendingWrite(write, {
+                ...linked,
+                filed: [{ ...charged("tx"), note: "TRANSPORTES ROBER S A" }],
+            }).kind
+        ).toBe("drop");
+    });
+
+    it.each([
+        ["AMAZON", "", "drop"],
+        ["SHELL", "SEASHELLS", "drop"],
+        ["BP", "BP", "drop"],
+        ["CAFE SOL", "Café-Sol", "reverse"],
+    ])("compares matchable merchant keys for %s and %s", (merchant, note, expected) => {
+        const write = push("reverse", `Transaction reverted: USD 1.00 at ${merchant}`, { card: bank.name });
+        expect(decidePendingWrite(write, { ...linked, filed: [{ ...charged("tx"), note }] }).kind).toBe(expected);
+    });
+
+    it("matches the same merchant before the amount on an approval and its cancellation", () => {
+        const approved = push("buy", "Tu compra en AMAZON por USD 1.00 fue aprobada", { card: bank.name });
+        const cancelled = push("reverse", "Tu compra en AMAZON por USD 1.00 fue cancelada", { card: bank.name });
+        expect(approved.note).toBe("AMAZON");
+        expect(
+            decidePendingWrite(cancelled, { ...linked, filed: [{ ...charged("tx"), note: approved.note }] }).kind
+        ).toBe("reverse");
+    });
+
+    it("protects a reviewed autolog expense", () => {
+        expect(
+            decidePendingWrite(reversal("reverse"), {
+                ...linked,
+                filed: [{ ...charged("tx"), unreviewed: false }],
+            }).kind
+        ).toBe("drop");
+    });
+
+    it("requires a resolved currency on both sides", () => {
+        const write = reversal("reverse");
+        const unlinked = facts({ filed: [charged("tx")], ledger: linked.ledger });
+        expect(decidePendingWrite({ ...write, amountText: "1.00" }, unlinked).kind).toBe("drop");
+        expect(decidePendingWrite(write, { ...unlinked, filed: [{ ...charged("tx"), currency: null }] }).kind).toBe(
+            "drop"
+        );
+    });
+
+    it.each([
+        ["$1.00", "drop"],
+        ["USD 1.00", "drop"],
+        ["€1.00", "reverse"],
+    ])("requires the printed currency to match a euro expense: %s", (token, expected) => {
+        const write = push("reverse", `Your ${token} transaction at AMAZON was reversed`, { card: bank.name });
+        expect(
+            decidePendingWrite(write, {
+                ...linked,
+                banks: [{ ...bank, currency: "EUR" }],
+                deviceCurrency: "EUR",
+                filed: [{ ...charged("tx"), currency: "EUR" }],
+            }).kind
+        ).toBe(expected);
+    });
+
+    it("lets a bare dollar sign reverse a dollar charge from the same app, never a euro one", () => {
+        const write = push("reverse", "Reversal of $1.00 at AMAZON", { card: bank.name });
+        expect(decidePendingWrite(write, linked).kind).toBe("reverse");
+        expect(decidePendingWrite(write, { ...linked, filed: [{ ...charged("tx"), currency: "EUR" }] }).kind).toBe(
+            "drop"
+        );
+    });
+
+    it.each([
+        ["KWD", 1.001, "drop"],
+        ["JPY", 1.1, "reverse"],
+    ] as const)("compares %s charges at their minor units", (currency, amount, expected) => {
+        expect(
+            decidePendingWrite(push("reverse", reversalText.replace("USD", currency), { card: bank.name }), {
+                ...linked,
+                filed: [{ ...charged("tx"), amount, currency }],
+            }).kind
+        ).toBe(expected);
+    });
+
+    it("never reverses a subscription's own row, which would end the subscription", () => {
+        const decision = decidePendingWrite(reversal("reversal"), {
+            ...facts(),
+            filed: [{ ...charged("tx-amazon"), recurringType: RECURRING_TYPE.monthly }],
+            ledger: [entry("purchase", "tx-amazon")],
+        });
+
+        expect(decision).toStrictEqual({ kind: "drop" });
+    });
+
+    it.each([{ unreviewed: false }, { recurringType: RECURRING_TYPE.monthly }, { income: true }])(
+        "counts an ineligible twin before choosing an expense: %o",
+        (ineligible) => {
+            expect(
+                decidePendingWrite(reversal("reverse"), {
+                    ...linked,
+                    filed: [charged("tx"), { ...charged("other"), ...ineligible }],
+                    ledger: [...linked.ledger, entry("another", "other")],
+                }).kind
+            ).toBe("drop");
+        }
+    );
+
+    it("drops a reversal when two charges fit even if one is nearer", () => {
+        const older = new Date(NOW - 3 * HOUR);
+        const recent = new Date(NOW - 3 * MINUTE);
+        const decision = decidePendingWrite(reversal("reversal"), {
+            ...facts(),
+            filed: [charged("tx-old", older.getTime()), charged("tx-new", recent.getTime())],
+            ledger: [entry("old", "tx-old"), entry("new", "tx-new")],
+        });
+
+        expect(decision).toStrictEqual({ kind: "drop" });
+    });
+
+    it("decides a replay of an applied reversal as a duplicate even though its row is gone", () => {
+        const write = reversal("reversal");
+        const decision = decidePendingWrite(write, {
+            ...facts(),
+            ledger: [
+                entry("purchase", "tx-amazon"),
+                {
+                    at: NOW,
+                    date: write.date,
+                    id: write.id,
+                    key: write.dedupeKey?.trim() ?? null,
+                    reversal: true,
+                    source: "notification:payoneer",
+                    txId: "tx-amazon",
+                },
+            ],
+        });
+
+        expect(decision).toStrictEqual({ kind: "duplicate", relink: false, txId: "tx-amazon" });
     });
 });
 

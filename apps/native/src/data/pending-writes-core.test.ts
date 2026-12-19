@@ -780,6 +780,64 @@ describe("applyPendingWrites", () => {
 
         await expect(undeleted(db)).resolves.toHaveLength(1);
     });
+
+    const purchase = walletWrite("amazon-purchase", {
+        amount: 0,
+        amountText: null,
+        card: "Payoneer",
+        dedupeKey: "notification:expense:amazon-purchase",
+        note: "",
+        text: "You paid USD 1.00 at AMAZON",
+    });
+    const reversal = walletWrite("amazon-reversal", {
+        amount: 0,
+        amountText: null,
+        card: "Payoneer",
+        date: NOW.getTime() + 3 * 60 * 1000,
+        dedupeKey: "notification:expense:amazon-reversed",
+        note: "",
+        text: "Your USD 1.00 transaction at AMAZON was reversed",
+    });
+
+    it.each([false, true])(
+        "keeps the reversed charge deleted on full queue replay (merged Wallet tap: %s)",
+        async (merged) => {
+            const tap = walletWrite("amazon-tap", { amount: 1, amountText: "USD 1.00", note: "AMAZON" });
+            const jobs = merged ? [tap, purchase, reversal] : [purchase, reversal];
+            const at = new Date(reversal.date);
+            await expect(Effect.runPromise(applyPendingWrites(db, jobs, at))).resolves.toStrictEqual({
+                applied: merged ? 2 : 1,
+                autologged: 1,
+            });
+            await expect(db.select({ deletedAt: transactions.deletedAt }).from(transactions)).resolves.toStrictEqual([
+                { deletedAt: at },
+            ]);
+            await expect(Effect.runPromise(applyPendingWrites(db, jobs, at))).resolves.toStrictEqual({
+                applied: 0,
+                autologged: 0,
+            });
+            await expect(undeleted(db)).resolves.toStrictEqual([]);
+        }
+    );
+
+    it.each([{ unreviewed: false }, { note: "OTHER" }])(
+        "drops a reversal if the expense changes between decision and deletion: %o",
+        async (edit) => {
+            await Effect.runPromise(applyPendingWrites(db, [purchase], NOW));
+            const before = await Effect.runPromise(Meta.get(db, "pendingWriteLedger"));
+            Object.assign(db.$client, {
+                withTransactionAsync: async (task: () => Promise<void>) => {
+                    await task();
+                    await db.update(transactions).set(edit);
+                },
+            });
+
+            await Effect.runPromise(applyPendingWrites(db, [reversal], new Date(reversal.date)));
+
+            await expect(undeleted(db)).resolves.toHaveLength(1);
+            await expect(Effect.runPromise(Meta.get(db, "pendingWriteLedger"))).resolves.toStrictEqual(before);
+        }
+    );
 });
 
 describe("drainPendingWrites", () => {

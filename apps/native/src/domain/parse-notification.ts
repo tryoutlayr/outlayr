@@ -2,6 +2,7 @@ import type { DebtInstallment, DebtVerb, NotificationRead } from "@outlayr/backe
 import { CURRENCY_META, PICKABLE_CURRENCY_CODES } from "@outlayr/money/catalog";
 import { parseCsvAmount } from "@outlayr/money/csv-read";
 import { decimalsFor } from "@outlayr/money/currency";
+import { merchantKey } from "@outlayr/money/merchant-key";
 
 import { detectCurrency, LOCAL_SYMBOLS, SYMBOL_ALIASES } from "./detect-currency";
 
@@ -11,6 +12,7 @@ export interface ParsedNotification {
     currencyHint?: string;
     income: boolean;
     merchant: string | null;
+    reversal: boolean;
 }
 
 export interface ParsedDebt {
@@ -69,7 +71,7 @@ const SAME_AMOUNT = 0.005;
 const AFTER_NUMBER = /^\d|\s?\d/;
 
 /* oxlint-disable prefer-regex-literals -- LogNotificationIntent reads these sources with ICU, and Babel rewrites a u-flag literal into surrogate classes ICU matches differently */
-const DECLINED = String.raw`\b(?:declined|denied|failed|reverted|unsuccessful|insufficient funds|rechazad[ao]|denegad[ao]|fallid[ao]|revertid[ao]|no aprobad[ao]|no realizad[ao]|fondos insuficientes)\b`;
+const DECLINED = String.raw`\b(?:declined|denied|failed|unsuccessful|insufficient funds|rechazad[ao]|denegad[ao]|fallid[ao]|no aprobad[ao]|no realizad[ao]|fondos insuficientes)\b`;
 // "Evitas el cargo por atraso de $4" warns about a charge the user has not made. A purchase still says "tu cuota
 // vence el 15/12" and a payment "cuota vencida", so due words count only beside a nearby day or as a status.
 const REMINDER = String.raw`\b(?:recordatorio\s+de\s+(?:pago|cuota|vencimiento)|(?:payment|bill)\s+reminder|(?:hoy|ma[ñn]ana|pronto)\s+vencen?|vencen?\s+(?:hoy|ma[ñn]ana|pronto)|por\s+vencer|pr[oó]xim[ao]s?\s+a\s+vencer|(?:is|are)\s+(?:overdue|(?:past\s+)?due)|est[aá]n?\s+vencid[ao]s?|due\s+(?:today|tomorrow|soon)|payment\s+due|pay\s+today|pag(?:a|ue)\s+hoy|avoid\s+(?:a\s+|the\s+|any\s+)?(?:late\s+)?(?:fees?|charges?|interest|penalt(?:y|ies))|evita(?:s|r)?\s+(?:el\s+|los\s+|un\s+)?(?:cargos?|recargos?|intereses|multas?|penalidad(?:es)?|penalizaci[oó]n))(?!\p{L})`;
@@ -78,10 +80,35 @@ const PENDING = String.raw`\b(?:is\s+on\s+its\s+way|est[aá]\s+en\s+camino)\b`;
 // A shipped LogNotificationIntent or PurchaseListenerService reads only the pattern keys it was built with, so the
 // reminder and pending cues ride on declined, which already drops the whole text there.
 const NO_CHARGE = new RegExp(`(?:${DECLINED})|(?:${REMINDER})|(?:${PENDING})`, "iu");
+// "Pago cancelado" can mean paid. Only a completed cancellation of the charge itself counts.
+const SPANISH_CHARGE = String.raw`(?:compra|transacci[oó]n|cargo|consumo|operaci[oó]n|autorizaci[oó]n)`;
+const ENGLISH_CHARGE = String.raw`(?:purchase|transaction|charge|payment|authorization)`;
+const CONTRADICTION = new RegExp(
+    String.raw`\b(?:no|not|never|cannot|can|may|might|could|would|will|be|being|\w+n['’]t|if|whether|si|sin|nunca|n[aã]o|request(?:ed)?|solicitad[ao]|solicitud|pending|pendiente|processing|in\s+(?:progress|process)|en\s+proceso|ser[aá]|approved|aprobad[ao]|order|pedido)(?!\p{L})`,
+    "iu"
+);
+const CLAUSE = String.raw`(?:(?!\.\s|,(?!\d)|\b(?:and|but|y|pero)\b)[^!?\n;]){0,80}?`;
+const CANCELLED = String.raw`(?:fue|ha\s+sido|se)\s+(?:cancelad[ao]|anulad[ao]|revertid[ao]|reversad[ao])`;
+const SENTENCE_START = String.raw`(?:^|[!?\n]|\.(?=\s))[^\S\r\n]{0,16}`;
+const VOIDED_AUTHORIZATION = new RegExp(
+    String.raw`${SENTENCE_START}(?:your\s+)?authorization\b${CLAUSE}\bvoided(?=\s*(?:[.,:!?;]|$))`,
+    "iu"
+);
+const COMPLETED = [
+    String.raw`${CLAUSE}\b${SPANISH_CHARGE}\b${CLAUSE}\b${CANCELLED}\b`,
+    String.raw`${CLAUSE}\b${ENGLISH_CHARGE}\b${CLAUSE}\b(?:was|has\s+been)\s+(?:reversed|reverted|voided|cancelled|canceled)\b`,
+    String.raw`(?:anulaci[oó]n|reverso)\s+de\s+(?:(?:la|tu|su|una)\s+)?${SPANISH_CHARGE}\b`,
+    String.raw`reversal\s+of\s+(?:(?:(?:a|an|your)\s+)?${ENGLISH_CHARGE}\b|(?=\S{0,4}\s?\d))`,
+    String.raw`(?:estorno\s+de|compra\s+(?:estornada|anulada)|transaction\s+(?:voided|reverted))\b`,
+].join("|");
+const REVERSAL = new RegExp(
+    String.raw`^(?![\s\S]*${CONTRADICTION.source})[\s\S]*?(?:${SENTENCE_START}(?:${COMPLETED})|${VOIDED_AUTHORIZATION.source})`,
+    "iu"
+);
 // "JANE SMITH received your $77.50 Zelle payment" is the user paying and the bank confirming it, and an Indian UPI
 // debit names the payee "credited": a debit earlier in the text turns every later credit word into the payee's side.
 const INCOMING = new RegExp(
-    String.raw`^(?:(?!\bdebited\b)[\s\S])*?\b(?:you\s+received|received(?!\s+your\b)|refund(?:ed)?|reversal|credited|deposited|direct\s+deposit|pending\s+credit|credit\s+(?:of|on|from|to)\b|sent\s+you|paid\s+you|depositad[ao]|recibi(?:ste|d[ao])|reembols(?:o|ad[ao])|devoluci[oó]n|abon(?:o|ad[ao])|acreditad[ao])\b|\bte\s+(?:transfer[ií]|pagu[eé]|envi[eé]|mand[eé]|deposit[eé]|pas[eé]|hice)(?!\p{L})`,
+    String.raw`^(?:(?!\bdebited\b)[\s\S])*?\b(?:you\s+received|received(?!\s+your\b)|refund(?:ed)?|credited|deposited|direct\s+deposit|pending\s+credit|credit\s+(?:of|on|from|to)\b|sent\s+you|paid\s+you|depositad[ao]|recibi(?:ste|d[ao])|reembols(?:o|ad[ao])|devoluci[oó]n|abon(?:o|ad[ao])|acreditad[ao])\b|\bte\s+(?:transfer[ií]|pagu[eé]|envi[eé]|mand[eé]|deposit[eé]|pas[eé]|hice)(?!\p{L})`,
     "iu"
 );
 
@@ -118,17 +145,17 @@ const DATE_OR_TIME = String.raw`(?:\d{1,4}-\d{1,2}-\d{1,2}|\d{1,2}:\d{2}|\d{1,2}
 // A period only ends the name before whitespace or the end, so "AMAZON.COM" survives but "Burger King. Questions"
 // stops; a period before a company suffix ("CHARGEPOINT. INC") is part of the name. "for" stops only before a
 // function word or a number, so "Transport for London" survives.
-const STOP = String.raw`(?=\s+(?:with|using|via|con|usando|por|desde|mediante)(?!\p{L})|\s+(?:on|el|la)\s+(?=${DATE_OR_TIME})|\s+on\s+card\s+(?:ending(?!\p{L})|\d{4}(?!\d)|[x*•]+[\s-]?\d{2,4}(?!\d)|[*•]{2,})|\s+for\s+(?:(?:your|the|a|an|this|that|my|our|their|its|each|every|all|any|credit|debit|payment|purchase|more|less|info|details|delivery|shipping|order|merchant|store)(?!\p{L})|[^\p{L}])|\s+(?:was|has\s+been|is|exceeds|view\s+(?:recent|details|in|activity|your))(?!\p{L})|\s+a\s+été(?!\p{L})|\s+(?:balance|saldo|solde)(?!\p{L})|\s+(?:a|en)\s+(?:tu|your)\s+cuenta(?!\p{L})|\s+credited(?!\p{L})|\.?\s*avl\s+bal(?!\p{L})|\s+\d{1,2}:\d{2}|\s+\d{1,2}/\d{1,2}|[,;\n]|\.(?=\s|$)(?!\s+(?:inc|llc|ltd|corp|co|plc|gmbh|s\.?a|spa|ag|bv|a\.?s|oy|ab|pty)(?!\p{L}))|$)`;
+const STOP = String.raw`(?=\s+(?:with|using|via|con|usando|por|desde|mediante)(?!\p{L})|\s+(?:on|el|la)\s+(?=${DATE_OR_TIME})|\s+on\s+card\s+(?:ending(?!\p{L})|\d{4}(?!\d)|[x*•]+[\s-]?\d{2,4}(?!\d)|[*•]{2,})|\s+for\s+(?:(?:your|the|a|an|this|that|my|our|their|its|each|every|all|any|credit|debit|payment|purchase|more|less|info|details|delivery|shipping|order|merchant|store)(?!\p{L})|[^\p{L}])|\s+(?:was|has\s+been|is|exceeds|exitosamente|view\s+(?:recent|details|in|activity|your)|${CANCELLED})(?!\p{L})|\s+a\s+été(?!\p{L})|\s+(?:balance|saldo|solde)(?!\p{L})|\s+(?:a|en)\s+(?:tu|your)\s+cuenta(?!\p{L})|\s+credited(?!\p{L})|\.?\s*avl\s+bal(?!\p{L})|\s+\d{1,2}:\d{2}|\s+\d{1,2}/\d{1,2}|[,;\n]|\.(?=\s|$)(?!\s+(?:inc|llc|ltd|corp|co|plc|gmbh|s\.?a|spa|ag|bv|a\.?s|oy|ab|pty)(?!\p{L}))|$)`;
 // An intro after a sentence end belongs to the bank's boilerplate ("Log in to view details"), not to the charge.
 const UNTIL_END = String.raw`(?:(?![!?]|\.(?:\s|$))[\s\S])*?`;
 // "Rs.500.00 in CHENNAI at VETRIVEL AGENCIES" names the city with "in" and the store with a later "at".
 const CITY = String.raw`\b(?:in|en)\s+(?!(?:(?!\.\s)[^\n])*?\bat\s+(?!\d))`;
-const CARD = String.raw`\b(?:with|con)\s+(?!(?:your|card|credit|debit|tu|tarjeta|visa|mastercard|amex|cuenta)\b|[^\n]*?(?<![•*])[•*]{2,}\s?\d{4})`;
+const CARD = String.raw`\b(?:with|con)\s+(?!(?:[eé]xito|your|card|credit|debit|tu|tarjeta|visa|mastercard|amex|cuenta)\b|[^\n]*?(?<![•*])[•*]{2,}\s?\d{4})`;
 const LABEL = String.raw`(?:^|[\s(])(?:at|to|local|merch(?:ant)?|store|payee)\s*:\s*`;
 const CREDITED = String.raw`;\s+(?=[^;\n]*\bcredited\b)`;
 const COLLECTED = String.raw`\bcollected\s+by\s+`;
 // A card's last digits, a time, a date, a phone number, an account or "your card" is not a payee.
-const NOT_PAYEE = String.raw`(?:las?\s+\d|fecha\b|operaci[oó]n\b|\d{1,2}:\d{2}|\d{4,}|\d{1,2}/\d{1,2}|(?:la\s+|the\s+|your\s+|tu\s+)?(?:cuenta|account|acct)\b|your\s+(?:card|alerts|settings|statement|balance)\b|tu\s+(?:tarjeta|cuenta)\b)`;
+const NOT_PAYEE = String.raw`(?:exitosamente\b|las?\s+\d|fecha\b|operaci[oó]n\b|\d{1,2}:\d{2}|\d{4,}|\d{1,2}/\d{1,2}|(?:la\s+|the\s+|your\s+|tu\s+)?(?:cuenta|account|acct)\b|your\s+(?:card|alerts|settings|statement|balance)\b|tu\s+(?:tarjeta|cuenta)\b)`;
 const PAID_TO = new RegExp(
     String.raw`^${UNTIL_END}(?:${CITY}|\b(?:at|to|a|de|chez|em)\s+|@\s+|${CARD}|${LABEL}|${CREDITED}|${COLLECTED})(?!${NOT_PAYEE})(.+?)${STOP}`,
     "iu"
@@ -139,6 +166,9 @@ const RECEIVED_FROM = new RegExp(
     "iu"
 );
 const SENT_BY = new RegExp(String.raw`\bde\s+(\p{Lu}[\p{Lu} .'-]*\p{Lu})\s+por\s*$`, "u");
+const PURCHASE_AT = new RegExp(String.raw`\bcompra\s+en\s+([^\n]+?)\s+por\s*$`, "iu");
+const ESTORNO = new RegExp(String.raw`\bestorno\s+de\s*$`, "iu");
+const AFTER_ESTORNO = new RegExp(String.raw`^\s+([\p{Lu}\d].*?)${STOP}`, "u");
 const YOUR_CHARGE = new RegExp(
     String.raw`\byour[^\S\n]+([^\n]+?)[^\S\n]+(?:transaction|purchase|payment|charge|order)\b`,
     "iu"
@@ -194,7 +224,8 @@ export const NOTIFICATION_PATTERNS = {
     balanceBefore: BALANCE_BEFORE,
     cardReference: CARD_REFERENCE,
     cardUsed: CARD_USED,
-    declined: NO_CHARGE,
+    // Native enqueues before this gate. Suppress its purchase confirmation while JS still applies reversals.
+    declined: new RegExp(`(?:${NO_CHARGE.source})|(?:${REVERSAL.source})`, "iu"),
     incoming: INCOMING,
     money: MONEY,
     paidTo: PAID_TO,
@@ -264,7 +295,9 @@ function payeeIn(text: string, match: RegExpExecArray, income: boolean): Payee |
         return null;
     }
     const start = match.index + match[0].length + found.index + found[0].length - found[1].length;
-    const end = nameEnd(found[1]);
+    // In "Authorization of $1 at Amazon voided" the status would otherwise be part of the payee.
+    const named = VOIDED_AUTHORIZATION.test(text) ? found[1].replace(/\s+voided\s*$/i, "") : found[1];
+    const end = nameEnd(named);
     return { end: start + end, start, text: found[1].slice(0, end).trimEnd() };
 }
 
@@ -312,19 +345,32 @@ export function parseNotification(text: string): ParsedNotification | null {
     const spend = payeeIn(text, match, false);
     const income = INCOMING.test(outsidePayee(text, spend));
     const payeeSpan = income ? payeeIn(text, match, true) : spend;
-    if (NO_CHARGE.test(outsidePayee(text, payeeSpan))) {
+    const outside = outsidePayee(text, payeeSpan);
+    if (NO_CHARGE.test(outside)) {
         return null;
     }
     const amountText = match[0].trim();
+    // Removing the payee can also remove a negation, as in "en AMAZON no fue anulada".
+    const reversal =
+        REVERSAL.test(outside) &&
+        REVERSAL.test(text) &&
+        text.match(EVERY_MONEY)?.length === 1 &&
+        (income ||
+            text.split(/[!?;]|\.\s|,(?!\d)/u).some((clause) => clause.includes(amountText) && REVERSAL.test(clause)));
     const amount = amountOf(amountText);
     if (amount == null || amount <= 0) {
         return null;
     }
     const head = text.slice(0, match.index);
     const tail = text.slice(match.index + match[0].length);
-    const named = payeeSpan?.text.trim();
-    const merchant = cleanMerchant(named ? payee(named, tail) : (chargeNamed(head) ?? lineBefore(text, match.index)));
-    return { amount, amountText, income, merchant };
+    const named =
+        PURCHASE_AT.exec(head)?.[1] ??
+        payeeSpan?.text.trim() ??
+        (ESTORNO.test(head) ? AFTER_ESTORNO.exec(tail)?.[1] : null);
+    const merchant = cleanMerchant(
+        named ? payee(named, tail) : (chargeNamed(head) ?? (reversal ? null : lineBefore(text, match.index)))
+    );
+    return { amount, amountText, income, merchant, reversal };
 }
 
 // "Your SiteGround transaction in the amount of USD 22.99": the name sits before the money. A lowercase word
@@ -422,7 +468,7 @@ export function mergeDebtRead(
     };
 }
 
-// The AI read wins where it answered and the on-device parse fills what it left null; only a decline drops the push.
+// A reversal alone is not income. Keep a separate refund cue so an unmatched refund can still be filed.
 export function mergeNotificationRead(
     text: string,
     parsed: ParsedNotification | null,
@@ -442,11 +488,32 @@ export function mergeNotificationRead(
     if (amount === undefined) {
         return null;
     }
+    if (read.kind === "income" && parsed?.reversal && !parsed.income) {
+        return null;
+    }
+    const merchant = cleanMerchant(read.merchant) ?? parsed?.merchant ?? null;
+    const reversal = read.kind === "reversal" || (read.kind === "income" && parsed?.reversal === true);
+    if (reversal) {
+        // A model guess must not supply a missing merchant, change the figure, or override an explicit denial.
+        if (
+            !parsed ||
+            parsed.amount !== amount ||
+            CONTRADICTION.test(text) ||
+            (!parsed.reversal && REVERSAL.test(text)) ||
+            text.match(EVERY_MONEY)?.length !== 1 ||
+            (merchant && parsed.merchant && merchantKey(merchant) !== merchantKey(parsed.merchant)) ||
+            (merchant && !` ${merchantKey(text)} `.includes(` ${merchantKey(merchant)} `))
+        ) {
+            return null;
+        }
+        return { ...parsed, merchant, reversal };
+    }
     return {
         amount,
         ...(shownAmount(text, parsed, read.currency, amount) ?? { amountText: sameAmountText(parsed, amount) }),
         income: read.kind === "income",
-        merchant: cleanMerchant(read.merchant) ?? parsed?.merchant ?? null,
+        merchant,
+        reversal,
     };
 }
 
