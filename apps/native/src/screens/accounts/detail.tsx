@@ -12,7 +12,8 @@ import { Stack, useRouter } from "expo-router";
 import type { Href } from "expo-router";
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { Alert, Pressable, View } from "react-native";
+import { Alert, Platform, Pressable, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { HeroNumber } from "@/components/amount-text";
 import { DaySectionHeader } from "@/components/day-section-header";
@@ -230,6 +231,7 @@ function DetailBody({
     const router = useRouter();
     const t = useTranslation();
     const paddingHorizontal = useReadableGutter(20);
+    const insets = useSafeAreaInsets();
     const inDetailPane = useInDetailPane();
     const colors = useColors();
     const { language } = useLanguage();
@@ -525,7 +527,9 @@ function DetailBody({
                 className="bg-background"
                 contentContainerStyle={{
                     flexGrow: 1,
-                    paddingBottom: 40,
+                    // iOS adds the home indicator through contentInsetAdjustmentBehavior.
+                    // Android's nav bar needs it here.
+                    paddingBottom: 40 + (Platform.OS === "android" ? insets.bottom : 0),
                     paddingHorizontal,
                 }}
                 contentInsetAdjustmentBehavior="automatic"
