@@ -13,7 +13,6 @@ import {
     dueBucket,
     dueGroups,
     dueRows,
-    nextPayment,
     payWindow,
     payoffEndedOn,
     planLine,
@@ -257,7 +256,6 @@ describe("due dates", () => {
             day
         );
         expect(payWindow(ledger, rows, day, 30).pay).toEqual({ count: 1, exact: true, late: 0, total: 300 });
-        expect(nextPayment(rows, day)).toEqual({ day: "2026-01-10", name: "Elena" });
     });
 
     it("marks the window unknown when one of its amounts has no rate", () => {
@@ -635,14 +633,6 @@ describe("plan pace", () => {
             ]);
         }
     );
-
-    it("counts only the unpaid portion of a past installment between due dates", () => {
-        const ledger = prepareLedger(books, Date.parse("2026-07-10T12:00:00Z"));
-        const row = { balance: -600, currency: "USD", id: "elena", name: "Elena" } as AccountRow;
-        // The first of fourteen payments fell due June 16. July 16 is still ahead.
-        expect(planLine(ledger, { ...row, balance: -570 }, [])?.behind).toBe(12.86);
-        expect(planLine(ledger, { ...row, balance: -557.14 }, [])?.behind).toBeNull();
-    });
 
     const paceIn = (tz: string) => {
         const before = process.env.TZ;

@@ -15,7 +15,7 @@ import { wallInstant, wallText } from "@/lib/entry-writes";
 import type { CommitRow } from "@/lib/ledger-committer";
 import { createdTransfer, marketRate } from "@/lib/transfer-create";
 
-import type { MoveValues, NewVerb } from "./flow-context";
+import type { MoveValues } from "./flow-context";
 import { plansOf } from "./model";
 import type { DebtRow } from "./model";
 import { liveLine, peopleOf, useDebts } from "./parts";
@@ -37,9 +37,6 @@ export function addMonths(day: string, months: number) {
     const last = new Date(Date.UTC(year, month - 1 + months + 1, 0)).getUTCDate();
     return new Date(Date.UTC(year, month - 1 + months, Math.min(date, last))).toISOString().slice(0, 10);
 }
-
-export const signedBy = (verb: DebtVerb | NewVerb, amount: number) =>
-    verb === "borrowed" || verb === "bought" || verb === "gotPaidBack" ? -amount : amount;
 
 export function useWrite() {
     const committer = useLedgerCommitter();

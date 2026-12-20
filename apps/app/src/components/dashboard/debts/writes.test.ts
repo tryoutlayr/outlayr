@@ -182,6 +182,21 @@ describe("new debt writes", () => {
         expect(result.rows.some((row) => row.table === "transactions")).toBe(true);
     });
 
+    it("starts a plan for the other side when the entry carries the balance across zero", () => {
+        const { ledger, person } = casa(-180, [livePlan(Date.parse("2026-12-29T12:00:00Z"))]);
+        const entry = entryOf(person, { amount: 250, categoryId: "sales", verb: "sold" });
+        const result = newDebtWriteRows(ledger, entry, "casa", "goal-new", NOW);
+        if ("problem" in result) {
+            throw new Error(`unexpected problem: ${result.problem}`);
+        }
+        const plans = result.rows.filter((row) => row.table === "savingsGoals");
+        expect(plans.map((row) => [row.localId, row.deletedAt !== null])).toStrictEqual([
+            ["plan-live", true],
+            ["goal-new", false],
+        ]);
+        expect(plans[1]?.fields).toMatchObject({ startAmount: 70, targetDate: Date.parse("2026-12-25T00:00:00Z") });
+    });
+
     it("refuses to write the movement until Keep or Move is picked", () => {
         const { ledger, person } = casa(-180, [livePlan(Date.parse("2026-12-29T12:00:00Z"))]);
         const entry = entryOf(person, { planChoice: null });

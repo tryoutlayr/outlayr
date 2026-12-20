@@ -69,9 +69,12 @@ export function livePlanDay(ledger: Ledger, person: DebtRow | null): string | nu
     return isoDay(live.targetDate, ledger.offsetAt(live.targetDate));
 }
 
+// An entry that carries the balance across zero ends the running plan, so the new side starts its own.
+const crossesZero = (person: DebtRow | null, after: number) => (person?.account.balance ?? 0) * after < 0;
+
 /** A running plan whose target day the pay-by choice would change. */
-export function planMove(ledger: Ledger, person: DebtRow | null, planDay: string | null) {
-    const oldDay = livePlanDay(ledger, person);
+export function planMove(ledger: Ledger, person: DebtRow | null, planDay: string | null, after: number) {
+    const oldDay = crossesZero(person, after) ? null : livePlanDay(ledger, person);
     if (oldDay === null || planDay === null || oldDay === planDay) {
         return null;
     }
@@ -191,8 +194,9 @@ export function newDebtWriteRows(
     if (entry.planDay === null || after === 0) {
         return { rows: made.rows };
     }
-    const plans = plansFor(ledger, entry.person);
-    const move = planMove(ledger, entry.person, entry.planDay);
+    const found = plansFor(ledger, entry.person);
+    const plans = crossesZero(entry.person, after) ? { ...found, live: null } : found;
+    const move = planMove(ledger, entry.person, entry.planDay, after);
     if (move !== null) {
         if (entry.planChoice === null) {
             return { problem: "choiceRequired" };

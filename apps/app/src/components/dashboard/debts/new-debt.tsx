@@ -1262,7 +1262,8 @@ function buildReadback({
     } else {
         base = copy.soldOnCredit({ amount: amountFigure, name: nameText }).value;
     }
-    if (moveInfo !== null && planChoice === null) {
+    // A settled balance writes no plan, so the readback names no date.
+    if (after === 0 || (moveInfo !== null && planChoice === null)) {
         return `${base}.`;
     }
     const parts = [base];
@@ -1783,9 +1784,16 @@ function useDebtView({
     }
     let moveInfo = null;
     if (amount > 0 && state.planDay !== null && after !== 0) {
-        moveInfo = planMove(stateLedger, person, state.planDay);
+        moveInfo = planMove(stateLedger, person, state.planDay, after);
     }
-    const choiceKey = [person?.account.id ?? "new", state.verb, amount, currency, state.planDay ?? ""].join("|");
+    const choiceKey = [
+        person?.account.id ?? "new",
+        state.verb,
+        amount,
+        currency,
+        state.planDay ?? "",
+        moveInfo?.oldDay ?? "",
+    ].join("|");
     const checks = debtChecks({
         amount,
         capsAccounts,
