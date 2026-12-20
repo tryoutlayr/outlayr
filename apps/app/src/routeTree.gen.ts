@@ -21,6 +21,7 @@ import { Route as AccountAppIndexRouteImport } from './routes/_account/_app.inde
 import { Route as AccountAppSplatRouteImport } from './routes/_account/_app.$'
 import { Route as AccountAppImportRouteImport } from './routes/_account/_app.import'
 import { Route as AccountAppInsightsRouteImport } from './routes/_account/_app.insights'
+import { Route as AccountAppInstallmentsRouteImport } from './routes/_account/_app.installments'
 import { Route as AccountAppOnboardingRouteImport } from './routes/_account/_app.onboarding'
 import { Route as AccountAppRecurringRouteImport } from './routes/_account/_app.recurring'
 import { Route as AccountAppRulesRouteImport } from './routes/_account/_app.rules'
@@ -130,6 +131,11 @@ const AccountAppImportRoute = AccountAppImportRouteImport.update({
 const AccountAppInsightsRoute = AccountAppInsightsRouteImport.update({
   id: '/insights',
   path: '/insights',
+  getParentRoute: () => AccountAppRoute,
+} as any)
+const AccountAppInstallmentsRoute = AccountAppInstallmentsRouteImport.update({
+  id: '/installments',
+  path: '/installments',
   getParentRoute: () => AccountAppRoute,
 } as any)
 const AccountAppOnboardingRoute = AccountAppOnboardingRouteImport.update({
@@ -295,15 +301,15 @@ const AccountAppInsightsYearRoute = AccountAppInsightsYearRouteImport.update({
 } as any)
 const AccountAppInstallmentsIndexRoute =
   AccountAppInstallmentsIndexRouteImport.update({
-    id: '/installments/',
-    path: '/installments/',
-    getParentRoute: () => AccountAppRoute,
+    id: '/',
+    path: '/',
+    getParentRoute: () => AccountAppInstallmentsRoute,
   } as any)
 const AccountAppInstallmentsPlanIdRoute =
   AccountAppInstallmentsPlanIdRouteImport.update({
-    id: '/installments/$planId',
-    path: '/installments/$planId',
-    getParentRoute: () => AccountAppRoute,
+    id: '/$planId',
+    path: '/$planId',
+    getParentRoute: () => AccountAppInstallmentsRoute,
   } as any)
 const AccountAppSettingsIndexRoute = AccountAppSettingsIndexRouteImport.update({
   id: '/',
@@ -429,6 +435,7 @@ export interface FileRoutesByFullPath {
   '/$': typeof AccountAppSplatRoute
   '/import': typeof AccountAppImportRouteWithChildren
   '/insights': typeof AccountAppInsightsRouteWithChildren
+  '/installments': typeof AccountAppInstallmentsRouteWithChildren
   '/onboarding': typeof AccountAppOnboardingRoute
   '/recurring': typeof AccountAppRecurringRoute
   '/rules': typeof AccountAppRulesRoute
@@ -556,6 +563,7 @@ export interface FileRoutesById {
   '/_account/_app/$': typeof AccountAppSplatRoute
   '/_account/_app/import': typeof AccountAppImportRouteWithChildren
   '/_account/_app/insights': typeof AccountAppInsightsRouteWithChildren
+  '/_account/_app/installments': typeof AccountAppInstallmentsRouteWithChildren
   '/_account/_app/onboarding': typeof AccountAppOnboardingRoute
   '/_account/_app/recurring': typeof AccountAppRecurringRoute
   '/_account/_app/rules': typeof AccountAppRulesRoute
@@ -623,6 +631,7 @@ export interface FileRouteTypes {
     | '/$'
     | '/import'
     | '/insights'
+    | '/installments'
     | '/onboarding'
     | '/recurring'
     | '/rules'
@@ -749,6 +758,7 @@ export interface FileRouteTypes {
     | '/_account/_app/$'
     | '/_account/_app/import'
     | '/_account/_app/insights'
+    | '/_account/_app/installments'
     | '/_account/_app/onboarding'
     | '/_account/_app/recurring'
     | '/_account/_app/rules'
@@ -896,6 +906,13 @@ declare module '@tanstack/react-router' {
       path: '/insights'
       fullPath: '/insights'
       preLoaderRoute: typeof AccountAppInsightsRouteImport
+      parentRoute: typeof AccountAppRoute
+    }
+    '/_account/_app/installments': {
+      id: '/_account/_app/installments'
+      path: '/installments'
+      fullPath: '/installments'
+      preLoaderRoute: typeof AccountAppInstallmentsRouteImport
       parentRoute: typeof AccountAppRoute
     }
     '/_account/_app/onboarding': {
@@ -1110,17 +1127,17 @@ declare module '@tanstack/react-router' {
     }
     '/_account/_app/installments/': {
       id: '/_account/_app/installments/'
-      path: '/installments'
+      path: '/'
       fullPath: '/installments/'
       preLoaderRoute: typeof AccountAppInstallmentsIndexRouteImport
-      parentRoute: typeof AccountAppRoute
+      parentRoute: typeof AccountAppInstallmentsRoute
     }
     '/_account/_app/installments/$planId': {
       id: '/_account/_app/installments/$planId'
-      path: '/installments/$planId'
+      path: '/$planId'
       fullPath: '/installments/$planId'
       preLoaderRoute: typeof AccountAppInstallmentsPlanIdRouteImport
-      parentRoute: typeof AccountAppRoute
+      parentRoute: typeof AccountAppInstallmentsRoute
     }
     '/_account/_app/settings/': {
       id: '/_account/_app/settings/'
@@ -1307,6 +1324,22 @@ const AccountAppInsightsRouteChildren: AccountAppInsightsRouteChildren = {
 const AccountAppInsightsRouteWithChildren =
   AccountAppInsightsRoute._addFileChildren(AccountAppInsightsRouteChildren)
 
+interface AccountAppInstallmentsRouteChildren {
+  AccountAppInstallmentsPlanIdRoute: typeof AccountAppInstallmentsPlanIdRoute
+  AccountAppInstallmentsIndexRoute: typeof AccountAppInstallmentsIndexRoute
+}
+
+const AccountAppInstallmentsRouteChildren: AccountAppInstallmentsRouteChildren =
+  {
+    AccountAppInstallmentsPlanIdRoute: AccountAppInstallmentsPlanIdRoute,
+    AccountAppInstallmentsIndexRoute: AccountAppInstallmentsIndexRoute,
+  }
+
+const AccountAppInstallmentsRouteWithChildren =
+  AccountAppInstallmentsRoute._addFileChildren(
+    AccountAppInstallmentsRouteChildren,
+  )
+
 interface AccountAppSettingsRouteChildren {
   AccountAppSettingsAboutRoute: typeof AccountAppSettingsAboutRoute
   AccountAppSettingsAccountRoute: typeof AccountAppSettingsAccountRoute
@@ -1359,6 +1392,7 @@ interface AccountAppRouteChildren {
   AccountAppSplatRoute: typeof AccountAppSplatRoute
   AccountAppImportRoute: typeof AccountAppImportRouteWithChildren
   AccountAppInsightsRoute: typeof AccountAppInsightsRouteWithChildren
+  AccountAppInstallmentsRoute: typeof AccountAppInstallmentsRouteWithChildren
   AccountAppOnboardingRoute: typeof AccountAppOnboardingRoute
   AccountAppRecurringRoute: typeof AccountAppRecurringRoute
   AccountAppRulesRoute: typeof AccountAppRulesRoute
@@ -1371,12 +1405,10 @@ interface AccountAppRouteChildren {
   AccountAppBudgetsCategoryIdRoute: typeof AccountAppBudgetsCategoryIdRoute
   AccountAppDebtsAccountIdRoute: typeof AccountAppDebtsAccountIdRoute
   AccountAppGoalsGoalIdRoute: typeof AccountAppGoalsGoalIdRoute
-  AccountAppInstallmentsPlanIdRoute: typeof AccountAppInstallmentsPlanIdRoute
   AccountAppAccountsIndexRoute: typeof AccountAppAccountsIndexRoute
   AccountAppBudgetsIndexRoute: typeof AccountAppBudgetsIndexRoute
   AccountAppDebtsIndexRoute: typeof AccountAppDebtsIndexRoute
   AccountAppGoalsIndexRoute: typeof AccountAppGoalsIndexRoute
-  AccountAppInstallmentsIndexRoute: typeof AccountAppInstallmentsIndexRoute
   AccountAppBudgetsPlanMonthRoute: typeof AccountAppBudgetsPlanMonthRoute
   AccountAppBudgetsPlanIndexRoute: typeof AccountAppBudgetsPlanIndexRoute
 }
@@ -1385,6 +1417,7 @@ const AccountAppRouteChildren: AccountAppRouteChildren = {
   AccountAppSplatRoute: AccountAppSplatRoute,
   AccountAppImportRoute: AccountAppImportRouteWithChildren,
   AccountAppInsightsRoute: AccountAppInsightsRouteWithChildren,
+  AccountAppInstallmentsRoute: AccountAppInstallmentsRouteWithChildren,
   AccountAppOnboardingRoute: AccountAppOnboardingRoute,
   AccountAppRecurringRoute: AccountAppRecurringRoute,
   AccountAppRulesRoute: AccountAppRulesRoute,
@@ -1397,12 +1430,10 @@ const AccountAppRouteChildren: AccountAppRouteChildren = {
   AccountAppBudgetsCategoryIdRoute: AccountAppBudgetsCategoryIdRoute,
   AccountAppDebtsAccountIdRoute: AccountAppDebtsAccountIdRoute,
   AccountAppGoalsGoalIdRoute: AccountAppGoalsGoalIdRoute,
-  AccountAppInstallmentsPlanIdRoute: AccountAppInstallmentsPlanIdRoute,
   AccountAppAccountsIndexRoute: AccountAppAccountsIndexRoute,
   AccountAppBudgetsIndexRoute: AccountAppBudgetsIndexRoute,
   AccountAppDebtsIndexRoute: AccountAppDebtsIndexRoute,
   AccountAppGoalsIndexRoute: AccountAppGoalsIndexRoute,
-  AccountAppInstallmentsIndexRoute: AccountAppInstallmentsIndexRoute,
   AccountAppBudgetsPlanMonthRoute: AccountAppBudgetsPlanMonthRoute,
   AccountAppBudgetsPlanIndexRoute: AccountAppBudgetsPlanIndexRoute,
 }

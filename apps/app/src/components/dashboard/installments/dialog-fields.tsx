@@ -104,6 +104,7 @@ export function DayInput({
 
 export function AmountField({
     amount,
+    autoFocus,
     currency,
     disabled,
     error,
@@ -113,6 +114,7 @@ export function AmountField({
 }: {
     amount: number | null;
     currency: string;
+    autoFocus?: boolean;
     disabled?: boolean;
     error?: ReactNode;
     label: ReactNode;
@@ -126,6 +128,7 @@ export function AmountField({
         >
             <MoneyGroup
                 amount={amount}
+                autoFocus={autoFocus}
                 codes={[currency]}
                 currency={currency}
                 invalid={Boolean(error)}

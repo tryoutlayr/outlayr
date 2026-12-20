@@ -41,7 +41,7 @@ import { logoIdentity } from "./identity-picker";
 import { AccountChip, CategoryChip } from "./purchase-chips";
 import { PurchaseAmountField } from "./purchase-money";
 import { PurchaseSchedule } from "./purchase-schedule";
-import { dayKey, fromKey, placeholderDueDays } from "./purchase-schedule-math";
+import { dayKey, placeholderDueDays, purchaseDates } from "./purchase-schedule-math";
 import { PurchaseShell } from "./purchase-shell";
 
 const PRESET_COUNTS = [3, 4, 6, 12, 18] as const;
@@ -340,27 +340,6 @@ function flagsOf({
     };
 }
 
-function runStateOf({
-    attempted,
-    blocked,
-    plan,
-    pending,
-    price,
-    saving,
-}: {
-    attempted: boolean;
-    blocked: boolean;
-    plan: ReturnType<typeof planPurchase>;
-    pending: boolean;
-    price: number;
-    saving: boolean;
-}) {
-    return {
-        saveDisabled: saving || pending || blocked || plan.eachTooSmall,
-        showSchedule: !pending && !blocked && !plan.eachTooSmall && !(attempted && price <= 0),
-    };
-}
-
 function PurchaseContext({
     accountError,
     cards,
@@ -615,14 +594,15 @@ export function PurchaseForm({
         price,
         upfront,
     });
+    const { firstDue, now: today } = purchaseDates(ledger.today, firstDueKey);
     const plan = planPurchase({
         count: countField.value,
         currency,
         each,
         edits: scanned?.edits,
         every,
-        firstDue: firstDueKey === null ? null : fromKey(firstDueKey),
-        now: new Date(ledger.now),
+        firstDue,
+        now: today,
         paidBefore: scanned?.paidBefore ?? null,
         price,
         purchaseDay: scanned?.purchaseDay ?? null,
@@ -638,15 +618,16 @@ export function PurchaseForm({
         priceDraftPending: priceDraft.pending,
         upfrontDraftPending: upfrontDraft.pending,
     });
-    const { saveDisabled, showSchedule } = runStateOf({ attempted, blocked, plan, pending, price, saving });
+    const showSchedule = !pending && !blocked && !plan.eachTooSmall;
+    const saveDisabled = saving || !showSchedule;
     const empty = price <= 0;
     const placeholderDays = empty
         ? placeholderDueDays({
               count: countField.value,
               currency,
               every,
-              firstDue: firstDueKey === null ? null : fromKey(firstDueKey),
-              purchaseDay: new Date(ledger.now),
+              firstDue,
+              purchaseDay: today,
           })
         : [];
 

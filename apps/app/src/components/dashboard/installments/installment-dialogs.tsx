@@ -21,7 +21,7 @@ import { viewTransition } from "@/lib/motion";
 import { AmountField, DayInput, FeeEditor, Intro, notices, SummaryRow } from "./dialog-fields";
 import type { DialogState } from "./dialog-fields";
 import type { InstallmentFlow } from "./flow-context";
-import { liveOrder, openRows, planById, planViews } from "./model";
+import { openRows, planById, planViews } from "./model";
 import type { InstallmentView, PlanView } from "./model";
 import { PayDialog } from "./pay-dialog";
 
@@ -66,7 +66,6 @@ function EditInstallment({ item, view, ...dialog }: DialogState & { item: Instal
     const fee = feeAmount ?? 0;
     const remaining = Math.max(0, roundMoney(amount + fee - item.covered, decimals));
     const invalid = !(amount > 0) || dayInvalid || anyPendingDraft(amountDraft, feeDraft);
-    const order = liveOrder(view).get(item.id);
     const submit = (at: number) => {
         if (invalid || !dialog.open) {
             return;
@@ -117,7 +116,7 @@ function EditInstallment({ item, view, ...dialog }: DialogState & { item: Instal
                     <Button onClick={dialog.onClose} type="button" variant="outline">
                         {cancel}
                     </Button>
-                    <Button disabled={invalid || !dialog.open} form={formId} type="submit">
+                    <Button disabled={invalid || !dialog.open} form={formId} type="submit" variant="default">
                         {edit.save}
                     </Button>
                 </>
@@ -130,8 +129,8 @@ function EditInstallment({ item, view, ...dialog }: DialogState & { item: Instal
                         ? pay.subtitleUpfront({ name })
                         : pay.subtitle({
                               name,
-                              index: order?.index ?? item.sequence,
-                              count: order?.total ?? view.count,
+                              index: item.sequence,
+                              count: view.count,
                           })
                 }
                 detail={
@@ -258,8 +257,8 @@ export function InstallmentDialogs({ flow, ...dialog }: DialogState & { flow: In
         paying &&
         (!current?.next ||
             current.next.id !== pinned ||
-            current.next.fee !== initial?.next?.fee ||
-            current.next.remaining !== initial?.next?.remaining ||
+            current.next.fee !== (flow.draft?.originalFee ?? initial?.next?.fee) ||
+            current.next.remaining !== (flow.draft?.originalRemaining ?? initial?.next?.remaining) ||
             current.currency !== initial?.currency);
     const gone = !current || (flow.kind === "edit" && !current.rows.some((row) => row.id === flow.installmentId));
     useWhen(dialog.open && (gone || moved), () => {
@@ -270,7 +269,7 @@ export function InstallmentDialogs({ flow, ...dialog }: DialogState & { flow: In
         return undefined;
     });
     const view = dialog.open && !moved ? current : initial;
-    if (!view) {
+    if (!view || (dialog.open && moved)) {
         return null;
     }
     switch (flow.kind) {

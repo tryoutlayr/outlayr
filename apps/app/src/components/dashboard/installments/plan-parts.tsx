@@ -9,7 +9,6 @@ import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { cn } from "@/lib/utils";
 
-import { liveOrder } from "./model";
 import type { InstallmentView, PlanView } from "./model";
 import { RowMenu, useCadenceUnit, usePaidFrom, usePlanAmountLabel, usePlanTerms } from "./parts";
 import { ROW_HEAD, ROW_WRAP } from "./row-style";
@@ -318,7 +317,10 @@ function LateFeeRow({
     }
     return (
         <div className={ROW_WRAP}>
-            <div className={cn(grid, ROW_HEAD, sheet ? "min-h-13" : "min-h-13 @min-[40rem]:min-h-14")} data-row-head>
+            <div
+                className={cn(grid, ROW_HEAD, sheet ? "min-h-11 sm:min-h-13" : "min-h-13 @min-[40rem]:min-h-14")}
+                data-row-head
+            >
                 <span className="flex min-w-0 flex-col leading-5">
                     <span className="dash-figure text-app-label">{date.day(item.day)}</span>
                     {sheet ? null : (
@@ -335,7 +337,7 @@ function LateFeeRow({
                     </>
                 ) : (
                     <>
-                        <span className="text-muted-foreground text-app-label min-w-0 truncate">
+                        <span className="text-muted-foreground text-app-label min-w-0 truncate @max-[39.99rem]:hidden">
                             {label(view, item)}
                         </span>
                         <span className="dash-figure text-app-label text-end tabular-nums">
@@ -358,15 +360,10 @@ export function ScheduleList({ view, variant = "page" }: { view: PlanView; varia
     const date = useDateFormat();
     const statusOf = useRowStatus();
     const label = usePlanAmountLabel();
-    const decimals = decimalsFor(view.currency);
-    const live = liveOrder(view);
-    const rows = view.rows.toSorted(
-        (a, b) => a.dueAt - b.dueAt || a.sequence - b.sequence || a.id.localeCompare(b.id, "en")
-    );
+    const { rows } = view;
     const sheet = variant === "sheet";
     const grid = sheet ? SHEET_GRID : PAGE_GRID;
-    const rowHeight = sheet ? "min-h-13" : "min-h-14 @min-[40rem]:min-h-15.5";
-    const leftAfterOf = (item: InstallmentView) => roundMoney(item.leftAfter + item.fee, decimals);
+    const rowHeight = sheet ? "min-h-11 sm:min-h-13" : "min-h-14 @min-[40rem]:min-h-15.5";
     return (
         <div className="min-w-0">
             {sheet ? null : (
@@ -385,8 +382,7 @@ export function ScheduleList({ view, variant = "page" }: { view: PlanView; varia
                 </div>
             )}
             {rows.map((item) => {
-                const order = live.get(item.id);
-                const status = statusOf(view, item, order?.last ?? false);
+                const status = statusOf(view, item, item.sequence > 0 && item.sequence === view.count);
                 return (
                     <Fragment key={item.id}>
                         <div className={ROW_WRAP} data-overdue={item.overdue || undefined}>
@@ -420,7 +416,7 @@ export function ScheduleList({ view, variant = "page" }: { view: PlanView; varia
                                     </>
                                 )}
                                 <span className="dash-figure text-app-label text-end tabular-nums">
-                                    {format(leftAfterOf(item), view.currency)}
+                                    {format(item.leftAfter, view.currency)}
                                 </span>
                                 <span className="relative z-10 flex justify-end">
                                     <RowMenu item={item} view={view} />

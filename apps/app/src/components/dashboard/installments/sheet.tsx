@@ -57,7 +57,7 @@ function usePanelKeys(active: boolean, onStep: ((by: 1 | -1) => void) | null) {
 function PanelHeader({ onClose, phone, view }: { onClose: () => void; phone: boolean; view: PlanView }) {
     const { ui } = useIntlayer("dashboard-installments");
     return (
-        <div className="flex min-h-13 shrink-0 items-center justify-between gap-2 px-5 pt-1">
+        <div className="border-app-rule flex min-h-13 shrink-0 items-center justify-between gap-2 border-b px-5">
             <h2 className="text-app-title min-w-0 truncate font-semibold">{view.name}</h2>
             <span className="flex shrink-0 items-center gap-0.5">
                 {phone ? null : <PlanMenu className="-me-1" view={view} />}
@@ -77,26 +77,24 @@ function PanelHeader({ onClose, phone, view }: { onClose: () => void; phone: boo
 }
 
 function PanelBody({ view }: { view: PlanView }) {
-    const { columns, detail, kpi, menu, ui } = useIntlayer("dashboard-installments");
-    const { open } = useInstallmentFlows();
+    const { columns, detail, kpi, ui } = useIntlayer("dashboard-installments");
     const { money: format } = useDisplayFormat();
     const date = useDateFormat();
     const terms = usePlanTerms();
-    const { next } = view;
     const partial = view.rows.find((row) => row.status === "partial");
     const last = finalDayOf(view);
     const leftText =
         ui.indexOf({ index: view.paidCount, count: view.count }).value +
         (partial ? ` · ${ui.partialAmount({ amount: format(partial.covered, view.currency) }).value}` : "");
     return (
-        <div className="app-ins-step min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-6" key={view.id}>
+        <div className="app-ins-step min-h-0 flex-auto overflow-y-auto overscroll-contain px-5 pt-3 pb-4" key={view.id}>
             <div className="flex min-w-0 items-baseline justify-between gap-3">
                 <span className="text-app-label min-w-0 truncate font-semibold">{view.account.name}</span>
                 <span className="dash-figure text-app-label shrink-0">{terms(view)}</span>
             </div>
             <PlanTrackView className="mt-2.5" view={view} />
             <div className="text-muted-foreground text-app-caption mt-1.5 flex items-baseline justify-between gap-3">
-                <span className="dash-figure min-w-0 truncate">{leftText}</span>
+                <span className="dash-figure min-w-0">{leftText}</span>
                 <span className="dash-figure shrink-0">
                     {ui.paidPartial({ amount: format(view.paid, view.currency) })}
                 </span>
@@ -116,12 +114,24 @@ function PanelBody({ view }: { view: PlanView }) {
                     <span className="dash-figure">{last ? date.full(last) : "–"}</span>
                 </FactRow>
             </dl>
-            <div className="mt-4 flex flex-wrap items-center gap-2 [&>a]:flex-1 [&>button]:flex-1">
+        </div>
+    );
+}
+
+function PanelFooter({ view }: { view: PlanView }) {
+    const { open } = useInstallmentFlows();
+    const { menu, pay } = useIntlayer("dashboard-installments");
+    const { money: format } = useDisplayFormat();
+    const { next } = view;
+    return (
+        <div className="border-app-rule flex shrink-0 flex-col gap-3 border-t px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+            <div className="flex flex-wrap items-center gap-2 [&>a]:flex-1 [&>button]:flex-1">
                 <Button
                     nativeButton={false}
                     render={
                         <Link
                             params={{ planId: view.id }}
+                            preload="render"
                             to="/installments/$planId"
                             viewTransition={viewTransition("push-left")}
                         />
@@ -136,47 +146,38 @@ function PanelBody({ view }: { view: PlanView }) {
                     </Button>
                 ) : null}
             </div>
-        </div>
-    );
-}
-
-function PanelFooter({ view }: { view: PlanView }) {
-    const { open } = useInstallmentFlows();
-    const { pay } = useIntlayer("dashboard-installments");
-    const { money: format } = useDisplayFormat();
-    const { next } = view;
-    if (!next) {
-        return null;
-    }
-    return (
-        <div className="border-app-rule shrink-0 border-t p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-            <Button
-                className="h-11 w-full"
-                onClick={() => open({ installmentId: next.id, kind: "pay", planId: view.id })}
-                type="button"
-                variant="default"
-            >
-                {pay.submit({ amount: format(next.remaining, view.currency) })}
-            </Button>
+            {next ? (
+                <Button
+                    className="h-11 w-full"
+                    onClick={() => open({ installmentId: next.id, kind: "pay", planId: view.id })}
+                    type="button"
+                    variant="default"
+                >
+                    {pay.submit({ amount: format(next.remaining, view.currency) })}
+                </Button>
+            ) : null}
         </div>
     );
 }
 
 export function PlanPanel({
+    docked,
     onClose,
     onStep,
     openerOf,
     view,
 }: {
+    docked: boolean;
     onClose: () => void;
     onStep: ((by: 1 | -1) => void) | null;
     openerOf: (id: string) => HTMLElement | null;
     view: PlanView | null;
 }) {
     const phone = useViewport({ below: 48 });
-    const [shown, setShown] = useState(view);
-    if (view !== null && view.id !== shown?.id) {
-        setShown(view);
+    const [exiting, setExiting] = useState(view);
+    const shown = view ?? exiting;
+    if (view !== null && view !== exiting) {
+        setExiting(view);
     }
     usePanelKeys(view !== null, onStep);
     if (shown === null) {
@@ -191,7 +192,7 @@ export function PlanPanel({
                 swipeDirection="down"
             >
                 <DrawerContent
-                    className="app-ins-drawer app-shell ph-no-capture bg-app-group text-app-ink rounded-t-app-2xl data-[swipe-direction=down]:rounded-t-app-2xl max-h-[92dvh] gap-0 data-[swipe-direction=down]:border-t-0"
+                    className="app-ins-drawer app-shell ph-no-capture bg-app-group text-app-ink rounded-t-app-2xl data-[swipe-direction=down]:rounded-t-app-2xl max-h-[94dvh] gap-0 data-[swipe-direction=down]:border-t-0"
                     finalFocus={() => openerOf(shown.id)}
                 >
                     <DrawerTitle className="sr-only">{shown.name}</DrawerTitle>
@@ -207,6 +208,7 @@ export function PlanPanel({
             <SheetContent
                 className="app-ins-sheet app-shell ph-no-capture bg-app-group text-app-ink border-app-rule rounded-app-xl inset-y-3! right-3! h-auto! w-[min(384px,calc(100vw-1.5rem))] max-w-none gap-0 p-0 shadow-(--shadow-app-sheet)"
                 finalFocus={() => openerOf(shown.id)}
+                initialFocus={!docked}
                 side="right"
             >
                 <SheetTitle className="sr-only">{shown.name}</SheetTitle>

@@ -225,9 +225,14 @@ export function planViews(ledger: Ledger): PlanView[] {
             currency
         );
         let left = standing.scheduled;
+        // Standing is in payment order. Stored sequences can have gaps or be out of order after edits.
+        let scheduledIndex = 0;
         const shown = standing.rows.map((each, index): InstallmentView => {
             const day = dayOf(each.row.dueDate.getTime());
             left = roundMoney(left - each.owed, decimalsFor(currency));
+            if (each.row.sequence > 0) {
+                scheduledIndex += 1;
+            }
             return {
                 amount: each.row.amount,
                 covered: each.covered,
@@ -242,11 +247,11 @@ export function planViews(ledger: Ledger): PlanView[] {
                 paidFrom: each.status === "paid" ? (paidBy[index]?.from ?? null) : null,
                 paidOn: each.status === "paid" && paidBy[index] ? dayOf(paidBy[index].at) : null,
                 remaining: each.remaining,
-                sequence: each.row.sequence,
+                sequence: each.row.sequence === 0 ? 0 : scheduledIndex,
                 status: each.status,
             };
         });
-        const installments = shown.filter((row) => row.sequence > 0).toSorted((a, b) => a.sequence - b.sequence);
+        const installments = shown.filter((row) => row.sequence > 0);
         const late = shown.filter((row) => row.overdue);
         const [firstLate] = late;
         const purchase = books.transactions.find((row) => row.localId === plan.transactionId && row.deletedAt === null);
@@ -255,9 +260,9 @@ export function planViews(ledger: Ledger): PlanView[] {
         const finisher = standing.finished ? paidBy.at(-1) : null;
         const bounds: { sequence: number; until: number }[] = [];
         let until = 0;
-        for (const each of standing.rows) {
+        for (const each of shown) {
             until += toMinor(each.owed, currency);
-            bounds.push({ sequence: each.row.sequence, until });
+            bounds.push({ sequence: each.sequence, until });
         }
         let poured = 0;
         const paymentViews = payments.map((payment) => {
@@ -503,22 +508,6 @@ export const leftAfterPaying = (view: Pick<PlanView, "currency" | "left">, amoun
 
 export const openRows = (view: Pick<PlanView, "rows">) => view.rows.filter((row) => row.status !== "paid");
 
-export interface LiveOrder {
-    /** The row's 1-based place among the rows still on the plan, by due date. */
-    index: number;
-    last: boolean;
-    total: number;
-}
-
-/** The rows still on the plan, numbered by due date so a deleted row never leaves "3 of 2" behind. */
-export function liveOrder(view: Pick<PlanView, "rows">): Map<string, LiveOrder> {
-    const ordered = view.rows.toSorted(
-        (a, b) => a.day.localeCompare(b.day, "en") || a.dueAt - b.dueAt || a.id.localeCompare(b.id, "en")
-    );
-    const total = ordered.length;
-    return new Map(ordered.map((row, index) => [row.id, { index: index + 1, last: index === total - 1, total }]));
-}
-
 /** Pours the plan's total paid, plus this payment, through the same oldest-first allocator the save path uses,
  * with the fee as edited, and names the first row still owing. */
 export function owingAfter(
@@ -539,9 +528,3 @@ export function owingAfter(
 
 export const planById = (views: readonly PlanView[], planId: string) =>
     views.find((view) => view.id.toLowerCase() === planId.toLowerCase()) ?? null;
-
-/** The row a plan pays next, only while it is still the pinned one; a moved target reads null. */
-export function freshTarget(views: readonly PlanView[], planId: string, pinnedId: string): InstallmentView | null {
-    const view = planById(views, planId);
-    return view?.next?.id === pinnedId ? view.next : null;
-}

@@ -1,7 +1,7 @@
 import { decimalsFor } from "@outlayr/money/currency";
 import { roundMoney } from "@outlayr/money/round";
-import { useOnMount, useWhen } from "@outlayr/shared/lifecycle";
-import { useId, useRef, useState } from "react";
+import { useWhen } from "@outlayr/shared/lifecycle";
+import { useId, useState } from "react";
 import { useIntlayer } from "react-intlayer";
 import { toast } from "sonner";
 
@@ -18,7 +18,7 @@ import { newTransferProblem, newTransferValues, transferAccounts } from "@/lib/t
 import { AmountField, DayInput, FeeEditor, Intro, SummaryRow } from "./dialog-fields";
 import type { DialogState } from "./dialog-fields";
 import type { PaymentDraft } from "./flow-context";
-import { leftAfterPaying, liveOrder, openRows, owingAfter, planById, planViews } from "./model";
+import { leftAfterPaying, openRows, owingAfter, planById, planViews } from "./model";
 import type { InstallmentView, PlanView } from "./model";
 import type { PayProblem } from "./pay-writes";
 import { savePayment, transferValues } from "./pay-writes";
@@ -45,10 +45,8 @@ function PaymentIntro({
     const { money } = useDisplayFormat();
     const format = (value: number) => money(value, view.currency);
     const open = openRows(view);
-    const order = liveOrder(view);
-    const current = order.get(target.id);
-    const count = current?.total ?? view.count;
-    const index = current?.index ?? target.sequence;
+    const { count } = view;
+    const index = target.sequence;
     const day = date.day(target.day);
     const late = target.overdue ? pay.overdue.value : null;
     if (all) {
@@ -64,14 +62,14 @@ function PaymentIntro({
     }
     const [, second] = open;
     const rest = roundMoney(amount - first, decimalsFor(view.currency));
-    if (second && rest > 0 && rest <= second.remaining) {
+    if (index > 0 && second && second.sequence > 0 && rest > 0 && rest <= second.remaining) {
         return (
             <Intro
                 view={view}
                 title={row.installmentsTwo({
                     count,
                     first: index,
-                    second: order.get(second.id)?.index ?? second.sequence,
+                    second: second.sequence,
                 })}
                 detail={`${day} · ${format(first)} + ${date.day(second.day)} · ${format(rest)}`}
                 amount={format(amount)}
@@ -114,6 +112,8 @@ function usePaymentForm({ all, draft, feeFirst, target, view }: PayProps) {
             feeAmount: target.fee || null,
             feeOpen: feeFirst || target.fee > 0,
             openedAt,
+            originalFee: target.fee,
+            originalRemaining: target.remaining,
             sourceId: sources.find((item) => item.id === preferred)?.id ?? sources[0]?.id ?? NONE,
             typed: undefined,
             typedLeaves: undefined,
@@ -230,7 +230,6 @@ export function PayDialog({ all, draft, feeFirst, target, view, ...dialog }: Dia
     const { currency, name } = view;
     const format = (value: number) => money(value, currency);
     const formId = useId();
-    const form = useRef<HTMLFormElement>(null);
     const {
         input,
         update,
@@ -265,9 +264,10 @@ export function PayDialog({ all, draft, feeFirst, target, view, ...dialog }: Dia
     const left = leftAfterPaying({ currency, left: owed }, amount);
     const sent = cross ? (leaves ?? 0) : amount;
     const late = next && next.day < ledger.today;
-    useOnMount(() => {
-        form.current?.querySelector<HTMLInputElement>('input[inputmode="decimal"]')?.focus();
-    });
+    let nextAmount = "–";
+    if (!invalid && next) {
+        nextAmount = late ? format(next.remaining) : `${date.day(next.day)} · ${format(next.remaining)}`;
+    }
     const changed = () => {
         toast(pay.changed.value);
         dialog.onClose();
@@ -359,7 +359,7 @@ export function PayDialog({ all, draft, feeFirst, target, view, ...dialog }: Dia
                     <Button type="button" variant="outline" onClick={dialog.onClose}>
                         {cancel}
                     </Button>
-                    <Button disabled={invalid || !dialog.open} form={formId} type="submit">
+                    <Button disabled={invalid || !dialog.open} form={formId} type="submit" variant="default">
                         {invalid ? pay.submitEmpty : action}
                     </Button>
                 </>
@@ -376,7 +376,6 @@ export function PayDialog({ all, draft, feeFirst, target, view, ...dialog }: Dia
             <form
                 className="flex min-w-0 flex-col gap-3.5"
                 id={formId}
-                ref={form}
                 noValidate
                 onSubmit={(event) => {
                     event.preventDefault();
@@ -387,6 +386,7 @@ export function PayDialog({ all, draft, feeFirst, target, view, ...dialog }: Dia
                 <AmountField
                     key={payment?.transferId ?? "new"}
                     amount={shown}
+                    autoFocus
                     currency={currency}
                     disabled={Boolean(payment)}
                     error={error ?? (cross ? null : rateError)}
@@ -445,24 +445,22 @@ export function PayDialog({ all, draft, feeFirst, target, view, ...dialog }: Dia
                         saved={target.fee}
                     />
                 )}
-                {invalid ? null : (
-                    <div className="border-app-rule border-t">
-                        {source ? (
-                            <SummaryRow label={pay.accountAfter({ account: source.name })}>
-                                {money(
-                                    roundMoney(source.balance - sent, decimalsFor(source.currency)),
-                                    source.currency
-                                )}
-                            </SummaryRow>
-                        ) : null}
-                        <SummaryRow label={pay.leftAfter({ name })}>{format(left)}</SummaryRow>
-                        {next ? (
-                            <SummaryRow label={late ? pay.stillOverdue : pay.next}>
-                                {late ? format(next.remaining) : `${date.day(next.day)} · ${format(next.remaining)}`}
-                            </SummaryRow>
-                        ) : null}
-                    </div>
-                )}
+                <div className="border-app-rule border-y pb-2">
+                    {source ? (
+                        <SummaryRow label={pay.accountAfter({ account: source.name })}>
+                            {invalid
+                                ? "–"
+                                : money(
+                                      roundMoney(source.balance - sent, decimalsFor(source.currency)),
+                                      source.currency
+                                  )}
+                        </SummaryRow>
+                    ) : null}
+                    <SummaryRow label={pay.leftAfter({ name })}>{invalid ? "–" : format(left)}</SummaryRow>
+                    {invalid || next ? (
+                        <SummaryRow label={late ? pay.stillOverdue : pay.next}>{nextAmount}</SummaryRow>
+                    ) : null}
+                </div>
             </form>
         </FormShell>
     );

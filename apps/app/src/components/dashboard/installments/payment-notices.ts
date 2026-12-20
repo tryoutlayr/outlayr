@@ -74,7 +74,7 @@ export function usePaymentCommit() {
             failed: pay.failed.value,
             onUndone: () => {
                 toast.success(pay.undone.value, {
-                    description: `${name} · ${pay.left({ amount: money(view.left, currency) }).value}`,
+                    description: name,
                 });
                 restoreFocus(view.id);
             },

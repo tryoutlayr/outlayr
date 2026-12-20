@@ -1,6 +1,5 @@
 import MoreHorizontalIcon from "@hugeicons/core-free-icons/MoreHorizontalIcon";
 import { useNavigate } from "@tanstack/react-router";
-import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { Glyph } from "@/components/dashboard/accounts/glyph";
@@ -397,8 +396,4 @@ export function usePlanAmountLabel() {
     const label = useRowLabel();
     return (view: Pick<PlanView, "count">, item: Pick<InstallmentView, "sequence">) =>
         item.sequence === 0 ? label(view, item) : ui.indexOf({ index: item.sequence, count: view.count }).value;
-}
-
-export function RowFigure({ children, className }: { children: ReactNode; className?: string }) {
-    return <span className={cn("dash-figure text-app-label tabular-nums", className)}>{children}</span>;
 }

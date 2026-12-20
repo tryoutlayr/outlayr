@@ -13,6 +13,11 @@ export const fromKey = (key: string) => {
     return new Date(year, month - 1, day);
 };
 
+// The schedule helpers compare device-local days. Project both ledger dates onto that same calendar.
+export function purchaseDates(today: string, firstDueKey: string | null) {
+    return { firstDue: firstDueKey === null ? null : fromKey(firstDueKey), now: fromKey(today) };
+}
+
 export interface AheadLine {
     amount: number;
     dueDay: string;

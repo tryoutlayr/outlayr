@@ -28,7 +28,6 @@ import { cn } from "@/lib/utils";
 import { useViewport } from "@/lib/viewport";
 
 import { ComingUpHead, ComingUpRows, MonthHeader } from "./coming-up";
-import { InstallmentFlowsProvider } from "./installment-flows";
 import { comingRows, debtFree, installmentsSummary, monthTotals, planById, planViews, visibleRows } from "./model";
 import type { ComingRow, InstallmentsSummary, MonthTotal, PlanView } from "./model";
 import { PlanRows } from "./plan-list";
@@ -327,7 +326,7 @@ function PlansBody({
     compact: boolean;
     free: string | null;
     onAccount: (id: string) => void;
-    onOpen: (planId: string) => void;
+    onOpen: (planId: string, opener: HTMLButtonElement) => void;
     onViewPaidOff: () => void;
     selected: string | null;
 }) {
@@ -366,7 +365,7 @@ function PaidOffBody({
 }: {
     account: string;
     onAccount: (id: string) => void;
-    onOpen: (planId: string) => void;
+    onOpen: (planId: string, opener: HTMLButtonElement) => void;
     paidOff: readonly PlanView[];
     selected: string | null;
 }) {
@@ -492,7 +491,7 @@ function ComingBody({
     nextMonth: MonthTotal | undefined;
     onAccount: (id: string) => void;
     onMonth: (key: string) => void;
-    onOpen: (planId: string) => void;
+    onOpen: (planId: string, opener: HTMLButtonElement) => void;
     onViewPaidOff: () => void;
     paidOffCount: number;
     rows: readonly ComingRow[];
@@ -530,13 +529,20 @@ function ComingBody({
     );
 }
 
-function InstallmentsList({ search, setSearch }: { search: InstallmentsSearch; setSearch: SetInstallmentsSearch }) {
+export function InstallmentsScreen({
+    search = EMPTY_SEARCH,
+    setSearch = NOOP,
+}: {
+    search?: InstallmentsSearch;
+    setSearch?: SetInstallmentsSearch;
+}) {
     const { title, ui } = useIntlayer("dashboard-installments");
     const { ledger } = useDashboard();
     const { summary, views } = useModel();
     const { money: format } = useDisplayFormat();
     const wide = useWide();
     const online = useOnline();
+    const opener = useRef<HTMLButtonElement>(null);
     const list = useRef<HTMLDivElement>(null);
     const [tab, setTab] = useState<Tab>(
         summary.active.length === 0 && summary.paidOff.length > 0 ? "paidOff" : "plans"
@@ -591,17 +597,21 @@ function InstallmentsList({ search, setSearch }: { search: InstallmentsSearch; s
         onStep = (by) => {
             const id = order[(at + by + order.length) % order.length];
             if (id) {
+                opener.current = null;
+                if (wide) {
+                    openerOf(id)?.focus();
+                }
                 setSearch({ plan: id }, { replace: true });
             }
         };
     }
-    const openerOf = (id: string | null) => {
-        const target =
-            id === null
-                ? null
-                : [...document.querySelectorAll<HTMLElement>(`[data-installments-opener="${CSS.escape(id)}"]`)].find(
-                      (each) => each.offsetParent !== null
-                  );
+    const openerOf = (id: string) => {
+        if (opener.current?.dataset.installmentsOpener === id && opener.current.offsetParent !== null) {
+            return opener.current;
+        }
+        const target = [
+            ...document.querySelectorAll<HTMLElement>(`[data-row-main][data-installments-opener="${CSS.escape(id)}"]`),
+        ].find((each) => each.offsetParent !== null);
         return target ?? list.current;
     };
     const onAccount = (id: string) => {
@@ -610,7 +620,10 @@ function InstallmentsList({ search, setSearch }: { search: InstallmentsSearch; s
     const onMonth = (key: string) => {
         setSearch({ month: key === ledger.today.slice(0, 7) ? null : key }, { replace: true });
     };
-    const onOpen = (planId: string) => setSearch({ plan: planId });
+    const onOpen = (planId: string, button: HTMLButtonElement) => {
+        opener.current = button;
+        setSearch({ plan: planId });
+    };
 
     const visibleTotal = format(
         visible.reduce((sum, { plan, row }) => sum + inMain(ledger, row.remaining, plan.currency).value, 0),
@@ -714,6 +727,7 @@ function InstallmentsList({ search, setSearch }: { search: InstallmentsSearch; s
             )}
             {emptyList ? null : (
                 <PlanPanel
+                    docked={wide}
                     onClose={() => setSearch({ plan: null })}
                     onStep={onStep}
                     openerOf={openerOf}
@@ -721,19 +735,5 @@ function InstallmentsList({ search, setSearch }: { search: InstallmentsSearch; s
                 />
             )}
         </main>
-    );
-}
-
-export function InstallmentsScreen({
-    search = EMPTY_SEARCH,
-    setSearch = NOOP,
-}: {
-    search?: InstallmentsSearch;
-    setSearch?: SetInstallmentsSearch;
-}) {
-    return (
-        <InstallmentFlowsProvider>
-            <InstallmentsList search={search} setSearch={setSearch} />
-        </InstallmentFlowsProvider>
     );
 }

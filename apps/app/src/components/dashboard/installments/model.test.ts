@@ -16,7 +16,6 @@ import {
 import {
     cadenceOf,
     comingGroups,
-    freshTarget,
     installmentsSummary,
     monthTotals,
     owingAfter,
@@ -43,6 +42,7 @@ function ledgerWith({
     deleted = [],
     fees = [],
     funding = [],
+    upfront = 0,
     outside = [],
     transfers = [],
 }: {
@@ -50,6 +50,7 @@ function ledgerWith({
     deleted?: string[];
     fees?: [number, string][];
     funding?: [number, string, string][];
+    upfront?: number;
     outside?: [number, string][];
     transfers?: [number, string][];
 }) {
@@ -73,16 +74,29 @@ function ledgerWith({
                     transactionId: "desk",
                 }),
             ],
-            installments: DUE.map((day, index) =>
-                installmentRow({
-                    ...envelope(`i${index + 1}`),
-                    amount: 100,
-                    deletedAt: deleted.includes(`i${index + 1}`) ? NOW : null,
-                    dueDate: Date.parse(`${day}T00:00:00Z`),
-                    planId: "plan",
-                    sequence: index + 1,
-                })
-            ),
+            installments: [
+                ...(upfront
+                    ? [
+                          installmentRow({
+                              ...envelope("upfront"),
+                              amount: upfront,
+                              dueDate: Date.parse("2026-09-01T00:00:00Z"),
+                              planId: "plan",
+                              sequence: 0,
+                          }),
+                      ]
+                    : []),
+                ...DUE.map((day, index) =>
+                    installmentRow({
+                        ...envelope(`i${index + 1}`),
+                        amount: 100,
+                        deletedAt: deleted.includes(`i${index + 1}`) ? NOW : null,
+                        dueDate: Date.parse(`${day}T00:00:00Z`),
+                        planId: "plan",
+                        sequence: index + 1,
+                    })
+                ),
+            ],
             outsidePayments: outside.map(([amount, day], index) =>
                 outsidePaymentRow({
                     ...envelope(`out${index}`),
@@ -163,6 +177,24 @@ const onlyPlan = (ledger: ReturnType<typeof ledgerWith>) => {
 };
 
 describe("planViews", () => {
+    it("renumbers the surviving schedule after deletion without counting upfront", () => {
+        const view = onlyPlan(ledgerWith({ deleted: ["i2"], upfront: 25, outside: [[125, "2026-10-01"]] }));
+        expect(view.count).toBe(2);
+        expect(view.rows.map(({ id, sequence }) => [id, sequence])).toEqual([
+            ["upfront", 0],
+            ["i1", 1],
+            ["i3", 2],
+        ]);
+        expect(view.next).toMatchObject({ id: "i3", sequence: 2 });
+    });
+
+    it("deducts a late fee once on its installment even when partially covered", () => {
+        const view = onlyPlan(ledgerWith({ fees: [[5, "i2"]], transfers: [[160, "2026-11-01"]] }));
+        expect(view.left).toBe(145);
+        expect(view.rows.map((row) => row.leftAfter)).toEqual([205, 100, 0]);
+        expect(view.next).toMatchObject({ remaining: 45, leftAfter: 100 });
+    });
+
     it("credits each row to the payment that finished covering it", () => {
         const view = onlyPlan(ledgerWith({ outside: [[50, "2026-11-02"]], transfers: [[150, "2026-10-01"]] }));
         expect(view.rows.map((row) => [row.status, row.paidFrom])).toEqual([
@@ -198,12 +230,6 @@ describe("planViews", () => {
         expect(view.left).toBe(200);
         expect(view.payments).toHaveLength(1);
         expect(view.payments[0]).toMatchObject({ amount: 100, day: "2026-10-15", from: "checking", id: "fund" });
-    });
-
-    it("keeps a pinned target only while it is still the row the plan pays next", () => {
-        const views = planViews(ledgerWith({ transfers: [[100, "2026-10-01"]] }));
-        expect(freshTarget(views, "plan", "i1")).toBeNull();
-        expect(freshTarget(views, "plan", "i2")?.id).toBe("i2");
     });
 });
 

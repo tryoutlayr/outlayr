@@ -16,7 +16,7 @@ export function Track({
 }) {
     const count = segments.length;
     if (count === 0) {
-        return <span aria-hidden className={cn("bg-app-fill block w-full rounded-[1px]", HEIGHT, className)} />;
+        return <span aria-hidden className={cn("bg-app-strong block w-full rounded-[1px]", HEIGHT, className)} />;
     }
     const gap = count > 8 ? 1 : 3;
     const step = 320 / count;
@@ -36,7 +36,7 @@ export function Track({
                 };
                 return (
                     <span
-                        className={cn("bg-app-fill relative min-w-0 flex-1 overflow-hidden rounded-[1px]", HEIGHT)}
+                        className={cn("bg-app-strong relative min-w-0 flex-1 overflow-hidden rounded-[1px]", HEIGHT)}
                         key={segment.id}
                     >
                         {segment.fill > 0 ? (

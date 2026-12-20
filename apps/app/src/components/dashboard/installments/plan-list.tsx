@@ -5,7 +5,6 @@ import { useDateFormat } from "@/components/dashboard/home/format";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { cn } from "@/lib/utils";
 
-import { liveOrder } from "./model";
 import type { PlanView } from "./model";
 import { PlanMenu, useCadenceShort, useConverted, usePlanTerms } from "./parts";
 import { finalDayOf } from "./plan-parts";
@@ -16,7 +15,7 @@ const FULL_GRID =
     "grid grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,1.05fr)_minmax(0,0.95fr)_minmax(7rem,auto)_1.75rem] gap-x-4";
 const COMPACT_GRID =
     "grid grid-cols-[minmax(0,1.25fr)_minmax(0,1.15fr)_minmax(0,1fr)_minmax(7rem,auto)_1.75rem] gap-x-4";
-const PHONE_GRID = "grid grid-cols-[minmax(0,1fr)_72px_minmax(4.5rem,auto)_1.75rem] items-center gap-x-2.5";
+const PHONE_GRID = "grid grid-cols-[minmax(0,1fr)_72px_6.25rem_1.75rem] items-center gap-x-2.5";
 
 function PaidCell({ compact, view }: { compact?: boolean; view: PlanView }) {
     const { ui } = useIntlayer("dashboard-installments");
@@ -29,7 +28,7 @@ function PaidCell({ compact, view }: { compact?: boolean; view: PlanView }) {
     return (
         <span className="flex min-w-0 flex-col gap-1.5">
             <PlanTrackView className={compact ? undefined : "max-w-[168px]"} view={view} />
-            <span className="dash-figure text-muted-foreground text-app-caption min-w-0 truncate">{line}</span>
+            <span className="dash-figure text-muted-foreground text-app-caption min-w-0">{line}</span>
         </span>
     );
 }
@@ -53,7 +52,7 @@ function NextCell({ view }: { view: PlanView }) {
     if (!next) {
         return <span className="text-muted-foreground text-app-label">–</span>;
     }
-    const last = liveOrder(view).get(next.id)?.last ?? false;
+    const last = next.sequence > 0 && next.sequence === view.count;
     const approx = converted(next.remaining, view.currency);
     const sub = next.overdue
         ? `${date.day(next.day)} · ${ui.overdueGroup.value}`
@@ -103,7 +102,7 @@ function DesktopPlanRow({
 }: {
     compact: boolean;
     index: number;
-    onOpen: (planId: string) => void;
+    onOpen: (planId: string, opener: HTMLButtonElement) => void;
     selected: boolean;
     view: PlanView;
 }) {
@@ -124,7 +123,7 @@ function DesktopPlanRow({
             style={{ "--i": Math.min(index, 5) } as CSSProperties}
         >
             <div
-                className={cn(grid, ROW_HEAD, "min-h-15.5 px-3")}
+                className={cn(grid, ROW_HEAD, "min-h-15.5 items-center px-3")}
                 data-lit={selected || undefined}
                 data-overdue={(!selected && overdue) || undefined}
                 data-row-head
@@ -144,7 +143,7 @@ function DesktopPlanRow({
                     )}
                     data-installments-opener={view.id}
                     data-row-main
-                    onClick={() => onOpen(view.id)}
+                    onClick={(event) => onOpen(view.id, event.currentTarget)}
                     type="button"
                 >
                     <span className="flex min-w-0 flex-col leading-5">
@@ -180,7 +179,7 @@ function PhonePlanRow({
     view,
 }: {
     index: number;
-    onOpen: (planId: string) => void;
+    onOpen: (planId: string, opener: HTMLButtonElement) => void;
     selected: boolean;
     view: PlanView;
 }) {
@@ -225,14 +224,14 @@ function PhonePlanRow({
                     className="relative z-0 col-span-3 grid h-full cursor-pointer appearance-none grid-cols-subgrid items-center border-0 bg-transparent p-0 text-start font-[inherit] text-[inherit] outline-none"
                     data-installments-opener={view.id}
                     data-row-main
-                    onClick={() => onOpen(view.id)}
+                    onClick={(event) => onOpen(view.id, event.currentTarget)}
                     type="button"
                 >
                     <span className="flex min-w-0 flex-col leading-5">
                         <span className="text-app-label min-w-0 truncate font-medium">{view.name}</span>
                         <span
                             className={cn(
-                                "text-app-caption min-w-0 truncate",
+                                "text-app-caption min-w-0 text-balance",
                                 overdue ? "text-app-warn" : "text-muted-foreground"
                             )}
                         >
@@ -267,7 +266,7 @@ export function PlanRows({
     views,
 }: {
     compact?: boolean;
-    onOpen: (planId: string) => void;
+    onOpen: (planId: string, opener: HTMLButtonElement) => void;
     selected: string | null;
     views: readonly PlanView[];
 }) {

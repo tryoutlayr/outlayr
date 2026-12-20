@@ -15,7 +15,7 @@ import { useDisplayFormat } from "@/lib/ledger-settings";
 import { cn } from "@/lib/utils";
 
 import { useInstallmentFlows } from "./flow-context";
-import { comingGroups, liveOrder } from "./model";
+import { comingGroups } from "./model";
 import type { ComingGroup, ComingRow, MonthTotal } from "./model";
 import { ComingMenu, useCadenceShort, useConverted, usePlanAmountLabel } from "./parts";
 import { ROW_HEAD, ROW_WRAP } from "./row-style";
@@ -111,8 +111,8 @@ function useInstallmentSubline() {
             if (row.id !== plan.next?.id && plan.next) {
                 return ui.payFirst({ date: date.day(plan.next.day) }).value;
             }
-            const last = liveOrder(plan).get(row.id)?.last ?? false;
-            if (row.status === "partial") {
+            const last = row.sequence > 0 && row.sequence === plan.count;
+            if (row.status === "partial" && row.sequence > 0) {
                 return `${ui.indexOf({ index: row.sequence, count: plan.count }).value} · ${ui.partialShort.value}`;
             }
             if (last) {
@@ -136,7 +136,7 @@ function PayButton({ item }: { item: ComingRow }) {
     const { plan, row } = item;
     return (
         <Button
-            className="relative z-10 h-8 px-3"
+            className="relative z-10 h-8 w-full px-2"
             onClick={() => open({ installmentId: row.id, kind: "pay", planId: plan.id })}
             size="sm"
             type="button"
@@ -148,11 +148,11 @@ function PayButton({ item }: { item: ComingRow }) {
 }
 
 const DESKTOP_GRID =
-    "grid items-center gap-x-3 px-2 @min-[40rem]:grid-cols-[5.2rem_minmax(0,1.2fr)_minmax(0,1.05fr)_minmax(5rem,auto)_minmax(7rem,auto)_auto_2rem] @min-[40rem]:gap-x-4 @min-[40rem]:px-3";
+    "grid items-center gap-x-3 px-2 @min-[40rem]:grid-cols-[5.2rem_minmax(0,1.2fr)_minmax(0,1.05fr)_6.25rem_7rem_4rem_2rem] @min-[40rem]:gap-x-4 @min-[40rem]:px-3";
 const DESKTOP_MAIN =
     "relative z-0 col-span-5 grid h-full cursor-pointer grid-cols-subgrid items-center appearance-none border-0 bg-transparent p-0 text-start font-[inherit] text-[inherit] outline-none";
 const PHONE_GRID =
-    "grid min-h-15 grid-cols-[4.2rem_minmax(0,1fr)_minmax(4.4rem,auto)_auto_1.75rem] items-center gap-x-2.5 px-1 py-1";
+    "grid min-h-15 grid-cols-[3.65rem_minmax(0,1fr)_5.75rem_3rem_1.75rem] items-center gap-x-1.5 px-1 py-1";
 const PHONE_MAIN =
     "relative z-0 col-span-3 grid h-full cursor-pointer grid-cols-subgrid items-center appearance-none border-0 bg-transparent p-0 text-start font-[inherit] text-[inherit] outline-none";
 
@@ -165,7 +165,7 @@ function DesktopComingRow({
 }: {
     index: number;
     item: ComingRow;
-    onOpen: (planId: string) => void;
+    onOpen: (planId: string, opener: HTMLButtonElement) => void;
     selected: boolean;
     today: string;
 }) {
@@ -207,7 +207,7 @@ function DesktopComingRow({
                     className={DESKTOP_MAIN}
                     data-installments-opener={plan.id}
                     data-row-main
-                    onClick={() => onOpen(plan.id)}
+                    onClick={(event) => onOpen(plan.id, event.currentTarget)}
                     type="button"
                 >
                     <span className="flex min-w-0 flex-col leading-5">
@@ -256,7 +256,7 @@ function PhoneComingRow({
 }: {
     index: number;
     item: ComingRow;
-    onOpen: (planId: string) => void;
+    onOpen: (planId: string, opener: HTMLButtonElement) => void;
     selected: boolean;
     today: string;
 }) {
@@ -299,7 +299,7 @@ function PhoneComingRow({
                     className={PHONE_MAIN}
                     data-installments-opener={plan.id}
                     data-row-main
-                    onClick={() => onOpen(plan.id)}
+                    onClick={(event) => onOpen(plan.id, event.currentTarget)}
                     type="button"
                 >
                     <span className="flex min-w-0 flex-col leading-5">
@@ -350,7 +350,7 @@ export function ComingUpRows({
     today,
 }: {
     month: string;
-    onOpen: (planId: string) => void;
+    onOpen: (planId: string, opener: HTMLButtonElement) => void;
     rows: readonly ComingRow[];
     selected: string | null;
     today: string;

@@ -5,6 +5,8 @@ export interface PaymentDraft {
     feeAmount: number | null;
     feeOpen: boolean;
     openedAt: number;
+    originalFee: number;
+    originalRemaining: number;
     sourceId: string;
     typed: number | null | undefined;
     typedLeaves: number | null | undefined;

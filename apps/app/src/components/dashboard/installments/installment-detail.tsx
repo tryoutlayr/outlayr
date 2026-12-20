@@ -11,7 +11,6 @@ import { useDisplayFormat } from "@/lib/ledger-settings";
 import { viewTransition } from "@/lib/motion";
 
 import { useInstallmentFlows } from "./flow-context";
-import { InstallmentFlowsProvider } from "./installment-flows";
 import { planById, planViews } from "./model";
 import type { PlanView } from "./model";
 import { DetailMenu } from "./parts";
@@ -123,7 +122,7 @@ function DetailContent({ view }: { view: PlanView }) {
     );
 }
 
-function DetailPage({ planId }: { planId: string }) {
+export function InstallmentDetail({ planId }: { planId: string }) {
     const { back, title, detail } = useIntlayer("dashboard-installments");
     const view = usePlan(planId);
     if (!view) {
@@ -167,12 +166,4 @@ function DetailPage({ planId }: { planId: string }) {
         );
     }
     return <DetailContent view={view} />;
-}
-
-export function InstallmentDetail({ planId }: { planId: string }) {
-    return (
-        <InstallmentFlowsProvider>
-            <DetailPage planId={planId} />
-        </InstallmentFlowsProvider>
-    );
 }
