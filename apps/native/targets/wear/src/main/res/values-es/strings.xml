@@ -1,0 +1,8 @@
+<resources>
+  <string name="log_expense">Registrar gasto</string>
+  <string name="waiting">Abre Outlayr en tu teléfono</string>
+  <string name="complication">Presupuesto</string>
+  <string name="backspace">Borrar</string>
+  <string name="continue_label">Continuar</string>
+  <string name="save_failed">No se pudo guardar el gasto</string>
+</resources>

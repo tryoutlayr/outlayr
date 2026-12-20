@@ -493,6 +493,7 @@ const getConfig = ({ config }: ConfigContext): ExpoConfig => ({
         ],
         ["./plugins/with-android-shortcuts.ts", { shortcuts: QUICK_ACTIONS }],
         ["./plugins/with-android-widgets.ts", { widgets: ANDROID_WIDGETS }],
+        "./plugins/with-wear-app.ts",
         [
             "expo-splash-screen",
             {

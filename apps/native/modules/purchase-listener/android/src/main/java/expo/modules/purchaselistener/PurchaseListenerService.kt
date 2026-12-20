@@ -203,6 +203,13 @@ internal object PurchaseListenerStore {
     }
   }
 
+  // A watch can deliver hours later. Leave the sequence absent so the drain routes by capture date.
+  fun enqueueWatch(context: Context, write: JSONObject): Boolean = synchronized(lock) {
+    val directory = queueDirectory(context) ?: return false
+    append(directory, write.toString() + "\n")
+    true
+  }
+
   fun claimQueue(context: Context, name: String): Boolean {
     if (!CLAIM_NAME.matches(name)) return false
     synchronized(lock) {

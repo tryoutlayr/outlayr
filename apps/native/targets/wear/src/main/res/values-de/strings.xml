@@ -1,0 +1,8 @@
+<resources>
+  <string name="log_expense">Ausgabe erfassen</string>
+  <string name="waiting">Öffne Outlayr auf deinem Smartphone</string>
+  <string name="complication">Budget</string>
+  <string name="backspace">Löschen</string>
+  <string name="continue_label">Weiter</string>
+  <string name="save_failed">Ausgabe konnte nicht gespeichert werden</string>
+</resources>

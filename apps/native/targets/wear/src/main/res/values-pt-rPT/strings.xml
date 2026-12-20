@@ -1,0 +1,8 @@
+<resources>
+  <string name="log_expense">Registar despesa</string>
+  <string name="waiting">Abra o Outlayr no seu telemóvel</string>
+  <string name="complication">Orçamento</string>
+  <string name="backspace">Apagar</string>
+  <string name="continue_label">Continuar</string>
+  <string name="save_failed">Não foi possível guardar a despesa</string>
+</resources>

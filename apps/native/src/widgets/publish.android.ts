@@ -4,6 +4,7 @@ import * as Schema from "effect/Schema";
 import { AndroidImportance, setNotificationChannelAsync } from "expo-notifications";
 
 import { ledgerZoneOf } from "@/data/ledger-zone";
+import { appliedWriteIds } from "@/data/pending-writes-core";
 import { buildWalletPush } from "@/data/wallet-push";
 import { translateNow } from "@/i18n/runtime";
 import { registerChargeActions } from "@/lib/charge-actions";
@@ -18,6 +19,8 @@ import QuickAddWidget from "./glance/quickadd";
 import TodayWidget from "./glance/today";
 import TrendsWidget from "./glance/trends";
 import WalletWidget from "./glance/wallet";
+import { buildWidgetProps } from "./props";
+import { APPLIED_WINDOW_MS, publishWatch } from "./publish-watch";
 
 const PUSH_CHANNEL = "purchases";
 
@@ -37,6 +40,15 @@ export const publishWidgets: typeof iosPublishWidgets = Effect.fn("Widgets.publi
             QuickAddWidget.updateSnapshot(props.QuickAdd);
         });
     }).pipe(warnAndContinue("[outlayr] widget publish failed"));
+
+    yield* Effect.gen(function* watch() {
+        const now = yield* DateTime.nowAsDate;
+        const since = now.getTime() - APPLIED_WINDOW_MS;
+        const ids = yield* appliedWriteIds(db, since);
+        const zone = yield* ledgerZoneOf(db);
+        const props = yield* buildWidgetProps(db, now, zone);
+        publishWatch(props, now, zone, { ids, since });
+    }).pipe(warnAndContinue("[outlayr] watch publish failed"));
 
     if (!purchaseListener) {
         return;

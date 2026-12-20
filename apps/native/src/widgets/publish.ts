@@ -6,12 +6,8 @@ import { ledgerZoneOf } from "@/data/ledger-zone";
 import { appliedWriteIds } from "@/data/pending-writes-core";
 import { buildWalletPush } from "@/data/wallet-push";
 import type { Database } from "@/db/client";
-import { formatUpcomingDate } from "@/domain/dates";
-import { amountParts } from "@/domain/money";
-import { translateNow } from "@/i18n/runtime";
 import { registerChargeActions } from "@/lib/charge-actions";
 import { warnAndContinue } from "@/lib/warn-and-continue";
-import { publishWatchSnapshot } from "@/lib/watch-link";
 import { publishIntentSnapshot, publishWalletPush } from "@/lib/widget-bridge";
 
 import BudgetWidget from "./budget";
@@ -19,8 +15,7 @@ import InsightsWidget from "./insights";
 import LedgerWidget from "./ledger";
 import LogWidget from "./log";
 import { buildWidgetProps } from "./props";
-
-const APPLIED_WINDOW_MS = 86_400_000;
+import { APPLIED_WINDOW_MS, publishWatch } from "./publish-watch";
 
 /** Reloads are rationed, so this runs on events, never a timer. Failures are swallowed: a stale tile beats a crash. */
 export const publishWidgets = Effect.fn("Widgets.publish")(function* publishWidgets(db: Database) {
@@ -51,7 +46,6 @@ export const publishWidgets = Effect.fn("Widgets.publish")(function* publishWidg
 
             // Siri has no configuration, so it gets the unconfigured view.
             const budget = props.Budget.views.auto;
-            const money = amountParts(0, props.currency);
             const insights = props.Insights.windows[props.Insights.defaultPeriod];
             publishIntentSnapshot({
                 budget: {
@@ -74,49 +68,7 @@ export const publishWidgets = Effect.fn("Widgets.publish")(function* publishWidg
                     spent: insights.spent,
                 },
             });
-            publishWatchSnapshot({
-                applied: { ids: applied, since: appliedSince },
-                budget: {
-                    elapsedFraction: budget.elapsedFraction,
-                    endsAt: budget.endsAt,
-                    isOverall: budget.isOverall,
-                    name: budget.name,
-                    over: budget.over,
-                    percent: budget.percent,
-                    periodLabel: budget.periodLabel,
-                    present: budget.present,
-                    remaining: budget.remaining,
-                    remainingCaption: budget.remainingCaption,
-                    spentFraction: budget.spentFraction,
-                },
-                categories: props.categories,
-                currency: props.currency,
-                dateLabel: formatUpcomingDate(now, undefined, zone).toUpperCase(),
-                entries: props.watchEntries,
-                money: {
-                    cents: props.showCents,
-                    decimal: money.locale.decimal,
-                    group: money.locale.group,
-                    minorUnits: money.minorUnits,
-                    symbol: money.symbol,
-                },
-                labels: {
-                    all: translateNow("watch.all"),
-                    average: translateNow("watch.average"),
-                    empty: translateNow("watch.empty"),
-                    income: translateNow("common.income"),
-                    recent: translateNow("watch.recent"),
-                    spent: translateNow("watch.spent"),
-                    week: translateNow("watch.week"),
-                    yesterday: translateNow("common.yesterday").toUpperCase(),
-                },
-                publishedAt: now.getTime(),
-                timeZone: zone.timeZone,
-                todayLabel: props.Log.todayLabel,
-                todaySpent: props.Log.todaySpent,
-                week: props.week,
-                zeroSpent: props.zeroSpent,
-            });
+            publishWatch(props, now, zone, { ids: applied, since: appliedSince });
         });
     }).pipe(warnAndContinue("[outlayr] widget publish failed"));
     yield* buildWalletPush(db).pipe(

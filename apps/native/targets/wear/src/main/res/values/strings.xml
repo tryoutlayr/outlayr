@@ -1,0 +1,8 @@
+<resources>
+  <string name="log_expense">Log expense</string>
+  <string name="waiting">Open Outlayr on your phone</string>
+  <string name="complication">Budget</string>
+  <string name="backspace">Backspace</string>
+  <string name="continue_label">Continue</string>
+  <string name="save_failed">Couldn’t save expense</string>
+</resources>

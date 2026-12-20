@@ -1,0 +1,8 @@
+<resources>
+  <string name="log_expense">Saisir une dépense</string>
+  <string name="waiting">Ouvrez Outlayr sur votre téléphone</string>
+  <string name="complication">Budget</string>
+  <string name="backspace">Effacer</string>
+  <string name="continue_label">Continuer</string>
+  <string name="save_failed">Impossible d’enregistrer la dépense</string>
+</resources>

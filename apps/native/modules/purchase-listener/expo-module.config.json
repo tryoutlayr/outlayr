@@ -1,6 +1,9 @@
 {
     "platforms": ["android"],
     "android": {
-        "modules": ["expo.modules.purchaselistener.PurchaseListenerModule"]
+        "modules": [
+            "expo.modules.purchaselistener.PurchaseListenerModule",
+            "expo.modules.purchaselistener.WatchLinkModule"
+        ]
     }
 }
