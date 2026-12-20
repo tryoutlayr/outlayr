@@ -628,8 +628,8 @@ const dashboardDebtsNew = {
                     "pt-PT": "Deve-lhe {{amount}}",
                     it: "Ti deve {{amount}}",
                     nl: "Is je {{amount}} schuldig",
-                    ja: "あなたに{{amount}}を借りています",
-                    ko: "당신에게 {{amount}}을 빚졌어요",
+                    ja: "貸している {{amount}}",
+                    ko: "빌려준 돈 {{amount}}",
                 })
             ),
             unchanged: insert(
@@ -657,7 +657,7 @@ const dashboardDebtsNew = {
                 "pt-PT": "Você",
                 it: "Tu",
                 nl: "Jij",
-                ja: "あなた",
+                ja: "自分",
                 ko: "나",
             }),
             youGetSide: t({
@@ -684,7 +684,7 @@ const dashboardDebtsNew = {
                     "pt-PT": "Deve {{amount}}",
                     it: "Devi {{amount}}",
                     nl: "Je bent {{amount}} verschuldigd",
-                    ja: "あなたは{{amount}}を借りています",
+                    ja: "借りている {{amount}}",
                     ko: "{{amount}}을 갚을 돈",
                 })
             ),
