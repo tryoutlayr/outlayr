@@ -4,6 +4,7 @@ import SwiftUI
 struct TodayView: View {
     let snapshot: WatchSnapshot
     let unsynced: [WatchWrite]
+    let onLog: () -> Void
     @Environment(\.isLuminanceReduced) private var dimmed
     @State private var day = Date()
 
@@ -21,13 +22,26 @@ struct TodayView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
                 Kicker(fresh ? "\(snapshot.todayLabel) · \(snapshot.dateLabel)" : snapshot.todayLabel)
-                Text(total(fresh: fresh))
-                    .font(Grid.mono(40, medium: true))
-                    .foregroundStyle(Grid.ink)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
-                    .contentTransition(.numericText())
-                    .privacySensitive()
+                HStack(spacing: 8) {
+                    Text(total(fresh: fresh))
+                        .font(Grid.mono(40, medium: true))
+                        .foregroundStyle(Grid.ink)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.35)
+                        .contentTransition(.numericText())
+                        .privacySensitive()
+                    Spacer(minLength: 4)
+                    Button(action: onLog) {
+                        Image(systemName: "plus")
+                            .font(.system(size: 20, weight: .semibold))
+                            .foregroundStyle(Grid.inkOnPaper)
+                            .frame(width: 44, height: 44)
+                            .background(Circle().fill(Grid.paper))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("Log expense"))
+                }
+                Hairline()
                 if snapshot.budget.isCurrent(at: now) {
                     BudgetBlock(
                         budget: snapshot.budget,
@@ -160,10 +174,20 @@ struct BudgetBlock: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
                     .privacySensitive()
-                Kicker(budget.remainingCaption)
+                Spacer(minLength: 4)
+                Text(budget.remainingCaption)
+                    .font(.system(size: 15))
+                    .foregroundStyle(Grid.muted)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .multilineTextAlignment(.trailing)
             }
             PaceBar(spent: budget.spentFraction, elapsed: elapsed, over: budget.over)
-            Kicker("\(budget.percent) \(spent) · \(budget.isOverall ? budget.periodLabel : budget.name)")
+            Text("\(budget.percent) \(spent) · \(budget.isOverall ? budget.periodLabel : budget.name)")
+                .font(.system(size: 13))
+                .foregroundStyle(Grid.muted)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
         }
         .padding(.vertical, 4)
     }
@@ -174,7 +198,12 @@ struct WeekBars: View {
     let title: String
     let average: String
 
-    private let height: CGFloat = 42
+    private let height: CGFloat = 48
+    private let maxSegments = 10
+
+    private func segmentCount(_ value: Double) -> Int {
+        min(max(Int((value / peak * Double(maxSegments)).rounded()), 1), maxSegments)
+    }
 
     private var peak: Double {
         max(week.days.map(\.value).max() ?? 0, 0.01)
@@ -186,17 +215,34 @@ struct WeekBars: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
-            HStack(alignment: .firstTextBaseline) {
-                Kicker(title)
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(title)
+                    .font(.system(size: 13))
+                    .foregroundStyle(Grid.muted)
+                    .lineLimit(1)
                 Spacer(minLength: 4)
-                Kicker("\(average) \(week.average)").privacySensitive()
+                Text(average)
+                    .font(.system(size: 13))
+                    .foregroundStyle(Grid.muted)
+                    .lineLimit(1)
+                Text(week.average)
+                    .font(Grid.mono(13))
+                    .foregroundStyle(Grid.ink)
+                    .lineLimit(1)
+                    .privacySensitive()
             }
             HStack(alignment: .bottom, spacing: 5) {
                 ForEach(Array(week.days.enumerated()), id: \.offset) { index, day in
-                    UnevenRoundedRectangle(topLeadingRadius: 2, topTrailingRadius: 2)
-                        .fill(index == week.days.count - 1 ? Grid.ink : Grid.bar)
-                        .frame(height: max(height * day.value / peak, 2))
-                        .frame(maxWidth: .infinity)
+                    let today = index == week.days.count - 1
+                    VStack(spacing: 2) {
+                        ForEach(0..<segmentCount(day.value), id: \.self) { _ in
+                            Rectangle()
+                                .fill(today ? Grid.accent : Grid.bar)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 3)
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
                 }
             }
             .frame(height: height, alignment: .bottom)
@@ -204,13 +250,12 @@ struct WeekBars: View {
                 Line()
                     .stroke(Grid.ghost, style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
                     .frame(height: 1)
-                    .offset(y: -height * mean / peak)
+                    .offset(y: 1 - CGFloat(segmentCount(mean)) * 5)
             }
-            Hairline()
             HStack(spacing: 5) {
                 ForEach(Array(week.days.enumerated()), id: \.offset) { index, day in
                     Text(day.label)
-                        .font(Grid.mono(10))
+                        .font(Grid.mono(11))
                         .foregroundStyle(index == week.days.count - 1 ? Grid.ink : Grid.muted)
                         .frame(maxWidth: .infinity)
                 }
@@ -234,21 +279,33 @@ struct PaceBar: View {
     let elapsed: Double
     let over: Bool
 
+    private let count = 28
+
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .leading) {
-                Rectangle().fill(Grid.hairline).frame(height: 2)
+                HStack(spacing: 2) {
+                    ForEach(0..<count, id: \.self) { index in
+                        RoundedRectangle(cornerRadius: 1)
+                            .fill(fill(index))
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 10)
+                    }
+                }
+                .frame(height: 10)
                 Rectangle()
-                    .fill(over ? Grid.over : Grid.ink)
-                    .frame(width: geo.size.width * clamp(spent), height: 2)
-                Rectangle()
-                    .fill(Grid.accent)
-                    .frame(width: 2, height: 8)
+                    .fill(Grid.ink)
+                    .frame(width: 2, height: 16)
                     .offset(x: geo.size.width * clamp(elapsed) - 1)
             }
-            .frame(height: 8)
+            .frame(height: 16)
         }
-        .frame(height: 8)
+        .frame(height: 16)
+    }
+
+    private func fill(_ index: Int) -> Color {
+        guard Double(index) < (clamp(spent) * Double(count)).rounded(.down) else { return Grid.hairline }
+        return over ? Grid.over : Grid.accent
     }
 
     private func clamp(_ value: Double) -> Double {

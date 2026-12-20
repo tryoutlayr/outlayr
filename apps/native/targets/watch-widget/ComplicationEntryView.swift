@@ -148,22 +148,33 @@ struct ComplicationEntryView: View {
 
     private func paceBar(_ budget: ComplicationSnapshot.Budget) -> some View {
         GeometryReader { geometry in
+            let count = 24
             ZStack(alignment: .leading) {
-                Rectangle()
-                    .fill(Color.primary.opacity(0.2))
-                    .frame(height: 1)
+                HStack(spacing: 1.5) {
+                    ForEach(0..<count, id: \.self) { index in
+                        if Double(index) < (budget.spent * Double(count)).rounded(.down) {
+                            Rectangle()
+                                .fill(Color.primary)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 6)
+                                .widgetAccentable()
+                        } else {
+                            Rectangle()
+                                .fill(Color.primary.opacity(0.2))
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 6)
+                        }
+                    }
+                }
+                .frame(height: 6)
                 Rectangle()
                     .fill(Color.primary)
-                    .frame(width: geometry.size.width * budget.spent, height: 1)
-                    .widgetAccentable()
-                Rectangle()
-                    .fill(Color.primary)
-                    .frame(width: 1, height: 6)
-                    .offset(x: geometry.size.width * budget.elapsed - 0.5)
+                    .frame(width: 1.5, height: 9)
+                    .offset(x: geometry.size.width * budget.elapsed - 0.75)
             }
             .frame(maxHeight: .infinity)
         }
-        .frame(height: 6)
+        .frame(height: 9)
     }
 }
 

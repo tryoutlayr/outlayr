@@ -69,7 +69,7 @@ struct CategoryMark: View {
 
     var body: some View {
         if emoji.isEmpty {
-            RoundedRectangle(cornerRadius: 2).fill(Color(css: color)).frame(width: 10, height: 10)
+            RoundedRectangle(cornerRadius: 2).fill(Color(css: color)).frame(width: 8, height: 8)
         } else {
             Text(emoji).font(.system(size: 16))
         }

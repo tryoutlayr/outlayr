@@ -154,7 +154,7 @@ struct AmountView: View {
                         .font(.system(size: 18, weight: .bold))
                         .foregroundStyle(Grid.inkOnPaper)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .background(RoundedRectangle(cornerRadius: 10).fill(Grid.paper))
+                        .background(RoundedRectangle(cornerRadius: 10).fill(Grid.accent))
                 }
                 .buttonStyle(.plain)
                 .disabled(entry.units(money) == 0)
@@ -193,14 +193,22 @@ struct CategoryView: View {
         let recentIds = Set(recents.map(\.id))
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(title)
+                        .font(Grid.mono(24, medium: true))
+                        .foregroundStyle(Grid.ink)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                        .privacySensitive()
+                    Spacer(minLength: 4)
+                    Kicker(snapshot.currency)
+                }
+                Hairline()
                 section(snapshot.labels.recent, recents)
                 section(snapshot.labels.all ?? "", expenses.filter { !recentIds.contains($0.id) })
                 section(snapshot.labels.income, snapshot.categories.filter(\.income))
             }
             .padding(.horizontal, 6)
-        }
-        .navigationTitle {
-            Text(title).font(Grid.mono(13)).foregroundStyle(Grid.muted).privacySensitive()
         }
         .containerBackground(.black, for: .navigation)
     }
@@ -221,6 +229,9 @@ struct CategoryView: View {
                             .foregroundStyle(Grid.ink)
                             .lineLimit(1)
                         Spacer(minLength: 0)
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(Grid.ghost)
                     }
                     .padding(.vertical, 11)
                     .contentShape(Rectangle())

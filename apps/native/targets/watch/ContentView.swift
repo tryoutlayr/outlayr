@@ -9,21 +9,9 @@ struct ContentView: View {
         Group {
             if let snapshot = link.snapshot {
                 NavigationStack {
-                    TodayView(snapshot: snapshot, unsynced: link.unsynced)
-                        .toolbar {
-                            ToolbarItem(placement: .topBarTrailing) {
-                                Button {
-                                    logging = true
-                                } label: {
-                                    Image(systemName: "plus")
-                                        .font(.system(size: 20, weight: .semibold))
-                                        .foregroundStyle(Grid.inkOnPaper)
-                                }
-                                .tint(Grid.paper)
-                                .buttonStyle(.borderedProminent)
-                                .buttonBorderShape(.circle)
-                            }
-                        }
+                    TodayView(snapshot: snapshot, unsynced: link.unsynced) {
+                        logging = true
+                    }
                 }
                 .sheet(isPresented: $logging) {
                     LogFlow(snapshot: snapshot, recent: recentCategoryIds(snapshot)) { write in
