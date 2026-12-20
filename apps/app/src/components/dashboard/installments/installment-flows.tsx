@@ -1,33 +1,33 @@
-import { Dialog } from "panelui-web/dialog";
+import { useTimers } from "@outlayr/shared/lifecycle";
 import { useState } from "react";
 import type { ReactNode } from "react";
-
-import { DialogContent } from "@/components/ui/dialog-content";
 
 import { InstallmentFlowsContext } from "./flow-context";
 import type { InstallmentFlow } from "./flow-context";
 import { InstallmentDialogs } from "./installment-dialogs";
 
-interface OpenFlow {
-    flow: InstallmentFlow | null;
-    open: boolean;
-}
-
 export function InstallmentFlowsProvider({ children }: { children: ReactNode }) {
-    const [{ flow, open }, setState] = useState<OpenFlow>({ flow: null, open: false });
-    const setFlow = (next: InstallmentFlow | null) =>
-        setState((last) => ({ flow: next ?? last.flow, open: next !== null }));
+    const timers = useTimers();
+    const restoreFocus = (id: string) => {
+        timers.frame(() => {
+            const buttons = document.querySelectorAll<HTMLElement>(`[data-installments-opener="${CSS.escape(id)}"]`);
+            [...buttons].find((button) => button.getClientRects().length > 0)?.focus();
+        });
+    };
+    const [dialog, setDialog] = useState<{ flow: InstallmentFlow; open: boolean; key: number } | null>(null);
+    const open = (flow: InstallmentFlow) => setDialog((last) => ({ flow, key: (last?.key ?? 0) + 1, open: true }));
     return (
-        <InstallmentFlowsContext value={{ open: setFlow }}>
+        <InstallmentFlowsContext value={{ open, restoreFocus }}>
             {children}
-            <Dialog onOpenChange={(next) => next || setFlow(null)} open={open}>
-                <DialogContent
-                    className="min-w-0 max-sm:max-w-[calc(100dvw-1rem)]! max-sm:[&_[data-slot=dialog-footer]]:flex-wrap"
-                    size={flow?.kind === "deletePending" ? "md" : "lg"}
-                >
-                    {flow ? <InstallmentDialogs flow={flow} onClose={() => setFlow(null)} onSwitch={setFlow} /> : null}
-                </DialogContent>
-            </Dialog>
+            {dialog ? (
+                <InstallmentDialogs
+                    key={dialog.key}
+                    flow={dialog.flow}
+                    open={dialog.open}
+                    onClose={() => setDialog((last) => last && { ...last, open: false })}
+                    onExited={() => setDialog((last) => (last?.open ? last : null))}
+                />
+            ) : null}
         </InstallmentFlowsContext>
     );
 }
