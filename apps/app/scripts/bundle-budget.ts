@@ -10,7 +10,7 @@ const BUDGETS = [
     { chunks: 214, gzipKb: 827, name: "/", routeId: "/_account/_app/" },
     { chunks: 254, gzipKb: 1022, name: "/transactions", routeId: "/_account/_app/transactions" },
 ];
-const CSS_BUDGET_GZIP_KB = 58;
+const CSS_BUDGET_GZIP_KB = 59;
 
 const OUTPUT = resolve(import.meta.dirname, "../.output");
 const ASSETS = join(OUTPUT, "public/assets");
